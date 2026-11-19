@@ -146,8 +146,9 @@ export function migrarIndice(guardado) {
   return { valor, changed, reconstruir };
 }
 
-// El borrador se guarda como { version, sesion, actualizado } (sesion null = no hay entreno en curso; lo escribe
-// subirBorrador, ui/estado/entreno.js, con VERSION_BORRADOR).
+// El borrador se guarda como { version, sesion, actualizado, cerradas? } (sesion null = no hay entreno en curso;
+// `cerradas`, los últimos cierres de ese aparato: ver borradorParaSubir). Lo escribe subirAhora, en
+// ui/estado/entreno.js, con VERSION_BORRADOR.
 export const VERSION_BORRADOR = V_BORRADOR;
 export function migrarBorrador(guardado) {
   if (!guardado || typeof guardado !== "object") return { valor: { version: V_BORRADOR, sesion: null }, changed: !!guardado };
@@ -295,26 +296,78 @@ export function elegirBorrador(local, nube) {
 // el de la sesión (lo mismo que hace cargarBorrador al elegir).
 const actualizadoDeEnvoltorio = (e) => Number((e && (e.actualizado || (e.sesion && e.sesion.actualizado))) || 0);
 
-// ¿Se puede subir este borrador encima del que hay en la nube? (auditoría de noviembre de 2026, R4, arreglo S0b).
-// `propio` es el envoltorio de este aparato: `{ sesion, actualizado, cerrada? }`; `enNube`, el de la nube ya leído
-// (o null si no existe).
-//
-// Una sesión en curso se sube como siempre. Lo delicado es «no hay entreno» (`sesion: null`, al terminar o
-// descartar): antes se subía a ciegas, con la hora de la subida, y una copia que volvía de estar sin conexión con
-// una subida pendiente vaciaba el borrador de la nube aunque otro aparato tuviera en curso **otro** entreno. Al
-// volver a abrir la app en ese aparato, el «no hay entreno», más reciente, ganaba (elegirBorrador) y el entreno en
-// curso desaparecía. Ahora un «no hay entreno» solo vacía la nube si lo que hay allí es **la misma sesión** que se
-// cerró en este aparato (`cerrada`, su id) y el cierre es posterior a su último cambio: si otro aparato siguió
-// con esa sesión después, gana lo suyo. Si en la nube no hay ningún entreno, no hace falta escribir nada.
-//
-// Dos entrenos distintos a la vez en dos aparatos (una sesión que se sube encima de otra) no se resuelve aquí:
-// es raro para una sola persona y lo resuelve la sincronización completa (R4, subtarea S3).
-export function puedeSubirseBorrador(propio, enNube) {
-  if (!propio) return false;
-  if (propio.sesion) return true;
+// ---------- Que un «no hay entreno» no vacíe el entreno de otro aparato (R4, arreglo S0b) ----------
+// Antes, al terminar o descartar, el borrador `null` se subía a ciegas, con la hora de la subida. Una copia que
+// volvía de estar sin conexión con esa subida pendiente vaciaba la nube aunque otro aparato tuviera en curso **otro**
+// entreno, y al volver a abrir la app allí el «no hay entreno», más reciente, ganaba (elegirBorrador) y el entreno
+// desaparecía. Ahora cada aparato recuerda **qué sesiones ha cerrado y cuándo** (`cerradas`, `{ id: hora }`, las
+// últimas MAX_CIERRES_RECORDADOS), y un «no hay entreno» solo vacía la nube si lo que hay allí es una de esas
+// sesiones y su cierre es posterior a lo que hay en la nube. Son varias, no solo la última: en el gimnasio sin
+// cobertura se pueden cerrar dos entrenos seguidos, y la primera subida, que se quedó en la cola de Firestore, llega
+// a la nube al volver la red con el primero (revisión de S0b, ronda 1, hallazgo 1).
+export const MAX_CIERRES_RECORDADOS = 10;
+
+// Apunta que este aparato ha cerrado (terminado o descartado) la sesión `id` a la hora `hora` (ms). Se quedan los
+// MAX_CIERRES_RECORDADOS más recientes.
+export function anotarCierre(cerradas, id, hora) {
+  const todas = { ...(cerradas || {}), [id]: Number(hora) || 0 };
+  const recientes = Object.keys(todas).sort((a, b) => todas[b] - todas[a]).slice(0, MAX_CIERRES_RECORDADOS);
+  return Object.fromEntries(recientes.map((k) => [k, todas[k]]));
+}
+
+// Qué hay que escribir en la nube como borrador, a la vista de lo que hay allí (o null: no hay que escribir nada).
+// `propio`, el envoltorio de este aparato (`{ sesion, actualizado, cerradas? }`); `enNube`, el de la nube ya leído (o
+// null si no existe).
+// - Una sesión en curso se sube como siempre.
+// - Un «no hay entreno» solo si en la nube hay una sesión que este aparato cerró después de su último cambio (si
+//   otro aparato siguió con ella más tarde, gana lo suyo). Se escribe **con la hora del cierre de esa sesión**, no
+//   con la del último cierre de este aparato: así no gana a nada que otro aparato haya hecho después de ese cierre.
+// - Si en la nube no hay entreno, no hace falta escribir.
+// Dos entrenos distintos a la vez en dos aparatos (una sesión que se sube encima de otra) no se resuelve aquí: es
+// raro para una sola persona, y lo resuelve la sincronización completa (R4, subtarea S3).
+export function borradorParaSubir(propio, enNube) {
+  if (!propio) return null;
+  if (propio.sesion) return propio;
   const sesionNube = enNube && enNube.sesion;
-  if (!sesionNube) return false;
-  return !!propio.cerrada && propio.cerrada === sesionNube.id && actualizadoDe(propio) > actualizadoDeEnvoltorio(enNube);
+  if (!sesionNube) return null;
+  const hora = Number(propio.cerradas && propio.cerradas[sesionNube.id]);
+  if (!(hora > actualizadoDeEnvoltorio(enNube))) return null;
+  return { ...propio, actualizado: hora };
+}
+
+// Qué se hace con el borrador al abrir la app: qué sesión se enseña, qué envoltorio pasa a ser «el de este aparato»
+// y si hay que subir algo. `local`, el envoltorio guardado en el aparato (o null); `enNube`, el de la nube ya migrado
+// (o null si no existe o no se pudo leer); `nubeLeida`, si se pudo leer; `enCola`, los ids de las sesiones terminadas
+// en este aparato que aún no han llegado a su mes.
+export function decidirBorradorAlCargar(local, enNube, { nubeLeida = true, enCola = [] } = {}) {
+  // Se comparan los envoltorios: un «no hay entreno» más reciente (se terminó el entreno) gana a una sesión vieja que
+  // quedó en la nube sin borrar.
+  const nube = enNube ? { ...enNube, actualizado: actualizadoDeEnvoltorio(enNube) } : null;
+  const elegido = elegirBorrador(local, nube);
+  let sesion = (elegido && elegido.sesion) || null;
+  // Un entreno que ya está terminado en este aparato (en la cola) no puede volver como borrador.
+  const yaTerminado = !!sesion && enCola.includes(sesion.id);
+  if (yaTerminado) sesion = null;
+  let cerradas = (local && local.cerradas) || {};
+  // Transición: un «no hay entreno» guardado por la versión anterior no lleva `cerradas`. Si gana a la sesión de la
+  // nube y esa sesión está en la cola de terminados de este aparato, la cerró este aparato: se apunta, con la hora
+  // del «no hay entreno».
+  const sesionNube = nube && nube.sesion;
+  if (local && !local.sesion && sesionNube && enCola.includes(sesionNube.id) && cerradas[sesionNube.id] === undefined) {
+    cerradas = anotarCierre(cerradas, sesionNube.id, local.actualizado);
+  }
+  const conCierres = Object.keys(cerradas).length ? { cerradas } : {};
+  let propio = null;
+  if (sesion) propio = { sesion, actualizado: Number(elegido.actualizado) || 0, ...conCierres };
+  else if (elegido) {
+    // Si gana un entreno de la nube que ya estaba terminado aquí, lo propio es el «no hay entreno» del aparato.
+    const hora = yaTerminado ? (local && !local.sesion ? Number(local.actualizado) || 0 : 0) : Number(elegido.actualizado) || 0;
+    propio = { sesion: null, actualizado: hora, ...conCierres };
+  }
+  // Si gana lo del aparato y es más nuevo que la nube, había algo sin subir (se cerró la app antes de que saliera):
+  // se sube ahora, por borradorParaSubir como cualquier otra subida. Sin haber leído la nube no se intenta.
+  const subir = nubeLeida && !yaTerminado && !!local && elegido === local && (!nube || (Number(local.actualizado) || 0) > nube.actualizado);
+  return { sesion, propio, subir };
 }
 
 export function encolar(cola, sesion) {

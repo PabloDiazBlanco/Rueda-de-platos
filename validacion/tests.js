@@ -41,7 +41,7 @@ import {
 } from "entreno-sesion";
 import {
   claveMes, mesDe, migrarCatalogo, anadirSesionAMes, fusionarMeses, reconstruirIndice, actualizarIndiceConSesion,
-  elegirBorrador, puedeSubirseBorrador, encolar, quitarDeCola, migrarIndice, mesesAReconstruir, indiceVacio,
+  elegirBorrador, borradorParaSubir, anotarCierre, decidirBorradorAlCargar, encolar, quitarDeCola, migrarIndice, mesesAReconstruir, indiceVacio,
   migrarLocalesEntreno, clavesLocalesEntreno, migrarMes, migrarBorrador, VERSION_BORRADOR,
 } from "entreno-almacen";
 import {
@@ -2544,38 +2544,117 @@ function grupoEntrenoAlmacen() {
         },
       },
       {
-        // R4, arreglo S0b: un «no hay entreno» que llega tarde no puede vaciar el entreno en curso de otro aparato.
-        // Valores esperados a mano: la nube tiene ses_1, cambiada por última vez en t = 1000.
-        // - Una sesión en curso se sube siempre (como antes): true.
-        // - «No hay entreno» que cerró ses_1 en t = 2000 (después de su último cambio): vacía la nube, true.
-        // - El mismo cierre, pero en la nube hay otra sesión (ses_9, la de otro aparato): false. Es el fallo.
-        // - «No hay entreno» sin `cerrada` (no se cerró nada aquí): false.
-        // - Cierre de ses_1 en t = 900, anterior a su último cambio (otro aparato siguió con ella): false.
-        // - En la nube no hay entreno (no existe, o `sesion: null`): no hace falta escribir, false.
-        // - Envoltorio de antes, sin `actualizado` fuera: vale el de la sesión (1500). Cierre en 2000: true; en 1200: false.
-        // - Sin envoltorio propio: false.
-        nombre: "R4 · un «no hay entreno» no pisa el entreno en curso de otro aparato (puedeSubirseBorrador)",
+        // R4, arreglo S0b: qué se escribe en la nube como borrador. Valores esperados a mano. La nube tiene ses_1,
+        // cambiada por última vez en t = 1000. `cierre(c, t)` es un «no hay entreno» de este aparato con los cierres c.
+        // - Una sesión en curso se sube siempre (como antes): sale ella misma (ses_2).
+        // - Cerró ses_1 en 2000 (después de su último cambio): se vacía la nube, con la hora de ese cierre, 2000.
+        // - En la nube hay otra sesión (ses_9, la de otro aparato): nada (null). Es el fallo que se arregla.
+        // - Sin cierres apuntados: null. Cierre de ses_1 en 900, antes de su último cambio (otro aparato siguió): null.
+        // - En la nube no hay entreno (no existe, o `sesion: null`): no hace falta escribir, null.
+        // - Envoltorio de antes, sin `actualizado` fuera: vale el de la sesión (1500). Cierre en 2000: 2000; en 1200: null.
+        // - Dos cierres sin conexión (ses_1 en 2000 y ses_2 en 3000) y en la nube la ses_1 que se quedó en la cola de
+        //   Firestore (revisión, ronda 1, hallazgo 1): se vacía con la hora del cierre de ses_1, 2000 (no 3000).
+        // - Sin envoltorio propio: null.
+        nombre: "R4 · un «no hay entreno» no pisa el entreno en curso de otro aparato (borradorParaSubir)",
         ejecutar: () => {
-          const ses1 = { id: "ses_1", actualizado: 1000 };
-          const nube = { version: 1, sesion: ses1, actualizado: 1000 };
-          const cierre = (cerrada, actualizado) => ({ sesion: null, actualizado, ...(cerrada ? { cerrada } : {}) });
+          const nube = { version: 1, sesion: { id: "ses_1", actualizado: 1000 }, actualizado: 1000 };
+          const cierre = (cerradas, actualizado) => ({ sesion: null, actualizado, ...(cerradas ? { cerradas } : {}) });
           const viejo = { sesion: { id: "ses_1", actualizado: 1500 } };
+          const hora = (r) => (r ? r.actualizado : null);
+          const enCurso = borradorParaSubir({ sesion: { id: "ses_2", actualizado: 500 }, actualizado: 500 }, nube);
           return comparar(
             {
-              sesionSeSube: puedeSubirseBorrador({ sesion: { id: "ses_2", actualizado: 500 }, actualizado: 500 }, nube),
-              cierraLaMisma: puedeSubirseBorrador(cierre("ses_1", 2000), nube),
-              otraSesion: puedeSubirseBorrador(cierre("ses_1", 2000), { version: 1, sesion: { id: "ses_9", actualizado: 1500 }, actualizado: 1500 }),
-              sinCerrada: puedeSubirseBorrador(cierre(null, 2000), nube),
-              otroSiguio: puedeSubirseBorrador(cierre("ses_1", 900), nube),
-              nubeNoExiste: puedeSubirseBorrador(cierre("ses_1", 2000), null),
-              nubeSinEntreno: puedeSubirseBorrador(cierre("ses_1", 2000), { version: 1, sesion: null, actualizado: 1500 }),
-              formatoViejo: puedeSubirseBorrador(cierre("ses_1", 2000), viejo),
-              formatoViejoPosterior: puedeSubirseBorrador(cierre("ses_1", 1200), viejo),
-              sinPropio: puedeSubirseBorrador(null, nube),
+              sesionSeSube: enCurso && enCurso.sesion.id,
+              cierraLaMisma: hora(borradorParaSubir(cierre({ ses_1: 2000 }, 2000), nube)),
+              otraSesion: hora(borradorParaSubir(cierre({ ses_1: 2000 }, 2000), { version: 1, sesion: { id: "ses_9", actualizado: 1500 }, actualizado: 1500 })),
+              sinCierres: hora(borradorParaSubir(cierre(null, 2000), nube)),
+              otroSiguio: hora(borradorParaSubir(cierre({ ses_1: 900 }, 900), nube)),
+              nubeNoExiste: hora(borradorParaSubir(cierre({ ses_1: 2000 }, 2000), null)),
+              nubeSinEntreno: hora(borradorParaSubir(cierre({ ses_1: 2000 }, 2000), { version: 1, sesion: null, actualizado: 1500 })),
+              formatoViejo: hora(borradorParaSubir(cierre({ ses_1: 2000 }, 2000), viejo)),
+              formatoViejoPosterior: hora(borradorParaSubir(cierre({ ses_1: 1200 }, 1200), viejo)),
+              dosCierres: hora(borradorParaSubir(cierre({ ses_1: 2000, ses_2: 3000 }, 3000), nube)),
+              sinPropio: hora(borradorParaSubir(null, nube)),
             },
             {
-              sesionSeSube: true, cierraLaMisma: true, otraSesion: false, sinCerrada: false, otroSiguio: false,
-              nubeNoExiste: false, nubeSinEntreno: false, formatoViejo: true, formatoViejoPosterior: false, sinPropio: false,
+              sesionSeSube: "ses_2", cierraLaMisma: 2000, otraSesion: null, sinCierres: null, otroSiguio: null,
+              nubeNoExiste: null, nubeSinEntreno: null, formatoViejo: 2000, formatoViejoPosterior: null, dosCierres: 2000,
+              sinPropio: null,
+            }
+          );
+        },
+      },
+      {
+        // R4, arreglo S0b: los cierres que recuerda un aparato. Se apuntan c0…c11 a las horas 0, 10…110: se quedan los
+        // 10 más recientes (c2…c11). Volver a apuntar c5 (hora 200) cambia su hora sin sumar ninguno. Apuntar c12 (300)
+        // echa al más viejo que queda, c2 (20), y c3 (30) sigue. Desde nada, un solo cierre.
+        nombre: "R4 · los últimos cierres del aparato (anotarCierre)",
+        ejecutar: () => {
+          let c = {};
+          for (let i = 0; i < 12; i++) c = anotarCierre(c, "c" + i, i * 10);
+          const doce = c;
+          const repetido = anotarCierre(doce, "c5", 200);
+          const otro = anotarCierre(repetido, "c12", 300);
+          return comparar(
+            {
+              cuantos: Object.keys(doce).length, c0: "c0" in doce, c1: "c1" in doce, c2: "c2" in doce, c11: doce.c11,
+              trasRepetir: repetido.c5, cuantosTrasRepetir: Object.keys(repetido).length,
+              c2TrasOtro: "c2" in otro, c3TrasOtro: "c3" in otro, desdeVacio: JSON.stringify(anotarCierre(undefined, "x", 5)),
+            },
+            {
+              cuantos: 10, c0: false, c1: false, c2: true, c11: 110, trasRepetir: 200, cuantosTrasRepetir: 10,
+              c2TrasOtro: false, c3TrasOtro: true, desdeVacio: '{"x":5}',
+            }
+          );
+        },
+      },
+      {
+        // R4, arreglo S0b: qué se hace con el borrador al abrir. Valores esperados a mano:
+        // a) El aparato cerró X en 2000; la nube tiene X de 1000: no se enseña nada, y se sube el cierre (2000 > 1000).
+        // b) Lo mismo, pero la nube tiene Y de otro aparato, de 3000: se enseña Y, no se sube nada, y el cierre de X
+        //    sigue apuntado (2000).
+        // c) Sesión S del aparato de 5000; nube S de 4000: se enseña S y se sube (se cerró la app antes de que saliera).
+        // d) Igual, pero sin poder leer la nube: se enseña S y no se intenta subir.
+        // e) Sesión S del aparato de 4000; nube S de 5000 (otro aparato siguió): gana la nube (5000), no se sube.
+        // f) Transición: «no hay entreno» de la versión anterior (2000, sin cierres) y en la nube X (1000), que está en
+        //    la cola de terminados de este aparato: se apunta el cierre de X con 2000 y se sube.
+        // g) El aparato cerró X en 1000 (está en su cola); la nube tiene X de 3000 (otro aparato siguió): no se enseña
+        //    (ya está terminado aquí), lo propio es el cierre de 1000 y no se sube.
+        // h) Nada en ningún sitio: nada.
+        nombre: "R4 · el borrador al abrir la app (decidirBorradorAlCargar)",
+        ejecutar: () => {
+          const nubeDe = (id, t) => ({ version: 1, sesion: { id, actualizado: t }, actualizado: t });
+          const cierreX = { sesion: null, actualizado: 2000, cerradas: { X: 2000 } };
+          const S5000 = { sesion: { id: "S", actualizado: 5000 }, actualizado: 5000 };
+          const S4000 = { sesion: { id: "S", actualizado: 4000 }, actualizado: 4000 };
+          const ra = decidirBorradorAlCargar(cierreX, nubeDe("X", 1000));
+          const rb = decidirBorradorAlCargar(cierreX, nubeDe("Y", 3000));
+          const rc = decidirBorradorAlCargar(S5000, nubeDe("S", 4000));
+          const rd = decidirBorradorAlCargar(S5000, null, { nubeLeida: false });
+          const re = decidirBorradorAlCargar(S4000, nubeDe("S", 5000));
+          const rf = decidirBorradorAlCargar({ sesion: null, actualizado: 2000 }, nubeDe("X", 1000), { enCola: ["X"] });
+          const rg = decidirBorradorAlCargar({ sesion: null, actualizado: 1000, cerradas: { X: 1000 } }, nubeDe("X", 3000), { enCola: ["X"] });
+          const rh = decidirBorradorAlCargar(null, null);
+          return comparar(
+            {
+              aSesion: ra.sesion, aSubir: ra.subir, aHora: ra.propio.actualizado,
+              bSesion: rb.sesion.id, bSubir: rb.subir, bCierreX: rb.propio.cerradas.X,
+              cSesion: rc.sesion.id, cSubir: rc.subir, cHora: rc.propio.actualizado,
+              dSesion: rd.sesion.id, dSubir: rd.subir,
+              eHora: re.propio.actualizado, eSubir: re.subir,
+              fSesion: rf.sesion, fSubir: rf.subir, fCierreX: rf.propio.cerradas.X,
+              gSesion: rg.sesion, gSubir: rg.subir, gHora: rg.propio.actualizado,
+              hSesion: rh.sesion, hPropio: rh.propio, hSubir: rh.subir,
+            },
+            {
+              aSesion: null, aSubir: true, aHora: 2000,
+              bSesion: "Y", bSubir: false, bCierreX: 2000,
+              cSesion: "S", cSubir: true, cHora: 5000,
+              dSesion: "S", dSubir: false,
+              eHora: 5000, eSubir: false,
+              fSesion: null, fSubir: true, fCierreX: 2000,
+              gSesion: null, gSubir: false, gHora: 1000,
+              hSesion: null, hPropio: null, hSubir: false,
             }
           );
         },

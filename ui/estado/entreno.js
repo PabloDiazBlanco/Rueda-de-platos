@@ -9,7 +9,7 @@
 // Reglas de guardado (CLAUDE.md, «Entrenamiento»; diseño en local/ideas/gimnasio/03-…, §5.3):
 // 1. Cada cambio del borrador va al instante a localStorage y, con 2,5 s de retraso y al ocultarse la app,
 //    a la nube. Al cargar gana el de `actualizado` mayor (este dispositivo o la nube). Un «no hay entreno» solo
-//    vacía la nube si allí está la misma sesión que se cerró aquí (R4, arreglo S0b: puedeSubirseBorrador).
+//    vacía la nube si allí está una sesión que se cerró aquí (R4, arreglo S0b: borradorParaSubir).
 // 2. Al terminar, la sesión entra en la cola local; se escribe en su mes y, si va bien, se actualiza el
 //    índice y sale de la cola. Si falla (sin conexión en el gimnasio), se reintenta al cargar y con `online`.
 // 3. Editar o borrar una sesión pasada reescribe su mes y reconstruye el índice.
@@ -22,8 +22,8 @@ import * as S from "entreno-sesion";
 import {
   CLAVE_CATALOGO, CLAVE_INDICE, CLAVE_BORRADOR, claveMes, mesDe, migrarCatalogo, migrarMes, migrarIndice,
   migrarBorrador, anadirSesionAMes, quitarSesionDeMes, reconstruirIndice, actualizarIndiceConSesion,
-  elegirBorrador, puedeSubirseBorrador, encolar, quitarDeCola, mesesAReconstruir, indiceVacio, clavesLocalesEntreno,
-  migrarLocalesEntreno, VERSION_BORRADOR,
+  borradorParaSubir, anotarCierre, decidirBorradorAlCargar, encolar, quitarDeCola, mesesAReconstruir, indiceVacio,
+  clavesLocalesEntreno, migrarLocalesEntreno, VERSION_BORRADOR,
 } from "entreno-almacen";
 
 // Copias de este dispositivo (comodidad y red de seguridad, ver la excepción documentada en el diseño:
@@ -102,14 +102,20 @@ export function useEntreno(data) {
   ref.current.pesoCorporal = pesoCorporal;
   const temporizadorNube = useRef(null);
   // Lo que este aparato quiere que haya en la nube como borrador: el mismo envoltorio que guarda en localStorage,
-  // `{ sesion, actualizado, cerrada? }` (`cerrada`: el id de la sesión que se terminó o descartó aquí, cuando
-  // `sesion` es null). Se sube tal cual, con la hora en que se decidió y no con la de la subida: antes un «no hay
-  // entreno» que salía tarde parecía más reciente de lo que era (R4, arreglo S0b; ver puedeSubirseBorrador).
+  // `{ sesion, actualizado, cerradas? }` (`cerradas`: las últimas sesiones terminadas o descartadas aquí, con su
+  // hora). Se sube con la hora en que se decidió y no con la de la subida: antes un «no hay entreno» que salía tarde
+  // parecía más reciente de lo que era (R4, arreglo S0b; ver borradorParaSubir).
   const envoltorioPropio = useRef(null);
   // Las subidas del borrador van de una en una: la de un «no hay entreno» lee la nube antes de escribir, y no
   // puede leerla mientras aún está en camino una subida anterior de este mismo aparato (vería la nube de antes y
-  // decidiría mal).
+  // decidiría mal). Como cada subida sube lo último que quiere el aparato, basta con una en espera: si ya hay una,
+  // no se añade otra (sin conexión se amontonarían y, al volver, escribirían lo mismo una y otra vez).
   const subidas = useRef(Promise.resolve());
+  const subidaEnEspera = useRef(false);
+  // El borrador tiene algo que quizá no ha llegado a la nube (no se pudo leer al abrir, o una subida falló). Va
+  // aparte de `nube`, que también lleva la cola de terminados: procesarCola lo pondría en «ok» sin haber subido el
+  // borrador, y al volver la conexión ya no se intentaría (revisión de S0b, ronda 1, hallazgo 2).
+  const borradorSinSubir = useRef(false);
   const ultimoCatalogo = useRef(null);
   // Si la carga de un documento falló (sin conexión al abrir), no se escribe encima hasta haberlo leído
   // bien: escribir un catálogo vacío sobre el bueno sería perder las rutinas.
@@ -159,28 +165,15 @@ export function useEntreno(data) {
       siVersionMayor(e);
       setNube("pendiente");
     }
-    // Se comparan los envoltorios ({ sesion, actualizado }): un «no hay borrador» más reciente (se terminó
-    // el entreno) gana a una sesión vieja que quedó en la nube sin borrar.
-    const nubeConHora = enNube && { ...enNube, actualizado: enNube.actualizado || (enNube.sesion && enNube.sesion.actualizado) || 0 };
-    const elegido = elegirBorrador(local, nubeConHora);
-    let sesion = (elegido && elegido.sesion) || null;
-    // Un entreno que ya está terminado (en la cola) no puede volver como borrador.
-    const yaTerminado = !!sesion && leerLocal(LOCAL_COLA, []).some((s) => s.id === sesion.id);
-    if (yaTerminado) sesion = null;
+    // Qué sesión se enseña, qué envoltorio es el de este aparato a partir de ahora y si hay algo sin subir
+    // (decidirBorradorAlCargar, logica/entreno-almacen.js: R4, arreglo S0b).
+    const enCola = leerLocal(LOCAL_COLA, []).map((s) => s && s.id).filter(Boolean);
+    const { sesion, propio, subir } = decidirBorradorAlCargar(local, enNube, { nubeLeida, enCola });
     setBorrador(sesion);
-    // Lo que este aparato quiere en la nube a partir de ahora (R4, arreglo S0b). Si el entreno elegido ya estaba
-    // terminado aquí, es un «no hay entreno» que lo cierra, con la hora del cierre de este aparato (si la sabe): si
-    // la nube tiene cambios de ese entreno posteriores (otro aparato siguió con él), puedeSubirseBorrador no la
-    // vaciará.
-    if (!elegido) envoltorioPropio.current = null;
-    else if (yaTerminado) envoltorioPropio.current = { sesion: null, actualizado: (local && !local.sesion && Number(local.actualizado)) || 0, cerrada: elegido.sesion.id };
-    else envoltorioPropio.current = { sesion, actualizado: Number(elegido.actualizado) || 0, ...(!sesion && elegido.cerrada ? { cerrada: elegido.cerrada } : {}) };
-    // Si gana lo de este aparato y es más nuevo que la nube, había algo sin subir (se cerró la app antes de que
-    // saliera, o salió sin conexión): se sube ahora. Un «no hay entreno» pasa por puedeSubirseBorrador como
-    // cualquier otro. Sin haber leído la nube no se intenta: lo hará la vuelta de la conexión («pendiente»).
-    if (nubeLeida && !yaTerminado && elegido && elegido === local && (!nubeConHora || Number(local.actualizado) > nubeConHora.actualizado)) {
-      subirBorrador();
-    }
+    envoltorioPropio.current = propio;
+    // Sin haber leído la nube no se sabe si lo de este aparato ya está allí: se intenta al volver la conexión.
+    if (!nubeLeida) borradorSinSubir.current = true;
+    if (subir) subirBorrador();
   }
 
   // Las cuatro lecturas no dependen entre sí y cada una se ocupa de sus errores: a la vez. Si el catálogo o
@@ -318,7 +311,7 @@ export function useEntreno(data) {
         escribirLocal(LOCAL_COLA, pendientes);
         setCola(pendientes);
       }
-      if (!pendientes.length) setNube((n) => (n === "pendiente" && !temporizadorNube.current ? "ok" : n));
+      if (!pendientes.length) setNube((n) => (n === "pendiente" && !temporizadorNube.current && !borradorSinSubir.current ? "ok" : n));
     } finally {
       procesandoCola.current = false;
     }
@@ -328,27 +321,23 @@ export function useEntreno(data) {
   const marcarNubeAlDia = () => setNube(leerLocal(LOCAL_COLA, []).length ? "pendiente" : "ok");
 
   // Sube lo último que quiere este aparato (no lo que había al pedir la subida: si entretanto ha cambiado, sale ya
-  // lo nuevo). Una sesión en curso se sube como siempre; un «no hay entreno» solo si puedeSubirseBorrador lo
-  // permite con lo que hay en la nube en ese momento. Si no se permite, no es un fallo: en la nube manda otro
-  // aparato, y este no tiene nada pendiente.
+  // lo nuevo). Una sesión en curso se sube como siempre; un «no hay entreno», solo si borradorParaSubir lo permite
+  // con lo que hay en la nube en ese momento. Si no hace falta escribir, no es un fallo: en la nube manda otro
+  // aparato (o ya no hay entreno), y este no tiene nada pendiente.
   async function subirAhora() {
     const propio = envoltorioPropio.current;
-    if (!propio) {
-      marcarNubeAlDia();
-      return;
-    }
     try {
-      if (!propio.sesion) {
+      let aSubir = propio;
+      if (propio && !propio.sesion) {
         const enNube = migrarBorrador(await leerNube(CLAVE_BORRADOR)).valor;
-        if (!puedeSubirseBorrador(propio, enNube)) {
-          marcarNubeAlDia();
-          return;
-        }
+        aSubir = borradorParaSubir(propio, enNube);
       }
-      await escribirNube(CLAVE_BORRADOR, { ...propio, version: VERSION_BORRADOR });
+      if (aSubir) await escribirNube(CLAVE_BORRADOR, { ...aSubir, version: VERSION_BORRADOR });
+      borradorSinSubir.current = false;
       marcarNubeAlDia();
     } catch (e) {
       siVersionMayor(e);
+      borradorSinSubir.current = true;
       setNube("pendiente");
     }
   }
@@ -356,21 +345,33 @@ export function useEntreno(data) {
   function subirBorrador() {
     clearTimeout(temporizadorNube.current);
     temporizadorNube.current = null;
-    const tarea = subidas.current.then(subirAhora);
+    if (subidaEnEspera.current) return subidas.current;
+    subidaEnEspera.current = true;
+    const tarea = subidas.current.then(() => {
+      subidaEnEspera.current = false;
+      return subirAhora();
+    });
     subidas.current = tarea.catch(() => {});
     return tarea;
   }
 
   // Todo cambio de la sesión en curso pasa por aquí: se sella con la hora, se guarda al instante en este
   // dispositivo y se programa la subida a la nube. `cerrada`: al terminar o descartar (sesion null), el id de la
-  // sesión que se cierra.
+  // sesión que se cierra, que se apunta en `cerradas` con la hora del cierre. Los cierres se conservan también
+  // mientras hay otra sesión en curso: puede que la subida de una sesión ya cerrada aún no haya llegado a la nube.
   function fijarBorrador(sesion, { cerrada = null } = {}) {
-    const sellada = sesion ? { ...sesion, actualizado: Date.now() } : null;
+    const ahora = Date.now();
+    const sellada = sesion ? { ...sesion, actualizado: ahora } : null;
     ref.current.borrador = sellada;
     setBorrador(sellada);
+    // Si aún no hay envoltorio en memoria (no ha terminado de cargar), los cierres salen de la copia del aparato.
+    const previo = envoltorioPropio.current || leerLocal(LOCAL_BORRADOR, null);
+    const anteriores = (previo && previo.cerradas) || {};
+    const cerradas = cerrada ? anotarCierre(anteriores, cerrada, ahora) : anteriores;
+    const conCierres = Object.keys(cerradas).length ? { cerradas } : {};
     const envoltorio = sellada
-      ? { sesion: sellada, actualizado: sellada.actualizado }
-      : { sesion: null, actualizado: Date.now(), ...(cerrada ? { cerrada } : {}) };
+      ? { sesion: sellada, actualizado: ahora, ...conCierres }
+      : { sesion: null, actualizado: ahora, ...conCierres };
     envoltorioPropio.current = envoltorio;
     escribirLocal(LOCAL_BORRADOR, envoltorio);
     // `nube` no pasa a «pendiente» aquí: los 2,5 s de espera son lo normal y avisar en cada toque sería
@@ -394,7 +395,7 @@ export function useEntreno(data) {
     }
     function alVolverConexion() {
       if (!cargaFiable.current.catalogo) cargarCatalogo();
-      if (temporizadorNube.current || nube === "pendiente") subirBorrador();
+      if (temporizadorNube.current || nube === "pendiente" || borradorSinSubir.current) subirBorrador();
       procesarCola();
     }
     document.addEventListener("visibilitychange", alCambiarVisibilidad);
@@ -527,9 +528,11 @@ export function useEntreno(data) {
       return final;
     },
     descartar() {
+      // Sin entreno no hay nada que descartar (como en terminar): una segunda llamada no debe tocar el borrador.
       const actual = ref.current.borrador;
+      if (!actual) return;
       setSesionVisible(false);
-      fijarBorrador(null, { cerrada: actual ? actual.id : null });
+      fijarBorrador(null, { cerrada: actual.id });
       subirBorrador();
     },
 
