@@ -33,7 +33,16 @@ gráficas, `local/ideas/esteticas/09-graficas.html`. El mapa corporal tiene su p
   botón verde «Gráfica»; un solo selector de rango (1 mes · 3 meses · 1 año · Todo).
 - Hambre y energía están **descartadas**: no existen como variables.
 - Claves propias con su versión y migración en `logica/cuerpo-diario.js` (grupo «Cuerpo: sueño, pasos y
-  favoritos» de `validacion/`): **no pasan por `migrateData`**. Las versiones viven en `VERSIONES`
+  favoritos» de `validacion/`): **no pasan por `migrateData`**.
+- **Sueño, pasos y favoritos van por el motor de sincronización entre aparatos** (R4, subtarea S1b;
+  `sincronizacion.md`): son las primeras claves que pasan por él. `useCuerpo` ya no guarda el documento entero: cada
+  toque es una operación (`ponerSueno`, `quitarSueno`, `ponerPasos`, `quitarPasos`, `ponerFavorito`,
+  `quitarFavorito`, en `OPERACIONES_CUERPO`) que se ve al momento, espera en la cola del aparato y sale cuando hay
+  conexión; lo que se apunta en otro aparato aparece solo. Cada dato lleva su sello (`dias.<fecha>.sueno`,
+  `dias.<fecha>.pasos`, `lista.<id>`): si dos aparatos cambian el mismo, gana el cambio hecho más tarde. La estrella ya
+  no «alterna»: poner y quitar son operaciones distintas (un «alternar» repetido tras una respuesta perdida deshacía lo
+  hecho). El hook manda solo lo que cambia (los mismos valores no crean una operación), y el campo de los pasos no se
+  pone al día con lo que llega mientras se escribe en él. Las versiones viven en `VERSIONES`
   (`logica/versiones.js`). Las migraciones del diario, los favoritos y el período **conservan lo que no conocen**
   (un campo de un día o de un sueño, un favorito con algo de más), para que una copia vieja de la app no lo borre;
   un favorito de un tipo desconocido sí se quita. Corregir a mano un sueño lo rehace entero.
@@ -47,11 +56,13 @@ gráficas, `local/ideas/esteticas/09-graficas.html`. El mapa corporal tiene su p
 
 | Clave | Contenido |
 |---|---|
-| `rueda-de-platos:cuerpo-diario-v1` | `{ version, dias: { "AAAA-MM-DD": { sueno?: { horas, calidad }, pasos? } } }` |
-| `rueda-de-platos:informes-favoritos-v1` | `{ version, lista: [{ id, tipo: "pre" \| "cons", spec? }] }` (las estrellas, en la cuenta) |
+| `rueda-de-platos:cuerpo-diario-v1` | `{ version, dias: { "AAAA-MM-DD": { sueno?: { horas, calidad }, pasos? } }, _sellos? }` |
+| `rueda-de-platos:informes-favoritos-v1` | `{ version, lista: [{ id, tipo: "pre" \| "cons", spec? }], _sellos? }` (las estrellas, en la cuenta) |
 | `localStorage` `fooddraft:periodo-v1:<uid>` | `{ version, regla[], relaciones[] }` (con el `window.cuentaId` que pone `auth-bootstrap.jsx`, para que otra cuenta del mismo móvil no lo vea) |
 
-El peso vive en `data.pesoTracking` (clave principal, ver `datos.md`).
+El peso vive en `data.pesoTracking` (clave principal, ver `datos.md`). `_sellos` es el campo técnico del motor de
+sincronización (la hora del último cambio de cada dato; opcional, sin subir versión): las migraciones lo conservan y
+«Descargar mis datos» no lo saca.
 
 - El sueño va con la fecha del día en que uno **se despierta** («anoche» = hoy), para cruzarlo con la comida y
   el entreno de ese día. Horas de 3 a 11 de cuarto en cuarto; calidad, cinco caras guardadas como 2, 4, 6, 8

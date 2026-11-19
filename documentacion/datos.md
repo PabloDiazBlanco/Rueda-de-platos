@@ -84,7 +84,9 @@ mis datos» y de los estudios: **si cambias la forma de algo guardado, actualíz
 - **Datos de una versión más nueva** de la app tampoco son una cuenta nueva ni algo dañado: la lectura falla, no
   se guarda nada y la app enseña «Actualiza FoodDraft» en vez de «Reintentar» (abajo).
 - Si un guardado de los datos principales falla, la cabecera dice «Sin guardar» y se reintenta al volver la
-  conexión; despensa y cuerpo lo dejan en la consola y lo reintentan con el siguiente cambio.
+  conexión; la despensa lo deja en la consola y lo reintenta con el siguiente cambio. Lo que va por el motor de
+  sincronización (sueño, pasos y favoritos) espera en la cola del aparato y la cabecera lo dice («Se guardará al volver la
+  conexión», o «Sin guardar» si algo no puede salir: `sincronizacion.md`, «Lo que ve la persona»).
 - El documento padre `users/{uid}` guarda el estado premium (`premium { active, pendiente, stripeCustomerId,
   subscriptionId, updatedAt }`) y los contadores de cuota (`usoFotos`, `usoCocinar`). Es de **solo lectura
   para el cliente**: solo lo escriben las Cloud Functions con el Admin SDK (ver `backend.md`).
@@ -106,8 +108,8 @@ mis datos» y de los estudios: **si cambias la forma de algo guardado, actualíz
 | `rueda-de-platos:entreno-indice-v1` | `useEntreno` | 1 + `calculo` (`CALCULO_INDICE`) | `migrarIndice` | sí |
 | `rueda-de-platos:entreno-borrador-v1` | `useEntreno` | 1 | `migrarBorrador` | no |
 | `rueda-de-platos:entreno-AAAA-MM-v1` | `useEntreno` (un documento por mes) | 1 | `migrarMes` | no |
-| `rueda-de-platos:cuerpo-diario-v1` | `useCuerpo` | 1 | `migrarDiario` (`logica/cuerpo-diario.js`) | sí |
-| `rueda-de-platos:informes-favoritos-v1` | `useCuerpo` | 1 | `migrarFavoritos` | sí |
+| `rueda-de-platos:cuerpo-diario-v1` | `useCuerpo`, **por el motor de sincronización** (R4, S1b: operaciones, cola y escucha en vivo; `sincronizacion.md`) | 1 | `migrarDiario` (`logica/cuerpo-diario.js`) | sí |
+| `rueda-de-platos:informes-favoritos-v1` | `useCuerpo`, por el motor de sincronización | 1 | `migrarFavoritos` | sí |
 | `rueda-de-platos:push-token-v1` | nadie: `auth-bootstrap.jsx` solo lo borra (texto plano; retirado, R8: las reglas ya no lo aceptan) | — | — | no |
 
 `data-v1` lleva `{ version, foods, ingredients, blocks, rules, perfil, perfilOnboardingDone, objetivos, pesoTracking,
@@ -176,7 +178,8 @@ hook la reescribía (auditoría de noviembre de 2026, R12 y el primer paso de R1
 - **Lo que no cubre**: una copia vieja que ya leyó los datos antes de que la nueva los cambiara y guarda desde
   la memoria (una pestaña o una PWA abierta en segundo plano desde antes de actualizar, en un segundo aparato).
   Es el caso de dos aparatos que se pisan (R4, punto 15 del plan). Se cierra para cada clave cuando pasa al motor de
-  sincronización, que escucha en vivo y escribe con transacciones (`sincronizacion.md`); hoy no ha pasado ninguna.
+  sincronización, que escucha en vivo y escribe con transacciones (`sincronizacion.md`): desde S1b, el sueño, los pasos y
+  los favoritos.
 
 ### Subir una versión
 
@@ -340,6 +343,11 @@ en cualquier Excel) y en un CSV por tabla (formato internacional: comas y punto 
 - **Si una lectura falla, no se descarga nada** y la pantalla lo dice: una copia incompleta presentada como completa
   es peor que un error. Antes de entregar el ZIP se relee entero (cada CRC-32) y se compara con lo que se quería meter.
 - **Nada se escribe**: la descarga no guarda ni migra nada en la nube.
+- **Lo que va por el motor de sincronización** (R4, S1b): antes de leer nada se envía lo que espera en la cola del aparato
+  y se espera a que salga (`motor.esperarEnvio`, 15 s como mucho); si no sale (sin conexión), no se descarga nada, para no
+  presentar como guardado lo que no lo está. Lo que no puede salir (apartado, o de una versión más nueva de la app) no
+  bloquea la descarga: va aparte, en `soloEsteAparato.cambiosSinGuardar`, y el `LEEME` lo explica. Los campos técnicos
+  del motor (`_sellos`, `_aplicadas`, `_t`, `_g`, `_e`) no salen.
 - **Al añadir una clave o un campo**: si es de la cuenta, tiene que llegar a la exportación (en `datos.json` sale
   solo si lo lleva un hook que ya se exporta; una clave nueva necesita su sitio en `construirExportacion`) y a su
   tabla en `diccionario-datos.md`. Si cambia la forma de `datos.json` o de una tabla (CSV y hoja del Excel), sube `VERSION_EXPORTACION`.
@@ -374,7 +382,8 @@ en el dispositivo desde el que se elimina, las claves de esa cuenta (las que aca
 
 - **Última escritura gana**: cada hook lee una vez al montar y luego escribe el documento entero. Dos
   dispositivos (o dos pestañas) abiertos a la vez se pisan. Las sesiones de entreno sí se fusionan por `id`. Se
-  arregla clave a clave al pasarlas al motor de sincronización (R4, `sincronizacion.md`); hoy no ha pasado ninguna.
+  arregla clave a clave al pasarlas al motor de sincronización (R4, `sincronizacion.md`): ya no pasa con el sueño, los
+  pasos ni los favoritos (S1b).
 - Una copia vieja de la app que guarda desde la memoria lo que leyó antes de una versión nueva no se detecta
   (ver «Versiones y copias viejas de la app»): es el caso de dos aparatos (R4).
 - Detalle de todos los riesgos: `local/diagnostico-2026-10/07-datos-y-deuda.md`.

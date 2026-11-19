@@ -110,12 +110,14 @@ cargador y `sw.js`).
 ui/archivos.json        lista de TODOS los archivos de ui/
 ui/estilos.js           tipografías (FUENTE_TEXTO, FUENTE_TITULOS, FUENTE_MONO)
 ui/pantallas.jsx        tabla destino (`tab`) → pantalla (PANTALLAS)
-ui/estado/              hooks: datos.js (useDatos, usePremium, useCargaInicial, useVersionMayor), menu.js (useMenu, el mismo
+ui/estado/              hooks: datos.js (useDatos, usePremium, useCargaInicial, useVersionMayor, useEstadoMotor), menu.js (useMenu, el mismo
                           para Menú completo y simple), catalogo.js, perfil.js, peso.js, despensa.js
-                          (useDespensa), entreno.js (useEntreno), cuerpo.js (useCuerpo)
+                          (useDespensa), entreno.js (useEntreno), cuerpo.js (useCuerpo, el primero que va por el motor de
+                          sincronización, sincronizacion.md)
 ui/comun/               piezas reutilizadas: modal, tarjetas, idioma, categorias (iconos y colores),
                           cerrar-sesion, compartir (BotonCompartir), bloqueo-scroll (useBloqueoScroll), error-carga
-                          (pantalla de reintento y «Actualiza FoodDraft»), errores (mensajeErrorFuncion),
+                          (pantalla de reintento y «Actualiza FoodDraft»), aviso-motor (el aviso discreto de D-R4-2),
+                          errores (mensajeErrorFuncion),
                           mapa-corporal.jsx y sus trazados MIT (mapa-trazados.js), avatar.jsx (el chibi
                           de FitDraft y el monitor)
 ui/marco/               Shell (variables de tema y estilos de impresión, en cabecera.jsx), cabecera, menú
@@ -181,8 +183,9 @@ informes.js            informes cruzados del área Cuerpo: los 15 predefinidos (
                          y los de antes (informeCruzadoMes, declaradoPorSemana), aviso de actividad
                          (sesionesPorSemana, evaluarAvisoActividad) y de grupos sin entrenar
                          (ultimaVezPorGrupo, gruposSinEntrenar)
-cuerpo-diario.js       sueño y pasos de cada día (migrarDiario, apuntarSueno, apuntarPasos...) y favoritos
-                         de los informes (migrarFavoritos, alternarFavorito, idDeConstructor)
+cuerpo-diario.js       sueño y pasos de cada día (migrarDiario, apuntarSueno, apuntarPasos...), favoritos de los
+                         informes (migrarFavoritos, ponerEnFavoritos, quitarDeFavoritos, idDeConstructor) y sus
+                         operaciones del motor de sincronización (OPERACIONES_CUERPO, CLAVES_CUERPO)
 cuerpo-series.js       la serie de cada día con los datos reales (construirSerie), VARIABLES, valores por día
                          o semana, estadística honesta (pearson, pista, relacion, porCategoria, tablaXYZ) y
                          las preguntas del constructor (PREGUNTAS, FORMAS, resolverMontaje)
@@ -261,13 +264,15 @@ nada:
 | `exportacion` | entreno-calculo, entreno-ejercicios, entreno-nombres, i18n, objetivos (`PRESETS_COMIDAS`, solo el orden de las comidas), xlsx |
 | `xlsx` | zip |
 | `sincro-operaciones` | sincro-sellos |
+| `cuerpo-diario` | versiones, sincro-sellos (`gana`, `conSello`), sincro-operaciones (los resultados) |
 | `sincro-cola` | versiones, sincro-sellos, sincro-operaciones (`ordenar`) |
 | `sincro-motor` | sincro-sellos, sincro-operaciones, sincro-cola, versiones (`errorVersionMayor`) |
 
 No importan nada: `comun`, `macros`, `seleccion`, `objetivos`, `resumen-mensual`, `i18n`, `nevera`,
-`periodo`, `cuerpo-diario`, `mapa-corporal`, `consentimientos`, `zip`, `entreno-ejercicios`, `entreno-nombres`,
-`entreno-calculo` y `sincro-sellos`. `auth-bootstrap.jsx` carga `sincro-motor` y `sincro-operaciones` con un `import()`
-dinámico al entrar en la app (si fallaran, la app sigue sin el motor).
+`periodo`, `mapa-corporal`, `consentimientos`, `zip`, `entreno-ejercicios`, `entreno-nombres`,
+`entreno-calculo` y `sincro-sellos`. `auth-bootstrap.jsx` carga `sincro-motor`, `sincro-operaciones` y `cuerpo-diario` (las
+operaciones del registro) con un `import()` dinámico al entrar en la app; si fallaran, la carga de Cuerpo falla como sin
+conexión y «Reintentar» lo vuelve a intentar (`sincronizacion.md`).
 Los tres últimos del entreno reciben `ejercicioDe(id)` y `nombreDe` como funciones, para no depender de la
 biblioteca ni de los nombres. No hay ciclos.
 

@@ -21,9 +21,9 @@ Los documentos siguen teniendo la misma forma (`users/{uid}/keys/{clave}` con `{
 cambian. Lo único nuevo dentro de lo guardado son campos técnicos opcionales (`_sellos`, y en su subtarea `_aplicadas`,
 `_t`, `_g`, `_e`), que las copias de antes conservan y que no suben ninguna versión.
 
-**Qué claves van ya por el motor: ninguna.** El motor está hecho y probado (subtarea S1a), pero el registro de la app
-está vacío, así que la app se comporta como antes. Reparto (diseño, §6): sueño, pasos y favoritos (S1b), `data-v1` (S2),
-el entreno (S3), menús y despensa (S4), las comidas por meses (S5, que sube la versión de `data-v1`). Mientras tanto
+**Qué claves van ya por el motor: `cuerpo-diario-v1` (sueño y pasos) e `informes-favoritos-v1` (las estrellas de los
+informes)**, desde la subtarea S1b: son el piloto en producción. El motor lo hizo S1a. Reparto (diseño, §6): `data-v1`
+(S2), el entreno (S3), menús y despensa (S4), las comidas por meses (S5, que sube la versión de `data-v1`). Mientras tanto
 **cada clave va por uno de los dos caminos, nunca por los dos**; una operación que toque una clave de cada camino usa el
 de siempre para la que aún no se ha pasado.
 
@@ -35,19 +35,28 @@ de siempre para la que aún no se ha pasado.
 | `logica/sincro-operaciones.js` | El registro (`crearRegistro`), los tres resultados, aplicar una operación, lo que hace cada intento de la transacción (`aplicarGrupo`), lo que se ve (`vistaDe`) y qué confirmadas salen (`confirmadasQueSalen`) |
 | `logica/sincro-cola.js` | La forma de la cola y sus decisiones: leerla, compactar, marcar estados, grupos de envío, ritmo, esperas, errores permanentes |
 | `logica/sincro-motor.js` | El motor (`crearMotor`): cola con cerrojos, escucha, envío, versiones, cerrar. No toca nada global: recibe la nube y el entorno (`entornoDelNavegador`), así que `validacion/` lo prueba entero con una nube falsa |
-| `auth-bootstrap.jsx` | Crea el motor al entrar (`iniciarMotor`, `window.motor`), con el registro de la app (`CLAVES_DEL_MOTOR`, `OPERACIONES_DEL_MOTOR`); `transaccion` y `escuchar` en `makeFirestoreStorage`; lo cierra al cerrar sesión, al eliminar la cuenta y al cambiar de cuenta |
+| `auth-bootstrap.jsx` | Crea el motor al entrar (`iniciarMotor`, `window.motor`), con el registro de la app (`registroDelMotor`); `transaccion` y `escuchar` en `makeFirestoreStorage`; `window.arrancarMotor` (lo vuelve a arrancar si no se pudo); lo cierra al cerrar sesión, al eliminar la cuenta y al cambiar de cuenta; `navigator.storage.persist()` (abajo) |
 | `logica/versiones.js` | `protegerVersiones` envuelve también `transaccion` y `escuchar` (versión y pausa de «Eliminar cuenta», abajo) |
+| `logica/cuerpo-diario.js` | Las primeras claves y operaciones del registro (`CLAVES_CUERPO`, `OPERACIONES_CUERPO`): sueño, pasos y favoritos |
+| `ui/estado/cuerpo.js` | El primer hook que va por el motor (`useCuerpo`) |
+| `ui/estado/datos.js` | `useEstadoMotor`: lo que dice el motor, para la cabecera y para saber si la cuenta se ha eliminado |
+| `ui/marco/cabecera.jsx`, `ui/comun/aviso-motor.jsx`, `ui/comun/cerrar-sesion.jsx`, `ui/ajustes/exportar.js` | Lo que se ve: la cabecera, el aviso de D-R4-2, cerrar sesión con cambios sin enviar y «Descargar mis datos» (abajo, «Lo que ve la persona») |
 
-El motor se carga con un `import()` dinámico dentro de un `try`: si fallara, la app sigue sin él (hoy no lo necesita
-nadie). Sus módulos se piden al empezar a entrar en la app, a la vez que la interfaz y las firmas, para no alargar el
-arranque. Cuando una clave pase al motor, su carga dependerá de él.
+El motor se carga con un `import()` dinámico dentro de un `try`, junto con los módulos de las áreas que van por él (hoy,
+`cuerpo-diario`). Sus módulos se piden al empezar a entrar en la app, a la vez que la interfaz y las firmas, para no
+alargar el arranque, y se espera al motor antes de montar la app: así ya está escuchando cuando los hooks piden sus
+claves. **Si no arranca** (casi siempre, sin red al pedir sus archivos), la carga de las claves que van por él falla como
+una lectura sin conexión: la app enseña «Reintentar», que lo vuelve a arrancar (`window.arrancarMotor`). Nunca se cae al
+camino de antes (`window.storage.set`) para esas claves.
 
 ## Cómo pasar una clave al motor (S1b-S4)
 
-1. **La clave**, en `CLAVES_DEL_MOTOR`: `{ migrar(guardado) }`, con la migración de siempre pero **determinista** (un id
-   que falte se deriva del contenido y la posición, nunca con `uid()`: la pantalla y la transacción tienen que dar lo
-   mismo). Si guarda sus marcas fuera de `_sellos` (los menús), también `podar` y `selloMaximo`.
-2. **Las operaciones**, en el módulo de su área de `logica/` y registradas en `OPERACIONES_DEL_MOTOR`: `{ claves(args),
+1. **La clave**, exportada desde el módulo de su área (como `CLAVES_CUERPO`) y añadida en `registroDelMotor`
+   (`auth-bootstrap.jsx`), con su módulo en `cargarModulosMotor`: `{ migrar(guardado) }`, con la migración de siempre pero
+   **determinista** (un id que falte se deriva del contenido y la posición, nunca con `uid()`: la pantalla y la
+   transacción tienen que dar lo mismo) y que **conserve lo que no conoce** (si no, cada foto borraría `_sellos`). Si
+   guarda sus marcas fuera de `_sellos` (los menús), también `podar` y `selloMaximo`.
+2. **Las operaciones**, en el módulo de su área de `logica/` (como `OPERACIONES_CUERPO`) y añadidas en el mismo sitio: `{ claves(args),
    aplicar(estados, args, ctx), datos?(args) }`. `aplicar` recibe `{ clave: valor | null }` (congelado) y
    `ctx = { id, creada, ahora }`, y devuelve `{ resultado, estados }` con solo lo que cambia. Reglas (diseño, §5.1):
    - **deterministas**: lo aleatorio, los ids, las fechas y horas que son datos se deciden al crear y van en `args`;
@@ -61,12 +70,20 @@ arranque. Cuando una clave pase al motor, su carga dependerá de él.
      **solo** si se edita algo que de verdad ya no existe (sale el aviso de D-R4-2);
    - respetan las versiones y conservan lo que no conocen; **nunca se quitan ni cambian de significado** (la cola puede
      tener operaciones de otra versión de la app): si hay que cambiar una, se crea otra con otro nombre;
-   - `datos(args)` solo en las «pon» o «editar» cuyo efecto depende únicamente de esos datos: permite compactar.
-3. **El hook**: `await motor.cargar(clave)` en su cargador (falla como hoy: sin conexión, ilegible, versión mayor),
-   `motor.suscribir(clave, fn)` y `motor.hacer(nombre, args)`, que devuelve `{ resultado }`: `aplicada`, `hecha` (no
-   cambiaba nada: no se guarda), `descartada` (lo editado ya no existe: aviso de D-R4-2), `bloqueado` (versión más nueva o
-   cuenta eliminada) o `error` (la operación lanza al aplicarla: un fallo del código). Deja de llamar a
-   `window.storage.set` para esa clave y pierde su guardado automático: se guarda lo que se hace, no el estado.
+   - `datos(args)` solo en las «pon» o «editar» (o «quita») cuyo efecto depende únicamente de esos datos: permite
+     compactar.
+   - **«Quitar» también deja su sello**, aunque lo quitado ya no esté (lo quitó antes otro aparato): es una decisión con
+     hora como las demás, y así lo puesto antes en otro aparato no vuelve al llegar tarde (así lo hacen las de Cuerpo).
+3. **El hook** (el modelo es `ui/estado/cuerpo.js`): `await motor.cargar(clave)` en su cargador (falla como hoy: sin
+   conexión, ilegible, versión mayor; sin motor, como sin conexión), `motor.suscribir(clave, fn)` y
+   `motor.hacer(nombre, args)`, que devuelve `{ resultado }`: `aplicada`, `hecha` (no cambiaba nada: no se guarda),
+   `descartada` (lo editado ya no existe: el motor avisa a la app, D-R4-2), `bloqueado` (versión más nueva o cuenta
+   eliminada) o `error` (la operación lanza al aplicarla: un fallo del código). Deja de llamar a `window.storage.set`
+   para esa clave y pierde su guardado automático: se guarda lo que se hace, no el estado. **Manda solo lo que ha
+   cambiado** (§5.1, regla 3): si lo que se pide ya es lo que se ve, no hace nada (tocar «Apuntar» con los mismos valores,
+   o salir de un campo sin haberlo tocado, no crea una operación que ganaría con una hora más nueva a un cambio del otro
+   aparato que este aún no ha visto). Un campo de texto no se pone al día con lo que llega mientras se escribe en él
+   (los pasos, `ui/cuerpo/pasos.jsx`).
 4. **Pruebas** en `validacion/`: cada operación determinista, idempotente (también tras una respuesta perdida) y
    descartada cuando falta lo que toca, y sus choques con dos aparatos sobre la nube falsa de `validacion/sincro-pruebas.js`.
 5. **Documentación**: los campos técnicos nuevos en `diccionario-datos.md` (como técnicos, T; la exportación no los
@@ -177,10 +194,44 @@ arranque. Cuando una clave pase al motor, su carga dependerá de él.
   cuenta en ese estado, también cuenta como confirmación.
 - **Cerrar sesión** (`signOutUser`): lo primero, el motor se cierra (escucha y envío parados; lo que llegue tarde de esa
   sesión no toca nada) y su cola se borra del aparato (D-R4-4, «cerrar igualmente»: en un aparato compartido no se quedan
-  datos de salud de esa cuenta). Avisar si hay cambios sin enviar y dejar esperar es cosa de la pantalla (S1b); desde
-  aquí tiene que poder cerrarse siempre, también desde «Actualiza FoodDraft».
+  datos de salud de esa cuenta). Antes, la confirmación avisa si hay cambios sin enviar y deja esperar (abajo, «Lo que ve
+  la persona»); desde aquí tiene que poder cerrarse siempre, también desde «Actualiza FoodDraft».
 - Si Firebase cierra la sesión por su cuenta sin que el motor haya visto desaparecer los datos (sesión revocada), la cola
   se queda para cuando esa cuenta vuelva a entrar.
+
+## Lo que ve la persona (S1b)
+
+- **La cabecera** (`estadoGuardado`, `ui/marco/cabecera.jsx`, con `resumenParaCabecera` de `logica/sincro-cola.js` y
+  `useEstadoMotor`): un solo indicador para los dos caminos de guardado, por orden: **«Sin guardar»** si los datos
+  principales no se han podido guardar o si el motor tiene cambios que no van a salir solos (apartados, pendientes que
+  esta copia no conoce, cambios solo en la memoria de la pestaña o el envío parado); **«Se guardará al volver la
+  conexión»** (D-R4-3, con el icono de la nube tachada) si el motor tiene cambios esperando y no hay conexión;
+  **«Guardando…»** y **«Guardado»**. Las confirmadas ya están en el servidor y no cuentan. Los datos principales, que aún
+  no van por el motor, siguen diciendo «Guardando…» sin conexión hasta S2.
+- **El aviso de D-R4-2** (`ui/comun/aviso-motor.jsx`): un aviso pequeño abajo, que se va solo a los 6 s, cuando se
+  descarta un cambio porque lo que editaba ya no existe (lo descarte el servidor o `hacer` al momento). Llega con el
+  evento `fooddraft:motor` (`tipo: "descartada"`). Una respuesta perdida que se repite no avisa (sale «hecha»). Hoy ninguna
+  operación de Cuerpo puede descartarse (el diario y las estrellas son de la cuenta): queda listo para S2-S4.
+- **Cerrar sesión con cambios sin enviar** (D-R4-4, `ui/comun/cerrar-sesion.jsx`): la confirmación dice cuántos cambios
+  aún no han llegado a la cuenta (`motor.porEnviar()`) y deja **esperar** (se envían ya y la sesión se cierra sola en
+  cuanto salen; sin conexión, cuando vuelva) o **cerrar igualmente**. Los que no van a salir (apartados, de una versión
+  más nueva) se cuentan aparte y el texto recuerda que «Descargar mis datos» los saca. Con la app bloqueada (versión,
+  cuenta eliminada) o el envío parado no se ofrece esperar.
+- **La cuenta eliminada en otro aparato**: `app.jsx` deja de enseñar la app y pone el error de carga sin «Reintentar»
+  (`ErrorCarga` con `motivo="eliminada"`): volver a cargar no la trae, y los cargadores que aún no van por el motor
+  tomarían el «no existe» por una cuenta nueva. La sesión se cierra sola en cuanto Authentication lo confirma.
+- **«Descargar mis datos»** (§5.11, `ui/ajustes/exportar.js`): antes de leer nada, `motor.esperarEnvio()` envía lo
+  pendiente y espera a que salga (15 s como mucho; si no sale, la descarga falla como sin conexión: no exporta como
+  guardado lo que no lo está). Lo que no va a salir (`motor.sinGuardar()`: apartados y pendientes desconocidas) va en
+  `soloEsteAparato.cambiosSinGuardar` y no bloquea la descarga. Los campos técnicos (`_sellos`, `_aplicadas`, `_t`, `_g`,
+  `_e`) no salen (`sinCamposTecnicos`, `logica/exportacion.js`; `VERSION_EXPORTACION` 2).
+- **`navigator.storage.persist()`** (§5.12, `pedirAlmacenPersistente` en `auth-bootstrap.jsx`): se pide una vez por
+  visita, solo con la app instalada (`display-mode: standalone`) en un navegador Chromium (`navigator.userAgentData`):
+  Chrome y los demás Chromium nunca abren una ventana de permiso para esto. En Firefox (que sí pregunta) y Safari no se
+  pide: una ventana de permiso nueva es una decisión de Pablo.
+- **El texto de privacidad** (D-R4-9, `privacidad.datosDispositivo`, 5 idiomas): los cambios esperan en el dispositivo,
+  también los de salud, hasta que llegan a la cuenta, y se borran al llegar o, como muy tarde, al cerrar sesión o eliminar
+  la cuenta. Pablo decidió el 19-nov que no hace falta volver a firmar (mismos datos, finalidad y destinatarios).
 
 ## Límites conocidos
 
@@ -210,10 +261,17 @@ arranque. Cuando una clave pase al motor, su carga dependerá de él.
   (también lo suyo), y sin caché persistente cada reconexión vuelve a descargar las claves escuchadas.
 - Las claves con plantilla (los meses del entreno) se pueden registrar (`patrones`), pero no se escuchan solas y una
   confirmada solo sale de la cola mirando una foto: S3 tiene que abrir su escucha cuando hagan falta.
+- Un cambio apartado deja la cabecera en «Sin guardar» hasta que sale (al abrir la app se vuelven a probar los que
+  lanzaban o el servidor rechazaba) o se cierra sesión. No hay una pantalla que los enseñe uno a uno: los saca «Descargar
+  mis datos».
+- `navigator.storage.persist()` solo se pide en Chromium con la app instalada: en Safari (en una pestaña) lo guardado
+  por la web, cola incluida, se borra tras 7 días sin entrar en ella (la PWA instalada no lo sufre).
 
 ## Pruebas
 
-`validacion/sincro-pruebas.js` (siete grupos «Sincronización (R4)», que importa `validacion/tests.js`):
+`validacion/sincro-pruebas.js` (siete grupos «Sincronización (R4)» del motor y tres «Sincronización (R4, S1b)» con las
+operaciones de verdad de Cuerpo, la cabecera, `porEnviar`, `sinGuardar` y `esperarEnvio`; los importa
+`validacion/tests.js`):
 
 - lógica pura de sellos, reloj, operaciones y cola, con los valores calculados a mano;
 - el motor entero contra una **nube falsa** que imita lo que hace Firestore: transacciones que chocan y se repiten,
@@ -224,4 +282,5 @@ arranque. Cuando una clave pase al motor, su carga dependerá de él.
   puede ir adelantado), y **pestañas** con su motor. El tiempo es virtual (`mundo.avanzar(ms)`), así que los casos son
   deterministas. La nube va envuelta en el `protegerVersiones` de verdad.
 
-Para una clave nueva, copia un caso de dos aparatos y cambia las operaciones de prueba por las de verdad.
+Para una clave nueva, copia un caso de dos aparatos y cambia las operaciones de prueba por las de verdad (como
+`grupoCuerpoDosAparatos`, con el registro de la app).

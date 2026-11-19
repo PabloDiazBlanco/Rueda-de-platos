@@ -69,7 +69,7 @@ cambiar esas entradas: dentro, todo se importa por nombre corto.
 - Capas a pantalla completa: `useBloqueoScroll` (`ui/comun/bloqueo-scroll.js`). Nunca guardes y devuelvas
   `document.body.style.overflow` a mano (al cerrarse en otro orden, la página se queda sin scroll).
 - `z-index`: gimnasio 5 (botones 6-7) · barra 30 · pastilla de entreno 31 · menú lateral 40/41 · capas a
-  pantalla completa 45 · modales 50 · `HistoriaScreen` 9999 (detalle en `documentacion/navegacion.md`).
+  pantalla completa 45 · modales 50 · aviso discreto del motor 60 · `HistoriaScreen` 9999 (detalle en `documentacion/navegacion.md`).
 - Toda animación tiene versión para «reducir movimiento».
 - Comodidades del dispositivo en `localStorage` con prefijo `fooddraft:` (siempre con try/catch); datos de la
   cuenta, en `window.storage` con prefijo `rueda-de-platos:`.

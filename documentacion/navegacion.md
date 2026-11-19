@@ -56,13 +56,19 @@ La app son tres **áreas** y una zona **común** sin área:
   están en `Shell`.
 - **Cabecera**: el título grande dice el área («Tu recetario», «Tu entreno», «Tu cuerpo»; «Tu cuenta» en la
   zona común); el rótulo pequeño es «FoodDraft», salvo en FitDraft, que dice «FitDraft» (el `rotulo` de su
-  entrada en `AREAS`; es una marca, no se traduce).
+  entrada en `AREAS`; es una marca, no se traduce). A la derecha, el indicador de guardado (`estadoGuardado`), uno
+  solo para los datos principales y lo que va por el motor de sincronización (R4): «Sin guardar», «Se guardará al
+  volver la conexión» (con la nube tachada; en un móvil estrecho, en dos líneas), «Guardando…» o «Guardado»
+  (`sincronizacion.md`, «Lo que ve la persona»).
+- **Aviso discreto** (`ui/comun/aviso-motor.jsx`, R4): un cambio descartado porque lo que editaba se había borrado
+  en otro aparato (D-R4-2). Abajo, encima de la barra, sin tapar nada que se pueda tocar, y se va solo.
 - **«← Gimnasio»**: `navegar(destino, params, { volver: true })` recuerda de dónde se viene, y `app.jsx`
   pinta arriba la vuelta mientras se siga en esa pestaña. Hoy solo lo usa el gimnasio dibujado (Progreso,
   Historial, Rutinas y la ficha de un ejercicio).
 - **Cerrar sesión** (`ui/comun/cerrar-sesion.jsx`, con una confirmación breve) está en Ajustes y, en
   pequeño arriba a la derecha, en las pantallas de antes de la app («Antes de empezar», asistente de perfil y
-  cuestionario), por si se ha entrado con otra cuenta. Lo cierra `window.signOutUser` (`auth-bootstrap.jsx`).
+  cuestionario), por si se ha entrado con otra cuenta. Lo cierra `window.signOutUser` (`auth-bootstrap.jsx`). Con
+  cambios del motor aún sin enviar, la confirmación lo dice y deja esperar a que salgan o cerrar igualmente (D-R4-4).
 - **«Antes de empezar»** (`ui/onboarding/antes-de-empezar.jsx`) no es una pantalla de `PANTALLAS`: la pinta
   `auth-bootstrap.jsx` antes de montar la app, sin cabecera, barra ni menú (`arquitectura.md`, «Cuentas»).
 
@@ -76,6 +82,7 @@ La app son tres **áreas** y una zona **común** sin área:
 | Menú lateral | 40 / 41 |
 | Sesión de entreno, `CapaCompleta`, paneles de la nevera | 45 |
 | Modales y mapa de la rutina (`ui/entreno/mapa-rutina.jsx`) | 50 |
+| Aviso discreto del motor de sincronización (`ui/comun/aviso-motor.jsx`): puede llegar con cualquier capa abierta | 60 |
 | `HistoriaScreen` de `auth-bootstrap.jsx` («Por qué existe esta app») | 9999 |
 
 Las capas a pantalla completa (sesión, `CapaCompleta`, paneles de la nevera) bloquean el scroll con

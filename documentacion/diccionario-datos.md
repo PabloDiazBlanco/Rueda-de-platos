@@ -450,8 +450,8 @@ planificado convive con lo hecho, y se pierde al terminar (H7). Copias en el apa
 
 ### 9.1 `cuerpo-diario-v1`: sueño y pasos
 
-`{ version, dias }`, con `dias.<fecha>` = `{ sueno?, pasos? }`. Un día sin nada no se guarda. **Medidas**, a mano.
-Salud: S. Migración `migrarDiario`.
+`{ version, dias, _sellos? }`, con `dias.<fecha>` = `{ sueno?, pasos? }`. Un día sin nada no se guarda. **Medidas**, a
+mano. Salud: S. Migración `migrarDiario`. Va por el motor de sincronización entre aparatos (R4, `sincronizacion.md`).
 
 | Campo | Qué es | Tipo y unidad | Si falta | Para estudios |
 |---|---|---|---|---|
@@ -459,11 +459,13 @@ Salud: S. Migración `migrarDiario`.
 | `sueno.horas` | Horas dormidas | h, de cuarto en cuarto, **recortadas a 3-11** | sin `sueno` = sin dato | Lo de fuera del rango se guarda como el borde (H4). Sin fuente (H5) |
 | `sueno.calidad` | Cara elegida | 2, 4, 6, 8 o 10 (escala 1-10) | `null` = no la puso | — |
 | `pasos` | Pasos del día | entero, 0-100 000 | sin el campo = sin dato; **0 es «no anduve»** | Sin fuente (H5) |
+| `_sellos` | **Técnico (T)**: hora del último cambio de cada dato, `{ "dias.<fecha>.sueno" \| "dias.<fecha>.pasos": [ms, id de la operación] }`, para decidir qué cambio gana entre dos aparatos. Se podan los de más de 400 días. Un dato quitado conserva su sello | objeto | sin el campo = ningún cambio por el motor todavía | No es de la persona: **no sale en la exportación** |
 
 ### 9.2 `informes-favoritos-v1`
 
-`{ version, lista }`: informes con estrella, `{ id, tipo: pre | cons, spec? }`, con `spec` = `{ pregunta, huecos,
-periodo, vista }` en los montados en el constructor. Preferencia (T); sin interés para estudios.
+`{ version, lista, _sellos? }`: informes con estrella, `{ id, tipo: pre | cons, spec? }`, con `spec` = `{ pregunta,
+huecos, periodo, vista }` en los montados en el constructor. Preferencia (T); sin interés para estudios. Va por el motor
+de sincronización; `_sellos` (`{ "lista.<id>": [ms, id] }`) es técnico (T), como en 9.1, y no sale en la exportación.
 
 ---
 
@@ -477,7 +479,7 @@ cuenta y se borran con «Eliminar cuenta» en ese aparato.
 | `fooddraft:periodo-v1:<uid>` | Período: `{ version, regla, relaciones }`, dos listas de días locales (`migrarPeriodo`) | **S** (regla) y **VS** (`relaciones`: días con relaciones sexuales) | La regla, solo con un consentimiento propio; `relaciones`, nunca |
 | `fooddraft:entreno-borrador:<uid>` | Copia inmediata del borrador del entreno | s? | Copia |
 | `fooddraft:entreno-pendientes:<uid>` | Sesiones terminadas aún sin confirmar en la nube (misma forma que 8.2) | s? | Copia: lo que haya aquí aún no está en la nube |
-| `fooddraft:pendientes:<uid>` (y sus variantes por pestaña e ilegible, `datos.md`) | Cola del motor de sincronización (`sincronizacion.md`): `{ version, ops, tocada }`, cada operación `{ id, op, args, creada, claves, estado, ... }` con sus datos en `args`. Hoy siempre vacía: ninguna clave pasa aún por el motor | s? (lo que lleven las operaciones) | Copia: lo pendiente aún no está en la nube; lo apartado no llegará |
+| `fooddraft:pendientes:<uid>` (y sus variantes por pestaña e ilegible, `datos.md`) | Cola del motor de sincronización (`sincronizacion.md`): `{ version, ops, tocada }`, cada operación `{ id, op, args, creada, claves, estado, ... }` con sus datos en `args`. Desde S1b lleva el sueño, los pasos y las estrellas mientras no llegan a la cuenta (las demás claves, en su subtarea) | **S** (el sueño y los pasos; más adelante, lo que lleven las demás operaciones) | Copia: lo pendiente aún no está en la nube; lo apartado no llegará (la exportación lo saca aparte, `soloEsteAparato.cambiosSinGuardar`) |
 | `fooddraft:buzon-avisos:<uid>` | Lo último que este aparato escribió en el buzón | — | Técnica |
 | `fooddraft:verificacion-enviada:<uid>`, `fooddraft:push-token-v1-borrado:<uid>`, `rueda-de-platos:migrated:<uid>` | Marcas técnicas | — | — |
 | `fooddraft:avisos-estrenar-token`, `fooddraft:idioma`, `fooddraft:ultima-pantalla`, vistas, avisos y juegos | Comodidades del navegador, sin cuenta (lista en `datos.md`) | — | — |
@@ -532,7 +534,7 @@ Ajustes → Privacidad descarga un ZIP con todo lo de este documento (`logica/ex
 
 | En `datos.json` | Qué es | Sección |
 |---|---|---|
-| `formato`, `versionFormato` | `fooddraft-exportacion` y la versión de esta forma (`VERSION_EXPORTACION`) | — |
+| `formato`, `versionFormato` | `fooddraft-exportacion` y la versión de esta forma (`VERSION_EXPORTACION`: 2 desde R4, S1b) | — |
 | `exportadoEn`, `zonaHorariaDelAparato`, `idioma`, `unidades` | Cuándo (UTC), la zona del aparato **en ese momento** (no la de cada dato), el idioma y las unidades | — |
 | `cuenta.autenticacion` | `email`, `proveedor`, `emailVerificado`, `creada`, `ultimoAcceso` (ISO 8601) | 1 |
 | `cuenta.ficha` | `users/{uid}` tal cual, o `null` | 2 |
@@ -547,9 +549,11 @@ Ajustes → Privacidad descarga un ZIP con todo lo de este documento (`logica/ex
 | `entreno.enCurso` | El entreno a medias, o `null` | 8.5 |
 | `cuerpo.diario`, `cuerpo.favoritos` | `cuerpo-diario-v1` e `informes-favoritos-v1` | 9 |
 | `soloEsteAparato.periodo` | El período de este aparato (`regla`, `relaciones`) | 10 |
+| `soloEsteAparato.cambiosSinGuardar` | Cambios de este aparato que no se han podido guardar en la cuenta (apartados por el motor, o de una versión más nueva de la app), tal como se hicieron: `[{ id, operacion, datos, hechoEn (ISO), motivo }]`, del más antiguo al más reciente. No están en el resto del archivo | 10 |
 
 Las marcas de tiempo de Firestore salen como texto ISO 8601. No van: el índice del entreno (se rehace a partir de
-las sesiones) ni las comodidades del aparato.
+las sesiones), las comodidades del aparato ni los campos técnicos del motor de sincronización (`_sellos`, `_aplicadas`,
+`_t`, `_g`, `_e`). Antes de exportar se envía lo pendiente y se espera a que salga (`datos.md`, «Descargar mis datos»).
 
 **Las tablas**, una fila por medida, en dos formatos con los mismos datos (casilla vacía = sin dato; 1 y 0 = sí y
 no):
