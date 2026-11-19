@@ -89,8 +89,13 @@ hasta, inst, avisado }`.
      pendiente vaciaba la nube aunque otro aparato tuviera en curso otro entreno. Al volver a abrir la app en ese
      aparato, el «no hay entreno», más reciente, ganaba y el entreno desaparecía.
    - **Al abrir** (`decidirBorradorAlCargar`): si la nube no se pudo leer, o una subida del borrador falla, el
-     borrador queda «sin subir» y se intenta al volver la conexión. Va aparte de la cola de terminados, para que
-     vaciar la cola no lo dé por subido.
+     borrador queda «sin subir». Se intenta al volver la conexión y al volver a la app (con cobertura débil el
+     evento `online` puede no llegar nunca). Va aparte de la cola de terminados, para que vaciar la cola no lo dé
+     por subido.
+   - **Tras abrir sin conexión**, lo que se enseña es la copia del aparato, sin comparar con nada. El primer
+     intento con red decide **igual que la carga con conexión**: si en la nube hay algo más nuevo (un entreno que
+     siguió o se terminó en otro aparato), no se escribe y se enseña lo de la nube. Solo si la persona ya ha tocado
+     la sesión se sube lo suyo, que es más nuevo (la misma sesión en dos aparatos, abajo).
    - **Límites conocidos** (los resuelve la sincronización completa de R4,
      `local/auditoria-2026-11/13-r4-diseno-sincronizacion.md`, subtarea S3):
      - dos entrenos distintos a la vez en dos aparatos: una sesión en curso se sube encima de otra, como siempre
