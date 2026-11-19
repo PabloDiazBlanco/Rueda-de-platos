@@ -41,7 +41,7 @@ import {
 import {
   PENDIENTE, CONFIRMADA, APARTADA, claveCola, claveColaPestana, claveColaIlegible, pestanaDeClave, colaVacia, leerCola,
   textoCola, cabeEnPresupuesto, cubre, anadir, marcar, reanudarApartadas, fusionarColas, maxCreada, grupos, debeRepender,
-  esperaEntreEnvios, ritmoAnormal, esperaReintento, esErrorPermanente, ESPERA_AGRUPAR_MS, ADOPTAR_TRAS_MS,
+  esperaEntreEnvios, ritmoAnormal, esperaReintento, esErrorPermanente, desdeCuandoFoto, ESPERA_AGRUPAR_MS, ADOPTAR_TRAS_MS, VENTANA_ENVIOS_MS,
 } from "sincro-cola";
 import { errorVersionMayor } from "versiones";
 
@@ -132,7 +132,7 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
   const enVuelo = new Set(); //  claves con una transacción en marcha
   const fallos = new Map(); //   clave → fallos pasajeros seguidos
   const esperaHasta = new Map(); // clave → no reintentar antes de
-  const envios = new Map(); //   clave → horas de sus últimos envíos (último minuto)
+  const envios = new Map(); //   clave → horas de sus últimos envíos (últimos 10 minutos)
   const aislar = new Set(); //   ids que se envían de una en una para saber cuál rechaza el servidor
   const cambiando = new Set(); // ids con un cambio de estado ya pedido (para no pedirlo dos veces)
   let creaciones = [];
@@ -353,8 +353,11 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
     ponerValores(nuevos);
     // Solo se apartan las pendientes: una confirmada que ya no se puede aplicar está en el servidor y sale de la cola
     // por su camino (revisarConfirmadas). Si se pidiera apartarla, `marcar` no la cambiaría y se volvería a pedir sin fin.
+    // Y nunca las que esta copia de la app no conoce: la cola es de todas las pestañas, y una pestaña abierta desde antes
+    // de actualizar la app apartaría las operaciones nuevas de las demás (revisión de S1a, I1). Simplemente no las aplica
+    // ni las envía; las cuenta en el estado (`desconocidas`), y saldrán desde una pestaña que las conozca.
     const pendientes = new Set(entradasAhora.filter((e) => e.estado === PENDIENTE).map((e) => e.id));
-    const porApartar = apartar.filter((a) => pendientes.has(a.id) && !cambiando.has(a.id));
+    const porApartar = apartar.filter((a) => a.motivo !== MOTIVOS.DESCONOCIDA && pendientes.has(a.id) && !cambiando.has(a.id));
     if (porApartar.length) {
       porApartar.forEach((a) => avisar(`Cambio apartado (${a.motivo}${a.error ? ": " + a.error : ""}): no se aplica ni se envía, y se guarda en este aparato.`));
       cambiarEntradas({ apartar: porApartar });
@@ -362,8 +365,11 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
     revisarConfirmadas(t);
     emitirEstado();
   }
+  // Las claves con las que se agrupa y se envía una entrada, calculadas con el código de esta copia. Una que no se puede
+  // calcular (operación desconocida, o `claves()` que lanza) no entra en ningún grupo: no se envía desde aquí. La pista
+  // `claves` de la cola no se usa para eso: una pestaña que no conoce la operación no tiene que enviarla.
   function clavesParaAgrupar(e) {
-    return registro.clavesDe(e) || (Array.isArray(e.claves) && e.claves.length ? e.claves : null);
+    return registro.clavesDe(e);
   }
   // Las confirmadas que ya no cambian nada en la foto salen; las que siguen cambiando algo pasado un rato (con una foto
   // llegada después de confirmarse) vuelven a pendiente y se reenvían (§5.7, R3-M2).
@@ -378,7 +384,8 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
     const repender = confirmadas.filter((e) => {
       if (salen.has(e.id)) return false;
       const claves = clavesParaAgrupar(e) || [];
-      const fotoDespues = claves.length > 0 && claves.every((k) => (fotoEn.get(k) || 0) > e.confirmadaEn);
+      const desde = desdeCuandoFoto(e);
+      const fotoDespues = claves.length > 0 && claves.every((k) => (fotoEn.get(k) || 0) >= desde);
       return debeRepender(e, t, fotoDespues);
     }).map((e) => e.id);
     const quitar = [...salen].filter((id) => !cambiando.has(id));
@@ -412,11 +419,11 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
     programarRepaso();
   }
   // Cambia el estado de unas entradas, estén en la cola compartida o en la memoria de esta pestaña.
-  function cambiarEntradas({ confirmar = [], quitar = [], apartar = [], repender = [] }) {
+  function cambiarEntradas({ confirmar = [], quitar = [], apartar = [], repender = [] }, { enviadaEn } = {}) {
     const t = ahora();
     const ids = [...confirmar, ...quitar, ...apartar.map((a) => a.id), ...repender];
     ids.forEach((id) => cambiando.add(id));
-    const cambios = { confirmar, quitar, apartar, repender, ahora: t };
+    const cambios = { confirmar, quitar, apartar, repender, ahora: t, enviadaEn: esNumero(enviadaEn) ? enviadaEn : t };
     memoria = marcar({ ops: memoria }, cambios).ops;
     locales = marcar({ ops: locales }, { ...cambios, confirmar: [], repender: [] }).ops;
     return modificarCola((c) => marcar(c, cambios)).finally(() => {
@@ -433,6 +440,8 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
     const cuenta = (est) => todas.filter((e) => e.estado === est).length;
     return {
       pendientes: cuenta(PENDIENTE),
+      // Pendientes o confirmadas que esta copia de la app no conoce (de una versión más nueva): no salen desde aquí.
+      desconocidas: todas.filter((e) => e.estado !== APARTADA && !registro.operacion(e.op)).length,
       confirmadas: cuenta(CONFIRMADA),
       apartadas: cuenta(APARTADA),
       soloEnMemoria: memoria.length,
@@ -600,7 +609,17 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
   }
   function alErrorEscucha(clave, err) {
     if (!vivo) return;
+    // Se para de verdad: el error puede venir del envoltorio de versiones (logica/versiones.js), con el onSnapshot de
+    // dentro aún vivo y cobrando una lectura por cambio (revisión de S1a, M3). Si ya lo cerró Firestore, no pasa nada.
+    const esta = escuchas.get(clave);
     escuchas.delete(clave);
+    if (esta) {
+      try {
+        esta.quitar();
+      } catch (e) {
+        // ya estaba cerrada
+      }
+    }
     if (err && err.versionMayor) {
       bloquearPorVersion(err.info);
       return;
@@ -665,8 +684,9 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
     const l = envios.get(k);
     return l && l.length ? l[l.length - 1] : -Infinity;
   };
+  // Se guardan los de los últimos 10 minutos: el escalón de 30 s del ritmo los cuenta (esperaEntreEnvios).
   function anotarEnvio(k, t) {
-    const l = (envios.get(k) || []).filter((x) => t - x < 60000);
+    const l = (envios.get(k) || []).filter((x) => t - x < VENTANA_ENVIOS_MS);
     l.push(t);
     envios.set(k, l);
   }
@@ -786,8 +806,10 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
     const descartadas = [];
     for (const e of entradas) {
       const res = r.resultados && r.resultados[e.id];
-      if (res === APLICADA) confirmar.push(e.id);
-      else if (res === HECHA) quitar.push(e.id);
+      // «Hecha» también pasa a confirmada: tras una respuesta perdida, la foto con lo escrito puede no haber llegado aún,
+      // y quitarla ya haría que la pantalla fuera un momento hacia atrás (revisión de S1a, M2). La saca de la cola la
+      // misma prueba que a las demás (al momento, si la foto ya la tiene o algo más nuevo la supera).
+      if (res === APLICADA || res === HECHA) confirmar.push(e.id);
       else if (res === DESCARTADA) {
         quitar.push(e.id);
         descartadas.push(e);
@@ -796,7 +818,7 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
     const apartar = r.apartar || [];
     apartar.forEach((a) => avisar(`Cambio apartado al enviarlo (${a.motivo}${a.error ? ": " + a.error : ""}): no se aplica ni se envía, y se guarda en este aparato.`));
     entradas.forEach((e) => aislar.delete(e.id));
-    await cambiarEntradas({ confirmar, quitar, apartar });
+    await cambiarEntradas({ confirmar, quitar, apartar }, { enviadaEn: t0 });
     if (vivo) descartadas.forEach((e) => avisarApp({ tipo: "descartada", id: e.id, op: e.op, args: e.args }));
   }
   function esperarTrasFallo(claves) {
@@ -826,7 +848,10 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
       esperarTrasFallo(claves);
       return;
     }
-    if (esErrorPermanente(e)) {
+    // Un rechazo al **leer** nunca es culpa de las operaciones (App Check sin token válido, la sesión...): las reglas
+    // dejan leer las claves propias, así que es pasajero y se reintenta, aunque el código diga «para siempre». Si no,
+    // un rato sin App Check apartaría todo lo pendiente (revisión de S1a, I2). auth-bootstrap.jsx marca esos errores.
+    if (esErrorPermanente(e) && !(e && e.alLeer)) {
       // El servidor rechaza el grupo entero para siempre (reglas, tamaño). Para saber cuál es, se envían de una en una;
       // la que lo siga rechazando sola se aparta, y las demás salen.
       if (entradas.length > 1) {
@@ -867,7 +892,9 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
   // - "aplicada": se ve ya y saldrá en cuanto toque;
   // - "hecha": no cambia nada (ya estaba así): no se guarda;
   // - "descartada": lo que se quería editar ya no existe: no se guarda, y la app avisa (D-R4-2);
-  // - "bloqueado": la app está bloqueada (versión más nueva, cuenta eliminada): no se hace nada.
+  // - "bloqueado": la app está bloqueada (versión más nueva, cuenta eliminada): no se hace nada;
+  // - "error": la operación lanza (o hace algo que no debe) al aplicarla aquí: no se guarda, la consola avisa y `error`
+  //   dice por qué. Es un fallo del código: el hook puede tratarlo como «no se ha podido hacer».
   // Lanza si la operación no existe o sus claves no se han cargado (es un fallo del código, no del usuario).
   function hacer(nombre, args) {
     if (!vivo) throw new Error("El motor de sincronización está cerrado");

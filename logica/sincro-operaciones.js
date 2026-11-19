@@ -297,13 +297,15 @@ export function vistaDe({ registro, base, entradas, ahora }) {
 // Funciona porque toda operación deja marca de lo que ha hecho: una que aún no está en la foto cambia algo, al menos su
 // sello. Se aplican acumuladas, en orden: si dos confirmadas dependen una de otra (crear un plato y luego editarlo) y la
 // foto aún no tiene ninguna, la segunda se mira sobre la primera ya aplicada; si no, saldría antes de tiempo y la
-// pantalla iría un momento hacia atrás. Las que no se pueden aplicar (ya están en el servidor) también salen.
+// pantalla iría un momento hacia atrás. Las que no se pueden aplicar (ya están en el servidor) también salen, salvo las
+// que esta copia de la app no conoce: no puede saber si la foto ya las contiene, así que las deja para la pestaña que sí
+// las conoce (revisión de S1a, I1).
 export function confirmadasQueSalen({ registro, base, entradas, ahora }) {
   let estados = base;
   const salen = [];
   for (const entrada of entradas) {
     const r = aplicarOperacion(registro, entrada, estados, ahora);
-    if (r.faltan) continue;
+    if (r.faltan || r.apartar === MOTIVOS.DESCONOCIDA) continue;
     if (r.apartar || r.estados === estados) {
       salen.push(entrada.id);
       continue;

@@ -126,12 +126,13 @@ export function anadir(cola, entrada, registro) {
 
 // Cambia el estado de las entradas nombradas (las que ya no estén, se ignoran: otra pestaña o la compactación las han
 // quitado). Devuelve la misma cola si no cambia nada.
-// - `confirmar`: ya están en el servidor (se marcan con la hora, para la ventana de §5.7). Vale también para una que
-//   otra pestaña había apartado mientras salía: si el servidor la tiene, está confirmada;
+// - `confirmar`: ya están en el servidor (se marcan con la hora, para la ventana de §5.7, y con `enviadaEn`, cuándo
+//   empezó la transacción: una foto llegada desde entonces cuenta como «posterior» para volver a pendiente). Vale también
+//   para una que otra pestaña había apartado mientras salía: si el servidor la tiene, está confirmada;
 // - `quitar`: fuera (hechas, descartadas, o confirmadas que ya se ven en la foto);
 // - `apartar`: `[{ id, motivo, error }]`, solo las pendientes;
 // - `repender`: confirmadas que vuelven a `pendiente` para enviarse otra vez.
-export function marcar(cola, { confirmar = [], quitar = [], apartar = [], repender = [], ahora }) {
+export function marcar(cola, { confirmar = [], quitar = [], apartar = [], repender = [], ahora, enviadaEn = ahora }) {
   const conf = new Set(confirmar);
   const fuera = new Set(quitar);
   const rep = new Set(repender);
@@ -145,7 +146,7 @@ export function marcar(cola, { confirmar = [], quitar = [], apartar = [], repend
     }
     if (conf.has(e.id) && e.estado !== CONFIRMADA) {
       const { motivo, error, apartadaEn, ...resto } = e;
-      ops.push({ ...resto, estado: CONFIRMADA, confirmadaEn: ahora });
+      ops.push({ ...resto, estado: CONFIRMADA, confirmadaEn: ahora, enviadaEn });
       cambia = true;
       continue;
     }
@@ -156,7 +157,7 @@ export function marcar(cola, { confirmar = [], quitar = [], apartar = [], repend
       continue;
     }
     if (rep.has(e.id) && e.estado === CONFIRMADA) {
-      const { confirmadaEn, ...resto } = e;
+      const { confirmadaEn, enviadaEn: _enviada, ...resto } = e;
       ops.push({ ...resto, estado: PENDIENTE });
       cambia = true;
       continue;
@@ -166,10 +167,12 @@ export function marcar(cola, { confirmar = [], quitar = [], apartar = [], repend
   return cambia ? { ...cola, ops } : cola;
 }
 
-// Al abrir, las apartadas porque esta copia no las conocía o porque lanzaban vuelven a probarse: puede que la app se
-// haya actualizado y ya las sepa hacer (§5.5: «al actualizar la app, las que no conocía salen»). Si siguen igual, se
-// vuelven a apartar al calcular lo que se ve. Las rechazadas por el servidor y las viejas se quedan como están.
-export function reanudarApartadas(cola, motivos = ["desconocida", "lanza"]) {
+// Al abrir, las apartadas porque lanzaban o porque el servidor las rechazaba vuelven a probarse: puede que la app se
+// haya actualizado y ya las sepa hacer, o que el rechazo no fuera de la operación (revisión de S1a, I2). Cuesta, como
+// mucho, una transacción fallida por apertura; si siguen igual, se vuelven a apartar. Las desconocidas ya no se apartan
+// en la cola (la pestaña que no las conoce las deja estar), pero si quedara alguna de antes, también vuelve. Las viejas
+// se quedan como están.
+export function reanudarApartadas(cola, motivos = ["desconocida", "lanza", "rechazada"]) {
   let cambia = false;
   const ops = cola.ops.map((e) => {
     if (e.estado !== APARTADA || !motivos.includes(e.motivo)) return e;
@@ -233,22 +236,29 @@ export function grupos(entradas, clavesDe) {
 }
 
 // ¿Vuelve a `pendiente` esta confirmada? Si han pasado más de unos minutos desde que se confirmó y, aun así, la última
-// foto del servidor de sus claves (que tiene que haber llegado **después** de confirmarse: sin conexión no se juzga con
-// una foto vieja) sigue sin contenerla. `fotoDespues`: si esa foto ha llegado.
+// foto del servidor de sus claves (que tiene que haber llegado **después** de que empezara a enviarse: sin conexión no se
+// juzga con una foto vieja) sigue sin contenerla. `fotoDespues`: si esa foto ha llegado. Cuenta desde que empezó la
+// transacción y no desde que se confirmó porque Firestore puede entregar la foto antes de resolver la transacción: si
+// una copia anterior al motor escribe justo en medio, esa foto sería la última (revisión de S1a, S3).
+export const desdeCuandoFoto = (e) => (esNumero(e && e.enviadaEn) ? e.enviadaEn : e && e.confirmadaEn);
 export function debeRepender(entrada, ahora, fotoDespues) {
   return !!entrada && entrada.estado === CONFIRMADA && esNumero(entrada.confirmadaEn) && ahora - entrada.confirmadaEn >= VENTANA_CONFIRMADA_MS && !!fotoDespues;
 }
 
 // ---------- Ritmo ----------
 
-// Cuánto hay que esperar desde el último envío de una clave antes del siguiente (§5.5): 1 s normalmente; si en el último
-// minuto se ha enviado muchas veces, 5 s y luego 30 s. Así un uso intenso (tachar la lista, un entreno) agrupa más cosas
-// en cada envío sin frenarse, y un fallo que no deja de escribir gasta poco. `envios`: las horas de los envíos.
+// Cuánto hay que esperar desde el último envío de una clave antes del siguiente (§5.5): 1 s normalmente; 5 s si en el
+// último minuto ya se ha enviado 10 veces; y 30 s si en los últimos 10 minutos se ha enviado 30 veces. Así un uso intenso
+// (tachar la lista, un entreno) agrupa más cosas en cada envío sin frenarse (lo hecho se ve al momento y sale igual al
+// ocultar la app), y un fallo que no deja de crear operaciones, por debajo del umbral de parada, se queda en unos 3
+// envíos por minuto. La ventana larga hace falta porque con 5 s entre envíos no caben 30 en un minuto: medido solo en el
+// último minuto, el escalón de 30 s no llegaría nunca (revisión de S1a, M1). `envios`: las horas de los envíos.
+export const VENTANA_ENVIOS_MS = 10 * 60 * 1000;
 export function esperaEntreEnvios(envios, ahora) {
-  const n = (envios || []).filter((t) => ahora - t < 60000).length;
-  if (n < 10) return 1000;
-  if (n < 30) return 5000;
-  return 30000;
+  const lista = envios || [];
+  if (lista.filter((t) => ahora - t < VENTANA_ENVIOS_MS).length >= 30) return 30000;
+  if (lista.filter((t) => ahora - t < 60000).length >= 10) return 5000;
+  return 1000;
 }
 
 // ¿Ritmo anormal sostenido? Más de 120 operaciones por minuto en cada uno de los tres últimos minutos. Ninguna persona

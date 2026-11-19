@@ -567,7 +567,9 @@ window.disablePushNotifications = function () {
 // - `transaccion(claves, fn)`: lee las claves en el servidor (las transacciones fallan sin conexión: no hay caché que
 //   valga), llama a `fn(leidos)` con `{ clave: texto | null }` y escribe lo que devuelva en `escribir`. Si otro aparato
 //   escribe entretanto, Firestore vuelve a leer y repite `fn` (hasta 5 veces); si se pierde la respuesta, también. Lo
-//   demás que devuelva `fn` es el resultado.
+//   demás que devuelva `fn` es el resultado. Un error al **leer** se marca con `alLeer`: un `permission-denied` ahí
+//   (App Check sin token válido, por ejemplo) no es culpa de lo que se quería escribir, y el motor lo reintenta en vez de
+//   apartarlo. Se marca el mismo error (no uno nuevo) para que el SDK siga repitiendo los que son pasajeros.
 // - `escuchar(clave, alFoto, alError)`: `onSnapshot` con `includeMetadataChanges`, porque sin conexión la primera foto
 //   llega de la caché (diciendo «no existe» aunque no sepa nada) y, al volver la red, el «no existe» de verdad del
 //   servidor solo cambia los metadatos: sin esa opción no llegaría nunca. `delServidor` dice si la foto es del servidor
@@ -577,7 +579,13 @@ function makeFirestoreStorage(uid) {
   return {
     async transaccion(claves, fn) {
       return runTransaction(db, async (tx) => {
-        const fotos = await Promise.all(claves.map((k) => tx.get(ref(k))));
+        let fotos;
+        try {
+          fotos = await Promise.all(claves.map((k) => tx.get(ref(k))));
+        } catch (e) {
+          if (e && typeof e === "object") e.alLeer = true;
+          throw e;
+        }
         const leidos = {};
         claves.forEach((k, i) => {
           leidos[k] = fotos[i].exists() ? fotos[i].data().value : null;
@@ -661,9 +669,23 @@ function cerrarMotor({ borrarCola = false } = {}) {
   }
 }
 
+// Los módulos del motor se piden al empezar a entrar (entrarEnLaApp), a la vez que la interfaz y las firmas, y se
+// esperan justo antes de crearlo: así no añaden sus idas y vueltas de red al camino de cada apertura (revisión de S1a,
+// M4). Una sola vez por visita; si fallara la descarga, se vuelve a intentar en la siguiente entrada.
+let modulosMotorPromise = null;
+function cargarModulosMotor() {
+  if (!modulosMotorPromise) {
+    modulosMotorPromise = Promise.all([import("sincro-motor"), import("sincro-operaciones")]).catch((e) => {
+      modulosMotorPromise = null;
+      throw e;
+    });
+  }
+  return modulosMotorPromise;
+}
+
 async function iniciarMotor(uid) {
   try {
-    const [{ crearMotor, entornoDelNavegador }, { crearRegistro }] = await Promise.all([import("sincro-motor"), import("sincro-operaciones")]);
+    const [{ crearMotor, entornoDelNavegador }, { crearRegistro }] = await cargarModulosMotor();
     if (!esLaCuentaDeAhora(uid)) return;
     const motor = crearMotor({
       uid,
@@ -1643,6 +1665,9 @@ function asegurarConsentimientos(user, mod) {
 }
 
 async function entrarEnLaApp(user) {
+  // Los módulos del motor de sincronización se piden ya, en paralelo (se esperan en iniciarMotor). El error, si lo hay,
+  // lo recoge iniciarMotor: aquí solo se evita el aviso de promesa sin recoger.
+  cargarModulosMotor().catch(() => {});
   // La interfaz se carga antes que nada (es solo código): trae la pantalla «Antes de empezar».
   const mod = await loadMainApp();
   if (!esLaCuentaDeAhora(user.uid)) return;

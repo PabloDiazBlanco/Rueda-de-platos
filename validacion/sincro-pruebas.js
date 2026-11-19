@@ -119,12 +119,16 @@ function crearNube(mundo) {
   const nube = {
     escrituras: [],
     llamadas: 0,
+    horas: [], // la hora (virtual) de cada transacción
     conflictos: 0,
     alLeer: null,
+    rechazarLectura: null, // (aparato) => código de error al leer (App Check, la sesión...), o null
+    trasEscribir: null, // ({ aparato }) => algo que pasa entre escribir y resolver la transacción
     rechazar: null,
     perderRespuesta: null,
     fotoAntes: false,
     texto: (clave) => (docs.has(clave) ? docs.get(clave).texto : null),
+    escuchasActivas: (aparato) => [...oyentes].filter((o) => o.aparato === aparato).length,
     doc: (clave) => (docs.has(clave) ? JSON.parse(docs.get(clave).texto) : null),
     // Lo que escribe una copia de la app anterior al motor (o la consola): el documento entero, a ciegas.
     escribirACiegas(clave, texto) {
@@ -179,9 +183,17 @@ function crearNube(mundo) {
     },
     async transaccion(claves, fn) {
       nube.llamadas++;
+      nube.horas.push(mundo.ahora());
       for (let intento = 1; intento <= 5; intento++) {
         await Promise.resolve();
         if (!aparato.enLinea) throw errorFirestore("unavailable");
+        const rechazo = nube.rechazarLectura && nube.rechazarLectura(aparato);
+        if (rechazo) {
+          // Como makeFirestoreStorage: un error al leer va marcado con `alLeer`.
+          const e = errorFirestore(rechazo);
+          e.alLeer = true;
+          throw e;
+        }
         const leidas = claves.map((k) => docs.get(k));
         const leidos = {};
         claves.forEach((k, i) => {
@@ -204,6 +216,7 @@ function crearNube(mundo) {
           nube.escrituras.push({ aparato: aparato.nombre, clave: k });
           escribir(k, t);
         }
+        if (nube.trasEscribir) nube.trasEscribir({ aparato });
         nube.fotoAntesAhora = false;
         const perder = nube.perderRespuesta;
         if (perder) nube.perderRespuesta = null;
@@ -872,18 +885,18 @@ function grupoCola() {
         },
       },
       {
-        nombre: "marcar: confirmar (con hora), quitar, apartar solo pendientes, volver a pendiente; reanudar desconocidas y que lanzan al abrir",
+        nombre: "marcar: confirmar (con hora), quitar, apartar solo pendientes, volver a pendiente; al abrir se reanudan las que lanzaban, las rechazadas y las desconocidas de antes, no las viejas",
         ejecutar: () => {
           const c = { version: 1, ops: [entrada("a", "ponerDia", {}, 1), entrada("b", "ponerDia", {}, 2), entrada("c", "ponerDia", {}, 3, { estado: "confirmada", confirmadaEn: 5 }), entrada("d", "ponerDia", {}, 4)] };
           const m = marcar(c, { confirmar: ["a"], quitar: ["b"], apartar: [{ id: "d", motivo: "lanza", error: "x" }, { id: "c", motivo: "lanza" }], repender: ["c"], ahora: 9 });
           const sinCambios = marcar(c, { confirmar: ["zz"], ahora: 9 });
-          const apartadas = { version: 1, ops: [{ id: "u", estado: "apartada", motivo: "desconocida" }, { id: "v", estado: "apartada", motivo: "rechazada" }, { id: "w", estado: "apartada", motivo: "lanza", error: "e" }] };
+          const apartadas = { version: 1, ops: [{ id: "u", estado: "apartada", motivo: "desconocida" }, { id: "v", estado: "apartada", motivo: "vieja" }, { id: "r", estado: "apartada", motivo: "rechazada" }, { id: "w", estado: "apartada", motivo: "lanza", error: "e" }] };
           return comparar(
             {
               estados: m.ops.map((e) => `${e.id}:${e.estado}`).join(","), confirmadaEn: m.ops[0].confirmadaEn, sinHora: m.ops[1].confirmadaEn, motivo: m.ops[2].motivo,
-              mismo: sinCambios === c, reanudadas: reanudarApartadas(apartadas).ops.map((e) => `${e.id}:${e.estado}`).join(","), sinError: reanudarApartadas(apartadas).ops[2].error,
+              mismo: sinCambios === c, reanudadas: reanudarApartadas(apartadas).ops.map((e) => `${e.id}:${e.estado}`).join(","), sinError: reanudarApartadas(apartadas).ops[3].error, enviadaEn: m.ops[0].enviadaEn,
             },
-            { estados: "a:confirmada,c:pendiente,d:apartada", confirmadaEn: 9, sinHora: undefined, motivo: "lanza", mismo: true, reanudadas: "u:pendiente,v:apartada,w:pendiente", sinError: undefined }
+            { enviadaEn: 9, estados: "a:confirmada,c:pendiente,d:apartada", confirmadaEn: 9, sinHora: undefined, motivo: "lanza", mismo: true, reanudadas: "u:pendiente,v:apartada,r:pendiente,w:pendiente", sinError: undefined }
           );
         },
       },
@@ -901,19 +914,22 @@ function grupoCola() {
         },
       },
       {
-        // 9 envíos en el último minuto: 1 s; 10: 5 s; 30: 30 s. Ritmo: 121, 121 y 121 en los tres últimos minutos → parar;
-        // 121, 121 y 120 → no.
-        nombre: "Ritmo: espera entre envíos de una clave (1 s, 5 s, 30 s) y parada solo ante más de 120 por minuto durante 3 minutos",
+        // 9 envíos en el último minuto: 1 s; 10: 5 s; 30: 30 s. 40 hace 5 minutos: 30 s (están en los últimos 10). 30
+        // repartidos entre hace 9 minutos y hace 105 s (ninguno en el último minuto): 30 s; con 29, 1 s. 40 hace 11
+        // minutos: 1 s. Ritmo: 121, 121 y 121 en los tres últimos minutos → parar; 121, 121 y 120 → no.
+        nombre: "Ritmo: espera entre envíos de una clave (1 s; 5 s con 10 en el último minuto; 30 s con 30 en los últimos 10) y parada solo ante más de 120 por minuto durante 3 minutos",
         ejecutar: () => {
           const veces = (n, desde) => Array.from({ length: n }, (_, i) => desde + i * 10);
           const t = 10 * MIN;
           const porMinuto = (a, b, c) => [...veces(a, t - MIN + 1), ...veces(b, t - 2 * MIN + 1), ...veces(c, t - 3 * MIN + 1)];
+          const repartidos = (n) => Array.from({ length: n }, (_, i) => t - 9 * MIN + i * 15000);
           return comparar(
             {
               nueve: esperaEntreEnvios(veces(9, t - 30000), t), diez: esperaEntreEnvios(veces(10, t - 30000), t), treinta: esperaEntreEnvios(veces(30, t - 30000), t),
-              viejos: esperaEntreEnvios(veces(40, t - 5 * MIN), t), parar: ritmoAnormal(porMinuto(121, 121, 121), t), noParar: ritmoAnormal(porMinuto(121, 121, 120), t),
+              cincoMinutos: esperaEntreEnvios(veces(40, t - 5 * MIN), t), repartidos: esperaEntreEnvios(repartidos(30), t),
+              veintinueve: esperaEntreEnvios(repartidos(29), t), once: esperaEntreEnvios(veces(40, t - 11 * MIN), t), parar: ritmoAnormal(porMinuto(121, 121, 121), t), noParar: ritmoAnormal(porMinuto(121, 121, 120), t),
             },
-            { nueve: 1000, diez: 5000, treinta: 30000, viejos: 1000, parar: true, noParar: false }
+            { nueve: 1000, diez: 5000, treinta: 30000, cincoMinutos: 30000, repartidos: 30000, veintinueve: 1000, once: 1000, parar: true, noParar: false }
           );
         },
       },
@@ -986,7 +1002,7 @@ function grupoMotorUnAparato() {
             {
               resultado: APLICADA, visto: json({ [D]: 80.2 }), enCola: "ponerDia:pendiente", antes: 0, a900: 0, trasEnviar: "ponerDia:confirmada", alFinal: "",
               nube: json({ [D]: 80.2 }), sello: json([T0, "a001"]), guardada: null,
-              estado: json({ pendientes: 0, confirmadas: 0, apartadas: 0, soloEnMemoria: 0, sinConexion: false, parado: false, cuentaEliminada: false, bloqueado: false, cerrado: false }),
+              estado: json({ pendientes: 0, desconocidas: 0, confirmadas: 0, apartadas: 0, soloEnMemoria: 0, sinConexion: false, parado: false, cuentaEliminada: false, bloqueado: false, cerrado: false }),
             }
           );
         },
@@ -1184,10 +1200,10 @@ function grupoMotorUnAparato() {
         },
       },
       {
-        // En la cola de antes hay una de una versión más nueva de la app (desconocida) y una que lanza: se apartan, no se
-        // aplican ni se envían, y la de detrás sale. Al «actualizar la app» (otro motor con un registro que la conoce),
-        // la desconocida se reanuda y sale.
-        nombre: "Operación desconocida y operación que lanza: se apartan sin frenar a las demás; al actualizar la app, la desconocida sale",
+        // En la cola de antes hay una de una versión más nueva de la app (desconocida) y una que lanza. La desconocida no se
+        // aplica ni se envía, pero tampoco se aparta (sigue pendiente, y cuenta en `desconocidas`); la que lanza, sí. La de
+        // detrás sale. Al «actualizar la app» (otro motor con un registro que la conoce), la desconocida sale.
+        nombre: "Operación desconocida: no se aplica ni se envía, pero sigue pendiente; la que lanza se aparta; al actualizar la app, la desconocida sale",
         ejecutar: async () => {
           const m = crearMundo();
           const nube = crearNube(m);
@@ -1199,13 +1215,13 @@ function grupoMotorUnAparato() {
           ] }));
           const a = await abrir(m, A, { registro: registroDePrueba({ sin: ["sumar"] }) });
           await m.avanzar(1500);
-          const antes = { diario: diasNube(nube), suma: nube.doc(SUMA), cola: estadosCola(a) };
+          const antes = { diario: diasNube(nube), suma: nube.doc(SUMA), cola: estadosCola(a), desconocidas: a.motor.estado().desconocidas };
           a.motor.cerrar();
           await abrir(m, A);
           await m.avanzar(1500);
           return comparar(
-            { diario: antes.diario, suma: antes.suma, cola: antes.cola, sumaDespues: nube.doc(SUMA).total },
-            { diario: json({ [D]: 3 }), suma: null, cola: "sumar:apartada,lanzar:apartada", sumaDespues: 7 }
+            { diario: antes.diario, suma: antes.suma, cola: antes.cola, desconocidas: antes.desconocidas, sumaDespues: nube.doc(SUMA).total },
+            { diario: json({ [D]: 3 }), suma: null, cola: "sumar:pendiente,lanzar:apartada", desconocidas: 1, sumaDespues: 7 }
           );
         },
       },
@@ -1227,7 +1243,109 @@ function grupoMotorUnAparato() {
         },
       },
       {
-        // Cuota de 1,2 MB: la cola ya ocupa ~1 MB (9 apartadas de ~111 KB). Un cambio más no cabe en el presupuesto: se queda
+        // M2 de la revisión: la escritura llega pero la respuesta no, y el reintento la ve hecha. Con la foto aún sin llegar,
+        // pasa a confirmada (no sale de la cola), así que lo que se ve sigue siendo 7; al llegar la foto, sale.
+        nombre: "Respuesta perdida con la foto aún por llegar: «hecha» pasa a confirmada y lo que se ve no va hacia atrás",
+        ejecutar: async () => {
+          const m = crearMundo();
+          const nube = crearNube(m);
+          const A = crearAparato(m, nube);
+          const a = await abrir(m, A);
+          const vistos = [];
+          a.motor.suscribir(SUMA, (v) => vistos.push(v ? v.total : null));
+          A.retenerFotos = true;
+          nube.perderRespuesta = "repetir";
+          a.motor.hacer("sumar", { cantidad: 7 });
+          await m.avanzar(1500);
+          const antes = estadosCola(a);
+          A.soltarFotos();
+          await m.avanzar(0);
+          return comparar({ vistos: vistos.join(","), antes, despues: estadosCola(a), nube: nube.doc(SUMA).total }, { vistos: "7", antes: "sumar:confirmada", despues: "", nube: 7 });
+        },
+      },
+      {
+        // M1 de la revisión: un fallo que crea un cambio por segundo (por debajo de la parada de 120 por minuto). Cada cambio
+        // sale 1 s después: envíos a 1, 2, ... 10 s. Con 10 en el último minuto, 5 s: 15, 20, ... 110 s (el 30.º). Con 30
+        // en los últimos 10 minutos, 30 s: 140 y 170 s. A los 180 s, 32 envíos.
+        nombre: "Ritmo con un cambio por segundo sin parar: 1 s entre envíos, 5 s desde el 11.º y 30 s desde el 31.º",
+        ejecutar: async () => {
+          const m = crearMundo();
+          const nube = crearNube(m);
+          const a = await abrir(m, crearAparato(m, nube));
+          for (let i = 0; i < 180; i++) {
+            a.motor.hacer("ponerDia", { fecha: D, valor: i });
+            await m.avanzar(1000);
+          }
+          const s = (n) => (nube.horas[n - 1] - T0) / 1000;
+          return comparar(
+            { total: nube.horas.length, p1: s(1), p10: s(10), p11: s(11), p12: s(12), p30: s(30), p31: s(31), p32: s(32), parado: a.motor.estado().parado },
+            { total: 32, p1: 1, p10: 10, p11: 15, p12: 20, p30: 110, p31: 140, p32: 170, parado: false }
+          );
+        },
+      },
+      {
+        // S3 de la revisión: Firestore puede entregar la foto antes de resolver la transacción, y una copia anterior al motor
+        // puede escribir justo en medio. La última foto (la de la copia, sin el cambio) llega antes de confirmarse; aun así
+        // cuenta como «posterior» (desde que empezó a enviarse), y a los 3 minutos la confirmada se reenvía.
+        nombre: "Una copia anterior escribe entre la escritura y la respuesta (foto antes de confirmarse): la confirmada se reenvía igualmente",
+        ejecutar: async () => {
+          const m = crearMundo();
+          const nube = crearNube(m);
+          const a = await abrir(m, crearAparato(m, nube));
+          nube.fotoAntes = true;
+          nube.trasEscribir = () => {
+            nube.trasEscribir = null;
+            nube.escribirACiegas(DIARIO, JSON.stringify({ version: 1, dias: { vieja: 1 } }));
+          };
+          a.motor.hacer("ponerDia", { fecha: D, valor: "A" });
+          await m.avanzar(1500);
+          const tras = { cola: estadosCola(a), nube: diasNube(nube) };
+          nube.fotoAntes = false;
+          await m.avanzar(4 * MIN);
+          return comparar({ ...tras, final: estadosCola(a), nubeFinal: diasNube(nube) }, { cola: "ponerDia:confirmada", nube: json({ vieja: 1 }), final: "", nubeFinal: json({ [D]: "A", vieja: 1 }) });
+        },
+      },
+      {
+        // I2 de la revisión: un rechazo al leer (App Check sin token válido, la sesión) no es culpa de las operaciones:
+        // durante 2 minutos se reintenta (1, 3, 8, 23, 53 y 113 s) sin apartar nada; cuando cesa, el siguiente intento
+        // (173 s) lo envía todo.
+        nombre: "Un rechazo al leer (App Check, la sesión) es pasajero: no aparta nada y, cuando cesa, sale todo",
+        ejecutar: async () => {
+          const m = crearMundo();
+          const nube = crearNube(m);
+          const a = await abrir(m, crearAparato(m, nube));
+          let rechazando = true;
+          nube.rechazarLectura = () => (rechazando ? "permission-denied" : null);
+          a.motor.hacer("ponerDia", { fecha: D, valor: 1 });
+          a.motor.hacer("crearCosa", { cosa: { id: "c1" } });
+          a.motor.hacer("sumar", { cantidad: 3 });
+          await m.avanzar(2 * MIN);
+          const durante = { cola: estadosCola(a), apartadas: a.motor.estado().apartadas };
+          rechazando = false;
+          await m.avanzar(2 * MIN);
+          return comparar(
+            { ...durante, final: estadosCola(a), diario: diasNube(nube), cosas: nube.doc(LISTA).cosas.length, suma: nube.doc(SUMA).total },
+            { cola: "ponerDia:pendiente,crearCosa:pendiente,sumar:pendiente", apartadas: 0, final: "", diario: json({ [D]: 1 }), cosas: 1, suma: 3 }
+          );
+        },
+      },
+      {
+        // I2 de la revisión, segunda parte: una apartada porque el servidor la rechazaba se vuelve a probar al abrir.
+        nombre: "Al abrir, una apartada porque el servidor la rechazaba se vuelve a probar (y sale si ya la acepta)",
+        ejecutar: async () => {
+          const m = crearMundo();
+          const nube = crearNube(m);
+          const A = crearAparato(m, nube);
+          A.almacen.vista("x").setItem(claveCola(UID), JSON.stringify({ version: 1, ops: [
+            { id: "r1", op: "ponerDia", args: { fecha: D, valor: 5 }, creada: T0 - 1, claves: [DIARIO], estado: "apartada", motivo: "rechazada", error: "permission-denied" },
+          ] }));
+          const a = await abrir(m, A);
+          await m.avanzar(1500);
+          return comparar({ nube: diasNube(nube), cola: estadosCola(a) }, { nube: json({ [D]: 5 }), cola: "" });
+        },
+      },
+      {
+        // Cuota de 1,2 MB: la cola ya ocupa ~1 MB (9 apartadas de ~111 KB, «viejas»: no se reanudan al abrir). Un cambio más no cabe en el presupuesto: se queda
         // en la memoria de la pestaña (y sale igual); y el período (150 KB) se sigue pudiendo guardar.
         nombre: "Cola llena: lo que no cabe en 1 MB se queda en memoria y sale igual, y el período se sigue guardando",
         ejecutar: async () => {
@@ -1235,7 +1353,7 @@ function grupoMotorUnAparato() {
           const nube = crearNube(m);
           const A = crearAparato(m, nube, { cuota: 1200000 });
           const grande = "x".repeat(111200);
-          A.almacen.vista("x").setItem(claveCola(UID), JSON.stringify({ version: 1, ops: Array.from({ length: 9 }, (_, i) => ({ id: `g${i}`, op: "ponerDia", args: { fecha: "z", valor: grande }, creada: T0 - 100 + i, claves: [DIARIO], estado: "apartada", motivo: "rechazada" })) }));
+          A.almacen.vista("x").setItem(claveCola(UID), JSON.stringify({ version: 1, ops: Array.from({ length: 9 }, (_, i) => ({ id: `g${i}`, op: "ponerDia", args: { fecha: "z", valor: grande }, creada: T0 - 100 + i, claves: [DIARIO], estado: "apartada", motivo: "vieja" })) }));
           const a = await abrir(m, A);
           a.motor.hacer("ponerDia", { fecha: D, valor: 1 });
           await m.avanzar(0);
@@ -1273,18 +1391,20 @@ function grupoMotorUnAparato() {
       {
         // R12 en la escucha: el otro aparato (una versión más nueva) pone la clave de verdad en la versión 2. Este aparato
         // lo ve en la foto y bloquea al momento: no envía su cambio pendiente ni nada más; la cola se conserva.
-        nombre: "Versiones (R12): una foto con una versión mayor bloquea al momento; no se envía nada y la cola se conserva",
+        nombre: "Versiones (R12): una foto con una versión mayor bloquea al momento; no se envía nada, la cola se conserva y no queda ninguna escucha abierta",
         ejecutar: async () => {
           const m = crearMundo();
           const nube = crearNube(m);
-          const a = await abrir(m, crearAparato(m, nube), {}, [DIARIO, REAL]);
+          const A = crearAparato(m, nube);
+          const a = await abrir(m, A, {}, [DIARIO, REAL]);
+          const escuchasAntes = nube.escuchasActivas(A);
           a.motor.hacer("ponerDia", { fecha: D, valor: 1 });
           nube.escribirACiegas(REAL, JSON.stringify({ version: 2, dias: {} }));
           await m.avanzar(3000);
           const hacer = a.motor.hacer("ponerDia", { fecha: "d2", valor: 2 }).resultado;
           return comparar(
-            { bloqueos: a.bloqueos.map((b) => `${b.clave}|${b.guardada}`).join(","), llamadas: nube.llamadas, cola: estadosCola(a), hacer, estado: a.motor.estado().bloqueado, carga: await resultadoDe(a.motor.cargar(DIARIO)) },
-            { bloqueos: `${REAL}|2`, llamadas: 0, cola: "ponerDia:pendiente", hacer: "bloqueado", estado: true, carga: "versionMayor" }
+            { bloqueos: a.bloqueos.map((b) => `${b.clave}|${b.guardada}`).join(","), llamadas: nube.llamadas, cola: estadosCola(a), hacer, estado: a.motor.estado().bloqueado, carga: await resultadoDe(a.motor.cargar(DIARIO)), escuchasAntes, escuchas: nube.escuchasActivas(A) },
+            { bloqueos: `${REAL}|2`, llamadas: 0, cola: "ponerDia:pendiente", hacer: "bloqueado", estado: true, carga: "versionMayor", escuchasAntes: 4, escuchas: 0 }
           );
         },
       },
@@ -1615,6 +1735,27 @@ function grupoMotorPestanas() {
           A.conectar();
           await m.avanzar(6000);
           return comparar({ nube: diasNube(nube), p1: dias(p1) }, { nube: json({ [D]: "despues" }), p1: json({ [D]: "despues" }) });
+        },
+      },
+      {
+        // I1 de la revisión: una pestaña abierta con una versión anterior de la app (no conoce `sumar`) y otra al día, en el
+        // mismo navegador. La de antes no aparta la operación nueva en la cola compartida (solo la cuenta como
+        // desconocida); la nueva la sigue viendo y la envía, y la saca de la cola al verla en la foto.
+        nombre: "Una pestaña con una versión anterior no aparta las operaciones nuevas de otra pestaña: la nueva las ve y las envía",
+        ejecutar: async () => {
+          const m = crearMundo();
+          const nube = crearNube(m);
+          const A = crearAparato(m, nube);
+          const vieja = await abrir(m, A, { ids: "v", registro: registroDePrueba({ sin: ["sumar"] }) });
+          const nueva = await abrir(m, A, { ids: "n" });
+          nueva.motor.hacer("sumar", { cantidad: 500 });
+          await m.avanzar(100);
+          const durante = { cola: estadosCola(vieja), desconocidas: vieja.motor.estado().desconocidas, vista: nueva.motor.valor(SUMA).total };
+          await m.avanzar(6000);
+          return comparar(
+            { ...durante, nube: nube.doc(SUMA).total, vistaFinal: nueva.motor.valor(SUMA).total, colaFinal: estadosCola(vieja), desconocidasFinal: vieja.motor.estado().desconocidas },
+            { cola: "sumar:pendiente", desconocidas: 1, vista: 500, nube: 500, vistaFinal: 500, colaFinal: "", desconocidasFinal: 0 }
+          );
         },
       },
       {
