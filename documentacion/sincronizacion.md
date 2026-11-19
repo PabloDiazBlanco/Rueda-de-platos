@@ -188,6 +188,11 @@ arranque. Cuando una clave pase al motor, su carga dependerá de él.
   Si una pisa un cambio confirmado que este aparato aún no había visto en una foto, se recupera (vuelve a pendiente a
   los 3 minutos); si este aparato ya lo había visto, no. S5 sube la versión de `data-v1` y desde entonces se bloquean.
 - Un aparato con el reloj adelantado menos de 24 h adelanta como mucho un día el reloj del motor de quien lo ve.
+- El escalón de 30 s del ritmo también lo alcanza un uso normal muy intenso: tachar la lista del súper con un toque cada
+  4 s llega a él a los ~2 minutos, y desde ahí **el otro aparato** lo ve con hasta 30 s de retraso (en el que tacha se ve
+  al momento, y al ocultar la app sale todo). No hay un umbral que separe del todo a una persona que toca cada pocos
+  segundos de un fallo que crea operaciones cada 5 s. Si molestara, se puede subir (con 60 en 10 minutos, un fallo así
+  tardaría ~4,5 minutos en llegar y quedaría en unos 6 envíos por minuto).
 - Un aparato con el reloj **atrasado** más de 24 h ve los sellos de los demás como «del futuro» y los cuenta como «hora
   0»: sus cambios ganan siempre al enviarse, aunque sean anteriores (para él vuelve «gana el que llega último»). Es raro:
   los móviles ponen la hora solos.
