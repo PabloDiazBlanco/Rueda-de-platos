@@ -26,10 +26,11 @@ import {
 import {
   leerCola, anadir, marcar, grupos, esperaEntreEnvios, ritmoAnormal, debeRepender, cabeEnPresupuesto, pestanaDeClave,
   claveCola, claveColaPestana, claveColaIlegible, reanudarApartadas, esErrorPermanente, PRESUPUESTO_COLA,
-  VENTANA_CONFIRMADA_MS,
+  VENTANA_CONFIRMADA_MS, cubre, resumenParaCabecera,
 } from "sincro-cola";
 import { crearMotor } from "sincro-motor";
 import { protegerVersiones, VERSIONES, exigirVersionConocida } from "versiones";
+import { CLAVES_CUERPO, OPERACIONES_CUERPO, CLAVE_DIARIO, CLAVE_FAVORITOS } from "cuerpo-diario";
 
 // ---------- Utilidades ----------
 
@@ -553,7 +554,10 @@ async function resultadoDe(promesa) {
 // ---------- Grupos ----------
 
 export function gruposSincronizacion() {
-  return [grupoSellos(), grupoOperaciones(), grupoCola(), grupoMotorUnAparato(), grupoMotorDosAparatos(), grupoMotorPestanas(), grupoMotorCuenta()];
+  return [
+    grupoSellos(), grupoOperaciones(), grupoCola(), grupoMotorUnAparato(), grupoMotorDosAparatos(), grupoMotorPestanas(), grupoMotorCuenta(),
+    grupoCuerpoOperaciones(), grupoCuerpoDosAparatos(), grupoLoQueSeVe(),
+  ];
 }
 
 function grupoSellos() {
@@ -1915,6 +1919,436 @@ function grupoMotorCuenta() {
           return comparar(
             { en369, parado, enviaba, sinMas: nube.llamadas === llamadas, aviso: a.avisos.map((x) => x.tipo).join(","), cola: estadosCola(a) },
             { en369: false, parado: true, enviaba: true, sinMas: true, aviso: "parado", cola: "ponerDia:pendiente" }
+          );
+        },
+      },
+    ],
+  };
+}
+
+// ---------- S1b: sueño, pasos y favoritos en el motor (las operaciones de verdad) ----------
+// Las operaciones y las claves son las de la app (logica/cuerpo-diario.js), con el mismo registro que arma
+// auth-bootstrap.jsx. Los valores esperados se han calculado a mano a partir de las reglas de §5.1:
+// - el sello de cada dato es `[creada, id]` de la última operación que lo cambió; gana la más nueva;
+// - «quitar» deja su sello aunque lo quitado ya no estuviera (lo hecho antes ya no vuelve);
+// - unos datos sin sentido (una fecha que no lo es, unas horas que no son número) lanzan: la operación se aparta.
+const REGC = crearRegistro({ claves: CLAVES_CUERPO, operaciones: OPERACIONES_CUERPO });
+const DC = CLAVE_DIARIO;
+const FC = CLAVE_FAVORITOS;
+const F = "2026-11-19";
+const F2 = "2026-11-18";
+const entradaC = (id, op, args, creada) => congelar({ id, op, args, creada, claves: REGC.clavesDe({ op, args }) || [], estado: "pendiente" });
+// Aplica unas entradas en orden (como la transacción o lo que se ve) y devuelve lo que queda y cada resultado.
+function aplicarC(estados, entradas, ahora = T0 + HORA) {
+  let e = estados;
+  const res = [];
+  for (const x of entradas) {
+    const r = aplicarOperacion(REGC, x, e, ahora);
+    if (r.apartar) {
+      res.push("apartada:" + r.apartar);
+      continue;
+    }
+    res.push(r.resultado);
+    e = r.estados;
+  }
+  return { estados: e, resultados: res.join(",") };
+}
+// JSON con los campos de cada objeto ordenados: el orden en que se añaden no importa (las listas, sí).
+const canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((c) => [c, v[c]])) : v));
+
+function grupoCuerpoOperaciones() {
+  return {
+    grupo: "Sincronización (R4, S1b): sueño, pasos y favoritos como operaciones",
+    casos: [
+      {
+        // o1 crea el diario (no existía) con su sello [T0, o1]; repetida (respuesta perdida) y una hecha antes (o0, T0-1)
+        // salen «hechas». o2 (T0+5) quita la noche: el día se queda vacío y desaparece, pero el sello se queda; o3, que se
+        // hizo antes del borrado (T0+2), ya no la trae de vuelta; o4 (T0+9) es otro borrado posterior: solo cambia el
+        // sello. o5 (fecha «ayer») y o6 (horas «mucho») lanzan y se apartan.
+        nombre: "Sueño: poner crea el diario con su sello; repetida o hecha antes, en silencio; quitar deja su sello y lo de antes no vuelve; datos sin sentido, apartada",
+        ejecutar: () => {
+          const x = aplicarC({ [DC]: null }, [
+            entradaC("o1", "ponerSueno", { fecha: F, horas: 7.3, calidad: 6 }, T0),
+            entradaC("o1", "ponerSueno", { fecha: F, horas: 7.3, calidad: 6 }, T0),
+            entradaC("o0", "ponerSueno", { fecha: F, horas: 8, calidad: 8 }, T0 - 1),
+          ]);
+          const y = aplicarC(x.estados, [
+            entradaC("o2", "quitarSueno", { fecha: F }, T0 + 5),
+            entradaC("o3", "ponerSueno", { fecha: F, horas: 8, calidad: 8 }, T0 + 2),
+            entradaC("o4", "quitarSueno", { fecha: F }, T0 + 9),
+            entradaC("o5", "ponerSueno", { fecha: "ayer", horas: 7, calidad: 6 }, T0 + 10),
+            entradaC("o6", "ponerSueno", { fecha: F, horas: "mucho", calidad: 6 }, T0 + 11),
+          ]);
+          return comparar(
+            { r1: x.resultados, tras1: canon(x.estados[DC]), r2: y.resultados, fin: canon(y.estados[DC]) },
+            {
+              r1: "aplicada,hecha,hecha",
+              // 7,3 h → 29,2 cuartos → 29 → 7,25 h (redondearCuarto, como siempre).
+              tras1: canon({ version: 1, dias: { [F]: { sueno: { horas: 7.25, calidad: 6 } } }, _sellos: { [`dias.${F}.sueno`]: [T0, "o1"] } }),
+              r2: "aplicada,hecha,aplicada,apartada:lanza,apartada:lanza",
+              fin: canon({ version: 1, dias: {}, _sellos: { [`dias.${F}.sueno`]: [T0 + 9, "o4"] } }),
+            }
+          );
+        },
+      },
+      {
+        // p1 pone 8420 pasos y p2 el sueño del mismo día: son datos distintos, se quedan los dos. p0 quitaba los pasos,
+        // pero se hizo antes que p1 (T0-5): hecha. p3: 0 pasos es un dato («no anduve»), no un hueco. p4 lanza. p5 (T0+4)
+        // quita los pasos de F: el día se queda solo con el sueño.
+        nombre: "Pasos: sueño y pasos del mismo día son datos distintos; 0 es un dato; quitar hecho antes, en silencio; pasos que no son número, apartada",
+        ejecutar: () => {
+          const x = aplicarC({ [DC]: null }, [
+            entradaC("p1", "ponerPasos", { fecha: F, pasos: 8420 }, T0),
+            entradaC("p2", "ponerSueno", { fecha: F, horas: 7, calidad: 8 }, T0 + 1),
+            entradaC("p0", "quitarPasos", { fecha: F }, T0 - 5),
+            entradaC("p3", "ponerPasos", { fecha: F2, pasos: 0 }, T0 + 2),
+            entradaC("p4", "ponerPasos", { fecha: F2, pasos: "muchos" }, T0 + 3),
+            entradaC("p5", "quitarPasos", { fecha: F }, T0 + 4),
+          ]);
+          return comparar(
+            { resultados: x.resultados, doc: canon(x.estados[DC]) },
+            {
+              resultados: "aplicada,aplicada,hecha,aplicada,apartada:lanza,aplicada",
+              doc: canon({
+                version: 1,
+                dias: { [F]: { sueno: { horas: 7, calidad: 8 } }, [F2]: { pasos: 0 } },
+                _sellos: { [`dias.${F}.pasos`]: [T0 + 4, "p5"], [`dias.${F}.sueno`]: [T0 + 1, "p2"], [`dias.${F2}.pasos`]: [T0 + 2, "p3"] },
+              }),
+            }
+          );
+        },
+      },
+      {
+        // f1 pone una estrella y f2 otra (arriba la nueva). f1 repetida no la quita (es «pon», no «alterna»): hecha. f3
+        // (T0+5) quita la primera; f0 la ponía, pero se hizo antes (T0+3): no vuelve. f4, de un tipo que no existe, lanza.
+        nombre: "Favoritos: poner (arriba la nueva) y quitar con sello; repetida, en silencio y sin quitarla; puesta antes de quitarla, no vuelve; tipo desconocido, apartada",
+        ejecutar: () => {
+          const x = aplicarC({ [FC]: null }, [
+            entradaC("f1", "ponerFavorito", { favorito: { id: "ce-prot", tipo: "pre" } }, T0),
+            entradaC("f2", "ponerFavorito", { favorito: { id: "c1", tipo: "cons", spec: { pregunta: "p" } } }, T0 + 1),
+            entradaC("f1", "ponerFavorito", { favorito: { id: "ce-prot", tipo: "pre" } }, T0),
+          ]);
+          const orden = x.estados[FC].lista.map((f) => f.id).join(",");
+          const y = aplicarC(x.estados, [
+            entradaC("f3", "quitarFavorito", { id: "ce-prot" }, T0 + 5),
+            entradaC("f0", "ponerFavorito", { favorito: { id: "ce-prot", tipo: "pre" } }, T0 + 3),
+            entradaC("f4", "ponerFavorito", { favorito: { id: "z", tipo: "raro" } }, T0 + 6),
+          ]);
+          return comparar(
+            { r1: x.resultados, orden, r2: y.resultados, doc: canon(y.estados[FC]) },
+            {
+              r1: "aplicada,aplicada,hecha", orden: "c1,ce-prot", r2: "aplicada,hecha,apartada:lanza",
+              doc: canon({ version: 1, lista: [{ id: "c1", tipo: "cons", spec: { pregunta: "p" } }], _sellos: { "lista.ce-prot": [T0 + 5, "f3"], "lista.c1": [T0 + 1, "f2"] } }),
+            }
+          );
+        },
+      },
+      {
+        // Compactar (§5.4): una operación nueva sustituye en la cola a una pendiente si toca el mismo dato. Quitar la noche
+        // sustituye a ponerla; los pasos del mismo día, otra noche u otra estrella, no (son otros datos).
+        nombre: "Compactar: la nueva sustituye a la pendiente solo si toca el mismo dato (la misma noche, los mismos pasos, la misma estrella)",
+        ejecutar: () => {
+          const ponerF = entradaC("v1", "ponerSueno", { fecha: F, horas: 7, calidad: 6 }, T0);
+          const pasosF = entradaC("v2", "ponerPasos", { fecha: F, pasos: 100 }, T0 + 1);
+          const favC1 = entradaC("v3", "ponerFavorito", { favorito: { id: "c1", tipo: "pre" } }, T0 + 2);
+          return comparar(
+            {
+              quitarNoche: cubre(REGC, entradaC("n1", "quitarSueno", { fecha: F }, T0 + 10), ponerF),
+              otraNoche: cubre(REGC, entradaC("n2", "ponerSueno", { fecha: F2, horas: 8, calidad: 8 }, T0 + 10), ponerF),
+              pasosNoSueno: cubre(REGC, entradaC("n3", "ponerPasos", { fecha: F, pasos: 200 }, T0 + 10), ponerF),
+              masPasos: cubre(REGC, entradaC("n4", "ponerPasos", { fecha: F, pasos: 1100 }, T0 + 10), pasosF),
+              quitarEstrella: cubre(REGC, entradaC("n5", "quitarFavorito", { id: "c1" }, T0 + 10), favC1),
+              otraEstrella: cubre(REGC, entradaC("n6", "quitarFavorito", { id: "c2" }, T0 + 10), favC1),
+              datos: REGC.datosDe(ponerF).join("|"),
+            },
+            {
+              quitarNoche: true, otraNoche: false, pasosNoSueno: false, masPasos: true, quitarEstrella: true, otraEstrella: false,
+              datos: `${DC}|dias.${F}.sueno`,
+            }
+          );
+        },
+      },
+      {
+        // Las migraciones de siempre son las del motor: deterministas y conservan lo que no conocen, también `_sellos`
+        // (si no, cada foto los borraría). Los pasos «12» (texto) se limpian a 12, como antes. Una versión mayor lanza el
+        // error de versiones (el motor bloquea la app, R12).
+        nombre: "Las claves en el motor: la migración de siempre conserva _sellos y lo desconocido, da siempre lo mismo y no acepta una versión mayor",
+        ejecutar: () => {
+          const guardado = { version: 1, dias: { [F]: { pasos: "12" } }, _sellos: { x: [1, "a"] }, otro: 3 };
+          const migrado = CLAVES_CUERPO[DC].migrar(guardado);
+          const favs = CLAVES_CUERPO[FC].migrar({ version: 1, lista: [{ id: "a", tipo: "pre" }], _sellos: { "lista.a": [1, "a"] } });
+          let mayor = "no lanza";
+          try {
+            CLAVES_CUERPO[DC].migrar({ version: 2, dias: {} });
+          } catch (e) {
+            mayor = e && e.versionMayor ? "versionMayor" : String(e && e.message);
+          }
+          return comparar(
+            { migrado: canon(migrado), igual: iguales(migrado, CLAVES_CUERPO[DC].migrar(guardado)), favs: canon(favs), mayor, claves: REGC.clavesFijas().join(",") },
+            {
+              migrado: canon({ version: 1, dias: { [F]: { pasos: 12 } }, _sellos: { x: [1, "a"] }, otro: 3 }), igual: true,
+              favs: canon({ version: 1, lista: [{ id: "a", tipo: "pre" }], _sellos: { "lista.a": [1, "a"] } }), mayor: "versionMayor",
+              claves: `${DC},${FC}`,
+            }
+          );
+        },
+      },
+    ],
+  };
+}
+
+function grupoCuerpoDosAparatos() {
+  // Dos aparatos con la misma cuenta y el registro de la app (sueño, pasos y favoritos).
+  async function dosCuerpo() {
+    const m = crearMundo();
+    const nube = crearNube(m);
+    const A = crearAparato(m, nube, { nombre: "a" });
+    const B = crearAparato(m, nube, { nombre: "b" });
+    const a = await abrir(m, A, { registro: REGC }, [DC, FC]);
+    const b = await abrir(m, B, { registro: REGC }, [DC, FC]);
+    return { m, nube, A, B, a, b };
+  }
+  const diaNube = (nube, f) => {
+    const d = nube.doc(DC);
+    return d && d.dias ? json(d.dias[f] || null) : null;
+  };
+  const diaDe = (p, f) => {
+    const d = p.motor.valor(DC);
+    return d && d.dias ? json(d.dias[f] || null) : null;
+  };
+  const favs = (p) => {
+    const v = p.motor.valor(FC);
+    return v ? v.lista.map((x) => x.id).join(",") : null;
+  };
+  const favsNube = (nube) => {
+    const v = nube.doc(FC);
+    return v ? v.lista.map((x) => x.id).join(",") : null;
+  };
+  return {
+    grupo: "Sincronización (R4, S1b): sueño, pasos y favoritos con dos aparatos",
+    casos: [
+      {
+        // A (el portátil), sin conexión, apunta a las 08:00 la noche de F (7 h) y 3000 pasos de ese día. B (el móvil), a
+        // las 09:00, apunta la misma noche (8 h) y 5000 pasos de F2. Al volver A: la noche es la de B (hecha más tarde);
+        // los pasos de A se quedan (otro dato) y los de B también. A solo escribe una vez (sus pasos), y su noche sale de la
+        // cola en silencio, sin aviso.
+        nombre: "El sueño de anoche desde dos aparatos: gana el apuntado más tarde aunque llegue después; los pasos de cada uno se quedan",
+        ejecutar: async () => {
+          const { m, nube, A, a, b } = await dosCuerpo();
+          A.desconectar();
+          await m.avanzar(0);
+          a.motor.hacer("ponerSueno", { fecha: F, horas: 7, calidad: 6 });
+          a.motor.hacer("ponerPasos", { fecha: F, pasos: 3000 });
+          await m.avanzar(HORA);
+          b.motor.hacer("ponerSueno", { fecha: F, horas: 8, calidad: 8 });
+          b.motor.hacer("ponerPasos", { fecha: F2, pasos: 5000 });
+          await m.avanzar(5000);
+          const antes = diaDe(a, F);
+          A.conectar();
+          await m.avanzar(10000);
+          return comparar(
+            {
+              antes, nube: diaNube(nube, F), nubeF2: diaNube(nube, F2), a: diaDe(a, F), aF2: diaDe(a, F2), b: diaDe(b, F),
+              colas: estadosCola(a) + estadosCola(b), escriturasA: nube.escrituras.filter((x) => x.aparato === "a").length, avisos: a.avisos.length + b.avisos.length,
+            },
+            {
+              antes: json({ sueno: { horas: 7, calidad: 6 }, pasos: 3000 }),
+              nube: json({ sueno: { horas: 8, calidad: 8 }, pasos: 3000 }), nubeF2: json({ pasos: 5000 }),
+              a: json({ sueno: { horas: 8, calidad: 8 }, pasos: 3000 }), aF2: json({ pasos: 5000 }),
+              b: json({ sueno: { horas: 8, calidad: 8 }, pasos: 3000 }),
+              colas: "", escriturasA: 1, avisos: 0,
+            }
+          );
+        },
+      },
+      {
+        // A, sin conexión, pone la estrella X (T0); B, con conexión, la Y (T0 + 1 min). Al volver A se quedan las dos (X
+        // arriba: es la que llega la última). Después B, sin conexión, quita X; entretanto A pone Z. Al volver B: X fuera
+        // (se quitó después de ponerla), Z e Y se quedan, y los dos aparatos lo ven igual.
+        nombre: "Las estrellas en dos aparatos: dos distintas se quedan las dos; quitar una sin conexión gana a la que se puso antes",
+        ejecutar: async () => {
+          const { m, nube, A, B, a, b } = await dosCuerpo();
+          A.desconectar();
+          await m.avanzar(0);
+          a.motor.hacer("ponerFavorito", { favorito: { id: "X", tipo: "pre" } });
+          await m.avanzar(MIN);
+          b.motor.hacer("ponerFavorito", { favorito: { id: "Y", tipo: "pre" } });
+          await m.avanzar(5000);
+          A.conectar();
+          await m.avanzar(10000);
+          const juntas = { nube: favsNube(nube), a: favs(a), b: favs(b) };
+          B.desconectar();
+          await m.avanzar(0);
+          b.motor.hacer("quitarFavorito", { id: "X" });
+          await m.avanzar(MIN);
+          a.motor.hacer("ponerFavorito", { favorito: { id: "Z", tipo: "pre" } });
+          await m.avanzar(5000);
+          B.conectar();
+          await m.avanzar(10000);
+          return comparar(
+            { ...juntas, nubeFin: favsNube(nube), aFin: favs(a), bFin: favs(b), colas: estadosCola(a) + estadosCola(b) },
+            { nube: "X,Y", a: "X,Y", b: "X,Y", nubeFin: "Z,Y", aFin: "Z,Y", bFin: "Z,Y", colas: "" }
+          );
+        },
+      },
+      {
+        // Q4: sin conexión, el cambio se guarda en la cola del aparato (localStorage). Se cierra la app (sin cerrar sesión)
+        // y se vuelve a abrir aún sin conexión: la carga falla como hoy («Reintentar», D-R4-8), pero el cambio sigue en la
+        // cola y sale en cuanto vuelve la red.
+        nombre: "Sin conexión: el cambio espera en la cola aunque se cierre la app, y sale al volver la red con la app abierta otra vez",
+        ejecutar: async () => {
+          const m = crearMundo();
+          const nube = crearNube(m);
+          const A = crearAparato(m, nube, { nombre: "a" });
+          const a = await abrir(m, A, { registro: REGC }, [DC, FC]);
+          A.desconectar();
+          await m.avanzar(0);
+          a.motor.hacer("ponerPasos", { fecha: F, pasos: 6000 });
+          await m.avanzar(3000);
+          const enCola = estadosCola(a);
+          a.motor.cerrar();
+          const otra = A.pestana({ registro: REGC });
+          otra.motor.iniciar();
+          await m.avanzar(0);
+          const carga = await resultadoDe(otra.motor.cargar(DC));
+          A.conectar();
+          await m.avanzar(10000);
+          return comparar(
+            { enCola, carga, nube: diaNube(nube, F), cola: estadosCola(otra), ve: diaDe(otra, F) },
+            { enCola: "ponerPasos:pendiente", carga: "sinConexion", nube: json({ pasos: 6000 }), cola: "", ve: json({ pasos: 6000 }) }
+          );
+        },
+      },
+      {
+        // Por qué no hay «alternar»: la escritura llega, la respuesta se pierde y Firestore repite la transacción. La
+        // segunda vez, ponerFavorito ve su propio sello y no hace nada (hecha): la estrella sigue puesta, una sola
+        // escritura y ningún aviso (R3-M4). Con un «alternar», la repetición la habría quitado.
+        nombre: "Respuesta perdida con las operaciones de verdad: la estrella repetida no se quita, una sola escritura y sin aviso",
+        ejecutar: async () => {
+          const m = crearMundo();
+          const nube = crearNube(m);
+          const a = await abrir(m, crearAparato(m, nube, { nombre: "a" }), { registro: REGC }, [DC, FC]);
+          nube.perderRespuesta = "repetir";
+          a.motor.hacer("ponerFavorito", { favorito: { id: "X", tipo: "pre" } });
+          await m.avanzar(5000);
+          return comparar(
+            { nube: favsNube(nube), a: favs(a), cola: estadosCola(a), avisos: a.avisos.length, escrituras: escriturasDe(nube, FC) },
+            { nube: "X", a: "X", cola: "", avisos: 0, escrituras: 1 }
+          );
+        },
+      },
+    ],
+  };
+}
+
+function grupoLoQueSeVe() {
+  return {
+    grupo: "Sincronización (R4, S1b): la cabecera, cerrar sesión y «Descargar mis datos»",
+    casos: [
+      {
+        // resumenParaCabecera (logica/sincro-cola.js): «Sin guardar» manda sobre lo demás (apartadas; una pendiente que
+        // esta copia no conoce, que es la diferencia entre `pendientes` y `porEnviar`; algo solo en la memoria; el envío
+        // parado); después, «Se guardará al volver la conexión» si hay algo esperando sin conexión, o «Guardando…» con
+        // ella. Las confirmadas ya están en el servidor: no cuentan. Con la app bloqueada o la cuenta eliminada, nada
+        // (la app enseña otra pantalla).
+        nombre: "Cabecera: «Sin guardar» manda; luego «Se guardará al volver la conexión» o «Guardando…»; las confirmadas no cuentan",
+        ejecutar: () => {
+          const e = (x) => ({ pendientes: 0, desconocidas: 0, confirmadas: 0, apartadas: 0, soloEnMemoria: 0, sinConexion: false, parado: false, cuentaEliminada: false, bloqueado: false, cerrado: false, ...x });
+          const r = [
+            resumenParaCabecera(null, 0),
+            resumenParaCabecera(e({}), 0),
+            resumenParaCabecera(e({ confirmadas: 2 }), 0),
+            resumenParaCabecera(e({ pendientes: 2 }), 2),
+            resumenParaCabecera(e({ pendientes: 2, sinConexion: true }), 2),
+            resumenParaCabecera(e({ pendientes: 2, apartadas: 1, sinConexion: true }), 2),
+            resumenParaCabecera(e({ pendientes: 3 }), 2),
+            resumenParaCabecera(e({ pendientes: 1, soloEnMemoria: 1 }), 1),
+            resumenParaCabecera(e({ pendientes: 5, parado: true }), 5),
+            resumenParaCabecera(e({ apartadas: 1, bloqueado: true }), 0),
+            resumenParaCabecera(e({ pendientes: 1, cuentaEliminada: true }), 1),
+          ].map(String).join(",");
+          return comparar({ r }, { r: "null,null,null,guardando,sinConexion,sinGuardar,sinGuardar,sinGuardar,sinGuardar,null,null" });
+        },
+      },
+      {
+        // Dos pestañas del mismo aparato, sin conexión: la nueva (con `sumar`) hace una suma y apunta un día; la vieja (sin
+        // `sumar`, de antes de actualizar) puede enviar el día (1) pero no la suma, que para ella es un cambio sin guardar.
+        // La nueva puede enviar las dos (2) y no tiene nada sin guardar. Con la red de vuelta, una cosa que el servidor
+        // rechaza siempre se aparta y sale en `sinGuardar` con su motivo; lo demás ha salido (porEnviar 0).
+        nombre: "porEnviar y sinGuardar: lo que esta copia no conoce y lo apartado no cuentan para enviar y salen como sin guardar",
+        ejecutar: async () => {
+          const m = crearMundo();
+          const nube = crearNube(m);
+          const A = crearAparato(m, nube);
+          const nueva = await abrir(m, A, { idPestana: "t1" });
+          const vieja = await abrir(m, A, { idPestana: "t2", ids: "v", registro: registroDePrueba({ sin: ["sumar"] }) });
+          A.desconectar();
+          await m.avanzar(0);
+          nueva.motor.hacer("sumar", { cantidad: 500 });
+          nueva.motor.hacer("ponerDia", { fecha: "d1", valor: 1 });
+          await m.avanzar(2000);
+          const viejaVe = `${vieja.motor.porEnviar()}|${vieja.motor.sinGuardar().map((x) => x.op).join(",")}|${vieja.motor.estado().pendientes}`;
+          const nuevaVe = `${nueva.motor.porEnviar()}|${nueva.motor.sinGuardar().length}`;
+          A.conectar();
+          nube.rechazar = (clave) => (clave === LISTA ? "permission-denied" : null);
+          nueva.motor.hacer("crearCosa", { cosa: { id: "c1", nombre: "x" } });
+          await m.avanzar(10000);
+          return comparar(
+            { viejaVe, nuevaVe, apartada: nueva.motor.sinGuardar().map((x) => `${x.op}:${x.estado}:${x.motivo}`).join(","), porEnviar: nueva.motor.porEnviar(), suma: nube.doc(SUMA) && nube.doc(SUMA).total },
+            { viejaVe: "1|sumar|2", nuevaVe: "2|0", apartada: "crearCosa:apartada:rechazada", porEnviar: 0, suma: 500 }
+          );
+        },
+      },
+      {
+        // esperarEnvio («Descargar mis datos», §5.11): con conexión, envía ya y resuelve cuando ha salido todo; sin
+        // conexión, rechaza al cumplirse el plazo (5 s aquí), y la descarga falla como cualquier lectura; sin nada que
+        // enviar, resuelve al momento; con el motor cerrado, rechaza al momento.
+        nombre: "esperarEnvio: con conexión resuelve cuando ha salido todo; sin conexión rechaza al cumplirse el plazo; cerrado, al momento",
+        ejecutar: async () => {
+          const m = crearMundo();
+          const nube = crearNube(m);
+          const A = crearAparato(m, nube);
+          const a = await abrir(m, A);
+          a.motor.hacer("ponerDia", { fecha: "d1", valor: 1 });
+          const p1 = resultadoDe(a.motor.esperarEnvio());
+          await m.avanzar(3000);
+          const conRed = await p1;
+          const nube1 = diasNube(nube);
+          A.desconectar();
+          await m.avanzar(0);
+          a.motor.hacer("ponerDia", { fecha: "d2", valor: 2 });
+          const p2 = resultadoDe(a.motor.esperarEnvio({ limiteMs: 5000 }));
+          await m.avanzar(6000);
+          const sinRed = await p2;
+          A.conectar();
+          await m.avanzar(5000);
+          const p3 = resultadoDe(a.motor.esperarEnvio());
+          await m.avanzar(0);
+          const vacio = await p3;
+          a.motor.cerrar();
+          const cerrado = await resultadoDe(a.motor.esperarEnvio());
+          return comparar(
+            { conRed, nube1, sinRed, vacio, nubeFin: diasNube(nube), cerrado },
+            {
+              conRed: "ok", nube1: json({ d1: 1 }), sinRed: "Los cambios de este aparato no han podido salir a tiempo (¿sin conexión?)",
+              vacio: "ok", nubeFin: json({ d1: 1, d2: 2 }), cerrado: "El motor de sincronización está cerrado",
+            }
+          );
+        },
+      },
+      {
+        // D-R4-2: si al hacerlo ya se ve que lo editado no existe (lo borró el otro aparato y ya llegó su foto), `hacer`
+        // devuelve «descartada», no guarda nada y avisa por el mismo camino que cuando descarta el servidor.
+        nombre: "Descartada en este mismo aparato: el mismo aviso que cuando la descarta el servidor (D-R4-2), y no se guarda ni se envía",
+        ejecutar: async () => {
+          const m = crearMundo();
+          const nube = crearNube(m);
+          const a = await abrir(m, crearAparato(m, nube));
+          const r = a.motor.hacer("editarCosa", { id: "no-existe", cambios: { nombre: "x" } });
+          await m.avanzar(3000);
+          return comparar(
+            { resultado: r.resultado, avisos: a.avisos.map((x) => `${x.tipo}:${x.op}`).join(","), cola: estadosCola(a), llamadas: nube.llamadas },
+            { resultado: DESCARTADA, avisos: "descartada:editarCosa", cola: "", llamadas: 0 }
           );
         },
       },

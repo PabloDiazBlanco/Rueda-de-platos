@@ -245,6 +245,26 @@ export function debeRepender(entrada, ahora, fotoDespues) {
   return !!entrada && entrada.estado === CONFIRMADA && esNumero(entrada.confirmadaEn) && ahora - entrada.confirmadaEn >= VENTANA_CONFIRMADA_MS && !!fotoDespues;
 }
 
+// ---------- Lo que dice la cabecera ----------
+// Qué cuenta la cabecera de la app sobre los cambios del motor (subtarea S1b; D-R4-3 y §5.4-§5.5 del diseño), a partir
+// de `estado()` y `porEnviar()` del motor:
+// - "sinGuardar" («Sin guardar»): hay cambios que **no van a salir solos**: apartados (§5.5), pendientes que esta copia
+//   de la app no conoce (los dejó una versión más nueva en otra pestaña; esta no los sabe enviar), cambios que solo
+//   están en la memoria de la pestaña porque la cola no cabe o `localStorage` no deja escribir (se perderían al cerrarla,
+//   §5.4), o el envío parado por un ritmo anormal. Va primero: es lo único que pide que alguien haga algo;
+// - "sinConexion" («Se guardará al volver la conexión», D-R4-3): hay cambios esperando y no hay conexión. Están a
+//   salvo en el aparato (aunque se cierre la app) y saldrán solos;
+// - "guardando" («Guardando…»): hay cambios esperando y hay conexión (saldrán en un segundo);
+// - null: no hay nada pendiente (o el motor está cerrado o bloqueado, y la app enseña otra pantalla).
+export function resumenParaCabecera(estado, porEnviar) {
+  if (!estado || estado.cerrado || estado.bloqueado || estado.cuentaEliminada) return null;
+  const esperan = esNumero(porEnviar) ? porEnviar : 0;
+  const desconocidas = (estado.pendientes || 0) - esperan;
+  if ((estado.apartadas || 0) > 0 || desconocidas > 0 || (estado.soloEnMemoria || 0) > 0 || estado.parado) return "sinGuardar";
+  if (esperan === 0) return null;
+  return estado.sinConexion ? "sinConexion" : "guardando";
+}
+
 // ---------- Ritmo ----------
 
 // Cuánto hay que esperar desde el último envío de una clave antes del siguiente (§5.5): 1 s normalmente; 5 s si en el

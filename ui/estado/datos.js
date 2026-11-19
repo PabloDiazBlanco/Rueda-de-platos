@@ -8,6 +8,7 @@ import { leerIdiomaGuardado } from "i18n";
 import { initialData } from "datos-iniciales";
 import { migrateData } from "migraciones";
 import { EVENTO_VERSION_MAYOR } from "versiones";
+import { resumenParaCabecera } from "sincro-cola";
 
 export const STORAGE_KEY = "rueda-de-platos:data-v1";
 
@@ -175,4 +176,41 @@ export function useVersionMayor() {
     return () => window.removeEventListener(EVENTO_VERSION_MAYOR, alDetectar);
   }, []);
   return info;
+}
+
+// El estado del motor de sincronización entre aparatos (R4, `window.motor`, documentacion/sincronizacion.md), para la
+// cabecera y para la app (subtarea S1b). Devuelve `{ resumen, guardado, cuentaEliminada }`:
+// - `resumen`: lo que dice la cabecera de los cambios que van por el motor (`resumenParaCabecera`, logica/sincro-cola.js):
+//   "sinGuardar", "sinConexion" (D-R4-3, «Se guardará al volver la conexión»), "guardando" o null;
+// - `guardado`: ya ha salido algo en esta visita y no queda nada esperando (la cabecera dice «Guardado», como con los
+//   datos principales);
+// - `cuentaEliminada`: una clave que existía ya no existe en el servidor (la cuenta se ha eliminado en otro aparato):
+//   app.jsx deja de enseñar la app (§5.7 del diseño) hasta que Authentication lo confirma y se cierra la sesión.
+// Si el motor arranca tarde (otra vez, desde «Reintentar»), se engancha a él con el evento `fooddraft:motor-listo`.
+export function useEstadoMotor() {
+  const [estado, setEstado] = useState({ resumen: null, guardado: false, cuentaEliminada: false });
+  useEffect(() => {
+    let quitar = () => {};
+    let huboEspera = false;
+    const enganchar = () => {
+      quitar();
+      const motor = window.motor;
+      if (!motor || typeof motor.suscribirEstado !== "function") return;
+      const mirar = (e) => {
+        const n = typeof motor.porEnviar === "function" ? motor.porEnviar() : 0;
+        const resumen = resumenParaCabecera(e, n);
+        if (resumen === "guardando" || resumen === "sinConexion") huboEspera = true;
+        setEstado({ resumen, guardado: huboEspera && resumen === null, cuentaEliminada: !!(e && e.cuentaEliminada) });
+      };
+      quitar = motor.suscribirEstado(mirar);
+      mirar(motor.estado());
+    };
+    enganchar();
+    window.addEventListener("fooddraft:motor-listo", enganchar);
+    return () => {
+      quitar();
+      window.removeEventListener("fooddraft:motor-listo", enganchar);
+    };
+  }, []);
+  return estado;
 }

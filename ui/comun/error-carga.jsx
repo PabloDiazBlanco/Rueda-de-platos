@@ -33,7 +33,10 @@ const estiloBoton = (ocupado) => ({
 
 // `motivo`: «conexion» (lo normal: no se pudo leer) o «ilegible» (se leyó, pero lo guardado no se puede usar:
 // un documento dañado o una migración que falla). Con «ilegible» el texto no culpa a la conexión y da el correo
-// de contacto, porque reintentar no lo va a arreglar solo.
+// de contacto, porque reintentar no lo va a arreglar solo. «eliminada» (R4, subtarea S1b): los datos de la cuenta han
+// desaparecido del servidor mientras la app estaba abierta (casi seguro, se ha eliminado la cuenta en otro aparato); sin
+// botón de reintentar, porque volver a cargar no los trae (y la sesión se cierra sola en cuanto Authentication lo confirma).
+const TEXTOS_ERROR = { conexion: "carga.error.texto", ilegible: "carga.error.textoIlegible", eliminada: "carga.error.textoEliminada" };
 export function ErrorCarga({ idioma, onReintentar, motivo = "conexion" }) {
   const [reintentando, setReintentando] = useState(false);
 
@@ -52,11 +55,13 @@ export function ErrorCarga({ idioma, onReintentar, motivo = "conexion" }) {
       <BotonCerrarSesionAlta idioma={idioma} />
       <div role="alert" style={estiloCaja}>
         <h1 style={estiloTitulo}>{t(idioma, "carga.error.titulo")}</h1>
-        <p style={estiloTexto}>{t(idioma, motivo === "ilegible" ? "carga.error.textoIlegible" : "carga.error.texto")}</p>
-        <button onClick={reintentar} disabled={reintentando} style={estiloBoton(reintentando)}>
-          <RefreshCw size={16} />
-          {reintentando ? t(idioma, "loading.cargando") : t(idioma, "carga.error.reintentar")}
-        </button>
+        <p style={estiloTexto}>{t(idioma, TEXTOS_ERROR[motivo] || TEXTOS_ERROR.conexion)}</p>
+        {onReintentar && (
+          <button onClick={reintentar} disabled={reintentando} style={estiloBoton(reintentando)}>
+            <RefreshCw size={16} />
+            {reintentando ? t(idioma, "loading.cargando") : t(idioma, "carga.error.reintentar")}
+          </button>
+        )}
       </div>
     </>
   );

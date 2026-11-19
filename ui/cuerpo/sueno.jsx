@@ -78,9 +78,11 @@ export function SuenoView({ cuerpo, idioma, navegar }) {
   if (!cuerpo.diario) return <TextoSuave>{t(idioma, "loading.cargando")}</TextoSuave>;
 
   const nocheTexto = fecha === hoy ? t(idioma, "cuerpo.sueno.anoche") : t(idioma, "cuerpo.sueno.nocheDel", { fecha: fechaDia(fecha + "T12:00:00", idioma) });
+  // Desde R4 se guarda como una operación del motor de sincronización (ui/estado/cuerpo.js): «Apuntado» solo si de
+  // verdad se ha hecho (o ya estaba así); si la app está bloqueada o falla, no se dice.
   function apuntar() {
-    cuerpo.apuntarSueno(redondearCuarto(horas), calidadDeCara(cara), fecha);
-    setAviso(t(idioma, "cuerpo.sueno.apuntado", { noche: nocheTexto.toLowerCase() }));
+    const r = cuerpo.apuntarSueno(redondearCuarto(horas), calidadDeCara(cara), fecha);
+    if (r === "aplicada" || r === "hecha") setAviso(t(idioma, "cuerpo.sueno.apuntado", { noche: nocheTexto.toLowerCase() }));
   }
 
   const ult7 = cuerpo.ultimosDias(7, hoy);

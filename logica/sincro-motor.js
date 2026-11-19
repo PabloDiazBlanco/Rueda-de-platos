@@ -19,19 +19,20 @@
 // auth-bootstrap.jsx lo crea al entrar en la app, con la nube de verdad (`window.storage`, que ya tiene `transaccion` y
 // `escuchar`) y `entornoDelNavegador` (abajo).
 //
-// **Subtarea S1a**: el motor existe y está probado, pero **ninguna clave pasa todavía por él** (el registro de la app
-// está vacío): la app se comporta exactamente igual que antes. Sueño, pasos y favoritos entran en S1b; `data-v1`, en
-// S2; el entreno, en S3; menús y despensa, en S4 (§6 del diseño). Mientras tanto, cada clave va por uno de los dos
-// caminos (el motor o `window.storage.set` de siempre), nunca por los dos.
+// **Qué claves lleva**: el motor se hizo en la subtarea S1a sin ninguna; desde S1b lleva el sueño, los pasos y los
+// favoritos de los informes (logica/cuerpo-diario.js), el piloto en producción. `data-v1` entra en S2; el entreno, en
+// S3; menús y despensa, en S4 (§6 del diseño). Mientras tanto, cada clave va por uno de los dos caminos (el motor o
+// `window.storage.set` de siempre), nunca por los dos.
 //
-// Cómo se usa (desde un hook de ui/estado/, a partir de S1b):
+// Cómo se usa (desde un hook de ui/estado/; el primero es ui/estado/cuerpo.js):
 //   const motor = window.motor;
 //   const diario = await motor.cargar(CLAVE);           // espera la primera foto del servidor (como el getDoc de hoy)
 //   const quitar = motor.suscribir(CLAVE, setDiario);   // cada vez que cambia lo que se ve
 //   const { resultado } = motor.hacer("ponerSueno", { fecha, horas, calidad });   // se ve al momento
-//   if (resultado === "descartada") ...                  // lo que se editaba ya no existe (aviso de D-R4-2)
 //   motor.suscribirEstado(fn);                           // pendientes, apartadas, sin conexión... (la cabecera)
-// y `motor.alAviso` (al crearlo) recibe `{ tipo: "descartada", op, args }` cuando el servidor descarta una operación.
+//   motor.porEnviar(), motor.sinGuardar(), motor.esperarEnvio()   // cerrar sesión y «Descargar mis datos»
+// y `alAviso` (al crearlo) recibe `{ tipo: "descartada", op, args }` cuando se descarta una operación porque lo que
+// editaba ya no existe (aviso de D-R4-2), la descarte el servidor o la descarte `hacer` aquí mismo.
 
 import { congelar, iguales, observar, siguienteCreada } from "sincro-sellos";
 import {
@@ -922,6 +923,10 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
       avisar(`La operación ${nombre} no se puede aplicar (${r.apartar}${r.error ? ": " + r.error : ""}): no se guarda.`);
       return { resultado: "error", id: null, error: r.error || r.apartar };
     }
+    // Descartada aquí mismo (lo que se editaba ya no está en lo que se ve: lo borró otro aparato y ya ha llegado la
+    // foto): el mismo aviso que cuando la descarta el servidor (D-R4-2), por el mismo camino, para que la app lo enseñe
+    // siempre igual sin que cada pantalla tenga que mirarlo (subtarea S1b).
+    if (r.resultado === DESCARTADA) avisarApp({ tipo: "descartada", id: null, op: nombre, args: argsCopia });
     if (r.resultado !== APLICADA) return { resultado: r.resultado, id: null };
     locales.push(entrada);
     contarCreacion(t);
@@ -971,6 +976,55 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
   // pruebas): copia, sin tocar nada.
   function entradas() {
     return { guardadas: copiaJSON(cola.ops), soloEnMemoria: copiaJSON([...memoria, ...locales]) };
+  }
+  // Cuántas operaciones pendientes puede enviar esta copia de la app (las que conoce). Las desconocidas (de una versión
+  // más nueva) también están pendientes, pero no saldrán desde aquí: la diferencia con `estado().pendientes` son esas.
+  function porEnviar() {
+    return [...cola.ops, ...memoria, ...locales].filter((e) => e.estado === PENDIENTE && registro.operacion(e.op)).length;
+  }
+  // Los cambios de este aparato que no se han guardado en la cuenta y no van a salir desde esta copia: los apartados y
+  // los pendientes que esta copia no conoce. «Descargar mis datos» los saca aparte (§5.11): la descarga es un derecho y
+  // no puede depender de que salgan. Copia, sin tocar nada.
+  function sinGuardar() {
+    return copiaJSON([...cola.ops, ...memoria, ...locales].filter((e) => e.estado === APARTADA || (e.estado === PENDIENTE && !registro.operacion(e.op))));
+  }
+  // Envía ya lo que se pueda y espera a que salga (§5.11: «Descargar mis datos» no exporta cambios sin confirmar como si
+  // lo estuvieran). Resuelve cuando ya no queda nada que esta copia pueda enviar (`porEnviar` a 0; lo de `sinGuardar` no
+  // cuenta, porque no saldrá desde aquí). Rechaza si la app está bloqueada (versión más nueva, cuenta eliminada), si el
+  // envío está parado por un ritmo anormal, si el motor se cierra o si al cabo de `limiteMs` aún queda algo (casi
+  // siempre, sin conexión): quien espera decide qué hacer.
+  function esperarEnvio({ limiteMs = 15000 } = {}) {
+    return new Promise((resolver, rechazar) => {
+      let terminado = false;
+      let cancelarLimite = null;
+      const fin = (err) => {
+        if (terminado) return;
+        terminado = true;
+        if (cancelarLimite) cancelarLimite();
+        suscriptoresEstado.delete(mirar);
+        if (err) rechazar(err);
+        else resolver();
+      };
+      const noSale = (texto) => {
+        const e = new Error(texto);
+        e.code = "unavailable";
+        return e;
+      };
+      function mirar() {
+        if (!vivo) fin(noSale("El motor de sincronización está cerrado"));
+        else if (bloqueo || cuentaEliminada) fin(noSale("La app está bloqueada: los cambios no pueden salir"));
+        else if (parado) fin(noSale("El envío está parado por un ritmo anormal de cambios"));
+        else if (porEnviar() === 0) fin();
+      }
+      suscriptoresEstado.add(mirar);
+      cancelarLimite = ent.programar(() => {
+        cancelarLimite = null;
+        if (!terminado && porEnviar() === 0 && vivo) fin();
+        else fin(noSale("Los cambios de este aparato no han podido salir a tiempo (¿sin conexión?)"));
+      }, limiteMs);
+      mirar();
+      if (!terminado) enviar({ forzar: true });
+    });
   }
 
   function iniciar() {
@@ -1078,6 +1132,9 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
     estado,
     suscribirEstado,
     entradas,
+    porEnviar,
+    sinGuardar,
+    esperarEnvio,
     enviarYa: () => enviar({ forzar: true }),
     dejarDeEscuchar,
     volverAEscuchar,

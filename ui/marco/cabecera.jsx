@@ -2,7 +2,7 @@
 // El marco común de la app: Shell (variables de color, tipografía y estilos de impresión), la
 // cabecera y el indicador de guardado.
 import React from "react";
-import { Check, Menu } from "lucide-react";
+import { Check, CloudOff, Menu } from "lucide-react";
 import { t } from "i18n";
 import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
 
@@ -77,7 +77,9 @@ export function Shell({ children }) {
 // «Tu cuerpo» o «Tu cuenta» en la zona común; lo decide app.jsx con ui/marco/navegacion.js). `rotulo`, el
 // pequeño de arriba, es «FoodDraft», el nombre de la app, salvo en el área de entreno, que desde el
 // 26-oct-2026 se llama FitDraft (es una marca: no se traduce).
-export function Header({ saveState, idioma, onOpenMenu, titulo = "header.tuRecetario", rotulo = "FoodDraft" }) {
+// `estadoMotor`: lo que dice el motor de sincronización de los cambios que van por él (useEstadoMotor,
+// ui/estado/datos.js); `saveState`, el guardado de los datos principales, que aún van por el camino de siempre.
+export function Header({ saveState, estadoMotor, idioma, onOpenMenu, titulo = "header.tuRecetario", rotulo = "FoodDraft" }) {
   return (
     <header
       style={{
@@ -120,30 +122,55 @@ export function Header({ saveState, idioma, onOpenMenu, titulo = "header.tuRecet
           </div>
           <h1 style={{ margin: 0, fontSize: 26, fontWeight: 400, letterSpacing: 0.3 }}>{t(idioma, titulo)}</h1>
         </div>
-        <SaveIndicator state={saveState} idioma={idioma} />
+        <SaveIndicator state={estadoGuardado(saveState, estadoMotor)} idioma={idioma} />
       </div>
     </header>
   );
 }
 
+// Un solo indicador para los dos caminos de guardado (mientras convivan, R4 §6), por orden de lo que más importa:
+// 1. «Sin guardar» («error»): el último guardado de los datos principales falló (ui/estado/datos.js lo reintenta al
+//    volver la conexión o con el siguiente cambio), o el motor tiene cambios que no van a salir solos (apartados, de
+//    una versión más nueva de la app, solo en la memoria de la pestaña, o el envío parado). Antes el indicador
+//    simplemente desaparecía y el fallo no lo veía nadie.
+// 2. «Se guardará al volver la conexión» («sinConexion», D-R4-3): el motor tiene cambios esperando y no hay conexión.
+//    Están a salvo en el aparato aunque se cierre la app. (Los datos principales, aún sin motor, siguen diciendo
+//    «Guardando…» sin conexión hasta S2: Firestore guarda su escritura solo en la memoria.)
+// 3. «Guardando…» y 4. «Guardado», de cualquiera de los dos.
+export function estadoGuardado(saveState, estadoMotor) {
+  const motor = estadoMotor || {};
+  if (saveState === "error" || motor.resumen === "sinGuardar") return "error";
+  if (motor.resumen === "sinConexion") return "sinConexion";
+  if (saveState === "saving" || motor.resumen === "guardando") return "saving";
+  if (saveState === "saved" || motor.guardado) return "saved";
+  return "idle";
+}
+
 function SaveIndicator({ state, idioma }) {
-  // «Sin guardar»: el último guardado falló (ui/estado/datos.js lo reintenta al volver la conexión o con el
-  // siguiente cambio). Antes el indicador simplemente desaparecía y el fallo no lo veía nadie.
-  const label = state === "saving" ? t(idioma, "header.guardando") : state === "saved" ? t(idioma, "header.guardado") : state === "error" ? t(idioma, "header.sinGuardar") : "";
+  const textos = { saving: "header.guardando", saved: "header.guardado", error: "header.sinGuardar", sinConexion: "header.sinConexion" };
+  const label = textos[state] ? t(idioma, textos[state]) : "";
   if (!label) return <div style={{ width: 1 }} />;
+  const fuerte = state === "error" || state === "sinConexion";
   return (
     <div
+      role="status"
       style={{
         fontFamily: FUENTE_TEXTO,
         fontSize: 11,
-        opacity: state === "error" ? 1 : 0.75,
-        fontWeight: state === "error" ? 700 : undefined,
+        opacity: fuerte ? 1 : 0.75,
+        fontWeight: fuerte ? 700 : undefined,
         display: "flex",
         alignItems: "center",
         gap: 6,
+        // «Se guardará al volver la conexión» es largo: en un móvil estrecho pasa a dos líneas en vez de empujar el
+        // título.
+        maxWidth: 150,
+        textAlign: "right",
+        lineHeight: 1.3,
       }}
     >
       {state === "saved" && <Check size={12} />}
+      {state === "sinConexion" && <CloudOff size={12} style={{ flexShrink: 0 }} />}
       {label}
     </div>
   );

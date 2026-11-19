@@ -7,17 +7,56 @@
 //
 // El cierre en sí lo hace window.signOutUser (auth-bootstrap.jsx, el puente con Firebase): al cerrarse
 // la sesión, su escucha de onAuthStateChanged vuelve sola a la bienvenida, así que aquí no hay que hacer
-// nada más. El guardado automático de los datos (ui/estado/datos.js) espera solo medio segundo, de modo
+// nada más. El guardado automático de los datos principales (ui/estado/datos.js) espera solo medio segundo, de modo
 // que lo último que se tocó ya está en la nube cuando se llega a confirmar.
-import React, { useState } from "react";
+//
+// **Cambios sin enviar** (R4, subtarea S1b, decisión D-R4-4 de Pablo): lo que va por el motor de sincronización (el
+// sueño, los pasos y las estrellas, y más adelante el resto) espera en la cola del aparato hasta que sale. Cerrar sesión
+// borra esa cola (en un aparato compartido no se pueden quedar datos de salud de la cuenta), así que, si queda algo, la
+// confirmación lo dice y deja elegir:
+// - **esperar** a que se guarde: se envía ya y la sesión se cierra sola en cuanto todo ha llegado a la cuenta (sin
+//   conexión, cuando vuelva);
+// - **cerrar igualmente**, que siempre se puede (también desde «Actualiza FoodDraft», donde esos cambios no saldrían
+//   nunca: allí no se ofrece esperar).
+// Los cambios que no van a salir solos (apartados, o de una versión más nueva de la app) no se arreglan esperando: el
+// texto lo dice y recuerda que «Descargar mis datos» los saca aparte.
+import React, { useState, useEffect } from "react";
 import { LogOut } from "lucide-react";
 import { t } from "i18n";
 import { ModalShell, ModalBtn } from "./modal.jsx";
 import { FUENTE_TEXTO } from "../estilos.js";
 
+// Lo que queda en el motor de esta sesión: `porEnviar` (saldrá solo), `noSaldran` (apartados o de una versión más
+// nueva: esperar no los arregla), si se puede esperar y si no hay conexión.
+function pendientesDelMotor() {
+  const motor = window.motor;
+  if (!motor || typeof motor.estado !== "function") return { porEnviar: 0, noSaldran: 0, puedeEsperar: false, sinConexion: false };
+  const e = motor.estado();
+  const porEnviar = typeof motor.porEnviar === "function" ? motor.porEnviar() : 0;
+  const noSaldran = (e.apartadas || 0) + Math.max(0, (e.pendientes || 0) - porEnviar);
+  const bloqueado = e.bloqueado || e.cuentaEliminada || e.parado || e.cerrado;
+  return { porEnviar, noSaldran, puedeEsperar: porEnviar > 0 && !bloqueado, sinConexion: !!e.sinConexion };
+}
+
+// Los pendientes del motor, al día mientras la ventana está abierta.
+function usePendientesDelMotor() {
+  const [p, setP] = useState(pendientesDelMotor);
+  useEffect(() => {
+    const motor = window.motor;
+    if (!motor || typeof motor.suscribirEstado !== "function") return undefined;
+    const quitar = motor.suscribirEstado(() => setP(pendientesDelMotor()));
+    setP(pendientesDelMotor());
+    return quitar;
+  }, []);
+  return p;
+}
+
 function ConfirmarCerrarSesion({ onCancel, idioma }) {
   const [saliendo, setSaliendo] = useState(false);
+  const [esperando, setEsperando] = useState(false);
   const [error, setError] = useState("");
+  const pend = usePendientesDelMotor();
+  const hayPendientes = pend.porEnviar > 0 || pend.noSaldran > 0;
 
   async function salir() {
     if (saliendo) return;
@@ -27,19 +66,48 @@ function ConfirmarCerrarSesion({ onCancel, idioma }) {
       await window.signOutUser();
     } catch (e) {
       setSaliendo(false);
+      setEsperando(false);
       setError(t(idioma, "cerrarSesion.error"));
     }
   }
 
+  function esperar() {
+    setEsperando(true);
+    try {
+      if (window.motor) window.motor.enviarYa();
+    } catch (e) {
+      // si el motor ya no está, el efecto de abajo lo ve
+    }
+  }
+
+  // Esperando: en cuanto no queda nada que pueda salir, se cierra la sesión sola. Si quedan cambios que no van a salir,
+  // se deja de esperar y la ventana solo ofrece cerrar igualmente. Si deja de poder esperarse (la app se bloquea), igual.
+  useEffect(() => {
+    if (!esperando || saliendo) return;
+    if (pend.porEnviar === 0 && pend.noSaldran === 0) salir();
+    else if (!pend.puedeEsperar) setEsperando(false);
+  }, [esperando, pend.porEnviar, pend.noSaldran, pend.puedeEsperar]);
+
+  const texto = { fontFamily: FUENTE_TEXTO, fontSize: 13.5, color: "var(--ink)", margin: 0, lineHeight: 1.45 };
   return (
-    <ModalShell onClose={onCancel} title={t(idioma, "cerrarSesion.confirmTitulo")}>
-      <p style={{ fontFamily: FUENTE_TEXTO, fontSize: 13.5, color: "var(--ink)", margin: 0 }}>
-        {t(idioma, "cerrarSesion.confirmTexto")}
-      </p>
+    <ModalShell onClose={onCancel} title={t(idioma, hayPendientes ? "cerrarSesion.pendientesTitulo" : "cerrarSesion.confirmTitulo")}>
+      {!hayPendientes && <p style={texto}>{t(idioma, "cerrarSesion.confirmTexto")}</p>}
+      {pend.porEnviar > 0 && <p style={texto}>{t(idioma, "cerrarSesion.pendientesTexto", { n: pend.porEnviar })}</p>}
+      {pend.noSaldran > 0 && <p style={{ ...texto, marginTop: pend.porEnviar > 0 ? 8 : 0 }}>{t(idioma, "cerrarSesion.noSaldranTexto", { n: pend.noSaldran })}</p>}
+      {esperando && (
+        <p role="status" style={{ ...texto, marginTop: 10, color: "var(--green-dark)", fontWeight: 700 }}>
+          {t(idioma, pend.sinConexion ? "cerrarSesion.esperandoSinConexion" : "cerrarSesion.esperando")}
+        </p>
+      )}
       {error && <div style={{ fontFamily: FUENTE_TEXTO, color: "var(--rust)", fontSize: 12, marginTop: 8 }}>{error}</div>}
-      <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 18 }}>
+      <div style={{ display: "flex", justifyContent: "flex-end", flexWrap: "wrap", gap: 8, marginTop: 18 }}>
         <ModalBtn onClick={onCancel} variant="ghost">{t(idioma, "common.cancelar")}</ModalBtn>
-        <ModalBtn onClick={salir} variant="solid" disabled={saliendo}>{t(idioma, "cerrarSesion.boton")}</ModalBtn>
+        {hayPendientes && pend.puedeEsperar && (
+          <ModalBtn onClick={esperar} variant="solid" disabled={esperando || saliendo}>{t(idioma, "cerrarSesion.esperar")}</ModalBtn>
+        )}
+        <ModalBtn onClick={salir} variant={hayPendientes ? "danger" : "solid"} disabled={saliendo}>
+          {t(idioma, hayPendientes ? "cerrarSesion.igualmente" : "cerrarSesion.boton")}
+        </ModalBtn>
       </div>
     </ModalShell>
   );

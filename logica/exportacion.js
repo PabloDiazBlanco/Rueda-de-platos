@@ -26,6 +26,13 @@
 //   de que es la de ahora, no la de cada dato.
 // - Las marcas de tiempo de Firestore (firmas, premium, buzón) salen como texto ISO 8601.
 // - El índice del entreno no va: es una caché que se rehace a partir de las sesiones, que sí van todas.
+// - **Los campos técnicos del motor de sincronización no van** (R4, diseño §5.2): `_sellos` (la hora del último cambio
+//   de cada dato, para decidir qué cambio gana entre dos aparatos), `_aplicadas`, `_t`, `_g` y `_e`. Son de la app, no
+//   de la persona, y no dicen nada de ella. Se quitan en cualquier profundidad de lo que guarda la app (`CAMPOS_TECNICOS`).
+// - **Los cambios de este aparato que no se han podido guardar** en la cuenta (los que el motor ha apartado, o los que
+//   esta copia de la app no sabe enviar) van aparte, en `soloEsteAparato.cambiosSinGuardar`, tal como se hicieron (§5.11):
+//   no están en el resto del archivo (que es lo que hay en la cuenta) y no se presentan como guardados. Antes de exportar,
+//   ui/ajustes/exportar.js envía lo que se pueda y espera a que salga.
 
 import { t } from "i18n";
 import { PRESETS_COMIDAS } from "objetivos";
@@ -37,7 +44,12 @@ import { crearXlsx } from "xlsx";
 export const FORMATO_EXPORTACION = "fooddraft-exportacion";
 // Sube cuando cambie la forma de `datos.json` o de un CSV (columnas, nombres de archivo): quien lea el archivo con
 // un programa sabe así qué forma esperar.
-export const VERSION_EXPORTACION = 1;
+// - 1: la primera (noviembre de 2026, etapa 4, punto 12b).
+// - 2: `soloEsteAparato.cambiosSinGuardar` (R4, S1b) y sin los campos técnicos del motor de sincronización.
+export const VERSION_EXPORTACION = 2;
+
+// Los campos técnicos del motor de sincronización (diseño de R4, §5.2), que la exportación no saca.
+export const CAMPOS_TECNICOS = ["_sellos", "_aplicadas", "_t", "_g", "_e"];
 
 export const UNIDADES = {
   peso: "kg", altura: "cm", distancia: "km", duracion: "s", sueno: "h", energia: "kcal", nutrientes: "g",
@@ -89,6 +101,36 @@ export function marcasATexto(valor) {
   return valor;
 }
 
+// Una copia de `valor` sin los campos técnicos del motor (`CAMPOS_TECNICOS`), en cualquier profundidad. Lo demás se
+// copia tal cual; no toca lo que recibe (lo que se ve en pantalla viene congelado del motor).
+export function sinCamposTecnicos(valor) {
+  if (Array.isArray(valor)) return valor.map(sinCamposTecnicos);
+  if (!valor || typeof valor !== "object") return valor;
+  const copia = {};
+  Object.keys(valor).forEach((k) => {
+    if (!CAMPOS_TECNICOS.includes(k)) copia[k] = sinCamposTecnicos(valor[k]);
+  });
+  return copia;
+}
+
+// Los cambios de este aparato que no se han podido guardar en la cuenta (las entradas de la cola del motor que da
+// `motor.sinGuardar()`), en la forma de la exportación: qué operación era, con qué datos, cuándo se hizo (la hora del
+// reloj del motor, que es la del aparato salvo que este haya visto antes un cambio con una hora más adelantada) y por
+// qué no ha salido (`motivo`: los de sincro-operaciones.js, o «desconocida» si es de una versión más nueva de la app que
+// esta copia no sabe enviar). Del más antiguo al más reciente.
+export function cambiosSinGuardarParaExportar(entradas) {
+  return (entradas || [])
+    .filter((e) => e && typeof e.op === "string")
+    .map((e) => ({
+      id: typeof e.id === "string" ? e.id : null,
+      operacion: e.op,
+      datos: e.args === undefined ? null : e.args,
+      hechoEn: typeof e.creada === "number" && Number.isFinite(e.creada) ? new Date(e.creada).toISOString() : null,
+      motivo: e.estado === "apartada" ? (e.motivo || null) : "desconocida",
+    }))
+    .sort((a, b) => String(a.hechoEn || "").localeCompare(String(b.hechoEn || "")));
+}
+
 // ---------- Las sesiones del entreno ----------
 // Todas las sesiones terminadas: las de los meses leídos más las de la cola de este aparato (terminadas pero aún sin
 // confirmar en la nube). Con el mismo id gana la de `actualizado` mayor y, a igualdad, la que llega después (la de
@@ -113,15 +155,17 @@ export function sesionesParaExportar(meses, cola) {
 //   cuenta: { autenticacion: { email, proveedor, emailVerificado, creada, ultimoAcceso }, ficha, buzon,
 //             consentimientos: { <id del documento>: contenido } }  (lo leído de Firebase, con sus marcas de tiempo)
 //   datos (data-v1), menus: { completo: { menu, historial }, simple: { menu, historial } }, despensa,
-//   entreno: { catalogo, meses (documentos de mes), cola, enCurso }, cuerpo: { diario, favoritos }, periodo
-// No modifica nada de lo que recibe.
+//   entreno: { catalogo, meses (documentos de mes), cola, enCurso }, cuerpo: { diario, favoritos }, periodo,
+//   cambiosSinGuardar (las entradas de `motor.sinGuardar()`)
+// No modifica nada de lo que recibe. Lo que guarda la app sale sin los campos técnicos del motor (`sinCamposTecnicos`).
 export function construirExportacion(f) {
   const cuenta = f.cuenta || {};
   const auth = cuenta.autenticacion || {};
   const entreno = f.entreno || {};
   const cola = entreno.cola || [];
   const menus = f.menus || {};
-  const menu = (m) => ({ menu: (m && m.menu) || null, historial: (m && m.historial) || [] });
+  const limpio = (x) => sinCamposTecnicos(x || null);
+  const menu = (m) => ({ menu: limpio(m && m.menu), historial: limpio(m && m.historial) || [] });
   return {
     formato: FORMATO_EXPORTACION,
     versionFormato: VERSION_EXPORTACION,
@@ -141,18 +185,18 @@ export function construirExportacion(f) {
       consentimientos: marcasATexto(cuenta.consentimientos || {}),
       avisosPush: marcasATexto(cuenta.buzon || null),
     },
-    datos: f.datos || null,
+    datos: limpio(f.datos),
     menus: { completo: menu(menus.completo), simple: menu(menus.simple) },
-    despensa: f.despensa || null,
+    despensa: limpio(f.despensa),
     entreno: {
-      catalogo: entreno.catalogo || null,
-      sesiones: sesionesParaExportar(entreno.meses, cola),
+      catalogo: limpio(entreno.catalogo),
+      sesiones: limpio(sesionesParaExportar(entreno.meses, cola)),
       // Ids de las sesiones que este aparato aún no ha confirmado en la nube (van ya dentro de `sesiones`).
       pendientesDeSubir: cola.map((s) => s && s.id).filter(Boolean),
-      enCurso: entreno.enCurso || null,
+      enCurso: limpio(entreno.enCurso),
     },
-    cuerpo: { diario: (f.cuerpo && f.cuerpo.diario) || null, favoritos: (f.cuerpo && f.cuerpo.favoritos) || null },
-    soloEsteAparato: { periodo: f.periodo || null },
+    cuerpo: { diario: limpio(f.cuerpo && f.cuerpo.diario), favoritos: limpio(f.cuerpo && f.cuerpo.favoritos) },
+    soloEsteAparato: { periodo: f.periodo || null, cambiosSinGuardar: cambiosSinGuardarParaExportar(f.cambiosSinGuardar) },
   };
 }
 
@@ -344,7 +388,7 @@ export function textoCSV(cabecera, filas) {
 
 // ---------- LEEME.txt ----------
 export function textoLeeme(exp, idioma) {
-  const claves = ["json", "excel", "csv", "unidades", "fechas", "mancuernas", "salud", "periodo"];
+  const claves = ["json", "excel", "csv", "unidades", "fechas", "mancuernas", "salud", "periodo", "sinGuardar"];
   const partes = [
     t(idioma, "exportacion.leeme.titulo", { fecha: horaLocal(exp.exportadoEn) }),
     ...claves.map((k) => t(idioma, "exportacion.leeme." + k)),

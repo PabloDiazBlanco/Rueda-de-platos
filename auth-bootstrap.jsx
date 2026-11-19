@@ -630,14 +630,22 @@ function makeFirestoreStorage(uid) {
 // El motor «como WhatsApp» (logica/sincro-motor.js; diseño en local/auditoria-2026-11/13-r4-diseno-sincronizacion.md,
 // resumen en documentacion/sincronizacion.md): operaciones con nombre que esperan en una cola del aparato, salen en
 // transacciones y se escuchan en vivo. Se crea al entrar en la app, después de window.storage, y queda en
-// `window.motor` (los hooks de ui/estado/ lo usarán como hoy usan window.storage).
-// **Subtarea S1a: ninguna clave pasa todavía por el motor** (el registro está vacío), así que no escucha ni envía nada
-// y la app se comporta igual que antes. Lo que sí hace ya es lo de «por dentro»: cerrarse al cerrar sesión (borrando su
-// cola), parar sus escuchas mientras se elimina la cuenta, y su protección ante versiones (R12). Se carga con un import
-// dinámico y dentro de un try: si fallara, la app sigue igual sin él (aún no lo necesita nadie).
-// El registro: cada subtarea añade aquí las claves y operaciones de su área (S1b, sueño, pasos y favoritos).
-const CLAVES_DEL_MOTOR = {};
-const OPERACIONES_DEL_MOTOR = {};
+// `window.motor` (los hooks de ui/estado/ lo usan en vez de window.storage para sus claves).
+// **Qué claves lleva** (subtarea S1b): el sueño, los pasos y los favoritos de los informes (`cuerpo-diario-v1` e
+// `informes-favoritos-v1`, con sus operaciones de logica/cuerpo-diario.js). Las demás claves siguen por window.storage
+// hasta su subtarea (S2-S4). Hace además lo de «por dentro»: cerrarse al cerrar sesión (borrando su cola), parar sus
+// escuchas mientras se elimina la cuenta, y su protección ante versiones (R12).
+// Se carga con un import dinámico y dentro de un try. Desde S1b, si fallara (casi siempre, sin red al pedir sus
+// archivos), la carga de Cuerpo falla como una lectura sin conexión: la app enseña «Reintentar», y Reintentar vuelve a
+// intentar arrancarlo (window.arrancarMotor). Nunca se cae al camino de antes (window.storage.set): cada clave va por uno
+// de los dos caminos, nunca por los dos.
+// El registro: cada subtarea añade aquí las claves y operaciones de su área, que llegan con los módulos del motor.
+function registroDelMotor(crearRegistro, { CLAVES_CUERPO, OPERACIONES_CUERPO }) {
+  return crearRegistro({
+    claves: { ...CLAVES_CUERPO },
+    operaciones: { ...OPERACIONES_CUERPO },
+  });
+}
 
 // §5.8: cuando el motor ve que una clave que existía ya no existe en el servidor (la cuenta se ha eliminado en otro
 // aparato), pregunta aquí si la cuenta sigue existiendo, renovando el token. Ojo: Firebase da el mismo código
@@ -675,7 +683,7 @@ function cerrarMotor({ borrarCola = false } = {}) {
 let modulosMotorPromise = null;
 function cargarModulosMotor() {
   if (!modulosMotorPromise) {
-    modulosMotorPromise = Promise.all([import("sincro-motor"), import("sincro-operaciones")]).catch((e) => {
+    modulosMotorPromise = Promise.all([import("sincro-motor"), import("sincro-operaciones"), import("cuerpo-diario")]).catch((e) => {
       modulosMotorPromise = null;
       throw e;
     });
@@ -683,14 +691,37 @@ function cargarModulosMotor() {
   return modulosMotorPromise;
 }
 
+// §5.12 del diseño: que el navegador no borre por su cuenta lo que guarda la app en el aparato (la cola de cambios sin
+// enviar, el período) cuando le falte sitio. Solo donde se concede **sin preguntar**: Chrome y los demás navegadores
+// basados en Chromium (Edge, Samsung Internet...) nunca enseñan una ventana de permiso para esto, deciden solos (con la
+// app instalada, casi siempre que sí). Firefox sí pregunta, y Safari no está claro, así que ahí no se pide: una ventana de
+// permiso nueva es una decisión de Pablo. `navigator.userAgentData` solo existe en Chromium; y solo con la app instalada
+// (`display-mode: standalone`), que es donde tiene sentido y donde el diseño lo pide. Una vez por visita, sin esperar a
+// nada y sin que un fallo importe.
+let persistenciaPedida = false;
+function pedirAlmacenPersistente() {
+  if (persistenciaPedida) return;
+  persistenciaPedida = true;
+  try {
+    const instalada = window.matchMedia && window.matchMedia("(display-mode: standalone)").matches;
+    const chromium = !!navigator.userAgentData;
+    if (!instalada || !chromium || !navigator.storage || typeof navigator.storage.persist !== "function") return;
+    navigator.storage.persisted()
+      .then((ya) => (ya ? true : navigator.storage.persist()))
+      .catch(() => {});
+  } catch (e) {
+    // sin esto, todo sigue igual que antes
+  }
+}
+
 async function iniciarMotor(uid) {
   try {
-    const [{ crearMotor, entornoDelNavegador }, { crearRegistro }] = await cargarModulosMotor();
+    const [{ crearMotor, entornoDelNavegador }, { crearRegistro }, cuerpo] = await cargarModulosMotor();
     if (!esLaCuentaDeAhora(uid)) return;
     const motor = crearMotor({
       uid,
       nube: () => window.storage,
-      registro: crearRegistro({ claves: CLAVES_DEL_MOTOR, operaciones: OPERACIONES_DEL_MOTOR }),
+      registro: registroDelMotor(crearRegistro, cuerpo),
       entorno: entornoDelNavegador({ window, document, navigator }),
       comprobarCuenta: () => comprobarCuentaDelMotor(uid),
       alAviso: (aviso) => {
@@ -702,11 +733,31 @@ async function iniciarMotor(uid) {
     cerrarMotor();
     window.motor = motor;
     motor.iniciar();
+    pedirAlmacenPersistente();
+    // Para la cabecera (useEstadoMotor, ui/estado/datos.js): si el motor llega tarde (arrancado otra vez desde
+    // «Reintentar»), se engancha a este.
+    window.dispatchEvent(new CustomEvent("fooddraft:motor-listo"));
   } catch (e) {
     window.motor = null;
     console.warn("No se ha podido arrancar el motor de sincronización:", (e && (e.code || e.message)) || e);
   }
 }
+
+// Para los hooks que van por el motor (ui/estado/cuerpo.js): el motor de la sesión de ahora, arrancándolo otra vez si no
+// lo hay (no se pudo cargar al entrar). Resuelve con el motor o con null si sigue sin poder arrancarse. Dos llamadas a
+// la vez esperan al mismo arranque (si no, la segunda cerraría el motor de la primera).
+let arrancandoMotor = null;
+window.arrancarMotor = function () {
+  if (window.motor) return Promise.resolve(window.motor);
+  const user = auth.currentUser;
+  if (!user || !window.storage) return Promise.resolve(null);
+  if (!arrancandoMotor) {
+    arrancandoMotor = iniciarMotor(user.uid).then(() => window.motor || null).finally(() => {
+      arrancandoMotor = null;
+    });
+  }
+  return arrancandoMotor;
+};
 
 // ---------- Eliminar cuenta: borra todos los datos y la cuenta de Auth, sin dejar restos ----------
 // Firebase exige una sesión "reciente" para operaciones sensibles como borrar una cuenta, así que
@@ -898,8 +949,8 @@ async function migrateLocalDataIfNeeded(uid) {
 // Antes de nada, el motor de sincronización (R4, §5.8 del diseño): se paran su escucha y su envío, lo que llegue tarde
 // de esta sesión ya no toca nada, y su cola se borra del aparato (D-R4-4, «cerrar igualmente»: si no, en un aparato
 // compartido se quedarían datos de salud de esta cuenta). Avisar antes de cerrar con cambios sin enviar, y dejar esperar
-// a que salgan, es cosa de la pantalla (subtarea S1b); desde aquí cerrar sesión tiene que poder hacerse siempre (también
-// desde «Actualiza FoodDraft», donde no saldrían nunca).
+// a que salgan, lo hace la confirmación (ui/comun/cerrar-sesion.jsx, D-R4-4); desde aquí cerrar sesión tiene que poder
+// hacerse siempre (también desde «Actualiza FoodDraft», donde no saldrían nunca).
 // Después, lo de los avisos (F2 de la revisión de noviembre):
 // - Lo primero, y siempre, la marca de «estrenar token» (del navegador, sin uid). La próxima vez que cualquier
 //   cuenta abra la app aquí con el permiso concedido, este navegador revoca su token y pide uno nuevo
@@ -1686,7 +1737,8 @@ async function entrarEnLaApp(user) {
   // Identificador de la cuenta para lo que se guarda solo en el dispositivo y no debe ver otra cuenta que
   // inicie sesión en el mismo móvil (hoy, el período: ui/cuerpo/periodo.jsx).
   window.cuentaId = user.uid;
-  // El motor de sincronización, después de window.storage (lo usa por dentro). En S1a no lleva ninguna clave.
+  // El motor de sincronización, después de window.storage (lo usa por dentro) y antes de montar la app: empieza ya a
+  // escuchar sus claves (sueño, pasos y favoritos), así que cuando la app las pide ya suelen estar.
   await iniciarMotor(user.uid);
   await migrateLocalDataIfNeeded(user.uid);
   watchForFirstProfileCompletion(user.uid);

@@ -62,7 +62,7 @@ import {
 } from "informes";
 import {
   migrarDiario, apuntarSueno, quitarSueno, apuntarPasos, ultimoSueno, ultimosDias, calidadDeCara, caraDeCalidad,
-  migrarFavoritos, alternarFavorito, tieneFavorito, idDeConstructor,
+  migrarFavoritos, ponerEnFavoritos, quitarDeFavoritos, tieneFavorito, idDeConstructor,
 } from "cuerpo-diario";
 import {
   construirSerie, valores, variable, pista, pearson, porCategoria, tablaXYZ, PREGUNTAS, FORMAS, TEMAS, resolverMontaje, completarHuecos,
@@ -3173,19 +3173,22 @@ function grupoCuerpoDiario() {
         },
       },
       {
+        // Desde R4 (S1b) la estrella son dos cosas, poner y quitar (un «alternar» repetido deshace lo hecho): poner una
+        // que ya está no cambia nada (el mismo objeto), y quitar una que no está, tampoco.
         nombre: "Favoritos: la estrella pone arriba y quita; la migración deja solo los bien formados y sin repetir; id estable del constructor",
         ejecutar: () => {
           const spec = { pregunta: "suenoKcal", forma: "relacion", huecos: { v2: "kcal", v1: "sueno" }, periodo: "dia", vista: "a" };
           const idCons = idDeConstructor(spec);
           let f = migrarFavoritos(null).favoritos;
-          f = alternarFavorito(f, { id: "ce-prot", tipo: "pre" });
-          f = alternarFavorito(f, { id: idCons, tipo: "cons", spec });
+          f = ponerEnFavoritos(f, { id: "ce-prot", tipo: "pre" });
+          f = ponerEnFavoritos(f, { id: idCons, tipo: "cons", spec });
           const orden = f.lista.map((x) => x.tipo).join(",");
-          const sinPre = alternarFavorito(f, { id: "ce-prot", tipo: "pre" });
+          const sinPre = quitarDeFavoritos(f, "ce-prot");
+          const repetidos = ponerEnFavoritos(f, { id: "ce-prot", tipo: "pre" }) === f && quitarDeFavoritos(sinPre, "ce-prot") === sinPre;
           const m = migrarFavoritos({ version: 1, lista: [{ id: "a", tipo: "pre" }, { id: "a", tipo: "pre" }, { id: "b", tipo: "cons" }, { id: "c", tipo: "x" }, { id: "d", tipo: "cons", spec: { pregunta: "libre" } }] });
           return comparar(
-            { idCons, orden, tiene: tieneFavorito(f, "ce-prot"), quedan: sinPre.lista.length, yaNo: tieneFavorito(sinPre, "ce-prot"), migrados: m.favoritos.lista.map((x) => x.id).join(","), changed: m.changed },
-            { idCons: "cons:suenoKcal:v1=sueno&v2=kcal:dia:a", orden: "cons,pre", tiene: true, quedan: 1, yaNo: false, migrados: "a,d", changed: true }
+            { idCons, orden, tiene: tieneFavorito(f, "ce-prot"), quedan: sinPre.lista.length, yaNo: tieneFavorito(sinPre, "ce-prot"), repetidos, migrados: m.favoritos.lista.map((x) => x.id).join(","), changed: m.changed },
+            { idCons: "cons:suenoKcal:v1=sueno&v2=kcal:dia:a", orden: "cons,pre", tiene: true, quedan: 1, yaNo: false, repetidos: true, migrados: "a,d", changed: true }
           );
         },
       },
@@ -4473,6 +4476,51 @@ function grupoExportacion() {
           return comparar(
             { lineas: lineas.join(","), sesiones: vacia.entreno.sesiones.length, ficha: vacia.cuenta.ficha, periodo: vacia.soloEsteAparato.periodo, libro: leerZip(archivos[2].contenido).length },
             { lineas: "1,1,1,1,1,1,1,1", sesiones: 0, ficha: null, periodo: null, libro: 13 }
+          );
+        },
+      },
+      {
+        // R4, subtarea S1b (diseño §5.2 y §5.11). Los campos técnicos del motor (`_sellos`, `_aplicadas`, `_t`, `_g`, `_e`)
+        // no salen, en ninguna profundidad, y lo demás se queda igual. Los cambios sin guardar salen aparte, del más
+        // antiguo al más reciente: «a» (2-nov, 08:00 UTC; una operación que esta copia no conoce → motivo «desconocida»)
+        // antes que «b» (3-nov, 09:00 UTC; apartada porque el servidor la rechazaba → «rechazada»). Sin ninguno, una lista
+        // vacía. La versión del formato pasa a 2.
+        nombre: "Sin los campos técnicos del motor (R4) y con los cambios de este aparato sin guardar aparte, del más antiguo al más reciente",
+        ejecutar: () => {
+          const conMarcas = construirExportacion({
+            ...f,
+            cuerpo: {
+              diario: { version: 1, dias: { "2026-11-02": { pasos: 10 } }, _sellos: { "dias.2026-11-02.pasos": [5, "a"] } },
+              favoritos: { version: 1, lista: [{ id: "x", tipo: "pre" }], _sellos: { "lista.x": [6, "b"] } },
+            },
+            despensa: { version: 1, items: [], _aplicadas: ["op1"] },
+            menus: { completo: { menu: [{ id: "m9", _t: [1, "a"], _g: [1, "a"], _e: "h1" }], historial: [{ id: "h1", _g: 1, slots: [{ id: "m9", _t: 1 }] }] }, simple: {} },
+            cambiosSinGuardar: [
+              { id: "b", op: "ponerPasos", args: { fecha: "2026-11-03", pasos: 500 }, creada: Date.UTC(2026, 10, 3, 9, 0), claves: ["k"], estado: "apartada", motivo: "rechazada", error: "permission-denied" },
+              { id: "a", op: "operacionNueva", args: { x: 1 }, creada: Date.UTC(2026, 10, 2, 8, 0), claves: ["k"], estado: "pendiente" },
+            ],
+          });
+          const texto = JSON.stringify(conMarcas);
+          return comparar(
+            {
+              tecnicos: ["_sellos", "_aplicadas", '"_t"', '"_g"', '"_e"'].filter((k) => texto.includes(k)).join(","),
+              diario: JSON.stringify(conMarcas.cuerpo.diario), favoritos: JSON.stringify(conMarcas.cuerpo.favoritos),
+              despensa: JSON.stringify(conMarcas.despensa),
+              menu: JSON.stringify(conMarcas.menus.completo.menu), historial: JSON.stringify(conMarcas.menus.completo.historial),
+              sinGuardar: JSON.stringify(conMarcas.soloEsteAparato.cambiosSinGuardar),
+              vacio: JSON.stringify(exp.soloEsteAparato.cambiosSinGuardar), version: VERSION_EXPORTACION,
+            },
+            {
+              tecnicos: "",
+              diario: '{"version":1,"dias":{"2026-11-02":{"pasos":10}}}', favoritos: '{"version":1,"lista":[{"id":"x","tipo":"pre"}]}',
+              despensa: '{"version":1,"items":[]}',
+              menu: '[{"id":"m9"}]', historial: '[{"id":"h1","slots":[{"id":"m9"}]}]',
+              sinGuardar: JSON.stringify([
+                { id: "a", operacion: "operacionNueva", datos: { x: 1 }, hechoEn: "2026-11-02T08:00:00.000Z", motivo: "desconocida" },
+                { id: "b", operacion: "ponerPasos", datos: { fecha: "2026-11-03", pasos: 500 }, hechoEn: "2026-11-03T09:00:00.000Z", motivo: "rechazada" },
+              ]),
+              vacio: "[]", version: 2,
+            }
           );
         },
       },

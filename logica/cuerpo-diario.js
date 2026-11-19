@@ -35,12 +35,24 @@
 //   demás se queda como está. Corregir a mano un sueño sí lo rehace entero (apuntarSueno), sin esos campos: lo
 //   apuntado a mano no viene de ningún aparato. Un tipo de favorito desconocido también se quita: esta copia no
 //   sabría enseñarlo, y una versión que añada uno tiene que subir VERSIONES.informesFavoritos.
+//
+// Desde R4 (subtarea S1b, noviembre de 2026) las dos claves van por el **motor de sincronización entre aparatos**
+// (documentacion/sincronizacion.md; diseño en local/auditoria-2026-11/13-r4-diseno-sincronizacion.md): ya no se guarda
+// el documento entero, sino **lo que se hace** («he apuntado 7 h de sueño anoche»), como un mensaje de WhatsApp. Son
+// las primeras claves que pasan al motor, el piloto en producción. Las operaciones están al final de este archivo.
 
 import { VERSIONES, exigirVersionConocida } from "versiones";
+import { gana, conSello } from "sincro-sellos";
+import { APLICADA, HECHA } from "sincro-operaciones";
 
 // Las versiones viven en logica/versiones.js, con las de las demás claves: subirlas es cambiarlas allí.
 export const VERSION_DIARIO = VERSIONES.cuerpoDiario;
 export const VERSION_FAVORITOS = VERSIONES.informesFavoritos;
+
+// Las dos claves de la cuenta (en la nube, `users/{uid}/keys/`). Viven aquí y no en el hook para que las operaciones
+// del motor, que son lógica pura, sepan qué claves tocan.
+export const CLAVE_DIARIO = "rueda-de-platos:cuerpo-diario-v1";
+export const CLAVE_FAVORITOS = "rueda-de-platos:informes-favoritos-v1";
 
 // Los campos de `objeto` que no están en `conocidos`, en su orden (lo que una versión más nueva haya añadido).
 function desconocidos(objeto, conocidos) {
@@ -101,7 +113,7 @@ export function diarioVacio() {
 export function migrarDiario(guardado) {
   // Una lista no es un diario (y `...guardado` le copiaría las posiciones como campos): se empieza vacío, como antes.
   if (!guardado || typeof guardado !== "object" || Array.isArray(guardado)) return { diario: diarioVacio(), changed: !!guardado };
-  exigirVersionConocida(guardado, VERSION_DIARIO, "rueda-de-platos:cuerpo-diario-v1");
+  exigirVersionConocida(guardado, VERSION_DIARIO, CLAVE_DIARIO);
   const dias = {};
   Object.entries(guardado.dias && typeof guardado.dias === "object" ? guardado.dias : {}).forEach(([fecha, d]) => {
     if (!esFecha(fecha) || !d || typeof d !== "object") return;
@@ -190,7 +202,7 @@ export function favoritosVacios() {
 const CAMPOS_FAVORITO = ["id", "tipo", "spec"];
 export function migrarFavoritos(guardado) {
   if (!guardado || typeof guardado !== "object" || Array.isArray(guardado)) return { favoritos: favoritosVacios(), changed: !!guardado };
-  exigirVersionConocida(guardado, VERSION_FAVORITOS, "rueda-de-platos:informes-favoritos-v1");
+  exigirVersionConocida(guardado, VERSION_FAVORITOS, CLAVE_FAVORITOS);
   const vistos = new Set();
   const lista = (Array.isArray(guardado.lista) ? guardado.lista : []).filter((f) => {
     if (!f || typeof f.id !== "string" || !f.id || vistos.has(f.id)) return false;
@@ -209,12 +221,32 @@ export function tieneFavorito(favoritos, id) {
   return !!(favoritos && favoritos.lista || []).some((f) => f.id === id);
 }
 
-// Pone o quita la estrella. Lo nuevo va arriba del todo (es lo que se acaba de marcar).
-export function alternarFavorito(favoritos, item) {
+// Un favorito tal como se guarda, a partir de lo que pasa la pantalla (`{ id, tipo, spec? }`), o null si no es uno
+// que esta copia sepa guardar (las mismas condiciones que migrarFavoritos).
+export function favoritoLimpio(item) {
+  if (!item || typeof item.id !== "string" || !item.id) return null;
+  if (item.tipo === "pre") return { id: item.id, tipo: "pre" };
+  if (item.tipo === "cons" && item.spec && typeof item.spec === "object" && typeof item.spec.pregunta === "string") {
+    return { id: item.id, tipo: "cons", spec: item.spec };
+  }
+  return null;
+}
+
+// Pone la estrella (lo nuevo va arriba del todo: es lo que se acaba de marcar). Si ya estaba, se queda donde estaba y
+// como estaba (con lo que una versión más nueva le haya añadido). Antes había un solo «alternar» (poner si no está,
+// quitar si está); con el motor de sincronización son dos cosas distintas, porque «alternar» repetido deshace lo hecho
+// (una respuesta perdida que el servidor repite quitaría la estrella recién puesta).
+export function ponerEnFavoritos(favoritos, item) {
+  const nuevo = favoritoLimpio(item);
   const lista = (favoritos && favoritos.lista) || [];
-  if (lista.some((f) => f.id === item.id)) return { ...favoritos, lista: lista.filter((f) => f.id !== item.id) };
-  const nuevo = item.tipo === "cons" ? { id: item.id, tipo: "cons", spec: item.spec } : { id: item.id, tipo: "pre" };
+  if (!nuevo || lista.some((f) => f.id === nuevo.id)) return favoritos;
   return { ...favoritos, version: VERSION_FAVORITOS, lista: [nuevo, ...lista] };
+}
+// Quita la estrella (si no estaba, no cambia nada).
+export function quitarDeFavoritos(favoritos, id) {
+  const lista = (favoritos && favoritos.lista) || [];
+  if (!lista.some((f) => f.id === id)) return favoritos;
+  return { ...favoritos, lista: lista.filter((f) => f.id !== id) };
 }
 
 // Identificador estable de una pregunta del constructor (el mismo montaje = la misma estrella).
@@ -223,3 +255,120 @@ export function idDeConstructor(spec) {
   const huecos = Object.keys(h).sort().map((k) => `${k}=${h[k]}`).join("&");
   return `cons:${spec.pregunta}:${huecos}:${spec.periodo || ""}:${spec.vista || ""}`;
 }
+
+// ---------- Operaciones del motor de sincronización (R4, subtarea S1b) ----------
+// Cada cosa que se puede hacer con el sueño, los pasos y las estrellas es una **operación con nombre**
+// (documentacion/sincronizacion.md, «Cómo pasar una clave al motor»; diseño, §5.1): una función pura que recibe lo
+// último que hay (en el servidor, dentro de la transacción, o en pantalla) y devuelve lo que cambia. El hook
+// (ui/estado/cuerpo.js) ya no guarda el documento entero: llama a `motor.hacer("ponerSueno", { … })`.
+//
+// Por qué así (las reglas de §5.1, aplicadas a esta área):
+// - **Deterministas**: la fecha (el día de hoy o la noche que se corrige) la decide la pantalla al hacerlo y viaja en
+//   los datos de la operación; aquí no se mira el reloj.
+// - **«Pon» y «quita», nunca «alterna»**: la estrella era un «alternar» (poner si no está, quitarla si está). Si la
+//   respuesta del servidor se pierde y Firestore repite la transacción, un «alternar» repetido quitaría la estrella que
+//   se acababa de poner. `ponerFavorito` y `quitarFavorito` repetidos dan lo mismo que una vez.
+// - **Un sello por dato** (`_sellos`, logica/sincro-sellos.js): `dias.<fecha>.sueno`, `dias.<fecha>.pasos` y
+//   `lista.<id>` de cada favorito. Si dos aparatos cambian **el mismo** dato (el sueño de anoche, desde el móvil y desde
+//   el portátil sin conexión), gana el cambio **hecho** más tarde, aunque llegue antes el otro (D-R4-7). Datos
+//   distintos (el sueño en uno y los pasos en el otro, dos noches distintas, dos estrellas) nunca se pisan.
+// - **Quitar también deja su sello**, aunque lo quitado ya no esté (lo quitó antes otro aparato). Así «quitar» es una
+//   decisión con hora como cualquier otra: si el portátil, sin conexión, apuntó el sueño a las 7:00 y el móvil lo borró
+//   a las 8:00, al volver la conexión no reaparece. Y es lo que deja saber, mirando una foto del servidor, que la
+//   operación ya está ahí (§5.7: toda operación deja marca). Repetirla no cambia nada: el sello es el mismo.
+// - **Ninguna se descarta** (D-R4-2): el diario y la lista de favoritos son objetos únicos de la cuenta (§5.1, regla 3),
+//   así que no hay nada que «ya no exista»; si el documento aún no existe, la operación lo crea.
+// - Unos datos que no tienen sentido (una fecha mal escrita, unas horas que no son número) son un fallo del código, no
+//   del usuario: la operación lanza, `motor.hacer` devuelve «error» y no se guarda nada.
+
+export const RUTA_SUENO = (fecha) => `dias.${fecha}.sueno`;
+export const RUTA_PASOS = (fecha) => `dias.${fecha}.pasos`;
+export const RUTA_FAVORITO = (id) => `lista.${id}`;
+
+function exigir(condicion, texto) {
+  if (!condicion) throw new Error(texto);
+}
+
+// Cambia un dato de un documento con su sello, si la operación es más nueva que el último cambio de ese dato. Si no lo
+// es, la operación ya está hecha o la ha superado otra más nueva («hecha»: no se cambia nada, ni siquiera el resto).
+// `vacio()` es el documento si aún no existe; `cambiar(doc)` devuelve el documento con el dato cambiado (sin tocar lo
+// que recibe: las funciones de este archivo siempre copian).
+function conDatoSellado(estados, clave, ruta, ctx, vacio, cambiar) {
+  const actual = estados[clave];
+  if (!gana(ctx, actual, ruta)) return { resultado: HECHA };
+  return { resultado: APLICADA, estados: { [clave]: conSello(cambiar(actual || vacio()), ruta, ctx) } };
+}
+
+const datoDiario = (ruta) => [`${CLAVE_DIARIO}|${ruta}`];
+const datoFavorito = (id) => [`${CLAVE_FAVORITOS}|${RUTA_FAVORITO(id)}`];
+
+// Las operaciones, por nombre. Lo que lleva cada una en `args`, en el comentario de su línea. `datos(args)` dice qué dato
+// toca: una operación nueva que cubre el mismo dato que otra aún sin enviar la sustituye en la cola (tocar +1000 diez
+// veces seguidas sin conexión deja una sola en la cola, la última).
+export const OPERACIONES_CUERPO = {
+  // { fecha, horas, calidad }: apunta o corrige la noche que termina en `fecha` (se rehace entera, como apuntarSueno).
+  ponerSueno: {
+    claves: () => [CLAVE_DIARIO],
+    datos: (a) => datoDiario(RUTA_SUENO(a.fecha)),
+    aplicar(estados, a, ctx) {
+      exigir(a && esFecha(a.fecha), "ponerSueno: fecha no válida");
+      exigir(limpiarSueno({ horas: a.horas, calidad: a.calidad }), "ponerSueno: horas no válidas");
+      return conDatoSellado(estados, CLAVE_DIARIO, RUTA_SUENO(a.fecha), ctx, diarioVacio, (d) => apuntarSueno(d, a.fecha, a.horas, a.calidad));
+    },
+  },
+  // { fecha }: borra la noche que termina en `fecha`.
+  quitarSueno: {
+    claves: () => [CLAVE_DIARIO],
+    datos: (a) => datoDiario(RUTA_SUENO(a.fecha)),
+    aplicar(estados, a, ctx) {
+      exigir(a && esFecha(a.fecha), "quitarSueno: fecha no válida");
+      return conDatoSellado(estados, CLAVE_DIARIO, RUTA_SUENO(a.fecha), ctx, diarioVacio, (d) => quitarSueno(d, a.fecha));
+    },
+  },
+  // { fecha, pasos }: los pasos de ese día (un número de 0 a 100 000; 0 es «no anduve», no «sin dato»).
+  ponerPasos: {
+    claves: () => [CLAVE_DIARIO],
+    datos: (a) => datoDiario(RUTA_PASOS(a.fecha)),
+    aplicar(estados, a, ctx) {
+      exigir(a && esFecha(a.fecha), "ponerPasos: fecha no válida");
+      exigir(limpiarPasos(a.pasos) !== null, "ponerPasos: pasos no válidos");
+      return conDatoSellado(estados, CLAVE_DIARIO, RUTA_PASOS(a.fecha), ctx, diarioVacio, (d) => apuntarPasos(d, a.fecha, a.pasos));
+    },
+  },
+  // { fecha }: deja ese día sin pasos (sin dato).
+  quitarPasos: {
+    claves: () => [CLAVE_DIARIO],
+    datos: (a) => datoDiario(RUTA_PASOS(a.fecha)),
+    aplicar(estados, a, ctx) {
+      exigir(a && esFecha(a.fecha), "quitarPasos: fecha no válida");
+      return conDatoSellado(estados, CLAVE_DIARIO, RUTA_PASOS(a.fecha), ctx, diarioVacio, (d) => apuntarPasos(d, a.fecha, null));
+    },
+  },
+  // { favorito: { id, tipo, spec? } }: pone la estrella.
+  ponerFavorito: {
+    claves: () => [CLAVE_FAVORITOS],
+    datos: (a) => datoFavorito(a.favorito && a.favorito.id),
+    aplicar(estados, a, ctx) {
+      const fav = favoritoLimpio(a && a.favorito);
+      exigir(fav, "ponerFavorito: favorito no válido");
+      return conDatoSellado(estados, CLAVE_FAVORITOS, RUTA_FAVORITO(fav.id), ctx, favoritosVacios, (f) => ponerEnFavoritos(f, fav));
+    },
+  },
+  // { id }: quita la estrella.
+  quitarFavorito: {
+    claves: () => [CLAVE_FAVORITOS],
+    datos: (a) => datoFavorito(a.id),
+    aplicar(estados, a, ctx) {
+      exigir(a && typeof a.id === "string" && a.id, "quitarFavorito: id no válido");
+      return conDatoSellado(estados, CLAVE_FAVORITOS, RUTA_FAVORITO(a.id), ctx, favoritosVacios, (f) => quitarDeFavoritos(f, a.id));
+    },
+  },
+};
+
+// Las dos claves, para el registro del motor: su migración de siempre, que ya es determinista (no inventa ids) y
+// conserva lo que no conoce (también `_sellos`). Con una versión mayor lanza el error de logica/versiones.js, y el
+// motor bloquea la app (R12).
+export const CLAVES_CUERPO = {
+  [CLAVE_DIARIO]: { migrar: (guardado) => migrarDiario(guardado).diario },
+  [CLAVE_FAVORITOS]: { migrar: (guardado) => migrarFavoritos(guardado).favoritos },
+};

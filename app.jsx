@@ -13,7 +13,7 @@ import { calcularResumenMensual, pesoEnMes } from "resumen-mensual";
 import { t, guardarIdiomaLocal } from "i18n";
 import { datosPesajeBuzon } from "buzon-avisos";
 import { anioDeclarado } from "consentimientos";
-import { useDatos, usePremium, useCargaInicial, useVersionMayor } from "./ui/estado/datos.js";
+import { useDatos, usePremium, useCargaInicial, useVersionMayor, useEstadoMotor } from "./ui/estado/datos.js";
 import { useMenu, useComidasCompletadas, MENU_COMPLETO, MENU_SIMPLE } from "./ui/estado/menu.js";
 import { useCatalogo } from "./ui/estado/catalogo.js";
 import { usePerfil } from "./ui/estado/perfil.js";
@@ -29,6 +29,7 @@ import { PantallaAntesDeEmpezar } from "./ui/onboarding/antes-de-empezar.jsx";
 import { CatalogoOnboarding } from "./ui/onboarding/cuestionario.jsx";
 import { BotonCerrarSesionAlta } from "./ui/comun/cerrar-sesion.jsx";
 import { ErrorCarga, ActualizaApp } from "./ui/comun/error-carga.jsx";
+import { AvisoMotor } from "./ui/comun/aviso-motor.jsx";
 import { BackLink } from "./ui/comun/tarjetas.jsx";
 import { Pantalla, DESTINOS } from "./ui/pantallas.jsx";
 import { AREAS, COMUNES, TITULO_COMUN, areaDe, pestanaDe, areaPorClave } from "./ui/marco/navegacion.js";
@@ -118,6 +119,9 @@ export default function RuedaDePlatos() {
   // Datos guardados por una versión más nueva de la app (R12, logica/versiones.js): `null` o lo encontrado. Si lo
   // hay, window.storage ya no deja guardar nada y la app entera se cambia por «Actualiza FoodDraft» (abajo).
   const versionMayor = useVersionMayor();
+  // Lo que dice el motor de sincronización entre aparatos (R4) de los cambios que van por él: para la cabecera
+  // («Se guardará al volver la conexión», «Sin guardar») y para saber si la cuenta se ha eliminado en otro aparato.
+  const estadoMotor = useEstadoMotor();
 
   const premium = usePremium();
   const { data, setData, saveState, idioma, idiomaFallback, cargar: cargarDatos } = useDatos(loading);
@@ -182,6 +186,20 @@ export default function RuedaDePlatos() {
     );
   }
 
+  // La cuenta se ha eliminado en otro aparato (con la app abierta o justo al abrirla): el motor ha visto desaparecer sus
+  // claves y ha dejado de enviar (para no volver a crearlas). No se sigue enseñando la app como si nada (§5.7 del diseño
+  // de R4): sale el error de carga, y en cuanto Authentication confirma que la cuenta ya no existe se cierra la sesión
+  // sola (auth-bootstrap.jsx). Va antes que el error de carga normal, que también salta entonces, y sin «Reintentar»:
+  // volver a cargar no la trae de vuelta, y los cargadores que aún no van por el motor tomarían el «no existe» por una
+  // cuenta nueva y la volverían a crear.
+  if (estadoMotor.cuentaEliminada) {
+    return (
+      <Shell>
+        <ErrorCarga idioma={idioma} motivo="eliminada" />
+      </Shell>
+    );
+  }
+
   if (errorCarga) {
     return (
       <Shell>
@@ -241,7 +259,7 @@ export default function RuedaDePlatos() {
 
   return (
     <Shell>
-      <Header saveState={saveState} idioma={idioma} titulo={area ? areaPorClave(area).titulo : TITULO_COMUN} rotulo={(area && areaPorClave(area).rotulo) || "FoodDraft"} onOpenMenu={() => setDrawerOpen(true)} />
+      <Header saveState={saveState} estadoMotor={estadoMotor} idioma={idioma} titulo={area ? areaPorClave(area).titulo : TITULO_COMUN} rotulo={(area && areaPorClave(area).rotulo) || "FoodDraft"} onOpenMenu={() => setDrawerOpen(true)} />
       <DrawerMenu open={drawerOpen} onClose={() => setDrawerOpen(false)} tab={tab} area={area} setTab={setTab} onIrAArea={irAArea} idioma={idioma} premium={premium} perfil={data.perfil} />
 
       {/* Con barra inferior (y con la pastilla del entreno en curso), <main> deja libre abajo lo que
@@ -255,6 +273,9 @@ export default function RuedaDePlatos() {
       <PastillaEntreno entreno={entreno} idioma={idioma} hayBarra={!!area} />
 
       <ModalesCatalogo catalogo={catalogo} data={data} idioma={idioma} />
+
+      {/* El aviso discreto de un cambio descartado porque lo que editaba se había borrado en otro aparato (D-R4-2). */}
+      <AvisoMotor idioma={idioma} />
 
       {/* El entreno en curso: una capa a pantalla completa encima de cualquier pantalla (ver
           ui/entreno/sesion.jsx); al minimizarla queda la pastilla. */}

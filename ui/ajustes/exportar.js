@@ -13,6 +13,11 @@
 // - La ficha de la cuenta, las firmas, el buzón y lo de Authentication: `window.leerCuentaParaExportar`
 //   (auth-bootstrap.jsx), leídos del servidor en el momento.
 // - El período, del aparato (`leerPeriodoLocal`, ui/cuerpo/periodo.jsx): nunca sube a la nube.
+// - **Lo que va por el motor de sincronización** (R4, subtarea S1b; diseño §5.11): antes de nada se envía lo que esté
+//   esperando en la cola del aparato y se espera a que salga (`motor.esperarEnvio`), para no exportar como guardado algo
+//   que aún no lo está. Si no sale (sin conexión), la descarga falla como cualquier otra lectura. Los cambios que **no van
+//   a salir** (apartados, o de una versión más nueva de la app) no la bloquean, porque la descarga es un derecho y no
+//   puede depender de un fallo interno: van aparte, en `soloEsteAparato.cambiosSinGuardar` (`motor.sinGuardar`).
 // Si cualquiera de las lecturas falla, no se descarga nada (una copia incompleta presentada como completa es peor que
 // un error) y la pantalla lo dice. Antes de entregar el ZIP se relee entero y se comprueba (`leerZip`).
 import { construirExportacion, archivosExportacion, nombreArchivoExportacion } from "exportacion";
@@ -46,7 +51,12 @@ function descargar(blob, nombre) {
 export async function descargarTodosMisDatos({ data, menuCompleto, menuSimple, despensa, entreno, cuerpo }, idioma) {
   let meses;
   let cuenta;
+  let cambiosSinGuardar = [];
   try {
+    const motor = window.motor;
+    if (!motor) throw new Error("Sin el motor de sincronización no se sabe qué hay sin guardar");
+    await motor.esperarEnvio();
+    cambiosSinGuardar = motor.sinGuardar();
     [meses, cuenta] = await Promise.all([entreno.cargarTodosLosMeses(), window.leerCuentaParaExportar()]);
   } catch (e) {
     console.warn("Descargar mis datos: no se ha podido leer todo:", (e && (e.code || e.message)) || e);
@@ -71,6 +81,7 @@ export async function descargarTodosMisDatos({ data, menuCompleto, menuSimple, d
     cuerpo: { diario: cuerpo.diario, favoritos: cuerpo.favoritos },
     // Estricto: un período de una versión más nueva de la app (R12) hace fallar la descarga en vez de salir vacío.
     periodo: leerPeriodoLocal({ estricto: true }),
+    cambiosSinGuardar,
   });
   const archivos = archivosExportacion(exportacion, idioma);
   const zip = crearZip(archivos, new Date(ahora));

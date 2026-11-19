@@ -5,7 +5,7 @@
 // Debajo, las barras de la semana y el enlace al constructor (premium) para cruzarlos con lo demás. A mano;
 // más adelante podrían leerse del reloj o de Health Connect. Se guardan en el diario del cuerpo
 // (logica/cuerpo-diario.js). Son solo un dato para los informes: no cambian el gasto de Actividad diaria.
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Link2, ChevronRight } from "lucide-react";
 import { t } from "i18n";
 import { PASOS_MAX } from "cuerpo-diario";
@@ -18,7 +18,14 @@ export function PasosHoy({ cuerpo, idioma, navegar }) {
   const hoy = cuerpo.hoy();
   const guardados = cuerpo.diario && cuerpo.diario.dias[hoy] ? cuerpo.diario.dias[hoy].pasos ?? null : null;
   const [texto, setTexto] = useState(guardados === null ? "" : formatoNumero(guardados, idioma, 0));
-  useEffect(() => { setTexto(guardados === null ? "" : formatoNumero(guardados, idioma, 0)); }, [guardados, idioma]);
+  // Desde R4 los pasos se escuchan en vivo (ui/estado/cuerpo.js): si otro aparato los cambia, el campo se pone al día,
+  // salvo mientras se está escribiendo en él (no se le cambia el número a nadie a medio teclear). Al salir del campo se
+  // guarda lo escrito, que es el cambio hecho más tarde, **solo si se ha escrito algo**: entrar y salir sin tocarlo no
+  // vuelve a mandar el número viejo que enseñaba el campo encima del que acaba de llegar del otro aparato.
+  const escribiendo = useRef(false);
+  const editado = useRef(false);
+  const textoGuardado = (g) => (g === null ? "" : formatoNumero(g, idioma, 0));
+  useEffect(() => { if (!escribiendo.current) setTexto(textoGuardado(guardados)); }, [guardados, idioma]);
   if (!cuerpo.diario) return null;
 
   const leer = (s) => { const d = String(s).replace(/\D/g, ""); return d === "" ? null : Math.min(PASOS_MAX, Number(d)); };
@@ -40,8 +47,14 @@ export function PasosHoy({ cuerpo, idioma, navegar }) {
         <button onClick={() => sumar(-1000)} aria-label={t(idioma, "cuerpo.pasos.menos")} style={boton}>−1000</button>
         <input
           inputMode="numeric" value={texto} placeholder={t(idioma, "cuerpo.pasos.vacio")}
-          onChange={(e) => setTexto(e.target.value)}
-          onBlur={() => guardar(leer(texto))}
+          onChange={(e) => { editado.current = true; setTexto(e.target.value); }}
+          onFocus={() => { escribiendo.current = true; editado.current = false; }}
+          onBlur={() => {
+            escribiendo.current = false;
+            const n = editado.current ? leer(texto) : guardados;
+            if (editado.current) guardar(n);
+            setTexto(textoGuardado(n));
+          }}
           onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
           aria-label={t(idioma, "cuerpo.pasos.deHoy")}
           style={{ flex: 1, minWidth: 0, textAlign: "center", fontFamily: FUENTE_TITULOS, fontSize: 24, border: "1px solid var(--line)", borderRadius: 10, padding: "5px", background: "var(--card)", color: "var(--ink)", height: 44 }}
