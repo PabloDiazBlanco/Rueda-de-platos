@@ -95,6 +95,9 @@ import {
   filasAlimentos,
 } from "exportacion";
 import { columnaExcel, textoXml, celdaXml, partesXlsx, crearXlsx } from "xlsx";
+// El motor de sincronización entre aparatos (R4) tiene sus casos aparte, con la nube falsa de Firestore.
+import { gruposSincronizacion } from "./sincro-pruebas.js";
+import { VERSION_COLA } from "sincro-cola";
 
 // Compara solo las claves presentes en `esperado` (no exige igualdad total del objeto), y admite
 // una tolerancia para comparar decimales que vienen de cálculos en coma flotante.
@@ -1477,6 +1480,7 @@ export function crearGrupos(mod, carga) {
     grupoExportacion(),
     grupoXlsx(),
     grupoVersiones(carga),
+    ...gruposSincronizacion(),
   ];
 }
 
@@ -4673,9 +4677,10 @@ function grupoVersiones(carga) {
             diario: VERSION_DIARIO === VERSIONES_DATOS.cuerpoDiario && migrarDiario(null).diario.version === VERSIONES_DATOS.cuerpoDiario,
             favoritos: VERSION_FAVORITOS === VERSIONES_DATOS.informesFavoritos && migrarFavoritos(null).favoritos.version === VERSIONES_DATOS.informesFavoritos,
             periodo: VERSION_PERIODO === VERSIONES_DATOS.periodo && migrarPeriodo(null).version === VERSIONES_DATOS.periodo,
+            cola: VERSION_COLA === VERSIONES_DATOS.colaSincro && VERSION_COLA === 1,
             congelada: Object.isFrozen(VERSIONES_DATOS),
           },
-          { datos: true, despensa: true, catalogo: true, indice: true, borrador: true, mes: true, diario: true, favoritos: true, periodo: true, congelada: true }
+          { datos: true, despensa: true, catalogo: true, indice: true, borrador: true, mes: true, diario: true, favoritos: true, periodo: true, cola: true, congelada: true }
         ),
       },
       {

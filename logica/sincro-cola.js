@@ -1,0 +1,277 @@
+// ---------- Sincronización entre aparatos (R4): la cola del aparato ----------
+// Módulo de lógica pura (sin JSX, sin React, sin Firebase): la forma de la cola y las decisiones sobre ella, sin tocar
+// `localStorage` (eso lo hace sincro-motor.js). Diseño: local/auditoria-2026-11/13-r4-diseno-sincronizacion.md, §5.4
+// (la cola) y §5.5 (envío). Resumen en documentacion/sincronizacion.md.
+//
+// Como los mensajes de WhatsApp sin cobertura: lo que se hace espera guardado en el aparato (aunque se cierre la app) y
+// sale cuando hay conexión. Hay **una cola por cuenta**, `fooddraft:pendientes:<uid>` en `localStorage` (el uid al
+// final, para que «Eliminar cuenta» la borre con limpiarDispositivoDeLaCuenta), que comparten todas las pestañas del
+// navegador. Su forma:
+//   { version: 1, ops: [{ id, op, args, creada, claves, estado, confirmadaEn?, motivo?, error?, apartadaEn? }], tocada }
+// - `claves` es solo una pista: quien envía las vuelve a calcular con su código (sincro-operaciones.js, `clavesDe`).
+// - `estado`: `pendiente`; `confirmada` (ya está en el servidor, pero este aparato aún no la ha visto en una foto: se
+//   sigue aplicando encima de lo que se ve hasta entonces, §5.7); o `apartada` (no se aplica ni se envía, §5.5). Las
+//   confirmadas se marcan en vez de quitarse para que las demás pestañas tampoco las pierdan de vista, y las apartadas
+//   viven en la misma clave para que «Eliminar cuenta» y cerrar sesión las borren con el resto.
+// - `tocada`: la hora de la última escritura (la usa la cola de respaldo de los navegadores sin cerrojos, abajo).
+// - Lo que no se conoce, se conserva (R12): una versión más nueva de la app puede añadir campos.
+//
+// **Sin `navigator.locks`** (Safari anterior a la 15.4), dos pestañas no pueden leer y escribir la misma clave sin
+// pisarse, así que cada pestaña usa su propia cola, `fooddraft:pendientes:<pestaña>:<uid>`, y una pestaña adopta la de
+// otra que lleve 10 minutos sin tocarse (la de una pestaña que se cerró con cosas sin enviar). Los sellos impiden que el
+// orden de llegada estropee nada. Cuando el navegador pasa a tener cerrojos, la cola única adopta las que queden.
+
+import { VERSIONES, esVersionMayor, versionGuardada } from "versiones";
+import { observar } from "sincro-sellos";
+import { ordenar } from "sincro-operaciones";
+
+export const VERSION_COLA = VERSIONES.colaSincro;
+
+export const PENDIENTE = "pendiente";
+export const CONFIRMADA = "confirmada";
+export const APARTADA = "apartada";
+const ESTADOS = [PENDIENTE, CONFIRMADA, APARTADA];
+
+// La cola guardada no pasa de ~1 MB (en caracteres): `localStorage` suele dar unos 5 MB por sitio y hay que dejar sitio
+// al período, que solo existe en el aparato. Lo que no quepa se queda en la memoria de la pestaña (la consola avisa).
+export const PRESUPUESTO_COLA = 1000000;
+// Una confirmada que sigue cambiando algo en las fotos del servidor pasado este rato vuelve a `pendiente` (§5.7):
+// así se recupera lo que haya borrado una copia de la app anterior al motor escribiendo a ciegas.
+export const VENTANA_CONFIRMADA_MS = 3 * 60 * 1000;
+// Envío (§5.5): se agrupan los toques seguidos (~1 s después del último cambio)...
+export const ESPERA_AGRUPAR_MS = 1000;
+// ...y, tras un fallo pasajero (sin conexión, el servidor no responde), se reintenta con espera creciente. Hace falta el
+// temporizador además del evento `online`, que no salta en una wifi sin salida a internet.
+export const ESPERAS_REINTENTO_MS = [2000, 5000, 15000, 30000, 60000];
+// Ante un ritmo anormal sostenido (un fallo del código que no deja de crear operaciones), se para de enviar.
+export const RITMO_MAXIMO_POR_MINUTO = 120;
+export const MINUTOS_DE_RITMO = 3;
+// Cola de respaldo: una cola de pestaña sin tocar en este rato es de una pestaña que ya no está.
+export const ADOPTAR_TRAS_MS = 10 * 60 * 1000;
+
+const esObjeto = (x) => !!x && typeof x === "object" && !Array.isArray(x);
+const esNumero = (x) => typeof x === "number" && Number.isFinite(x);
+
+export const claveCola = (uid) => `fooddraft:pendientes:${uid}`;
+export const claveColaPestana = (pestana, uid) => `fooddraft:pendientes:${pestana}:${uid}`;
+// Una cola que no se ha podido leer (JSON roto) se guarda aparte, con el uid al final, en vez de tirarla o escribir
+// encima.
+export const claveColaIlegible = (uid) => `fooddraft:pendientes-ilegible:${uid}`;
+
+// La pestaña de una cola de pestaña de esta cuenta, o null si `clave` no es una.
+export function pestanaDeClave(clave, uid) {
+  const prefijo = "fooddraft:pendientes:";
+  const sufijo = `:${uid}`;
+  if (typeof clave !== "string" || !clave.startsWith(prefijo) || !clave.endsWith(sufijo)) return null;
+  const pestana = clave.slice(prefijo.length, clave.length - sufijo.length);
+  return pestana && !pestana.includes(":") ? pestana : null;
+}
+
+export function colaVacia() {
+  return { version: VERSION_COLA, ops: [] };
+}
+
+// Lee el texto guardado de una cola. Devuelve `{ cola }`, o `{ cola: colaVacia(), ilegible: true }` si no se puede leer,
+// o `{ cola: null, versionMayor: { guardada, conocida } }` si es de una versión más nueva de la app (R12: entonces esta
+// copia no la toca y bloquea, como con el período). Las entradas sin id se quitan (no se pueden nombrar); las que no
+// tienen nombre de operación o `creada` se apartan; un estado desconocido cuenta como pendiente.
+export function leerCola(texto) {
+  if (texto === null || texto === undefined || texto === "") return { cola: colaVacia() };
+  let valor;
+  try {
+    valor = JSON.parse(texto);
+  } catch (e) {
+    return { cola: colaVacia(), ilegible: true };
+  }
+  if (!esObjeto(valor)) return { cola: colaVacia(), ilegible: true };
+  if (esVersionMayor(valor, VERSION_COLA)) return { cola: null, versionMayor: { guardada: versionGuardada(valor), conocida: VERSION_COLA } };
+  const vistos = new Set();
+  const ops = [];
+  for (const e of Array.isArray(valor.ops) ? valor.ops : []) {
+    if (!esObjeto(e) || typeof e.id !== "string" || !e.id || vistos.has(e.id)) continue;
+    vistos.add(e.id);
+    const estado = ESTADOS.includes(e.estado) ? e.estado : PENDIENTE;
+    const malFormada = typeof e.op !== "string" || !esNumero(e.creada);
+    ops.push(malFormada && estado !== APARTADA ? { ...e, estado: APARTADA, motivo: "malFormada" } : { ...e, estado });
+  }
+  return { cola: { ...valor, version: VERSION_COLA, ops: ordenar(ops) } };
+}
+
+export const textoCola = (cola) => JSON.stringify(cola);
+export const cabeEnPresupuesto = (texto) => typeof texto === "string" && texto.length <= PRESUPUESTO_COLA;
+
+// ¿La entrada `nueva` cubre todos los datos de la `vieja`, pendiente, y puede sustituirla en la cola (compactar, §5.4)?
+// Solo si las dos declaran sus datos (operaciones «pon» o «editar»), la vieja es anterior y todos sus datos y sus
+// claves están en la nueva. `editarPerfil {nombre}` seguido de `editarPerfil {peso}` no se compactan: se perdería el
+// nombre. Es lo que evita que un entreno sin cobertura llene la cola con cientos de cambios del mismo borrador.
+export function cubre(registro, nueva, vieja) {
+  if (!vieja || vieja.estado !== PENDIENTE || !(vieja.creada < nueva.creada)) return false;
+  const dn = registro.datosDe(nueva);
+  const dv = registro.datosDe(vieja);
+  if (!dn || !dv || !dv.length) return false;
+  const cn = registro.clavesDe(nueva);
+  const cv = registro.clavesDe(vieja);
+  if (!cn || !cv) return false;
+  return cv.every((c) => cn.includes(c)) && dv.every((d) => dn.includes(d));
+}
+
+// Añade `entrada` a la cola, en su sitio por `creada`, quitando las pendientes que cubre. La nueva lleva **siempre su
+// propio id**: nunca se reutiliza el de una que puede estar saliendo, porque al confirmarse la vieja se quitaría la
+// nueva. Quitar una que está saliendo no pierde nada (la nueva cubre todos sus datos y es más nueva).
+export function anadir(cola, entrada, registro) {
+  const quitadas = cola.ops.filter((v) => cubre(registro, entrada, v)).map((v) => v.id);
+  const resto = quitadas.length ? cola.ops.filter((v) => !quitadas.includes(v.id)) : cola.ops;
+  return { cola: { ...cola, ops: ordenar([...resto, entrada]) }, quitadas };
+}
+
+// Cambia el estado de las entradas nombradas (las que ya no estén, se ignoran: otra pestaña o la compactación las han
+// quitado). Devuelve la misma cola si no cambia nada.
+// - `confirmar`: ya están en el servidor (se marcan con la hora, para la ventana de §5.7). Vale también para una que
+//   otra pestaña había apartado mientras salía: si el servidor la tiene, está confirmada;
+// - `quitar`: fuera (hechas, descartadas, o confirmadas que ya se ven en la foto);
+// - `apartar`: `[{ id, motivo, error }]`, solo las pendientes;
+// - `repender`: confirmadas que vuelven a `pendiente` para enviarse otra vez.
+export function marcar(cola, { confirmar = [], quitar = [], apartar = [], repender = [], ahora }) {
+  const conf = new Set(confirmar);
+  const fuera = new Set(quitar);
+  const rep = new Set(repender);
+  const ap = new Map(apartar.map((a) => [a.id, a]));
+  let cambia = false;
+  const ops = [];
+  for (const e of cola.ops) {
+    if (fuera.has(e.id)) {
+      cambia = true;
+      continue;
+    }
+    if (conf.has(e.id) && e.estado !== CONFIRMADA) {
+      const { motivo, error, apartadaEn, ...resto } = e;
+      ops.push({ ...resto, estado: CONFIRMADA, confirmadaEn: ahora });
+      cambia = true;
+      continue;
+    }
+    if (ap.has(e.id) && e.estado === PENDIENTE) {
+      const a = ap.get(e.id);
+      ops.push({ ...e, estado: APARTADA, motivo: a.motivo, ...(a.error ? { error: String(a.error).slice(0, 300) } : {}), apartadaEn: ahora });
+      cambia = true;
+      continue;
+    }
+    if (rep.has(e.id) && e.estado === CONFIRMADA) {
+      const { confirmadaEn, ...resto } = e;
+      ops.push({ ...resto, estado: PENDIENTE });
+      cambia = true;
+      continue;
+    }
+    ops.push(e);
+  }
+  return cambia ? { ...cola, ops } : cola;
+}
+
+// Al abrir, las apartadas porque esta copia no las conocía o porque lanzaban vuelven a probarse: puede que la app se
+// haya actualizado y ya las sepa hacer (§5.5: «al actualizar la app, las que no conocía salen»). Si siguen igual, se
+// vuelven a apartar al calcular lo que se ve. Las rechazadas por el servidor y las viejas se quedan como están.
+export function reanudarApartadas(cola, motivos = ["desconocida", "lanza"]) {
+  let cambia = false;
+  const ops = cola.ops.map((e) => {
+    if (e.estado !== APARTADA || !motivos.includes(e.motivo)) return e;
+    cambia = true;
+    const { motivo, error, apartadaEn, ...resto } = e;
+    return { ...resto, estado: PENDIENTE };
+  });
+  return cambia ? { ...cola, ops } : cola;
+}
+
+// Junta otra cola (una de pestaña que se adopta) con esta: las entradas que no estén ya, por id, en su sitio por
+// `creada`.
+export function fusionarColas(principal, otra) {
+  if (!otra || !otra.ops.length) return principal;
+  const ids = new Set(principal.ops.map((e) => e.id));
+  const nuevas = otra.ops.filter((e) => !ids.has(e.id));
+  return nuevas.length ? { ...principal, ops: ordenar([...principal.ops, ...nuevas]) } : principal;
+}
+
+// La `creada` más alta de unas entradas, como «lo visto» del reloj del motor (con el tope de 24 h).
+export function maxCreada(entradas, ahora) {
+  let visto = 0;
+  for (const e of entradas) visto = observar(visto, e && e.creada, ahora);
+  return visto;
+}
+
+// Los grupos de envío (§5.5): dos operaciones que comparten una clave van en el mismo grupo (y por tanto en la misma
+// transacción, en orden); grupos distintos no comparten ninguna, así que uno atascado no frena a los demás.
+// `clavesDe(entrada)` da las claves de cada una (o null: esa entrada no entra en ningún grupo).
+// Devuelve `[{ claves: [...] (ordenadas), entradas: [...] (en orden) }]`.
+export function grupos(entradas, clavesDe) {
+  const padre = new Map();
+  const raiz = (k) => {
+    let r = k;
+    while (padre.get(r) !== r) r = padre.get(r);
+    let x = k;
+    while (padre.get(x) !== r) {
+      const siguiente = padre.get(x);
+      padre.set(x, r);
+      x = siguiente;
+    }
+    return r;
+  };
+  const claves = entradas.map((e) => {
+    const c = clavesDe(e);
+    return Array.isArray(c) && c.length ? c : null;
+  });
+  for (const c of claves) if (c) for (const k of c) if (!padre.has(k)) padre.set(k, k);
+  for (const c of claves) if (c) for (const k of c.slice(1)) padre.set(raiz(k), raiz(c[0]));
+  const porRaiz = new Map();
+  entradas.forEach((e, i) => {
+    const c = claves[i];
+    if (!c) return;
+    const r = raiz(c[0]);
+    if (!porRaiz.has(r)) porRaiz.set(r, { claves: new Set(), entradas: [] });
+    const g = porRaiz.get(r);
+    c.forEach((k) => g.claves.add(k));
+    g.entradas.push(e);
+  });
+  return [...porRaiz.values()].map((g) => ({ claves: [...g.claves].sort(), entradas: g.entradas }));
+}
+
+// ¿Vuelve a `pendiente` esta confirmada? Si han pasado más de unos minutos desde que se confirmó y, aun así, la última
+// foto del servidor de sus claves (que tiene que haber llegado **después** de confirmarse: sin conexión no se juzga con
+// una foto vieja) sigue sin contenerla. `fotoDespues`: si esa foto ha llegado.
+export function debeRepender(entrada, ahora, fotoDespues) {
+  return !!entrada && entrada.estado === CONFIRMADA && esNumero(entrada.confirmadaEn) && ahora - entrada.confirmadaEn >= VENTANA_CONFIRMADA_MS && !!fotoDespues;
+}
+
+// ---------- Ritmo ----------
+
+// Cuánto hay que esperar desde el último envío de una clave antes del siguiente (§5.5): 1 s normalmente; si en el último
+// minuto se ha enviado muchas veces, 5 s y luego 30 s. Así un uso intenso (tachar la lista, un entreno) agrupa más cosas
+// en cada envío sin frenarse, y un fallo que no deja de escribir gasta poco. `envios`: las horas de los envíos.
+export function esperaEntreEnvios(envios, ahora) {
+  const n = (envios || []).filter((t) => ahora - t < 60000).length;
+  if (n < 10) return 1000;
+  if (n < 30) return 5000;
+  return 30000;
+}
+
+// ¿Ritmo anormal sostenido? Más de 120 operaciones por minuto en cada uno de los tres últimos minutos. Ninguna persona
+// apunta dos cosas por segundo durante tres minutos; un fallo que crea operaciones sin parar, sí.
+export function ritmoAnormal(creaciones, ahora) {
+  const cuenta = new Array(MINUTOS_DE_RITMO).fill(0);
+  for (const t of creaciones || []) {
+    const d = ahora - t;
+    if (d >= 0 && d < MINUTOS_DE_RITMO * 60000) cuenta[Math.floor(d / 60000)]++;
+  }
+  return cuenta.every((n) => n > RITMO_MAXIMO_POR_MINUTO);
+}
+
+// La espera antes de reintentar tras `fallos` fallos seguidos (1, 2, 3...).
+export function esperaReintento(fallos) {
+  const i = Math.min(Math.max(1, fallos || 1), ESPERAS_REINTENTO_MS.length) - 1;
+  return ESPERAS_REINTENTO_MS[i];
+}
+
+// ¿El servidor rechaza esto para siempre (reintentarlo daría lo mismo)? Las reglas (`permission-denied`), un documento
+// demasiado grande (`invalid-argument`) y parecidos. Lo demás (sin conexión, el servidor no responde, la sesión que hay
+// que renovar, el cupo) es pasajero y se reintenta. Los códigos son los del SDK de Firestore.
+const PERMANENTES = ["permission-denied", "invalid-argument", "out-of-range", "unimplemented", "data-loss"];
+export function esErrorPermanente(err) {
+  return !!err && typeof err.code === "string" && PERMANENTES.includes(err.code.replace(/^firestore\//, ""));
+}

@@ -65,6 +65,8 @@ export const VERSIONES = Object.freeze({
   cuerpoDiario: 1, //      cuerpo-diario-v1 (migrarDiario, logica/cuerpo-diario.js)
   informesFavoritos: 1, // informes-favoritos-v1 (migrarFavoritos)
   periodo: 1, //           solo en el aparato, fooddraft:periodo-v1:<uid> (migrarPeriodo, logica/periodo.js)
+  colaSincro: 1, //        solo en el aparato, fooddraft:pendientes:<uid>: la cola del motor de sincronización (R4,
+  //                       logica/sincro-cola.js). Guarda cambios aún sin enviar: una copia vieja no la toca si es mayor
 });
 
 // Cada clave de la nube con su entrada de VERSIONES. Los nombres no cambian nunca (son los de siempre, con el
@@ -170,7 +172,20 @@ export const EVENTO_VERSION_MAYOR = "fooddraft:version-mayor";
 // `pausarEscrituras(motivo)` / `reanudarEscrituras()`: lo usa «Eliminar cuenta» mientras la función borra. Cambiar
 // window.storage por una copia que no escribe no basta: una escritura que ya estaba esperando su lectura previa usa
 // este almacén por dentro y saldría después, quizá tras el último borrado del servidor, y volvería a crear un
-// documento en una cuenta borrada (revisión de R12, ronda 2, R2-2). Con la pausa, se para al volver de esa lectura.
+// documento en una cuenta borrada (revisión de R12, ronda 2, R2-2). Con la pausa, se para al volver de esa lectura. El
+// error de la pausa lleva `pausa = true`, para que el motor de sincronización no lo tome por un fallo de sus operaciones.
+//
+// Desde R4 (el motor de sincronización, logica/sincro-motor.js), el almacén tiene dos cosas más, y las dos pasan por
+// aquí (diseño, local/auditoria-2026-11/13-r4-diseno-sincronizacion.md, §5.5, §5.7 y §5.8):
+// - `transaccion(claves, fn)`: lee las claves en el servidor y llama a `fn(leidos)` (`{ clave: texto | null }`), que
+//   devuelve `{ escribir: { clave: texto }, ... }`; lo escrito sale solo si nada ha cambiado entretanto (si no, Firestore
+//   vuelve a leer y repite `fn`, hasta 5 veces). Aquí, **en cada intento y justo después de leer**, se mira la versión de
+//   cada clave (una mayor bloquea y no escribe nada) y la pausa de «Eliminar cuenta» (si no, una transacción en marcha
+//   confirmaría después del borrado y volvería a crear documentos). Como lee justo antes de escribir, la regla de «leer
+//   antes de escribir» se cumple sola;
+// - `escuchar(clave, alFoto, alError)`: la escucha en vivo. Cada foto se mira antes de dársela al motor: una versión
+//   mayor bloquea en ese momento, antes de escribir nada (cierra el hueco de «Lo que no cubre» de documentacion/datos.md
+//   para las claves que lleve el motor).
 export function protegerVersiones(almacen, alDetectar = () => {}) {
   let bloqueo = null;
   let pausa = null;
@@ -205,7 +220,11 @@ export function protegerVersiones(almacen, alDetectar = () => {}) {
   const enCurso = new Map();
   const comprobarQueSePuede = () => {
     if (bloqueo) throw errorVersionMayor(bloqueo);
-    if (pausa) throw new Error(pausa);
+    if (pausa) {
+      const e = new Error(pausa);
+      e.pausa = true;
+      throw e;
+    }
   };
   async function antesDeEscribir(clave) {
     comprobarQueSePuede();
@@ -229,6 +248,35 @@ export function protegerVersiones(almacen, alDetectar = () => {}) {
     async delete(clave, ...resto) {
       await antesDeEscribir(clave);
       return almacen.delete(clave, ...resto);
+    },
+    async transaccion(claves, fn, ...resto) {
+      if (typeof almacen.transaccion !== "function") throw new Error("Este almacén no hace transacciones");
+      comprobarQueSePuede();
+      const r = await almacen.transaccion(claves, (leidos) => {
+        for (const clave of claves) {
+          const info = revisarLectura(clave, leidos ? leidos[clave] : null);
+          if (info) {
+            bloquear(info);
+            throw errorVersionMayor(info);
+          }
+        }
+        comprobarQueSePuede();
+        return fn(leidos);
+      }, ...resto);
+      claves.forEach((c) => leidas.add(c));
+      return r;
+    },
+    escuchar(clave, alFoto, alError = () => {}) {
+      if (typeof almacen.escuchar !== "function") throw new Error("Este almacén no escucha");
+      return almacen.escuchar(clave, (foto) => {
+        const info = revisarLectura(clave, foto && foto.texto);
+        if (info) {
+          bloquear(info);
+          alError(errorVersionMayor(info));
+          return;
+        }
+        alFoto(foto);
+      }, alError);
     },
     versionMayor: () => (bloqueo ? { ...bloqueo } : null),
     bloquearPorVersion: (info) => bloquear(info || {}),

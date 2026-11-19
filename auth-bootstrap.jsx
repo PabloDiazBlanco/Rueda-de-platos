@@ -27,6 +27,7 @@ import {
   arrayRemove,
   serverTimestamp,
   writeBatch,
+  runTransaction,
 } from "firebase/firestore";
 import { getFunctions, httpsCallable } from "firebase/functions";
 import { initializeAppCheck, ReCaptchaV3Provider } from "firebase/app-check";
@@ -561,8 +562,43 @@ window.disablePushNotifications = function () {
 // sin tener que tocarlo. Sin `list` a propósito (auditoría de noviembre de 2026, R11): leía la colección entera de la
 // cuenta, con todo su contenido, para quedarse con los nombres; estaba prohibido usarlo (CLAUDE.md) y nadie lo usaba,
 // así que se quitó para que nadie lo use sin querer. Las reglas de Firestore tampoco dejan listar.
+// Desde R4 tiene además `transaccion` y `escuchar`, que solo usa el motor de sincronización (logica/sincro-motor.js;
+// documentacion/sincronizacion.md). Los documentos siguen teniendo la misma forma (`{ value }`): las reglas no cambian.
+// - `transaccion(claves, fn)`: lee las claves en el servidor (las transacciones fallan sin conexión: no hay caché que
+//   valga), llama a `fn(leidos)` con `{ clave: texto | null }` y escribe lo que devuelva en `escribir`. Si otro aparato
+//   escribe entretanto, Firestore vuelve a leer y repite `fn` (hasta 5 veces); si se pierde la respuesta, también. Lo
+//   demás que devuelva `fn` es el resultado.
+// - `escuchar(clave, alFoto, alError)`: `onSnapshot` con `includeMetadataChanges`, porque sin conexión la primera foto
+//   llega de la caché (diciendo «no existe» aunque no sepa nada) y, al volver la red, el «no existe» de verdad del
+//   servidor solo cambia los metadatos: sin esa opción no llegaría nunca. `delServidor` dice si la foto es del servidor
+//   (ni de la caché ni con escrituras propias sin confirmar): el motor solo se fía de esas.
 function makeFirestoreStorage(uid) {
+  const ref = (key) => doc(db, "users", uid, "keys", key);
   return {
+    async transaccion(claves, fn) {
+      return runTransaction(db, async (tx) => {
+        const fotos = await Promise.all(claves.map((k) => tx.get(ref(k))));
+        const leidos = {};
+        claves.forEach((k, i) => {
+          leidos[k] = fotos[i].exists() ? fotos[i].data().value : null;
+        });
+        const { escribir, ...resultado } = fn(leidos) || {};
+        for (const [k, texto] of Object.entries(escribir || {})) tx.set(ref(k), { value: texto });
+        return resultado;
+      });
+    },
+    escuchar(clave, alFoto, alError) {
+      return onSnapshot(
+        ref(clave),
+        { includeMetadataChanges: true },
+        (snap) => alFoto({
+          existe: snap.exists(),
+          texto: snap.exists() ? snap.data().value : null,
+          delServidor: !snap.metadata.fromCache && !snap.metadata.hasPendingWrites,
+        }),
+        alError
+      );
+    },
     async get(key) {
       const ref = doc(db, "users", uid, "keys", key);
       const snap = await getDoc(ref);
@@ -580,6 +616,74 @@ function makeFirestoreStorage(uid) {
       return { key, deleted: true, shared: false };
     },
   };
+}
+
+// ---------- Motor de sincronización entre aparatos (R4) ----------
+// El motor «como WhatsApp» (logica/sincro-motor.js; diseño en local/auditoria-2026-11/13-r4-diseno-sincronizacion.md,
+// resumen en documentacion/sincronizacion.md): operaciones con nombre que esperan en una cola del aparato, salen en
+// transacciones y se escuchan en vivo. Se crea al entrar en la app, después de window.storage, y queda en
+// `window.motor` (los hooks de ui/estado/ lo usarán como hoy usan window.storage).
+// **Subtarea S1a: ninguna clave pasa todavía por el motor** (el registro está vacío), así que no escucha ni envía nada
+// y la app se comporta igual que antes. Lo que sí hace ya es lo de «por dentro»: cerrarse al cerrar sesión (borrando su
+// cola), parar sus escuchas mientras se elimina la cuenta, y su protección ante versiones (R12). Se carga con un import
+// dinámico y dentro de un try: si fallara, la app sigue igual sin él (aún no lo necesita nadie).
+// El registro: cada subtarea añade aquí las claves y operaciones de su área (S1b, sueño, pasos y favoritos).
+const CLAVES_DEL_MOTOR = {};
+const OPERACIONES_DEL_MOTOR = {};
+
+// §5.8: cuando el motor ve que una clave que existía ya no existe en el servidor (la cuenta se ha eliminado en otro
+// aparato), pregunta aquí si la cuenta sigue existiendo, renovando el token. Ojo: Firebase da el mismo código
+// (`auth/user-token-expired`) a una cuenta borrada y a una sesión revocada (cambio de contraseña en otro aparato); por
+// eso la confirmación son las dos cosas juntas: los datos han desaparecido **y** Authentication rechaza la sesión. Con
+// ese código, Firebase además cierra la sesión solo (y onAuthStateChanged cierra el motor borrando su cola).
+async function comprobarCuentaDelMotor(uid) {
+  const user = auth.currentUser;
+  if (!user || user.uid !== uid) return "no-se-sabe";
+  try {
+    await user.getIdToken(true);
+    return "existe";
+  } catch (e) {
+    const codigo = e && e.code;
+    return codigo === "auth/user-token-expired" || codigo === "auth/user-not-found" ? "no-existe" : "no-se-sabe";
+  }
+}
+
+// Cierra el motor de la sesión de ahora, si lo hay. `borrarCola`: al cerrar sesión (D-R4-4) y cuando la cuenta ya no
+// existe; cuando Firebase cierra la sesión por su cuenta (sesión revocada), la cola se queda para cuando la cuenta vuelva.
+function cerrarMotor({ borrarCola = false } = {}) {
+  const motor = window.motor;
+  window.motor = null;
+  if (!motor) return;
+  try {
+    motor.cerrar({ borrarCola });
+  } catch (e) {
+    console.warn("No se ha podido cerrar el motor de sincronización:", (e && (e.code || e.message)) || e);
+  }
+}
+
+async function iniciarMotor(uid) {
+  try {
+    const [{ crearMotor, entornoDelNavegador }, { crearRegistro }] = await Promise.all([import("sincro-motor"), import("sincro-operaciones")]);
+    if (!esLaCuentaDeAhora(uid)) return;
+    const motor = crearMotor({
+      uid,
+      nube: () => window.storage,
+      registro: crearRegistro({ claves: CLAVES_DEL_MOTOR, operaciones: OPERACIONES_DEL_MOTOR }),
+      entorno: entornoDelNavegador({ window, document, navigator }),
+      comprobarCuenta: () => comprobarCuentaDelMotor(uid),
+      alAviso: (aviso) => {
+        // La cuenta ya no existe (y el motor ya ha borrado su cola): se cierra la sesión, como tras «Eliminar cuenta».
+        if (aviso && aviso.tipo === "cuentaNoExiste" && esLaCuentaDeAhora(uid)) signOut(auth).catch(() => {});
+        window.dispatchEvent(new CustomEvent("fooddraft:motor", { detail: aviso }));
+      },
+    });
+    cerrarMotor();
+    window.motor = motor;
+    motor.iniciar();
+  } catch (e) {
+    window.motor = null;
+    console.warn("No se ha podido arrancar el motor de sincronización:", (e && (e.code || e.message)) || e);
+  }
 }
 
 // ---------- Eliminar cuenta: borra todos los datos y la cuenta de Auth, sin dejar restos ----------
@@ -633,10 +737,26 @@ window.deleteAccount = async function (password) {
   // estar atascada sin conexión. Tras borrar, la marca se queda: esa cuenta ya no existe.
   // Además de la copia que no escribe, se pausa el almacén de dentro (protegerVersiones, R12): una escritura que ya
   // estaba esperando su lectura previa (el borrador del entreno) lo usa por dentro y, sin la pausa, saldría después.
+  // El motor de sincronización (R4, §5.8 del diseño): sus transacciones miran la pausa dentro, después de leer y en cada
+  // intento (si no, una en marcha confirmaría después del borrado y volvería a crear documentos), y la copia bloqueada
+  // tampoco deja hacer transacciones ni escuchar. Antes de llamar a la función se paran sus escuchas: si no, este
+  // aparato vería un momento la cuenta como «eliminada en otro aparato» antes de cerrar sesión. Si la función falla, se
+  // vuelve a escuchar; si va bien, se cierra el motor (su cola acaba en `:<uid>` y la borra limpiarDispositivoDeLaCuenta).
   const almacen = window.storage;
-  const bloqueado = () => Promise.reject(new Error("Eliminando la cuenta: no se guarda nada"));
+  const motor = window.motor;
+  const enPausa = () => {
+    const e = new Error("Eliminando la cuenta: no se guarda nada");
+    e.pausa = true;
+    return e;
+  };
+  const bloqueado = () => Promise.reject(enPausa());
+  const escucharBloqueado = (clave, alFoto, alError) => {
+    setTimeout(() => alError && alError(enPausa()), 0);
+    return () => {};
+  };
+  if (motor) motor.dejarDeEscuchar();
   if (almacen && typeof almacen.pausarEscrituras === "function") almacen.pausarEscrituras("Eliminando la cuenta: no se guarda nada");
-  window.storage = { ...almacen, set: bloqueado, delete: bloqueado };
+  window.storage = { ...almacen, set: bloqueado, delete: bloqueado, transaccion: bloqueado, escuchar: escucharBloqueado };
   cuentaBorrandose = uid;
   try {
     await deleteAccountCallable();
@@ -644,8 +764,11 @@ window.deleteAccount = async function (password) {
     if (almacen && typeof almacen.reanudarEscrituras === "function") almacen.reanudarEscrituras();
     window.storage = almacen;
     cuentaBorrandose = null;
+    if (motor) motor.volverAEscuchar();
     throw errorDeFuncion(err, "No se ha podido eliminar la cuenta. Inténtalo de nuevo.");
   }
+  if (motor) motor.cerrar({ borrarCola: true });
+  if (window.motor === motor) window.motor = null;
   limpiarDispositivoDeLaCuenta(uid);
   // La cuenta ya no existe en el servidor, pero este navegador aún tiene su sesión: se cierra, y
   // onAuthStateChanged vuelve solo a la bienvenida.
@@ -750,7 +873,12 @@ async function migrateLocalDataIfNeeded(uid) {
 // derecha, z-index 9999, en todas las pantallas). Ahora el botón vive dentro de la app, en Ajustes y en
 // la pantalla de alta (ui/comun/cerrar-sesion.jsx), con una confirmación; aquí solo queda el puente con
 // Firebase. Al cerrarse la sesión, onAuthStateChanged (al final de este archivo) vuelve a la bienvenida.
-// Antes, lo de los avisos (F2 de la revisión de noviembre):
+// Antes de nada, el motor de sincronización (R4, §5.8 del diseño): se paran su escucha y su envío, lo que llegue tarde
+// de esta sesión ya no toca nada, y su cola se borra del aparato (D-R4-4, «cerrar igualmente»: si no, en un aparato
+// compartido se quedarían datos de salud de esta cuenta). Avisar antes de cerrar con cambios sin enviar, y dejar esperar
+// a que salgan, es cosa de la pantalla (subtarea S1b); desde aquí cerrar sesión tiene que poder hacerse siempre (también
+// desde «Actualiza FoodDraft», donde no saldrían nunca).
+// Después, lo de los avisos (F2 de la revisión de noviembre):
 // - Lo primero, y siempre, la marca de «estrenar token» (del navegador, sin uid). La próxima vez que cualquier
 //   cuenta abra la app aquí con el permiso concedido, este navegador revoca su token y pide uno nuevo
 //   (planSincronizacion). Así, si la salida del buzón no llega (sin conexión), el token viejo muere igual y la
@@ -765,6 +893,7 @@ async function migrateLocalDataIfNeeded(uid) {
 //   tarde. Sube aquí y no solo en onAuthStateChanged para que no quede ningún hueco entre el final del turno y el
 //   aviso de Firebase de que la sesión se ha cerrado.
 window.signOutUser = async function () {
+  cerrarMotor({ borrarCola: true });
   guardarLocal(CLAVE_ESTRENAR_TOKEN, "1");
   const uid = auth.currentUser && auth.currentUser.uid;
   const sesion = sesionBuzon;
@@ -1532,6 +1661,8 @@ async function entrarEnLaApp(user) {
   // Identificador de la cuenta para lo que se guarda solo en el dispositivo y no debe ver otra cuenta que
   // inicie sesión en el mismo móvil (hoy, el período: ui/cuerpo/periodo.jsx).
   window.cuentaId = user.uid;
+  // El motor de sincronización, después de window.storage (lo usa por dentro). En S1a no lleva ninguna clave.
+  await iniciarMotor(user.uid);
   await migrateLocalDataIfNeeded(user.uid);
   watchForFirstProfileCompletion(user.uid);
   root.render(React.createElement(mod.default));
@@ -1542,6 +1673,11 @@ onAuthStateChanged(auth, async (user) => {
   // toca nada (sesionBuzon, sigueVigente). Lo mismo para la comprobación de las firmas (sesionArranque).
   sesionBuzon++;
   sesionArranque++;
+  // El motor de sincronización era de la sesión que había: se cierra, y lo que llegue tarde ya no toca nada. Su cola se
+  // queda en el aparato (para cuando la cuenta vuelva), salvo que el motor hubiera visto desaparecer los datos de la
+  // cuenta: entonces que Firebase cierre la sesión por su cuenta es la confirmación de que se ha eliminado (§5.8).
+  // (Al cerrar sesión desde la app, signOutUser ya lo ha cerrado borrando la cola.)
+  cerrarMotor({ borrarCola: !!(window.motor && window.motor.estado().cuentaEliminada) });
   // Las firmas eran de la cuenta que había: la siguiente lee las suyas en «Antes de empezar».
   window.consentimientos = null;
   if (!user) {

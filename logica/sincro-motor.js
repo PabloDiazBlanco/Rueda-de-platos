@@ -1,0 +1,1137 @@
+// ---------- Sincronización entre aparatos (R4): el motor ----------
+// Diseño: local/auditoria-2026-11/13-r4-diseno-sincronizacion.md (versión 3.1, aprobado por Pablo el 19-nov-2026), §5.
+// Resumen para quien toque el código: documentacion/sincronizacion.md.
+//
+// Hasta ahora cada aparato guardaba **la foto entera del cuaderno** (`window.storage.set` del documento completo), y el
+// último en guardar borraba lo que había apuntado el otro. El motor lo cambia por el modelo de WhatsApp:
+// - cada cambio es una **operación con nombre** (sincro-operaciones.js) que espera en una **cola del aparato**
+//   (sincro-cola.js), guardada en `localStorage`, aunque se cierre la app;
+// - las operaciones salen en una **transacción por grupo de claves**: Firestore lee lo último del servidor, el motor
+//   aplica encima las operaciones y escribe solo lo que ha cambiado; si otro aparato escribe a la vez, Firestore lo
+//   repite sobre lo nuevo, así que no se pisa nada;
+// - cada aparato **escucha en vivo** (`onSnapshot`) sus claves, y lo que se ve es lo último que ha dicho el servidor
+//   con lo que aún está en la cola aplicado encima;
+// - si dos aparatos cambian el mismo dato, gana el cambio **hecho** más tarde (sellos, sincro-sellos.js).
+//
+// Este módulo es el que tiene entrada y salida (Firestore, `localStorage`, cerrojos entre pestañas, temporizadores,
+// eventos del navegador), pero no toca nada global: todo le llega en `nube` y `entorno`, así que validacion/ lo prueba
+// entero con una nube falsa y dos «aparatos» en memoria (como `protegerVersiones` en logica/versiones.js).
+// auth-bootstrap.jsx lo crea al entrar en la app, con la nube de verdad (`window.storage`, que ya tiene `transaccion` y
+// `escuchar`) y `entornoDelNavegador` (abajo).
+//
+// **Subtarea S1a**: el motor existe y está probado, pero **ninguna clave pasa todavía por él** (el registro de la app
+// está vacío): la app se comporta exactamente igual que antes. Sueño, pasos y favoritos entran en S1b; `data-v1`, en
+// S2; el entreno, en S3; menús y despensa, en S4 (§6 del diseño). Mientras tanto, cada clave va por uno de los dos
+// caminos (el motor o `window.storage.set` de siempre), nunca por los dos.
+//
+// Cómo se usa (desde un hook de ui/estado/, a partir de S1b):
+//   const motor = window.motor;
+//   const diario = await motor.cargar(CLAVE);           // espera la primera foto del servidor (como el getDoc de hoy)
+//   const quitar = motor.suscribir(CLAVE, setDiario);   // cada vez que cambia lo que se ve
+//   const { resultado } = motor.hacer("ponerSueno", { fecha, horas, calidad });   // se ve al momento
+//   if (resultado === "descartada") ...                  // lo que se editaba ya no existe (aviso de D-R4-2)
+//   motor.suscribirEstado(fn);                           // pendientes, apartadas, sin conexión... (la cabecera)
+// y `motor.alAviso` (al crearlo) recibe `{ tipo: "descartada", op, args }` cuando el servidor descarta una operación.
+
+import { congelar, iguales, observar, siguienteCreada } from "sincro-sellos";
+import {
+  APLICADA, HECHA, DESCARTADA, MOTIVOS, aplicarOperacion, aplicarGrupo, vistaDe, confirmadasQueSalen, leerDocumento,
+  maxSelloDe, ordenar, errorCuentaEliminada,
+} from "sincro-operaciones";
+import {
+  PENDIENTE, CONFIRMADA, APARTADA, claveCola, claveColaPestana, claveColaIlegible, pestanaDeClave, colaVacia, leerCola,
+  textoCola, cabeEnPresupuesto, cubre, anadir, marcar, reanudarApartadas, fusionarColas, maxCreada, grupos, debeRepender,
+  esperaEntreEnvios, ritmoAnormal, esperaReintento, esErrorPermanente, ESPERA_AGRUPAR_MS, ADOPTAR_TRAS_MS,
+} from "sincro-cola";
+import { errorVersionMayor } from "versiones";
+
+// Si otra pestaña tiene el cerrojo de enviar, esta vuelve a mirar al cabo de este rato (por si la otra ya terminó).
+const ESPERA_OTRA_PESTANA_MS = 2000;
+// Agrupar toques seguidos (~1 s tras el último, ESPERA_AGRUPAR_MS) nunca retrasa un envío más de esto desde el primero.
+const ESPERA_MAXIMA_AGRUPAR_MS = 5000;
+// Una escucha que falla se vuelve a abrir con espera creciente (como el premium tras R10, auth-bootstrap.jsx).
+const ESPERAS_ESCUCHA_MS = [5000, 15000, 30000, 60000];
+// Cada cuánto se repasan las confirmadas sin foto nueva (la ventana de §5.7), y el latido de la cola de respaldo.
+const REPASO_MS = 60 * 1000;
+// Tras ver una cuenta que parece eliminada, cada cuánto se vuelve a preguntar a Authentication.
+const ESPERA_COMPROBAR_CUENTA_MS = 60 * 1000;
+
+const esNumero = (x) => typeof x === "number" && Number.isFinite(x);
+const textoError = (e) => (e && (e.code || e.message)) || e;
+const copiaJSON = (x) => (x === undefined ? null : JSON.parse(JSON.stringify(x)));
+
+// Un error de «sin conexión» para la carga (la primera foto ha llegado de la caché): para useCargaInicial es lo mismo
+// que el getDoc que falla hoy sin red, y enseña «Reintentar» (§5.7: abrir sin conexión sigue como hoy, D-R4-8).
+function errorSinConexion(clave) {
+  const e = new Error(`Sin conexión: no se ha podido leer ${clave} del servidor.`);
+  e.code = "unavailable";
+  e.sinConexion = true;
+  return e;
+}
+
+// Crea el motor de una cuenta. Hay que llamar a `iniciar()` para que empiece a escuchar y a enviar.
+// - `uid`: la cuenta (va en el nombre de la cola y de los cerrojos);
+// - `nube`: el almacén protegido (`transaccion`, `escuchar`, `bloquearPorVersion`), o una función que lo devuelve (la
+//   app pasa `() => window.storage`, para que «Eliminar cuenta», que cambia window.storage por una copia bloqueada, lo
+//   bloquee también aquí);
+// - `registro`: las claves y operaciones (sincro-operaciones.js, `crearRegistro`);
+// - `entorno`: `{ ahora, programar, almacenLocal, cerrojos, alCambiarAlmacen, alOcultar, alVolver, consola, idPestana,
+//   aleatorio }` (entornoDelNavegador, abajo, o uno falso en validacion/);
+// - `comprobarCuenta()`: promesa de "existe" | "no-existe" | "no-se-sabe" (Authentication; §5.8);
+// - `alAviso(aviso)`: avisos para la app (`descartada`, `cuentaEliminada`, `cuentaNoExiste`, `parado`).
+export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = null, alAviso = () => {} }) {
+  if (!uid || !registro || !entorno) throw new Error("crearMotor necesita uid, registro y entorno");
+  const ent = entorno;
+  const obtenerNube = typeof nube === "function" ? nube : () => nube;
+  const consola = ent.consola || console;
+  const cerrojos = ent.cerrojos || null;
+  // Con cerrojos, una cola para todas las pestañas; sin ellos, una por pestaña (la de respaldo, sincro-cola.js).
+  const claveC = cerrojos ? claveCola(uid) : claveColaPestana(ent.idPestana || "p", uid);
+  const NOMBRE_COLA = `fooddraft:cola:${uid}`;
+  const NOMBRE_ENVIO = `fooddraft:envio:${uid}`;
+  const ahora = () => ent.ahora();
+  const avisar = (...args) => {
+    try {
+      consola.warn(...args);
+    } catch (e) {
+      // sin consola no hay a quién avisar
+    }
+  };
+  const avisarApp = (aviso) => {
+    try {
+      alAviso(aviso);
+    } catch (e) {
+      // quien escucha los avisos no puede romper el motor
+    }
+  };
+
+  // ---- Estado ----
+  let vivo = true; //            false tras cerrar(): nada de lo que llegue tarde toca nada
+  let iniciado = false;
+  let escuchando = false; //     false mientras «Eliminar cuenta» ha parado las escuchas
+  let bloqueo = null; //         datos (o cola) de una versión más nueva: ni se envía ni se escucha (R12)
+  let cuentaEliminada = false; // una clave que existía ya no existe en el servidor (§5.7)
+  let parado = false; //         ritmo anormal sostenido (§5.5)
+  let sinConexion = false;
+  let avisoSinSitio = false;
+  let cola = colaVacia(); //     lo último leído de la cola compartida
+  let memoria = []; //           entradas que no caben en `localStorage` (solo esta pestaña las tiene)
+  let locales = []; //           creadas aquí que aún esperan el cerrojo para guardarse (milisegundos)
+  let visto = 0; //              el reloj del motor: lo más alto visto (sincro-sellos.js)
+  const base = new Map(); //     clave → { valor } de la última foto del servidor (o { error, valor })
+  const existio = new Set(); //  claves que el servidor ha dicho que existen en esta sesión
+  const fotoEn = new Map(); //   clave → hora de la última foto del servidor
+  const enCache = new Set(); //  claves cuya última foto ha sido de la caché (sin conexión)
+  const escuchas = new Map(); // clave → { quitar }
+  const reintentosEscucha = new Map(); // clave → { fallos, cancelar }
+  const cargas = new Map(); //   clave → [{ resolver, rechazar }]
+  let valores = new Map(); //    lo que se ve
+  const suscriptores = new Map();
+  const suscriptoresEstado = new Set();
+  let ultimoEstado = "";
+  const enVuelo = new Set(); //  claves con una transacción en marcha
+  const fallos = new Map(); //   clave → fallos pasajeros seguidos
+  const esperaHasta = new Map(); // clave → no reintentar antes de
+  const envios = new Map(); //   clave → horas de sus últimos envíos (último minuto)
+  const aislar = new Set(); //   ids que se envían de una en una para saber cuál rechaza el servidor
+  const cambiando = new Set(); // ids con un cambio de estado ya pedido (para no pedirlo dos veces)
+  let creaciones = [];
+  let temporizadorEnvio = null;
+  let temporizadorRepaso = null;
+  let temporizadorCuenta = null;
+  let enviando = false;
+  let otraVuelta = false;
+  let forzarSiguiente = false;
+  const quitarEventos = [];
+
+  // ---- Cerrojos ----
+  // `navigator.locks.request(nombre, opciones, fn)`: el cerrojo dura lo que tarda la promesa de `fn`. Con `siLibre`, si
+  // otra pestaña lo tiene, `fn` recibe `false` en vez de esperar. Sin cerrojos (cola de respaldo), cada pestaña tiene
+  // su propia cola y no hay con quién competir.
+  function conCerrojo(nombre, fn, { siLibre = false } = {}) {
+    if (!cerrojos) return Promise.resolve().then(() => fn(true));
+    try {
+      return Promise.resolve(cerrojos.request(nombre, siLibre ? { ifAvailable: true } : {}, (lock) => fn(siLibre ? !!lock : true)));
+    } catch (e) {
+      return Promise.resolve().then(() => fn(true));
+    }
+  }
+
+  // ---- La cola en localStorage ----
+  function leerTexto(clave) {
+    try {
+      return ent.almacenLocal ? ent.almacenLocal.getItem(clave) : null;
+    } catch (e) {
+      return null;
+    }
+  }
+  // Lee la cola guardada. Si es de una versión más nueva de la app, bloquea (R12) y devuelve null. Si no se puede leer
+  // y `arreglar` (solo con el cerrojo), la guarda aparte (`claveColaIlegible`) en vez de escribir encima.
+  function leerGuardada({ arreglar = false } = {}) {
+    const texto = leerTexto(claveC);
+    const r = leerCola(texto);
+    if (r.versionMayor) {
+      bloquearPorVersion({ clave: claveC, guardada: r.versionMayor.guardada, conocida: r.versionMayor.conocida });
+      return null;
+    }
+    if (r.ilegible && arreglar) {
+      avisar("La cola de cambios sin enviar de este aparato no se puede leer: se guarda aparte y se empieza otra.");
+      try {
+        if (ent.almacenLocal.getItem(claveColaIlegible(uid)) === null) ent.almacenLocal.setItem(claveColaIlegible(uid), texto);
+        ent.almacenLocal.removeItem(claveC);
+      } catch (e) {
+        // sin localStorage no hay nada que apartar
+      }
+    }
+    return r.cola;
+  }
+  // Escribe la cola (una vacía se quita: no se deja nada de la cuenta en el aparato sin necesidad). Devuelve si ha ido
+  // bien: `localStorage` puede estar lleno o no dejar escribir (Safari en privado).
+  function guardarCola(c) {
+    if (!ent.almacenLocal) return false;
+    try {
+      if (!c.ops.length) ent.almacenLocal.removeItem(claveC);
+      else ent.almacenLocal.setItem(claveC, textoCola({ ...c, tocada: ahora() }));
+      return true;
+    } catch (e) {
+      avisar("No se ha podido guardar la cola de cambios en este aparato (siguen en la memoria de esta pestaña):", textoError(e));
+      return false;
+    }
+  }
+  // Lee, cambia y escribe la cola con el cerrojo corto (milisegundos: nunca espera a la red), para que dos pestañas no
+  // se pisen. `fn(cola)` devuelve la cola nueva (o la misma, si no hay nada que cambiar).
+  function modificarCola(fn) {
+    return conCerrojo(NOMBRE_COLA, () => {
+      if (!vivo) return;
+      const actual = leerGuardada({ arreglar: true });
+      if (!actual) return;
+      const nueva = fn(actual);
+      if (nueva && nueva !== actual) guardarCola(nueva);
+      cola = nueva || actual;
+    }).then(() => {
+      if (vivo) recalcular();
+    }, (e) => avisar("No se ha podido cambiar la cola de cambios:", textoError(e)));
+  }
+  // Guarda las operaciones recién creadas (y lo que esperaba en memoria por falta de sitio), en cuanto se consigue el
+  // cerrojo. Antes de añadir una, su `creada` se pone por delante de todo lo que ya hay en la cola: otra pestaña puede
+  // haber añadido una entre que se calculó y ahora, y esta aún no ha salido ni la ha visto nadie, así que se puede
+  // mover (lo de la memoria sí puede haber salido ya: su `creada` no se toca nunca).
+  function persistirLocales() {
+    return conCerrojo(NOMBRE_COLA, () => {
+      if (!vivo || (!locales.length && !memoria.length)) return;
+      const actual = leerGuardada({ arreglar: true });
+      if (!actual) return;
+      const t = ahora();
+      let c = actual;
+      const quedan = [];
+      for (const e of memoria) {
+        const r = anadir(c, e, registro);
+        if (cabeEnPresupuesto(textoCola(r.cola))) c = r.cola;
+        else quedan.push(e);
+      }
+      for (const e0 of locales) {
+        const max = maxCreada(c.ops, t);
+        const e = max >= e0.creada ? congelar({ ...e0, creada: max + 1 }) : e0;
+        visto = Math.max(visto, e.creada);
+        for (let i = quedan.length - 1; i >= 0; i--) if (cubre(registro, e, quedan[i])) quedan.splice(i, 1);
+        const r = anadir(c, e, registro);
+        if (cabeEnPresupuesto(textoCola(r.cola))) c = r.cola;
+        else quedan.push(e);
+      }
+      locales = [];
+      memoria = quedan;
+      if (c !== actual && !guardarCola(c)) {
+        // `localStorage` no deja guardar: todo lo nuevo sigue en la memoria de esta pestaña, como hoy.
+        const ya = new Set(actual.ops.map((e) => e.id));
+        memoria = ordenar([...memoria, ...c.ops.filter((e) => !ya.has(e.id))]);
+        c = actual;
+      }
+      cola = c;
+      if (memoria.length && !avisoSinSitio) {
+        avisoSinSitio = true;
+        avisar(`La cola de cambios de este aparato está llena: ${memoria.length} cambio(s) esperan solo en la memoria de esta pestaña hasta que salgan.`);
+      }
+      if (!memoria.length) avisoSinSitio = false;
+    }).then(() => {
+      if (vivo) {
+        recalcular();
+        emitirEstado();
+      }
+    }, (e) => avisar("No se ha podido guardar un cambio en la cola:", textoError(e)));
+  }
+  // Las colas de pestaña de esta cuenta (la de respaldo): con cerrojos se adoptan todas; sin ellos, solo las que llevan
+  // 10 minutos sin tocarse (las de pestañas que ya no están). Primero se guarda la cola con lo adoptado y solo después se
+  // borran las otras, para no perder nada si `localStorage` no deja escribir.
+  function adoptarColas({ soloAbandonadas }) {
+    let adoptado = false;
+    return conCerrojo(NOMBRE_COLA, () => {
+      if (!vivo || !ent.almacenLocal || typeof ent.almacenLocal.claves !== "function") return;
+      const actual = leerGuardada({ arreglar: true });
+      if (!actual) return;
+      let nombres = [];
+      try {
+        nombres = ent.almacenLocal.claves();
+      } catch (e) {
+        return;
+      }
+      let c = actual;
+      const adoptadas = [];
+      for (const nombre of nombres) {
+        if (nombre === claveC || !pestanaDeClave(nombre, uid)) continue;
+        const leida = leerCola(leerTexto(nombre));
+        if (!leida.cola) continue; // de una versión más nueva: no se toca
+        if (soloAbandonadas && !(esNumero(leida.cola.tocada) && ahora() - leida.cola.tocada >= ADOPTAR_TRAS_MS)) continue;
+        c = fusionarColas(c, leida.cola);
+        adoptadas.push(nombre);
+      }
+      if (!adoptadas.length) return;
+      if (c === actual || guardarCola(c)) {
+        for (const nombre of adoptadas) {
+          try {
+            ent.almacenLocal.removeItem(nombre);
+          } catch (e) {
+            // se volverá a intentar
+          }
+        }
+        cola = c;
+        adoptado = c !== actual;
+      }
+    }).then(() => {
+      if (!vivo) return;
+      recalcular();
+      // Lo adoptado puede llevar mucho esperando: sale en cuanto se pueda.
+      if (adoptado) programarEnvio(0);
+    }, (e) => avisar("No se han podido adoptar las colas de otras pestañas:", textoError(e)));
+  }
+
+  // ---- Lo que se ve ----
+  const noApartada = (e) => e.estado !== APARTADA;
+  function entradasVisibles() {
+    return ordenar([...cola.ops.filter(noApartada), ...memoria.filter(noApartada), ...locales]);
+  }
+  function baseValores() {
+    const b = {};
+    for (const [clave, x] of base) if (x.valor !== undefined) b[clave] = x.valor;
+    return b;
+  }
+  function notificar(clave) {
+    const fns = suscriptores.get(clave);
+    if (!fns) return;
+    const v = valores.get(clave);
+    for (const fn of [...fns]) {
+      try {
+        fn(v);
+      } catch (e) {
+        avisar("Un suscriptor del motor ha fallado:", textoError(e));
+      }
+    }
+  }
+  function ponerValores(nuevos) {
+    const cambiadas = [];
+    const siguiente = new Map();
+    for (const clave of Object.keys(nuevos)) {
+      const antes = valores.get(clave);
+      const v = nuevos[clave];
+      if (valores.has(clave) && (antes === v || iguales(antes, v))) siguiente.set(clave, antes);
+      else {
+        siguiente.set(clave, v);
+        cambiadas.push(clave);
+      }
+    }
+    for (const clave of valores.keys()) if (!siguiente.has(clave)) cambiadas.push(clave);
+    valores = siguiente;
+    cambiadas.forEach(notificar);
+  }
+  // Vuelve a calcular lo que se ve (base + confirmadas aún no vistas + pendientes) y lo que hay que hacer con la cola:
+  // apartar lo que no se puede aplicar y sacar las confirmadas que ya están en la foto (§5.7). «Recibir nunca escribe»
+  // en la nube: lo único que escribe es la cola del aparato.
+  function recalcular() {
+    if (!vivo) return;
+    const t = ahora();
+    const entradasAhora = entradasVisibles();
+    const { valores: nuevos, apartar } = vistaDe({ registro, base: baseValores(), entradas: entradasAhora, ahora: t });
+    ponerValores(nuevos);
+    // Solo se apartan las pendientes: una confirmada que ya no se puede aplicar está en el servidor y sale de la cola
+    // por su camino (revisarConfirmadas). Si se pidiera apartarla, `marcar` no la cambiaría y se volvería a pedir sin fin.
+    const pendientes = new Set(entradasAhora.filter((e) => e.estado === PENDIENTE).map((e) => e.id));
+    const porApartar = apartar.filter((a) => pendientes.has(a.id) && !cambiando.has(a.id));
+    if (porApartar.length) {
+      porApartar.forEach((a) => avisar(`Cambio apartado (${a.motivo}${a.error ? ": " + a.error : ""}): no se aplica ni se envía, y se guarda en este aparato.`));
+      cambiarEntradas({ apartar: porApartar });
+    }
+    revisarConfirmadas(t);
+    emitirEstado();
+  }
+  function clavesParaAgrupar(e) {
+    return registro.clavesDe(e) || (Array.isArray(e.claves) && e.claves.length ? e.claves : null);
+  }
+  // Las confirmadas que ya no cambian nada en la foto salen; las que siguen cambiando algo pasado un rato (con una foto
+  // llegada después de confirmarse) vuelven a pendiente y se reenvían (§5.7, R3-M2).
+  function revisarConfirmadas(t = ahora()) {
+    const confirmadas = ordenar([...cola.ops, ...memoria].filter((e) => e.estado === CONFIRMADA));
+    if (!confirmadas.length) {
+      pararRepaso();
+      return;
+    }
+    programarRepaso();
+    const salen = new Set(confirmadasQueSalen({ registro, base: baseValores(), entradas: confirmadas, ahora: t }));
+    const repender = confirmadas.filter((e) => {
+      if (salen.has(e.id)) return false;
+      const claves = clavesParaAgrupar(e) || [];
+      const fotoDespues = claves.length > 0 && claves.every((k) => (fotoEn.get(k) || 0) > e.confirmadaEn);
+      return debeRepender(e, t, fotoDespues);
+    }).map((e) => e.id);
+    const quitar = [...salen].filter((id) => !cambiando.has(id));
+    const volver = repender.filter((id) => !cambiando.has(id));
+    if (!quitar.length && !volver.length) return;
+    if (volver.length) avisar(`${volver.length} cambio(s) confirmado(s) no aparecen en el servidor pasado un rato (¿una copia anterior de la app los ha pisado?): se vuelven a enviar.`);
+    cambiarEntradas({ quitar, repender: volver }).then(() => {
+      if (volver.length) programarEnvio(0);
+    });
+  }
+  function programarRepaso() {
+    if (temporizadorRepaso || !vivo) return;
+    temporizadorRepaso = ent.programar(() => {
+      temporizadorRepaso = null;
+      if (!vivo) return;
+      if (!cerrojos) latido();
+      recalcular();
+    }, REPASO_MS);
+  }
+  function pararRepaso() {
+    if (temporizadorRepaso && cerrojos) {
+      temporizadorRepaso();
+      temporizadorRepaso = null;
+    }
+  }
+  // Cola de respaldo: la cola de esta pestaña dice que sigue viva (si no, otra la adoptaría a los 10 minutos) y se
+  // adoptan las de pestañas que ya no están.
+  function latido() {
+    if (cola.ops.length) modificarCola((c) => (c.ops.length ? { ...c } : c));
+    adoptarColas({ soloAbandonadas: true });
+    programarRepaso();
+  }
+  // Cambia el estado de unas entradas, estén en la cola compartida o en la memoria de esta pestaña.
+  function cambiarEntradas({ confirmar = [], quitar = [], apartar = [], repender = [] }) {
+    const t = ahora();
+    const ids = [...confirmar, ...quitar, ...apartar.map((a) => a.id), ...repender];
+    ids.forEach((id) => cambiando.add(id));
+    const cambios = { confirmar, quitar, apartar, repender, ahora: t };
+    memoria = marcar({ ops: memoria }, cambios).ops;
+    locales = marcar({ ops: locales }, { ...cambios, confirmar: [], repender: [] }).ops;
+    return modificarCola((c) => marcar(c, cambios)).finally(() => {
+      ids.forEach((id) => cambiando.delete(id));
+      // Si la foto con lo escrito llegó antes de que se resolviera la transacción (Firestore no garantiza el orden), la
+      // recién confirmada ya está en la base y no llegará otra foto que la saque: se mira ahora, no en el próximo repaso.
+      if (confirmar.length && vivo) revisarConfirmadas();
+    });
+  }
+
+  // ---- Estado para la app ----
+  function estado() {
+    const todas = [...cola.ops, ...memoria, ...locales];
+    const cuenta = (est) => todas.filter((e) => e.estado === est).length;
+    return {
+      pendientes: cuenta(PENDIENTE),
+      confirmadas: cuenta(CONFIRMADA),
+      apartadas: cuenta(APARTADA),
+      soloEnMemoria: memoria.length,
+      sinConexion,
+      parado,
+      cuentaEliminada,
+      bloqueado: !!bloqueo,
+      cerrado: !vivo,
+    };
+  }
+  function emitirEstado() {
+    const e = estado();
+    const texto = JSON.stringify(e);
+    if (texto === ultimoEstado) return;
+    ultimoEstado = texto;
+    for (const fn of [...suscriptoresEstado]) {
+      try {
+        fn(e);
+      } catch (err) {
+        avisar("Un suscriptor del estado del motor ha fallado:", textoError(err));
+      }
+    }
+  }
+  function marcarConexion(conConexion) {
+    if (sinConexion === !conConexion) return;
+    sinConexion = !conConexion;
+    emitirEstado();
+  }
+
+  // ---- Bloqueos ----
+  function bloquearPorVersion(info) {
+    if (bloqueo) return;
+    bloqueo = info || {};
+    try {
+      const n = obtenerNube();
+      if (n && typeof n.bloquearPorVersion === "function") n.bloquearPorVersion(bloqueo);
+    } catch (e) {
+      // el bloqueo de aquí ya está puesto
+    }
+    rechazarTodasLasCargas(errorVersionMayor(bloqueo));
+    pararEscuchas();
+    cancelarEnvio();
+    emitirEstado();
+  }
+  function marcarCuentaEliminada(clave) {
+    if (cuentaEliminada || !vivo) return;
+    cuentaEliminada = true;
+    avisar(`La clave ${clave} ya no existe en el servidor: la cuenta parece eliminada desde otro aparato. No se envía nada más (se volverían a crear sus datos); los cambios pendientes se quedan en este aparato hasta saberlo seguro.`);
+    rechazarTodasLasCargas(errorCuentaEliminada(clave));
+    cancelarEnvio();
+    emitirEstado();
+    avisarApp({ tipo: "cuentaEliminada", clave });
+    comprobarSiExiste();
+  }
+  // §5.8: la cola de una cuenta eliminada en otro aparato se borra cuando Authentication lo confirma. Mientras no se
+  // sepa seguro (podría ser un error), se conserva y se vuelve a preguntar de vez en cuando.
+  async function comprobarSiExiste() {
+    if (!comprobarCuenta || !vivo || !cuentaEliminada) return;
+    let r;
+    try {
+      r = await comprobarCuenta();
+    } catch (e) {
+      r = "no-se-sabe";
+    }
+    if (!vivo) return;
+    if (r === "no-existe") {
+      cerrar({ borrarCola: true });
+      avisarApp({ tipo: "cuentaNoExiste" });
+      return;
+    }
+    temporizadorCuenta = ent.programar(() => {
+      temporizadorCuenta = null;
+      comprobarSiExiste();
+    }, ESPERA_COMPROBAR_CUENTA_MS);
+  }
+
+  // ---- Escucha (§5.7) ----
+  function escucharClave(clave) {
+    if (!vivo || !escuchando || bloqueo || cuentaEliminada || escuchas.has(clave)) return;
+    const reintento = reintentosEscucha.get(clave);
+    if (reintento && reintento.cancelar) {
+      reintento.cancelar();
+      reintento.cancelar = null;
+    }
+    const esta = { quitar: () => {} };
+    escuchas.set(clave, esta);
+    try {
+      const quitar = obtenerNube().escuchar(
+        clave,
+        (foto) => {
+          if (escuchas.get(clave) === esta) alFoto(clave, foto);
+        },
+        (err) => {
+          if (escuchas.get(clave) === esta) alErrorEscucha(clave, err);
+        }
+      );
+      if (typeof quitar === "function") esta.quitar = quitar;
+    } catch (e) {
+      if (escuchas.get(clave) === esta) alErrorEscucha(clave, e);
+    }
+  }
+  function pararEscuchas() {
+    for (const x of escuchas.values()) {
+      try {
+        x.quitar();
+      } catch (e) {
+        // ya estaba parada
+      }
+    }
+    escuchas.clear();
+    for (const r of reintentosEscucha.values()) if (r.cancelar) r.cancelar();
+    reintentosEscucha.clear();
+  }
+  // Una foto de una clave. **La base sale solo de fotos del servidor**: sin conexión, una escucha sin caché persistente da
+  // «no existe» desde la caché aunque no sepa nada, y tomarlo por verdad traería el alta encima de una cuenta con datos
+  // (D1). Una foto de la caché solo dice que no hay conexión (y, si aún no se había cargado la clave, la carga falla como
+  // el getDoc de hoy sin red: «Reintentar»).
+  function alFoto(clave, foto) {
+    if (!vivo) return;
+    const r = reintentosEscucha.get(clave);
+    if (r) r.fallos = 0;
+    const t = ahora();
+    if (!foto || !foto.delServidor) {
+      enCache.add(clave);
+      marcarConexion(false);
+      if (!base.has(clave)) rechazarCargas(clave, errorSinConexion(clave));
+      return;
+    }
+    enCache.delete(clave);
+    marcarConexion(true);
+    const def = registro.clave(clave);
+    if (!foto.existe || foto.texto === null || foto.texto === undefined) {
+      // «No existe» solo cuenta si lo dice el servidor, y una clave que existía y deja de existir es una cuenta
+      // eliminada (ninguna parte de la app borra claves): se para en vez de empezar de cero.
+      if (existio.has(clave)) {
+        marcarCuentaEliminada(clave);
+        return;
+      }
+      base.set(clave, { valor: null });
+    } else {
+      let valor;
+      try {
+        valor = congelar(leerDocumento(def, clave, foto.texto));
+      } catch (e) {
+        if (e && e.versionMayor) {
+          bloquearPorVersion(e.info);
+          return;
+        }
+        // Ilegible: es un error, nunca un documento vacío. Se sigue viendo lo de antes (si lo había) y no se envía
+        // nada de esa clave (la transacción también lo verá ilegible).
+        avisar(`No se puede leer ${clave} del servidor:`, textoError(e));
+        const antes = base.get(clave);
+        base.set(clave, { valor: antes ? antes.valor : undefined, error: e });
+        rechazarCargas(clave, e);
+        recalcular();
+        return;
+      }
+      existio.add(clave);
+      base.set(clave, { valor });
+      visto = observar(visto, maxSelloDe(def, valor, t), t);
+    }
+    fotoEn.set(clave, t);
+    recalcular();
+    resolverCargas(clave);
+  }
+  function alErrorEscucha(clave, err) {
+    if (!vivo) return;
+    escuchas.delete(clave);
+    if (err && err.versionMayor) {
+      bloquearPorVersion(err.info);
+      return;
+    }
+    const r = reintentosEscucha.get(clave) || { fallos: 0, cancelar: null };
+    const espera = ESPERAS_ESCUCHA_MS[Math.min(r.fallos, ESPERAS_ESCUCHA_MS.length - 1)];
+    r.fallos++;
+    avisar(`No se puede escuchar ${clave} (se reintenta en ${espera / 1000} s):`, textoError(err));
+    if (!base.has(clave) || (base.get(clave).valor === undefined)) rechazarCargas(clave, err);
+    if (escuchando && !bloqueo && !cuentaEliminada) {
+      if (r.cancelar) r.cancelar();
+      r.cancelar = ent.programar(() => {
+        r.cancelar = null;
+        escucharClave(clave);
+      }, espera);
+    }
+    reintentosEscucha.set(clave, r);
+  }
+  function resolverCargas(clave) {
+    const lista = cargas.get(clave);
+    if (!lista) return;
+    cargas.delete(clave);
+    lista.forEach((c) => c.resolver(valores.get(clave)));
+  }
+  function rechazarCargas(clave, err) {
+    const lista = cargas.get(clave);
+    if (!lista) return;
+    cargas.delete(clave);
+    lista.forEach((c) => c.rechazar(err));
+  }
+  function rechazarTodasLasCargas(err) {
+    for (const clave of [...cargas.keys()]) rechazarCargas(clave, err);
+  }
+
+  // ---- Envío (§5.5) ----
+  const puedeEnviar = () => vivo && !bloqueo && !cuentaEliminada && !parado;
+  function cancelarEnvio() {
+    if (temporizadorEnvio) temporizadorEnvio.cancelar();
+    temporizadorEnvio = null;
+  }
+  // Programa un intento de envío dentro de `ms`. Se queda el más temprano de los que haya, salvo `agrupar`, que vuelve a
+  // empezar a contar con cada cambio (agrupa los toques seguidos), aunque nunca más allá de 5 s desde el primero de la
+  // tanda: con toques cada medio segundo (tachar la lista deprisa, un fallo que no para) se aplazaría sin fin y no
+  // saldría nada mientras durasen.
+  function programarEnvio(ms, { agrupar = false } = {}) {
+    if (!puedeEnviar()) return;
+    const t0 = ahora();
+    let cuando = t0 + Math.max(0, ms);
+    const actual = temporizadorEnvio;
+    if (actual && !(agrupar && actual.agrupar) && actual.cuando <= cuando) return;
+    const inicio = agrupar && actual && actual.agrupar ? actual.inicio : t0;
+    if (agrupar) cuando = Math.min(cuando, inicio + ESPERA_MAXIMA_AGRUPAR_MS);
+    if (actual) actual.cancelar();
+    const t = { cuando, agrupar, inicio, cancelar: () => {} };
+    t.cancelar = ent.programar(() => {
+      if (temporizadorEnvio === t) temporizadorEnvio = null;
+      enviar();
+    }, Math.max(0, cuando - t0));
+    temporizadorEnvio = t;
+  }
+  const ultimoEnvio = (k) => {
+    const l = envios.get(k);
+    return l && l.length ? l[l.length - 1] : -Infinity;
+  };
+  function anotarEnvio(k, t) {
+    const l = (envios.get(k) || []).filter((x) => t - x < 60000);
+    l.push(t);
+    envios.set(k, l);
+  }
+  function entradasPendientes() {
+    const guardada = leerGuardada();
+    if (!guardada) return [];
+    return ordenar([...guardada.ops, ...memoria].filter((e) => e.estado === PENDIENTE));
+  }
+  // Los grupos que pueden salir ya: sin ninguna clave en vuelo y, salvo que se fuerce (la app se oculta), pasada la
+  // espera tras un fallo y el ritmo de cada clave. Si en un grupo hay operaciones que se están aislando (el servidor
+  // rechazó el grupo entero), sale solo la primera.
+  function gruposListos(forzar) {
+    if (!puedeEnviar()) return [];
+    const t = ahora();
+    const listos = [];
+    for (const g of grupos(entradasPendientes(), clavesParaAgrupar)) {
+      if (g.claves.some((k) => enVuelo.has(k))) continue;
+      if (!forzar && g.claves.some((k) => (esperaHasta.get(k) || 0) > t)) continue;
+      if (!forzar && g.claves.some((k) => t - ultimoEnvio(k) < esperaEntreEnvios(envios.get(k), t))) continue;
+      listos.push({ claves: g.claves, entradas: g.entradas.some((e) => aislar.has(e.id)) ? [g.entradas[0]] : g.entradas });
+    }
+    return listos;
+  }
+  // Cuándo podrá salir lo que queda pendiente (la espera más corta entre los grupos), con un mínimo para no dar vueltas.
+  function programarSiguienteIntento() {
+    if (!puedeEnviar()) return;
+    const t = ahora();
+    let siguiente = Infinity;
+    for (const g of grupos(entradasPendientes(), clavesParaAgrupar)) {
+      if (g.claves.some((k) => enVuelo.has(k))) continue;
+      let listo = t;
+      for (const k of g.claves) listo = Math.max(listo, esperaHasta.get(k) || 0, ultimoEnvio(k) + esperaEntreEnvios(envios.get(k), t));
+      siguiente = Math.min(siguiente, listo);
+    }
+    if (siguiente < Infinity) programarEnvio(Math.max(200, siguiente - t));
+  }
+  // Envía lo que se pueda. Solo una pestaña envía a la vez (cerrojo de «quién envía»): si otra lo tiene, esta vuelve a
+  // mirar al cabo de un rato. Mientras dura, cada grupo que termina deja salir a los que esperaban.
+  async function enviar({ forzar = false } = {}) {
+    if (!puedeEnviar()) return;
+    if (forzar) forzarSiguiente = true;
+    if (enviando) {
+      otraVuelta = true;
+      return;
+    }
+    enviando = true;
+    try {
+      do {
+        otraVuelta = false;
+        await conCerrojo(NOMBRE_ENVIO, async (tengo) => {
+          if (!puedeEnviar()) return;
+          if (!tengo) {
+            programarEnvio(ESPERA_OTRA_PESTANA_MS);
+            return;
+          }
+          await sesionDeEnvio();
+        }, { siLibre: true });
+      } while (otraVuelta && puedeEnviar());
+    } catch (e) {
+      avisar("Fallo inesperado al enviar los cambios:", textoError(e));
+    } finally {
+      enviando = false;
+    }
+  }
+  async function sesionDeEnvio() {
+    const enMarcha = new Set();
+    const lanzar = () => {
+      const forzar = forzarSiguiente;
+      forzarSiguiente = false;
+      for (const g of gruposListos(forzar)) {
+        const p = enviarGrupo(g).catch((e) => avisar("Fallo inesperado al enviar un grupo:", textoError(e))).finally(() => enMarcha.delete(p));
+        enMarcha.add(p);
+      }
+    };
+    lanzar();
+    while (enMarcha.size && vivo) {
+      await Promise.race(enMarcha);
+      if (puedeEnviar()) lanzar();
+    }
+    if (vivo) programarSiguienteIntento();
+  }
+  // Una transacción para un grupo. Cada intento (Firestore puede repetirlo) lee las claves, mira versión y pausa
+  // (protegerVersiones), migra, aplica las operaciones y escribe solo lo que ha cambiado (aplicarGrupo). Después, ya
+  // fuera de la transacción: las aplicadas pasan a confirmadas (siguen aplicadas encima de lo que se ve hasta que la
+  // foto las traiga), las hechas y las descartadas salen (las descartadas, con el aviso de D-R4-2) y las que no se han
+  // podido aplicar se apartan.
+  async function enviarGrupo({ claves, entradas }) {
+    const t0 = ahora();
+    claves.forEach((k) => {
+      enVuelo.add(k);
+      anotarEnvio(k, t0);
+    });
+    const existian = new Set(claves.filter((k) => existio.has(k)));
+    let r;
+    try {
+      r = await obtenerNube().transaccion(claves, (leidos) => {
+        const x = aplicarGrupo({ registro, leidos, claves, entradas, ahora: ahora(), existian });
+        return { escribir: x.escribir, resultados: x.resultados, apartar: x.apartar, existentes: x.existentes, vistoMax: x.vistoMax, escritas: Object.keys(x.escribir) };
+      });
+    } catch (e) {
+      claves.forEach((k) => enVuelo.delete(k));
+      if (vivo) fallarGrupo({ claves, entradas }, e);
+      return;
+    }
+    claves.forEach((k) => enVuelo.delete(k));
+    if (!vivo) return;
+    claves.forEach((k) => {
+      fallos.delete(k);
+      esperaHasta.delete(k);
+    });
+    marcarConexion(true);
+    const t = ahora();
+    visto = observar(visto, r.vistoMax, t);
+    [...(r.existentes || []), ...(r.escritas || [])].forEach((k) => existio.add(k));
+    const confirmar = [];
+    const quitar = [];
+    const descartadas = [];
+    for (const e of entradas) {
+      const res = r.resultados && r.resultados[e.id];
+      if (res === APLICADA) confirmar.push(e.id);
+      else if (res === HECHA) quitar.push(e.id);
+      else if (res === DESCARTADA) {
+        quitar.push(e.id);
+        descartadas.push(e);
+      }
+    }
+    const apartar = r.apartar || [];
+    apartar.forEach((a) => avisar(`Cambio apartado al enviarlo (${a.motivo}${a.error ? ": " + a.error : ""}): no se aplica ni se envía, y se guarda en este aparato.`));
+    entradas.forEach((e) => aislar.delete(e.id));
+    await cambiarEntradas({ confirmar, quitar, apartar });
+    if (vivo) descartadas.forEach((e) => avisarApp({ tipo: "descartada", id: e.id, op: e.op, args: e.args }));
+  }
+  function esperarTrasFallo(claves) {
+    const t = ahora();
+    const n = Math.max(0, ...claves.map((k) => fallos.get(k) || 0)) + 1;
+    claves.forEach((k) => {
+      fallos.set(k, n);
+      esperaHasta.set(k, t + esperaReintento(n));
+    });
+  }
+  function fallarGrupo({ claves, entradas }, e) {
+    if (e && e.versionMayor) {
+      bloquearPorVersion(e.info);
+      return;
+    }
+    if (e && e.cuentaEliminada) {
+      marcarCuentaEliminada(e.clave);
+      return;
+    }
+    if (e && e.pausa) {
+      // «Eliminar cuenta» en marcha: no es un fallo de las operaciones; se espera (si la función falla, se sigue).
+      esperarTrasFallo(claves);
+      return;
+    }
+    if (e && e.ilegible) {
+      avisar(`No se envía nada de ${e.clave}: el documento del servidor no se puede leer.`);
+      esperarTrasFallo(claves);
+      return;
+    }
+    if (esErrorPermanente(e)) {
+      // El servidor rechaza el grupo entero para siempre (reglas, tamaño). Para saber cuál es, se envían de una en una;
+      // la que lo siga rechazando sola se aparta, y las demás salen.
+      if (entradas.length > 1) {
+        entradas.forEach((x) => aislar.add(x.id));
+        avisar(`El servidor rechaza un grupo de ${entradas.length} cambios (${textoError(e)}): se envían de uno en uno para saber cuál es.`);
+        return;
+      }
+      const x = entradas[0];
+      aislar.delete(x.id);
+      avisar(`Cambio apartado: el servidor lo rechaza (${textoError(e)}). Se guarda en este aparato.`);
+      cambiarEntradas({ apartar: [{ id: x.id, motivo: MOTIVOS.RECHAZADA, error: String(textoError(e)) }] });
+      return;
+    }
+    // Pasajero: sin conexión, el servidor no responde... se reintenta con espera creciente.
+    if (e && e.code === "unavailable") marcarConexion(false);
+    esperarTrasFallo(claves);
+  }
+
+  // ---- Ritmo (§5.5) ----
+  function contarCreacion(t) {
+    creaciones = creaciones.filter((x) => t - x < 3 * 60000);
+    creaciones.push(t);
+    if (!parado && ritmoAnormal(creaciones, t)) {
+      parado = true;
+      cancelarEnvio();
+      avisar("Ritmo anormal de cambios (más de 120 por minuto durante 3 minutos): se deja de enviar hasta recargar la app. Los cambios siguen guardados en este aparato.");
+      emitirEstado();
+      avisarApp({ tipo: "parado" });
+    }
+  }
+
+  // ---- Lo que usa la app ----
+  function nuevoId() {
+    return typeof ent.aleatorio === "function" ? ent.aleatorio() : Math.random().toString(36).slice(2, 14);
+  }
+  // Hace una operación: decide su id y su `creada` (el reloj del motor), la aplica al momento sobre lo que se ve y la
+  // guarda en la cola en cuanto se consigue el cerrojo corto. Devuelve `{ resultado, id }`:
+  // - "aplicada": se ve ya y saldrá en cuanto toque;
+  // - "hecha": no cambia nada (ya estaba así): no se guarda;
+  // - "descartada": lo que se quería editar ya no existe: no se guarda, y la app avisa (D-R4-2);
+  // - "bloqueado": la app está bloqueada (versión más nueva, cuenta eliminada): no se hace nada.
+  // Lanza si la operación no existe o sus claves no se han cargado (es un fallo del código, no del usuario).
+  function hacer(nombre, args) {
+    if (!vivo) throw new Error("El motor de sincronización está cerrado");
+    if (bloqueo || cuentaEliminada) return { resultado: "bloqueado", id: null };
+    if (!registro.operacion(nombre)) throw new Error(`Operación desconocida: ${nombre}`);
+    const argsCopia = congelar(copiaJSON(args));
+    const claves = registro.clavesDe({ op: nombre, args: argsCopia });
+    if (!claves) throw new Error(`No se han podido calcular las claves de ${nombre}`);
+    for (const c of claves) if (!valores.has(c)) throw new Error(`${c} aún no se ha cargado`);
+    const t = ahora();
+    // «Lo visto» incluye las `creada` de la cola compartida: otra pestaña puede haber creado una que aquí aún no ha
+    // llegado (el evento `storage` tarda), y la de esta tiene que ir por delante (R3-M3).
+    const guardada = leerGuardada();
+    if (!guardada) return { resultado: "bloqueado", id: null }; // la cola es de una versión más nueva: ya ha bloqueado
+    visto = observar(visto, maxCreada([...guardada.ops, ...memoria, ...locales], t), t);
+    const creada = siguienteCreada(t, visto);
+    visto = creada;
+    const entrada = congelar({ id: nuevoId(), op: nombre, args: argsCopia, creada, claves, estado: PENDIENTE });
+    const estados = {};
+    claves.forEach((c) => {
+      estados[c] = valores.get(c);
+    });
+    const r = aplicarOperacion(registro, entrada, estados, t);
+    if (r.apartar) {
+      avisar(`La operación ${nombre} no se puede aplicar (${r.apartar}${r.error ? ": " + r.error : ""}): no se guarda.`);
+      return { resultado: "error", id: null, error: r.error || r.apartar };
+    }
+    if (r.resultado !== APLICADA) return { resultado: r.resultado, id: null };
+    locales.push(entrada);
+    contarCreacion(t);
+    // Es la más nueva: aplicarla sobre lo que se ve da lo mismo que recalcularlo todo.
+    const nuevos = {};
+    for (const [c, v] of valores) nuevos[c] = v;
+    claves.forEach((c) => {
+      nuevos[c] = r.estados[c];
+    });
+    ponerValores(nuevos);
+    emitirEstado();
+    persistirLocales();
+    programarEnvio(ESPERA_AGRUPAR_MS, { agrupar: true });
+    return { resultado: APLICADA, id: entrada.id };
+  }
+  // Espera a la primera foto del servidor de la clave y devuelve lo que se ve. Falla como el getDoc de hoy: sin
+  // conexión (la primera foto llega de la caché), si no se puede leer, si es de una versión más nueva o si la cuenta
+  // parece eliminada. Así useCargaInicial sigue enseñando «Reintentar» (y nunca el alta encima de una cuenta con datos).
+  function cargar(clave) {
+    if (!vivo) return Promise.reject(new Error("El motor de sincronización está cerrado"));
+    if (!registro.clave(clave)) return Promise.reject(new Error(`El motor no lleva la clave ${clave}`));
+    if (bloqueo) return Promise.reject(errorVersionMayor(bloqueo));
+    if (cuentaEliminada) return Promise.reject(errorCuentaEliminada(clave));
+    const b = base.get(clave);
+    if (b && b.error) return Promise.reject(b.error);
+    if (b && b.valor !== undefined) return Promise.resolve(valores.get(clave));
+    if (enCache.has(clave)) return Promise.reject(errorSinConexion(clave));
+    if (!escuchas.has(clave)) escucharClave(clave);
+    return new Promise((resolver, rechazar) => {
+      if (!cargas.has(clave)) cargas.set(clave, []);
+      cargas.get(clave).push({ resolver, rechazar });
+    });
+  }
+  function suscribir(clave, fn) {
+    if (!suscriptores.has(clave)) suscriptores.set(clave, new Set());
+    suscriptores.get(clave).add(fn);
+    return () => {
+      const s = suscriptores.get(clave);
+      if (s) s.delete(fn);
+    };
+  }
+  function suscribirEstado(fn) {
+    suscriptoresEstado.add(fn);
+    return () => suscriptoresEstado.delete(fn);
+  }
+  // Las entradas de la cola tal como están (para «Descargar mis datos», que saca las apartadas aparte, y para las
+  // pruebas): copia, sin tocar nada.
+  function entradas() {
+    return { guardadas: copiaJSON(cola.ops), soloEnMemoria: copiaJSON([...memoria, ...locales]) };
+  }
+
+  function iniciar() {
+    if (iniciado || !vivo) return;
+    iniciado = true;
+    const g = leerGuardada();
+    if (g) cola = g;
+    // Al abrir: las colas de pestaña que queden se adoptan (con cerrojos, todas; sin ellos, las abandonadas), y las
+    // apartadas que quizá esta versión ya sabe hacer se vuelven a probar.
+    adoptarColas({ soloAbandonadas: !cerrojos });
+    modificarCola((c) => reanudarApartadas(c));
+    escuchando = true;
+    registro.clavesFijas().forEach(escucharClave);
+    const mas = (f) => {
+      if (typeof f === "function") quitarEventos.push(f);
+    };
+    if (typeof ent.alCambiarAlmacen === "function") {
+      mas(ent.alCambiarAlmacen((clave) => {
+        if (!vivo || (clave !== null && clave !== claveC)) return;
+        const leida = leerGuardada();
+        if (!leida) return;
+        cola = leida;
+        recalcular();
+        if (leida.ops.some((e) => e.estado === PENDIENTE)) programarEnvio(ESPERA_AGRUPAR_MS, { agrupar: true });
+      }));
+    }
+    // Al ocultarse la app (en iOS se congela enseguida): se envía ya, aunque sea a medias (si se queda a medias, se
+    // repite: para eso son idempotentes).
+    if (typeof ent.alOcultar === "function") mas(ent.alOcultar(() => enviar({ forzar: true })));
+    // Al volver la conexión o la app: se olvidan las esperas, se vuelven a abrir las escuchas que fallaron y se envía.
+    if (typeof ent.alVolver === "function") {
+      mas(ent.alVolver(() => {
+        if (!vivo) return;
+        fallos.clear();
+        esperaHasta.clear();
+        if (escuchando) registro.clavesFijas().forEach(escucharClave);
+        enviar();
+      }));
+    }
+    if (!cerrojos) programarRepaso();
+    programarEnvio(0);
+    emitirEstado();
+  }
+
+  // «Eliminar cuenta» (§5.8): antes de llamar a la función se paran las escuchas (si no, este aparato vería un momento la
+  // pantalla de «cuenta eliminada» antes de cerrar sesión); si la función falla, se vuelve a escuchar.
+  function dejarDeEscuchar() {
+    escuchando = false;
+    pararEscuchas();
+  }
+  function volverAEscuchar() {
+    if (!vivo || bloqueo || cuentaEliminada) return;
+    escuchando = true;
+    registro.clavesFijas().forEach(escucharClave);
+    enviar();
+  }
+
+  // Cierra el motor (cerrar sesión, «Eliminar cuenta», otra cuenta): se paran escucha y envío, y lo que llegue tarde de
+  // esta sesión ya no toca nada (§5.8). Con `borrarCola`, la cola de la cuenta se borra del aparato (y las colas de
+  // pestaña y la ilegible): al cerrar sesión con «cerrar igualmente» (D-R4-4) y cuando se confirma que la cuenta ya no
+  // existe, para no dejar datos de salud de esa cuenta en el aparato. Lo que solo estaba en la memoria se pierde (como
+  // hoy, si se cierra la app).
+  function cerrar({ borrarCola = false } = {}) {
+    if (vivo) {
+      vivo = false;
+      escuchando = false;
+      pararEscuchas();
+      cancelarEnvio();
+      if (temporizadorRepaso) temporizadorRepaso();
+      temporizadorRepaso = null;
+      if (temporizadorCuenta) temporizadorCuenta();
+      temporizadorCuenta = null;
+      quitarEventos.splice(0).forEach((f) => {
+        try {
+          f();
+        } catch (e) {
+          // ya no estaba
+        }
+      });
+      rechazarTodasLasCargas(new Error("Sesión cerrada"));
+      memoria = [];
+      locales = [];
+    }
+    if (borrarCola && ent.almacenLocal) {
+      try {
+        const nombres = typeof ent.almacenLocal.claves === "function" ? ent.almacenLocal.claves() : [];
+        const suyas = nombres.filter((n) => n === claveCola(uid) || n === claveColaIlegible(uid) || pestanaDeClave(n, uid));
+        new Set([claveC, ...suyas]).forEach((n) => ent.almacenLocal.removeItem(n));
+      } catch (e) {
+        avisar("No se ha podido borrar la cola de cambios del aparato:", textoError(e));
+      }
+      cola = colaVacia();
+    }
+    emitirEstado();
+    suscriptoresEstado.clear();
+    suscriptores.clear();
+  }
+
+  return Object.freeze({
+    iniciar,
+    cargar,
+    valor: (clave) => valores.get(clave),
+    suscribir,
+    hacer,
+    estado,
+    suscribirEstado,
+    entradas,
+    enviarYa: () => enviar({ forzar: true }),
+    dejarDeEscuchar,
+    volverAEscuchar,
+    cerrar,
+  });
+}
+
+// ---------- El entorno de verdad ----------
+// Lo que el motor necesita del navegador, sacado de los objetos que le pasa auth-bootstrap.jsx (`{ window, document,
+// navigator }`): así este módulo no toca nada global y las pruebas le dan uno falso.
+export function entornoDelNavegador({ window: w, document: d, navigator: n }) {
+  let ls = null;
+  try {
+    ls = w.localStorage;
+  } catch (e) {
+    ls = null;
+  }
+  const aleatorio = () => {
+    const bytes = new Uint8Array(12);
+    w.crypto.getRandomValues(bytes);
+    return Array.from(bytes, (b) => (b % 36).toString(36)).join("");
+  };
+  const cerrojos = n && n.locks && typeof n.locks.request === "function" ? n.locks : null;
+  // La pestaña solo hace falta sin cerrojos (cola de respaldo). Se guarda en sessionStorage, que es de cada pestaña y
+  // sobrevive a recargarla: así, al recargar, la pestaña sigue con su cola en vez de esperar 10 minutos a adoptarla.
+  let idPestana = null;
+  if (!cerrojos) {
+    try {
+      idPestana = w.sessionStorage.getItem("fooddraft:pestana");
+      if (!idPestana) {
+        idPestana = aleatorio();
+        w.sessionStorage.setItem("fooddraft:pestana", idPestana);
+      }
+    } catch (e) {
+      idPestana = idPestana || aleatorio();
+    }
+  }
+  return {
+    ahora: () => Date.now(),
+    programar: (fn, ms) => {
+      const id = w.setTimeout(fn, ms);
+      return () => w.clearTimeout(id);
+    },
+    almacenLocal: ls ? {
+      getItem: (k) => ls.getItem(k),
+      setItem: (k, v) => ls.setItem(k, v),
+      removeItem: (k) => ls.removeItem(k),
+      claves: () => Object.keys(ls),
+    } : null,
+    cerrojos,
+    alCambiarAlmacen: (fn) => {
+      const h = (e) => fn(e.key);
+      w.addEventListener("storage", h);
+      return () => w.removeEventListener("storage", h);
+    },
+    alOcultar: (fn) => {
+      const v = () => {
+        if (d.visibilityState === "hidden") fn();
+      };
+      const p = () => fn();
+      d.addEventListener("visibilitychange", v);
+      w.addEventListener("pagehide", p);
+      return () => {
+        d.removeEventListener("visibilitychange", v);
+        w.removeEventListener("pagehide", p);
+      };
+    },
+    alVolver: (fn) => {
+      const v = () => {
+        if (d.visibilityState === "visible") fn();
+      };
+      const o = () => fn();
+      d.addEventListener("visibilitychange", v);
+      w.addEventListener("online", o);
+      return () => {
+        d.removeEventListener("visibilitychange", v);
+        w.removeEventListener("online", o);
+      };
+    },
+    consola: w.console,
+    idPestana,
+    aleatorio,
+  };
+}
