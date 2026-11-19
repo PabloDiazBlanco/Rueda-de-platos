@@ -105,7 +105,14 @@ hasta, inst, avisado }`.
        le acabe un descanso en pantalla), el cierre no vacía la nube, y la sesión puede volver a verse «en curso»
        cuando sale de la cola de terminados;
      - un «no hay entreno» guardado por la versión anterior no lleva `cerradas`, así que no vacía la nube, salvo que
-       la sesión de la nube esté en la cola de terminados del aparato (entonces se sabe que la cerró él).
+       la sesión de la nube esté en la cola de terminados del aparato (entonces se sabe que la cerró él);
+     - tras abrir sin conexión, «tocar» la sesión vieja incluye que se cierre solo un descanso ya acabado al abrir
+       su capa (`BarraDescanso` llama a `saltarDescanso`, que sella una hora nueva). Entonces el primer intento con
+       red ya no decide como la carga: sube esa sesión aunque en la nube haya algo más nuevo (por ejemplo, la misma
+       sesión terminada en otro aparato, que volvería a verse «en curso»);
+     - si al volver la red gana en la nube **otra** sesión, en curso en otro aparato, y la capa de la sesión está
+       abierta, la capa no se cierra: su contenido pasa de la sesión vieja a la de la nube, y lo que se haga en ella
+       (terminar, descartar) se hace sobre la del otro aparato.
 2. Al terminar, la sesión entra en la cola; se escribe en su mes (leer → fusionar por `id` → escribir) y, si
    va bien, se actualiza el índice, se borra el borrador y sale de la cola. Si falla, se reintenta al cargar
    la app y con el evento `online`.
