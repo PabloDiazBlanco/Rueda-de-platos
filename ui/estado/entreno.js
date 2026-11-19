@@ -116,6 +116,12 @@ export function useEntreno(data) {
   // aparte de `nube`, que también lleva la cola de terminados: procesarCola lo pondría en «ok» sin haber subido el
   // borrador, y al volver la conexión ya no se intentaría (revisión de S0b, ronda 1, hallazgo 2).
   const borradorSinSubir = useRef(false);
+  // Al abrir no se pudo leer la nube: lo que se enseña es la copia del aparato, sin comparar con nada. La primera
+  // subida que lea la nube tiene que decidir como lo habría hecho la carga con conexión (decidirBorradorAlCargar), y
+  // no subir a ciegas una sesión vieja del aparato encima de algo más nuevo (revisión de S0b, ronda 2, R2-1).
+  // `envoltorioDeCarga` es lo que quedó al abrir, para saber si la persona ha tocado algo desde entonces.
+  const cargaSinLeer = useRef(false);
+  const envoltorioDeCarga = useRef(null);
   const ultimoCatalogo = useRef(null);
   // Si la carga de un documento falló (sin conexión al abrir), no se escribe encima hasta haberlo leído
   // bien: escribir un catálogo vacío sobre el bueno sería perder las rutinas.
@@ -172,6 +178,8 @@ export function useEntreno(data) {
     setBorrador(sesion);
     envoltorioPropio.current = propio;
     // Sin haber leído la nube no se sabe si lo de este aparato ya está allí: se intenta al volver la conexión.
+    cargaSinLeer.current = !nubeLeida;
+    envoltorioDeCarga.current = propio;
     if (!nubeLeida) borradorSinSubir.current = true;
     if (subir) subirBorrador();
   }
@@ -324,13 +332,34 @@ export function useEntreno(data) {
   // lo nuevo). Una sesión en curso se sube como siempre; un «no hay entreno», solo si borradorParaSubir lo permite
   // con lo que hay en la nube en ese momento. Si no hace falta escribir, no es un fallo: en la nube manda otro
   // aparato (o ya no hay entreno), y este no tiene nada pendiente.
+  //
+  // Excepción: si al abrir no se pudo leer la nube (`cargaSinLeer`) y la persona no ha tocado nada desde entonces, lo
+  // del aparato no se ha comparado con nada. Se decide como si se abriera ahora con conexión: si en la nube hay algo
+  // más nuevo (un entreno que siguió o se terminó en otro aparato), no se escribe y se enseña lo de la nube, como al
+  // abrir (R2-1). Si la persona ya ha tocado la sesión, lo del aparato es más nuevo y se sube como siempre (la misma
+  // sesión en dos aparatos a la vez es de la sincronización completa, S3).
   async function subirAhora() {
     const propio = envoltorioPropio.current;
     try {
       let aSubir = propio;
-      if (propio && !propio.sesion) {
+      const trasCargaSinLeer = cargaSinLeer.current;
+      if (trasCargaSinLeer || (propio && !propio.sesion)) {
         const enNube = migrarBorrador(await leerNube(CLAVE_BORRADOR)).valor;
-        aSubir = borradorParaSubir(propio, enNube);
+        cargaSinLeer.current = false;
+        if (trasCargaSinLeer && propio === envoltorioDeCarga.current) {
+          const enCola = leerLocal(LOCAL_COLA, []).map((s) => s && s.id).filter(Boolean);
+          const decision = decidirBorradorAlCargar(propio, enNube, { enCola });
+          if (!decision.subir) {
+            // Gana la nube: se enseña lo suyo, salvo que la persona haya tocado algo mientras se leía (entonces lo
+            // suyo es más nuevo y su propia subida, ya programada, lo llevará).
+            if (envoltorioPropio.current === propio) {
+              ref.current.borrador = decision.sesion;
+              setBorrador(decision.sesion);
+              envoltorioPropio.current = decision.propio;
+            }
+            aSubir = null;
+          } else aSubir = borradorParaSubir(decision.propio, enNube);
+        } else aSubir = borradorParaSubir(propio, enNube);
       }
       if (aSubir) await escribirNube(CLAVE_BORRADOR, { ...aSubir, version: VERSION_BORRADOR });
       borradorSinSubir.current = false;
@@ -392,6 +421,9 @@ export function useEntreno(data) {
   useEffect(() => {
     function alCambiarVisibilidad() {
       if (document.visibilityState === "hidden" && temporizadorNube.current) subirBorrador();
+      // Con cobertura débil, `navigator.onLine` puede seguir en «sí» y el evento `online` no llega nunca: al volver a
+      // la app, si algo quedó sin subir, se reintenta igual que al volver la conexión.
+      else if (document.visibilityState === "visible" && (nube === "pendiente" || borradorSinSubir.current)) alVolverConexion();
     }
     function alVolverConexion() {
       if (!cargaFiable.current.catalogo) cargarCatalogo();
