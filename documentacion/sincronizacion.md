@@ -1,0 +1,206 @@
+# Sincronización entre aparatos: el motor (R4)
+
+Léelo antes de tocar `logica/sincro-*.js`, la cola del aparato (`fooddraft:pendientes:<uid>`), `transaccion` o
+`escuchar` de `window.storage`, o de pasar una clave al motor. El diseño completo, con las decisiones de Pablo y las
+tres rondas de revisión, está en `local/auditoria-2026-11/13-r4-diseno-sincronizacion.md` (no está en el repositorio).
+
+## Qué es y en qué punto está
+
+Hasta R4, cada hook leía su clave una vez al abrir y guardaba **el documento entero** (`window.storage.set`): el
+último aparato en guardar borraba lo que había apuntado el otro (`datos.md`, «Limitaciones conocidas»). El motor lo
+cambia por el modelo de WhatsApp:
+
+- cada cambio es una **operación con nombre** («he apuntado 7 h de sueño hoy»), que se aplica al momento en pantalla y
+  espera en una **cola del aparato** (`localStorage`), aunque se cierre la app;
+- las operaciones salen en **una transacción de Firestore por grupo de claves**: se lee lo último del servidor, se
+  aplican encima y se escribe solo lo que cambia; si otro aparato escribe a la vez, Firestore lo repite sobre lo nuevo;
+- cada aparato **escucha en vivo** sus claves (`onSnapshot`): lo que cambia en otro aparato aparece solo;
+- si dos aparatos cambian **el mismo dato**, gana el cambio **hecho** más tarde (sellos), aunque llegue antes el otro.
+
+Los documentos siguen teniendo la misma forma (`users/{uid}/keys/{clave}` con `{ value }`): las reglas de Firestore no
+cambian. Lo único nuevo dentro de lo guardado son campos técnicos opcionales (`_sellos`, y en su subtarea `_aplicadas`,
+`_t`, `_g`, `_e`), que las copias de antes conservan y que no suben ninguna versión.
+
+**Qué claves van ya por el motor: ninguna.** El motor está hecho y probado (subtarea S1a), pero el registro de la app
+está vacío, así que la app se comporta como antes. Reparto (diseño, §6): sueño, pasos y favoritos (S1b), `data-v1` (S2),
+el entreno (S3), menús y despensa (S4), las comidas por meses (S5, que sube la versión de `data-v1`). Mientras tanto
+**cada clave va por uno de los dos caminos, nunca por los dos**; una operación que toque una clave de cada camino usa el
+de siempre para la que aún no se ha pasado.
+
+## Piezas
+
+| Dónde | Qué |
+|---|---|
+| `logica/sincro-sellos.js` | Sellos (`_sellos`), comparar, poda de 400 días, el reloj del motor, `iguales` y `congelar`. Sin imports: lo importan las operaciones de cada área |
+| `logica/sincro-operaciones.js` | El registro (`crearRegistro`), los tres resultados, aplicar una operación, lo que hace cada intento de la transacción (`aplicarGrupo`), lo que se ve (`vistaDe`) y qué confirmadas salen (`confirmadasQueSalen`) |
+| `logica/sincro-cola.js` | La forma de la cola y sus decisiones: leerla, compactar, marcar estados, grupos de envío, ritmo, esperas, errores permanentes |
+| `logica/sincro-motor.js` | El motor (`crearMotor`): cola con cerrojos, escucha, envío, versiones, cerrar. No toca nada global: recibe la nube y el entorno (`entornoDelNavegador`), así que `validacion/` lo prueba entero con una nube falsa |
+| `auth-bootstrap.jsx` | Crea el motor al entrar (`iniciarMotor`, `window.motor`), con el registro de la app (`CLAVES_DEL_MOTOR`, `OPERACIONES_DEL_MOTOR`); `transaccion` y `escuchar` en `makeFirestoreStorage`; lo cierra al cerrar sesión, al eliminar la cuenta y al cambiar de cuenta |
+| `logica/versiones.js` | `protegerVersiones` envuelve también `transaccion` y `escuchar` (versión y pausa de «Eliminar cuenta», abajo) |
+
+El motor se carga con un `import()` dinámico dentro de un `try`: si fallara, la app sigue sin él (hoy no lo necesita
+nadie). Cuando una clave pase al motor, su carga dependerá de él.
+
+## Cómo pasar una clave al motor (S1b-S4)
+
+1. **La clave**, en `CLAVES_DEL_MOTOR`: `{ migrar(guardado) }`, con la migración de siempre pero **determinista** (un id
+   que falte se deriva del contenido y la posición, nunca con `uid()`: la pantalla y la transacción tienen que dar lo
+   mismo). Si guarda sus marcas fuera de `_sellos` (los menús), también `podar` y `selloMaximo`.
+2. **Las operaciones**, en el módulo de su área de `logica/` y registradas en `OPERACIONES_DEL_MOTOR`: `{ claves(args),
+   aplicar(estados, args, ctx), datos?(args) }`. `aplicar` recibe `{ clave: valor | null }` (congelado) y
+   `ctx = { id, creada, ahora }`, y devuelve `{ resultado, estados }` con solo lo que cambia. Reglas (diseño, §5.1):
+   - **deterministas**: lo aleatorio, los ids, las fechas y horas que son datos se deciden al crear y van en `args`;
+   - **idempotentes**: «pon» y «quita» con ids, nunca «alterna». Las que **suman** guardan sus ids aplicados;
+   - **crear y editar son distintas**: editar lleva solo los campos cambiados (desde la copia con que se abrió la
+     pantalla), cada uno con su sello; los objetos únicos de la cuenta (el perfil, los ajustes) se crean al editarlos si
+     faltan;
+   - **cada dato cambiado lleva el sello** de la operación (`gana` y `conSello`), y **toda operación deja marca**,
+     también al quitar (el sello del dato quitado se queda): es lo que deja saber si una foto ya la contiene;
+   - **resultado**: `aplicada`; `hecha` si no cambia nada (ya hecha, superada, lo quitado ya no está); `descartada`
+     **solo** si se edita algo que de verdad ya no existe (sale el aviso de D-R4-2);
+   - respetan las versiones y conservan lo que no conocen; **nunca se quitan ni cambian de significado** (la cola puede
+     tener operaciones de otra versión de la app): si hay que cambiar una, se crea otra con otro nombre;
+   - `datos(args)` solo en las «pon» o «editar» cuyo efecto depende únicamente de esos datos: permite compactar.
+3. **El hook**: `await motor.cargar(clave)` en su cargador (falla como hoy: sin conexión, ilegible, versión mayor),
+   `motor.suscribir(clave, fn)` y `motor.hacer(nombre, args)`. Deja de llamar a `window.storage.set` para esa clave y
+   pierde su guardado automático: se guarda lo que se hace, no el estado.
+4. **Pruebas** en `validacion/`: cada operación determinista, idempotente (también tras una respuesta perdida) y
+   descartada cuando falta lo que toca, y sus choques con dos aparatos sobre la nube falsa de `validacion/sincro-pruebas.js`.
+5. **Documentación**: los campos técnicos nuevos en `diccionario-datos.md` (como técnicos, T; la exportación no los
+   saca) y la tabla de claves de `datos.md`.
+
+## Sellos y reloj del motor
+
+- `_sellos: { "<ruta del dato>": [creada, id] }`. La ruta la elige la operación (`dias.<fecha>.sueno`,
+  `foods.<id>.kcal`). Un dato sin sello vale «hora 0». Se compara la pareja `(creada, id)`: dos operaciones distintas en
+  el mismo milisegundo dan lo mismo lleguen en el orden que lleguen, y la misma repetida no cambia nada.
+- **Tope de 24 h**: un sello que va más de 24 h por delante de la hora del aparato no cuenta al comparar (vale «hora 0»)
+  ni se adopta en el reloj. **Poda**: los sellos de más de 400 días se quitan al escribir, y una operación más vieja que
+  eso se aparta.
+- **El reloj del motor**: `creada = máx(hora del aparato, lo más alto visto + 1 ms)`. «Lo visto» son los sellos de las
+  fotos y de las transacciones, y las `creada` de la cola compartida (otra pestaña puede haber creado una que aún no ha
+  llegado aquí; además, al guardarla con el cerrojo, una `creada` que no vaya por delante de toda la cola se adelanta).
+  Así un cambio hecho después de ver otro siempre le gana, aunque el reloj del otro fuera adelantado. Solo ordena
+  cambios: las horas que son datos (`generatedAt`, el `actualizado` de la despensa, los días) siguen siendo la hora real.
+
+## La cola del aparato
+
+- `fooddraft:pendientes:<uid>`: `{ version, ops: [{ id, op, args, creada, claves, estado, ... }], tocada }`, una por
+  cuenta, compartida por las pestañas. `claves` es una pista: quien envía las vuelve a calcular. `estado`: `pendiente`,
+  `confirmada` (en el servidor, aún no vista en una foto) o `apartada` (con `motivo`). Su versión está en
+  `VERSIONES.colaSincro`: una cola de una versión mayor no se toca y bloquea la app (como el período).
+- **Cerrojos** (`navigator.locks`): uno corto, `fooddraft:cola:<uid>`, para leer y escribir la cola (nunca espera a la
+  red), y uno de «quién envía», `fooddraft:envio:<uid>`: solo envía una pestaña a la vez. Las demás se enteran con el
+  evento `storage`.
+- **Sin cerrojos** (Safari anterior a la 15.4): cada pestaña tiene su cola, `fooddraft:pendientes:<pestaña>:<uid>` (la
+  pestaña se guarda en `sessionStorage`, `fooddraft:pestana`, para que recargarla no la cambie), y adopta las de otras que
+  lleven 10 minutos sin tocarse (cada pestaña viva toca la suya cada minuto). Con cerrojos, al abrir se adoptan todas las
+  que queden.
+- **Compactar**: una operación nueva sustituye a una pendiente si cubre todos sus datos y claves (`datos`). La nueva
+  lleva siempre su propio id.
+- **Presupuesto**: la cola guardada no pasa de ~1 MB (deja sitio al período); lo que no cabe, o si `localStorage` no
+  deja escribir, se queda en la memoria de la pestaña (sale igual; se pierde si se cierra) y la consola avisa.
+- **Apartadas**: desconocidas, que lanzan, rechazadas por el servidor, viejas o mal formadas. Se guardan, no se aplican
+  ni se envían, y la consola avisa. Al abrir, las desconocidas y las que lanzaban se vuelven a probar (la app puede
+  haberse actualizado).
+- Una cola ilegible se guarda aparte, `fooddraft:pendientes-ilegible:<uid>`, y se empieza otra.
+
+## Envío
+
+- **Grupos**: las operaciones que comparten una clave van en la misma transacción, en orden de `creada`; un grupo
+  atascado no frena a los demás.
+- **Cada intento** (Firestore puede repetirlo hasta 5 veces): lee las claves, mira versión y pausa (`protegerVersiones`),
+  migra, aplica y escribe solo lo que cambia. Después: las aplicadas pasan a confirmadas, las hechas y descartadas salen
+  (las descartadas, con aviso a la app: `alAviso({ tipo: "descartada", op, args })`) y las que no se pueden aplicar se
+  apartan.
+- **Rechazos para siempre** (`permission-denied`, `invalid-argument`...): si el grupo tenía varias, se envían de una en
+  una para saber cuál es; esa se aparta y las demás salen. Los fallos pasajeros (sin conexión, el servidor no responde)
+  se reintentan con espera creciente: 2, 5, 15, 30 y 60 s.
+- **Cuándo**: ~1 s después del último cambio (nunca más de 5 s desde el primero de una tanda), al ocultarse la app
+  (`visibilitychange`, `pagehide`: se envía ya), al volver la conexión o la app (se olvidan las esperas), al abrir, y
+  con el temporizador de reintento (hace falta en una wifi sin salida, donde `online` no salta).
+- **Ritmo**: entre dos envíos de la misma clave, 1 s; con 10 o más envíos de esa clave en el último minuto, 5 s; con 30,
+  30 s. Más de 120 operaciones por minuto durante 3 minutos seguidos paran el envío hasta recargar (protege de un fallo
+  que no deja de crearlas; ninguna persona lo hace a mano).
+
+## Escucha y lo que se ve
+
+- **La base sale solo de fotos del servidor** (`delServidor`: ni de la caché ni con escrituras propias pendientes). Por
+  eso `escuchar` usa `includeMetadataChanges`: sin conexión, la primera foto llega de la caché diciendo «no existe», y el
+  «no existe» de verdad del servidor, al volver la red, solo cambia los metadatos.
+- `cargar` espera la primera foto del servidor. Si la primera es de la caché, falla como el `getDoc` de hoy sin red
+  (`useCargaInicial` enseña «Reintentar»): nunca se toma por una cuenta vacía (abrir sin conexión sigue como hoy, D-R4-8).
+  Un documento ilegible falla como ilegible.
+- **Lo que se ve = base + confirmadas aún no vistas + pendientes**, aplicadas en orden. Una confirmada sale cuando
+  aplicarla sobre la última foto ya no cambia nada (la foto la contiene, algo más nuevo la ha superado o lo que tocaba ya
+  no existe); se miran acumuladas, en orden, para que la pantalla no vaya nunca hacia atrás. Si al cabo de 3 minutos, con
+  una foto llegada después de confirmarse, sigue cambiando algo (una copia anterior al motor la ha pisado), vuelve a
+  pendiente y se reenvía. Se repasan cada minuto mientras haya.
+- **Recibir nunca escribe** en la nube: no hay bucles. Una escucha que falla se vuelve a abrir a los 5, 15, 30 y 60 s.
+- **Una clave que existía y deja de existir** (en una foto o al leerla en una transacción) es una cuenta eliminada:
+  ninguna parte de la app borra claves. Se para el envío (no se vuelven a crear documentos), se conserva la cola, falla la
+  carga y se avisa a la app (`cuentaEliminada`).
+
+## Versiones (R12)
+
+- La transacción lee justo antes de escribir y `protegerVersiones` mira la versión en cada intento: una mayor bloquea la
+  app (`ActualizaApp`) sin escribir nada.
+- La escucha mira cada foto: una versión mayor bloquea en ese momento, antes de escribir nada. Para las claves del motor
+  se cierra así el hueco de «Lo que no cubre» de `datos.md`.
+- Una operación que esta copia no conoce (la dejó una más nueva y se volvió atrás) se aparta: no bloquea. Por eso S1-S4
+  se pueden deshacer volviendo al código anterior; las que no conocía salen al volver a actualizar.
+
+## Eliminar la cuenta y cerrar sesión
+
+- **«Eliminar cuenta» en este aparato**: antes de llamar a la función se paran las escuchas (si no, se vería un momento
+  la cuenta como eliminada en otro aparato); la pausa de `protegerVersiones` se mira dentro de cada intento de la
+  transacción, después de leer (una en marcha no confirma después del borrado); la copia bloqueada de `window.storage`
+  tampoco deja hacer transacciones ni escuchar. Si la función falla, se vuelve a escuchar. Si va bien, el motor se cierra
+  y su cola (que acaba en `:<uid>`) se borra con `limpiarDispositivoDeLaCuenta`.
+- **En otro aparato**: el motor ve desaparecer las claves y para (arriba). La cola se borra cuando Authentication lo
+  confirma. Ojo: Firebase da el mismo código (`auth/user-token-expired`) a una cuenta borrada y a una sesión revocada (un
+  cambio de contraseña en otro aparato), así que la confirmación son las dos cosas juntas: los datos han desaparecido
+  **y** renovar el token falla. Se pregunta al detectarlo y cada minuto mientras dure; si Firebase cierra la sesión por su
+  cuenta en ese estado, también cuenta como confirmación.
+- **Cerrar sesión** (`signOutUser`): lo primero, el motor se cierra (escucha y envío parados; lo que llegue tarde de esa
+  sesión no toca nada) y su cola se borra del aparato (D-R4-4, «cerrar igualmente»: en un aparato compartido no se quedan
+  datos de salud de esa cuenta). Avisar si hay cambios sin enviar y dejar esperar es cosa de la pantalla (S1b); desde
+  aquí tiene que poder cerrarse siempre, también desde «Actualiza FoodDraft».
+- Si Firebase cierra la sesión por su cuenta sin que el motor haya visto desaparecer los datos (sesión revocada), la cola
+  se queda para cuando esa cuenta vuelva a entrar.
+
+## Límites conocidos
+
+- Las **copias anteriores al motor** (abiertas desde antes de subirlo) siguen guardando a ciegas hasta que se recargan.
+  Si una pisa un cambio confirmado que este aparato aún no había visto en una foto, se recupera (vuelve a pendiente a
+  los 3 minutos); si este aparato ya lo había visto, no. S5 sube la versión de `data-v1` y desde entonces se bloquean.
+- Un aparato con el reloj adelantado menos de 24 h adelanta como mucho un día el reloj del motor de quien lo ve.
+- Lo que solo está en la memoria de la pestaña (cola llena o `localStorage` que no deja escribir) se pierde si se cierra
+  la pestaña antes de que salga, como antes de R4.
+- Si Firebase cierra la sesión de una cuenta eliminada en otro aparato antes de que este motor lo note (por ejemplo, al
+  abrir la app pasada una hora), la cola de esa cuenta se queda en el aparato: no se puede distinguir de una sesión
+  revocada. Si la cuenta se elimina justo al abrir, antes de la primera foto, una operación pendiente de una clave que
+  este aparato aún no había visto existir podría volver a crearla (la función de borrado pasa dos veces por eso).
+- Sin cerrojos, una pestaña duplicada hereda el identificador de la otra (`sessionStorage` se copia) y comparten cola
+  sin cerrojo. Solo afecta a Safari anterior a la 15.4.
+- Al cerrar sesión en una pestaña, otra pestaña de la misma cuenta que escriba en la cola justo antes de cerrarse puede
+  dejarla de nuevo en el aparato.
+- **Coste**: cada envío lee y escribe cada clave del grupo; cada aparato que escucha paga una lectura por cambio
+  (también lo suyo), y sin caché persistente cada reconexión vuelve a descargar las claves escuchadas.
+- Las claves con plantilla (los meses del entreno) se pueden registrar (`patrones`), pero no se escuchan solas y una
+  confirmada solo sale de la cola mirando una foto: S3 tiene que abrir su escucha cuando hagan falta.
+
+## Pruebas
+
+`validacion/sincro-pruebas.js` (siete grupos «Sincronización (R4)», que importa `validacion/tests.js`):
+
+- lógica pura de sellos, reloj, operaciones y cola, con los valores calculados a mano;
+- el motor entero contra una **nube falsa** que imita lo que hace Firestore: transacciones que chocan y se repiten,
+  respuesta perdida (que el SDK repite o que llega como error), fotos de la caché sin conexión, fotos que llegan antes de
+  que se resuelva la transacción (y, retenidas, solo la última, como hace Firestore), rechazos de las reglas, escrituras
+  a ciegas de una copia anterior, versión mayor y cuenta eliminada;
+- **aparatos** con su `localStorage` (con cuota y el evento `storage` entre pestañas), sus cerrojos y su reloj (que
+  puede ir adelantado), y **pestañas** con su motor. El tiempo es virtual (`mundo.avanzar(ms)`), así que los casos son
+  deterministas. La nube va envuelta en el `protegerVersiones` de verdad.
+
+Para una clave nueva, copia un caso de dos aparatos y cambia las operaciones de prueba por las de verdad.

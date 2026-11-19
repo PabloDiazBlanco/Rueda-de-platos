@@ -39,7 +39,9 @@ mis datos» y de los estudios: **si cambias la forma de algo guardado, actualíz
 - `window.storage` lo crea `auth-bootstrap.jsx` al iniciar sesión (`makeFirestoreStorage`), envuelto en
   `protegerVersiones` (`logica/versiones.js`: no deja guardar nada si lee datos de una versión más nueva, abajo).
   Solo habla con Firestore: `get` (`getDoc`; `null` si no existe; cualquier error se propaga), `set` (`setDoc` del
-  documento entero, sin fusión ni reintentos) y `delete`.
+  documento entero, sin fusión ni reintentos) y `delete`. Desde R4 tiene además `transaccion` (leer, aplicar y escribir
+  solo si nada ha cambiado entretanto) y `escuchar` (`onSnapshot`), que solo usa el motor de sincronización entre
+  aparatos (`window.motor`, `sincronizacion.md`); las dos pasan también por `protegerVersiones`.
 - Un único documento por clave en `users/{uid}/keys/{clave}`, con `value` = JSON serializado (como
   `localStorage`, pero en la nube). App Check aplicado para Firestore y Authentication en producción.
 - **Reglas de Firestore**: `firestore.rules`, en la raíz, es la única fuente (nunca se editan en la consola:
@@ -135,7 +137,9 @@ hook la reescribía (auditoría de noviembre de 2026, R12 y el primer paso de R1
   (`error.versionMayor`), desde entonces fallan todas las escrituras y borrados (también los guardados con
   retardo que estaban esperando), y se avisa una vez con `EVENTO_VERSION_MAYOR`, que escucha `useVersionMayor`
   (`ui/estado/datos.js`). Cubre también lo que el entreno lee a mitad de uso (meses, índice): la app pasa a la
-  pantalla de actualizar en ese momento.
+  pantalla de actualizar en ese momento. Y lo que hace el motor de sincronización: cada intento de una transacción mira
+  la versión (y la pausa de «Eliminar cuenta») justo después de leer, y cada foto de una escucha se mira antes de
+  usarla (`sincronizacion.md`, «Versiones»).
 - **Leer antes de escribir**: una clave de `CLAVES` no se escribe ni se borra sin haberla leído bien en esa sesión
   (lo leído al cargar cuenta, también un «no existe»). Casi todos los hooks ya lo cumplen; el borrador del entreno
   no, porque se sube aunque su lectura fallara sin conexión, y así una copia vieja lo escribía encima de uno de
@@ -171,7 +175,8 @@ hook la reescribía (auditoría de noviembre de 2026, R12 y el primer paso de R1
   cada hueco sí lo conservan.
 - **Lo que no cubre**: una copia vieja que ya leyó los datos antes de que la nueva los cambiara y guarda desde
   la memoria (una pestaña o una PWA abierta en segundo plano desde antes de actualizar, en un segundo aparato).
-  Es el caso de dos aparatos que se pisan (R4, punto 15 del plan), que se cierra comprobando antes de escribir.
+  Es el caso de dos aparatos que se pisan (R4, punto 15 del plan). Se cierra para cada clave cuando pasa al motor de
+  sincronización, que escucha en vivo y escribe con transacciones (`sincronizacion.md`); hoy no ha pasado ninguna.
 
 ### Subir una versión
 
@@ -354,6 +359,7 @@ en el dispositivo desde el que se elimina, las claves de esa cuenta (las que aca
 |---|---|---|
 | `fooddraft:entreno-borrador:<uid>`, `fooddraft:entreno-pendientes:<uid>` | Copia inmediata del borrador y cola de sesiones sin confirmar en la nube | sí |
 | `fooddraft:periodo-v1:<uid>` | Período (`migrarPeriodo`, `logica/periodo.js`); nunca va a la nube | sí |
+| `fooddraft:pendientes:<uid>` | Cola del motor de sincronización: cambios aún sin confirmar en la nube, confirmados aún no vistos y apartados (`sincronizacion.md`; versión en `VERSIONES.colaSincro`). Sin cerrojos, una por pestaña, `fooddraft:pendientes:<pestaña>:<uid>` (la pestaña, en `sessionStorage`, `fooddraft:pestana`); una ilegible se guarda en `fooddraft:pendientes-ilegible:<uid>`. Se borra al cerrar sesión | sí |
 | `rueda-de-platos:migrated:<uid>` | Marca de la migración única desde `localStorage` | sí |
 | `fooddraft:verificacion-enviada:<uid>` | Cuándo se mandó desde aquí el último correo de verificación (`VerificarCorreoScreen`) | sí |
 | `fooddraft:buzon-avisos:<uid>` | Firma de lo último que este aparato escribió en el buzón de avisos (arriba) | sí |
@@ -367,7 +373,8 @@ en el dispositivo desde el que se elimina, las claves de esa cuenta (las que aca
 ## Limitaciones conocidas
 
 - **Última escritura gana**: cada hook lee una vez al montar y luego escribe el documento entero. Dos
-  dispositivos (o dos pestañas) abiertos a la vez se pisan. Las sesiones de entreno sí se fusionan por `id`.
+  dispositivos (o dos pestañas) abiertos a la vez se pisan. Las sesiones de entreno sí se fusionan por `id`. Se
+  arregla clave a clave al pasarlas al motor de sincronización (R4, `sincronizacion.md`); hoy no ha pasado ninguna.
 - Una copia vieja de la app que guarda desde la memoria lo que leyó antes de una versión nueva no se detecta
   (ver «Versiones y copias viejas de la app»): es el caso de dos aparatos (R4).
 - Detalle de todos los riesgos: `local/diagnostico-2026-10/07-datos-y-deuda.md`.

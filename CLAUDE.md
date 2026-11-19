@@ -164,6 +164,7 @@ compromiso: no cambies una sin la otra. El aviso MIT de `ui/comun/mapa-trazados.
 | Área Cuerpo: peso, informes, constructor, sueño, pasos, período, báscula, resúmenes, avisos | `documentacion/cuerpo.md` |
 | Mapa corporal y su licencia | `documentacion/mapa-corporal.md` |
 | Claves de almacenamiento, migraciones, Firestore, `window.storage` | `documentacion/datos.md` |
+| Sincronización entre aparatos: el motor (`logica/sincro-*`), su cola, pasar una clave al motor | `documentacion/sincronizacion.md` |
 | `functions/`, premium, Stripe, notificaciones push | `documentacion/backend.md` |
 | Gemini: lector de etiquetas, «¿Qué cocino?» | `documentacion/ia.md` |
 

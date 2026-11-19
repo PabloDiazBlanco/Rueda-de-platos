@@ -11,7 +11,8 @@ index.html             → importmap + carga auth-bootstrap.jsx (Babel Standalon
                           exacta con integrity y `defer`; validacion/index.html usa la misma URL y el mismo
                           hash). #root trae un marcador sin texto que React sustituye; preconnect a los CDN
 auth-bootstrap.jsx     → login, Firestore, App Check, puente con las Cloud Functions (window.*),
-                          notificaciones y buzón de avisos; luego carga la interfaz con cargador-ui.js
+                          notificaciones, buzón de avisos y el motor de sincronización (window.motor,
+                          sincronizacion.md); luego carga la interfaz con cargador-ui.js
 cargador-ui.js         → carga app.jsx y ui/ (Babel + registro de módulos propio, sin build)
 app.jsx                → componente principal: reúne los hooks de ui/estado/, decide si toca carga,
                           alta o app, lleva la navegación (destino, datos y última pantalla de cada
@@ -215,6 +216,16 @@ zip.js                 ZIP sin comprimir escrito a mano (no hay librerías): cre
                          cada CRC-32), crc32 y fechaDos. Lo usa «Descargar mis datos»
 xlsx.js                libro de Excel sencillo escrito a mano (un ZIP de XML): crearXlsx, partesXlsx, celdaXml,
                          textoXml, columnaExcel. Una hoja por tabla, números como números, cabecera en negrita y fija
+sincro-sellos.js       motor de sincronización entre aparatos (R4, sincronizacion.md): sellos (`_sellos`), compararlos con
+                         el tope de 24 h, poda de 400 días, el reloj del motor (observar, siguienteCreada), iguales y
+                         congelar. Sin imports: lo importan las operaciones de cada área
+sincro-operaciones.js  el registro de claves y operaciones (crearRegistro), los tres resultados (aplicada, hecha,
+                         descartada), aplicarOperacion, lo que hace cada intento de la transacción (aplicarGrupo), lo
+                         que se ve (vistaDe) y qué confirmadas salen de la cola (confirmadasQueSalen)
+sincro-cola.js         la cola del aparato sin tocar localStorage: leerla, compactar (anadir, cubre), marcar estados,
+                         grupos de envío, ritmo y esperas, errores permanentes, nombres de las claves de la cola
+sincro-motor.js        el motor (crearMotor): cola con cerrojos, escucha, envío, versiones, cerrar; y
+                         entornoDelNavegador. No toca nada global: auth-bootstrap.jsx le pasa la nube y el entorno
 exportacion.js         «Descargar mis datos» (etapa 4 de la auditoría, 12b): construirExportacion (datos.json, con
                          las secciones de documentacion/diccionario-datos.md), sesionesParaExportar (meses + cola),
                          las tablas con valores en bruto (TABLAS: filasPesadas, filasSeries...), textoCSV (formato
@@ -249,10 +260,14 @@ nada:
 | `buzon-avisos` | peso (`fechaISO`, `PESO_FRECUENCIAS`) |
 | `exportacion` | entreno-calculo, entreno-ejercicios, entreno-nombres, i18n, objetivos (`PRESETS_COMIDAS`, solo el orden de las comidas), xlsx |
 | `xlsx` | zip |
+| `sincro-operaciones` | sincro-sellos |
+| `sincro-cola` | versiones, sincro-sellos, sincro-operaciones (`ordenar`) |
+| `sincro-motor` | sincro-sellos, sincro-operaciones, sincro-cola, versiones (`errorVersionMayor`) |
 
 No importan nada: `comun`, `macros`, `seleccion`, `objetivos`, `resumen-mensual`, `i18n`, `nevera`,
-`periodo`, `cuerpo-diario`, `mapa-corporal`, `consentimientos`, `zip`, `entreno-ejercicios`, `entreno-nombres` y
-`entreno-calculo`.
+`periodo`, `cuerpo-diario`, `mapa-corporal`, `consentimientos`, `zip`, `entreno-ejercicios`, `entreno-nombres`,
+`entreno-calculo` y `sincro-sellos`. `auth-bootstrap.jsx` carga `sincro-motor` y `sincro-operaciones` con un `import()`
+dinámico al entrar en la app (si fallaran, la app sigue sin el motor).
 Los tres últimos del entreno reciben `ejercicioDe(id)` y `nombreDe` como funciones, para no depender de la
 biblioteca ni de los nombres. No hay ciclos.
 
@@ -299,7 +314,7 @@ propio importmap, con las rutas un nivel arriba (`"../logica/x.js"`), y carga la
 
 - Estrategia «red primero con cacheo de paso», con `fetch(..., { cache: "no-cache" })`: siempre pregunta al
   servidor, pero un archivo sin cambios vuelve como 304. `FILES_TO_CACHE` lleva los archivos de arranque,
-  las páginas legales y los 29 módulos de `logica/`; los de `ui/` los lee de `ui/archivos.json`.
+  las páginas legales y todos los módulos de `logica/`; los de `ui/` los lee de `ui/archivos.json`.
 - Las librerías de los CDN (`esm.sh`, `unpkg.com` y `www.gstatic.com/firebasejs/`) van a una caché aparte,
   `CACHE_CDN`, con la misma estrategia (red primero, la copia solo sin conexión) pero sin `no-cache`: sus
   direcciones llevan la versión. Esa caché no se vacía al subir `CACHE_NAME`; **al cambiar la versión de una

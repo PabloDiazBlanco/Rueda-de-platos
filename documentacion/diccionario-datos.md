@@ -477,6 +477,7 @@ cuenta y se borran con «Eliminar cuenta» en ese aparato.
 | `fooddraft:periodo-v1:<uid>` | Período: `{ version, regla, relaciones }`, dos listas de días locales (`migrarPeriodo`) | **S** (regla) y **VS** (`relaciones`: días con relaciones sexuales) | La regla, solo con un consentimiento propio; `relaciones`, nunca |
 | `fooddraft:entreno-borrador:<uid>` | Copia inmediata del borrador del entreno | s? | Copia |
 | `fooddraft:entreno-pendientes:<uid>` | Sesiones terminadas aún sin confirmar en la nube (misma forma que 8.2) | s? | Copia: lo que haya aquí aún no está en la nube |
+| `fooddraft:pendientes:<uid>` (y sus variantes por pestaña e ilegible, `datos.md`) | Cola del motor de sincronización (`sincronizacion.md`): `{ version, ops, tocada }`, cada operación `{ id, op, args, creada, claves, estado, ... }` con sus datos en `args`. Hoy siempre vacía: ninguna clave pasa aún por el motor | s? (lo que lleven las operaciones) | Copia: lo pendiente aún no está en la nube; lo apartado no llegará |
 | `fooddraft:buzon-avisos:<uid>` | Lo último que este aparato escribió en el buzón | — | Técnica |
 | `fooddraft:verificacion-enviada:<uid>`, `fooddraft:push-token-v1-borrado:<uid>`, `rueda-de-platos:migrated:<uid>` | Marcas técnicas | — | — |
 | `fooddraft:avisos-estrenar-token`, `fooddraft:idioma`, `fooddraft:ultima-pantalla`, vistas, avisos y juegos | Comodidades del navegador, sin cuenta (lista en `datos.md`) | — | — |
