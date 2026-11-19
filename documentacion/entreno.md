@@ -47,7 +47,7 @@ tiene su propio documento (`fitdraft-gimnasio.md`). Diseño y porqué:
 | `rueda-de-platos:entreno-catalogo-v1` | ejercicios propios, personalización de los de fábrica (favorito, nota fija, descanso), rutinas, ajustes, estado de los avisos, importaciones hechas |
 | `rueda-de-platos:entreno-AAAA-MM-v1` | las sesiones **terminadas** de ese mes |
 | `rueda-de-platos:entreno-indice-v1` | caché reconstruible: sesiones por mes; por ejercicio, la última vez y sus récords; por rutina (`rutinas`), los ejercicios de su última sesión |
-| `rueda-de-platos:entreno-borrador-v1` | `{ version, sesion, actualizado }`: la sesión en curso (o `null`) |
+| `rueda-de-platos:entreno-borrador-v1` | `{ version, sesion, actualizado, cerrada? }`: la sesión en curso (o `null`); con `null`, `cerrada` es el id de la sesión que se terminó o descartó |
 | `localStorage` `fooddraft:entreno-borrador:<uid>` / `fooddraft:entreno-pendientes:<uid>` | copia inmediata del borrador y cola de sesiones terminadas sin confirmar en la nube, de esa cuenta |
 
 Cada una de las cuatro claves de la nube tiene su propia `version` en `VERSIONES` de `logica/versiones.js`
@@ -71,7 +71,20 @@ hasta, inst, avisado }`.
 ## Reglas de guardado
 
 1. Cada cambio del borrador va al instante a `localStorage` y, con 2,5 s de retraso y al ocultarse la app, a
-   la nube. Al cargar, si hay borrador en los dos sitios gana el de `actualizado` mayor.
+   la nube. Al cargar, si hay borrador en los dos sitios gana el de `actualizado` mayor; si gana el del aparato y
+   es más nuevo que el de la nube (se cerró la app antes de que saliera), se sube entonces.
+   - **Lo que se sube es el mismo envoltorio que guarda el aparato**, con la hora en que se decidió (el último
+     cambio, o el momento de terminar o descartar), no la de la subida. Las subidas van de una en una.
+   - **Un «no hay entreno» no vacía el entreno de otro aparato** (auditoría de noviembre de 2026, R4, arreglo S0b).
+     Al terminar o descartar, el envoltorio guarda en `cerrada` el id de la sesión que se cierra. Antes de subirlo
+     se lee la nube, y solo se escribe si allí está **esa misma sesión** y el cierre es posterior a su último
+     cambio (`puedeSubirseBorrador`, `entreno-almacen.js`). Antes se subía a ciegas, con la hora de la subida: una
+     copia que volvía de estar sin conexión con una subida pendiente vaciaba la nube aunque otro aparato tuviera en
+     curso otro entreno, y al volver a abrir la app en ese aparato el «no hay entreno», más reciente, ganaba y el
+     entreno desaparecía.
+   - **Límite conocido**: dos entrenos distintos a la vez en dos aparatos. Una sesión en curso se sube encima de
+     otra, como siempre (gana la última subida en la nube). Lo resuelve la sincronización completa de R4
+     (`local/auditoria-2026-11/13-r4-diseno-sincronizacion.md`, subtarea S3).
 2. Al terminar, la sesión entra en la cola; se escribe en su mes (leer → fusionar por `id` → escribir) y, si
    va bien, se actualiza el índice, se borra el borrador y sale de la cola. Si falla, se reintenta al cargar
    la app y con el evento `online`.
