@@ -435,11 +435,12 @@ Ojo: los récords con peso corporal usan `perfil.peso` de **hoy**, no el de aque
 
 ### 8.5 `entreno-borrador-v1` y las copias del aparato
 
-`{ version, sesion, actualizado, cerrada? }`, con `sesion: null` si no hay entreno en curso. `actualizado` (ms) es
-cuándo se decidió lo que hay: el último cambio de la sesión o el momento en que se terminó o descartó. `cerrada`
-(opcional, solo con `sesion: null`) es el id de la sesión que se terminó o descartó; los borradores de antes no lo
-llevan. Clase T: sirven para que un «no hay entreno» que llega tarde no vacíe el entreno en curso de otro aparato
-(`entreno.md`, «Reglas de guardado»). La sesión en curso tiene la forma de 8.2 más
+`{ version, sesion, actualizado, cerradas? }`, con `sesion: null` si no hay entreno en curso. `actualizado` (ms) es
+cuándo se decidió lo que hay: el último cambio de la sesión o el momento en que se terminó o descartó. `cerradas`
+(opcional) son las últimas sesiones (hasta 10) terminadas o descartadas en el aparato que escribió, con la hora del
+cierre: `{ <id de la sesión>: <ms> }`; los borradores de antes no lo llevan. Clase T: sirven para que un «no hay
+entreno» que llega tarde no vacíe el entreno en curso de otro aparato (`entreno.md`, «Reglas de guardado»). La sesión
+en curso tiene la forma de 8.2 más
 `descanso` (`{ inicio, hasta, inst, avisado }`, en ms) y series aún sin hacer (`hecha: false`). Es lo único donde lo
 planificado convive con lo hecho, y se pierde al terminar (H7). Copias en el aparato: sección 10.
 
