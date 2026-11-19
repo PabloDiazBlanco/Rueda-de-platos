@@ -291,6 +291,32 @@ export function elegirBorrador(local, nube) {
   return actualizadoDe(nube) > actualizadoDe(local) ? nube : local;
 }
 
+// Hora de un envoltorio del borrador de la nube. Los de antes pueden no llevar `actualizado` fuera: entonces vale
+// el de la sesión (lo mismo que hace cargarBorrador al elegir).
+const actualizadoDeEnvoltorio = (e) => Number((e && (e.actualizado || (e.sesion && e.sesion.actualizado))) || 0);
+
+// ¿Se puede subir este borrador encima del que hay en la nube? (auditoría de noviembre de 2026, R4, arreglo S0b).
+// `propio` es el envoltorio de este aparato: `{ sesion, actualizado, cerrada? }`; `enNube`, el de la nube ya leído
+// (o null si no existe).
+//
+// Una sesión en curso se sube como siempre. Lo delicado es «no hay entreno» (`sesion: null`, al terminar o
+// descartar): antes se subía a ciegas, con la hora de la subida, y una copia que volvía de estar sin conexión con
+// una subida pendiente vaciaba el borrador de la nube aunque otro aparato tuviera en curso **otro** entreno. Al
+// volver a abrir la app en ese aparato, el «no hay entreno», más reciente, ganaba (elegirBorrador) y el entreno en
+// curso desaparecía. Ahora un «no hay entreno» solo vacía la nube si lo que hay allí es **la misma sesión** que se
+// cerró en este aparato (`cerrada`, su id) y el cierre es posterior a su último cambio: si otro aparato siguió
+// con esa sesión después, gana lo suyo. Si en la nube no hay ningún entreno, no hace falta escribir nada.
+//
+// Dos entrenos distintos a la vez en dos aparatos (una sesión que se sube encima de otra) no se resuelve aquí:
+// es raro para una sola persona y lo resuelve la sincronización completa (R4, subtarea S3).
+export function puedeSubirseBorrador(propio, enNube) {
+  if (!propio) return false;
+  if (propio.sesion) return true;
+  const sesionNube = enNube && enNube.sesion;
+  if (!sesionNube) return false;
+  return !!propio.cerrada && propio.cerrada === sesionNube.id && actualizadoDe(propio) > actualizadoDeEnvoltorio(enNube);
+}
+
 export function encolar(cola, sesion) {
   const resto = (cola || []).filter((s) => s.id !== sesion.id);
   return [...resto, sesion];

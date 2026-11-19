@@ -41,7 +41,7 @@ import {
 } from "entreno-sesion";
 import {
   claveMes, mesDe, migrarCatalogo, anadirSesionAMes, fusionarMeses, reconstruirIndice, actualizarIndiceConSesion,
-  elegirBorrador, encolar, quitarDeCola, migrarIndice, mesesAReconstruir, indiceVacio,
+  elegirBorrador, puedeSubirseBorrador, encolar, quitarDeCola, migrarIndice, mesesAReconstruir, indiceVacio,
   migrarLocalesEntreno, clavesLocalesEntreno, migrarMes, migrarBorrador, VERSION_BORRADOR,
 } from "entreno-almacen";
 import {
@@ -2540,6 +2540,43 @@ function grupoEntrenoAlmacen() {
           return comparar(
             { gana: elegirBorrador(local, nube).actualizado, soloNube: elegirBorrador(null, nube).actualizado, ninguno: elegirBorrador(null, null), cola: cola.length, ultima: cola[0].actualizado, vacia: quitarDeCola(cola, "ses_1").length },
             { gana: 200, soloNube: 100, ninguno: null, cola: 1, ultima: 300, vacia: 0 }
+          );
+        },
+      },
+      {
+        // R4, arreglo S0b: un «no hay entreno» que llega tarde no puede vaciar el entreno en curso de otro aparato.
+        // Valores esperados a mano: la nube tiene ses_1, cambiada por última vez en t = 1000.
+        // - Una sesión en curso se sube siempre (como antes): true.
+        // - «No hay entreno» que cerró ses_1 en t = 2000 (después de su último cambio): vacía la nube, true.
+        // - El mismo cierre, pero en la nube hay otra sesión (ses_9, la de otro aparato): false. Es el fallo.
+        // - «No hay entreno» sin `cerrada` (no se cerró nada aquí): false.
+        // - Cierre de ses_1 en t = 900, anterior a su último cambio (otro aparato siguió con ella): false.
+        // - En la nube no hay entreno (no existe, o `sesion: null`): no hace falta escribir, false.
+        // - Envoltorio de antes, sin `actualizado` fuera: vale el de la sesión (1500). Cierre en 2000: true; en 1200: false.
+        // - Sin envoltorio propio: false.
+        nombre: "R4 · un «no hay entreno» no pisa el entreno en curso de otro aparato (puedeSubirseBorrador)",
+        ejecutar: () => {
+          const ses1 = { id: "ses_1", actualizado: 1000 };
+          const nube = { version: 1, sesion: ses1, actualizado: 1000 };
+          const cierre = (cerrada, actualizado) => ({ sesion: null, actualizado, ...(cerrada ? { cerrada } : {}) });
+          const viejo = { sesion: { id: "ses_1", actualizado: 1500 } };
+          return comparar(
+            {
+              sesionSeSube: puedeSubirseBorrador({ sesion: { id: "ses_2", actualizado: 500 }, actualizado: 500 }, nube),
+              cierraLaMisma: puedeSubirseBorrador(cierre("ses_1", 2000), nube),
+              otraSesion: puedeSubirseBorrador(cierre("ses_1", 2000), { version: 1, sesion: { id: "ses_9", actualizado: 1500 }, actualizado: 1500 }),
+              sinCerrada: puedeSubirseBorrador(cierre(null, 2000), nube),
+              otroSiguio: puedeSubirseBorrador(cierre("ses_1", 900), nube),
+              nubeNoExiste: puedeSubirseBorrador(cierre("ses_1", 2000), null),
+              nubeSinEntreno: puedeSubirseBorrador(cierre("ses_1", 2000), { version: 1, sesion: null, actualizado: 1500 }),
+              formatoViejo: puedeSubirseBorrador(cierre("ses_1", 2000), viejo),
+              formatoViejoPosterior: puedeSubirseBorrador(cierre("ses_1", 1200), viejo),
+              sinPropio: puedeSubirseBorrador(null, nube),
+            },
+            {
+              sesionSeSube: true, cierraLaMisma: true, otraSesion: false, sinCerrada: false, otroSiguio: false,
+              nubeNoExiste: false, nubeSinEntreno: false, formatoViejo: true, formatoViejoPosterior: false, sinPropio: false,
+            }
           );
         },
       },
