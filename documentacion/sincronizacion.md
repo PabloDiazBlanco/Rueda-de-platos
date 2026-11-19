@@ -39,7 +39,8 @@ de siempre para la que aún no se ha pasado.
 | `logica/versiones.js` | `protegerVersiones` envuelve también `transaccion` y `escuchar` (versión y pausa de «Eliminar cuenta», abajo) |
 
 El motor se carga con un `import()` dinámico dentro de un `try`: si fallara, la app sigue sin él (hoy no lo necesita
-nadie). Cuando una clave pase al motor, su carga dependerá de él.
+nadie). Sus módulos se piden al empezar a entrar en la app, a la vez que la interfaz y las firmas, para no alargar el
+arranque. Cuando una clave pase al motor, su carga dependerá de él.
 
 ## Cómo pasar una clave al motor (S1b-S4)
 
@@ -62,8 +63,10 @@ nadie). Cuando una clave pase al motor, su carga dependerá de él.
      tener operaciones de otra versión de la app): si hay que cambiar una, se crea otra con otro nombre;
    - `datos(args)` solo en las «pon» o «editar» cuyo efecto depende únicamente de esos datos: permite compactar.
 3. **El hook**: `await motor.cargar(clave)` en su cargador (falla como hoy: sin conexión, ilegible, versión mayor),
-   `motor.suscribir(clave, fn)` y `motor.hacer(nombre, args)`. Deja de llamar a `window.storage.set` para esa clave y
-   pierde su guardado automático: se guarda lo que se hace, no el estado.
+   `motor.suscribir(clave, fn)` y `motor.hacer(nombre, args)`, que devuelve `{ resultado }`: `aplicada`, `hecha` (no
+   cambiaba nada: no se guarda), `descartada` (lo editado ya no existe: aviso de D-R4-2), `bloqueado` (versión más nueva o
+   cuenta eliminada) o `error` (la operación lanza al aplicarla: un fallo del código). Deja de llamar a
+   `window.storage.set` para esa clave y pierde su guardado automático: se guarda lo que se hace, no el estado.
 4. **Pruebas** en `validacion/`: cada operación determinista, idempotente (también tras una respuesta perdida) y
    descartada cuando falta lo que toca, y sus choques con dos aparatos sobre la nube falsa de `validacion/sincro-pruebas.js`.
 5. **Documentación**: los campos técnicos nuevos en `diccionario-datos.md` (como técnicos, T; la exportación no los
@@ -100,9 +103,13 @@ nadie). Cuando una clave pase al motor, su carga dependerá de él.
   lleva siempre su propio id.
 - **Presupuesto**: la cola guardada no pasa de ~1 MB (deja sitio al período); lo que no cabe, o si `localStorage` no
   deja escribir, se queda en la memoria de la pestaña (sale igual; se pierde si se cierra) y la consola avisa.
-- **Apartadas**: desconocidas, que lanzan, rechazadas por el servidor, viejas o mal formadas. Se guardan, no se aplican
-  ni se envían, y la consola avisa. Al abrir, las desconocidas y las que lanzaban se vuelven a probar (la app puede
-  haberse actualizado).
+- **Apartadas**: las que lanzan, las que el servidor rechaza para siempre, las viejas y las mal formadas. Se guardan, no
+  se aplican ni se envían, y la consola avisa. Al abrir, las que lanzaban y las rechazadas se vuelven a probar (la app
+  puede haberse actualizado, o el rechazo no era de la operación); si siguen igual, se vuelven a apartar.
+- **Desconocidas** (de una versión más nueva de la app): **no se apartan**. La cola es de todas las pestañas, y una
+  pestaña abierta desde antes de actualizar no puede marcar las operaciones nuevas de las demás. La que no las conoce no
+  las aplica, no las envía y no las saca de la cola; las cuenta en el estado (`desconocidas`) y saldrán desde una pestaña
+  (o una copia) que las conozca.
 - Una cola ilegible se guarda aparte, `fooddraft:pendientes-ilegible:<uid>`, y se empieza otra.
 
 ## Envío
@@ -110,17 +117,21 @@ nadie). Cuando una clave pase al motor, su carga dependerá de él.
 - **Grupos**: las operaciones que comparten una clave van en la misma transacción, en orden de `creada`; un grupo
   atascado no frena a los demás.
 - **Cada intento** (Firestore puede repetirlo hasta 5 veces): lee las claves, mira versión y pausa (`protegerVersiones`),
-  migra, aplica y escribe solo lo que cambia. Después: las aplicadas pasan a confirmadas, las hechas y descartadas salen
-  (las descartadas, con aviso a la app: `alAviso({ tipo: "descartada", op, args })`) y las que no se pueden aplicar se
-  apartan.
-- **Rechazos para siempre** (`permission-denied`, `invalid-argument`...): si el grupo tenía varias, se envían de una en
+  migra, aplica y escribe solo lo que cambia. Después: las aplicadas **y las hechas** pasan a confirmadas (una hecha tras
+  una respuesta perdida puede no estar aún en la foto: quitarla ya haría ir la pantalla hacia atrás; sale con la misma
+  prueba que las demás, al momento si la foto ya la tiene), las descartadas salen con aviso a la app
+  (`alAviso({ tipo: "descartada", op, args })`) y las que no se pueden aplicar se apartan.
+- **Rechazos para siempre** (`permission-denied`, `invalid-argument`...) **al escribir**: si el grupo tenía varias, se envían de una en
   una para saber cuál es; esa se aparta y las demás salen. Los fallos pasajeros (sin conexión, el servidor no responde)
-  se reintentan con espera creciente: 2, 5, 15, 30 y 60 s.
+  se reintentan con espera creciente: 2, 5, 15, 30 y 60 s. Un rechazo **al leer** (App Check sin token válido, la
+  sesión) nunca es culpa de las operaciones, así que también es pasajero: `makeFirestoreStorage` marca esos errores
+  (`alLeer`) y el motor los reintenta sin apartar nada.
 - **Cuándo**: ~1 s después del último cambio (nunca más de 5 s desde el primero de una tanda), al ocultarse la app
   (`visibilitychange`, `pagehide`: se envía ya), al volver la conexión o la app (se olvidan las esperas), al abrir, y
   con el temporizador de reintento (hace falta en una wifi sin salida, donde `online` no salta).
-- **Ritmo**: entre dos envíos de la misma clave, 1 s; con 10 o más envíos de esa clave en el último minuto, 5 s; con 30,
-  30 s. Más de 120 operaciones por minuto durante 3 minutos seguidos paran el envío hasta recargar (protege de un fallo
+- **Ritmo**: entre dos envíos de la misma clave, 1 s; con 10 o más envíos de esa clave en el último minuto, 5 s; con 30
+  o más en los últimos 10 minutos, 30 s (medido solo en el último minuto no se llegaría nunca: con 5 s no caben 30). Un
+  fallo que crea una operación por segundo queda en unos 3 envíos por minuto. Más de 120 operaciones por minuto durante 3 minutos seguidos paran el envío hasta recargar (protege de un fallo
   que no deja de crearlas; ninguna persona lo hace a mano).
 
 ## Escucha y lo que se ve
@@ -134,7 +145,8 @@ nadie). Cuando una clave pase al motor, su carga dependerá de él.
 - **Lo que se ve = base + confirmadas aún no vistas + pendientes**, aplicadas en orden. Una confirmada sale cuando
   aplicarla sobre la última foto ya no cambia nada (la foto la contiene, algo más nuevo la ha superado o lo que tocaba ya
   no existe); se miran acumuladas, en orden, para que la pantalla no vaya nunca hacia atrás. Si al cabo de 3 minutos, con
-  una foto llegada después de confirmarse, sigue cambiando algo (una copia anterior al motor la ha pisado), vuelve a
+  una foto llegada desde que empezó a enviarse (Firestore puede entregarla antes de resolver la transacción), sigue
+  cambiando algo (una copia anterior al motor la ha pisado), vuelve a
   pendiente y se reenvía. Se repasan cada minuto mientras haya.
 - **Recibir nunca escribe** en la nube: no hay bucles. Una escucha que falla se vuelve a abrir a los 5, 15, 30 y 60 s.
 - **Una clave que existía y deja de existir** (en una foto o al leerla en una transacción) es una cuenta eliminada:
@@ -147,8 +159,9 @@ nadie). Cuando una clave pase al motor, su carga dependerá de él.
   app (`ActualizaApp`) sin escribir nada.
 - La escucha mira cada foto: una versión mayor bloquea en ese momento, antes de escribir nada. Para las claves del motor
   se cierra así el hueco de «Lo que no cubre» de `datos.md`.
-- Una operación que esta copia no conoce (la dejó una más nueva y se volvió atrás) se aparta: no bloquea. Por eso S1-S4
-  se pueden deshacer volviendo al código anterior; las que no conocía salen al volver a actualizar.
+- Una operación que esta copia no conoce (la dejó una más nueva y se volvió atrás, o la creó otra pestaña ya
+  actualizada) no se aplica ni se envía, pero sigue en la cola: no bloquea. Por eso S1-S4 se pueden deshacer volviendo al
+  código anterior; las que no conocía salen al volver a actualizar.
 
 ## Eliminar la cuenta y cerrar sesión
 
@@ -175,6 +188,9 @@ nadie). Cuando una clave pase al motor, su carga dependerá de él.
   Si una pisa un cambio confirmado que este aparato aún no había visto en una foto, se recupera (vuelve a pendiente a
   los 3 minutos); si este aparato ya lo había visto, no. S5 sube la versión de `data-v1` y desde entonces se bloquean.
 - Un aparato con el reloj adelantado menos de 24 h adelanta como mucho un día el reloj del motor de quien lo ve.
+- Un aparato con el reloj **atrasado** más de 24 h ve los sellos de los demás como «del futuro» y los cuenta como «hora
+  0»: sus cambios ganan siempre al enviarse, aunque sean anteriores (para él vuelve «gana el que llega último»). Es raro:
+  los móviles ponen la hora solos.
 - Lo que solo está en la memoria de la pestaña (cola llena o `localStorage` que no deja escribir) se pierde si se cierra
   la pestaña antes de que salga, como antes de R4.
 - Si Firebase cierra la sesión de una cuenta eliminada en otro aparato antes de que este motor lo note (por ejemplo, al
