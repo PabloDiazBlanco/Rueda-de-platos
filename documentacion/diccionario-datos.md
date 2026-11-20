@@ -549,7 +549,7 @@ Ajustes → Privacidad descarga un ZIP con todo lo de este documento (`logica/ex
 | `entreno.enCurso` | El entreno a medias, o `null` | 8.5 |
 | `cuerpo.diario`, `cuerpo.favoritos` | `cuerpo-diario-v1` e `informes-favoritos-v1` | 9 |
 | `soloEsteAparato.periodo` | El período de este aparato (`regla`, `relaciones`) | 10 |
-| `soloEsteAparato.cambiosSinGuardar` | Cambios de este aparato que no se han podido guardar en la cuenta (apartados por el motor, o de una versión más nueva de la app), tal como se hicieron: `[{ id, operacion, datos, hechoEn (ISO), motivo }]`, del más antiguo al más reciente. No están en el resto del archivo | 10 |
+| `soloEsteAparato.cambiosSinGuardar` | Cambios de este aparato que no se han podido guardar en la cuenta, tal como se hicieron: `[{ id, operacion, datos, hechoEn (ISO), motivo }]`, del más antiguo al más reciente. `motivo`: el de un cambio apartado por el motor (`rechazada`, `lanza`, `vieja`, `malFormada`), `desconocida` (de una versión más nueva de la app) o `parado` (retenido porque el envío se paró por un ritmo anormal). No están en el resto del archivo | 10 |
 
 Las marcas de tiempo de Firestore salen como texto ISO 8601. No van: el índice del entreno (se rehace a partir de
 las sesiones), las comodidades del aparato ni los campos técnicos del motor de sincronización (`_sellos`, `_aplicadas`,

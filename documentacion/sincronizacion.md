@@ -227,11 +227,14 @@ camino de antes (`window.storage.set`) para esas claves.
   cuenta borrada mientras su token aún vale. La sesión se cierra sola en cuanto Authentication lo confirma.
 - **«Descargar mis datos»** (§5.11, `ui/ajustes/exportar.js`): antes de leer nada, `motor.esperarEnvio()` envía lo
   pendiente y espera a que salga (15 s como mucho; si no sale, la descarga falla como sin conexión: no exporta como
-  guardado lo que no lo está). Después, las claves del motor **se leen del servidor** (no de lo que se ve): sale
-  exactamente lo que hay en la cuenta, también si durante la espera el servidor rechazó un cambio o lo superó otro
+  guardado lo que no lo está). Después, las claves del motor **se leen del servidor** (no de lo que se ve), con una
+  transacción de solo lectura: un `getDoc` de un documento que la app ya escucha comparte la vista de la escucha y, justo
+  después de enviar, puede no traer aún lo recién escrito (las escrituras de una transacción no se aplican en local). Así
+  sale exactamente lo que hay en la cuenta, también si durante la espera el servidor rechazó un cambio o lo superó otro
   aparato. Lo que no va a salir (`motor.sinGuardar()`: apartados, pendientes desconocidas y, con el envío parado por un
   ritmo anormal, todos los pendientes; entonces `esperarEnvio` resuelve en vez de fallar) va en
-  `soloEsteAparato.cambiosSinGuardar` y no bloquea la descarga. Los campos técnicos (`_sellos`, `_aplicadas`, `_t`, `_g`,
+  `soloEsteAparato.cambiosSinGuardar`, cada uno con su motivo (el de la apartada, `desconocida` o `parado`), y no bloquea
+  la descarga. Los campos técnicos (`_sellos`, `_aplicadas`, `_t`, `_g`,
   `_e`) no salen (`sinCamposTecnicos`, `logica/exportacion.js`; `VERSION_EXPORTACION` 2).
 - **`navigator.storage.persist()`** (§5.12, `pedirAlmacenPersistente` en `auth-bootstrap.jsx`): se pide una vez por
   visita, solo con la app instalada (`display-mode: standalone`) en un navegador Chromium (`navigator.userAgentData`):
