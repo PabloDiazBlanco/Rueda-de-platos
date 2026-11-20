@@ -23,19 +23,42 @@
 import React, { useState, useEffect } from "react";
 import { LogOut } from "lucide-react";
 import { t } from "i18n";
+import { leerCola } from "sincro-cola";
 import { ModalShell, ModalBtn } from "./modal.jsx";
 import { FUENTE_TEXTO } from "../estilos.js";
 
 // Lo que queda en el motor de esta sesión: `porEnviar` (saldrá solo), `noSaldran` (apartados o de una versión más
-// nueva: esperar no los arregla), si se puede esperar y si no hay conexión.
+// nueva: esperar no los arregla), si se puede esperar y si no hay conexión. No se ofrece esperar con la app bloqueada:
+// tampoco cuando la versión más nueva la ha encontrado una clave que no va por el motor (`window.storage.versionMayor`),
+// porque entonces el motor aún no lo sabe y la espera no acabaría nunca (revisión de S1b, S2).
 function pendientesDelMotor() {
   const motor = window.motor;
-  if (!motor || typeof motor.estado !== "function") return { porEnviar: 0, noSaldran: 0, puedeEsperar: false, sinConexion: false };
+  if (!motor || typeof motor.estado !== "function") return { porEnviar: 0, noSaldran: colaSinMotor(), puedeEsperar: false, sinConexion: false, sinMotor: true };
   const e = motor.estado();
   const porEnviar = typeof motor.porEnviar === "function" ? motor.porEnviar() : 0;
   const noSaldran = (e.apartadas || 0) + Math.max(0, (e.pendientes || 0) - porEnviar);
-  const bloqueado = e.bloqueado || e.cuentaEliminada || e.parado || e.cerrado;
+  const versionMayor = !!(window.storage && typeof window.storage.versionMayor === "function" && window.storage.versionMayor());
+  const bloqueado = e.bloqueado || e.cuentaEliminada || e.parado || e.cerrado || versionMayor;
   return { porEnviar, noSaldran, puedeEsperar: porEnviar > 0 && !bloqueado, sinConexion: !!e.sinConexion };
+}
+
+// Sin motor (no ha podido arrancar en esta visita), lo que dejó otra visita en la cola del aparato no saldrá desde aquí, y
+// cerrar sesión lo borra igualmente (window.signOutUser): se avisa igual (revisión de S1b, M1). Las confirmadas ya están en
+// la cuenta y no cuentan. Son las claves de logica/sincro-cola.js de esta cuenta (`fooddraft:pendientes…:<uid>`); una cola
+// ilegible o de una versión más nueva no se cuenta (no se sabe qué lleva).
+function colaSinMotor() {
+  const uid = window.cuentaId;
+  if (!uid) return 0;
+  try {
+    return Object.keys(localStorage)
+      .filter((k) => k.startsWith("fooddraft:pendientes") && k.endsWith(":" + uid))
+      .reduce((n, k) => {
+        const c = leerCola(localStorage.getItem(k)).cola;
+        return n + (c ? c.ops.filter((x) => x.estado !== "confirmada").length : 0);
+      }, 0);
+  } catch (e) {
+    return 0;
+  }
 }
 
 // Los pendientes del motor, al día mientras la ventana está abierta.
@@ -51,7 +74,10 @@ function usePendientesDelMotor() {
   return p;
 }
 
-function ConfirmarCerrarSesion({ onCancel, idioma }) {
+// `fueraDeLaApp`: se abre desde una pantalla sin Ajustes (alta, error de carga, «Actualiza FoodDraft»), así que no se
+// puede recomendar descargar antes los datos (revisión de S1b, S3). Tampoco sin motor: «Descargar mis datos» lo necesita
+// para saber qué hay sin guardar.
+function ConfirmarCerrarSesion({ onCancel, idioma, fueraDeLaApp = false }) {
   const [saliendo, setSaliendo] = useState(false);
   const [esperando, setEsperando] = useState(false);
   const [error, setError] = useState("");
@@ -93,7 +119,7 @@ function ConfirmarCerrarSesion({ onCancel, idioma }) {
     <ModalShell onClose={onCancel} title={t(idioma, hayPendientes ? "cerrarSesion.pendientesTitulo" : "cerrarSesion.confirmTitulo")}>
       {!hayPendientes && <p style={texto}>{t(idioma, "cerrarSesion.confirmTexto")}</p>}
       {pend.porEnviar > 0 && <p style={texto}>{t(idioma, "cerrarSesion.pendientesTexto", { n: pend.porEnviar })}</p>}
-      {pend.noSaldran > 0 && <p style={{ ...texto, marginTop: pend.porEnviar > 0 ? 8 : 0 }}>{t(idioma, "cerrarSesion.noSaldranTexto", { n: pend.noSaldran })}</p>}
+      {pend.noSaldran > 0 && <p style={{ ...texto, marginTop: pend.porEnviar > 0 ? 8 : 0 }}>{t(idioma, fueraDeLaApp || pend.sinMotor ? "cerrarSesion.noSaldranTextoFuera" : "cerrarSesion.noSaldranTexto", { n: pend.noSaldran })}</p>}
       {esperando && (
         <p role="status" style={{ ...texto, marginTop: 10, color: "var(--green-dark)", fontWeight: 700 }}>
           {t(idioma, pend.sinConexion ? "cerrarSesion.esperandoSinConexion" : "cerrarSesion.esperando")}
@@ -160,7 +186,7 @@ export function BotonCerrarSesionAlta({ idioma }) {
       >
         <LogOut size={13} /> {t(idioma, "cerrarSesion.boton")}
       </button>
-      {confirmando && <ConfirmarCerrarSesion onCancel={() => setConfirmando(false)} idioma={idioma} />}
+      {confirmando && <ConfirmarCerrarSesion onCancel={() => setConfirmando(false)} idioma={idioma} fueraDeLaApp />}
     </>
   );
 }

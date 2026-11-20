@@ -2337,6 +2337,28 @@ function grupoLoQueSeVe() {
         },
       },
       {
+        // Revisión de S1b, S3: con el envío parado por un ritmo anormal (el mismo fallo de 125 cambios por minuto que el
+        // caso de la parada), esperarEnvio ya no rechaza: no va a salir nada más y todo lo pendiente está en sinGuardar,
+        // así que «Descargar mis datos» puede seguir con ello aparte. Lo pendiente es solo el último cambio (k = 370, el
+        // que provoca la parada): los anteriores del mismo día o han salido o los ha sustituido él en la cola (compactar).
+        nombre: "Con el envío parado por un ritmo anormal, esperarEnvio resuelve y lo pendiente sale en sinGuardar",
+        ejecutar: async () => {
+          const m = crearMundo();
+          const nube = crearNube(m);
+          const a = await abrir(m, crearAparato(m, nube));
+          for (let k = 0; k <= 370; k++) {
+            a.motor.hacer("ponerDia", { fecha: "dp", valor: k });
+            if (k < 370) await m.avanzar(480);
+          }
+          const parado = a.motor.estado().parado;
+          const r = await resultadoDe(a.motor.esperarEnvio());
+          return comparar(
+            { parado, r, sinGuardar: a.motor.sinGuardar().map((x) => `${x.op}:${x.estado}:${x.args.valor}`).join(","), porEnviar: a.motor.porEnviar() },
+            { parado: true, r: "ok", sinGuardar: "ponerDia:pendiente:370", porEnviar: 1 }
+          );
+        },
+      },
+      {
         // D-R4-2: si al hacerlo ya se ve que lo editado no existe (lo borró el otro aparato y ya llegó su foto), `hacer`
         // devuelve «descartada», no guarda nada y avisa por el mismo camino que cuando descarta el servidor.
         nombre: "Descartada en este mismo aparato: el mismo aviso que cuando la descarta el servidor (D-R4-2), y no se guarda ni se envía",

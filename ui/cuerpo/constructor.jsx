@@ -211,7 +211,13 @@ export function ConstructorView({ data, premium, entreno, cuerpo, idioma, onGoPr
   };
 
   const preguntasTema = PREGUNTAS.filter((p) => p.tema === tema);
-  const idFav = idDeConstructor(montaje);
+  // El favorito guarda el montaje con una `pregunta` siempre de texto: tras cambiar un hueco de una pregunta hecha, el
+  // montaje se queda sin pregunta (`null`) y es ya uno propio, como los de la pregunta libre («libre»; tituloDeMontaje lo
+  // titula con su forma igual que con `null`). Antes de R4 la estrella se encendía con `null` pero se perdía al recargar
+  // (migrarFavoritos solo acepta un texto), y con el motor la operación lo rechaza. El id sale de lo mismo que se guarda,
+  // para que al abrir el favorito desde Informes la estrella salga encendida (revisión de S1b, M3).
+  const specFav = { pregunta: montaje.pregunta || "libre", forma, huecos: montaje.huecos, periodo: montaje.periodo, vista: montaje.vista, tiempo: !!montaje.tiempo };
+  const idFav = idDeConstructor(specFav);
   const fav = cuerpo.esFavorito(idFav);
   const nNum = resolverMontaje(montaje).ids.length;
   const conFase = forma === "categoria" && montaje.huecos.c === "fase";
@@ -254,7 +260,7 @@ export function ConstructorView({ data, premium, entreno, cuerpo, idioma, onGoPr
       <section style={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 14, padding: "12px 14px" }}>
         <div style={{ display: "flex", alignItems: "flex-start", gap: 6 }}>
           <div style={{ flex: 1, fontFamily: FUENTE_TITULOS, fontSize: 16.5, color: "var(--green-dark)", lineHeight: 1.25 }}>{tituloDeMontaje(montaje, idioma, entreno)}</div>
-          <Estrella activa={fav} onClick={() => cuerpo.alternarFavorito({ id: idFav, tipo: "cons", spec: { pregunta: montaje.pregunta || null, forma, huecos: montaje.huecos, periodo: montaje.periodo, vista: montaje.vista, tiempo: !!montaje.tiempo } })} idioma={idioma} />
+          <Estrella activa={fav} onClick={() => cuerpo.alternarFavorito({ id: idFav, tipo: "cons", spec: specFav })} idioma={idioma} />
         </div>
         <div>
           <Chapa tipo="premium">{t(idioma, "cuerpo.chapa.premium")}</Chapa>

@@ -677,6 +677,22 @@ function cerrarMotor({ borrarCola = false } = {}) {
   }
 }
 
+// La cola del motor de una cuenta, sin el motor: si en esta visita no ha podido arrancar, al cerrar sesión hay que borrar
+// igualmente la cola que dejó otra visita (D-R4-4: en un aparato compartido no se quedan datos de salud de la cuenta;
+// revisión de S1b, M1). Son las claves que crea logica/sincro-cola.js (claveCola, claveColaPestana, claveColaIlegible):
+// `fooddraft:pendientes…:<uid>`. Se escribe aquí sin importar ese módulo porque es justo el caso en que no se ha podido
+// cargar.
+function borrarColaSinMotor(uid) {
+  if (!uid) return;
+  try {
+    Object.keys(localStorage)
+      .filter((k) => k.startsWith("fooddraft:pendientes") && k.endsWith(":" + uid))
+      .forEach((k) => localStorage.removeItem(k));
+  } catch (e) {
+    // sin localStorage no hay cola que borrar
+  }
+}
+
 // Los módulos del motor se piden al empezar a entrar (entrarEnLaApp), a la vez que la interfaz y las firmas, y se
 // esperan justo antes de crearlo: así no añaden sus idas y vueltas de red al camino de cada apertura (revisión de S1a,
 // M4). Una sola vez por visita; si fallara la descarga, se vuelve a intentar en la siguiente entrada.
@@ -725,6 +741,14 @@ async function iniciarMotor(uid) {
       entorno: entornoDelNavegador({ window, document, navigator }),
       comprobarCuenta: () => comprobarCuentaDelMotor(uid),
       alAviso: (aviso) => {
+        // La cuenta parece eliminada en otro aparato (sus claves del motor han desaparecido): lo que aún no va por el
+        // motor (el guardado automático de los datos principales, las sesiones del entreno pendientes de subir) tampoco
+        // escribe nada más, para no volver a crear documentos de una cuenta borrada mientras su token aún vale (revisión
+        // de S1b, S1). La app ya enseña una pantalla sin «Reintentar» y la sesión se cierra en cuanto Authentication lo
+        // confirma, así que no hace falta reanudarlas.
+        if (aviso && aviso.tipo === "cuentaEliminada" && esLaCuentaDeAhora(uid) && window.storage && typeof window.storage.pausarEscrituras === "function") {
+          window.storage.pausarEscrituras("La cuenta parece eliminada en otro aparato: no se guarda nada");
+        }
         // La cuenta ya no existe (y el motor ya ha borrado su cola): se cierra la sesión, como tras «Eliminar cuenta».
         if (aviso && aviso.tipo === "cuentaNoExiste" && esLaCuentaDeAhora(uid)) signOut(auth).catch(() => {});
         window.dispatchEvent(new CustomEvent("fooddraft:motor", { detail: aviso }));
@@ -947,7 +971,8 @@ async function migrateLocalDataIfNeeded(uid) {
 // la pantalla de alta (ui/comun/cerrar-sesion.jsx), con una confirmación; aquí solo queda el puente con
 // Firebase. Al cerrarse la sesión, onAuthStateChanged (al final de este archivo) vuelve a la bienvenida.
 // Antes de nada, el motor de sincronización (R4, §5.8 del diseño): se paran su escucha y su envío, lo que llegue tarde
-// de esta sesión ya no toca nada, y su cola se borra del aparato (D-R4-4, «cerrar igualmente»: si no, en un aparato
+// de esta sesión ya no toca nada, y su cola se borra del aparato, también si el motor no ha podido arrancar en esta
+// visita (borrarColaSinMotor) (D-R4-4, «cerrar igualmente»: si no, en un aparato
 // compartido se quedarían datos de salud de esta cuenta). Avisar antes de cerrar con cambios sin enviar, y dejar esperar
 // a que salgan, lo hace la confirmación (ui/comun/cerrar-sesion.jsx, D-R4-4); desde aquí cerrar sesión tiene que poder
 // hacerse siempre (también desde «Actualiza FoodDraft», donde no saldrían nunca).
@@ -966,9 +991,10 @@ async function migrateLocalDataIfNeeded(uid) {
 //   tarde. Sube aquí y no solo en onAuthStateChanged para que no quede ningún hueco entre el final del turno y el
 //   aviso de Firebase de que la sesión se ha cerrado.
 window.signOutUser = async function () {
-  cerrarMotor({ borrarCola: true });
-  guardarLocal(CLAVE_ESTRENAR_TOKEN, "1");
   const uid = auth.currentUser && auth.currentUser.uid;
+  cerrarMotor({ borrarCola: true });
+  borrarColaSinMotor(uid);
+  guardarLocal(CLAVE_ESTRENAR_TOKEN, "1");
   const sesion = sesionBuzon;
   if (uid) await enColaBuzon(() => quitarEsteAparatoDelBuzon(uid, sesion), { limiteMs: 3000 }).catch(() => {});
   sesionBuzon++;

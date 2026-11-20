@@ -15,14 +15,26 @@
 // - El período, del aparato (`leerPeriodoLocal`, ui/cuerpo/periodo.jsx): nunca sube a la nube.
 // - **Lo que va por el motor de sincronización** (R4, subtarea S1b; diseño §5.11): antes de nada se envía lo que esté
 //   esperando en la cola del aparato y se espera a que salga (`motor.esperarEnvio`), para no exportar como guardado algo
-//   que aún no lo está. Si no sale (sin conexión), la descarga falla como cualquier otra lectura. Los cambios que **no van
-//   a salir** (apartados, o de una versión más nueva de la app) no la bloquean, porque la descarga es un derecho y no
-//   puede depender de un fallo interno: van aparte, en `soloEsteAparato.cambiosSinGuardar` (`motor.sinGuardar`).
+//   que aún no lo está. Si no sale (sin conexión), la descarga falla como cualquier otra lectura. Después, sus claves (el
+//   sueño, los pasos y las estrellas) **se leen del servidor**, no de lo que enseña la pantalla: así sale exactamente lo
+//   que hay en la cuenta, también si durante la espera el servidor rechazó un cambio o lo superó otro aparato (revisión
+//   de S1b, M6). Los cambios que **no van a salir** (apartados, de una versión más nueva de la app, o todos si el envío
+//   está parado por un ritmo anormal) no la bloquean, porque la descarga es un derecho y no puede depender de un fallo
+//   interno: van aparte, en `soloEsteAparato.cambiosSinGuardar` (`motor.sinGuardar`).
 // Si cualquiera de las lecturas falla, no se descarga nada (una copia incompleta presentada como completa es peor que
 // un error) y la pantalla lo dice. Antes de entregar el ZIP se relee entero y se comprueba (`leerZip`).
 import { construirExportacion, archivosExportacion, nombreArchivoExportacion } from "exportacion";
 import { crearZip, leerZip } from "zip";
+import { CLAVE_DIARIO, CLAVE_FAVORITOS, CLAVES_CUERPO } from "cuerpo-diario";
 import { leerPeriodoLocal } from "../cuerpo/periodo.jsx";
+
+// Una clave del motor tal como está en el servidor, con su migración de siempre (`null` si aún no existe). Un JSON roto
+// lanza: la descarga falla en vez de salir sin esos datos.
+async function leerClaveDelServidor(clave) {
+  const res = await window.storage.get(clave, false);
+  if (!res || !res.value) return null;
+  return CLAVES_CUERPO[clave].migrar(JSON.parse(res.value));
+}
 
 function zonaHorariaDelAparato() {
   try {
@@ -45,19 +57,23 @@ function descargar(blob, nombre) {
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
-// `fuentes`: { data, menuCompleto, menuSimple, despensa, entreno, cuerpo } (los hooks de ui/estado/, como llegan a las
-// pantallas). Devuelve { nombre } si se ha descargado. Lanza un error con `lectura: true` si no se ha podido leer algo
-// (normalmente, sin conexión); cualquier otro error, tal cual.
-export async function descargarTodosMisDatos({ data, menuCompleto, menuSimple, despensa, entreno, cuerpo }, idioma) {
+// `fuentes`: { data, menuCompleto, menuSimple, despensa, entreno } (los hooks de ui/estado/, como llegan a las pantallas;
+// el de Cuerpo no hace falta: sus claves se leen del servidor). Devuelve { nombre } si se ha descargado. Lanza un error
+// con `lectura: true` si no se ha podido leer algo (normalmente, sin conexión); cualquier otro error, tal cual.
+export async function descargarTodosMisDatos({ data, menuCompleto, menuSimple, despensa, entreno }, idioma) {
   let meses;
   let cuenta;
+  let diario;
+  let favoritos;
   let cambiosSinGuardar = [];
   try {
     const motor = window.motor;
     if (!motor) throw new Error("Sin el motor de sincronización no se sabe qué hay sin guardar");
     await motor.esperarEnvio();
     cambiosSinGuardar = motor.sinGuardar();
-    [meses, cuenta] = await Promise.all([entreno.cargarTodosLosMeses(), window.leerCuentaParaExportar()]);
+    [meses, cuenta, diario, favoritos] = await Promise.all([
+      entreno.cargarTodosLosMeses(), window.leerCuentaParaExportar(), leerClaveDelServidor(CLAVE_DIARIO), leerClaveDelServidor(CLAVE_FAVORITOS),
+    ]);
   } catch (e) {
     console.warn("Descargar mis datos: no se ha podido leer todo:", (e && (e.code || e.message)) || e);
     const error = new Error("lectura");
@@ -78,7 +94,7 @@ export async function descargarTodosMisDatos({ data, menuCompleto, menuSimple, d
     },
     despensa: despensa.despensa,
     entreno: { catalogo: entreno.catalogo, meses, cola: entreno.cola, enCurso: entreno.borrador },
-    cuerpo: { diario: cuerpo.diario, favoritos: cuerpo.favoritos },
+    cuerpo: { diario, favoritos },
     // Estricto: un período de una versión más nueva de la app (R12) hace fallar la descarga en vez de salir vacío.
     periodo: leerPeriodoLocal({ estricto: true }),
     cambiosSinGuardar,

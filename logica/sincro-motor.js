@@ -983,16 +983,18 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
     return [...cola.ops, ...memoria, ...locales].filter((e) => e.estado === PENDIENTE && registro.operacion(e.op)).length;
   }
   // Los cambios de este aparato que no se han guardado en la cuenta y no van a salir desde esta copia: los apartados y
-  // los pendientes que esta copia no conoce. «Descargar mis datos» los saca aparte (§5.11): la descarga es un derecho y
-  // no puede depender de que salgan. Copia, sin tocar nada.
+  // los pendientes que esta copia no conoce; y, con el envío parado por un ritmo anormal (no sale nada hasta recargar),
+  // todos los pendientes. «Descargar mis datos» los saca aparte (§5.11): la descarga es un derecho y no puede depender de
+  // que salgan. Copia, sin tocar nada.
   function sinGuardar() {
-    return copiaJSON([...cola.ops, ...memoria, ...locales].filter((e) => e.estado === APARTADA || (e.estado === PENDIENTE && !registro.operacion(e.op))));
+    return copiaJSON([...cola.ops, ...memoria, ...locales].filter((e) => e.estado === APARTADA || (e.estado === PENDIENTE && (parado || !registro.operacion(e.op)))));
   }
   // Envía ya lo que se pueda y espera a que salga (§5.11: «Descargar mis datos» no exporta cambios sin confirmar como si
   // lo estuvieran). Resuelve cuando ya no queda nada que esta copia pueda enviar (`porEnviar` a 0; lo de `sinGuardar` no
-  // cuenta, porque no saldrá desde aquí). Rechaza si la app está bloqueada (versión más nueva, cuenta eliminada), si el
-  // envío está parado por un ritmo anormal, si el motor se cierra o si al cabo de `limiteMs` aún queda algo (casi
-  // siempre, sin conexión): quien espera decide qué hacer.
+  // cuenta, porque no saldrá desde aquí), y también con el envío parado por un ritmo anormal: entonces ya no sale nada
+  // más y todo lo pendiente está en `sinGuardar`, así que la descarga puede seguir (revisión de S1b, S3; es justo cuando
+  // más falta hace). Rechaza si la app está bloqueada (versión más nueva, cuenta eliminada), si el motor se cierra o si
+  // al cabo de `limiteMs` aún queda algo (casi siempre, sin conexión): quien espera decide qué hacer.
   function esperarEnvio({ limiteMs = 15000 } = {}) {
     return new Promise((resolver, rechazar) => {
       let terminado = false;
@@ -1013,8 +1015,7 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
       function mirar() {
         if (!vivo) fin(noSale("El motor de sincronización está cerrado"));
         else if (bloqueo || cuentaEliminada) fin(noSale("La app está bloqueada: los cambios no pueden salir"));
-        else if (parado) fin(noSale("El envío está parado por un ritmo anormal de cambios"));
-        else if (porEnviar() === 0) fin();
+        else if (parado || porEnviar() === 0) fin();
       }
       suscriptoresEstado.add(mirar);
       cancelarLimite = ent.programar(() => {

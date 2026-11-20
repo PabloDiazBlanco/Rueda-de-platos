@@ -960,7 +960,7 @@ const TEXTOS = {
     // Parche de la etapa 2 de la auditoría (11-nov-2026): base legal con el consentimiento explícito de «Antes de
     // empezar», edad mínima, retirar el consentimiento, AEPD, transferencias, plazos, buzón de avisos, firmas y
     // almacenamiento en el dispositivo. La versión definitiva (con el abogado) llegará antes de abrir a desconocidos.
-    "privacidad.actualizado": "Última actualización: 19 de noviembre de 2026",
+    "privacidad.actualizado": "Última actualización: 20 de noviembre de 2026",
     "privacidad.responsableHeader": "Responsable del tratamiento",
     "privacidad.responsableTexto": "Pablo Díaz Blanco, España.<br />Contacto: <a href=\"mailto:draftedfood@gmail.com\">draftedfood@gmail.com</a>",
     "privacidad.datosHeader": "Qué datos se recogen",
@@ -1390,6 +1390,7 @@ const TEXTOS = {
     "cerrarSesion.pendientesTitulo": "Hay cambios sin guardar",
     "cerrarSesion.pendientesTexto": "Algunos cambios de este dispositivo aún no han llegado a tu cuenta ({n}). Si cierras sesión ahora, se perderán.",
     "cerrarSesion.noSaldranTexto": "Hay cambios que no se pueden guardar desde aquí ({n}): se perderán al cerrar sesión. Si quieres conservarlos, descarga antes tus datos en Ajustes → Privacidad.",
+    "cerrarSesion.noSaldranTextoFuera": "Hay cambios que no se pueden guardar desde aquí ({n}): se perderán al cerrar sesión.",
     "cerrarSesion.esperar": "Esperar a que se guarden",
     "cerrarSesion.esperando": "Guardando… La sesión se cerrará en cuanto lleguen a tu cuenta.",
     "cerrarSesion.esperandoSinConexion": "Sin conexión: se guardarán cuando vuelva, y entonces se cerrará la sesión.",
@@ -1580,7 +1581,7 @@ const TEXTOS = {
     "privacidad.datosConsentimientos": "<strong>Tus consentimientos</strong>: el año de nacimiento que declaras al entrar y qué textos aceptas (los términos y el consentimiento para tus datos de salud), con la fecha y la versión de cada uno. Sirven para poder demostrar que diste tu consentimiento; puedes verlos en Ajustes → Privacidad.",
     // R4, subtarea S1b (decisión D-R4-9 de Pablo): la cola del motor de sincronización guarda en el aparato los cambios
     // aún sin enviar, también datos de salud, hasta que llegan a la cuenta (documentacion/sincronizacion.md).
-    "privacidad.datosDispositivo": "<strong>En tu dispositivo</strong>: además del período, la app guarda en tu navegador los cambios que haces en tus datos (también los de salud, como una noche de sueño) mientras aún no han llegado a tu cuenta, para que no se pierdan si te quedas sin conexión o cierras la app; se borran del dispositivo en cuanto llegan o, como muy tarde, al cerrar sesión o eliminar la cuenta. También guarda una copia del entreno en curso y comodidades como el idioma o las vistas que eliges. Todo esto hace falta para que la app funcione, no se usa para seguirte y no se envía a nadie: lo único que sale del dispositivo son esos cambios, hacia tu propia cuenta.",
+    "privacidad.datosDispositivo": "<strong>En tu dispositivo</strong>: además del período, la app guarda en tu navegador los cambios que haces en tus datos (también los de salud, como una noche de sueño) mientras aún no han llegado a tu cuenta, para que no se pierdan si te quedas sin conexión o cierras la app. Se borran del dispositivo en cuanto llegan a tu cuenta, o al cerrar sesión o eliminar la cuenta desde la app; si la sesión se cierra sola (por ejemplo, al cambiar la contraseña o eliminar la cuenta desde otro dispositivo), pueden quedarse en el dispositivo hasta que vuelvas a entrar con esa cuenta o borres los datos de la app o del navegador. También guarda una copia del entreno en curso y comodidades como el idioma o las vistas que eliges. Todo esto hace falta para que la app funcione y no se usa para seguirte; lo que sale del dispositivo va solo a tu propia cuenta.",
     "privacidad.datosSuenoPasos": "<strong>Sueño y pasos</strong> (solo si los apuntas): las horas y la calidad de tu sueño de cada noche y los pasos de cada día. Se guardan en tu cuenta, como el resto del seguimiento, y solo se usan para tus resúmenes e informes: no cambian tus objetivos ni tus menús.",
 
     // Bloque MENÚ de la parte estética (26-oct-2026): frases de la cadena de tuppers, días cortos del
@@ -2946,7 +2947,7 @@ const TEXTOS = {
     "editModal.probabilidadDentroGrupo": "Probability within the group (%)",
 
     "privacidad.titulo": "Privacy policy — FoodDraft",
-    "privacidad.actualizado": "Last updated: November 19, 2026",
+    "privacidad.actualizado": "Last updated: November 20, 2026",
     "privacidad.responsableHeader": "Data controller",
     "privacidad.responsableTexto": "Pablo Díaz Blanco, Spain.<br />Contact: <a href=\"mailto:draftedfood@gmail.com\">draftedfood@gmail.com</a>",
     "privacidad.datosHeader": "What data we collect",
@@ -3376,6 +3377,7 @@ const TEXTOS = {
     "cerrarSesion.pendientesTitulo": "There are unsaved changes",
     "cerrarSesion.pendientesTexto": "Some changes made on this device haven't reached your account yet ({n}). If you sign out now, they'll be lost.",
     "cerrarSesion.noSaldranTexto": "Some changes can't be saved from here ({n}): they'll be lost when you sign out. To keep them, download your data first in Settings → Privacy.",
+    "cerrarSesion.noSaldranTextoFuera": "Some changes can't be saved from here ({n}): they'll be lost when you sign out.",
     "cerrarSesion.esperar": "Wait until they're saved",
     "cerrarSesion.esperando": "Saving… You'll be signed out as soon as they reach your account.",
     "cerrarSesion.esperandoSinConexion": "Offline: they'll be saved when the connection is back, and then you'll be signed out.",
@@ -3564,7 +3566,7 @@ const TEXTOS = {
     "privacidad.datosPeriodo": "<strong>Period</strong> (only if you use that section): the period and intimacy days you mark are health data and <strong>are stored only on your device</strong>; they are not sent to our servers or to anyone else. They disappear if you clear the app’s or browser’s data.",
     "privacidad.datosNotificaciones": "<strong>Reminders</strong>: if you turn on the weigh-in reminder or the defrost reminder, a separate record keeps just what's needed to send them: a technical identifier for each device where you want to receive them (up to 10), your language, which reminders you have on and, for the weigh-in reminder, how many times a week you weigh yourself, whether it's paused and the date of your last weigh-in, <strong>never your weight</strong>. That way the server knows whom to notify without reading the rest of your data. It is deleted when you turn off both reminders or delete your account; when you sign out, that device leaves the list.",
     "privacidad.datosConsentimientos": "<strong>Your consents</strong>: the year of birth you declare when you enter and which texts you accept (the terms and the consent for your health data), with the date and version of each. They serve to prove that you gave your consent; you can see them in Settings → Privacy.",
-    "privacidad.datosDispositivo": "<strong>On your device</strong>: besides your period, the app stores in your browser the changes you make to your data (including health data, such as a night's sleep) until they reach your account, so they aren't lost if you go offline or close the app; they're deleted from the device as soon as they arrive or, at the latest, when you sign out or delete your account. It also stores a copy of the workout in progress and conveniences such as the language or the views you choose. All of this is needed for the app to work, isn't used to track you and isn't sent to anyone: the only thing that leaves the device is those changes, to your own account.",
+    "privacidad.datosDispositivo": "<strong>On your device</strong>: besides your period, the app stores in your browser the changes you make to your data (including health data, such as a night's sleep) until they reach your account, so they aren't lost if you go offline or close the app. They're deleted from the device as soon as they reach your account, or when you sign out or delete your account from the app; if the session ends on its own (for example, when you change your password or delete your account from another device), they may stay on the device until you sign in again with that account or clear the app's or the browser's data. It also stores a copy of the workout in progress and conveniences such as the language or the views you choose. All of this is needed for the app to work and isn't used to track you; whatever leaves the device goes only to your own account.",
     "privacidad.datosSuenoPasos": "<strong>Sleep and steps</strong> (only if you log them): how many hours you slept each night and how well, and your steps each day. They are stored in your account, like the rest of your tracking, and are only used for your summaries and reports: they don't change your goals or your menus.",
 
     // Bloque MENÚ de la parte estética (26-oct-2026): frases de la cadena de tuppers, días cortos del
@@ -4930,7 +4932,7 @@ const TEXTOS = {
     "editModal.probabilidadDentroGrupo": "Probabilitat dins del grup (%)",
 
     "privacidad.titulo": "Política de privacitat — FoodDraft",
-    "privacidad.actualizado": "Última actualització: 19 de novembre de 2026",
+    "privacidad.actualizado": "Última actualització: 20 de novembre de 2026",
     "privacidad.responsableHeader": "Responsable del tractament",
     "privacidad.responsableTexto": "Pablo Díaz Blanco, Espanya.<br />Contacte: <a href=\"mailto:draftedfood@gmail.com\">draftedfood@gmail.com</a>",
     "privacidad.datosHeader": "Quines dades es recullen",
@@ -5360,6 +5362,7 @@ const TEXTOS = {
     "cerrarSesion.pendientesTitulo": "Hi ha canvis sense desar",
     "cerrarSesion.pendientesTexto": "Alguns canvis d'aquest dispositiu encara no han arribat al teu compte ({n}). Si tanques la sessió ara, es perdran.",
     "cerrarSesion.noSaldranTexto": "Hi ha canvis que no es poden desar des d'aquí ({n}): es perdran en tancar la sessió. Si els vols conservar, descarrega abans les teves dades a Ajustos → Privacitat.",
+    "cerrarSesion.noSaldranTextoFuera": "Hi ha canvis que no es poden desar des d'aquí ({n}): es perdran en tancar la sessió.",
     "cerrarSesion.esperar": "Espera que es desin",
     "cerrarSesion.esperando": "Desant… La sessió es tancarà quan arribin al teu compte.",
     "cerrarSesion.esperandoSinConexion": "Sense connexió: es desaran quan torni, i llavors es tancarà la sessió.",
@@ -5548,7 +5551,7 @@ const TEXTOS = {
     "privacidad.datosPeriodo": "<strong>Període</strong> (només si fas servir aquesta secció): els dies de regla i de relacions que marquis són dades de salut i <strong>es desen únicament al teu dispositiu</strong>; no s'envien als nostres servidors ni a ningú. Desapareixen si esborres les dades de l'app o del navegador.",
     "privacidad.datosNotificaciones": "<strong>Avisos</strong>: si actives el recordatori de pesada o l'avís per descongelar, es desa en un registre a part el just per enviar-te'ls: un identificador tècnic de cada dispositiu on els vols rebre (fins a 10), el teu idioma, quins avisos tens activats i, per al recordatori de pesada, quantes vegades a la setmana et peses, si el tens en pausa i la data de la teva última pesada, <strong>mai el pes</strong>. Així el servidor sap a qui ha d'avisar sense llegir la resta de les teves dades. S'esborra en desactivar els dos avisos o en eliminar el compte; en tancar la sessió, aquell dispositiu surt de la llista.",
     "privacidad.datosConsentimientos": "<strong>Els teus consentiments</strong>: l'any de naixement que declares en entrar i quins textos acceptes (els termes i el consentiment per a les teves dades de salut), amb la data i la versió de cadascun. Serveixen per poder demostrar que vas donar el teu consentiment; els pots veure a Ajustos → Privacitat.",
-    "privacidad.datosDispositivo": "<strong>Al teu dispositiu</strong>: a més del període, l'app desa al teu navegador els canvis que fas a les teves dades (també les de salut, com una nit de son) mentre encara no han arribat al teu compte, perquè no es perdin si et quedes sense connexió o tanques l'app; s'esborren del dispositiu tan bon punt hi arriben o, com a molt tard, en tancar la sessió o eliminar el compte. També hi desa una còpia de l'entrenament en curs i comoditats com l'idioma o les vistes que tries. Tot això fa falta perquè l'app funcioni, no es fa servir per seguir-te i no s'envia a ningú: l'únic que surt del dispositiu són aquests canvis, cap al teu propi compte.",
+    "privacidad.datosDispositivo": "<strong>Al teu dispositiu</strong>: a més del període, l'app desa al teu navegador els canvis que fas a les teves dades (també les de salut, com una nit de son) mentre encara no han arribat al teu compte, perquè no es perdin si et quedes sense connexió o tanques l'app. S'esborren del dispositiu tan bon punt arriben al teu compte, o en tancar la sessió o eliminar el compte des de l'app; si la sessió es tanca sola (per exemple, en canviar la contrasenya o eliminar el compte des d'un altre dispositiu), poden quedar-se al dispositiu fins que tornis a entrar amb aquest compte o esborris les dades de l'app o del navegador. També hi desa una còpia de l'entrenament en curs i comoditats com l'idioma o les vistes que tries. Tot això fa falta perquè l'app funcioni i no es fa servir per seguir-te; el que surt del dispositiu va només al teu propi compte.",
     "privacidad.datosSuenoPasos": "<strong>Son i passos</strong> (només si els apuntes): les hores i la qualitat del teu son de cada nit i els passos de cada dia. Es desen al teu compte, com la resta del seguiment, i només es fan servir per als teus resums i informes: no canvien els teus objectius ni els teus menús.",
 
     // Bloque MENÚ de la parte estética (26-oct-2026): frases de la cadena de tuppers, días cortos del
@@ -6914,7 +6917,7 @@ const TEXTOS = {
     "editModal.probabilidadDentroGrupo": "Probabilidade dentro do grupo (%)",
 
     "privacidad.titulo": "Política de privacidade — FoodDraft",
-    "privacidad.actualizado": "Última actualización: 19 de novembro de 2026",
+    "privacidad.actualizado": "Última actualización: 20 de novembro de 2026",
     "privacidad.responsableHeader": "Responsable do tratamento",
     "privacidad.responsableTexto": "Pablo Díaz Blanco, España.<br />Contacto: <a href=\"mailto:draftedfood@gmail.com\">draftedfood@gmail.com</a>",
     "privacidad.datosHeader": "Que datos se recollen",
@@ -7344,6 +7347,7 @@ const TEXTOS = {
     "cerrarSesion.pendientesTitulo": "Hai cambios sen gardar",
     "cerrarSesion.pendientesTexto": "Algúns cambios deste dispositivo aínda non chegaron á túa conta ({n}). Se pechas a sesión agora, perderanse.",
     "cerrarSesion.noSaldranTexto": "Hai cambios que non se poden gardar desde aquí ({n}): perderanse ao pechar a sesión. Se queres conservalos, descarga antes os teus datos en Axustes → Privacidade.",
+    "cerrarSesion.noSaldranTextoFuera": "Hai cambios que non se poden gardar desde aquí ({n}): perderanse ao pechar a sesión.",
     "cerrarSesion.esperar": "Agardar a que se garden",
     "cerrarSesion.esperando": "Gardando… A sesión pecharase en canto cheguen á túa conta.",
     "cerrarSesion.esperandoSinConexion": "Sen conexión: gardaranse cando volva, e entón pecharase a sesión.",
@@ -7532,7 +7536,7 @@ const TEXTOS = {
     "privacidad.datosPeriodo": "<strong>Período</strong> (só se usas esa sección): os días de regra e de relacións que marques son datos de saúde e <strong>gárdanse unicamente no teu dispositivo</strong>; non se envían aos nosos servidores nin a ninguén. Desaparecen se borras os datos da app ou do navegador.",
     "privacidad.datosNotificaciones": "<strong>Avisos</strong>: se activas o recordatorio de pesaxe ou o aviso para descongelar, gárdase nun rexistro á parte o xusto para enviarchos: un identificador técnico de cada dispositivo onde queres recibilos (ata 10), o teu idioma, que avisos tes activados e, para o recordatorio de pesaxe, cantas veces á semana te pesas, se o tes en pausa e a data da túa última pesaxe, <strong>nunca o peso</strong>. Así o servidor sabe a quen avisar sen ler o resto dos teus datos. Bórrase ao desactivar os dous avisos ou ao eliminar a conta; ao pechar a sesión, ese dispositivo sae da lista.",
     "privacidad.datosConsentimientos": "<strong>Os teus consentimentos</strong>: o ano de nacemento que declaras ao entrar e que textos aceptas (os termos e o consentimento para os teus datos de saúde), coa data e a versión de cada un. Serven para poder demostrar que deches o teu consentimento; podes velos en Axustes → Privacidade.",
-    "privacidad.datosDispositivo": "<strong>No teu dispositivo</strong>: ademais do período, a app garda no teu navegador os cambios que fas nos teus datos (tamén os de saúde, como unha noite de sono) mentres aínda non chegaron á túa conta, para que non se perdan se quedas sen conexión ou pechas a app; bórranse do dispositivo en canto chegan ou, como moi tarde, ao pechar a sesión ou eliminar a conta. Tamén garda unha copia do adestramento en curso e comodidades como o idioma ou as vistas que escolles. Todo isto fai falta para que a app funcione, non se usa para seguirte e non se envía a ninguén: o único que sae do dispositivo son eses cambios, cara á túa propia conta.",
+    "privacidad.datosDispositivo": "<strong>No teu dispositivo</strong>: ademais do período, a app garda no teu navegador os cambios que fas nos teus datos (tamén os de saúde, como unha noite de sono) mentres aínda non chegaron á túa conta, para que non se perdan se quedas sen conexión ou pechas a app. Bórranse do dispositivo en canto chegan á túa conta, ou ao pechar a sesión ou eliminar a conta desde a app; se a sesión se pecha soa (por exemplo, ao cambiar o contrasinal ou eliminar a conta desde outro dispositivo), poden quedar no dispositivo ata que volvas entrar con esa conta ou borres os datos da app ou do navegador. Tamén garda unha copia do adestramento en curso e comodidades como o idioma ou as vistas que escolles. Todo isto fai falta para que a app funcione e non se usa para seguirte; o que sae do dispositivo vai só á túa propia conta.",
     "privacidad.datosSuenoPasos": "<strong>Sono e pasos</strong> (só se os apuntas): as horas e a calidade do teu sono de cada noite e os pasos de cada día. Gárdanse na túa conta, como o resto do seguimento, e só se usan para os teus resumos e informes: non cambian os teus obxectivos nin os teus menús.",
 
     // Bloque MENÚ de la parte estética (26-oct-2026): frases de la cadena de tuppers, días cortos del
@@ -8898,7 +8902,7 @@ const TEXTOS = {
     "editModal.probabilidadDentroGrupo": "Taldearen barruko probabilitatea (%)",
 
     "privacidad.titulo": "Pribatutasun-politika — FoodDraft",
-    "privacidad.actualizado": "Azken eguneratzea: 2026ko azaroaren 19",
+    "privacidad.actualizado": "Azken eguneratzea: 2026ko azaroaren 20",
     "privacidad.responsableHeader": "Tratamenduaren arduraduna",
     "privacidad.responsableTexto": "Pablo Díaz Blanco, Espainia.<br />Kontaktua: <a href=\"mailto:draftedfood@gmail.com\">draftedfood@gmail.com</a>",
     "privacidad.datosHeader": "Zein datu biltzen diren",
@@ -9328,6 +9332,7 @@ const TEXTOS = {
     "cerrarSesion.pendientesTitulo": "Gorde gabeko aldaketak daude",
     "cerrarSesion.pendientesTexto": "Gailu honetako aldaketa batzuk oraindik ez dira zure kontura iritsi ({n}). Orain saioa ixten baduzu, galdu egingo dira.",
     "cerrarSesion.noSaldranTexto": "Hemendik gorde ezin diren aldaketak daude ({n}): saioa ixtean galdu egingo dira. Gorde nahi badituzu, deskargatu lehenago zure datuak Ezarpenak → Pribatutasuna atalean.",
+    "cerrarSesion.noSaldranTextoFuera": "Hemendik gorde ezin diren aldaketak daude ({n}): saioa ixtean galdu egingo dira.",
     "cerrarSesion.esperar": "Itxaron gorde arte",
     "cerrarSesion.esperando": "Gordetzen… Zure kontura iristen direnean itxiko da saioa.",
     "cerrarSesion.esperandoSinConexion": "Konexiorik gabe: konexioa itzultzean gordeko dira, eta orduan itxiko da saioa.",
@@ -9516,7 +9521,7 @@ const TEXTOS = {
     "privacidad.datosPeriodo": "<strong>Aldia</strong> (atal hori erabiltzen baduzu soilik): markatzen dituzun hileroko eta harremanen egunak osasun-datuak dira eta <strong>zure gailuan soilik gordetzen dira</strong>; ez dira gure zerbitzarietara ez inorri bidaltzen. Aplikazioaren edo nabigatzailearen datuak ezabatzen badituzu, desagertu egiten dira.",
     "privacidad.datosNotificaciones": "<strong>Abisuak</strong>: pisatze-gogorarazpena edo desizozteko abisua aktibatzen baduzu, erregistro bereizi batean gordetzen da horiek bidaltzeko behar dena bakarrik: jaso nahi dituzun gailu bakoitzaren identifikatzaile tekniko bat (10 arte), zure hizkuntza, zein abisu dituzun aktibatuta eta, pisatze-gogorarazpenerako, astean zenbat aldiz pisatzen zaren, etenda daukazun eta zure azken pisaketaren data, <strong>inoiz ez pisua</strong>. Horrela, zerbitzariak badaki nori abisatu zure gainerako datuak irakurri gabe. Bi abisuak desaktibatzean edo kontua ezabatzean ezabatzen da; saioa ixtean, gailu hori zerrendatik ateratzen da.",
     "privacidad.datosConsentimientos": "<strong>Zure baimenak</strong>: sartzean adierazten duzun jaiotze-urtea eta onartzen dituzun testuak (baldintzak eta zure osasun-datuetarako baimena), bakoitzaren data eta bertsioarekin. Zure baimena eman zenuela frogatu ahal izateko balio dute; Ezarpenak → Pribatutasuna atalean ikus ditzakezu.",
-    "privacidad.datosDispositivo": "<strong>Zure gailuan</strong>: hilekoaz gain, aplikazioak zure nabigatzailean gordetzen ditu zure datuetan egiten dituzun aldaketak (osasun-datuetakoak ere bai, adibidez gau bateko loa) zure kontura iritsi arte, konexiorik gabe geratzen bazara edo aplikazioa ixten baduzu gal ez daitezen; gailutik ezabatzen dira iritsi bezain laster edo, beranduenez, saioa ixtean edo kontua ezabatzean. Martxan dagoen entrenamenduaren kopia bat eta erosotasunak ere gordetzen ditu, hala nola hizkuntza edo aukeratzen dituzun ikuspegiak. Hori guztia beharrezkoa da aplikazioak funtziona dezan, ez da zu jarraitzeko erabiltzen eta ez zaio inori bidaltzen: gailutik ateratzen den bakarra aldaketa horiek dira, zure kontura.",
+    "privacidad.datosDispositivo": "<strong>Zure gailuan</strong>: hilekoaz gain, aplikazioak zure nabigatzailean gordetzen ditu zure datuetan egiten dituzun aldaketak (osasun-datuetakoak ere bai, adibidez gau bateko loa) zure kontura iritsi arte, konexiorik gabe geratzen bazara edo aplikazioa ixten baduzu gal ez daitezen. Gailutik ezabatzen dira zure kontura iritsi bezain laster, edo aplikaziotik saioa ixtean edo kontua ezabatzean; saioa bere kabuz ixten bada (adibidez, beste gailu batetik pasahitza aldatzean edo kontua ezabatzean), gailuan gera daitezke kontu horrekin berriro sartu arte edo aplikazioaren edo nabigatzailearen datuak ezabatu arte. Martxan dagoen entrenamenduaren kopia bat eta erosotasunak ere gordetzen ditu, hala nola hizkuntza edo aukeratzen dituzun ikuspegiak. Hori guztia beharrezkoa da aplikazioak funtziona dezan, eta ez da zu jarraitzeko erabiltzen; gailutik ateratzen dena zure kontura bakarrik doa.",
     "privacidad.datosSuenoPasos": "<strong>Loa eta urratsak</strong> (apuntatzen badituzu soilik): gau bakoitzeko loaren orduak eta kalitatea, eta egun bakoitzeko urratsak. Zure kontuan gordetzen dira, gainerako jarraipena bezala, eta zure laburpen eta txostenetarako soilik erabiltzen dira: ez dituzte zure helburuak ez zure menuak aldatzen.",
 
     // Bloque MENÚ de la parte estética (26-oct-2026): frases de la cadena de tuppers, días cortos del

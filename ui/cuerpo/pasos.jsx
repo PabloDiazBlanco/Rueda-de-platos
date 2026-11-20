@@ -51,8 +51,13 @@ export function PasosHoy({ cuerpo, idioma, navegar }) {
           onFocus={() => { escribiendo.current = true; editado.current = false; }}
           onBlur={() => {
             escribiendo.current = false;
-            const n = editado.current ? leer(texto) : guardados;
-            if (editado.current) guardar(n);
+            // Si no se ha podido guardar (la app bloqueada, un fallo del código), el campo vuelve a lo guardado: no se
+            // queda un número que no está en ninguna parte (revisión de S1b, S4).
+            let n = editado.current ? leer(texto) : guardados;
+            if (editado.current) {
+              const r = guardar(n);
+              if (r !== "aplicada" && r !== "hecha") n = guardados;
+            }
             setTexto(textoGuardado(n));
           }}
           onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}

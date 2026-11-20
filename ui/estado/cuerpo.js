@@ -42,23 +42,27 @@ export function useCuerpo() {
   const motorRef = useRef(null);
   const quitarEscuchas = useRef([]);
 
-  // Hasta que la clave existe (nadie ha apuntado nada todavía), el motor da `null`: se enseña vacío.
-  const ponerDiario = (v) => setDiario(v || diarioVacio());
-  const ponerFavoritos = (v) => setFavoritos(v || favoritosVacios());
+  // Hasta que la clave existe (nadie ha apuntado nada todavía), el motor da `null`: se enseña vacío. `undefined` sería una
+  // clave aún sin cargar: no se toca nada.
+  const ponerDiario = (v) => { if (v !== undefined) setDiario(v || diarioVacio()); };
+  const ponerFavoritos = (v) => { if (v !== undefined) setFavoritos(v || favoritosVacios()); };
 
   // Carga: espera la primera foto del servidor de cada clave (como el getDoc de antes). Sin conexión, con un documento
   // ilegible o de una versión más nueva, lanza (useCargaInicial enseña «Reintentar» o «Actualiza FoodDraft») y no se
   // cambia nada: diario y favoritos se quedan en `null` y las pantallas no dejan apuntar (riesgo D2 del diagnóstico de
   // octubre de 2026: empezar vacío y apuntar «anoche» pisaría meses de datos; con el motor ya no podría, pero así la
   // pantalla no enseña un diario vacío que no es el de la cuenta).
+  // Lo que se pone al terminar es lo que se ve **justo después de suscribirse** (`motor.valor`), no lo que devolvió cada
+  // `cargar`: si una clave llega antes que la otra y entretanto cambia (una foto de otro aparato, la cola de otra
+  // pestaña), el valor de su `cargar` ya sería viejo y la suscripción no avisa de lo pasado (revisión de S1b, M5).
   async function cargar() {
     const motor = await motorDeLaSesion();
-    const [d, f] = await Promise.all([motor.cargar(CLAVE_DIARIO), motor.cargar(CLAVE_FAVORITOS)]);
+    await Promise.all([motor.cargar(CLAVE_DIARIO), motor.cargar(CLAVE_FAVORITOS)]);
     quitarEscuchas.current.forEach((q) => q());
     quitarEscuchas.current = [motor.suscribir(CLAVE_DIARIO, ponerDiario), motor.suscribir(CLAVE_FAVORITOS, ponerFavoritos)];
     motorRef.current = motor;
-    ponerDiario(d);
-    ponerFavoritos(f);
+    ponerDiario(motor.valor(CLAVE_DIARIO));
+    ponerFavoritos(motor.valor(CLAVE_FAVORITOS));
   }
   useEffect(() => () => quitarEscuchas.current.forEach((q) => q()), []);
 

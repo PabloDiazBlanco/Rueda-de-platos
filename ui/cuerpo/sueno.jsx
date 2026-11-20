@@ -7,7 +7,7 @@
 // corrige esa noche. Debajo, los últimos 30 días y el enlace al constructor (premium) para cruzarlo con
 // lo demás. Sin hambre ni energía (descartados el 26-oct). Los datos, en el diario del cuerpo
 // (logica/cuerpo-diario.js, ui/estado/cuerpo.js).
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Link2, ChevronRight, Trash2 } from "lucide-react";
 import { t } from "i18n";
 import { SUENO_MIN, SUENO_MAX, CALIDADES, calidadDeCara, caraDeCalidad, redondearCuarto, mediaSinHuecos } from "cuerpo-diario";
@@ -63,12 +63,24 @@ export function SuenoView({ cuerpo, idioma, navegar }) {
   const [aviso, setAviso] = useState(null);
   const [lectura, setLectura] = useState(null);
 
-  // Al cambiar de noche (tocando una barra), se cargan sus valores (o los de la última vez).
+  // Al cambiar de noche (tocando una barra), se cargan sus valores (o los de la última vez). Desde R4 el diario se
+  // escucha en vivo: si otro aparato apunta o corrige esa noche, el formulario también se pone al día (si no, el botón
+  // diría «Corregir» con los valores viejos y, al tocarlo, lo viejo ganaría con una hora más nueva). Salvo que la
+  // persona ya haya movido algo: entonces se respeta lo suyo, que es lo que apuntará (revisión de S1b, M4, como el campo
+  // de los pasos).
+  const tocado = useRef(false);
+  const nocheDelFormulario = useRef(fecha);
+  const claveNoche = deEsaNoche ? `${deEsaNoche.horas}|${deEsaNoche.calidad}` : "";
   useEffect(() => {
+    if (nocheDelFormulario.current !== fecha) {
+      nocheDelFormulario.current = fecha;
+      tocado.current = false;
+    }
+    if (tocado.current) return;
     const b = deEsaNoche || cuerpo.ultimoSueno(fecha) || { horas: 7, calidad: 6 };
     setHoras(b.horas);
     setCara(caraDeCalidad(b.calidad) ?? 2);
-  }, [fecha, !!cuerpo.diario]);
+  }, [fecha, !!cuerpo.diario, claveNoche]);
   useEffect(() => {
     if (!aviso) return;
     const id = setTimeout(() => setAviso(null), 2200);
@@ -79,10 +91,14 @@ export function SuenoView({ cuerpo, idioma, navegar }) {
 
   const nocheTexto = fecha === hoy ? t(idioma, "cuerpo.sueno.anoche") : t(idioma, "cuerpo.sueno.nocheDel", { fecha: fechaDia(fecha + "T12:00:00", idioma) });
   // Desde R4 se guarda como una operación del motor de sincronización (ui/estado/cuerpo.js): «Apuntado» solo si de
-  // verdad se ha hecho (o ya estaba así); si la app está bloqueada o falla, no se dice.
+  // verdad se ha hecho (o ya estaba así). Si no, no se dice nada, a propósito: con la app bloqueada (versión más nueva,
+  // cuenta eliminada) la pantalla entera cambia sola, y «error» es un fallo del código que ya queda en la consola.
   function apuntar() {
     const r = cuerpo.apuntarSueno(redondearCuarto(horas), calidadDeCara(cara), fecha);
-    if (r === "aplicada" || r === "hecha") setAviso(t(idioma, "cuerpo.sueno.apuntado", { noche: nocheTexto.toLowerCase() }));
+    if (r === "aplicada" || r === "hecha") {
+      tocado.current = false;
+      setAviso(t(idioma, "cuerpo.sueno.apuntado", { noche: nocheTexto.toLowerCase() }));
+    }
   }
 
   const ult7 = cuerpo.ultimosDias(7, hoy);
@@ -103,7 +119,7 @@ export function SuenoView({ cuerpo, idioma, navegar }) {
         <div style={{ textAlign: "center", fontFamily: FUENTE_TITULOS, fontSize: 30, color: "var(--green-dark)", marginTop: 2 }} aria-live="polite">{horasTexto(horas, idioma)}</div>
         <input
           type="range" min={SUENO_MIN} max={SUENO_MAX} step={0.25} value={horas}
-          onChange={(e) => setHoras(Number(e.target.value))}
+          onChange={(e) => { tocado.current = true; setHoras(Number(e.target.value)); }}
           aria-label={t(idioma, "cuerpo.sueno.horasDormidas")} aria-valuetext={horasTexto(horas, idioma)}
           style={{ width: "100%", accentColor: "var(--green)", margin: "8px 0 2px", minHeight: 32 }}
         />
@@ -113,7 +129,7 @@ export function SuenoView({ cuerpo, idioma, navegar }) {
         <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 12, color: "var(--ink-soft)", margin: "10px 0 4px" }}>{t(idioma, "cuerpo.sueno.calidad")}</div>
         <div role="radiogroup" aria-label={t(idioma, "cuerpo.sueno.calidad")} style={{ display: "flex", gap: 4 }}>
           {CALIDADES.map((_, k) => (
-            <button key={k} role="radio" aria-checked={cara === k} onClick={() => setCara(k)}
+            <button key={k} role="radio" aria-checked={cara === k} onClick={() => { tocado.current = true; setCara(k); }}
               style={{ flex: 1, border: `1px solid ${cara === k ? "var(--green)" : "var(--line)"}`, background: cara === k ? "var(--green-soft)" : "var(--paper)", borderRadius: 10, padding: "6px 0 4px", minHeight: 48, fontFamily: FUENTE_TEXTO, fontSize: 10.5, color: cara === k ? "var(--green-dark)" : "var(--ink-soft)", fontWeight: cara === k ? 700 : 400 }}>
               <Cara k={k} />{nombresCara[k]}
             </button>
