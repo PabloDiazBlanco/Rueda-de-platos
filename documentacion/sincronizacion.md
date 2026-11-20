@@ -215,14 +215,22 @@ camino de antes (`window.storage.set`) para esas claves.
 - **Cerrar sesión con cambios sin enviar** (D-R4-4, `ui/comun/cerrar-sesion.jsx`): la confirmación dice cuántos cambios
   aún no han llegado a la cuenta (`motor.porEnviar()`) y deja **esperar** (se envían ya y la sesión se cierra sola en
   cuanto salen; sin conexión, cuando vuelva) o **cerrar igualmente**. Los que no van a salir (apartados, de una versión
-  más nueva) se cuentan aparte y el texto recuerda que «Descargar mis datos» los saca. Con la app bloqueada (versión,
-  cuenta eliminada) o el envío parado no se ofrece esperar.
+  más nueva) se cuentan aparte y el texto recuerda que «Descargar mis datos» los saca (salvo desde una pantalla sin
+  Ajustes, o sin motor, donde no se puede descargar). Con la app bloqueada (versión más nueva, también si la ha encontrado
+  una clave que no va por el motor; cuenta eliminada) o el envío parado no se ofrece esperar. **Sin motor** (no ha podido
+  arrancar en esta visita), la confirmación cuenta igualmente lo que dejó otra visita en la cola del aparato, y cerrar
+  sesión la borra (`borrarColaSinMotor`, `auth-bootstrap.jsx`).
 - **La cuenta eliminada en otro aparato**: `app.jsx` deja de enseñar la app y pone el error de carga sin «Reintentar»
   (`ErrorCarga` con `motivo="eliminada"`): volver a cargar no la trae, y los cargadores que aún no van por el motor
-  tomarían el «no existe» por una cuenta nueva. La sesión se cierra sola en cuanto Authentication lo confirma.
+  tomarían el «no existe» por una cuenta nueva. Además, lo que aún no va por el motor deja de escribir
+  (`window.storage.pausarEscrituras`, en el `alAviso` de `auth-bootstrap.jsx`), para no volver a crear documentos de una
+  cuenta borrada mientras su token aún vale. La sesión se cierra sola en cuanto Authentication lo confirma.
 - **«Descargar mis datos»** (§5.11, `ui/ajustes/exportar.js`): antes de leer nada, `motor.esperarEnvio()` envía lo
   pendiente y espera a que salga (15 s como mucho; si no sale, la descarga falla como sin conexión: no exporta como
-  guardado lo que no lo está). Lo que no va a salir (`motor.sinGuardar()`: apartados y pendientes desconocidas) va en
+  guardado lo que no lo está). Después, las claves del motor **se leen del servidor** (no de lo que se ve): sale
+  exactamente lo que hay en la cuenta, también si durante la espera el servidor rechazó un cambio o lo superó otro
+  aparato. Lo que no va a salir (`motor.sinGuardar()`: apartados, pendientes desconocidas y, con el envío parado por un
+  ritmo anormal, todos los pendientes; entonces `esperarEnvio` resuelve en vez de fallar) va en
   `soloEsteAparato.cambiosSinGuardar` y no bloquea la descarga. Los campos técnicos (`_sellos`, `_aplicadas`, `_t`, `_g`,
   `_e`) no salen (`sinCamposTecnicos`, `logica/exportacion.js`; `VERSION_EXPORTACION` 2).
 - **`navigator.storage.persist()`** (§5.12, `pedirAlmacenPersistente` en `auth-bootstrap.jsx`): se pide una vez por
@@ -230,8 +238,11 @@ camino de antes (`window.storage.set`) para esas claves.
   Chrome y los demás Chromium nunca abren una ventana de permiso para esto. En Firefox (que sí pregunta) y Safari no se
   pide: una ventana de permiso nueva es una decisión de Pablo.
 - **El texto de privacidad** (D-R4-9, `privacidad.datosDispositivo`, 5 idiomas): los cambios esperan en el dispositivo,
-  también los de salud, hasta que llegan a la cuenta, y se borran al llegar o, como muy tarde, al cerrar sesión o eliminar
-  la cuenta. Pablo decidió el 19-nov que no hace falta volver a firmar (mismos datos, finalidad y destinatarios).
+  también los de salud, hasta que llegan a la cuenta, y se borran al llegar o al cerrar sesión o eliminar la cuenta desde
+  la app; si la sesión se cierra sola (contraseña cambiada o cuenta eliminada en otro dispositivo), pueden quedarse hasta
+  volver a entrar con esa cuenta o borrar los datos del navegador. Lo que sale del dispositivo va solo a la cuenta. Pablo
+  decidió que no hace falta volver a firmar (mismos datos, finalidad y destinatarios). Si cambia lo que hace la cola (lo
+  que guarda o cuándo se borra), este texto cambia con ella.
 
 ## Límites conocidos
 
@@ -261,6 +272,10 @@ camino de antes (`window.storage.set`) para esas claves.
   (también lo suyo), y sin caché persistente cada reconexión vuelve a descargar las claves escuchadas.
 - Las claves con plantilla (los meses del entreno) se pueden registrar (`patrones`), pero no se escuchan solas y una
   confirmada solo sale de la cola mirando una foto: S3 tiene que abrir su escucha cuando hagan falta.
+- La **cuenta eliminada en otro aparato** solo se detecta si tenía documentos de alguna clave del motor (hoy, sueño,
+  pasos o estrellas): una cuenta que nunca los ha usado no la nota hasta que Authentication cierra la sesión. Y hasta
+  detectarla, lo que no va por el motor puede volver a crear documentos de la cuenta borrada mientras su token aún vale,
+  como antes de R4. Se cierra clave a clave al pasar las demás al motor (S2-S4).
 - Un cambio apartado deja la cabecera en «Sin guardar» hasta que sale (al abrir la app se vuelven a probar los que
   lanzaban o el servidor rechazaba) o se cierra sesión. No hay una pantalla que los enseñe uno a uno: los saca «Descargar
   mis datos».

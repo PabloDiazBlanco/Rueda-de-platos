@@ -272,7 +272,9 @@ No importan nada: `comun`, `macros`, `seleccion`, `objetivos`, `resumen-mensual`
 `periodo`, `mapa-corporal`, `consentimientos`, `zip`, `entreno-ejercicios`, `entreno-nombres`,
 `entreno-calculo` y `sincro-sellos`. `auth-bootstrap.jsx` carga `sincro-motor`, `sincro-operaciones` y `cuerpo-diario` (las
 operaciones del registro) con un `import()` dinámico al entrar en la app; si fallaran, la carga de Cuerpo falla como sin
-conexión y «Reintentar» lo vuelve a intentar (`sincronizacion.md`).
+conexión y «Reintentar» lo vuelve a intentar (`sincronizacion.md`). Ojo: `sincro-sellos`, `sincro-operaciones` y
+`sincro-cola` ya los importa también la interfaz sin `import()` (`cuerpo-diario`, la cabecera y cerrar sesión), así que en
+la práctica lo único que puede faltar al arrancar es `sincro-motor`.
 Los tres últimos del entreno reciben `ejercicioDe(id)` y `nombreDe` como funciones, para no depender de la
 biblioteca ni de los nombres. No hay ciclos.
 

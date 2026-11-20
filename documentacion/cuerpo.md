@@ -41,8 +41,12 @@ gráficas, `local/ideas/esteticas/09-graficas.html`. El mapa corporal tiene su p
   conexión; lo que se apunta en otro aparato aparece solo. Cada dato lleva su sello (`dias.<fecha>.sueno`,
   `dias.<fecha>.pasos`, `lista.<id>`): si dos aparatos cambian el mismo, gana el cambio hecho más tarde. La estrella ya
   no «alterna»: poner y quitar son operaciones distintas (un «alternar» repetido tras una respuesta perdida deshacía lo
-  hecho). El hook manda solo lo que cambia (los mismos valores no crean una operación), y el campo de los pasos no se
-  pone al día con lo que llega mientras se escribe en él. Las versiones viven en `VERSIONES`
+  hecho). El hook manda solo lo que cambia (los mismos valores no crean una operación). Los formularios se ponen al día
+  con lo que llega de otro aparato, salvo mientras se están tocando: el campo de los pasos mientras se escribe en él, y
+  el de Sueño en cuanto se mueve el deslizador o se elige cara (lo de la persona es lo que se apunta).
+- **Favoritos del constructor**: el favorito guarda el montaje con su `pregunta` siempre de texto. Un montaje propio
+  (una pregunta hecha a la que se le ha cambiado un hueco, o la pregunta libre) va como `"libre"`, y su id sale del
+  mismo `spec` que se guarda, para que al abrirlo desde Informes la estrella salga encendida. Las versiones viven en `VERSIONES`
   (`logica/versiones.js`). Las migraciones del diario, los favoritos y el período **conservan lo que no conocen**
   (un campo de un día o de un sueño, un favorito con algo de más), para que una copia vieja de la app no lo borre;
   un favorito de un tipo desconocido sí se quita. Corregir a mano un sueño lo rehace entero.

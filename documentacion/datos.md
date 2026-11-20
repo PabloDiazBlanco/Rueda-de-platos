@@ -345,9 +345,11 @@ en cualquier Excel) y en un CSV por tabla (formato internacional: comas y punto 
 - **Nada se escribe**: la descarga no guarda ni migra nada en la nube.
 - **Lo que va por el motor de sincronización** (R4, S1b): antes de leer nada se envía lo que espera en la cola del aparato
   y se espera a que salga (`motor.esperarEnvio`, 15 s como mucho); si no sale (sin conexión), no se descarga nada, para no
-  presentar como guardado lo que no lo está. Lo que no puede salir (apartado, o de una versión más nueva de la app) no
-  bloquea la descarga: va aparte, en `soloEsteAparato.cambiosSinGuardar`, y el `LEEME` lo explica. Los campos técnicos
-  del motor (`_sellos`, `_aplicadas`, `_t`, `_g`, `_e`) no salen.
+  presentar como guardado lo que no lo está. Después, sus claves (sueño, pasos y favoritos) se leen del servidor, no de lo
+  que tiene cargado el hook: sale lo que hay en la cuenta. Lo que no puede salir (apartado, de una versión más nueva de la
+  app, o todo si el envío está parado por un ritmo anormal) no bloquea la descarga: va aparte, en
+  `soloEsteAparato.cambiosSinGuardar`, y el `LEEME` lo explica. Los campos técnicos del motor (`_sellos`, `_aplicadas`,
+  `_t`, `_g`, `_e`) no salen.
 - **Al añadir una clave o un campo**: si es de la cuenta, tiene que llegar a la exportación (en `datos.json` sale
   solo si lo lleva un hook que ya se exporta; una clave nueva necesita su sitio en `construirExportacion`) y a su
   tabla en `diccionario-datos.md`. Si cambia la forma de `datos.json` o de una tabla (CSV y hoja del Excel), sube `VERSION_EXPORTACION`.
