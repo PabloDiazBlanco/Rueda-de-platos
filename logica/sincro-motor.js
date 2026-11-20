@@ -986,8 +986,12 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
   // los pendientes que esta copia no conoce; y, con el envío parado por un ritmo anormal (no sale nada hasta recargar),
   // todos los pendientes. «Descargar mis datos» los saca aparte (§5.11): la descarga es un derecho y no puede depender de
   // que salgan. Copia, sin tocar nada.
+  // Las que no están apartadas llevan en la copia el porqué (`motivo`): «desconocida» (de una versión más nueva) o «parado»
+  // (el envío parado); la cola no cambia (revisión de S1b, ronda 2, N2).
   function sinGuardar() {
-    return copiaJSON([...cola.ops, ...memoria, ...locales].filter((e) => e.estado === APARTADA || (e.estado === PENDIENTE && (parado || !registro.operacion(e.op)))));
+    return copiaJSON([...cola.ops, ...memoria, ...locales]
+      .filter((e) => e.estado === APARTADA || (e.estado === PENDIENTE && (parado || !registro.operacion(e.op))))
+      .map((e) => (e.estado === APARTADA ? e : { ...e, motivo: registro.operacion(e.op) ? "parado" : MOTIVOS.DESCONOCIDA })));
   }
   // Envía ya lo que se pueda y espera a que salga (§5.11: «Descargar mis datos» no exporta cambios sin confirmar como si
   // lo estuvieran). Resuelve cuando ya no queda nada que esta copia pueda enviar (`porEnviar` a 0; lo de `sinGuardar` no

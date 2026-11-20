@@ -28,12 +28,15 @@ import { crearZip, leerZip } from "zip";
 import { CLAVE_DIARIO, CLAVE_FAVORITOS, CLAVES_CUERPO } from "cuerpo-diario";
 import { leerPeriodoLocal } from "../cuerpo/periodo.jsx";
 
-// Una clave del motor tal como está en el servidor, con su migración de siempre (`null` si aún no existe). Un JSON roto
-// lanza: la descarga falla en vez de salir sin esos datos.
-async function leerClaveDelServidor(clave) {
-  const res = await window.storage.get(clave, false);
-  if (!res || !res.value) return null;
-  return CLAVES_CUERPO[clave].migrar(JSON.parse(res.value));
+// Las claves del motor tal como están en el servidor, con su migración de siempre (`null` la que aún no existe). Un JSON
+// roto lanza: la descarga falla en vez de salir sin esos datos. Se leen con una **transacción de solo lectura** y no con
+// `window.storage.get`: un `getDoc` de un documento que la app ya escucha comparte la vista de esa escucha, y justo
+// después de enviar puede no traer aún lo que se acaba de escribir (las escrituras de una transacción no se aplican en
+// local; diseño de R4, §3). La transacción siempre lee del servidor (revisión de S1b, ronda 2, N1). Cuesta lo mismo: una
+// lectura por clave.
+async function leerClavesDelServidor(claves) {
+  const { leidos } = await window.storage.transaccion(claves, (textos) => ({ escribir: {}, leidos: textos }));
+  return claves.map((clave) => (leidos[clave] ? CLAVES_CUERPO[clave].migrar(JSON.parse(leidos[clave])) : null));
 }
 
 function zonaHorariaDelAparato() {
@@ -71,9 +74,11 @@ export async function descargarTodosMisDatos({ data, menuCompleto, menuSimple, d
     if (!motor) throw new Error("Sin el motor de sincronización no se sabe qué hay sin guardar");
     await motor.esperarEnvio();
     cambiosSinGuardar = motor.sinGuardar();
-    [meses, cuenta, diario, favoritos] = await Promise.all([
-      entreno.cargarTodosLosMeses(), window.leerCuentaParaExportar(), leerClaveDelServidor(CLAVE_DIARIO), leerClaveDelServidor(CLAVE_FAVORITOS),
+    let cuerpo;
+    [meses, cuenta, cuerpo] = await Promise.all([
+      entreno.cargarTodosLosMeses(), window.leerCuentaParaExportar(), leerClavesDelServidor([CLAVE_DIARIO, CLAVE_FAVORITOS]),
     ]);
+    [diario, favoritos] = cuerpo;
   } catch (e) {
     console.warn("Descargar mis datos: no se ha podido leer todo:", (e && (e.code || e.message)) || e);
     const error = new Error("lectura");

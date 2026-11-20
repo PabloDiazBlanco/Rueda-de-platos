@@ -4484,7 +4484,8 @@ function grupoExportacion() {
         // no salen, en ninguna profundidad, y lo demás se queda igual. Los cambios sin guardar salen aparte, del más
         // antiguo al más reciente: «a» (2-nov, 08:00 UTC; una operación que esta copia no conoce → motivo «desconocida»)
         // antes que «b» (3-nov, 09:00 UTC; apartada porque el servidor la rechazaba → «rechazada»). Sin ninguno, una lista
-        // vacía. La versión del formato pasa a 2.
+        // vacía. La versión del formato pasa a 2. «c» (4-nov, 07:00 UTC) estaba retenida por el envío parado: sale con su motivo,
+        // «parado», que le pone motor.sinGuardar() (revisión de S1b, ronda 2, N2).
         nombre: "Sin los campos técnicos del motor (R4) y con los cambios de este aparato sin guardar aparte, del más antiguo al más reciente",
         ejecutar: () => {
           const conMarcas = construirExportacion({
@@ -4498,6 +4499,7 @@ function grupoExportacion() {
             cambiosSinGuardar: [
               { id: "b", op: "ponerPasos", args: { fecha: "2026-11-03", pasos: 500 }, creada: Date.UTC(2026, 10, 3, 9, 0), claves: ["k"], estado: "apartada", motivo: "rechazada", error: "permission-denied" },
               { id: "a", op: "operacionNueva", args: { x: 1 }, creada: Date.UTC(2026, 10, 2, 8, 0), claves: ["k"], estado: "pendiente" },
+              { id: "c", op: "ponerSueno", args: { fecha: "2026-11-04" }, creada: Date.UTC(2026, 10, 4, 7, 0), claves: ["k"], estado: "pendiente", motivo: "parado" },
             ],
           });
           const texto = JSON.stringify(conMarcas);
@@ -4518,6 +4520,7 @@ function grupoExportacion() {
               sinGuardar: JSON.stringify([
                 { id: "a", operacion: "operacionNueva", datos: { x: 1 }, hechoEn: "2026-11-02T08:00:00.000Z", motivo: "desconocida" },
                 { id: "b", operacion: "ponerPasos", datos: { fecha: "2026-11-03", pasos: 500 }, hechoEn: "2026-11-03T09:00:00.000Z", motivo: "rechazada" },
+                { id: "c", operacion: "ponerSueno", datos: { fecha: "2026-11-04" }, hechoEn: "2026-11-04T07:00:00.000Z", motivo: "parado" },
               ]),
               vacio: "[]", version: 2,
             }

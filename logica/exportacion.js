@@ -116,8 +116,9 @@ export function sinCamposTecnicos(valor) {
 // Los cambios de este aparato que no se han podido guardar en la cuenta (las entradas de la cola del motor que da
 // `motor.sinGuardar()`), en la forma de la exportación: qué operación era, con qué datos, cuándo se hizo (la hora del
 // reloj del motor, que es la del aparato salvo que este haya visto antes un cambio con una hora más adelantada) y por
-// qué no ha salido (`motivo`: los de sincro-operaciones.js, o «desconocida» si es de una versión más nueva de la app que
-// esta copia no sabe enviar). Del más antiguo al más reciente.
+// qué no ha salido (`motivo`: los de las apartadas de sincro-operaciones.js; «desconocida» si es de una versión más nueva
+// de la app que esta copia no sabe enviar; «parado» si el envío está parado por un ritmo anormal). Una entrada pendiente
+// sin motivo es de una versión más nueva. Del más antiguo al más reciente.
 export function cambiosSinGuardarParaExportar(entradas) {
   return (entradas || [])
     .filter((e) => e && typeof e.op === "string")
@@ -126,7 +127,7 @@ export function cambiosSinGuardarParaExportar(entradas) {
       operacion: e.op,
       datos: e.args === undefined ? null : e.args,
       hechoEn: typeof e.creada === "number" && Number.isFinite(e.creada) ? new Date(e.creada).toISOString() : null,
-      motivo: e.estado === "apartada" ? (e.motivo || null) : "desconocida",
+      motivo: e.motivo || (e.estado === "apartada" ? null : "desconocida"),
     }))
     .sort((a, b) => String(a.hechoEn || "").localeCompare(String(b.hechoEn || "")));
 }

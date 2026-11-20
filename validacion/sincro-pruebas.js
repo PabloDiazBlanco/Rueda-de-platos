@@ -2287,7 +2287,7 @@ function grupoLoQueSeVe() {
           nueva.motor.hacer("sumar", { cantidad: 500 });
           nueva.motor.hacer("ponerDia", { fecha: "d1", valor: 1 });
           await m.avanzar(2000);
-          const viejaVe = `${vieja.motor.porEnviar()}|${vieja.motor.sinGuardar().map((x) => x.op).join(",")}|${vieja.motor.estado().pendientes}`;
+          const viejaVe = `${vieja.motor.porEnviar()}|${vieja.motor.sinGuardar().map((x) => `${x.op}:${x.motivo}`).join(",")}|${vieja.motor.estado().pendientes}`;
           const nuevaVe = `${nueva.motor.porEnviar()}|${nueva.motor.sinGuardar().length}`;
           A.conectar();
           nube.rechazar = (clave) => (clave === LISTA ? "permission-denied" : null);
@@ -2295,7 +2295,7 @@ function grupoLoQueSeVe() {
           await m.avanzar(10000);
           return comparar(
             { viejaVe, nuevaVe, apartada: nueva.motor.sinGuardar().map((x) => `${x.op}:${x.estado}:${x.motivo}`).join(","), porEnviar: nueva.motor.porEnviar(), suma: nube.doc(SUMA) && nube.doc(SUMA).total },
-            { viejaVe: "1|sumar|2", nuevaVe: "2|0", apartada: "crearCosa:apartada:rechazada", porEnviar: 0, suma: 500 }
+            { viejaVe: "1|sumar:desconocida|2", nuevaVe: "2|0", apartada: "crearCosa:apartada:rechazada", porEnviar: 0, suma: 500 }
           );
         },
       },
@@ -2353,8 +2353,8 @@ function grupoLoQueSeVe() {
           const parado = a.motor.estado().parado;
           const r = await resultadoDe(a.motor.esperarEnvio());
           return comparar(
-            { parado, r, sinGuardar: a.motor.sinGuardar().map((x) => `${x.op}:${x.estado}:${x.args.valor}`).join(","), porEnviar: a.motor.porEnviar() },
-            { parado: true, r: "ok", sinGuardar: "ponerDia:pendiente:370", porEnviar: 1 }
+            { parado, r, sinGuardar: a.motor.sinGuardar().map((x) => `${x.op}:${x.estado}:${x.args.valor}:${x.motivo}`).join(","), porEnviar: a.motor.porEnviar(), colaSinMotivo: a.cola().ops.every((x) => !x.motivo) },
+            { parado: true, r: "ok", sinGuardar: "ponerDia:pendiente:370:parado", porEnviar: 1, colaSinMotivo: true }
           );
         },
       },
