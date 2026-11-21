@@ -264,6 +264,10 @@ y R17). No es una clave de `window.storage`: tiene campos propios y lo escribe d
   nada (lo creará el primer aparato con permiso). En Ajustes, ese aparato ve «En este dispositivo no te llegan»
   con el botón «Recibirlos aquí», que pide el permiso y lo apunta sin tocar los interruptores; pulsar «Activadas»
   en uno de los dos avisos también lo apunta, aunque ya estuviera activado.
+  Desde R4 (S2b), los datos principales se escuchan en vivo: un cambio del idioma, de un aviso o del seguimiento de peso
+  hecho en otro aparato llega a cada aparato abierto, y cada uno puede reescribir el buzón una vez (su firma ya no
+  coincide), con lo mismo. No es un bucle (recibir no escribe en `data-v1`, y la segunda vez la firma ya está al día) y se
+  acepta (diseño de R4, §5.11): son unas pocas escrituras más solo cuando cambia algo de esto.
 - **Cuándo se borra**: al quitar los dos avisos (entero, en todos los aparatos: primero el buzón y al final la
   revocación del token) y con «Eliminar cuenta» (`recursiveDelete` de `users/{uid}`; mientras se borra, y después,
   la app no escribe nada más en ese buzón, para no volver a crearlo). Al cerrar sesión, ese aparato sale de la
