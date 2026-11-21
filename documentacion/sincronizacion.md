@@ -146,6 +146,9 @@ deciden como hoy: `cambiosEntre` (solo lo cambiado desde que se abrió la pantal
 contenido y la posición, nunca con `uid()`), y una poda propia que no se lleva los sellos de lo quitado de la semilla.
 El enlace automático de ingredientes antiguos (AUTO_LINK) es de una sola vez: no se aplica a un documento que ya va por el
 motor, porque volvería a enlazar con el de la semilla un ingrediente al que la persona acaba de quitarle el alimento.
+Se nota en la app desde S2b: un ingrediente que se guarda sin alimento y se llama como uno de esa lista («Arroz», «Pasta»,
+«Salmón»…) **se queda sin alimento**; antes se enlazaba solo, con los gramos de AUTO_LINK, la siguiente vez que se abría
+la app. No es un fallo.
 `migrateData` no cambia lo que recibe y no vuelve a poner lo que la persona quitó con el motor (arriba); sin `_sellos` (lo de
 siempre) hace exactamente lo mismo que antes. Una cuenta sin `data-v1` en el servidor parte de `datosNuevos()` (lo mismo con
 que empieza hoy `useDatos`, ya migrado): la primera operación lo crea.
