@@ -69,7 +69,8 @@ function DescargarMisDatos({ fuentes, idioma }) {
 }
 
 // `onEliminarCuenta`: abre la ventana de «Eliminar cuenta» de Ajustes. `fuentes`: los hooks con los datos de la
-// cuenta, para la descarga (data, menuCompleto, menuSimple, despensa, entreno, cuerpo).
+// cuenta que no van por el motor de sincronización, para la descarga (menuCompleto, menuSimple, despensa, entreno; lo
+// que va por el motor se lee del servidor: ui/ajustes/exportar.js).
 export function SeccionPrivacidad({ idioma, fuentes, onEliminarCuenta }) {
   const [retirando, setRetirando] = useState(false);
   const firmas = resumenFirmas(window.consentimientos);
