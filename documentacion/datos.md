@@ -22,8 +22,8 @@ mis datos» y de los estudios: **si cambias la forma de algo guardado, actualíz
 - Las migraciones **conservan lo que no conocen**: una copia vieja de la app no borra un campo que haya añadido
   una más nueva. Al escribir una migración nueva, copia el documento entero (`...guardado`) y limpia solo lo que
   conoce.
-- Las migraciones de una clave que va (o irá) por el motor de sincronización se aplican a cada foto y dentro de cada
-  transacción (`sincronizacion.md`): tienen que ser **deterministas** (nada de `uid()` ni de la hora; un id que falte se
+- Las migraciones de una clave que va (o irá) por el motor de sincronización (desde R4, S2, también `data-v1`) se aplican
+  a cada foto y dentro de cada transacción (`sincronizacion.md`): tienen que ser **deterministas** (nada de `uid()` ni de la hora; un id que falte se
   deriva del contenido y la posición), **no cambiar lo que reciben** y **no volver a poner lo que la persona ha quitado**
   con una operación, aunque «completen lo que falta». `migrateData` ya lo cumple: un alimento de la semilla quitado con el
   motor (su sello en `_sellos`) o un campo suyo dejado en blanco no vuelven, y el enlace automático de ingredientes antiguos
@@ -73,8 +73,9 @@ mis datos» y de los estudios: **si cambias la forma de algo guardado, actualíz
   lectura falla y una escritura queda en cola en memoria hasta que vuelve la conexión (si se cierra la app
   antes, se pierde).
 - **«No existe» no es «no se pudo leer».** `get` devuelve `null` si el documento no existe (cuenta nueva o
-  función sin usar: se empieza vacío) y **lanza** si no se puede leer. Los cargadores de `useDatos`,
-  `useMenu`, `useDespensa` y `useCuerpo` dejan pasar ese error; `useCargaInicial` (`ui/estado/datos.js`), que lanza todos los cargadores
+  función sin usar: se empieza vacío) y **lanza** si no se puede leer. Los cargadores de `useMenu` y `useDespensa`
+  dejan pasar ese error, y los de `useDatos` y `useCuerpo`, que van por el motor de sincronización, fallan igual
+  (`motor.cargar`: sin conexión, la primera foto llega de la caché y no cuenta como «no existe»); `useCargaInicial` (`ui/estado/datos.js`), que lanza todos los cargadores
   a la vez (no dependen entre sí), lo
   recoge y `app.jsx` enseña «No se han podido cargar tus datos · Reintentar» (`ui/comun/error-carga.jsx`),
   que reintenta solo lo que falló. Mientras tanto no se guarda nada. Un hook nuevo que lea de la nube tiene
@@ -89,10 +90,10 @@ mis datos» y de los estudios: **si cambias la forma de algo guardado, actualíz
   ellos.
 - **Datos de una versión más nueva** de la app tampoco son una cuenta nueva ni algo dañado: la lectura falla, no
   se guarda nada y la app enseña «Actualiza FoodDraft» en vez de «Reintentar» (abajo).
-- Si un guardado de los datos principales falla, la cabecera dice «Sin guardar» y se reintenta al volver la
-  conexión; la despensa lo deja en la consola y lo reintenta con el siguiente cambio. Lo que va por el motor de
-  sincronización (sueño, pasos y favoritos) espera en la cola del aparato y la cabecera lo dice («Se guardará al volver la
-  conexión», o «Sin guardar» si algo no puede salir: `sincronizacion.md`, «Lo que ve la persona»).
+- Lo que va por el motor de sincronización (los datos principales desde S2b; sueño, pasos y favoritos desde S1b) espera
+  en la cola del aparato y la cabecera lo dice («Se guardará al volver la conexión», o «Sin guardar» si algo no puede
+  salir: `sincronizacion.md`, «Lo que ve la persona»). La despensa deja en la consola un guardado que falla y lo reintenta
+  con el siguiente cambio; un menú que no se puede guardar sigue en pantalla.
 - El documento padre `users/{uid}` guarda el estado premium (`premium { active, pendiente, stripeCustomerId,
   subscriptionId, updatedAt }`) y los contadores de cuota (`usoFotos`, `usoCocinar`). Es de **solo lectura
   para el cliente**: solo lo escriben las Cloud Functions con el Admin SDK (ver `backend.md`).
@@ -106,7 +107,7 @@ mis datos» y de los estudios: **si cambias la forma de algo guardado, actualíz
 
 | Clave | Lo lleva | `version` | Migración | Casos en `validacion/` |
 |---|---|---|---|---|
-| `rueda-de-platos:data-v1` | `useDatos` (`ui/estado/datos.js`, `STORAGE_KEY`); también lo leen `auth-bootstrap.jsx` y `sendWeighInReminders` (solo de quien tiene el recordatorio de pesaje activado y un buzón sin los datos de pesaje, `backend.md`) | 1 (sin campo = 1: la añade `migrateData`) | `migrateData` | sí, grupos «migrateData» y «Versiones» |
+| `rueda-de-platos:data-v1` | `useDatos` (`ui/estado/datos.js`), **por el motor de sincronización** (R4, S2: operaciones de `logica/datos-operaciones.js` que mandan los hooks del perfil, el peso, el catálogo y los menús; `sincronizacion.md`); también lo leen `auth-bootstrap.jsx` (la pantalla de la primera vez y la copia única desde `localStorage`) y `sendWeighInReminders` (solo de quien tiene el recordatorio de pesaje activado y un buzón sin los datos de pesaje, `backend.md`) | 1 (sin campo = 1: la añade `migrateData`) | `migrateData` (en el motor, `migrarDatos`: también los ids que falten) | sí, grupos «migrateData», «Versiones» y «Sincronización (R4, S2a/S2b)» |
 | `rueda-de-platos:menu-v1`, `history-v1` | `useMenu` (`MENU_COMPLETO`) | 1, sin campo: lista suelta (el sobre se lee, aún no se escribe) | ninguna (`leerMenuGuardado`, `leerHistorialGuardado`) | sí, grupo «Versiones» |
 | `rueda-de-platos:menu-simple-v1`, `history-simple-v1` | `useMenu` (`MENU_SIMPLE`) | ídem | ídem | ídem |
 | `rueda-de-platos:despensa-v1` | `useDespensa` | 1 | `migrarDespensa` (`logica/despensa.js`) | sí |
@@ -156,7 +157,8 @@ hook la reescribía (auditoría de noviembre de 2026, R12 y el primer paso de R1
   toda escritura de la misma clave la espera (aunque otra lectura la haya dado por leída entretanto), para que
   ninguna se adelante a otra pedida antes. «Eliminar cuenta» pausa además las escrituras que estuvieran
   esperándola (`pausarEscrituras`): si no, saldrían después del borrado y volverían a crear documentos. La copia de
-  los datos antiguos del navegador (`migrateLocalDataIfNeeded`) también escribe por aquí.
+  los datos antiguos del navegador (`migrateLocalDataIfNeeded`) escribe con una transacción por clave (que lee justo
+  antes, y solo escribe si la clave no existe).
 - **Lo que no pasa por `window.storage`**: el buzón de avisos y las firmas (no son claves). Con el bloqueo,
   `app.jsx` deja de sincronizar el buzón; cerrar sesión desde «Actualiza FoodDraft» sí quita este aparato del
   buzón (no toca nada más).
@@ -185,7 +187,8 @@ hook la reescribía (auditoría de noviembre de 2026, R12 y el primer paso de R1
   la memoria (una pestaña o una PWA abierta en segundo plano desde antes de actualizar, en un segundo aparato).
   Es el caso de dos aparatos que se pisan (R4, punto 15 del plan). Se cierra para cada clave cuando pasa al motor de
   sincronización, que escucha en vivo y escribe con transacciones (`sincronizacion.md`): desde S1b, el sueño, los pasos y
-  los favoritos.
+  los favoritos; desde S2, los datos principales. Una copia de la app abierta desde antes de subir el motor sigue
+  guardando a ciegas hasta que se recarga (`sincronizacion.md`, «Límites conocidos»).
 
 ### Subir una versión
 
@@ -342,8 +345,9 @@ en cualquier Excel) y en un CSV por tabla (formato internacional: comas y punto 
 `ui/ajustes/exportar.js` (reunir, empaquetar, releer y descargar) y el puente `window.leerCuentaParaExportar`
 (`auth-bootstrap.jsx`).
 
-- **De dónde sale**: casi todo, de lo que ya tienen cargado los hooks (lo mismo que se ve en pantalla). Los meses del
-  entreno, con `cargarTodosLosMeses` (estricto); la ficha `users/{uid}`, las firmas, el buzón y lo de Authentication,
+- **De dónde sale**: lo que aún no va por el motor de sincronización (menús, despensa, catálogo y cola del entreno), de lo
+  que ya tienen cargado los hooks (lo mismo que se ve en pantalla). Los meses del entreno, con `cargarTodosLosMeses`
+  (estricto); la ficha `users/{uid}`, las firmas, el buzón y lo de Authentication,
   del servidor en el momento; el período y la cola del entreno, de este aparato. El índice del entreno no va (es una
   caché).
 - **Si una lectura falla, no se descarga nada** y la pantalla lo dice: una copia incompleta presentada como completa
@@ -351,8 +355,8 @@ en cualquier Excel) y en un CSV por tabla (formato internacional: comas y punto 
 - **Nada se escribe**: la descarga no guarda ni migra nada en la nube.
 - **Lo que va por el motor de sincronización** (R4, S1b): antes de leer nada se envía lo que espera en la cola del aparato
   y se espera a que salga (`motor.esperarEnvio`, 15 s como mucho); si no sale (sin conexión), no se descarga nada, para no
-  presentar como guardado lo que no lo está. Después, sus claves (sueño, pasos y favoritos) se leen del servidor, no de lo
-  que tiene cargado el hook: sale lo que hay en la cuenta. Lo que no puede salir (apartado, de una versión más nueva de la
+  presentar como guardado lo que no lo está. Después, sus claves (los datos principales, el sueño, los pasos y los
+  favoritos) se leen del servidor, con su migración, no de lo que tiene cargado el hook: sale lo que hay en la cuenta. Lo que no puede salir (apartado, de una versión más nueva de la
   app, o todo si el envío está parado por un ritmo anormal) no bloquea la descarga: va aparte, en
   `soloEsteAparato.cambiosSinGuardar`, y el `LEEME` lo explica. Los campos técnicos del motor (`_sellos`, `_aplicadas`,
   `_t`, `_g`, `_e`) no salen.
@@ -364,7 +368,9 @@ en cualquier Excel) y en un CSV por tabla (formato internacional: comas y punto 
 La primera vez que una cuenta entra en un navegador con datos antiguos en `localStorage`,
 `migrateLocalDataIfNeeded` (`auth-bootstrap.jsx`) ofrece copiar a la nube las claves `rueda-de-platos:*` que
 haya (sin contar las marcas `:migrated:`), y deja la marca `rueda-de-platos:migrated:<uid>` en el
-dispositivo. Nunca bloquea la carga de la app: si falla, se queda en un aviso de consola.
+dispositivo. Solo pregunta si la cuenta no tiene `data-v1`, y desde R4 (S2b) copia cada clave en su propia transacción
+y **solo si la nube no la tiene** (nunca escribe encima de lo que va por el motor ni de nada); lo hace antes de arrancar
+el motor. Nunca bloquea la carga de la app: si falla, se queda en un aviso de consola y la marca no se pone.
 
 Eliminar la cuenta borra `users/{uid}` entero en el servidor (`functions/deleteAccount.js`, ver `backend.md`) y,
 en el dispositivo desde el que se elimina, las claves de esa cuenta (las que acaban en `:<uid>`).
@@ -388,10 +394,11 @@ en el dispositivo desde el que se elimina, las claves de esa cuenta (las que aca
 
 ## Limitaciones conocidas
 
-- **Última escritura gana**: cada hook lee una vez al montar y luego escribe el documento entero. Dos
-  dispositivos (o dos pestañas) abiertos a la vez se pisan. Las sesiones de entreno sí se fusionan por `id`. Se
-  arregla clave a clave al pasarlas al motor de sincronización (R4, `sincronizacion.md`): ya no pasa con el sueño, los
-  pasos ni los favoritos (S1b).
+- **Última escritura gana** en lo que aún no va por el motor: esos hooks leen una vez al montar y luego escriben el
+  documento entero, así que dos dispositivos (o dos pestañas) abiertos a la vez se pisan. Las sesiones de entreno sí se
+  fusionan por `id`. Se arregla clave a clave al pasarlas al motor de sincronización (R4, `sincronizacion.md`): ya no pasa
+  con el sueño, los pasos ni los favoritos (S1b), ni con los datos principales (S2: perfil, peso, catálogo, comidas y
+  listas). Quedan el entreno (S3), los menús y la despensa (S4).
 - Una copia vieja de la app que guarda desde la memoria lo que leyó antes de una versión nueva no se detecta
   (ver «Versiones y copias viejas de la app»): es el caso de dos aparatos (R4).
 - Detalle de todos los riesgos: `local/diagnostico-2026-10/07-datos-y-deuda.md`.

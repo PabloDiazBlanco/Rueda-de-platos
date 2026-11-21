@@ -112,8 +112,10 @@ ui/estilos.js           tipografías (FUENTE_TEXTO, FUENTE_TITULOS, FUENTE_MONO)
 ui/pantallas.jsx        tabla destino (`tab`) → pantalla (PANTALLAS)
 ui/estado/              hooks: datos.js (useDatos, usePremium, useCargaInicial, useVersionMayor, useEstadoMotor), menu.js (useMenu, el mismo
                           para Menú completo y simple), catalogo.js, perfil.js, peso.js, despensa.js
-                          (useDespensa), entreno.js (useEntreno), cuerpo.js (useCuerpo, el primero que va por el motor de
-                          sincronización, sincronizacion.md)
+                          (useDespensa), entreno.js (useEntreno), cuerpo.js (useCuerpo). useDatos y useCuerpo van por el
+                          motor de sincronización (sincronizacion.md), y perfil, peso, catálogo y menús mandan operaciones
+                          de data-v1 por useDatos; motor.js (no es un hook) es lo que comparten los dos: el motor de la
+                          sesión y hacer una operación sin que la pantalla se rompa
 ui/comun/               piezas reutilizadas: modal, tarjetas, idioma, categorias (iconos y colores),
                           cerrar-sesion, compartir (BotonCompartir), bloqueo-scroll (useBloqueoScroll), error-carga
                           (pantalla de reintento y «Actualiza FoodDraft»), aviso-motor (el aviso discreto de D-R4-2),
@@ -232,8 +234,12 @@ sincro-motor.js        el motor (crearMotor): cola con cerrojos, escucha, envío
 datos-operaciones.js   los datos principales (data-v1) como operaciones del motor (R4, S2): perfil y alta, peso,
                          catálogo, comidas hechas y listas de la compra (OPERACIONES_DATOS, CLAVES_DATOS), la migración
                          del motor (migrarDatos: migrateData más los ids que falten) y su poda (podarDatos), y lo que
-                         decidirán las pantallas (cambiosEntre, argsPonerPesada, argsCerrarCiclo). Aún no lo importa
-                         nadie de la app: data-v1 pasa al motor en S2b
+                         manda cada pantalla (cambiosParaEditar y las op…: qué operación, o ninguna si no cambia nada;
+                         con cambiosEntre, argsPonerPesada y argsCerrarCiclo). Lo importan sincro-registro.js, los
+                         hooks de ui/estado/ (datos, perfil, peso, catálogo y menús) y ui/ajustes/exportar.js
+sincro-registro.js     el registro del motor de la app (registroDeLaApp): las claves y operaciones de Cuerpo y de
+                         data-v1 (AREAS_DEL_MOTOR), juntas sin que una tape a otra (juntarAreas). Lo carga
+                         auth-bootstrap.jsx con el motor, y validacion/ prueba con él los dos aparatos
 exportacion.js         «Descargar mis datos» (etapa 4 de la auditoría, 12b): construirExportacion (datos.json, con
                          las secciones de documentacion/diccionario-datos.md), sesionesParaExportar (meses + cola),
                          las tablas con valores en bruto (TABLAS: filasPesadas, filasSeries...), textoCSV (formato
@@ -273,14 +279,16 @@ nada:
 | `sincro-cola` | versiones, sincro-sellos, sincro-operaciones (`ordenar`) |
 | `sincro-motor` | sincro-sellos, sincro-operaciones, sincro-cola, versiones (`errorVersionMayor`) |
 | `datos-operaciones` | migraciones, datos-iniciales, objetivos, peso, sincro-sellos, sincro-operaciones (los resultados) |
+| `sincro-registro` | sincro-operaciones (`crearRegistro`), cuerpo-diario, datos-operaciones |
 
 No importan nada: `comun`, `macros`, `seleccion`, `objetivos`, `resumen-mensual`, `i18n`, `nevera`,
 `periodo`, `mapa-corporal`, `consentimientos`, `zip`, `entreno-ejercicios`, `entreno-nombres`,
-`entreno-calculo` y `sincro-sellos`. `auth-bootstrap.jsx` carga `sincro-motor`, `sincro-operaciones` y `cuerpo-diario` (las
-operaciones del registro) con un `import()` dinámico al entrar en la app; si fallaran, la carga de Cuerpo falla como sin
-conexión y «Reintentar» lo vuelve a intentar (`sincronizacion.md`). Ojo: `sincro-sellos`, `sincro-operaciones` y
-`sincro-cola` ya los importa también la interfaz sin `import()` (`cuerpo-diario`, la cabecera y cerrar sesión), así que en
-la práctica lo único que puede faltar al arrancar es `sincro-motor`.
+`entreno-calculo` y `sincro-sellos`. `auth-bootstrap.jsx` carga `sincro-motor` y `sincro-registro` (que trae las
+operaciones de las áreas: `cuerpo-diario` y `datos-operaciones`) con un `import()` dinámico al entrar en la app; si
+fallaran, la carga de los datos principales y de Cuerpo falla como sin conexión y «Reintentar» lo vuelve a intentar
+(`sincronizacion.md`). Ojo: `sincro-sellos`, `sincro-operaciones`, `sincro-cola`, `cuerpo-diario` y `datos-operaciones` ya los
+importa también la interfaz sin `import()` (los hooks de `ui/estado/`, la cabecera y cerrar sesión), así que en la práctica
+lo único que puede faltar al arrancar es `sincro-motor` (y `sincro-registro`, que no pesa nada).
 Los tres últimos del entreno reciben `ejercicioDe(id)` y `nombreDe` como funciones, para no depender de la
 biblioteca ni de los nombres. No hay ciclos.
 

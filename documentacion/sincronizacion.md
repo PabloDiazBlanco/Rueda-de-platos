@@ -22,15 +22,16 @@ cambian. Lo único nuevo dentro de lo guardado son campos técnicos opcionales (
 `_t`, `_g`, `_e`), que las copias de antes conservan y que no suben ninguna versión.
 
 **Qué claves van ya por el motor: `cuerpo-diario-v1` (sueño y pasos) e `informes-favoritos-v1` (las estrellas de los
-informes)**, desde la subtarea S1b: son el piloto en producción. El motor lo hizo S1a. Reparto (diseño, §6): `data-v1`
-(S2), el entreno (S3), menús y despensa (S4), las comidas por meses (S5, que sube la versión de `data-v1`). Mientras tanto
-**cada clave va por uno de los dos caminos, nunca por los dos**; una operación que toque una clave de cada camino usa el
-de siempre para la que aún no se ha pasado.
+informes)**, desde la subtarea S1b (el piloto), **y `data-v1` (los datos principales: perfil, peso, catálogo, comidas
+hechas y listas de la compra)**, desde S2. El motor lo hizo S1a. Reparto (diseño, §6): el entreno (S3), menús y despensa
+(S4), las comidas por meses (S5, que sube la versión de `data-v1`). Mientras tanto **cada clave va por uno de los dos
+caminos, nunca por los dos**; una operación que toque una clave de cada camino usa el de siempre para la que aún no se ha
+pasado (marcar una comida descuenta de la despensa, y borrar un alimento la limpia, por el camino de antes hasta S4).
 
-**`data-v1` va en dos partes.** Es un solo documento que `useDatos` guarda entero, así que no se puede pasar por áreas
-(el guardado entero de lo que faltara pisaría lo del motor). S2a escribió sus operaciones en lógica pura, con sus casos
-(`logica/datos-operaciones.js`, abajo, «Las operaciones de data-v1»), **sin que nada de la app las use todavía**: `data-v1`
-no está en `registroDelMotor` y los hooks siguen con `setData`. S2b es la que lo pasa al motor.
+**`data-v1` fue en dos partes.** Es un solo documento que `useDatos` guardaba entero, así que no se podía pasar por áreas
+(el guardado entero de lo que faltara habría pisado lo del motor). S2a escribió sus operaciones en lógica pura, con sus
+casos (`logica/datos-operaciones.js`, abajo, «Las operaciones de data-v1»), sin usarlas; S2b lo pasó al motor de una vez
+(abajo, «data-v1 en el motor»).
 
 ## Piezas
 
@@ -40,25 +41,28 @@ no está en `registroDelMotor` y los hooks siguen con `setData`. S2b es la que l
 | `logica/sincro-operaciones.js` | El registro (`crearRegistro`), los tres resultados, aplicar una operación, lo que hace cada intento de la transacción (`aplicarGrupo`), lo que se ve (`vistaDe`) y qué confirmadas salen (`confirmadasQueSalen`) |
 | `logica/sincro-cola.js` | La forma de la cola y sus decisiones: leerla, compactar, marcar estados, grupos de envío, ritmo, esperas, errores permanentes |
 | `logica/sincro-motor.js` | El motor (`crearMotor`): cola con cerrojos, escucha, envío, versiones, cerrar. No toca nada global: recibe la nube y el entorno (`entornoDelNavegador`), así que `validacion/` lo prueba entero con una nube falsa |
-| `auth-bootstrap.jsx` | Crea el motor al entrar (`iniciarMotor`, `window.motor`), con el registro de la app (`registroDelMotor`); `transaccion` y `escuchar` en `makeFirestoreStorage`; `window.arrancarMotor` (lo vuelve a arrancar si no se pudo); lo cierra al cerrar sesión, al eliminar la cuenta y al cambiar de cuenta; `navigator.storage.persist()` (abajo) |
+| `auth-bootstrap.jsx` | Crea el motor al entrar (`iniciarMotor`, `window.motor`), con el registro de la app (`registroDeLaApp`); `transaccion` y `escuchar` en `makeFirestoreStorage`; `window.arrancarMotor` (lo vuelve a arrancar si no se pudo); lo cierra al cerrar sesión, al eliminar la cuenta y al cambiar de cuenta; `navigator.storage.persist()` (abajo) |
 | `logica/versiones.js` | `protegerVersiones` envuelve también `transaccion` y `escuchar` (versión y pausa de «Eliminar cuenta», abajo) |
 | `logica/cuerpo-diario.js` | Las primeras claves y operaciones del registro (`CLAVES_CUERPO`, `OPERACIONES_CUERPO`): sueño, pasos y favoritos |
-| `logica/datos-operaciones.js` | Las de `data-v1` (`CLAVES_DATOS`, `OPERACIONES_DATOS`), su migración y su poda, y lo que decidirán las pantallas (`cambiosEntre`, `argsPonerPesada`, `argsCerrarCiclo`). Aún fuera del registro (S2b) |
-| `ui/estado/cuerpo.js` | El primer hook que va por el motor (`useCuerpo`) |
-| `ui/estado/datos.js` | `useEstadoMotor`: lo que dice el motor, para la cabecera y para saber si la cuenta se ha eliminado |
+| `logica/datos-operaciones.js` | Las de `data-v1` (`CLAVES_DATOS`, `OPERACIONES_DATOS`), su migración y su poda, y lo que manda cada pantalla (`cambiosParaEditar` y las `op…`, con `cambiosEntre`, `argsPonerPesada` y `argsCerrarCiclo`) |
+| `logica/sincro-registro.js` | El registro de la app (`registroDeLaApp`): las áreas que van por el motor (`AREAS_DEL_MOTOR`), juntas sin que un nombre repetido tape a otro (`juntarAreas`, lanza). Lo crea `auth-bootstrap.jsx` y lo usa `validacion/` tal cual |
+| `ui/estado/cuerpo.js` | El primer hook que fue por el motor (`useCuerpo`) |
+| `ui/estado/datos.js` | `useDatos` (los datos principales por el motor: `hacer` y `actual` para los hooks que los cambian) y `useEstadoMotor` (lo que dice el motor, para la cabecera y para saber si la cuenta se ha eliminado) |
+| `ui/estado/motor.js` | Lo que comparten `useDatos` y `useCuerpo` (no es un hook): el motor de la sesión, arrancándolo si hace falta (`motorDeLaSesion`), y hacer una operación sin que la pantalla se rompa (`hacerConMotor`) |
+| `ui/estado/perfil.js`, `peso.js`, `catalogo.js`, `menu.js` | Mandan las operaciones de `data-v1` que deciden las `op…` (abajo, «data-v1 en el motor») |
 | `ui/marco/cabecera.jsx`, `ui/comun/aviso-motor.jsx`, `ui/comun/cerrar-sesion.jsx`, `ui/ajustes/exportar.js` | Lo que se ve: la cabecera, el aviso de D-R4-2, cerrar sesión con cambios sin enviar y «Descargar mis datos» (abajo, «Lo que ve la persona») |
 
-El motor se carga con un `import()` dinámico dentro de un `try`, junto con los módulos de las áreas que van por él (hoy,
-`cuerpo-diario`). Sus módulos se piden al empezar a entrar en la app, a la vez que la interfaz y las firmas, para no
-alargar el arranque, y se espera al motor antes de montar la app: así ya está escuchando cuando los hooks piden sus
-claves. **Si no arranca** (casi siempre, sin red al pedir sus archivos), la carga de las claves que van por él falla como
+El motor se carga con un `import()` dinámico dentro de un `try`, junto con su registro (`sincro-registro`, que trae los
+módulos de las áreas: `cuerpo-diario` y `datos-operaciones`). Sus módulos se piden al empezar a entrar en la app, a la vez
+que la interfaz y las firmas, para no alargar el arranque, y se espera al motor antes de montar la app: así ya está
+escuchando cuando los hooks piden sus claves. **Si no arranca** (casi siempre, sin red al pedir sus archivos), la carga de las claves que van por él falla como
 una lectura sin conexión: la app enseña «Reintentar», que lo vuelve a arrancar (`window.arrancarMotor`). Nunca se cae al
 camino de antes (`window.storage.set`) para esas claves.
 
 ## Cómo pasar una clave al motor (S1b-S4)
 
-1. **La clave**, exportada desde el módulo de su área (como `CLAVES_CUERPO`) y añadida en `registroDelMotor`
-   (`auth-bootstrap.jsx`), con su módulo en `cargarModulosMotor`: `{ migrar(guardado) }`, con la migración de siempre pero
+1. **La clave**, exportada desde el módulo de su área (como `CLAVES_CUERPO`) y añadida, con sus operaciones, a
+   `AREAS_DEL_MOTOR` (`logica/sincro-registro.js`; un nombre repetido entre áreas lanza): `{ migrar(guardado) }`, con la migración de siempre pero
    **determinista** (un id que falte se deriva del contenido y la posición, nunca con `uid()`: la pantalla y la
    transacción tienen que dar lo mismo) y que **conserve lo que no conoce** (si no, cada foto borraría `_sellos`). Si
    guarda sus marcas fuera de `_sellos` (los menús), también `podar` y `selloMaximo`. Dos trampas que salieron con
@@ -99,16 +103,20 @@ camino de antes (`window.storage.set`) para esas claves.
      mira si es **ella misma** la que lo puso (su sello, idéntico: una respuesta perdida, hecha y en silencio) o **otra**
      (lo de aquí se pierde: descartada, con aviso). Con un `gana` a secas, la de otro aparato hecha más tarde la daría por
      «hecha» y lo rellenado aquí se perdería sin avisar.
-3. **El hook** (el modelo es `ui/estado/cuerpo.js`): `await motor.cargar(clave)` en su cargador (falla como hoy: sin
-   conexión, ilegible, versión mayor; sin motor, como sin conexión), `motor.suscribir(clave, fn)` y
-   `motor.hacer(nombre, args)`, que devuelve `{ resultado }`: `aplicada`, `hecha` (no cambiaba nada: no se guarda),
+3. **El hook** (los modelos son `ui/estado/cuerpo.js` y `ui/estado/datos.js`, con `ui/estado/motor.js`):
+   `await motor.cargar(clave)` en su cargador (falla como hoy: sin conexión, ilegible, versión mayor; sin motor, como sin
+   conexión), `motor.suscribir(clave, fn)` y `motor.hacer(nombre, args)`, que devuelve `{ resultado }`: `aplicada`, `hecha` (no cambiaba nada: no se guarda),
    `descartada` (lo editado ya no existe: el motor avisa a la app, D-R4-2), `bloqueado` (versión más nueva o cuenta
    eliminada) o `error` (la operación lanza al aplicarla: un fallo del código). Deja de llamar a `window.storage.set`
    para esa clave y pierde su guardado automático: se guarda lo que se hace, no el estado. **Manda solo lo que ha
    cambiado** (§5.1, regla 3): si lo que se pide ya es lo que se ve, no hace nada (tocar «Apuntar» con los mismos valores,
    o salir de un campo sin haberlo tocado, no crea una operación que ganaría con una hora más nueva a un cambio del otro
    aparato que este aún no ha visto). Un campo de texto no se pone al día con lo que llega mientras se escribe en él
-   (los pasos, `ui/cuerpo/pasos.jsx`).
+   (los pasos, `ui/cuerpo/pasos.jsx`). **Qué operación manda cada pantalla se decide en `logica/`**, sin React, con sus
+   casos (`cambiosParaEditar` y las `op…` de `logica/datos-operaciones.js`: devuelven la operación o `null`), y el hook
+   solo la hace; y se decide con lo que se ve **en ese momento** (`datos.actual()`), no con el `data` del pintado en que
+   empezó una función que espera algo. **Un formulario que edita un objeto pasa la copia con que se abrió** (`antes`):
+   se manda solo lo cambiado desde ella (abajo, «data-v1 en el motor»).
 4. **Pruebas** en `validacion/`: cada operación determinista, idempotente (también tras una respuesta perdida) y
    descartada cuando falta lo que toca, y sus choques con dos aparatos sobre la nube falsa de `validacion/sincro-pruebas.js`.
 5. **Documentación**: los campos técnicos nuevos en `diccionario-datos.md` (como técnicos, T; la exportación no los
@@ -152,6 +160,78 @@ la app. No es un fallo.
 `migrateData` no cambia lo que recibe y no vuelve a poner lo que la persona quitó con el motor (arriba); sin `_sellos` (lo de
 siempre) hace exactamente lo mismo que antes. Una cuenta sin `data-v1` en el servidor parte de `datosNuevos()` (lo mismo con
 que empieza hoy `useDatos`, ya migrado): la primera operación lo crea.
+
+## data-v1 en el motor (S2b)
+
+- **`useDatos`** (`ui/estado/datos.js`) carga `data-v1` con `motor.cargar` y lo escucha con `motor.suscribir`, como
+  `useCuerpo`. Ya no lo guarda: se acabaron el guardado entero cada 500 ms, el «guardar al abrir si la migración cambió
+  algo» y `saveState` (abrir la app no escribe nada; la migración la hace el motor en cada foto y dentro de cada
+  transacción). Una cuenta sin `data-v1` en el servidor se ve con los datos de partida (`datosNuevos()`, uno solo y
+  congelado) y la primera operación crea el documento. Sin motor, la carga falla como sin conexión y «Reintentar» lo
+  arranca. Lo que se ve llega **congelado** del motor: una pantalla que lo cambiara en el sitio lanzaría (se han revisado
+  las pantallas y la lógica que reciben `data`, y se han recorrido todas en un arnés de dos aparatos). Da a los hooks que
+  lo cambian `hacer(nombre, args)` y `actual()` (lo que se ve ahora mismo).
+- **Los cuatro hooks mandan solo operaciones** (`perfil.js`, `peso.js`, `catalogo.js`, `menu.js`). Qué operación, o
+  ninguna, lo decide `logica/datos-operaciones.js` («Lo que manda cada pantalla»):
+
+  | Hook · función | Decide | No manda nada si |
+  |---|---|---|
+  | `savePerfil(perfil, antes)` | `opPerfil` → `editarPerfil` con lo cambiado desde `antes` que no es ya lo que se ve | No queda ningún campo (la calibración no la manda nunca una pantalla) |
+  | `repetirCuestionarioCatalogo` | `opRepetirCuestionario` | El alta ya está abierta |
+  | Las del alta | `guardarPerfilInicial`, `saltarPerfil`, `terminarAltaConCatalogo`, `saltarCatalogoAlta`, tal cual (con el año de hoy) | — (la operación decide) |
+  | `addPesoEntrada` | `opPesada` (con `argsPonerPesada`: la de hoy por su id, o una nueva con `uid()`) | La de hoy ya es esa |
+  | `pausarCiclo`, `reanudarCiclo` | `opPausarCiclo`, `opReanudarCiclo` (con el día de hoy) | Ya está en pausa / no lo está |
+  | `actualizarConfigPeso`, `descartarRecordatorioHoy` | `opConfigPeso`, `opDescartarRecordatorio` | Ya es así / ya se cerró hoy |
+  | `cerrarCicloPeso` | `opCerrarCiclo` (con `argsCerrarCiclo`: lo que la persona ve, la fecha y el año de hoy) | No hay ciclo abierto |
+  | `upsertFood`, `upsertIngredient`, `upsertRule` (`obj`, `antes`) | `opGuardarEnCatalogo`: crear (editor abierto para crear, `antes` null) o editar con lo cambiado desde `antes` | No ha cambiado nada |
+  | `deleteFood`, `deleteIngredient`, `deleteRule` | `opQuitarDelCatalogo` (se manda aunque ya no esté: quitar es una decisión con hora) | — |
+  | `updateBlock` | `opBloque` | Ya es así |
+  | `toggleComidaCompletada` | `opComida` (`ponerComida` o `quitarComida`, con el día de hoy decidido al marcar) | Ya está así |
+  | `toggleMarcadoCompra` | `opFila` (lo contrario de lo que se ve, con el `generadoEn` de la lista que se ve) | — |
+  | generar y deshacer un menú | `opReiniciarLista` (los menús, por el camino de antes hasta S4) | La lista ya es esa y está vacía |
+
+- **La copia de la pantalla (`antes`).** Un formulario abierto hace rato tiene en sus campos los valores de cuando se abrió;
+  si se comparara con lo que se ve ahora, guardar devolvería a lo de antes lo que otro aparato haya cambiado entretanto en
+  los campos que aquí no se han tocado (§5.3 del diseño). Por eso `cambiosParaEditar(antes, despues, actual)` manda solo lo
+  que la pantalla ha cambiado **desde su copia** y que además **no es ya lo que se ve**. Quién pasa qué:
+  - Perfil, Actividad diaria y Reparto de comidas: la copia del perfil de cuando se abrió la pantalla (`useRef`), que pasa a
+    ser lo guardado tras guardar bien;
+  - Ajustes: el mismo `perfil` que extiende (`onSave({ ...perfil, campo }, perfil)`), también tras esperar el permiso de
+    las notificaciones (si entretanto llega un cambio de otro aparato, ese `perfil` ya es viejo);
+  - los editores del catálogo: el objeto con que se abrieron (`null` si se abrieron para crear). Si otro aparato lo ha
+    borrado mientras, la edición se descarta con el aviso de D-R4-2, en vez de volver a crearlo; la afinidad de un combo
+    desde el detalle de una comida pasa la regla que ve. Los editores conservan lo que no conocen (un campo de una versión
+    más nueva): el de alimentos y el de reglas parten del objeto (`...existing`), y el de ingredientes copia los campos que
+    no maneja (`CAMPOS_EDITOR_INGREDIENTE`);
+  - sin copia (`undefined`), se toma lo que se ve: vale para lo que se aplica al momento de tocarlo.
+
+  Nunca se manda «quitar» un campo que la migración completa en el perfil (`CAMPOS_PERFIL_COMPLETABLES`,
+  `logica/migraciones.js`; `validacion/` comprueba que la lista es justo lo que completa): volvería en la foto siguiente
+  con su valor por defecto (sugerencia S2 de la revisión de S2a). Los formularios **no se ponen al día** con lo que llega de
+  otro aparato mientras están abiertos (enseñan lo de cuando se abrieron), pero tampoco lo pisan; al volver a entrar en la
+  pantalla sale lo nuevo.
+- **La copia única desde `localStorage`** (`migrateLocalDataIfNeeded`, §5.11): ya no escribe documentos enteros a ciegas.
+  Cada clave del navegador se copia en su propia transacción y **solo si el servidor dice que no existe**; si otro aparato
+  la ha creado entretanto, la de la nube se queda. Se hace antes de arrancar el motor, para que su primera foto ya lo
+  traiga. Una clave que no se puede copiar no frena a las demás, y la marca no se pone (la próxima vez, si `data-v1` ya
+  llegó, se marca sin preguntar).
+- **«Descargar mis datos»**: `data-v1` se lee del servidor como las claves de Cuerpo (transacción de solo lectura tras
+  `esperarEnvio`), con la migración del motor (los ids que falten, los mismos que se ven) y sin `_sellos`. `datos.json` no
+  cambia de forma: `datos` sigue siendo `data-v1` entero (`null` en una cuenta que nunca ha guardado nada, que no puede
+  llegar a Ajustes), así que `VERSION_EXPORTACION` sigue en 2.
+- **El tamaño de `_sellos`** (R2-S3 del diseño), medido con las operaciones de verdad: un año marcando las 4 comidas de
+  todos los días y 3 pesadas a la semana deja 1617 sellos, **~95 KB**, y un `data-v1` de **~273-293 KB** (según lleven o
+  no cambios las comidas; las comidas hechas ocupan ~157-177 KB): el 26-28 % del tope de las reglas (1 048 000 caracteres).
+  Con la poda de 400 días, los sellos se quedan en **~104 KB** pasado el primer año; lo que sigue creciendo son las comidas
+  (~170-180 KB al año), como antes de R4. Proyección: ~491 KB a los 2 años y ~681 KB a los 3; el tope llegaría hacia los
+  4,9 años (sin los sellos, hacia los 5,5). Cada envío y cada foto mueven el documento entero (~290 KB tras un año de
+  uso). No es un problema antes de S5, que se lleva las comidas y sus sellos a un documento por mes (el caso «Un año de uso
+  con el motor» de `validacion/` vigila el tamaño de los sellos).
+- **Lo que nota la persona** (para no tomarlo por un fallo al probar): lo que se cambia en un aparato aparece en el otro sin
+  recargar, también el alta (si en uno se pulsa «Repetir el cuestionario», el otro pasa también al cuestionario, y vuelve
+  a la app cuando se termina o se salta); sin conexión, la cabecera dice «Se guardará al volver la conexión» (antes,
+  «Guardando…»); un alimento de serie borrado se queda borrado (antes volvía al recargar) y un ingrediente guardado sin
+  alimento no se enlaza solo (antes, AUTO_LINK lo enlazaba al recargar).
 
 ## Sellos y reloj del motor
 
@@ -270,8 +350,9 @@ que empieza hoy `useDatos`, ya migrado): la primera operación lo crea.
   principales no se han podido guardar o si el motor tiene cambios que no van a salir solos (apartados, pendientes que
   esta copia no conoce, cambios solo en la memoria de la pestaña o el envío parado); **«Se guardará al volver la
   conexión»** (D-R4-3, con el icono de la nube tachada) si el motor tiene cambios esperando y no hay conexión;
-  **«Guardando…»** y **«Guardado»**. Las confirmadas ya están en el servidor y no cuentan. Los datos principales, que aún
-  no van por el motor, siguen diciendo «Guardando…» sin conexión hasta S2.
+  **«Guardando…»** y **«Guardado»**. Las confirmadas ya están en el servidor y no cuentan. Desde S2b dice solo lo del motor
+  (`estadoGuardado(estadoMotor)`), que ya lleva los datos principales: hasta entonces, estos decían «Guardando…» sin
+  conexión. Lo que aún va por el camino de antes (menús, despensa, entreno) no se enseña aquí, como antes.
 - **El aviso de D-R4-2** (`ui/comun/aviso-motor.jsx`): un aviso pequeño abajo, que se va solo a los 6 s, cuando se
   descarta un cambio porque lo que editaba ya no existe (lo descarte el servidor o `hacer` al momento). Llega con el
   evento `fooddraft:motor` (`tipo: "descartada"`). Una respuesta perdida que se repite no avisa (sale «hecha»). Hoy ninguna
@@ -316,6 +397,10 @@ que empieza hoy `useDatos`, ya migrado): la primera operación lo crea.
 - Las **copias anteriores al motor** (abiertas desde antes de subirlo) siguen guardando a ciegas hasta que se recargan.
   Si una pisa un cambio confirmado que este aparato aún no había visto en una foto, se recupera (vuelve a pendiente a
   los 3 minutos); si este aparato ya lo había visto, no. S5 sube la versión de `data-v1` y desde entonces se bloquean.
+  **Con `data-v1` importa más** (S2b): una copia de antes que siga abierta guarda los datos principales enteros con lo que
+  leyó al abrirse (pierde lo que hayan hecho entretanto los aparatos ya actualizados) y su migración de antes vuelve a
+  poner un alimento de serie borrado con el motor. Tras subir S2, hay que recargar la app en todos los aparatos (cerrar
+  del todo la app instalada).
 - Un aparato con el reloj adelantado menos de 24 h adelanta como mucho un día el reloj del motor de quien lo ve.
 - El escalón de 30 s del ritmo también lo alcanza un uso normal muy intenso: tachar la lista del súper con un toque cada
   4 s llega a él a los ~2 minutos, y desde ahí **el otro aparato** lo ve con hasta 30 s de retraso (en el que tacha se ve
@@ -339,25 +424,34 @@ que empieza hoy `useDatos`, ya migrado): la primera operación lo crea.
   (también lo suyo), y sin caché persistente cada reconexión vuelve a descargar las claves escuchadas.
 - Las claves con plantilla (los meses del entreno) se pueden registrar (`patrones`), pero no se escuchan solas y una
   confirmada solo sale de la cola mirando una foto: S3 tiene que abrir su escucha cuando hagan falta.
-- La **cuenta eliminada en otro aparato** solo se detecta si tenía documentos de alguna clave del motor (hoy, sueño,
-  pasos o estrellas): una cuenta que nunca los ha usado no la nota hasta que Authentication cierra la sesión. Y hasta
-  detectarla, lo que no va por el motor puede volver a crear documentos de la cuenta borrada mientras su token aún vale,
-  como antes de R4. Se cierra clave a clave al pasar las demás al motor (S2-S4).
+- La **cuenta eliminada en otro aparato** solo se detecta si tenía documentos de alguna clave del motor. Desde S2b eso son
+  casi todas (`data-v1` existe en cuanto se pasa el alta); solo una cuenta que no ha hecho nada todavía no la nota hasta
+  que Authentication cierra la sesión. Y hasta detectarla, lo que no va por el motor (menús, despensa, entreno) puede
+  volver a crear documentos de la cuenta borrada mientras su token aún vale, como antes de R4. Se cierra del todo al pasar
+  las demás al motor (S3, S4).
 - Un cambio apartado deja la cabecera en «Sin guardar» hasta que sale (al abrir la app se vuelven a probar los que
   lanzaban o el servidor rechazaba) o se cierra sesión. No hay una pantalla que los enseñe uno a uno: los saca «Descargar
   mis datos».
 - `navigator.storage.persist()` solo se pide en Chromium con la app instalada: en Safari (en una pestaña) lo guardado
   por la web, cola incluida, se borra tras 7 días sin entrar en ella (la PWA instalada no lo sufre).
-- **`data-v1`, cuando vaya por el motor (S2b)**:
+- **`data-v1` en el motor (S2b)**:
   - hasta S4, la lista de la compra se reinicia por el motor (gana el reinicio hecho más tarde) y el menú por el camino de
-    antes (gana el que llega último): si dos aparatos generan a la vez, la lista puede quedar con el `generadoEn` del menú
-    que no se ve. Basta con volver a generar o tachar de nuevo;
+    antes (gana el que llega último, y no se escucha: el otro aparato lo ve al recargar): si dos aparatos generan a la vez,
+    la lista puede quedar con el `generadoEn` del menú que no se ve. Y una pantalla que aún enseña el menú de antes tacha en
+    la lista del menú nuevo, si su reinicio ya ha llegado (si aún no, porque se tachó sin conexión, la marca se descarta
+    con aviso). Se tacha con el `generadoEn` de la lista que se ve y no con el del historial de la pantalla para no
+    descartar nunca por error: en una cuenta antigua pueden no coincidir. Basta con recargar y volver a tachar;
   - el resumen de un ciclo cerrado (`ajusteKcalAplicado`) depende del orden de llegada en un caso: un cambio de fase hecho
     **antes** del cierre en otro aparato, que el que cierra no había visto (dice el ajuste si llega antes el cierre, 0 si
     llega antes el cambio). La calibración queda a 0 en los dos órdenes;
   - lo que se descarta de las del alta (`guardarPerfilInicial`, `terminarAltaConCatalogo`, con dos aparatos en el alta a la
     vez) saca el aviso de D-R4-2, cuyo texto («lo que editabas se había borrado en otro dispositivo») no encaja del todo
-    con el alta. Cambiarlo es un texto nuevo: decisión de Pablo, apuntada para S2b.
+    con el alta. Cambiarlo es un texto nuevo: decisión de Pablo, apuntada. Lo mismo, en menor medida, con una marca de la
+    lista de un menú que el otro aparato ha sustituido («borrado»);
+  - un formulario abierto (Perfil, Actividad diaria, Reparto de comidas, un editor del catálogo) no se pone al día con lo
+    que llega de otro aparato mientras está abierto: enseña lo de cuando se abrió, aunque no lo pisa al guardar;
+  - `comidasCompletadas` y sus sellos siguen creciendo dentro de `data-v1` (~190 KB al año con los sellos podados) hasta
+    S5 (arriba, «El tamaño de `_sellos`»).
 
 ## Pruebas
 
@@ -381,3 +475,11 @@ Para una clave nueva, copia un caso de dos aparatos y cambia las operaciones de 
 un documento pequeño escrito a mano (perfil y alta, peso, catálogo, comidas, listas, compactar, la migración y la semilla),
 y diez casos de dos aparatos con un registro que ya lleva `data-v1` (lo que hará S2b). Usa la nube falsa y los aparatos de
 `sincro-pruebas.js`, que los exporta.
+
+`validacion/sincro-pantallas-pruebas.js` (tres grupos «Sincronización (R4, S2b)»): lo que manda cada pantalla
+(`cambiosParaEditar` y las `op…`, con el formulario abierto desde antes, Ajustes tras una espera y lo que completa la
+migración), el registro de la app (`registroDeLaApp`, `juntarAreas`, y un año de uso con el tamaño de los sellos calculado a
+mano) y la app con dos aparatos con **el registro de verdad** (el perfil desde los dos, una pesada, una comida y la lista
+vistos en el otro sin recargar, un rechazo de `data-v1` que no frena el sueño, editar lo borrado en el otro y una cuenta sin
+`data-v1`). La app entera con dos aparatos (iframes) sobre una nube falsa se probó además a mano, en un arnés que no está en
+el repositorio (`local/`).

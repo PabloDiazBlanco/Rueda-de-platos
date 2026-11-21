@@ -51,6 +51,11 @@ Ningún campo guarda la zona horaria (hueco **H2**).
   propio, `exp_` ejercicio propio, `rt_` rutina, `ses_` sesión, `ei_` ejercicio dentro de una sesión, `sr_` serie,
   `ss_` superserie, `lot_` importación. Ingredientes, reglas, menús, pesadas y despensa, sin prefijo. Son únicos
   **dentro de la cuenta**, no en toda la app: dos cuentas pueden tener un `exp_` igual que no tienen nada que ver.
+- **Derivados por el motor de sincronización** (R4, S2): un objeto de `data-v1` sin id (guardado hace mucho o a mano; la
+  app no deja ninguno así) recibe en la migración del motor uno sacado de su contenido y su posición, siempre el mismo:
+  `f_mig<posición>_<resumen>` un alimento, `mig<posición>_<resumen>` un ingrediente, una regla, un bloque o una pesada
+  del ciclo en curso, y `migh<posición>_<resumen>` una pesada del historial (`<resumen>`: un resumen corto del objeto, en
+  base 36). Se guarda con el primer cambio de la cuenta y desde ahí ya no cambia. Tampoco dicen nada de la persona.
 - **La persona**: el uid de Firebase (aleatorio, no se reutiliza aunque se borre la cuenta). No va dentro de ningún
   documento: es la carpeta `users/{uid}`.
 
@@ -141,7 +146,9 @@ peso: la fuente de verdad está en `data-v1`. Existe solo si hay algún aviso ac
 Un solo documento con todo lo que no tiene clave propia. Lleva `version` como las demás claves (era la única sin
 ella, H11); su migración, `migrateData`, completa lo que falte mirando campo a campo. Una cuenta nueva empieza con
 `initialData()` (versión, catálogo de alimentos, seguimiento de peso vacío y listas vacías); el perfil llega al
-terminar el alta.
+terminar el alta. **Desde R4 (S2) va por el motor de sincronización entre aparatos** (`sincronizacion.md`): ya no se
+reescribe entero, sino que cada cambio es una operación que toca solo sus datos, con la hora de cada uno en `_sellos`; el
+documento se crea con la primera (una cuenta que no ha hecho nada todavía no lo tiene).
 
 | Campo de primer nivel | Qué es | Si falta |
 |---|---|---|
@@ -153,11 +160,13 @@ terminar el alta.
 | `comidasCompletadas` | Comidas hechas, por día (5.4) | `migrateData` lo crea vacío |
 | `foods`, `ingredients`, `blocks`, `rules` | Catálogo de comidas y reglas del menú (5.5) | `migrateData` completa |
 | `listaCompra`, `listaCompraSimple` | Lo marcado en las dos listas de la compra (5.6) | `migrateData` las crea vacías |
+| `_sellos` | **Técnico (T)**: la hora del último cambio de cada dato, `{ "<ruta>": [ms, id de la operación] }` (rutas como `perfil.peso`, `pesadas.<id>`, `comidas.<fecha>.<tipo>`, `foods.<id>.kcal`, `listaCompraSimple.marcados.<fila>`), para decidir qué cambio gana entre dos aparatos (R4, `sincronizacion.md`). Un dato quitado conserva su sello; los de más de 400 días se podan, salvo los que impiden que vuelva un alimento de serie borrado (o un campo suyo) | Sin el campo = ningún cambio por el motor todavía. No es de la persona: **no sale en la exportación** |
 
 ### 5.1 `perfil`
 
-Todo se **sobrescribe** al guardar (Perfil, Actividad diaria, Reparto de comidas, Ajustes, el cierre de un ciclo de
-peso): el valor anterior se pierde (H1).
+Se **sobrescribe campo a campo** al guardar (Perfil, Actividad diaria, Reparto de comidas, Ajustes, el cierre de un
+ciclo de peso): desde R4 (S2) solo los campos que se han cambiado, cada uno con su hora en `_sellos` (antes, el perfil
+entero). El valor anterior se pierde (H1).
 
 | Campo | Qué es | Tipo y unidad | Si falta | Salud | Origen · clase | Para estudios |
 |---|---|---|---|---|---|---|
@@ -210,9 +219,9 @@ demás es configuración (decisión) o estado del ciclo en curso.
 | `duracionSemanas` | Semanas de cada ciclo | 2, 3 o 4 | = 3 | — | U · D | Sin historial (H1) |
 | `cicloInicio` | Primer día del ciclo en curso | día local | `null` = sin ciclo abierto | — | A · E | — |
 | `entradas[]` | Pesadas del ciclo en curso (misma forma que `historial[]`) | lista | vacía | S | U · M | — |
-| `historial[]` | Todas las pesadas de los ciclos ya cerrados | lista | `migrateData` la crea vacía | S | U · M | — |
+| `historial[]` | Todas las pesadas de los ciclos ya cerrados: las que pasan aquí al cerrar un ciclo y, desde R4 (S2), una apuntada sin conexión con fecha anterior al último cierre que llega después de él (va en su sitio por fecha, sin abrir otro ciclo) | lista | `migrateData` la crea vacía | S | U · M | — |
 | ↳ `id` | Id de la pesada | texto | — | — | Sis | — |
-| ↳ `fecha` | Día de la pesada: **siempre hoy**, no se puede apuntar un día pasado | día local | — | S | Sis · M | Sin hora ni zona (H2, H10) |
+| ↳ `fecha` | Día de la pesada: **el día en que se apuntó** (no se puede apuntar un día pasado; una apuntada sin conexión conserva su día aunque llegue a la cuenta más tarde) | día local | — | S | Sis · M | Sin hora ni zona (H2, H10) |
 | ↳ `peso` | El peso | número, **kg** | — | S | U · M | Sin campo de fuente: hoy siempre a mano (H5). Corregir la de hoy la sobrescribe |
 | ↳ `atipico` | Marcada como atípica al guardarla (más de un 1,5 % de cambio) | sí/no | — | S | U · M | — |
 | ↳ `motivo` | Motivo de la atípica: clave fija (`Enfermedad`, `Viaje`, `Regla / retención de líquidos`, `Comida muy copiosa o salada`, `Otro`, `Sin especificar`), en español y traducida al mostrarla | texto | `""` si no es atípica | S | U · M | Utilizable (no es texto libre) |
@@ -230,7 +239,8 @@ demás es configuración (decisión) o estado del ciclo en curso.
 
 `comidasCompletadas.<fecha>.<mealType>`: una entrada por comida marcada como hecha. `<fecha>` es el día local **en
 que se marcó** (la app solo deja marcar hoy) y `<mealType>`, el tipo de comida en español. Salud: S (ingesta real).
-Origen: U (y A para las macros). Clase: M. Crece unos 150 KB al año dentro de `data-v1` (H8).
+Origen: U (y A para las macros). Clase: M. Crece unos 160-180 KB al año dentro de `data-v1` marcando todas las comidas,
+más su sello en `_sellos` (~85 KB al año, podado a los 400 días) mientras no se lleven a un documento por mes (R4, S5; H8).
 
 | Campo | Qué es | Tipo y unidad | Si falta | Para estudios |
 |---|---|---|---|---|
@@ -241,7 +251,7 @@ Origen: U (y A para las macros). Clase: M. Crece unos 150 KB al año dentro de `
 
 ### 5.5 Catálogo de comidas: `foods`, `ingredients`, `blocks`, `rules`
 
-Todo **decisión** (se sobrescribe) y nada de salud directa, aunque una dieta puede revelar de forma indirecta
+Todo **decisión** (se sobrescribe campo a campo, cada uno con su hora en `_sellos` desde R4, S2) y nada de salud directa, aunque una dieta puede revelar de forma indirecta
 religión o salud (alergias, celiaquía).
 
 **`foods[]`, alimentos con sus macros por 100 g.** Los de la semilla (`FOODS_SEED`, ids `f_…` fijos) llegan a todas
@@ -479,7 +489,7 @@ cuenta y se borran con «Eliminar cuenta» en ese aparato.
 | `fooddraft:periodo-v1:<uid>` | Período: `{ version, regla, relaciones }`, dos listas de días locales (`migrarPeriodo`) | **S** (regla) y **VS** (`relaciones`: días con relaciones sexuales) | La regla, solo con un consentimiento propio; `relaciones`, nunca |
 | `fooddraft:entreno-borrador:<uid>` | Copia inmediata del borrador del entreno | s? | Copia |
 | `fooddraft:entreno-pendientes:<uid>` | Sesiones terminadas aún sin confirmar en la nube (misma forma que 8.2) | s? | Copia: lo que haya aquí aún no está en la nube |
-| `fooddraft:pendientes:<uid>` (y sus variantes por pestaña e ilegible, `datos.md`) | Cola del motor de sincronización (`sincronizacion.md`): `{ version, ops, tocada }`, cada operación `{ id, op, args, creada, claves, estado, ... }` con sus datos en `args`. Desde S1b lleva el sueño, los pasos y las estrellas mientras no llegan a la cuenta (las demás claves, en su subtarea) | **S** (el sueño y los pasos; más adelante, lo que lleven las demás operaciones) | Copia: lo pendiente aún no está en la nube; lo apartado no llegará (la exportación lo saca aparte, `soloEsteAparato.cambiosSinGuardar`) |
+| `fooddraft:pendientes:<uid>` (y sus variantes por pestaña e ilegible, `datos.md`) | Cola del motor de sincronización (`sincronizacion.md`): `{ version, ops, tocada }`, cada operación `{ id, op, args, creada, claves, estado, ... }` con sus datos en `args`. Desde S1b lleva el sueño, los pasos y las estrellas mientras no llegan a la cuenta, y desde S2 los cambios de los datos principales (perfil, pesadas, comidas hechas, catálogo, listas; el entreno, los menús y la despensa, en su subtarea) | **S** (el sueño, los pasos, las pesadas, las comidas hechas, el perfil) | Copia: lo pendiente aún no está en la nube; lo apartado no llegará (la exportación lo saca aparte, `soloEsteAparato.cambiosSinGuardar`) |
 | `fooddraft:buzon-avisos:<uid>` | Lo último que este aparato escribió en el buzón | — | Técnica |
 | `fooddraft:verificacion-enviada:<uid>`, `fooddraft:push-token-v1-borrado:<uid>`, `rueda-de-platos:migrated:<uid>` | Marcas técnicas | — | — |
 | `fooddraft:avisos-estrenar-token`, `fooddraft:idioma`, `fooddraft:ultima-pantalla`, vistas, avisos y juegos | Comodidades del navegador, sin cuenta (lista en `datos.md`) | — | — |
@@ -511,7 +521,7 @@ hecho · **8** `comidasCompletadas` en `data-v1`. «Nuevo» = no estaba en esa t
 | **H5** Sin fuente de la medida | Pesadas, sueño y pasos no dicen si son a mano, de báscula o de un reloj (hoy todo es a mano). `foods[].fuente` existe, pero es texto libre. El entreno sí la tiene (`origen`). | 5 |
 | **H6** Propios sin equivalencia | Un `exp_…` no dice a qué `ex_…` se parece; los importados sin emparejar no tienen músculo. | 6 |
 | **H7** Planificado frente a hecho | **Entreno**: solo se guardan las series hechas; no se copia la plantilla de la rutina; no se sabe si un valor se tecleó o se precargó. **Nutrición**: el registro de una comida guarda lo comido pero no las macros planificadas, y no existe el «no la hice» (una comida sin marcar puede ser no comida o no apuntada). | 7 |
-| **H8** Comidas hechas en `data-v1` | Tope de 1 MiB por documento (R3). | 8 |
+| **H8** Comidas hechas en `data-v1` | Tope de 1 MiB por documento (R3). Marcando todas las comidas, y con los sellos del motor (R4), se llegaría hacia los 4,9 años de uso; R4 (S5) las lleva a un documento por mes. | 8 |
 | **H9** Recortes que pierden pasado | `historialCiclos` guarda 12 ciclos; el historial de menús, 8. | Nuevo (relacionado con 1 y 7) |
 | **H10** Pesadas solo de hoy y sin hora | No se puede apuntar una pesada de un día pasado ni se sabe a qué hora fue (en ayunas o no). | Nuevo (relacionado con 2) |
 | **H11** `data-v1` sin `version` | **Resuelto** (R12): lleva `version: 1`, y una copia de la app que lea una versión mayor que la suya no escribe nada (`datos.md`). | Nuevo (relacionado con 3) |
@@ -540,7 +550,7 @@ Ajustes → Privacidad descarga un ZIP con todo lo de este documento (`logica/ex
 | `cuenta.ficha` | `users/{uid}` tal cual, o `null` | 2 |
 | `cuenta.consentimientos` | Cada firma por el nombre de su documento | 3 |
 | `cuenta.avisosPush` | El buzón, o `null` | 4 |
-| `datos` | `data-v1` entero | 5 |
+| `datos` | `data-v1` entero, leído del servidor con la migración del motor (sin `_sellos`); `null` si la cuenta no lo tiene | 5 |
 | `menus.completo`, `menus.simple` | `{ menu, historial }` de cada uno | 6 |
 | `despensa` | `despensa-v1` | 7 |
 | `entreno.catalogo` | `entreno-catalogo-v1` | 8.3 |

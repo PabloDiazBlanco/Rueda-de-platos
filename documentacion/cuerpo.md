@@ -68,9 +68,10 @@ El peso vive en `data.pesoTracking` (clave principal, ver `datos.md`). `_sellos`
 sincronización (la hora del último cambio de cada dato; opcional, sin subir versión): las migraciones lo conservan y
 «Descargar mis datos» no lo saca.
 
-Las operaciones del peso para el motor de sincronización ya están escritas (`logica/datos-operaciones.js`, R4 S2a; la
-app las usa cuando `data-v1` pase al motor, S2b: `sincronizacion.md`, «Las operaciones de data-v1»). Lo que cambia con
-dos aparatos, por diseño:
+**El peso va por el motor de sincronización** desde R4, S2 (`logica/datos-operaciones.js`; `usePeso` manda solo
+operaciones: `sincronizacion.md`, «Las operaciones de data-v1» y «data-v1 en el motor»). Lo que se apunta en un aparato
+aparece en el otro sin recargar; apuntar el mismo peso de hoy, pausar lo que ya está en pausa o volver a cerrar el aviso no
+hacen nada. Lo que cambia con dos aparatos, por diseño:
 - **una pesada** va por su id, y si no, por su fecha (en el ciclo abierto o, si es de antes del último cierre, en el ciclo
   cerrado, sin abrir otro); gana la apuntada más tarde, y al sustituir por fecha se queda el id de la que estaba (R3-M1).
   Una que llega tarde va en su sitio por fecha, no al final, porque la pantalla toma la última de la lista como la más
