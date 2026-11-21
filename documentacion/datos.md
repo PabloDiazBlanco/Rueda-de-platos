@@ -26,8 +26,8 @@ mis datos» y de los estudios: **si cambias la forma de algo guardado, actualíz
   transacción (`sincronizacion.md`): tienen que ser **deterministas** (nada de `uid()` ni de la hora; un id que falte se
   deriva del contenido y la posición), **no cambiar lo que reciben** y **no volver a poner lo que la persona ha quitado**
   con una operación, aunque «completen lo que falta». `migrateData` ya lo cumple: un alimento de la semilla quitado con el
-  motor (su sello en `_sellos`), un campo suyo dejado en blanco o el alimento quitado a un ingrediente de los que enlaza
-  sola no vuelven; sin `_sellos` hace lo de siempre.
+  motor (su sello en `_sellos`) o un campo suyo dejado en blanco no vuelven, y el enlace automático de ingredientes antiguos
+  (AUTO_LINK, de una sola vez) no se aplica a un documento que ya va por el motor; sin `_sellos` hace lo de siempre.
 - **Nunca `window.storage.list()`**: en Firestore lee la colección entera, con contenido.
 - Todas las claves de la cuenta empiezan por `rueda-de-platos:` (nombre histórico, no se cambia). Las
   comodidades del dispositivo, por `fooddraft:` en `localStorage`, siempre con try/catch.

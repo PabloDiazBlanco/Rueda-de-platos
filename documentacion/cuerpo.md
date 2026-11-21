@@ -72,7 +72,9 @@ Las operaciones del peso para el motor de sincronización ya están escritas (`l
 app las usa cuando `data-v1` pase al motor, S2b: `sincronizacion.md`, «Las operaciones de data-v1»). Lo que cambia con
 dos aparatos, por diseño:
 - **una pesada** va por su id, y si no, por su fecha (en el ciclo abierto o, si es de antes del último cierre, en el ciclo
-  cerrado, sin abrir otro); gana la apuntada más tarde, y al sustituir por fecha se queda el id de la que estaba (R3-M1);
+  cerrado, sin abrir otro); gana la apuntada más tarde, y al sustituir por fecha se queda el id de la que estaba (R3-M1).
+  Una que llega tarde va en su sitio por fecha, no al final, porque la pantalla toma la última de la lista como la más
+  reciente (el peso que ofrece al cerrar, la comparación de «¿atípica?»);
 - **cerrar el ciclo** guarda lo que la persona aceptó (el ajuste que vio, el peso que vio y la fase), no «aplicar sí/no»:
   si otro aparato ya lo cerró, no hace nada; si cambió de fase, el ciclo se cierra sin sumar la calibración (R3-M5);
 - **la pausa** es un solo dato: se queda la última decisión (pausar, reanudar o cerrar el ciclo);

@@ -67,7 +67,9 @@ camino de antes (`window.storage.set`) para esas claves.
      Antes del motor solo se aplicaba al abrir, y lo quitado volvía al recargar (un alimento de la semilla borrado, la sal
      de uno suyo dejada en blanco) sin que casi nadie lo notara; con el motor se aplica a cada foto, y volvería a los
      pocos segundos (la operación confirmada sale de la cola en cuanto la foto ya no cambiaría nada con ella). Lo quitado
-     deja su sello (punto 2), así que la migración lo mira (`decidido`, `logica/migraciones.js`);
+     deja su sello (punto 2), así que la migración lo mira (`decidido`, `logica/migraciones.js`). Y una migración de una
+     sola vez (el enlace automático de ingredientes antiguos) no se aplica a un documento que ya va por el motor
+     (`vaPorElMotor`): la primera escritura del motor ya guarda lo que hizo;
    - **si esos sellos tienen que durar, la poda no se los puede llevar**: a los 400 días lo quitado volvería. La clave
      lleva entonces su propio `podar` (`podarDatos`), que deja los que protegen algo. Quedarse un sello más tiempo nunca
      cambia el resultado de una operación.
@@ -127,8 +129,8 @@ deciden como hoy: `cambiosEntre` (solo lo cambiado desde que se abrió la pantal
 | `skipPerfil` · `saltarCatalogoOnboarding` | `saltarPerfil {}` · `saltarCatalogoAlta {}` | Solo con el alta en marcha (saltar el perfil, además, sin perfil); si no, no hacen nada (no se pierde nada) |
 | `completarOnboardingConCatalogo` | `terminarAltaConCatalogo {ingredientes}` | Solo con el alta en marcha; si no, descartada. La lista entera lleva su sello (`ingredients`) |
 | `repetirCuestionarioCatalogo` | `repetirCuestionario {}` | Sello de `perfilOnboardingDone`, como las demás del alta |
-| `addPesoEntrada` | `ponerPesada {id, fecha, peso, atipico, motivo}` | Los 4 pasos del diseño (por id; por fecha en el ciclo; antes del último cierre, al historial; al ciclo abierto) y el sello por id (R3-M1) |
-| `cerrarCicloPeso` | `cerrarCiclo {cicloInicio, fecha, ajusteKcal, pesoNuevo, objetivo, anio}` | Con lo aceptado. Ya cerrado, hecha; otro ciclo abierto, descartada; fase cambiada, sin sumar la calibración (R3-M5) |
+| `addPesoEntrada` | `ponerPesada {id, fecha, peso, atipico, motivo}` | Los 4 pasos del diseño (por id; por fecha en el ciclo; antes del último cierre, al historial; al ciclo abierto) y el sello por id (R3-M1). Una que llega tarde va en su sitio por fecha, no al final: la pantalla toma la última como la más reciente |
+| `cerrarCicloPeso` | `cerrarCiclo {cicloInicio, fecha, ajusteKcal, pesoNuevo, objetivo, anio}` | Con lo aceptado. Ya cerrado (hay uno con ese inicio, aunque sea de otro día), hecha; fase cambiada, sin sumar la calibración (R3-M5) |
 | `pausarCiclo` · `reanudarCiclo` | `pausarCiclo {fecha, motivo}` · `reanudarCiclo {fecha}` | La pausa es un solo dato (`pesoTracking.pausas`): se queda la última decisión, y cerrar el ciclo también cuenta |
 | `actualizarConfigPeso` · `descartarRecordatorioHoy` | `configurarPeso {cambios}` · `descartarRecordatorio {fecha}` | Campo a campo con su sello |
 | `upsertFood`, `upsertIngredient`, `upsertRule` | `crear… {objeto}` y `editar… {id, cambios, quitar?}` | Crear no hace nada si el id ya está; editar se descarta si ya no existe (D-R4-2) |
@@ -142,6 +144,8 @@ deciden como hoy: `cambiosEntre` (solo lo cambiado desde que se abrió la pantal
 
 **La migración** (`CLAVES_DATOS`): `migrateData` de siempre, que ya era determinista, más los ids que falten (derivados del
 contenido y la posición, nunca con `uid()`), y una poda propia que no se lleva los sellos de lo quitado de la semilla.
+El enlace automático de ingredientes antiguos (AUTO_LINK) es de una sola vez: no se aplica a un documento que ya va por el
+motor, porque volvería a enlazar con el de la semilla un ingrediente al que la persona acaba de quitarle el alimento.
 `migrateData` no cambia lo que recibe y no vuelve a poner lo que la persona quitó con el motor (arriba); sin `_sellos` (lo de
 siempre) hace exactamente lo mismo que antes. Una cuenta sin `data-v1` en el servidor parte de `datosNuevos()` (lo mismo con
 que empieza hoy `useDatos`, ya migrado): la primera operación lo crea.
