@@ -9,7 +9,8 @@
 //   cambio hecho más tarde gana aunque llegue antes el otro;
 // - **dos aparatos con el registro de data-v1 sobre la nube falsa**: lo que pasa de verdad cuando los dos cambian a la
 //   vez, con y sin conexión.
-// `data-v1` todavía no está en el registro de la app (eso es S2b): aquí se monta un registro solo con él.
+// Aquí se monta un registro solo con `data-v1` (se escribieron en S2a, antes de que entrara en el de la app); los casos con
+// el registro de la app, el que crea auth-bootstrap.jsx, están en validacion/sincro-pantallas-pruebas.js (S2b).
 // Los valores esperados se han calculado a mano a partir de las reglas, antes de ejecutar los casos (las cuentas, en el
 // comentario de cada uno).
 
@@ -366,7 +367,7 @@ function grupoPerfilYPeso() {
         },
       },
       {
-        // argsPonerPesada (lo que decidirá la pantalla en S2b, como addPesoEntrada): con una pesada de ese día en el ciclo,
+        // argsPonerPesada (lo que decide la pantalla desde S2b, como addPesoEntrada): con una pesada de ese día en el ciclo,
         // su id (para corregirla); sin ella, el nuevo. cambiosEntre: solo lo distinto (sin mirar el orden de los campos de
         // dentro) y lo que deja de estar.
         nombre: "Para las pantallas: argsPonerPesada corrige la pesada de hoy; cambiosEntre da solo lo cambiado y lo quitado",
@@ -650,8 +651,8 @@ function grupoCatalogoComidasListas() {
 }
 
 function grupoDatosDosAparatos() {
-  // Dos aparatos con la misma cuenta y un registro con data-v1 (lo que hará S2b en la app). `doc` es lo que ya hay en la
-  // nube (null: una cuenta nueva, sin data-v1).
+  // Dos aparatos con la misma cuenta y un registro con data-v1 (el de la app lo lleva desde S2b). `doc` es lo que ya hay
+  // en la nube (null: una cuenta nueva, sin data-v1).
   async function dosDatos(doc) {
     const m = crearMundo();
     const nube = crearNube(m);

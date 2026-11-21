@@ -799,9 +799,9 @@ export const OPERACIONES_DATOS = {
   ...OPERACIONES_LISTAS,
 };
 
-// ---------- Para las pantallas (S2b) ----------
-// Lo que hoy decidían los hooks dentro de su `setData`, sacado aquí para que la pantalla decida lo mismo al crear la
-// operación (y tenga sus casos en validacion/).
+// ---------- Para las pantallas ----------
+// Lo que antes decidían los hooks dentro de su `setData`, sacado aquí (en S2a) para que la pantalla decida lo mismo al
+// crear la operación (y tenga sus casos en validacion/). Lo usan las de «Lo que manda cada pantalla», al final.
 
 // Lo que ha cambiado de un objeto entre que se abrió la pantalla (`antes`) y lo que se guarda (`despues`), para las
 // operaciones «editar»: `{ cambios, quitar }` (un campo que deja de estar, o pasa a `undefined`, va en `quitar`).

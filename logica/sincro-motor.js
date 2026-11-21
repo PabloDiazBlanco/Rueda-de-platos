@@ -20,8 +20,9 @@
 // `escuchar`) y `entornoDelNavegador` (abajo).
 //
 // **Qué claves lleva**: el motor se hizo en la subtarea S1a sin ninguna; desde S1b lleva el sueño, los pasos y los
-// favoritos de los informes (logica/cuerpo-diario.js), el piloto en producción. `data-v1` entra en S2; el entreno, en
-// S3; menús y despensa, en S4 (§6 del diseño). Mientras tanto, cada clave va por uno de los dos caminos (el motor o
+// favoritos de los informes (logica/cuerpo-diario.js), el piloto en producción, y desde S2, los datos principales
+// (`data-v1`, logica/datos-operaciones.js); el registro de la app, en logica/sincro-registro.js. El entreno entra en S3;
+// menús y despensa, en S4 (§6 del diseño). Mientras tanto, cada clave va por uno de los dos caminos (el motor o
 // `window.storage.set` de siempre), nunca por los dos.
 //
 // Cómo se usa (desde un hook de ui/estado/; el primero es ui/estado/cuerpo.js):
