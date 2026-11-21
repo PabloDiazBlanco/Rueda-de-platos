@@ -822,7 +822,7 @@ function grupoDatosDosAparatos() {
       },
       {
         // El cierre se escribe, la respuesta se pierde y Firestore repite la transacción: la segunda vez ya hay un ciclo con
-        // ese inicio y ese fin (hecha). La calibración se suma una sola vez (−100 + 200 = 100), una escritura, sin aviso.
+        // ese inicio (hecha). La calibración se suma una sola vez (−100 + 200 = 100), una escritura, sin aviso.
         nombre: "Respuesta perdida al cerrar el ciclo: el ajuste se suma una sola vez, una escritura y sin aviso",
         ejecutar: async () => {
           const { m, nube, a } = await dosDatos(docCierre());
