@@ -9,9 +9,32 @@ import { REPARTO_COMIDAS } from "objetivos";
 import { defaultPesoTracking } from "peso";
 import { DEFAULT_IDIOMA } from "i18n";
 import { VERSIONES, exigirVersionConocida } from "versiones";
+import { normalizarSello } from "sincro-sellos";
+
+// Los campos que la semilla completa en un alimento suyo que no los tenga (abajo). Los usa también el motor de
+// sincronización (logica/datos-operaciones.js) para no podar los sellos que protegen uno quitado a propósito.
+export const CAMPOS_SEMILLA_COMPLETABLES = ["sal", "azucares", "fibra", "grasaSaturada", "categoria", "emoji"];
+
+// ¿Ha decidido la persona sobre este dato con una operación del motor de sincronización entre aparatos (R4, S2)? Lo
+// dice su sello en `_sellos` (logica/sincro-sellos.js). Hace falta porque esta migración **completa lo que falta**: un
+// alimento de la semilla que no está, un campo de la semilla que no tiene, un ingrediente sin alimento de los de
+// AUTO_LINK. Hasta R4 eso solo pasaba al abrir la app, y lo que la persona había quitado a propósito volvía al
+// recargar (borrar un alimento de la semilla, dejar en blanco su sal...), un fallo que casi nadie veía. Con el motor,
+// esta migración se aplica a cada foto que llega del servidor y dentro de cada transacción (diseño de R4, §5.6): lo
+// quitado volvería a los pocos segundos y parecería que no se ha guardado. Así que lo quitado con una operación (que
+// deja su sello, también al quitar: documentacion/sincronizacion.md) no se vuelve a poner. Sin `_sellos` (todo lo
+// guardado antes del motor, y el camino de siempre de useDatos) no cambia nada.
+function decidido(rawData, ruta) {
+  const sellos = rawData && rawData._sellos;
+  if (!sellos || typeof sellos !== "object" || Array.isArray(sellos)) return false;
+  return normalizarSello(sellos[ruta])[0] > 0;
+}
 
 // Parchea datos ya guardados que se crearon con una versión anterior del código,
 // para que se beneficien de mejoras estructurales sin perder tus ediciones ni tener que rehacer nada a mano.
+// No cambia lo que recibe: devuelve una copia (R4, S2: el motor de sincronización la aplica a lo que lee del servidor,
+// que comparten la pantalla y las transacciones, y lo congela para que nada lo toque por error). Es determinista: lo
+// mismo da siempre lo mismo (no inventa ids ni mira la hora), para que la pantalla y la transacción partan de lo mismo.
 export function migrateData(rawData) {
   // Datos de una versión más nueva de la app (R12, logica/versiones.js): no se tocan. No debería llegar ninguno
   // (window.storage los para al leer), pero si llegara, rebajarlo a la versión de esta copia y guardarlo sería
@@ -24,6 +47,11 @@ export function migrateData(rawData) {
     blocks: (rawData.blocks || []).map((b) => ({ ...b })),
     ingredients: (rawData.ingredients || []).map((i) => ({ ...i })),
   };
+  // Lo que los bloques de abajo completan campo a campo se copia antes, para no tocar lo recibido.
+  if (rawData.perfil && typeof rawData.perfil === "object") data.perfil = { ...rawData.perfil };
+  if (rawData.pesoTracking && typeof rawData.pesoTracking === "object") data.pesoTracking = { ...rawData.pesoTracking };
+  // Un alimento de la semilla quitado con el motor (su sello `foods.<id>`, sin el alimento) no vuelve (ver decidido()).
+  const quitadoDeLaSemilla = (id) => decidido(rawData, `foods.${id}`);
 
   const polloBlock = data.blocks.find((b) => b.name === "Pollo picado / hamburguesa de pollo");
   if (polloBlock && !polloBlock.weeklyPattern) {
@@ -35,11 +63,11 @@ export function migrateData(rawData) {
   // Base de datos de alimentos: se añade si no existía, y se completan los alimentos nuevos
   // del catálogo sin pisar los que el usuario haya editado o creado por su cuenta.
   if (!Array.isArray(data.foods)) {
-    data.foods = FOODS_SEED.map((f) => ({ ...f }));
+    data.foods = FOODS_SEED.filter((f) => !quitadoDeLaSemilla(f.id)).map((f) => ({ ...f }));
     changed = true;
   } else {
     const existingIds = new Set(data.foods.map((f) => f.id));
-    const missing = FOODS_SEED.filter((f) => !existingIds.has(f.id));
+    const missing = FOODS_SEED.filter((f) => !existingIds.has(f.id) && !quitadoDeLaSemilla(f.id));
     if (missing.length) {
       data.foods = [...data.foods, ...missing.map((f) => ({ ...f }))];
       changed = true;
@@ -50,19 +78,21 @@ export function migrateData(rawData) {
     // kcal/proteína/grasa/carbohidratos por si el usuario ya los había editado a mano.
     // El emoji propio (F3, 25-oct-2026) entra igual: solo si el alimento no tiene el campo. Un emoji
     // que el usuario haya cambiado, o borrado a propósito (se guarda "" para usar el de la carpeta), no
-    // se toca.
+    // se toca. Un campo que la persona ha dejado en blanco con el motor (su sello `foods.<id>.<campo>`) tampoco.
     const seedById = {};
     FOODS_SEED.forEach((f) => { seedById[f.id] = f; });
-    const EXTRA_FIELDS = ["sal", "azucares", "fibra", "grasaSaturada", "categoria", "emoji"];
-    data.foods.forEach((food) => {
+    data.foods = data.foods.map((food) => {
       const seed = seedById[food.id];
-      if (!seed) return;
-      EXTRA_FIELDS.forEach((field) => {
-        if (food[field] === undefined && seed[field] !== undefined) {
-          food[field] = seed[field];
+      if (!seed) return food;
+      let copia = null;
+      CAMPOS_SEMILLA_COMPLETABLES.forEach((field) => {
+        if (food[field] === undefined && seed[field] !== undefined && !decidido(rawData, `foods.${food.id}.${field}`)) {
+          if (!copia) copia = { ...food };
+          copia[field] = seed[field];
           changed = true;
         }
       });
+      return copia || food;
     });
   }
 
@@ -77,8 +107,13 @@ export function migrateData(rawData) {
     "Pimiento y cebolla sofritos": ["f_pimiento", 150], "Purés variados": ["f_pure_verduras", 200],
     "Garbanzos": ["f_garbanzos_cocidos", 120],
   };
+  // Solo con un alimento que siga en el catálogo (uno de la semilla quitado con el motor ya no está, y el vínculo daría
+  // macros incorrectos sin avisar, lo que deleteFood evita), y nunca en un ingrediente al que la persona le ha quitado el
+  // alimento con el motor (su sello `ingredients.<id>.foodId`, ver decidido()). Sin `_sellos` es lo de siempre: todos los
+  // de AUTO_LINK son de la semilla, que se acaba de completar arriba.
+  const enCatalogo = new Set(data.foods.map((f) => f.id));
   data.ingredients.forEach((ing) => {
-    if (!ing.foodId && AUTO_LINK[ing.name]) {
+    if (!ing.foodId && AUTO_LINK[ing.name] && enCatalogo.has(AUTO_LINK[ing.name][0]) && !decidido(rawData, `ingredients.${ing.id}.foodId`)) {
       const [foodId, gramos] = AUTO_LINK[ing.name];
       ing.foodId = foodId;
       ing.gramos = gramos;

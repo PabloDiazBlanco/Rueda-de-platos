@@ -143,7 +143,11 @@ export function carbMinPerKgPorCarga(sesionesSemana, kcalEntrenamientoPorKgDia, 
 // mantenimiento/volumen ese mínimo escala con la carga de entrenamiento, en definición es un valor
 // plano y más conservador (ver carbMinPerKgPorCarga más arriba, con el porqué de la diferencia).
 // Devuelve null si el perfil está incompleto, nunca calcula "a medias" con huecos.
-export function calcularObjetivosPerfil(perfil) {
+// `anio` (opcional): el año con que se calcula la edad. Por defecto, el de hoy en este aparato. Lo pasan las
+// operaciones del motor de sincronización (R4, S2: logica/datos-operaciones.js), que tienen que ser deterministas:
+// una operación hecha el 31 de diciembre y aplicada en el servidor el 1 de enero tiene que dar los mismos objetivos en
+// la pantalla y en la transacción, así que el año viaja con la operación, decidido al hacerla.
+export function calcularObjetivosPerfil(perfil, { anio } = {}) {
   if (!perfil || !perfil.anioNacimiento || !perfil.altura || !perfil.peso) return null;
 
   const legacy = !perfil.palBase && perfil.actividad ? NIVELES_ACTIVIDAD_LEGACY[perfil.actividad] : null;
@@ -151,7 +155,8 @@ export function calcularObjetivosPerfil(perfil) {
   if (!nivelPal) return null;
 
   const entrenamientos = perfil.entrenamientos || [];
-  const edad = new Date().getFullYear() - perfil.anioNacimiento;
+  const anioCalculo = typeof anio === "number" && Number.isFinite(anio) ? anio : new Date().getFullYear();
+  const edad = anioCalculo - perfil.anioNacimiento;
   const bmr = 10 * perfil.peso + 6.25 * perfil.altura - 5 * edad + (perfil.sexo === "hombre" ? 5 : -161);
 
   const kcalBase = bmr * nivelPal.pal;

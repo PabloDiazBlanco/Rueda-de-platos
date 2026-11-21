@@ -1,0 +1,840 @@
+// ---------- Los datos principales (data-v1) como operaciones del motor de sincronización (R4, subtarea S2a) ----------
+// Módulo de lógica pura (sin JSX, sin React, sin Firebase). Diseño: local/auditoria-2026-11/13-r4-diseno-sincronizacion.md
+// (§5.1 las reglas de toda operación, §5.2 los sellos, §5.6 las operaciones difíciles y el inventario, §5.7 lo que se
+// ve); el motor y cómo se pasa una clave a él: documentacion/sincronizacion.md.
+//
+// `rueda-de-platos:data-v1` es un solo documento con casi todo lo de la cuenta: el perfil y los objetivos, el
+// seguimiento de peso, las comidas hechas, el catálogo de comidas y las dos listas de la compra (documentacion/datos.md y
+// diccionario-datos.md, §5). Hasta R4 lo guardaba entero `useDatos` (ui/estado/datos.js) medio segundo después de cada
+// cambio, y los cuatro hooks que lo cambian (ui/estado/perfil.js, peso.js, catalogo.js y menu.js) lo hacían con 24
+// llamadas `setData((prev) => …)`: dos aparatos con la cuenta abierta se borraban lo apuntado el uno al otro.
+//
+// Aquí está cada una de esas 24 llamadas convertida en una **operación con nombre**, como las del sueño y los pasos
+// (logica/cuerpo-diario.js, el modelo de S1b): una función pura que recibe lo último que hay (el servidor, dentro de la
+// transacción, o la pantalla) y devuelve lo que cambia. Cada una **hace exactamente lo que hacía su `setData`**, más
+// las reglas del diseño:
+// - **deterministas**: el día, el año, los ids y lo que la persona aceptó viajan en los datos de la operación, decididos
+//   al hacerla; aquí no se mira el reloj ni se sortea nada (`uid()` no aparece en este archivo);
+// - **idempotentes** («pon» y «quita», nunca «alterna»): el SDK de Firestore puede repetir una transacción cuya
+//   respuesta se perdió, y la segunda vez no tiene que cambiar nada;
+// - **un sello por dato** (`_sellos`, logica/sincro-sellos.js): si dos aparatos cambian el mismo dato, gana el cambio
+//   **hecho** más tarde (D-R4-7), aunque llegue antes el otro; datos distintos nunca se pisan;
+// - **crear y editar son distintas**: editar lleva solo los campos que la persona ha cambiado (`cambios`, y en
+//   `quitar` los que ha dejado vacíos), cada uno con su sello, y se descarta si lo editado ya no existe (D-R4-2);
+// - **toda operación deja marca**, también al quitar (el sello se queda): es lo que deja saber, mirando una foto del
+//   servidor, si ya la contiene (§5.7).
+//
+// **Hasta S2b, nada de esto se usa en la app**: `data-v1` todavía no está en el registro del motor
+// (`registroDelMotor`, auth-bootstrap.jsx) y los hooks siguen con `setData`. S2b es la que hace que `useDatos` cargue
+// con la escucha y que los hooks manden solo operaciones; mientras tanto, cada clave va por un solo camino (diseño, §6).
+// Lo que estas operaciones descuentan de la despensa (borrar un alimento, marcar una comida) sigue por el camino de hoy
+// hasta S4, que pasa la despensa al motor; los menús también (generar y deshacer), y por eso reiniciar la lista de la
+// compra es una operación propia de data-v1 (`reiniciarLista`), que en S4 hará `generarMenu` por dentro.
+//
+// Los sellos, sus rutas (cada uno es solo la etiqueta del dato; ver sincro-sellos.js):
+// - `perfil` (el perfil entero, lo pone `guardarPerfilInicial`) y `perfil.<campo>`;
+// - `perfilOnboardingDone` (el alta) e `ingredients` (la lista entera, la pone el cuestionario del alta);
+// - `foods.<id>`, `ingredients.<id>`, `rules.<id>` (el objeto: al crearlo y al quitarlo) y `foods.<id>.<campo>`, etc.
+//   (cada campo editado); `blocks.<id>.<campo>`;
+// - `pesadas.<id>` (cada pesada, por su id: R3-M1), `pesoTracking.pausas` (si el ciclo está en pausa o no),
+//   `pesoTracking.recordatorioDescartadoFecha` y `pesoTracking.<campo>` de la configuración;
+// - `comidas.<fecha>.<tipo>`;
+// - `listaCompra` y `listaCompraSimple` (la lista entera: al reiniciarla) y `<lista>.marcados.<fila>`.
+// Un dato vale para todo lo que cuelga de él: para editar un campo de un plato, la operación tiene que ser más nueva que
+// el sello del campo, que el del plato y que el de la lista (`ganaTodas`). Así, si el cuestionario del alta rehace la
+// lista de ingredientes después de que otro aparato editara uno, gana la lista rehecha, aunque llegue antes la edición.
+
+import { migrateData, CAMPOS_SEMILLA_COMPLETABLES } from "migraciones";
+import { initialData, FOODS_SEED } from "datos-iniciales";
+import { calcularObjetivosPerfil } from "objetivos";
+import { defaultPesoTracking, calcularTendenciaPeso, evaluarTendencia } from "peso";
+import { gana, conSello, podarSellos, normalizarSello, iguales, selloDe, selloDeOperacion, compararSellos } from "sincro-sellos";
+import { APLICADA, HECHA, DESCARTADA } from "sincro-operaciones";
+
+// La clave vive aquí (y no solo en el hook, `STORAGE_KEY`) para que las operaciones, que son lógica pura, sepan qué
+// clave tocan, como `CLAVE_DIARIO` en cuerpo-diario.js.
+export const CLAVE_DATOS = "rueda-de-platos:data-v1";
+
+const esObjeto = (x) => !!x && typeof x === "object" && !Array.isArray(x);
+const esFecha = (f) => typeof f === "string" && /^\d{4}-\d{2}-\d{2}$/.test(f);
+const esTexto = (x) => typeof x === "string" && x.length > 0;
+const esNumero = (x) => typeof x === "number" && Number.isFinite(x);
+const lista = (x) => (Array.isArray(x) ? x : []);
+// Un id: cualquier texto no vacío. Los de la app son de letras, números y `_` (uid() y los de la semilla); las rutas de los
+// sellos son solo etiquetas y no se parten por los puntos en ningún sitio, salvo en la poda (podarDatos), que solo mira
+// ids de la semilla.
+const esId = esTexto;
+// Un nombre de campo que se puede editar (los de la app son identificadores; `__proto__` cambiaría el prototipo).
+const esCampo = (c) => typeof c === "string" && /^[A-Za-z_$][\w$]*$/.test(c) && c !== "__proto__";
+
+// Unos datos que no tienen sentido (una fecha mal escrita, un peso que no es número) son un fallo del código, no del
+// usuario: la operación lanza, `motor.hacer` devuelve «error» y no se guarda nada (como en cuerpo-diario.js).
+function exigir(condicion, texto) {
+  if (!condicion) throw new Error(texto);
+}
+
+// ¿Es la operación más nueva que el último cambio de todas estas rutas? (Un dato vale para todo lo que cuelga de él:
+// cabecera.)
+const ganaTodas = (ctx, doc, rutas) => rutas.every((r) => gana(ctx, doc, r));
+// ¿Fue esta misma operación la última que cambió ese dato? Es lo que pasa cuando se repite (una respuesta perdida): sale
+// «hecha», en silencio. Las del alta lo miran aparte de «superada por otra»: que otro aparato haya puesto el perfil
+// después no es una repetición, y lo rellenado aquí se pierde (descartada, con aviso).
+const esLaMisma = (ctx, doc, ruta) => compararSellos(selloDe(doc, ruta), selloDeOperacion(ctx)) === 0;
+// Un dato de la clave, para compactar la cola (`datos(args)`, documentacion/sincronizacion.md).
+const dato = (ruta) => `${CLAVE_DATOS}|${ruta}`;
+const aplicada = (doc) => ({ resultado: APLICADA, estados: { [CLAVE_DATOS]: doc } });
+const hecha = () => ({ resultado: HECHA });
+const descartada = () => ({ resultado: DESCARTADA });
+
+// ---------- La migración, para el motor ----------
+
+// FNV-1a de 32 bits: un resumen corto y siempre igual de un texto, para los ids que falten (no hace falta que sea
+// criptográfico: solo que dos objetos distintos no den el mismo, y que el mismo dé siempre el mismo).
+function resumen(texto) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < texto.length; i++) {
+    h ^= texto.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(36);
+}
+
+// Pone un id a los objetos de una lista que no lo tengan (diseño, §5.6: «un id que falte se deriva del contenido y la
+// posición, nunca con uid()»). Las operaciones buscan por id y los sellos van por id: sin él, una pesada o un plato no
+// se podrían corregir ni proteger. Nada de lo que escribe la app hoy se queda sin id, pero lo guardado hace mucho, o a
+// mano, podría; y como esta migración se aplica en cada foto y en cada intento de la transacción, un id al azar daría
+// uno distinto en la pantalla y en el servidor. Derivado del contenido y la posición, todos dan el mismo; la primera
+// operación que escribe el documento lo deja guardado, y desde ahí ya no cambia. Un id que ya está nunca se cambia (otros
+// datos lo nombran: el alimento de un ingrediente, la comida del menú que se marcó). Devuelve la misma lista si no falta
+// ninguno.
+function conIds(objetos, prefijo) {
+  if (!Array.isArray(objetos)) return objetos;
+  let falta = false;
+  const fuera = objetos.map((o, i) => {
+    if (!esObjeto(o) || (o.id !== undefined && o.id !== null && o.id !== "")) return o;
+    falta = true;
+    return { ...o, id: `${prefijo}${i}_${resumen(JSON.stringify(o))}` };
+  });
+  return falta ? fuera : objetos;
+}
+
+// La migración de data-v1 en el motor: la de siempre (migrateData, logica/migraciones.js, que ya es determinista, no
+// cambia lo que recibe, conserva lo que no conoce, también `_sellos`, y no vuelve a poner lo que la persona quitó con
+// una operación) más los ids que falten. Con una versión mayor lanza el error de logica/versiones.js y el motor bloquea
+// la app (R12).
+export function migrarDatos(guardado) {
+  const data = migrateData(guardado).data;
+  const fuera = { ...data };
+  let cambia = false;
+  const poner = (campo, valor) => {
+    if (valor !== fuera[campo]) {
+      fuera[campo] = valor;
+      cambia = true;
+    }
+  };
+  poner("foods", conIds(data.foods, "f_mig"));
+  poner("ingredients", conIds(data.ingredients, "mig"));
+  poner("rules", conIds(data.rules, "mig"));
+  poner("blocks", conIds(data.blocks, "mig"));
+  if (esObjeto(data.pesoTracking)) {
+    const entradas = conIds(data.pesoTracking.entradas, "mig");
+    const historial = conIds(data.pesoTracking.historial, "migh");
+    if (entradas !== data.pesoTracking.entradas || historial !== data.pesoTracking.historial) {
+      poner("pesoTracking", { ...data.pesoTracking, entradas, historial });
+    }
+  }
+  return cambia ? fuera : data;
+}
+
+// Los datos de una cuenta que aún no tiene data-v1 en el servidor (una cuenta nueva): lo mismo con que empieza hoy
+// `useDatos` (initialData), ya migrado, como lo vería la pantalla. Las operaciones parten de aquí si el documento no
+// existe: data-v1 es un objeto único de la cuenta (§5.1, regla 3), así que editarlo lo crea.
+export function datosNuevos() {
+  return migrarDatos(initialData());
+}
+const datosDe = (estados) => (esObjeto(estados[CLAVE_DATOS]) ? estados[CLAVE_DATOS] : datosNuevos());
+
+// La poda de los sellos de más de 400 días (sincro-sellos.js), con una excepción: los que impiden que la migración
+// vuelva a poner algo que la persona quitó a propósito (un alimento de la semilla, un campo suyo que dejó en blanco, el
+// alimento de un ingrediente de los de AUTO_LINK; ver `decidido` en logica/migraciones.js). Si se podaran, lo quitado
+// volvería al cabo de 400 días. Quedarse un sello más tiempo nunca cambia el resultado de una operación (todas las que
+// se aplican son más nuevas que la poda), y son pocos: como mucho, los de la semilla y los de los ingredientes sin
+// alimento.
+const SEMILLA = new Set(FOODS_SEED.map((f) => f.id));
+function protegeAlgo(doc, ruta) {
+  const buscar = (objetos, id) => lista(objetos).find((o) => esObjeto(o) && o.id === id);
+  let m = /^foods\.([^.]+)$/.exec(ruta);
+  if (m) return SEMILLA.has(m[1]) && !buscar(doc.foods, m[1]);
+  m = /^foods\.([^.]+)\.([^.]+)$/.exec(ruta);
+  if (m) {
+    if (!SEMILLA.has(m[1]) || !CAMPOS_SEMILLA_COMPLETABLES.includes(m[2])) return false;
+    const f = buscar(doc.foods, m[1]);
+    return !!f && f[m[2]] === undefined;
+  }
+  m = /^ingredients\.([^.]+)\.foodId$/.exec(ruta);
+  if (m) {
+    const i = buscar(doc.ingredients, m[1]);
+    return !!i && !i.foodId;
+  }
+  return false;
+}
+export function podarDatos(doc, ahora) {
+  const podado = podarSellos(doc, ahora);
+  if (podado === doc) return doc;
+  const quedan = {};
+  let alguno = false;
+  for (const [ruta, s] of Object.entries(doc._sellos)) {
+    if (podado._sellos[ruta] === undefined && normalizarSello(s)[0] > 0 && protegeAlgo(doc, ruta)) {
+      quedan[ruta] = s;
+      alguno = true;
+    }
+  }
+  return alguno ? { ...podado, _sellos: { ...podado._sellos, ...quedan } } : podado;
+}
+
+// La clave, para el registro del motor (en S2b, en `registroDelMotor`).
+export const CLAVES_DATOS = {
+  [CLAVE_DATOS]: { migrar: migrarDatos, podar: podarDatos },
+};
+
+// ---------- Editar campos ----------
+
+// Los campos que cambia una operación «editar» a partir de sus datos: `cambios` (campo → valor nuevo) y `quitar` (los
+// campos que se dejan vacíos, como la sal de un alimento que se borra en el formulario: en JSON no se puede mandar
+// `undefined`). Un campo no puede ir en los dos, e `id` no se edita. Si no queda ninguno, la operación no cambia nada.
+function camposEditados(a, nombre, { ignorar = [] } = {}) {
+  exigir(a && esObjeto(a.cambios), `${nombre}: cambios no válidos`);
+  exigir(a.quitar === undefined || (Array.isArray(a.quitar) && a.quitar.every(esCampo)), `${nombre}: quitar no válido`);
+  const cambios = Object.entries(a.cambios).filter(([c]) => !ignorar.includes(c));
+  const quitar = (a.quitar || []).filter((c) => !ignorar.includes(c));
+  exigir(cambios.every(([c]) => esCampo(c) && c !== "id") && !quitar.includes("id"), `${nombre}: un campo no se puede editar`);
+  exigir(!quitar.some((c) => Object.prototype.hasOwnProperty.call(a.cambios, c)), `${nombre}: un campo cambia y se quita a la vez`);
+  return { cambios, quitar };
+}
+
+// Los campos editados que ganan: la operación es más nueva que el sello de `rutaDe(campo)` y que los de `padres`. Los que
+// pierden se descartan en silencio y el resto sigue (§5.1, regla 4). Devuelve `{ ganan, doc, cambia }`, con `doc` ya con
+// el sello de cada uno; `ganan` se aplica con `aplicarCampos`.
+function camposQueGanan(doc, { cambios, quitar }, ctx, rutaDe, padres = []) {
+  let d = doc;
+  const ganan = { cambios: [], quitar: [] };
+  const mirar = (campo) => {
+    const ruta = rutaDe(campo);
+    if (!ganaTodas(ctx, d, [...padres, ruta])) return false;
+    d = conSello(d, ruta, ctx);
+    return true;
+  };
+  for (const [campo, valor] of cambios) if (mirar(campo)) ganan.cambios.push([campo, valor]);
+  for (const campo of quitar) if (mirar(campo)) ganan.quitar.push(campo);
+  return { ganan, doc: d, cambia: ganan.cambios.length + ganan.quitar.length > 0 };
+}
+// Una copia de `objeto` con los campos que ganan puestos o quitados.
+function aplicarCampos(objeto, ganan) {
+  const o = { ...objeto };
+  for (const [campo, valor] of ganan.cambios) o[campo] = valor;
+  for (const campo of ganan.quitar) delete o[campo];
+  return o;
+}
+function editarCampos(objeto, doc, campos, ctx, rutaDe, padres = []) {
+  const r = camposQueGanan(doc, campos, ctx, rutaDe, padres);
+  return { objeto: r.cambia ? aplicarCampos(objeto, r.ganan) : objeto, doc: r.doc, cambia: r.cambia, ganan: r.ganan };
+}
+const datosDeEdicion = (a, rutaDe, ignorar = []) => {
+  if (!a || !esObjeto(a.cambios)) return null;
+  return [...Object.keys(a.cambios), ...(Array.isArray(a.quitar) ? a.quitar : [])].filter((c) => !ignorar.includes(c)).map((c) => dato(rutaDe(c)));
+};
+
+// ---------- Perfil y alta ----------
+
+const RUTA_PERFIL = "perfil";
+const RUTA_ALTA = "perfilOnboardingDone";
+const RUTA_INGREDIENTES = "ingredients";
+const rutaPerfil = (campo) => `perfil.${campo}`;
+// La fase («objetivo») cuenta como mantenimiento si no se ha dicho, como en savePerfil y calcularObjetivosPerfil.
+const faseDe = (perfil) => (perfil && perfil.objetivo) || "mantenimiento";
+
+// El perfil puesto y sus objetivos recalculados con él (como savePerfil: si el perfil está incompleto, los objetivos
+// de antes se quedan). `anio`: el de la operación (calcularObjetivosPerfil, logica/objetivos.js).
+function conPerfil(doc, perfil, anio) {
+  const objetivos = calcularObjetivosPerfil(perfil, { anio });
+  return objetivos ? { ...doc, perfil, objetivos } : { ...doc, perfil };
+}
+
+const OPERACIONES_PERFIL = {
+  // { cambios, quitar?, anio }: guardar en Perfil, Actividad diaria, Reparto de comidas o Ajustes (savePerfil). Solo
+  // los campos cambiados respecto a lo que había al abrir la pantalla (§5.3: un Perfil abierto desde ayer que solo
+  // cambia el nombre no devuelve el peso de ayer). Crea el perfil si falta (quien saltó el alta: es un objeto único de
+  // la cuenta). Como savePerfil:
+  // - si la fase cambia, la calibración del seguimiento de peso vuelve a 0 (era para la intensidad de la fase anterior).
+  //   Es una regla, no un dato con hora: pasa aunque la calibración se haya tocado después en otro aparato (un cierre de
+  //   ciclo de la fase anterior que llegó antes); y un cierre que llegue después, aceptado con la otra fase, no la suma
+  //   (cerrarCiclo, R3-M5). Si la fase no cambia, la calibración se queda como estaba (o 0, si no había);
+  // - `calibracionKcal` no se acepta de la pantalla (savePerfil también la ignoraba): solo la cambian la fase y el
+  //   cierre de un ciclo;
+  // - los objetivos se recalculan con el perfil que queda, con el año de la operación.
+  // Lo que no hace, a diferencia de savePerfil: poner `perfilOnboardingDone` a sí. savePerfil solo se puede usar con el
+  // alta ya terminada (antes, la app enseña el alta en vez de las pantallas que lo llaman), así que en la pantalla nunca
+  // cambiaba nada; con dos aparatos, en cambio, terminaría el «Repetir el cuestionario» que el otro tuviera a medias.
+  // `quitar` no lo usa ninguna pantalla hoy (ninguna deja un campo del perfil sin poner); está para que la operación no
+  // tenga que cambiar de significado si alguna lo hace algún día (§5.1, regla 7).
+  // No se compacta si cambia la fase: dos cambios de fase seguidos ponen la calibración a 0 aunque la fase vuelva a ser
+  // la de antes, y uno solo no.
+  editarPerfil: {
+    claves: () => [CLAVE_DATOS],
+    datos: (a) => (a && esObjeto(a.cambios) && !Object.prototype.hasOwnProperty.call(a.cambios, "objetivo")
+      ? datosDeEdicion(a, rutaPerfil, ["calibracionKcal"])
+      : null),
+    aplicar(estados, a, ctx) {
+      const campos = camposEditados(a, "editarPerfil", { ignorar: ["calibracionKcal"] });
+      exigir(esNumero(a.anio), "editarPerfil: año no válido");
+      const doc = datosDe(estados);
+      const antes = esObjeto(doc.perfil) ? doc.perfil : null;
+      const r = editarCampos(antes || {}, doc, campos, ctx, rutaPerfil, [RUTA_PERFIL]);
+      if (!r.cambia) return hecha();
+      const perfil = { ...r.objeto };
+      let d = r.doc;
+      if (faseDe(perfil) !== faseDe(antes)) {
+        perfil.calibracionKcal = 0;
+        if (gana(ctx, d, rutaPerfil("calibracionKcal"))) d = conSello(d, rutaPerfil("calibracionKcal"), ctx);
+      } else {
+        perfil.calibracionKcal = (antes && antes.calibracionKcal) || 0;
+      }
+      return aplicada(conPerfil(d, perfil, a.anio));
+    },
+  },
+  // { perfil, anio }: el final del asistente de perfil del alta (guardarPerfilInicial): pone el perfil entero y sus
+  // objetivos, sin terminar el alta (queda el cuestionario de catálogo). Solo si **no hay perfil** (§5.6: el alta es
+  // para empezar, no para sustituir): si otro aparato ya lo puso (antes o después, da igual: el que llega primero se
+  // queda), se descarta, con el aviso de D-R4-2, porque lo rellenado aquí no se guarda. Repetida (una respuesta
+  // perdida), su propio sello dice que ya está: hecha, sin aviso.
+  guardarPerfilInicial: {
+    claves: () => [CLAVE_DATOS],
+    aplicar(estados, a, ctx) {
+      exigir(a && esObjeto(a.perfil), "guardarPerfilInicial: perfil no válido");
+      exigir(esNumero(a.anio), "guardarPerfilInicial: año no válido");
+      const doc = datosDe(estados);
+      if (esLaMisma(ctx, doc, RUTA_PERFIL)) return hecha();
+      if (esObjeto(doc.perfil)) return descartada();
+      if (!gana(ctx, doc, RUTA_PERFIL)) return hecha(); // sin perfil no debería haber sello del perfil (no se borra nunca)
+      return aplicada(conPerfil(conSello(doc, RUTA_PERFIL, ctx), { ...a.perfil }, a.anio));
+    },
+  },
+  // {}: «Saltar» en el asistente de perfil (skipPerfil): termina el alta sin perfil. Solo mientras ese paso siga en
+  // marcha (sin perfil y con el alta sin terminar). Si otro aparato ya puso el perfil (está en el cuestionario) o ya
+  // terminó el alta, no hace nada: saltar no guarda nada, así que no se pierde nada y no hay aviso.
+  saltarPerfil: {
+    claves: () => [CLAVE_DATOS],
+    aplicar(estados, a, ctx) {
+      const doc = datosDe(estados);
+      if (!gana(ctx, doc, RUTA_ALTA) || doc.perfilOnboardingDone || esObjeto(doc.perfil)) return hecha();
+      return aplicada({ ...conSello(doc, RUTA_ALTA, ctx), perfilOnboardingDone: true });
+    },
+  },
+  // { ingredientes }: el final del cuestionario de catálogo (completarOnboardingConCatalogo): la lista de ingredientes
+  // pasa a ser la del cuestionario, entera (como hoy: es lo que se ha elegido para empezar, también al repetirlo), y el
+  // alta termina. Solo si el alta sigue en marcha (`perfilOnboardingDone` falso, también tras «Repetir el
+  // cuestionario»); si no, se descarta (lo elegido no se guarda: aviso de D-R4-2), también si el otro aparato lo terminó
+  // después. Repetida, hecha. Si el alta está en marcha porque se volvió a abrir después de hacer esta («Repetir el
+  // cuestionario» más nuevo), ya está superada: hecha. La lista entera lleva su sello (`ingredients`): un cambio de un
+  // ingrediente hecho antes en otro aparato no se mezcla con la lista nueva.
+  terminarAltaConCatalogo: {
+    claves: () => [CLAVE_DATOS],
+    aplicar(estados, a, ctx) {
+      exigir(a && Array.isArray(a.ingredientes) && a.ingredientes.every((i) => esObjeto(i) && esId(i.id)), "terminarAltaConCatalogo: ingredientes no válidos");
+      const doc = datosDe(estados);
+      if (esLaMisma(ctx, doc, RUTA_ALTA)) return hecha();
+      if (doc.perfilOnboardingDone) return descartada();
+      if (!gana(ctx, doc, RUTA_ALTA)) return hecha();
+      const d = conSello(conSello(doc, RUTA_ALTA, ctx), RUTA_INGREDIENTES, ctx);
+      return aplicada({ ...d, ingredients: a.ingredientes.map((i) => ({ ...i })), perfilOnboardingDone: true });
+    },
+  },
+  // {}: «Saltar todo» en el cuestionario (saltarCatalogoOnboarding): termina el alta sin tocar el catálogo. Si ya estaba
+  // terminada, no hace nada.
+  saltarCatalogoAlta: {
+    claves: () => [CLAVE_DATOS],
+    aplicar(estados, a, ctx) {
+      const doc = datosDe(estados);
+      if (!gana(ctx, doc, RUTA_ALTA) || doc.perfilOnboardingDone) return hecha();
+      return aplicada({ ...conSello(doc, RUTA_ALTA, ctx), perfilOnboardingDone: true });
+    },
+  },
+  // {}: «Repetir el cuestionario» en Ajustes (repetirCuestionarioCatalogo): vuelve a abrir el alta, solo el
+  // cuestionario (el perfil ya existe y no se toca).
+  repetirCuestionario: {
+    claves: () => [CLAVE_DATOS],
+    aplicar(estados, a, ctx) {
+      const doc = datosDe(estados);
+      if (!gana(ctx, doc, RUTA_ALTA)) return hecha();
+      return aplicada({ ...conSello(doc, RUTA_ALTA, ctx), perfilOnboardingDone: false });
+    },
+  },
+};
+
+// ---------- Peso ----------
+
+export const rutaPesada = (id) => `pesadas.${id}`;
+const RUTA_PAUSAS = "pesoTracking.pausas";
+const RUTA_RECORDATORIO = "pesoTracking.recordatorioDescartadoFecha";
+const rutaConfigPeso = (campo) => `pesoTracking.${campo}`;
+// Lo que no es configuración: lo cambian las demás operaciones del peso, con sus reglas.
+const ESTRUCTURA_PESO = ["entradas", "historial", "historialCiclos", "pausas", "cicloInicio", "recordatorioDescartadoFecha"];
+
+const pesoDe = (doc) => (esObjeto(doc.pesoTracking) ? doc.pesoTracking : defaultPesoTracking());
+const reemplazar = (objetos, i, nuevo) => objetos.map((o, j) => (j === i ? nuevo : o));
+function ultimoIndice(objetos, cumple) {
+  for (let i = objetos.length - 1; i >= 0; i--) if (cumple(objetos[i])) return i;
+  return -1;
+}
+// El último día del último ciclo cerrado (el `fin` más alto de `historialCiclos`), o null.
+function finUltimoCiclo(ciclos) {
+  let fin = null;
+  for (const c of lista(ciclos)) if (esObjeto(c) && esFecha(c.fin) && (!fin || c.fin > fin)) fin = c.fin;
+  return fin;
+}
+// Una pesada en `historial`, en su sitio por fecha (detrás de las de su día): una pesada que llega tarde a un ciclo ya
+// cerrado no se queda al final, después de las de ciclos posteriores.
+function insertarPorFecha(historial, pesada) {
+  const j = ultimoIndice(historial, (p) => esObjeto(p) && typeof p.fecha === "string" && p.fecha <= pesada.fecha);
+  return [...historial.slice(0, j + 1), pesada, ...historial.slice(j + 1)];
+}
+// La pausa abierta es la última, si no tiene `fin` (como en reanudarCiclo: solo puede haber una, la última).
+function hayPausaAbierta(pausas) {
+  const p = pausas[pausas.length - 1];
+  return esObjeto(p) && p.fin === null;
+}
+
+const OPERACIONES_PESO = {
+  // { id, fecha, peso, atipico, motivo }: apunta o corrige la pesada (addPesoEntrada). La pantalla decide el día y el id:
+  // el de la pesada de ese día que ya ve, para corregirla, o uno nuevo (`argsPonerPesada`, abajo). Dónde va, en este
+  // orden (diseño, §5.6; R2-M2 y R3-M1 de su revisión):
+  // 1. si ya hay una pesada con **ese id** (en `entradas` o en `historial`), se sustituye ahí;
+  // 2. si no, si hay una en `entradas` con **esa fecha**, se sustituye (es lo que hacía corregir la de hoy);
+  // 3. si no, si la fecha es **anterior** al fin del último ciclo cerrado (un aparato sin conexión apuntó antes de que
+  //    el otro cerrara el ciclo), va a `historial`, al ciclo cerrado, sin abrir otro; si allí ya hay una de esa fecha,
+  //    se sustituye esa;
+  // 4. si no, va al ciclo abierto, y lo abre si no lo hay (como siempre). El mismo día del cierre, una nueva va por aquí,
+  //    al ciclo nuevo, aunque el cerrado tenga una de ese día.
+  // El sello es por id (`pesadas.<id>`), no por fecha: ya hay cuentas con dos pesadas del mismo día (una en `historial`
+  // y otra en `entradas`). Al sustituir por fecha (2 y 3) se compara con el sello de **la que estaba**, y si gana la que
+  // llega, se queda con el id de la que estaba (y con su sello puesto al día). Así, en §5.3 (80,2 apuntado sin conexión
+  // a las 7:00 que llega después del 80,5 de las 8:00 de otro aparato) queda 80,5, y repetir lo de las 7:00 tampoco
+  // cambia nada. Lo que una versión más nueva le haya añadido a la pesada que se sustituye, se conserva.
+  // En la cola se compacta con otra de la misma pesada (mismo id y día): corregir el peso tres veces sin conexión deja
+  // la última.
+  ponerPesada: {
+    claves: () => [CLAVE_DATOS],
+    datos: (a) => [dato(`${rutaPesada(a.id)}@${a.fecha}`)],
+    aplicar(estados, a, ctx) {
+      exigir(a && esId(a.id), "ponerPesada: id no válido");
+      exigir(esFecha(a.fecha), "ponerPesada: fecha no válida");
+      exigir(esNumero(a.peso) && a.peso > 0, "ponerPesada: peso no válido");
+      exigir(a.motivo === undefined || typeof a.motivo === "string", "ponerPesada: motivo no válido");
+      const doc = datosDe(estados);
+      const pt = pesoDe(doc);
+      const entradas = lista(pt.entradas);
+      const historial = lista(pt.historial);
+      const contenido = { fecha: a.fecha, peso: a.peso, atipico: !!a.atipico, motivo: a.motivo || "" };
+      const sustituir = (p) => ({ ...p, ...contenido });
+      const poner = (idSello, cambios) => {
+        if (!gana(ctx, doc, rutaPesada(idSello))) return hecha();
+        return aplicada({ ...conSello(doc, rutaPesada(idSello), ctx), pesoTracking: { ...pt, ...cambios } });
+      };
+      // En el ciclo abierto (como addPesoEntrada: si no había ciclo, empieza con esta fecha).
+      const enCiclo = (nuevas) => ({ entradas: nuevas, cicloInicio: pt.cicloInicio || a.fecha });
+      const mismoId = (p) => esObjeto(p) && p.id === a.id;
+      // 1. Por id.
+      const iE = entradas.findIndex(mismoId);
+      if (iE >= 0) return poner(a.id, enCiclo(reemplazar(entradas, iE, sustituir(entradas[iE]))));
+      const iH = historial.findIndex(mismoId);
+      if (iH >= 0) return poner(a.id, { historial: reemplazar(historial, iH, sustituir(historial[iH])) });
+      // 2. Por fecha, en el ciclo abierto.
+      const iF = entradas.findIndex((p) => esObjeto(p) && p.fecha === a.fecha);
+      if (iF >= 0) return poner(entradas[iF].id, enCiclo(reemplazar(entradas, iF, sustituir(entradas[iF]))));
+      // 3. Antes del fin del último ciclo cerrado: a ese ciclo (si hay dos de ese día en `historial`, de dos ciclos que se
+      // tocan, se sustituye la última, la del ciclo más reciente).
+      const fin = finUltimoCiclo(pt.historialCiclos);
+      if (fin && a.fecha < fin) {
+        const iHF = ultimoIndice(historial, (p) => esObjeto(p) && p.fecha === a.fecha);
+        if (iHF >= 0) return poner(historial[iHF].id, { historial: reemplazar(historial, iHF, sustituir(historial[iHF])) });
+        return poner(a.id, { historial: insertarPorFecha(historial, { id: a.id, ...contenido }) });
+      }
+      // 4. Una nueva en el ciclo abierto.
+      return poner(a.id, enCiclo([...entradas, { id: a.id, ...contenido }]));
+    },
+  },
+  // { cicloInicio, fecha, ajusteKcal, pesoNuevo, objetivo, anio }: cierra el ciclo (cerrarCicloPeso) con **lo que la
+  // persona aceptó**, no con «aplicar sí/no» (que se recalcularía sobre pesadas que no ha visto): el ajuste de kcal que
+  // vio (0 si no lo aceptó), el peso del perfil que vio (`null` si no lo aceptó) y la fase con que lo aceptó
+  // (`argsCerrarCiclo`, abajo). Como cerrarCicloPeso: la tendencia y su nivel salen de las pesadas del ciclo (las que
+  // haya en ese momento), las pesadas pasan a `historial`, se cierra la pausa abierta, el resumen va el primero de
+  // `historialCiclos` (con los 12 últimos), se olvida el aviso de pesarse y, si el perfil cambia, se recalculan los
+  // objetivos. Y además (diseño, §5.6):
+  // - si en `historialCiclos` ya hay uno con ese inicio y ese fin, ya está hecha (otro aparato lo cerró, o se repite);
+  // - si el ciclo abierto no empieza en `cicloInicio` (lo cerró otro aparato y ya hay otro), se descarta;
+  // - si la fase ya no es la `objetivo` con que se aceptó (otro aparato cambió de fase entretanto, y eso puso la
+  //   calibración a 0), cierra el ciclo pero **no suma** el ajuste: era para la fase anterior (R3-M5);
+  // - si la calibración se decidió **después** de hacer el cierre (su sello es más nuevo: un cambio de fase hecho después
+  //   en otro aparato la puso a 0), tampoco lo suma, aunque la fase vuelva a ser la aceptada (de definición a volumen y
+  //   vuelta): ese cambio la dejó a 0 después del cierre, y así queda igual llegue antes uno u otro (si llegara antes el
+  //   cierre, sumaría, y el cambio de fase la pondría a 0 al llegar). El resumen del ciclo dice entonces que el ajuste se
+  //   aplicó (se aplicó, y la fase lo deshizo después), igual en los dos órdenes. Solo en un caso el resumen depende del
+  //   orden: un cambio de fase hecho **antes** del cierre, que el aparato que cierra no había visto; la calibración, en
+  //   cambio, queda a 0 siempre. Se mira el sello de la calibración y no el de la fase porque guardar la misma fase que
+  //   ya había (desde un Perfil abierto con la de antes) sella la fase sin tocar la calibración, y ahí el ajuste vale;
+  // - el peso del perfil solo se pone si gana a su último cambio (un cambio a mano hecho después en Perfil se queda).
+  cerrarCiclo: {
+    claves: () => [CLAVE_DATOS],
+    aplicar(estados, a, ctx) {
+      exigir(a && esFecha(a.cicloInicio) && esFecha(a.fecha), "cerrarCiclo: fechas no válidas");
+      exigir(esNumero(a.ajusteKcal), "cerrarCiclo: ajuste no válido");
+      exigir(a.pesoNuevo === null || (esNumero(a.pesoNuevo) && a.pesoNuevo > 0), "cerrarCiclo: peso no válido");
+      exigir(a.objetivo === null || a.objetivo === undefined || typeof a.objetivo === "string", "cerrarCiclo: fase no válida");
+      exigir(esNumero(a.anio), "cerrarCiclo: año no válido");
+      const doc = datosDe(estados);
+      const pt = pesoDe(doc);
+      const ciclos = lista(pt.historialCiclos);
+      if (ciclos.some((c) => esObjeto(c) && c.inicio === a.cicloInicio && c.fin === a.fecha)) return hecha();
+      if (pt.cicloInicio !== a.cicloInicio) return descartada();
+      const entradas = lista(pt.entradas);
+      const tendencia = calcularTendenciaPeso(entradas);
+      const evaluacion = tendencia ? evaluarTendencia(tendencia.pctSemana, a.objetivo || undefined) : null;
+      const antes = esObjeto(doc.perfil) ? doc.perfil : null;
+      const calibracionDespues = !gana(ctx, doc, rutaPerfil("calibracionKcal"));
+      const ajusteAplicado = a.ajusteKcal !== 0 && (calibracionDespues || faseDe(antes) === faseDe({ objetivo: a.objetivo }));
+      const sumaAjuste = ajusteAplicado && !calibracionDespues;
+      let d = doc;
+      let perfil = antes;
+      if (sumaAjuste) {
+        perfil = { ...(perfil || {}), calibracionKcal: ((antes && antes.calibracionKcal) || 0) + a.ajusteKcal };
+        if (gana(ctx, d, rutaPerfil("calibracionKcal"))) d = conSello(d, rutaPerfil("calibracionKcal"), ctx);
+      }
+      let pesoActualizado = false;
+      if (a.pesoNuevo !== null && ganaTodas(ctx, d, [RUTA_PERFIL, rutaPerfil("peso")])) {
+        perfil = { ...(perfil || {}), peso: a.pesoNuevo };
+        d = conSello(d, rutaPerfil("peso"), ctx);
+        pesoActualizado = true;
+      }
+      // Si quedaba una pausa abierta, se cierra también aquí, para no dejar en el historial un hueco sin fin.
+      const pausasCerradas = lista(pt.pausas).map((p) => (esObjeto(p) && p.fin === null ? { ...p, fin: a.fecha } : p));
+      const archivado = {
+        inicio: a.cicloInicio,
+        fin: a.fecha,
+        pctSemana: tendencia ? tendencia.pctSemana : null,
+        nivel: evaluacion ? evaluacion.nivel : null,
+        ajusteKcalAplicado: ajusteAplicado ? a.ajusteKcal : 0,
+        pesoActualizado,
+        pausas: pausasCerradas,
+      };
+      const ptNuevo = {
+        ...pt,
+        entradas: [],
+        historial: [...lista(pt.historial), ...entradas],
+        cicloInicio: null,
+        historialCiclos: [archivado, ...ciclos].slice(0, 12),
+        pausas: [],
+      };
+      // El aviso de pesarse se olvida con el ciclo, salvo que se haya cerrado después en otro aparato.
+      if (gana(ctx, d, RUTA_RECORDATORIO)) {
+        ptNuevo.recordatorioDescartadoFecha = null;
+        d = conSello(d, RUTA_RECORDATORIO, ctx);
+      }
+      // Cerrar el ciclo también decide sobre la pausa (la cierra): una «pausar» hecha antes que llegue después no vuelve a
+      // abrir una en el ciclo siguiente.
+      if (gana(ctx, d, RUTA_PAUSAS)) d = conSello(d, RUTA_PAUSAS, ctx);
+      const fuera = { ...d, pesoTracking: ptNuevo };
+      return aplicada(perfil !== antes ? conPerfil(fuera, perfil, a.anio) : fuera);
+    },
+  },
+  // { fecha, motivo }: pausa el ciclo (pausarCiclo). No hace nada si ya hay una pausa abierta. Si el ciclo está pausado
+  // o no es **un solo dato** con su sello (`pesoTracking.pausas`), que pausar, reanudar y cerrar el ciclo comparten: se
+  // queda la última decisión. Así, una pausa hecha sin conexión antes de que el otro aparato reanudara no vuelve a
+  // abrirse al llegar, y una «pausar» repetida tras reanudar (una respuesta perdida) tampoco.
+  pausarCiclo: {
+    claves: () => [CLAVE_DATOS],
+    aplicar(estados, a, ctx) {
+      exigir(a && esFecha(a.fecha), "pausarCiclo: fecha no válida");
+      exigir(a.motivo === undefined || typeof a.motivo === "string", "pausarCiclo: motivo no válido");
+      const doc = datosDe(estados);
+      const pt = pesoDe(doc);
+      const pausas = lista(pt.pausas);
+      if (!gana(ctx, doc, RUTA_PAUSAS) || hayPausaAbierta(pausas)) return hecha();
+      return aplicada({ ...conSello(doc, RUTA_PAUSAS, ctx), pesoTracking: { ...pt, pausas: [...pausas, { inicio: a.fecha, fin: null, motivo: a.motivo || "" }] } });
+    },
+  },
+  // { fecha }: reanuda (reanudarCiclo): cierra la pausa abierta, si la hay (la última).
+  reanudarCiclo: {
+    claves: () => [CLAVE_DATOS],
+    aplicar(estados, a, ctx) {
+      exigir(a && esFecha(a.fecha), "reanudarCiclo: fecha no válida");
+      const doc = datosDe(estados);
+      const pt = pesoDe(doc);
+      const pausas = lista(pt.pausas);
+      if (!gana(ctx, doc, RUTA_PAUSAS) || !hayPausaAbierta(pausas)) return hecha();
+      const ultima = pausas.length - 1;
+      return aplicada({ ...conSello(doc, RUTA_PAUSAS, ctx), pesoTracking: { ...pt, pausas: reemplazar(pausas, ultima, { ...pausas[ultima], fin: a.fecha }) } });
+    },
+  },
+  // { cambios, quitar? }: la configuración del seguimiento (actualizarConfigPeso: hoy, las pesadas a la semana y las
+  // semanas del ciclo), cada campo con su sello. Lo que no es configuración (las pesadas, los ciclos, las pausas) tiene
+  // sus propias operaciones: aquí lanza.
+  configurarPeso: {
+    claves: () => [CLAVE_DATOS],
+    datos: (a) => datosDeEdicion(a, rutaConfigPeso),
+    aplicar(estados, a, ctx) {
+      const campos = camposEditados(a, "configurarPeso");
+      exigir(![...campos.cambios.map(([c]) => c), ...campos.quitar].some((c) => ESTRUCTURA_PESO.includes(c)), "configurarPeso: eso no es configuración");
+      const doc = datosDe(estados);
+      const r = editarCampos(pesoDe(doc), doc, campos, ctx, rutaConfigPeso);
+      if (!r.cambia) return hecha();
+      return aplicada({ ...r.doc, pesoTracking: r.objeto });
+    },
+  },
+  // { fecha }: cierra el aviso de pesarse de ese día (descartarRecordatorioHoy).
+  descartarRecordatorio: {
+    claves: () => [CLAVE_DATOS],
+    datos: () => [dato(RUTA_RECORDATORIO)],
+    aplicar(estados, a, ctx) {
+      exigir(a && esFecha(a.fecha), "descartarRecordatorio: fecha no válida");
+      const doc = datosDe(estados);
+      if (!gana(ctx, doc, RUTA_RECORDATORIO)) return hecha();
+      return aplicada({ ...conSello(doc, RUTA_RECORDATORIO, ctx), pesoTracking: { ...pesoDe(doc), recordatorioDescartadoFecha: a.fecha } });
+    },
+  },
+};
+
+// ---------- Catálogo: alimentos, ingredientes, reglas y bloques ----------
+// Cada objeto de una lista (`foods`, `ingredients`, `rules`, `blocks`) tiene su id. Crear lleva el objeto entero y no
+// hace nada si ese id ya existe (o si un cambio más nuevo lo quitó); editar lleva solo los campos cambiados y se descarta
+// si el objeto ya no existe (lo borró el otro aparato: aviso de D-R4-2); quitar deja su sello aunque ya no esté. Como
+// las de hoy (upsert*, delete*, updateBlock), tocan todos los objetos con ese id si hubiera más de uno.
+
+const rutaObjeto = (campoLista, id) => `${campoLista}.${id}`;
+const rutaCampo = (campoLista, id) => (campo) => `${campoLista}.${id}.${campo}`;
+const conId = (id) => (o) => esObjeto(o) && o.id === id;
+
+function crearEn(campoLista, nombre, arg) {
+  return {
+    claves: () => [CLAVE_DATOS],
+    aplicar(estados, a, ctx) {
+      const obj = a && a[arg];
+      exigir(esObjeto(obj) && esId(obj.id), `${nombre}: ${arg} no válido`);
+      const doc = datosDe(estados);
+      const objetos = lista(doc[campoLista]);
+      if (objetos.some(conId(obj.id)) || !ganaTodas(ctx, doc, [campoLista, rutaObjeto(campoLista, obj.id)])) return hecha();
+      return aplicada({ ...conSello(doc, rutaObjeto(campoLista, obj.id), ctx), [campoLista]: [...objetos, { ...obj }] });
+    },
+  };
+}
+function editarEn(campoLista, nombre) {
+  return {
+    claves: () => [CLAVE_DATOS],
+    datos: (a) => (a && esId(a.id) ? datosDeEdicion(a, rutaCampo(campoLista, a.id)) : null),
+    aplicar(estados, a, ctx) {
+      exigir(a && esId(a.id), `${nombre}: id no válido`);
+      const campos = camposEditados(a, nombre);
+      const doc = datosDe(estados);
+      const objetos = lista(doc[campoLista]);
+      if (!objetos.some(conId(a.id))) return descartada();
+      const r = camposQueGanan(doc, campos, ctx, rutaCampo(campoLista, a.id), [campoLista, rutaObjeto(campoLista, a.id)]);
+      if (!r.cambia) return hecha();
+      // A todos los que tengan ese id (no debería haber más de uno), como el `map` de los upsert de hoy.
+      return aplicada({ ...r.doc, [campoLista]: objetos.map((o) => (conId(a.id)(o) ? aplicarCampos(o, r.ganan) : o)) });
+    },
+  };
+}
+function quitarEn(campoLista, nombre, despues = (doc) => doc) {
+  return {
+    claves: () => [CLAVE_DATOS],
+    aplicar(estados, a, ctx) {
+      exigir(a && esId(a.id), `${nombre}: id no válido`);
+      const doc = datosDe(estados);
+      const ruta = rutaObjeto(campoLista, a.id);
+      if (!ganaTodas(ctx, doc, [campoLista, ruta])) return hecha();
+      const quitado = { ...conSello(doc, ruta, ctx), [campoLista]: lista(doc[campoLista]).filter((o) => !conId(a.id)(o)) };
+      return aplicada(despues(quitado, a.id));
+    },
+  };
+}
+
+// Al quitar un alimento, se desvincula de los ingredientes que lo usaban (deleteFood), para no dejar referencias rotas
+// que darían macros incorrectos sin avisar. No lleva sello: no es una decisión sobre ese ingrediente, sino una
+// consecuencia, y así un cambio de alimento de ese ingrediente hecho antes en otro aparato (a otro alimento) se queda
+// llegue cuando llegue. Como hoy, la composición de los platos no se toca. La despensa (alBorrarAlimento) sigue por el
+// camino de hoy hasta S4.
+function desvincularAlimento(doc, id) {
+  const ingredientes = lista(doc.ingredients);
+  if (!ingredientes.some((i) => esObjeto(i) && i.foodId === id)) return doc;
+  return {
+    ...doc,
+    ingredients: ingredientes.map((i) => {
+      if (!esObjeto(i) || i.foodId !== id) return i;
+      const { foodId, ...resto } = i;
+      return resto;
+    }),
+  };
+}
+
+const OPERACIONES_CATALOGO = {
+  // { alimento } · { id, cambios, quitar? } · { id }: upsertFood (crear o editar, según si ya está) y deleteFood. Un
+  // alimento de la semilla quitado así no vuelve con la migración (logica/migraciones.js, `decidido`), ni un campo suyo
+  // dejado en blanco.
+  crearAlimento: crearEn("foods", "crearAlimento", "alimento"),
+  editarAlimento: editarEn("foods", "editarAlimento"),
+  quitarAlimento: quitarEn("foods", "quitarAlimento", desvincularAlimento),
+  // { ingrediente } · { id, cambios, quitar? } · { id }: upsertIngredient y deleteIngredient (como hoy, las reglas que lo
+  // nombran no se tocan).
+  crearIngrediente: crearEn("ingredients", "crearIngrediente", "ingrediente"),
+  editarIngrediente: editarEn("ingredients", "editarIngrediente"),
+  quitarIngrediente: quitarEn("ingredients", "quitarIngrediente"),
+  // { regla } · { id, cambios, quitar? } · { id }: upsertRule y deleteRule.
+  crearRegla: crearEn("rules", "crearRegla", "regla"),
+  editarRegla: editarEn("rules", "editarRegla"),
+  quitarRegla: quitarEn("rules", "quitarRegla"),
+  // { id, cambios, quitar? }: updateBlock (los bloques son heredados: hoy no se crean ni se borran).
+  editarBloque: editarEn("blocks", "editarBloque"),
+};
+
+// ---------- Comidas hechas ----------
+
+export const rutaComida = (fecha, tipo) => `comidas.${fecha}.${tipo}`;
+
+const OPERACIONES_COMIDAS = {
+  // { fecha, tipo, registro }: marca la comida como hecha ese día (toggleComidaCompletada con registro), con lo que se
+  // comió (registroComida, logica/comida-real.js). El día lo decide la pantalla (hoy, al marcarla). Lo que descuenta de
+  // la despensa sigue por el camino de hoy hasta S4; entonces irán juntas, y el descuento solo si se aplica la marca.
+  ponerComida: {
+    claves: () => [CLAVE_DATOS],
+    datos: (a) => [dato(rutaComida(a.fecha, a.tipo))],
+    aplicar(estados, a, ctx) {
+      exigir(a && esFecha(a.fecha) && esTexto(a.tipo), "ponerComida: comida no válida");
+      exigir(esObjeto(a.registro), "ponerComida: registro no válido");
+      const doc = datosDe(estados);
+      const ruta = rutaComida(a.fecha, a.tipo);
+      if (!gana(ctx, doc, ruta)) return hecha();
+      const cc = esObjeto(doc.comidasCompletadas) ? doc.comidasCompletadas : {};
+      const dia = esObjeto(cc[a.fecha]) ? cc[a.fecha] : {};
+      return aplicada({ ...conSello(doc, ruta, ctx), comidasCompletadas: { ...cc, [a.fecha]: { ...dia, [a.tipo]: { ...a.registro } } } });
+    },
+  },
+  // { fecha, tipo }: la desmarca (toggleComidaCompletada con `null`). Como hoy, el día se queda aunque quede vacío
+  // (`{}`: no cuenta ninguna comida, y así es lo mismo que hacía la app).
+  quitarComida: {
+    claves: () => [CLAVE_DATOS],
+    datos: (a) => [dato(rutaComida(a.fecha, a.tipo))],
+    aplicar(estados, a, ctx) {
+      exigir(a && esFecha(a.fecha) && esTexto(a.tipo), "quitarComida: comida no válida");
+      const doc = datosDe(estados);
+      const ruta = rutaComida(a.fecha, a.tipo);
+      if (!gana(ctx, doc, ruta)) return hecha();
+      const cc = esObjeto(doc.comidasCompletadas) ? doc.comidasCompletadas : {};
+      const dia = { ...(esObjeto(cc[a.fecha]) ? cc[a.fecha] : {}) };
+      delete dia[a.tipo];
+      return aplicada({ ...conSello(doc, ruta, ctx), comidasCompletadas: { ...cc, [a.fecha]: dia } });
+    },
+  },
+};
+
+// ---------- Listas de la compra ----------
+// `listaCompra` (Menú completo; hoy no se marca: su lista es la neta, con la despensa) y `listaCompraSimple` (Menú
+// simple): `{ marcados: { <fila>: true }, generadoEn }`, donde `generadoEn` es el `generatedAt` del menú al que
+// pertenece.
+
+export const LISTAS_COMPRA = ["listaCompra", "listaCompraSimple"];
+export const rutaFila = (campoLista, fila) => `${campoLista}.marcados.${fila}`;
+const listaDe = (doc, campoLista) => (esObjeto(doc[campoLista]) ? doc[campoLista] : { marcados: {}, generadoEn: null });
+const esGeneradoEn = (g) => g === null || typeof g === "string";
+
+const OPERACIONES_LISTAS = {
+  // { lista, generadoEn, fila, marcada }: tacha o destacha una fila (toggleMarcadoCompra, que alternaba: ahora es «pon»
+  // o «quita», con la fila y lo que se quiere). Se descarta si la lista ya es la de otro menú (`generadoEn` distinto: el
+  // otro aparato generó o deshizo entretanto). Una fila marcada antes de que se reiniciara la lista no vuelve, aunque el
+  // menú sea el mismo (deshacer hasta él).
+  marcarFila: {
+    claves: () => [CLAVE_DATOS],
+    datos: (a) => [dato(`${rutaFila(a.lista, a.fila)}@${a.generadoEn}`)],
+    aplicar(estados, a, ctx) {
+      exigir(a && LISTAS_COMPRA.includes(a.lista) && esTexto(a.fila), "marcarFila: fila no válida");
+      exigir(esGeneradoEn(a.generadoEn) && typeof a.marcada === "boolean", "marcarFila: datos no válidos");
+      const doc = datosDe(estados);
+      const lc = listaDe(doc, a.lista);
+      const ruta = rutaFila(a.lista, a.fila);
+      if (!gana(ctx, doc, ruta)) return hecha();
+      if ((lc.generadoEn ?? null) !== a.generadoEn) return descartada();
+      if (!gana(ctx, doc, a.lista)) return hecha();
+      const marcados = { ...(esObjeto(lc.marcados) ? lc.marcados : {}) };
+      if (a.marcada) marcados[a.fila] = true;
+      else delete marcados[a.fila];
+      return aplicada({ ...conSello(doc, ruta, ctx), [a.lista]: { ...lc, marcados } });
+    },
+  },
+  // { lista, generadoEn }: una lista nueva, sin nada tachado, para el menú de `generadoEn` (lo que hacen generar y
+  // deshacer un menú, ui/estado/menu.js). Los menús siguen por el camino de hoy hasta S4, que lo hará dentro de
+  // `generarMenu` y `deshacerMenu`; hasta entonces es una operación propia de data-v1. A diferencia de hoy, conserva lo
+  // que una versión más nueva le haya añadido a la lista (§5.1, regla 6). Si dos aparatos generan, se queda la lista del
+  // reinicio hecho más tarde (el menú, mientras no esté en el motor, lo decide el que llega último: límite hasta S4).
+  reiniciarLista: {
+    claves: () => [CLAVE_DATOS],
+    aplicar(estados, a, ctx) {
+      exigir(a && LISTAS_COMPRA.includes(a.lista) && esGeneradoEn(a.generadoEn), "reiniciarLista: datos no válidos");
+      const doc = datosDe(estados);
+      if (!gana(ctx, doc, a.lista)) return hecha();
+      return aplicada({ ...conSello(doc, a.lista, ctx), [a.lista]: { ...listaDe(doc, a.lista), marcados: {}, generadoEn: a.generadoEn } });
+    },
+  },
+};
+
+// Todas, por nombre, para el registro del motor (en S2b, en `registroDelMotor`). Una operación nunca se quita ni cambia
+// de significado (la cola puede tener operaciones de otra versión de la app): si hay que cambiar una, se crea otra.
+export const OPERACIONES_DATOS = {
+  ...OPERACIONES_PERFIL,
+  ...OPERACIONES_PESO,
+  ...OPERACIONES_CATALOGO,
+  ...OPERACIONES_COMIDAS,
+  ...OPERACIONES_LISTAS,
+};
+
+// ---------- Para las pantallas (S2b) ----------
+// Lo que hoy decidían los hooks dentro de su `setData`, sacado aquí para que la pantalla decida lo mismo al crear la
+// operación (y tenga sus casos en validacion/).
+
+// Lo que ha cambiado de un objeto entre que se abrió la pantalla (`antes`) y lo que se guarda (`despues`), para las
+// operaciones «editar»: `{ cambios, quitar }` (un campo que deja de estar, o pasa a `undefined`, va en `quitar`).
+// Compara como JSON (sincro-sellos.js, `iguales`): el orden de los campos de dentro no cuenta.
+export function cambiosEntre(antes, despues) {
+  const a = esObjeto(antes) ? antes : {};
+  const d = esObjeto(despues) ? despues : {};
+  const cambios = {};
+  const quitar = [];
+  for (const k of Object.keys(d)) if (d[k] !== undefined && !iguales(a[k], d[k])) cambios[k] = d[k];
+  for (const k of Object.keys(a)) if (a[k] !== undefined && d[k] === undefined) quitar.push(k);
+  return { cambios, quitar };
+}
+
+// Los datos de `ponerPesada` para apuntar `peso` el día `fecha` (addPesoEntrada): con el id de la pesada de ese día que
+// ya se ve en el ciclo abierto, para corregirla, o con `idNuevo`.
+export function argsPonerPesada(data, { peso, atipico, motivo }, { fecha, idNuevo }) {
+  const pt = esObjeto(data && data.pesoTracking) ? data.pesoTracking : defaultPesoTracking();
+  const deHoy = lista(pt.entradas).find((e) => esObjeto(e) && e.fecha === fecha);
+  return { id: deHoy && esId(deHoy.id) ? deHoy.id : idNuevo, fecha, peso, atipico: !!atipico, motivo: motivo || "" };
+}
+
+// Los datos de `cerrarCiclo` con lo que la persona ve al cerrarlo (cerrarCicloPeso): el ajuste sugerido si lo acepta
+// (`aplicarKcal`), la última pesada normal del ciclo si acepta ponerla como peso del perfil (`actualizarPeso`) y la fase
+// del perfil en ese momento.
+export function argsCerrarCiclo(data, { aplicarKcal, actualizarPeso }, { fecha, anio }) {
+  const pt = esObjeto(data && data.pesoTracking) ? data.pesoTracking : defaultPesoTracking();
+  const entradas = lista(pt.entradas);
+  const objetivo = esObjeto(data && data.perfil) && typeof data.perfil.objetivo === "string" ? data.perfil.objetivo : null;
+  const tendencia = calcularTendenciaPeso(entradas);
+  const evaluacion = tendencia ? evaluarTendencia(tendencia.pctSemana, objetivo || undefined) : null;
+  const ultimaNormal = [...entradas].reverse().find((e) => esObjeto(e) && !e.atipico);
+  return {
+    cicloInicio: pt.cicloInicio,
+    fecha,
+    ajusteKcal: aplicarKcal && evaluacion && evaluacion.sugerenciaKcal ? evaluacion.sugerenciaKcal : 0,
+    pesoNuevo: actualizarPeso && ultimaNormal ? ultimaNormal.peso : null,
+    objetivo,
+    anio,
+  };
+}

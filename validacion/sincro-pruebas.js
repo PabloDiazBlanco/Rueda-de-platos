@@ -2377,3 +2377,7 @@ function grupoLoQueSeVe() {
     ],
   };
 }
+
+// Lo que usan los casos de las claves que pasan al motor después de Cuerpo (validacion/sincro-datos-pruebas.js, R4, S2):
+// la misma nube falsa, los mismos aparatos y las mismas utilidades.
+export { comparar, json, T0, MIN, HORA, DIA, crearMundo, crearNube, crearAparato, abrir, estadosCola, escriturasDe, resultadoDe, canon };
