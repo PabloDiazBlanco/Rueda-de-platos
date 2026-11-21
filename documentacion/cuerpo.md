@@ -68,6 +68,17 @@ El peso vive en `data.pesoTracking` (clave principal, ver `datos.md`). `_sellos`
 sincronización (la hora del último cambio de cada dato; opcional, sin subir versión): las migraciones lo conservan y
 «Descargar mis datos» no lo saca.
 
+Las operaciones del peso para el motor de sincronización ya están escritas (`logica/datos-operaciones.js`, R4 S2a; la
+app las usa cuando `data-v1` pase al motor, S2b: `sincronizacion.md`, «Las operaciones de data-v1»). Lo que cambia con
+dos aparatos, por diseño:
+- **una pesada** va por su id, y si no, por su fecha (en el ciclo abierto o, si es de antes del último cierre, en el ciclo
+  cerrado, sin abrir otro); gana la apuntada más tarde, y al sustituir por fecha se queda el id de la que estaba (R3-M1);
+- **cerrar el ciclo** guarda lo que la persona aceptó (el ajuste que vio, el peso que vio y la fase), no «aplicar sí/no»:
+  si otro aparato ya lo cerró, no hace nada; si cambió de fase, el ciclo se cierra sin sumar la calibración (R3-M5);
+- **la pausa** es un solo dato: se queda la última decisión (pausar, reanudar o cerrar el ciclo);
+- la configuración y el aviso de pesarse, campo a campo. Lo que decidía `cerrarCicloPeso` con lo que se ve lo decide
+  `argsCerrarCiclo` (y el id de la pesada de hoy, `argsPonerPesada`).
+
 - El sueño va con la fecha del día en que uno **se despierta** («anoche» = hoy), para cruzarlo con la comida y
   el entreno de ese día. Horas de 3 a 11 de cuarto en cuarto; calidad, cinco caras guardadas como 2, 4, 6, 8
   y 10.

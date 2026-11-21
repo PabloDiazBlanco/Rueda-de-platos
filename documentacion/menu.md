@@ -81,6 +81,12 @@ más (la fecha del menú, por ejemplo) es ya la versión 2. Las comidas hechas v
   con un registro `{ hecha: true, slotId, macros, cambios? }` (`registroComida`); los antiguos `true` los
   convierte `migrateData` en `{ hecha: true }`. Las kcal del día y de cada comida enseñan lo comido de verdad
   en las comidas con cambios (`totalesDiaReal`). La despensa descuenta lo comido de verdad.
+- **Con el motor de sincronización** (`logica/datos-operaciones.js`, R4 S2a; la app las usa desde S2b:
+  `sincronizacion.md`): marcar y desmarcar una comida son `ponerComida` y `quitarComida` (con el día, que decide la
+  pantalla; gana lo hecho más tarde en el mismo día y tipo). Tachar una fila de la lista del Menú simple es `marcarFila`
+  («pon» o «quita», con el `generadoEn` de la lista: una marca de la lista de un menú anterior se descarta), y generar o
+  deshacer un menú reinicia la lista con `reiniciarLista`. Los menús en sí y lo que descuenta la despensa siguen por el
+  camino de antes hasta S4.
 - **Compartir** (`BotonCompartir`, `ui/comun/compartir.jsx`): el menú de la semana elegida y las dos listas
   de la compra se comparten como texto o como imagen (PNG dibujado en un `<canvas>`, sin librerías), con
   `navigator.share` y, donde no se puede, copiando el texto o descargando la imagen. Cada pantalla arma un

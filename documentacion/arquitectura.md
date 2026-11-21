@@ -229,6 +229,11 @@ sincro-cola.js         la cola del aparato sin tocar localStorage: leerla, compa
                          grupos de envío, ritmo y esperas, errores permanentes, nombres de las claves de la cola
 sincro-motor.js        el motor (crearMotor): cola con cerrojos, escucha, envío, versiones, cerrar; y
                          entornoDelNavegador. No toca nada global: auth-bootstrap.jsx le pasa la nube y el entorno
+datos-operaciones.js   los datos principales (data-v1) como operaciones del motor (R4, S2): perfil y alta, peso,
+                         catálogo, comidas hechas y listas de la compra (OPERACIONES_DATOS, CLAVES_DATOS), la migración
+                         del motor (migrarDatos: migrateData más los ids que falten) y su poda (podarDatos), y lo que
+                         decidirán las pantallas (cambiosEntre, argsPonerPesada, argsCerrarCiclo). Aún no lo importa
+                         nadie de la app: data-v1 pasa al motor en S2b
 exportacion.js         «Descargar mis datos» (etapa 4 de la auditoría, 12b): construirExportacion (datos.json, con
                          las secciones de documentacion/diccionario-datos.md), sesionesParaExportar (meses + cola),
                          las tablas con valores en bruto (TABLAS: filasPesadas, filasSeries...), textoCSV (formato
@@ -250,7 +255,7 @@ nada:
 | `peso` | i18n (mensaje de `evaluarTendencia` y meses de `formatFechaCorta`) |
 | `datos-iniciales` | peso |
 | `cuestionario` | comun, datos-iniciales |
-| `migraciones` | datos-iniciales, i18n, objetivos, peso |
+| `migraciones` | datos-iniciales, i18n, objetivos, peso, versiones, sincro-sellos (`normalizarSello`: lo quitado con el motor no vuelve) |
 | `despensa` | comun, datos-iniciales |
 | `lista-compra-neta` | comida-calculo, despensa, macros |
 | `comida-real` | comida-calculo, datos-iniciales, despensa, macros |
@@ -267,6 +272,7 @@ nada:
 | `cuerpo-diario` | versiones, sincro-sellos (`gana`, `conSello`), sincro-operaciones (los resultados) |
 | `sincro-cola` | versiones, sincro-sellos, sincro-operaciones (`ordenar`) |
 | `sincro-motor` | sincro-sellos, sincro-operaciones, sincro-cola, versiones (`errorVersionMayor`) |
+| `datos-operaciones` | migraciones, datos-iniciales, objetivos, peso, sincro-sellos, sincro-operaciones (los resultados) |
 
 No importan nada: `comun`, `macros`, `seleccion`, `objetivos`, `resumen-mensual`, `i18n`, `nevera`,
 `periodo`, `mapa-corporal`, `consentimientos`, `zip`, `entreno-ejercicios`, `entreno-nombres`,
