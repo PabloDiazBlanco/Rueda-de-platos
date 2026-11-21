@@ -78,8 +78,8 @@ export function Shell({ children }) {
 // pequeño de arriba, es «FoodDraft», el nombre de la app, salvo en el área de entreno, que desde el
 // 26-oct-2026 se llama FitDraft (es una marca: no se traduce).
 // `estadoMotor`: lo que dice el motor de sincronización de los cambios que van por él (useEstadoMotor,
-// ui/estado/datos.js); `saveState`, el guardado de los datos principales, que aún van por el camino de siempre.
-export function Header({ saveState, estadoMotor, idioma, onOpenMenu, titulo = "header.tuRecetario", rotulo = "FoodDraft" }) {
+// ui/estado/datos.js): desde R4 (S2b), también los datos principales.
+export function Header({ estadoMotor, idioma, onOpenMenu, titulo = "header.tuRecetario", rotulo = "FoodDraft" }) {
   return (
     <header
       style={{
@@ -122,27 +122,28 @@ export function Header({ saveState, estadoMotor, idioma, onOpenMenu, titulo = "h
           </div>
           <h1 style={{ margin: 0, fontSize: 26, fontWeight: 400, letterSpacing: 0.3 }}>{t(idioma, titulo)}</h1>
         </div>
-        <SaveIndicator state={estadoGuardado(saveState, estadoMotor)} idioma={idioma} />
+        <SaveIndicator state={estadoGuardado(estadoMotor)} idioma={idioma} />
       </div>
     </header>
   );
 }
 
-// Un solo indicador para los dos caminos de guardado (mientras convivan, R4 §6), por orden de lo que más importa:
-// 1. «Sin guardar» («error»): el último guardado de los datos principales falló (ui/estado/datos.js lo reintenta al
-//    volver la conexión o con el siguiente cambio), o el motor tiene cambios que no van a salir solos (apartados, de
-//    una versión más nueva de la app, solo en la memoria de la pestaña, o el envío parado). Antes el indicador
-//    simplemente desaparecía y el fallo no lo veía nadie.
+// El indicador de guardado: lo que dice el motor de sincronización (R4). Desde S2b lleva los datos principales además de
+// Cuerpo; lo que aún va por el camino de antes (menús, despensa, entreno) no lo enseña aquí, como antes. Por orden de lo
+// que más importa:
+// 1. «Sin guardar» («error»): el motor tiene cambios que no van a salir solos (apartados, de una versión más nueva de la
+//    app, solo en la memoria de la pestaña, o el envío parado). Antes el indicador simplemente desaparecía y el fallo no
+//    lo veía nadie.
 // 2. «Se guardará al volver la conexión» («sinConexion», D-R4-3): el motor tiene cambios esperando y no hay conexión.
-//    Están a salvo en el aparato aunque se cierre la app. (Los datos principales, aún sin motor, siguen diciendo
-//    «Guardando…» sin conexión hasta S2: Firestore guarda su escritura solo en la memoria.)
-// 3. «Guardando…» y 4. «Guardado», de cualquiera de los dos.
-export function estadoGuardado(saveState, estadoMotor) {
+//    Están a salvo en el aparato aunque se cierre la app. (Hasta S2b, los datos principales decían «Guardando…» sin
+//    conexión: Firestore guardaba su escritura solo en la memoria.)
+// 3. «Guardando…» y 4. «Guardado».
+export function estadoGuardado(estadoMotor) {
   const motor = estadoMotor || {};
-  if (saveState === "error" || motor.resumen === "sinGuardar") return "error";
+  if (motor.resumen === "sinGuardar") return "error";
   if (motor.resumen === "sinConexion") return "sinConexion";
-  if (saveState === "saving" || motor.resumen === "guardando") return "saving";
-  if (saveState === "saved" || motor.guardado) return "saved";
+  if (motor.resumen === "guardando") return "saving";
+  if (motor.guardado) return "saved";
   return "idle";
 }
 

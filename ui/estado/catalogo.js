@@ -3,12 +3,23 @@
 // combinación y bloques, más el estado de los modales que lo hacen (qué se está editando o a punto
 // de borrarse). Los modales en sí están en ui/catalogo/modales.jsx.
 // `alBorrarAlimento` (opcional) avisa de que un alimento ha salido del catálogo, para que otras
-// partes de la app que lo guardan por su cuenta lo quiten también (hoy, la despensa). Se recibe como
-// aviso en vez de importar el otro hook: los hooks de ui/estado/ no se importan entre sí, los conecta
-// app.jsx.
+// partes de la app que lo guardan por su cuenta lo quiten también (hoy, la despensa, que sigue por el camino de antes
+// hasta la subtarea S4 de R4). Se recibe como aviso en vez de importar el otro hook: los hooks de ui/estado/ no se
+// importan entre sí, los conecta app.jsx.
+//
+// Desde R4 (subtarea S2b) cada cambio es una operación del motor de sincronización (logica/datos-operaciones.js; `datos`,
+// lo que da useDatos: `hacer` y `actual`), en vez de un `setData` que reescribía los datos enteros:
+// - **crear y editar son distintas** (diseño de R4, §5.1, regla 3). Guardar un editor que se abrió para crear crea el
+//   objeto entero; uno que se abrió con un objeto (`antes`, el que tenía el editor al abrirse) manda **solo lo cambiado
+//   desde entonces**, así que un cambio del mismo plato hecho entretanto en otro aparato se queda en los campos que aquí
+//   no se han tocado. Si el otro aparato lo ha borrado, lo editado no lo vuelve a crear: se descarta y sale el aviso de
+//   D-R4-2;
+// - borrar es «quitar» con su hora: si otro aparato lo había editado antes, no vuelve.
+// Cada función devuelve el resultado del motor (lo que no cambia nada no hace nada: «hecha»).
 import { useState } from "react";
+import { opGuardarEnCatalogo, opQuitarDelCatalogo, opBloque } from "datos-operaciones";
 
-export function useCatalogo(setData, { alBorrarAlimento } = {}) {
+export function useCatalogo(datos, { alBorrarAlimento } = {}) {
   const [editing, setEditing] = useState(null); // { mode: 'new'|'edit', category, ingredient }
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [editingFrequency, setEditingFrequency] = useState(null);
@@ -16,62 +27,47 @@ export function useCatalogo(setData, { alBorrarAlimento } = {}) {
   const [confirmDeleteFood, setConfirmDeleteFood] = useState(null);
   const [editingRule, setEditingRule] = useState(null);
   const [confirmDeleteRule, setConfirmDeleteRule] = useState(null);
+  const hacer = (o) => (o ? datos.hacer(o.nombre, o.args) : "hecha");
 
-  function upsertIngredient(ingredient) {
-    setData((prev) => {
-      const exists = prev.ingredients.some((i) => i.id === ingredient.id);
-      return {
-        ...prev,
-        ingredients: exists
-          ? prev.ingredients.map((i) => (i.id === ingredient.id ? ingredient : i))
-          : [...prev.ingredients, ingredient],
-      };
-    });
+  // `antes`: el objeto con que se abrió el editor, `null` si se abrió para crear uno nuevo; sin él (undefined), se decide
+  // con lo que se ve (editar si ya hay uno con ese id), para lo que se aplica al momento (la afinidad de un combo desde el
+  // detalle de una comida).
+  function upsertIngredient(ingredient, antes) {
+    return hacer(opGuardarEnCatalogo(datos.actual(), "ingredients", ingredient, antes));
   }
 
   function deleteIngredient(id) {
-    setData((prev) => ({ ...prev, ingredients: prev.ingredients.filter((i) => i.id !== id) }));
+    const r = hacer(opQuitarDelCatalogo("ingredients", id));
     setConfirmDelete(null);
+    return r;
   }
 
-  function upsertFood(food) {
-    setData((prev) => {
-      const foods = prev.foods || [];
-      const exists = foods.some((f) => f.id === food.id);
-      return { ...prev, foods: exists ? foods.map((f) => (f.id === food.id ? food : f)) : [...foods, food] };
-    });
+  function upsertFood(food, antes) {
+    return hacer(opGuardarEnCatalogo(datos.actual(), "foods", food, antes));
   }
 
-  // Al borrar un alimento, se desvincula de cualquier ingrediente que lo usara,
-  // para no dejar referencias rotas que darían macros incorrectos silenciosamente.
+  // Al borrar un alimento, la operación lo desvincula de cualquier ingrediente que lo usara, para no dejar referencias
+  // rotas que darían macros incorrectos silenciosamente. La despensa, por el camino de antes (alBorrarAlimento).
   function deleteFood(id) {
-    setData((prev) => ({
-      ...prev,
-      foods: (prev.foods || []).filter((f) => f.id !== id),
-      ingredients: prev.ingredients.map((i) => (i.foodId === id ? { ...i, foodId: undefined } : i)),
-    }));
+    const r = hacer(opQuitarDelCatalogo("foods", id));
     if (alBorrarAlimento) alBorrarAlimento(id);
     setConfirmDeleteFood(null);
+    return r;
   }
 
-  function upsertRule(rule) {
-    setData((prev) => {
-      const rules = prev.rules || [];
-      const exists = rules.some((r) => r.id === rule.id);
-      return { ...prev, rules: exists ? rules.map((r) => (r.id === rule.id ? rule : r)) : [...rules, rule] };
-    });
+  function upsertRule(rule, antes) {
+    return hacer(opGuardarEnCatalogo(datos.actual(), "rules", rule, antes));
   }
 
   function deleteRule(id) {
-    setData((prev) => ({ ...prev, rules: (prev.rules || []).filter((r) => r.id !== id) }));
+    const r = hacer(opQuitarDelCatalogo("rules", id));
     setConfirmDeleteRule(null);
+    return r;
   }
 
+  // Cambia campos de un bloque (`patch`: `{ campo: valor }`), solo los que no son ya así.
   function updateBlock(blockId, patch) {
-    setData((prev) => ({
-      ...prev,
-      blocks: prev.blocks.map((b) => (b.id === blockId ? { ...b, ...patch } : b)),
-    }));
+    return hacer(opBloque(datos.actual(), blockId, patch));
   }
 
   return {

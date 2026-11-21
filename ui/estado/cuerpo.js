@@ -20,21 +20,11 @@ import {
   CLAVE_DIARIO, CLAVE_FAVORITOS, diarioVacio, favoritosVacios, ultimoSueno, ultimosDias, tieneFavorito,
   redondearCuarto, PASOS_MAX,
 } from "cuerpo-diario";
+// El motor de la sesión (sin él, la carga falla como sin conexión y «Reintentar» lo vuelve a arrancar) y hacer una
+// operación sin que la pantalla tenga que preocuparse de que el motor se esté cerrando; lo comparte con useDatos.
+import { motorDeLaSesion, hacerConMotor } from "./motor.js";
 
 export { CLAVE_DIARIO, CLAVE_FAVORITOS };
-
-// El motor de la sesión, arrancándolo otra vez si al entrar no se pudo (auth-bootstrap.jsx, `window.arrancarMotor`). Sin
-// motor no se lee ni se guarda nada de estas claves (nunca por el camino de antes): la carga falla como sin conexión y
-// app.jsx enseña «Reintentar», que vuelve a intentarlo.
-async function motorDeLaSesion() {
-  const motor = window.motor || (typeof window.arrancarMotor === "function" ? await window.arrancarMotor() : null);
-  if (!motor) {
-    const e = new Error("El motor de sincronización no está disponible");
-    e.code = "unavailable";
-    throw e;
-  }
-  return motor;
-}
 
 export function useCuerpo() {
   const [diario, setDiario] = useState(null);
@@ -70,15 +60,8 @@ export function useCuerpo() {
   // nada), «bloqueado» (la app está bloqueada: versión más nueva o cuenta eliminada) o «error» (un fallo del código: la
   // consola lo dice). Sin carga hecha, no hace nada.
   function hacer(nombre, args) {
-    const motor = motorRef.current;
-    if (!motor || !diario || !favoritos) return "bloqueado";
-    try {
-      return motor.hacer(nombre, args).resultado;
-    } catch (e) {
-      // El motor se ha cerrado (se está cerrando la sesión) o un fallo del código: no se guarda nada.
-      console.warn(`No se ha podido hacer ${nombre}:`, (e && e.message) || e);
-      return "error";
-    }
+    if (!diario || !favoritos) return "bloqueado";
+    return hacerConMotor(motorRef.current, nombre, args);
   }
 
   const hoy = () => fechaISO(new Date());

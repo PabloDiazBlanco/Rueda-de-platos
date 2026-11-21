@@ -2,6 +2,9 @@
 // Los modales de la configuración de comidas que se abren desde varias pantallas (editar o borrar
 // un ingrediente, cambiar la frecuencia de un bloque, editar o borrar un alimento o una regla). Su
 // estado (qué se está editando) vive en el hook useCatalogo (ui/estado/catalogo.js).
+// Al guardar, cada editor pasa también el objeto con que se abrió (`antes`, null si se abrió para crear uno): desde R4
+// (S2b) se manda solo lo cambiado desde entonces, y un objeto que otro aparato ha borrado mientras se editaba no vuelve
+// a crearse (ui/estado/catalogo.js).
 import React from "react";
 import { FoodEditModal, ConfirmFoodDeleteModal } from "./alimentos.jsx";
 import { RuleEditModal, ConfirmRuleDeleteModal } from "./reglas.jsx";
@@ -23,7 +26,7 @@ export function ModalesCatalogo({ catalogo, data, idioma }) {
           foods={data.foods || []}
           onClose={() => setEditing(null)}
           onSave={(ing) => {
-            upsertIngredient(ing);
+            upsertIngredient(ing, editing.mode === "edit" && editing.ingredient ? editing.ingredient : null);
             setEditing(null);
           }}
           idioma={idioma}
@@ -56,7 +59,7 @@ export function ModalesCatalogo({ catalogo, data, idioma }) {
           state={editingFood}
           onClose={() => setEditingFood(null)}
           onSave={(food) => {
-            upsertFood(food);
+            upsertFood(food, editingFood.mode === "edit" && editingFood.food ? editingFood.food : null);
             setEditingFood(null);
           }}
           idioma={idioma}
@@ -79,7 +82,7 @@ export function ModalesCatalogo({ catalogo, data, idioma }) {
           ingredients={data.ingredients}
           onClose={() => setEditingRule(null)}
           onSave={(rule) => {
-            upsertRule(rule);
+            upsertRule(rule, editingRule.mode === "edit" && editingRule.rule ? editingRule.rule : null);
             setEditingRule(null);
           }}
           idioma={idioma}

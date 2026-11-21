@@ -1,6 +1,6 @@
 // ---------- ui/perfil/perfil.jsx ----------
 // Pantallas de Perfil (datos personales) y Actividad diaria.
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
 import { NIVELES_ACTIVIDAD_LEGACY } from "objetivos";
 import { uid } from "comun";
 import { t } from "i18n";
@@ -21,23 +21,29 @@ export function PerfilView({ perfil, onSave, idioma }) {
   const [altura, setAltura] = useState(perfil?.altura ?? "");
   const [peso, setPeso] = useState(perfil?.peso ?? "");
   const [saved, setSaved] = useState(false);
+  // La copia del perfil de la que parte el formulario (la de cuando se abrió, o la última guardada desde aquí): al guardar
+  // solo se manda lo cambiado desde ella (R4, S2b; ui/estado/perfil.js). Los campos no se ponen al día con lo que llega
+  // de otro aparato mientras la pantalla está abierta, pero tampoco lo pisan: si aquí no se ha tocado el peso, el que ha
+  // puesto el otro aparato (al cerrar un ciclo, por ejemplo) se queda.
+  const antes = useRef(perfil);
 
   // El año tiene que ser de alguien con la edad mínima (etapa 2 de la auditoría, L18): antes valía cualquiera.
   const valid = anioNacimientoValido(anioNacimiento) && altura && peso;
 
   function handleSave() {
     if (!valid) return;
-    // Se parte de "...perfil" y no de un objeto construido desde cero: onSave sustituye el perfil
-    // entero, así que si esta pantalla no incluyera los campos que editan Ajustes, Actividad diaria
-    // o Reparto de comidas, guardar aquí los borraría sin querer.
-    onSave({
+    // Se parte de "...perfil" y no de un objeto construido desde cero: los campos que editan Ajustes, Actividad diaria
+    // o Reparto de comidas van tal cual, y savePerfil no manda lo que no ha cambiado.
+    const nuevo = {
       ...perfil,
       nombre: nombre.trim(),
       sexo,
       anioNacimiento: Number(anioNacimiento),
       altura: Number(altura),
       peso: Number(peso),
-    });
+    };
+    const r = onSave(nuevo, antes.current);
+    if (r === "aplicada" || r === "hecha") antes.current = nuevo;
     setSaved(true);
   }
 
@@ -103,9 +109,11 @@ export function ActividadDiariaView({ perfil, onSave, idioma, aviso, pasos }) {
     diasEntreno: perfil?.diasEntreno || [], horaEntreno: perfil?.horaEntreno ?? null, entrenoComida: perfil?.entrenoComida ?? null,
   });
   const [saved, setSaved] = useState(false);
+  // Como en PerfilView: al guardar solo se manda lo cambiado desde la copia de la que parte el formulario.
+  const antes = useRef(perfil);
 
   function handleSave() {
-    onSave({
+    const nuevo = {
       ...perfil,
       ...momentoEntreno,
       palBase,
@@ -113,7 +121,9 @@ export function ActividadDiariaView({ perfil, onSave, idioma, aviso, pasos }) {
         .filter((e) => e.horas && e.frecuenciaSemanal)
         .map((e) => ({ tipo: e.tipo, horas: Number(e.horas), frecuenciaSemanal: Number(e.frecuenciaSemanal) })),
       objetivo,
-    });
+    };
+    const r = onSave(nuevo, antes.current);
+    if (r === "aplicada" || r === "hecha") antes.current = nuevo;
     setSaved(true);
   }
 

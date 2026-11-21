@@ -51,7 +51,7 @@ const PANTALLAS = {
     />
   ),
 
-  menu: ({ data, idioma, menuCompleto, perfil, catalogo, toggleComidaCompletada, despensa }) => (
+  menu: ({ data, idioma, menuCompleto, catalogo, toggleComidaCompletada, despensa }) => (
     <MenuView
       menu={menuCompleto.menu}
       onGenerate={menuCompleto.generar}
@@ -63,7 +63,6 @@ const PANTALLAS = {
       data={data}
       onUpdateMeal={menuCompleto.updateMeal}
       objetivos={data.objetivos}
-      onUpdateObjetivos={perfil.updateObjetivos}
       onUpsertRule={catalogo.upsertRule}
       onToggleComidaCompletada={toggleComidaCompletada}
       despensa={despensa}
@@ -245,12 +244,13 @@ const PANTALLAS = {
 
   // Con `params: { seccion: "entreno" }` se abre ya en los ajustes de entreno (que viven aquí desde el
   // 25-oct-2026; antes eran el destino `entreno-ajustes`, que ya no existe).
-  // `fuentes`: para «Descargar mis datos» (Ajustes → Privacidad), todo lo de la cuenta que ya tienen cargado los hooks.
-  ajustes: ({ data, idioma, perfil, entreno, params, menuCompleto, menuSimple, despensa, cuerpo }) => (
+  // `fuentes`: para «Descargar mis datos» (Ajustes → Privacidad), lo de la cuenta que ya tienen cargado los hooks que aún
+  // no van por el motor de sincronización (lo que va por él se lee del servidor: ui/ajustes/exportar.js).
+  ajustes: ({ data, idioma, perfil, entreno, params, menuCompleto, menuSimple, despensa }) => (
     <SettingsView
       perfil={data.perfil} data={data} onSave={perfil.savePerfil} onRepetirCuestionario={perfil.repetirCuestionarioCatalogo}
       entreno={entreno} params={params} idioma={idioma}
-      fuentes={{ data, menuCompleto, menuSimple, despensa, entreno, cuerpo }}
+      fuentes={{ menuCompleto, menuSimple, despensa, entreno }}
     />
   ),
 

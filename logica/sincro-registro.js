@@ -1,0 +1,45 @@
+// ---------- Sincronización entre aparatos (R4): el registro de la app ----------
+// Las claves y las operaciones que lleva el motor de sincronización (logica/sincro-motor.js), juntas en un solo sitio. Lo
+// crea auth-bootstrap.jsx al entrar (`iniciarMotor`) y lo usa validacion/ tal cual, para que las pruebas de dos aparatos
+// prueben exactamente el registro de la app y no una copia que se pueda quedar atrás (subtarea S2b; hasta entonces el
+// registro se montaba dentro de auth-bootstrap.jsx, que validacion/ no puede importar).
+//
+// Qué lleva (documentacion/sincronizacion.md, «Qué claves van ya por el motor»):
+// - el sueño, los pasos y los favoritos de los informes (logica/cuerpo-diario.js, desde S1b);
+// - los datos principales, `data-v1` (logica/datos-operaciones.js, desde S2b).
+// Cada subtarea que pase una clave al motor añade aquí su módulo (S3, el entreno; S4, menús y despensa). Este módulo se
+// carga con un import dinámico junto con el motor (auth-bootstrap.jsx, `cargarModulosMotor`), y con él los de las áreas.
+import { crearRegistro } from "sincro-operaciones";
+import { CLAVES_CUERPO, OPERACIONES_CUERPO } from "cuerpo-diario";
+import { CLAVES_DATOS, OPERACIONES_DATOS } from "datos-operaciones";
+
+// Las áreas que van por el motor, cada una con sus claves y sus operaciones.
+export const AREAS_DEL_MOTOR = Object.freeze([
+  { area: "cuerpo", claves: CLAVES_CUERPO, operaciones: OPERACIONES_CUERPO },
+  { area: "datos", claves: CLAVES_DATOS, operaciones: OPERACIONES_DATOS },
+]);
+
+// Junta las áreas en un registro. Una clave o una operación con el mismo nombre en dos áreas es un fallo del código:
+// con un `{ ...a, ...b }` a secas, la segunda taparía a la primera sin que nadie lo notara, y las operaciones de la cola
+// con ese nombre se aplicarían con el código de otra (una operación nunca cambia de significado: §5.1, regla 7). Por eso
+// lanza, y el motor no arranca (la carga falla como sin conexión y validacion/ lo marca en rojo).
+export function juntarAreas(areas) {
+  const claves = {};
+  const operaciones = {};
+  for (const { area, claves: c, operaciones: o } of areas) {
+    for (const [nombre, def] of Object.entries(c || {})) {
+      if (Object.prototype.hasOwnProperty.call(claves, nombre)) throw new Error(`La clave ${nombre} está en dos áreas del motor (la segunda, ${area})`);
+      claves[nombre] = def;
+    }
+    for (const [nombre, def] of Object.entries(o || {})) {
+      if (Object.prototype.hasOwnProperty.call(operaciones, nombre)) throw new Error(`La operación ${nombre} está en dos áreas del motor (la segunda, ${area})`);
+      operaciones[nombre] = def;
+    }
+  }
+  return { claves, operaciones };
+}
+
+// El registro del motor de la app (sincro-operaciones.js, `crearRegistro`).
+export function registroDeLaApp() {
+  return crearRegistro(juntarAreas(AREAS_DEL_MOTOR));
+}

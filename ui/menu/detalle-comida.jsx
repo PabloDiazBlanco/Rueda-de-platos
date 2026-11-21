@@ -55,9 +55,10 @@ function ComboAfinidad({ meal, data, onUpsertRule, idioma }) {
   const existente = findMatchingRule(data.rules, itemIds);
   const nombres = itemIds.map((id) => ruleItemLabel(data.ingredients, id, idioma)).join(" + ");
 
+  // Con la regla que se ve (`existente`) como copia de partida: se manda solo el nivel (R4, S2b; ui/estado/catalogo.js).
   function elegir(level) {
-    if (existente) onUpsertRule({ ...existente, level });
-    else onUpsertRule({ id: uid(), itemIds, level });
+    if (existente) onUpsertRule({ ...existente, level }, existente);
+    else onUpsertRule({ id: uid(), itemIds, level }, null);
   }
 
   const opciones = abierto === "gusta" ? NIVELES_GUSTA : abierto === "nogusta" ? NIVELES_NOGUSTA : null;

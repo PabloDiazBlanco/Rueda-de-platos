@@ -19,7 +19,7 @@ import { GenerandoMenu } from "./generando.jsx";
 import { SelectorDia, TarjetaDia, diaDeHoy } from "./selector-dia.jsx";
 import { FUENTE_TEXTO } from "../estilos.js";
 
-export function MenuView({ menu, onGenerate, generando, onUndo, menuWeek, setMenuWeek, history, data, onUpdateMeal, objetivos, onUpdateObjetivos, onUpsertRule, onToggleComidaCompletada, despensa, idioma }) {
+export function MenuView({ menu, onGenerate, generando, onUndo, menuWeek, setMenuWeek, history, data, onUpdateMeal, objetivos, onUpsertRule, onToggleComidaCompletada, despensa, idioma }) {
   // El día que se enseña (uno solo a la vez); al abrir la pantalla, hoy.
   const [dia, setDia] = useState(diaDeHoy);
   const [selectedMealId, setSelectedMealId] = useState(null);

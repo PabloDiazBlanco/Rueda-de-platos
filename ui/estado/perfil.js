@@ -1,69 +1,65 @@
 // ---------- ui/estado/perfil.js ----------
 // Hook del perfil y del alta: guardar el perfil (recalculando los objetivos), los pasos del alta
 // (asistente de perfil y cuestionario de catálogo) y repetir el cuestionario desde Ajustes.
-import { calcularObjetivosPerfil } from "objetivos";
+//
+// Desde R4 (subtarea S2b) cada uno es una operación del motor de sincronización (logica/datos-operaciones.js; `datos`,
+// lo que da useDatos: `hacer` y `actual`), en vez de un `setData` que reescribía los datos enteros. Las reglas de cada
+// una (qué pasa si otro aparato cambió lo mismo, el alta en dos aparatos a la vez) están en su comentario allí. Cada
+// función devuelve el resultado del motor («aplicada», «hecha», «descartada», «bloqueado» o «error»).
+import { opPerfil, opRepetirCuestionario } from "datos-operaciones";
 
-export function usePerfil(setData) {
-  function updateObjetivos(objetivos) {
-    setData((prev) => ({ ...prev, objetivos }));
-  }
+const anioDeHoy = () => new Date().getFullYear();
 
-  // Guarda el perfil (datos personales) y marca que la pantalla de bienvenida ya no debe repetirse,
-  // tanto si se rellena como si se salta explícitamente. Al guardar el perfil, se recalculan
-  // los objetivos automáticamente a partir de él. Si la etapa (mantenimiento/volumen/definición)
-  // cambia respecto a la guardada, se resetea la calibración por peso — estaba pensada para la
-  // intensidad de la etapa anterior, no debe arrastrarse a una nueva sin querer.
-  function savePerfil(perfil) {
-    setData((prev) => {
-      const objetivoCambiado = (prev.perfil?.objetivo || "mantenimiento") !== (perfil.objetivo || "mantenimiento");
-      const perfilFinal = { ...perfil, calibracionKcal: objetivoCambiado ? 0 : (prev.perfil?.calibracionKcal || 0) };
-      const objetivosCalculados = calcularObjetivosPerfil(perfilFinal);
-      return {
-        ...prev,
-        perfil: perfilFinal,
-        perfilOnboardingDone: true,
-        objetivos: objetivosCalculados || prev.objetivos,
-      };
-    });
+export function usePerfil(datos) {
+  const hacer = (o) => (o ? datos.hacer(o.nombre, o.args) : "hecha");
+
+  // Guarda el perfil (Perfil, Actividad diaria, Reparto de comidas, Ajustes) y recalcula los objetivos con él. Manda
+  // **solo los campos que la pantalla ha cambiado** desde `antes`, la copia del perfil de la que partió (la de cuando se
+  // abrió el formulario, o la que extiende con `...perfil`): un formulario abierto desde hace rato no devuelve los valores
+  // viejos de lo que no ha tocado (diseño de R4, §5.3). Sin `antes`, lo que se ve ahora. Si la etapa
+  // (mantenimiento/volumen/definición) cambia, la calibración del peso vuelve a 0: estaba pensada para la intensidad de
+  // la etapa anterior. Si no ha cambiado nada, no hace nada.
+  // Ya no marca `perfilOnboardingDone`: solo se llega aquí con el alta terminada (antes, app.jsx enseña el alta), y con
+  // dos aparatos terminaría el «Repetir el cuestionario» que el otro tuviera a medias (logica/datos-operaciones.js,
+  // editarPerfil).
+  function savePerfil(perfil, antes) {
+    return hacer(opPerfil(datos.actual(), perfil, antes, { anio: anioDeHoy() }));
   }
+  // «Saltar» en el asistente de perfil del alta: termina el alta sin perfil.
   function skipPerfil() {
-    setData((prev) => ({ ...prev, perfilOnboardingDone: true }));
+    return datos.hacer("saltarPerfil", {});
   }
 
-  // Igual que savePerfil, pero sin marcar perfilOnboardingDone: la usa solo el primer asistente
-  // (ProfileOnboarding), para poder pasar al cuestionario de catálogo justo después sin que el
-  // gate del componente principal salte ya a la app completa. Los usos normales de "guardar el
-  // perfil" en el resto de la app (Perfil, Actividad diaria, Reparto de comidas, y el propio
-  // SettingsView) siguen usando savePerfil, que si ya estaba a true lo deja igual — no hay ningún
-  // otro sitio donde este matiz importe.
+  // El final del asistente de perfil (ProfileOnboarding): guarda el perfil entero y sus objetivos, sin marcar
+  // perfilOnboardingDone, para pasar al cuestionario de catálogo justo después sin que el gate del componente principal
+  // salte ya a la app completa. Si otro aparato de la cuenta ya ha puesto un perfil, lo de aquí no se guarda y sale el
+  // aviso de un cambio descartado (D-R4-2).
   function guardarPerfilInicial(perfil) {
-    setData((prev) => ({ ...prev, perfil, objetivos: calcularObjetivosPerfil(perfil) || prev.objetivos }));
+    return datos.hacer("guardarPerfilInicial", { perfil, anio: anioDeHoy() });
   }
 
-  // Cierra el alta del todo: guarda lo que haya elegido el cuestionario de catálogo (o nada, si
-  // llega vacío porque el usuario no seleccionó ningún alimento) y ya sí marca perfilOnboardingDone.
+  // Cierra el alta del todo: los ingredientes que haya elegido el cuestionario de catálogo pasan a ser la lista (o
+  // ninguno, si llega vacía porque no se seleccionó ningún alimento), y ya sí se marca perfilOnboardingDone.
   function completarOnboardingConCatalogo(ingredients) {
-    setData((prev) => ({ ...prev, ingredients, perfilOnboardingDone: true }));
+    return datos.hacer("terminarAltaConCatalogo", { ingredientes: ingredients || [] });
   }
 
-  // "Saltar todo" desde el cuestionario de catálogo: el catálogo se queda tal cual estaba
-  // (ingredients/blocks vacíos, de initialData()) — el usuario podrá configurarlo él mismo más
-  // adelante desde Configuración de comidas, sin prisa.
+  // "Saltar todo" desde el cuestionario de catálogo: el catálogo se queda tal cual estaba (ingredients/blocks vacíos,
+  // de los datos de partida): se podrá configurar más adelante desde Configuración de comidas, sin prisa.
   function saltarCatalogoOnboarding() {
-    setData((prev) => ({ ...prev, perfilOnboardingDone: true }));
+    return datos.hacer("saltarCatalogoAlta", {});
   }
 
-  // Repetir el cuestionario de catálogo desde Ajustes (por si alguien se arrepiente o lo saltó sin
-  // querer). Solo toca perfilOnboardingDone, nunca perfil: como data.perfil ya existe, el gate del
-  // componente principal lleva directo a CatalogoOnboarding, sin pasar otra vez por
-  // ProfileOnboarding — y al completarlo o saltarlo se reutilizan completarOnboardingConCatalogo/
-  // saltarCatalogoOnboarding de siempre, que ya dejan perfilOnboardingDone a true al terminar.
+  // Repetir el cuestionario de catálogo desde Ajustes (por si alguien se arrepiente o lo saltó sin querer). Solo toca
+  // perfilOnboardingDone, nunca perfil: como data.perfil ya existe, el gate del componente principal lleva directo a
+  // CatalogoOnboarding, sin pasar otra vez por ProfileOnboarding, y al completarlo o saltarlo se usan
+  // completarOnboardingConCatalogo/saltarCatalogoOnboarding de siempre.
   function repetirCuestionarioCatalogo() {
-    setData((prev) => ({ ...prev, perfilOnboardingDone: false }));
+    return hacer(opRepetirCuestionario(datos.actual()));
   }
 
   return {
-    updateObjetivos, savePerfil, skipPerfil, guardarPerfilInicial, completarOnboardingConCatalogo,
-    saltarCatalogoOnboarding, repetirCuestionarioCatalogo,
+    savePerfil, skipPerfil, guardarPerfilInicial, completarOnboardingConCatalogo, saltarCatalogoOnboarding,
+    repetirCuestionarioCatalogo,
   };
 }

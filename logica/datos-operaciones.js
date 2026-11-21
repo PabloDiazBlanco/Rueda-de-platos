@@ -24,10 +24,12 @@
 // - **toda operación deja marca**, también al quitar (el sello se queda): es lo que deja saber, mirando una foto del
 //   servidor, si ya la contiene (§5.7).
 //
-// **Hasta S2b, nada de esto se usa en la app**: `data-v1` todavía no está en el registro del motor
-// (`registroDelMotor`, auth-bootstrap.jsx) y los hooks siguen con `setData`. S2b es la que hace que `useDatos` cargue
-// con la escucha y que los hooks manden solo operaciones; mientras tanto, cada clave va por un solo camino (diseño, §6).
-// Lo que estas operaciones descuentan de la despensa (borrar un alimento, marcar una comida) sigue por el camino de hoy
+// **Desde S2b, data-v1 va por el motor**: está en el registro de la app (logica/sincro-registro.js), `useDatos`
+// (ui/estado/datos.js) lo carga con la escucha y ya no lo guarda entero, y los cuatro hooks mandan solo estas
+// operaciones; lo que decide cada pantalla (qué operación, con qué datos, o ninguna si no cambia nada) está al final de
+// este archivo, «Lo que manda cada pantalla». Cada clave va por un solo camino (diseño, §6): nada de data-v1 pasa ya por
+// `window.storage.set`.
+// Lo que estas operaciones descuentan de la despensa (borrar un alimento, marcar una comida) sigue por el camino de antes
 // hasta S4, que pasa la despensa al motor; los menús también (generar y deshacer), y por eso reiniciar la lista de la
 // compra es una operación propia de data-v1 (`reiniciarLista`), que en S4 hará `generarMenu` por dentro.
 //
@@ -44,7 +46,7 @@
 // el sello del campo, que el del plato y que el de la lista (`ganaTodas`). Así, si el cuestionario del alta rehace la
 // lista de ingredientes después de que otro aparato editara uno, gana la lista rehecha, aunque llegue antes la edición.
 
-import { migrateData, CAMPOS_SEMILLA_COMPLETABLES } from "migraciones";
+import { migrateData, CAMPOS_SEMILLA_COMPLETABLES, CAMPOS_PERFIL_COMPLETABLES } from "migraciones";
 import { initialData, FOODS_SEED } from "datos-iniciales";
 import { calcularObjetivosPerfil } from "objetivos";
 import { defaultPesoTracking, calcularTendenciaPeso, evaluarTendencia } from "peso";
@@ -186,7 +188,7 @@ export function podarDatos(doc, ahora) {
   return alguno ? { ...podado, _sellos: { ...podado._sellos, ...quedan } } : podado;
 }
 
-// La clave, para el registro del motor (en S2b, en `registroDelMotor`).
+// La clave, para el registro del motor (logica/sincro-registro.js).
 export const CLAVES_DATOS = {
   [CLAVE_DATOS]: { migrar: migrarDatos, podar: podarDatos },
 };
@@ -787,7 +789,7 @@ const OPERACIONES_LISTAS = {
   },
 };
 
-// Todas, por nombre, para el registro del motor (en S2b, en `registroDelMotor`). Una operación nunca se quita ni cambia
+// Todas, por nombre, para el registro del motor (logica/sincro-registro.js). Una operación nunca se quita ni cambia
 // de significado (la cola puede tener operaciones de otra versión de la app): si hay que cambiar una, se crea otra.
 export const OPERACIONES_DATOS = {
   ...OPERACIONES_PERFIL,
@@ -840,4 +842,167 @@ export function argsCerrarCiclo(data, { aplicarKcal, actualizarPeso }, { fecha, 
     objetivo,
     anio,
   };
+}
+
+// ---------- Lo que manda cada pantalla (S2b) ----------
+// Cada función recibe lo que se ve ahora (`actual`: data-v1 tal como lo da el motor, con lo pendiente ya aplicado) y lo
+// que pide la pantalla, y devuelve la operación que hay que hacer, `{ nombre, args }`, o `null` si no cambiaría nada. Lo
+// que no cambia nada no crea una operación (diseño, §5.1, regla 3; documentacion/sincronizacion.md, «Cómo pasar una clave
+// al motor», punto 3): tocar «Guardar» sin haber cambiado nada, o marcar lo que ya está marcado, crearía una operación con
+// una hora más nueva que ganaría a un cambio que otro aparato ha hecho mientras tanto y que este aún no ha visto. Los
+// hooks (ui/estado/perfil.js, peso.js, catalogo.js y menu.js) solo hacen `motor.hacer(nombre, args)` con lo que
+// devuelven; aquí, sin React, tienen sus casos en validacion/.
+
+const op = (nombre, args) => ({ nombre, args });
+
+// Los campos que cambia una edición: los que la pantalla ha cambiado desde la copia con que empezó (`antes`) y que, además,
+// no son ya lo que se ve (`actual`). Hacen falta las dos cosas:
+// - frente a `antes`: un formulario abierto hace rato (Perfil, el editor de un plato) tiene los valores de cuando se abrió
+//   en los campos que la persona no ha tocado; esos no se mandan, aunque otro aparato los haya cambiado entretanto (si no,
+//   los devolvería a lo de antes: el Perfil abierto desde ayer que solo cambia el nombre, §5.3 del diseño);
+// - frente a `actual`: lo que ya está así no se manda. Una pantalla que guarda `{ ...perfil, campo }` con el perfil de
+//   ahora lleva iguales los campos que no edita, aunque no sean los de `antes`; y lo que otro aparato ya ha dejado igual no
+//   hace falta repetirlo.
+// Un campo que deja de estar (o pasa a `undefined`) va en `quitar`, salvo que ya no esté en lo que se ve o sea de
+// `noQuitar`; los de `ignorar` no se mandan nunca. Devuelve `{ cambios, quitar? }`, o null si no queda nada.
+export function cambiosParaEditar(antes, despues, actual, { noQuitar = [], ignorar = [] } = {}) {
+  const base = cambiosEntre(antes, despues);
+  const act = esObjeto(actual) ? actual : {};
+  const cambios = {};
+  for (const [campo, valor] of Object.entries(base.cambios)) {
+    if (!ignorar.includes(campo) && !iguales(act[campo], valor)) cambios[campo] = valor;
+  }
+  const quitar = base.quitar.filter((campo) => !ignorar.includes(campo) && !noQuitar.includes(campo) && act[campo] !== undefined);
+  if (!Object.keys(cambios).length && !quitar.length) return null;
+  return quitar.length ? { cambios, quitar } : { cambios };
+}
+
+// Guardar en Perfil, Actividad diaria, Reparto de comidas o Ajustes (savePerfil): `despues` es el perfil que quiere la
+// pantalla y `antes`, la copia de la que partió (la de cuando se abrió el formulario, o la que extiende con `...perfil`
+// tras esperar algo, como el permiso de las notificaciones). Sin `antes` (undefined) se toma lo que se ve ahora: vale para
+// lo que se aplica al momento de tocarlo. Un `antes` null es un perfil que aún no existe (quien saltó el alta). La
+// calibración no la manda ninguna pantalla (la deciden el cierre de un ciclo y el cambio de fase; editarPerfil también la
+// ignora), y lo que completa la migración no se quita nunca (CAMPOS_PERFIL_COMPLETABLES: volvería con su valor por
+// defecto en la foto siguiente; sugerencia S2 de la revisión de S2a). `anio`: el de hoy, para la edad de los objetivos.
+export function opPerfil(actual, despues, antes, { anio }) {
+  const perfilActual = esObjeto(actual && actual.perfil) ? actual.perfil : null;
+  const desde = antes === undefined ? perfilActual : antes;
+  const c = cambiosParaEditar(desde, despues, perfilActual, { noQuitar: CAMPOS_PERFIL_COMPLETABLES, ignorar: ["calibracionKcal"] });
+  return c ? op("editarPerfil", { ...c, anio }) : null;
+}
+
+// «Repetir el cuestionario» (Ajustes): si el alta ya está abierta (otro aparato lo repitió), nada.
+export function opRepetirCuestionario(actual) {
+  return actual && actual.perfilOnboardingDone ? op("repetirCuestionario", {}) : null;
+}
+
+const pesoActual = (actual) => (esObjeto(actual && actual.pesoTracking) ? actual.pesoTracking : defaultPesoTracking());
+
+// Apuntar `peso` el día `fecha` (addPesoEntrada), con argsPonerPesada: corrige la de ese día del ciclo abierto, si ya la
+// hay, o apunta una con `idNuevo`. Si la de ese día ya es esa (el mismo peso, la misma marca de atípica y el mismo
+// motivo), nada.
+export function opPesada(actual, pesada, { fecha, idNuevo }) {
+  const args = argsPonerPesada(actual, pesada, { fecha, idNuevo });
+  const ya = lista(pesoActual(actual).entradas).find((e) => esObjeto(e) && e.id === args.id && e.fecha === args.fecha);
+  if (ya && ya.peso === args.peso && !!ya.atipico === args.atipico && (ya.motivo || "") === args.motivo) return null;
+  return op("ponerPesada", args);
+}
+
+// Pausar el ciclo (`fecha`: hoy) si no está ya en pausa, y reanudarlo si lo está.
+export function opPausarCiclo(actual, motivo, { fecha }) {
+  return hayPausaAbierta(lista(pesoActual(actual).pausas)) ? null : op("pausarCiclo", { fecha, motivo: motivo || "" });
+}
+export function opReanudarCiclo(actual, { fecha }) {
+  return hayPausaAbierta(lista(pesoActual(actual).pausas)) ? op("reanudarCiclo", { fecha }) : null;
+}
+
+// La configuración del seguimiento (actualizarConfigPeso: `{ vecesSemana }` o `{ duracionSemanas }`): solo lo que no es
+// ya así.
+export function opConfigPeso(actual, cambio) {
+  const pt = pesoActual(actual);
+  const c = cambiosParaEditar(pt, { ...pt, ...cambio }, pt);
+  return c ? op("configurarPeso", c) : null;
+}
+
+// Cerrar el aviso de pesarse de `fecha` (hoy), si no estaba ya cerrado ese día.
+export function opDescartarRecordatorio(actual, { fecha }) {
+  return pesoActual(actual).recordatorioDescartadoFecha === fecha ? null : op("descartarRecordatorio", { fecha });
+}
+
+// Cerrar el ciclo con lo que la persona ve al cerrarlo (argsCerrarCiclo). Sin ciclo abierto no hay nada que cerrar.
+export function opCerrarCiclo(actual, decision, { fecha, anio }) {
+  const args = argsCerrarCiclo(actual, decision, { fecha, anio });
+  return esFecha(args.cicloInicio) ? op("cerrarCiclo", args) : null;
+}
+
+const OPS_CATALOGO = {
+  foods: { crear: "crearAlimento", editar: "editarAlimento", quitar: "quitarAlimento", arg: "alimento" },
+  ingredients: { crear: "crearIngrediente", editar: "editarIngrediente", quitar: "quitarIngrediente", arg: "ingrediente" },
+  rules: { crear: "crearRegla", editar: "editarRegla", quitar: "quitarRegla", arg: "regla" },
+};
+
+// Guardar un alimento, un ingrediente o una regla (upsertFood, upsertIngredient, upsertRule). `campoLista`: foods,
+// ingredients o rules. Crear o editar no se decide por si el id está en lo que se ve, sino por cómo se abrió el editor:
+// - `antes === null`: se abrió para crear: crear, con el objeto entero;
+// - `antes`, un objeto: se abrió con él: editar, solo lo cambiado desde entonces. Si ya no está en lo que se ve (lo ha
+//   borrado otro aparato), se manda igualmente lo cambiado frente a esa copia: la operación se descarta al hacerla y sale
+//   el aviso de D-R4-2, en vez de volver a crearlo con lo editado (D-R4-2, opción b);
+// - sin `antes` (undefined): algo que se aplica al momento, como la afinidad de un combo desde el detalle de una comida:
+//   editar el que hay con ese id en lo que se ve, o crear si no hay ninguno.
+export function opGuardarEnCatalogo(actual, campoLista, nuevo, antes) {
+  const nombres = OPS_CATALOGO[campoLista];
+  if (!nombres || !esObjeto(nuevo) || !esId(nuevo.id)) return null;
+  const objetos = lista(actual && actual[campoLista]);
+  const desde = antes === undefined ? objetos.find(conId(nuevo.id)) || null : antes;
+  if (desde === null) return op(nombres.crear, { [nombres.arg]: { ...nuevo } });
+  if (!esObjeto(desde) || !esId(desde.id)) return null;
+  const visto = objetos.find(conId(desde.id));
+  const c = cambiosParaEditar(desde, nuevo, visto || desde, { ignorar: ["id"] });
+  return c ? op(nombres.editar, { id: desde.id, ...c }) : null;
+}
+
+// Borrar un alimento, un ingrediente o una regla (deleteFood, deleteIngredient, deleteRule). Se manda aunque ya no esté: un
+// «quitar» también es una decisión con hora, y así lo que otro aparato pusiera antes no vuelve al llegar tarde.
+export function opQuitarDelCatalogo(campoLista, id) {
+  const nombres = OPS_CATALOGO[campoLista];
+  return nombres && esId(id) ? op(nombres.quitar, { id }) : null;
+}
+
+// Cambiar un bloque (updateBlock, con `{ campo: valor }`): solo lo que no es ya así. Si el bloque ya no está, se manda
+// igualmente (se descarta con el aviso de D-R4-2).
+export function opBloque(actual, id, cambio) {
+  if (!esId(id) || !esObjeto(cambio)) return null;
+  const bloque = lista(actual && actual.blocks).find(conId(id));
+  const desde = bloque || {};
+  const c = cambiosParaEditar(desde, { ...desde, ...cambio }, desde, { ignorar: ["id"] });
+  return c ? op("editarBloque", { id, ...c }) : null;
+}
+
+// Marcar o desmarcar una comida de `fecha` (toggleComidaCompletada): `registro` es lo que se comió (registroComida,
+// logica/comida-real.js); `null` la desmarca; sin registro (undefined) alterna como antes (la marca como `{ hecha: true }`
+// o la desmarca). Si ya está así, nada.
+export function opComida(actual, { fecha, tipo, registro }) {
+  const cc = esObjeto(actual && actual.comidasCompletadas) ? actual.comidasCompletadas : {};
+  const ya = esObjeto(cc[fecha]) ? cc[fecha][tipo] : undefined;
+  if (registro === null || (registro === undefined && ya)) return ya ? op("quitarComida", { fecha, tipo }) : null;
+  const nuevo = registro === undefined ? { hecha: true } : registro;
+  return iguales(ya, nuevo) ? null : op("ponerComida", { fecha, tipo, registro: nuevo });
+}
+
+// Tachar o destachar una fila de la lista de la compra (toggleMarcadoCompra, que alternaba): lo contrario de lo que se ve,
+// con el `generadoEn` de la lista que se ve (si el otro aparato genera un menú entretanto, la marca se descarta).
+export function opFila(actual, campoLista, fila) {
+  const lc = esObjeto(actual && actual[campoLista]) ? actual[campoLista] : { marcados: {}, generadoEn: null };
+  const marcados = esObjeto(lc.marcados) ? lc.marcados : {};
+  return op("marcarFila", { lista: campoLista, generadoEn: lc.generadoEn ?? null, fila, marcada: !marcados[fila] });
+}
+
+// Una lista nueva, sin nada tachado, para el menú de `generadoEn` (al generar y al deshacer un menú). Si ya es esa y está
+// vacía, nada. Un `generadoEn` que no sea texto (una entrada del historial sin fecha) cuenta como null, «sin menú».
+export function opReiniciarLista(actual, campoLista, generadoEn) {
+  const g = typeof generadoEn === "string" ? generadoEn : null;
+  const lc = esObjeto(actual && actual[campoLista]) ? actual[campoLista] : null;
+  const vacia = !lc || !esObjeto(lc.marcados) || !Object.keys(lc.marcados).length;
+  if (lc && vacia && (lc.generadoEn ?? null) === g) return null;
+  return op("reiniciarLista", { lista: campoLista, generadoEn: g });
 }

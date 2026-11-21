@@ -109,8 +109,8 @@ export default function RuedaDePlatos() {
     if (destino) navegar(destino);
   }
   const [drawerOpen, setDrawerOpen] = useState(false);
-  // Abarca toda la carga inicial (datos, los dos menús, la despensa y el entreno): mientras dura se enseña
-  // "Cargando…" y no se dispara el guardado automático (ver useDatos).
+  // Abarca toda la carga inicial (datos, los dos menús, la despensa, el entreno y Cuerpo): mientras dura se enseña
+  // "Cargando…".
   const [loading, setLoading] = useState(true);
   // Si algo de lo guardado no se ha podido leer (sin conexión al abrir), no se sigue con datos vacíos: se
   // enseña «No se han podido cargar tus datos · Reintentar» (ver useCargaInicial y ui/comun/error-carga.jsx).
@@ -124,7 +124,10 @@ export default function RuedaDePlatos() {
   const estadoMotor = useEstadoMotor();
 
   const premium = usePremium();
-  const { data, setData, saveState, idioma, idiomaFallback, cargar: cargarDatos } = useDatos(loading);
+  // Los datos principales, por el motor de sincronización (R4, S2b): `datos.hacer` y `datos.actual` son lo que usan los
+  // hooks que los cambian (perfil, peso, catálogo, menús), en vez del `setData` de antes.
+  const datos = useDatos();
+  const { data, idioma, idiomaFallback, cargar: cargarDatos } = datos;
   // <html lang> con el idioma de la interfaz (el de index.html es fijo, «es»): lo usan los lectores de pantalla,
   // la partición de palabras y el traductor del navegador.
   useEffect(() => { document.documentElement.lang = idioma; }, [idioma]);
@@ -135,13 +138,13 @@ export default function RuedaDePlatos() {
   // perfil leído y con idioma: el de reserva ya es el guardado.
   const idiomaDelPerfil = data && data.perfil && data.perfil.idioma;
   useEffect(() => { if (idiomaDelPerfil) guardarIdiomaLocal(idiomaDelPerfil); }, [idiomaDelPerfil]);
-  const menuCompleto = useMenu(MENU_COMPLETO, data, setData);
-  const menuSimple = useMenu(MENU_SIMPLE, data, setData);
-  const toggleComidaCompletada = useComidasCompletadas(setData);
+  const menuCompleto = useMenu(MENU_COMPLETO, data, datos);
+  const menuSimple = useMenu(MENU_SIMPLE, data, datos);
+  const toggleComidaCompletada = useComidasCompletadas(datos);
   const despensa = useDespensa(data, menuCompleto.menu);
-  const catalogo = useCatalogo(setData, { alBorrarAlimento: despensa.alBorrarAlimento });
-  const perfil = usePerfil(setData);
-  const peso = usePeso(setData);
+  const catalogo = useCatalogo(datos, { alBorrarAlimento: despensa.alBorrarAlimento });
+  const perfil = usePerfil(datos);
+  const peso = usePeso(datos);
   const entreno = useEntreno(data);
   const cuerpo = useCuerpo();
   const reintentarCarga = useCargaInicial(
@@ -203,7 +206,6 @@ export default function RuedaDePlatos() {
   if (errorCarga) {
     return (
       <Shell>
-        {/* Con `loading` el guardado automático no salta: lo recién leído no se reescribe en la nube. */}
         <ErrorCarga idioma={idioma} motivo={errorCarga} onReintentar={() => { setLoading(true); return reintentarCarga(); }} />
       </Shell>
     );
@@ -259,7 +261,7 @@ export default function RuedaDePlatos() {
 
   return (
     <Shell>
-      <Header saveState={saveState} estadoMotor={estadoMotor} idioma={idioma} titulo={area ? areaPorClave(area).titulo : TITULO_COMUN} rotulo={(area && areaPorClave(area).rotulo) || "FoodDraft"} onOpenMenu={() => setDrawerOpen(true)} />
+      <Header estadoMotor={estadoMotor} idioma={idioma} titulo={area ? areaPorClave(area).titulo : TITULO_COMUN} rotulo={(area && areaPorClave(area).rotulo) || "FoodDraft"} onOpenMenu={() => setDrawerOpen(true)} />
       <DrawerMenu open={drawerOpen} onClose={() => setDrawerOpen(false)} tab={tab} area={area} setTab={setTab} onIrAArea={irAArea} idioma={idioma} premium={premium} perfil={data.perfil} />
 
       {/* Con barra inferior (y con la pastilla del entreno en curso), <main> deja libre abajo lo que

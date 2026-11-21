@@ -91,7 +91,8 @@ export function RuleEditModal({ state, ingredients, onClose, onSave, idioma }) {
 
   function handleSave() {
     if (!valid) return;
-    onSave({ id: existing ? existing.id : uid(), itemIds: chosenIds, level });
+    // Lo que el formulario no conoce (un campo de una versión más nueva de la app) se queda como estaba (R4, S2b).
+    onSave({ ...(existing || {}), id: existing ? existing.id : uid(), itemIds: chosenIds, level });
   }
 
   return (

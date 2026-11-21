@@ -5,11 +5,20 @@
 // almacenamiento y campo de la lista de la compra), así que generar o deshacer en uno nunca toca
 // al otro (ver CLAUDE.md, "Menú completo y Menú simple"). Antes eran dos copias casi idénticas del
 // mismo código dentro del componente principal de app.jsx.
+//
+// Desde R4 (subtarea S2b), lo que este hook cambia de los datos principales (data-v1) va por el motor de sincronización,
+// como operaciones (logica/datos-operaciones.js; `datos`, lo que da useDatos: `hacer` y `actual`): tachar una fila de la
+// lista de la compra (`marcarFila`), reiniciar la lista al generar o deshacer un menú (`reiniciarLista`) y marcar las
+// comidas hechas (`ponerComida`, `quitarComida`). **Los menús y su historial siguen por el camino de antes**
+// (`window.storage.set` de sus cuatro claves) hasta la subtarea S4, que los pasa al motor; mientras tanto, si dos aparatos
+// generan a la vez, el menú es el del que llega último y la lista la del reinicio hecho más tarde (límite conocido,
+// documentacion/sincronizacion.md).
 import { useState, useRef } from "react";
 import { uid } from "comun";
 import { generateMenu, lastPicksFromHistory } from "menu-generador";
 import { fechaISO } from "peso";
 import { leerMenuGuardado, leerHistorialGuardado } from "versiones";
+import { opFila, opReiniciarLista, opComida } from "datos-operaciones";
 
 export const HISTORY_MAX = 8;
 
@@ -38,7 +47,7 @@ export const MENU_SIMPLE = {
   campoLista: "listaCompraSimple",
 };
 
-export function useMenu({ claveMenu, claveHistorial, campoLista }, data, setData) {
+export function useMenu({ claveMenu, claveHistorial, campoLista }, data, datos) {
   const [menu, setMenu] = useState(null);
   const [semana, setSemana] = useState(1);
   const [historial, setHistorial] = useState([]);
@@ -99,9 +108,12 @@ export function useMenu({ claveMenu, claveHistorial, campoLista }, data, setData
     }, duracion);
   }
 
+  // Con lo que se ve ahora (`datos.actual()`), no con el `data` del pintado en que se pidió: entre medias han pasado los
+  // segundos de la espera, y puede haber llegado un cambio del catálogo desde otro aparato.
   async function generarYa() {
-    const avoid = lastPicksFromHistory(historial, data);
-    const result = generateMenu(data, avoid);
+    const actuales = datos.actual() || data;
+    const avoid = lastPicksFromHistory(historial, actuales);
+    const result = generateMenu(actuales, avoid);
     setMenu(result);
     setSemana(1);
     setGenerando(null);
@@ -119,7 +131,11 @@ export function useMenu({ claveMenu, claveHistorial, campoLista }, data, setData
       // el historial no es crítico: si falla el guardado, seguimos igualmente
     }
     // Un menú nuevo es una lista de la compra nueva: se olvidan las marcas de la anterior.
-    setData((prev) => ({ ...prev, [campoLista]: { marcados: {}, generadoEn: entry.generatedAt } }));
+    reiniciarLista(entry.generatedAt);
+  }
+  function reiniciarLista(generadoEn) {
+    const o = opReiniciarLista(datos.actual(), campoLista, generadoEn);
+    if (o) datos.hacer(o.nombre, o.args);
   }
 
   // Deshacer: vuelve al ciclo que había antes del último generado. historial[0] es siempre el más
@@ -145,17 +161,19 @@ export function useMenu({ claveMenu, claveHistorial, campoLista }, data, setData
     }
     // Mismo motivo que al generar: la lista de la compra marcada corresponde al menú que se acaba
     // de abandonar, no al que se restaura.
-    setData((prev) => ({ ...prev, [campoLista]: { marcados: {}, generadoEn: previous.generatedAt } }));
+    reiniciarLista(previous.generatedAt);
   }
 
+  // Tacha o destacha una fila: lo contrario de lo que se ve («pon» o «quita» con la fila, no «alterna»: repetido tras
+  // una respuesta perdida no deshace lo hecho), con el `generadoEn` de la lista que se ve. Si el otro aparato genera otro
+  // menú antes de que la marca llegue al servidor (esta, sin conexión), era de la lista de antes y se descarta, con el
+  // aviso de D-R4-2. Si el reinicio ya ha llegado aquí, la marca va a la lista nueva aunque esta pantalla aún enseñe el
+  // menú de antes (los menús no se escuchan hasta S4): límite conocido, documentacion/sincronizacion.md. Se usa el
+  // `generadoEn` de la lista y no el del historial de esta pantalla para no descartar nunca por error (en una cuenta
+  // antigua pueden no coincidir aunque no haya otro aparato).
   function toggleMarcadoCompra(key) {
-    setData((prev) => {
-      const lc = prev[campoLista] || { marcados: {}, generadoEn: null };
-      const marcados = { ...lc.marcados };
-      if (marcados[key]) delete marcados[key];
-      else marcados[key] = true;
-      return { ...prev, [campoLista]: { ...lc, marcados } };
-    });
+    const o = opFila(datos.actual(), campoLista, key);
+    return o ? datos.hacer(o.nombre, o.args) : "hecha";
   }
 
   // Actualiza una comida concreta del menú (por ejemplo, al cambiar las raciones de un componente)
@@ -183,15 +201,12 @@ export function useMenu({ claveMenu, claveHistorial, campoLista }, data, setData
 // `registro` (B1+B3, 25-oct-2026): lo que se guarda (registroComida en logica/comida-real.js: qué
 // comida del menú era, sus macros y lo cambiado); `null` la desmarca. Sin registro, alterna como antes
 // (marca `{ hecha: true }` o desmarca).
-export function useComidasCompletadas(setData) {
+// Desde R4 (S2b), `ponerComida` o `quitarComida` del motor, con el día decidido aquí, al marcarla (si la operación sale
+// pasada la medianoche, sigue siendo la comida de ese día). Lo que descuenta la despensa sigue por el camino de antes
+// (despensa.alMarcarComida, que llama la pantalla) hasta S4. Si ya está así, no hace nada.
+export function useComidasCompletadas(datos) {
   return function toggleComidaCompletada(mealType, registro) {
-    const hoy = fechaISO(new Date());
-    setData((prev) => {
-      const actual = prev.comidasCompletadas || {};
-      const delDia = { ...(actual[hoy] || {}) };
-      if (registro === null || (registro === undefined && delDia[mealType])) delete delDia[mealType];
-      else delDia[mealType] = registro || { hecha: true };
-      return { ...prev, comidasCompletadas: { ...actual, [hoy]: delDia } };
-    });
+    const o = opComida(datos.actual(), { fecha: fechaISO(new Date()), tipo: mealType, registro });
+    return o ? datos.hacer(o.nombre, o.args) : "hecha";
   };
 }

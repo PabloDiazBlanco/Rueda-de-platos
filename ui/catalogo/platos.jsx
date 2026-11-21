@@ -185,6 +185,11 @@ export function BlockCard({ block, data, members, onUpdateBlock, onEditMember, o
   );
 }
 
+const CAMPOS_EDITOR_INGREDIENTE = [
+  "id", "name", "category", "ruleType", "active", "cantidad", "composicion", "foodId", "gramos", "peso", "blockId",
+  "freqCantidad", "freqPeriodo", "probabilidad",
+];
+
 export function EditModal({ state, foods = [], onClose, onSave, idioma }) {
   const { mode, category, blockId } = state;
   const existing = state.ingredient;
@@ -233,9 +238,18 @@ export function EditModal({ state, foods = [], onClose, onSave, idioma }) {
       }
     : null;
 
+  // Los campos que maneja este editor: los pone o los deja fuera según el tipo de ingrediente (una composición o un
+  // alimento con sus gramos, una frecuencia o una probabilidad), así que el ingrediente se rehace con ellos. Lo que no
+  // conoce (un campo de una versión más nueva de la app) se copia tal cual: desde R4 (S2b) se manda solo lo cambiado
+  // (ui/estado/catalogo.js), y un campo que faltara aquí se borraría.
   function handleSave() {
     if (!name.trim()) return;
+    const ajenos = {};
+    Object.keys(existing || {}).forEach((k) => {
+      if (!CAMPOS_EDITOR_INGREDIENTE.includes(k)) ajenos[k] = existing[k];
+    });
     const ing = {
+      ...ajenos,
       id: existing ? existing.id : uid(),
       name: name.trim(),
       category,

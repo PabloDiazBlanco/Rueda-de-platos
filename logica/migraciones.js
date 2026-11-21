@@ -15,6 +15,16 @@ import { normalizarSello } from "sincro-sellos";
 // sincronización (logica/datos-operaciones.js) para no podar los sellos que protegen uno quitado a propósito.
 export const CAMPOS_SEMILLA_COMPLETABLES = ["sal", "azucares", "fibra", "grasaSaturada", "categoria", "emoji"];
 
+// Los campos que esta migración completa en un perfil que no los tenga (los bloques del reparto, el idioma, los avisos,
+// el preentreno y el dibujo del gimnasio, abajo). Los usa el motor de sincronización (logica/datos-operaciones.js,
+// `opPerfil`) para no mandar nunca «quitar» uno de ellos: la migración lo volvería a poner con su valor por defecto en la
+// foto siguiente, así que quitarlo no tiene ningún efecto y solo crearía una operación (sugerencia S2 de la revisión de
+// S2a). validacion/ comprueba que esta lista es exactamente lo que se completa en un perfil vacío.
+export const CAMPOS_PERFIL_COMPLETABLES = [
+  "repartoComidas", "presetComidas", "idioma", "notificacionesPush", "avisoDescongelar", "horaEntreno", "entrenoComida",
+  "diasEntreno", "avatar",
+];
+
 // ¿Va ya este documento por el motor de sincronización entre aparatos (R4, S2)? Lo dice su campo técnico `_sellos`, que
 // solo escribe el motor (aunque la poda lo deje vacío, se queda).
 function vaPorElMotor(rawData) {

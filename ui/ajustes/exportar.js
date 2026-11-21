@@ -6,17 +6,18 @@
 // tener copias parciales que parecen completas.
 //
 // De dónde sale cada cosa:
-// - Lo que la app ya tiene cargado en sus hooks (datos principales, menús, despensa, catálogo y cola del entreno,
-//   sueño y pasos): es lo mismo que se ve en pantalla, ya migrado. La app solo enseña sus pantallas si todo eso se
-//   leyó bien al abrir (`useCargaInicial`), así que aquí no hay un «a medias».
+// - Lo que la app ya tiene cargado en sus hooks (menús, despensa, catálogo y cola del entreno): es lo mismo que se ve en
+//   pantalla, ya migrado. La app solo enseña sus pantallas si todo eso se leyó bien al abrir (`useCargaInicial`), así que
+//   aquí no hay un «a medias».
 // - Los meses del entreno, que se leen bajo demanda: `cargarTodosLosMeses`, que lanza si alguno no se puede leer.
 // - La ficha de la cuenta, las firmas, el buzón y lo de Authentication: `window.leerCuentaParaExportar`
 //   (auth-bootstrap.jsx), leídos del servidor en el momento.
 // - El período, del aparato (`leerPeriodoLocal`, ui/cuerpo/periodo.jsx): nunca sube a la nube.
 // - **Lo que va por el motor de sincronización** (R4, subtarea S1b; diseño §5.11): antes de nada se envía lo que esté
 //   esperando en la cola del aparato y se espera a que salga (`motor.esperarEnvio`), para no exportar como guardado algo
-//   que aún no lo está. Si no sale (sin conexión), la descarga falla como cualquier otra lectura. Después, sus claves (el
-//   sueño, los pasos y las estrellas) **se leen del servidor**, no de lo que enseña la pantalla: así sale exactamente lo
+//   que aún no lo está. Si no sale (sin conexión), la descarga falla como cualquier otra lectura. Después, sus claves (los
+//   datos principales desde S2b; el sueño, los pasos y las estrellas desde S1b) **se leen del servidor**, no de lo que
+//   enseña la pantalla: así sale exactamente lo
 //   que hay en la cuenta, también si durante la espera el servidor rechazó un cambio o lo superó otro aparato (revisión
 //   de S1b, M6). Los cambios que **no van a salir** (apartados, de una versión más nueva de la app, o todos si el envío
 //   está parado por un ritmo anormal) no la bloquean, porque la descarga es un derecho y no puede depender de un fallo
@@ -26,7 +27,12 @@
 import { construirExportacion, archivosExportacion, nombreArchivoExportacion } from "exportacion";
 import { crearZip, leerZip } from "zip";
 import { CLAVE_DIARIO, CLAVE_FAVORITOS, CLAVES_CUERPO } from "cuerpo-diario";
+import { CLAVE_DATOS, CLAVES_DATOS } from "datos-operaciones";
 import { leerPeriodoLocal } from "../cuerpo/periodo.jsx";
+
+// Las claves del motor que se exportan, con la migración que les aplica el motor (la de los datos principales también pone
+// los ids que falten, derivados del contenido: los mismos que se ven en pantalla).
+const MIGRACIONES = { ...CLAVES_CUERPO, ...CLAVES_DATOS };
 
 // Las claves del motor tal como están en el servidor, con su migración de siempre (`null` la que aún no existe). Un JSON
 // roto lanza: la descarga falla en vez de salir sin esos datos. Se leen con una **transacción de solo lectura** y no con
@@ -36,7 +42,7 @@ import { leerPeriodoLocal } from "../cuerpo/periodo.jsx";
 // lectura por clave.
 async function leerClavesDelServidor(claves) {
   const { leidos } = await window.storage.transaccion(claves, (textos) => ({ escribir: {}, leidos: textos }));
-  return claves.map((clave) => (leidos[clave] ? CLAVES_CUERPO[clave].migrar(JSON.parse(leidos[clave])) : null));
+  return claves.map((clave) => (leidos[clave] ? MIGRACIONES[clave].migrar(JSON.parse(leidos[clave])) : null));
 }
 
 function zonaHorariaDelAparato() {
@@ -60,12 +66,14 @@ function descargar(blob, nombre) {
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
-// `fuentes`: { data, menuCompleto, menuSimple, despensa, entreno } (los hooks de ui/estado/, como llegan a las pantallas;
-// el de Cuerpo no hace falta: sus claves se leen del servidor). Devuelve { nombre } si se ha descargado. Lanza un error
-// con `lectura: true` si no se ha podido leer algo (normalmente, sin conexión); cualquier otro error, tal cual.
-export async function descargarTodosMisDatos({ data, menuCompleto, menuSimple, despensa, entreno }, idioma) {
+// `fuentes`: { menuCompleto, menuSimple, despensa, entreno } (los hooks de ui/estado/, como llegan a las pantallas; los de
+// los datos principales y Cuerpo no hacen falta: sus claves se leen del servidor). Devuelve { nombre } si se ha
+// descargado. Lanza un error con `lectura: true` si no se ha podido leer algo (normalmente, sin conexión); cualquier otro
+// error, tal cual.
+export async function descargarTodosMisDatos({ menuCompleto, menuSimple, despensa, entreno }, idioma) {
   let meses;
   let cuenta;
+  let datos;
   let diario;
   let favoritos;
   let cambiosSinGuardar = [];
@@ -74,11 +82,11 @@ export async function descargarTodosMisDatos({ data, menuCompleto, menuSimple, d
     if (!motor) throw new Error("Sin el motor de sincronización no se sabe qué hay sin guardar");
     await motor.esperarEnvio();
     cambiosSinGuardar = motor.sinGuardar();
-    let cuerpo;
-    [meses, cuenta, cuerpo] = await Promise.all([
-      entreno.cargarTodosLosMeses(), window.leerCuentaParaExportar(), leerClavesDelServidor([CLAVE_DIARIO, CLAVE_FAVORITOS]),
+    let delMotor;
+    [meses, cuenta, delMotor] = await Promise.all([
+      entreno.cargarTodosLosMeses(), window.leerCuentaParaExportar(), leerClavesDelServidor([CLAVE_DATOS, CLAVE_DIARIO, CLAVE_FAVORITOS]),
     ]);
-    [diario, favoritos] = cuerpo;
+    [datos, diario, favoritos] = delMotor;
   } catch (e) {
     console.warn("Descargar mis datos: no se ha podido leer todo:", (e && (e.code || e.message)) || e);
     const error = new Error("lectura");
@@ -92,7 +100,7 @@ export async function descargarTodosMisDatos({ data, menuCompleto, menuSimple, d
     zonaHoraria: zonaHorariaDelAparato(),
     idioma,
     cuenta,
-    datos: data,
+    datos,
     menus: {
       completo: { menu: menuCompleto.menu, historial: menuCompleto.historial },
       simple: { menu: menuSimple.menu, historial: menuSimple.historial },

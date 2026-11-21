@@ -102,14 +102,15 @@ export function DeleteAccountModal({ onClose, idioma }) {
 // tiene su propio botón "Guardar cambios"), aquí cada ajuste se aplica al momento de tocarlo — no
 // hay nada que "confirmar" después, igual que ya hacía el interruptor de notificaciones.
 // Importante: onSave siempre parte de `{ ...perfil, ... }` en vez de construir un objeto desde
-// cero — savePerfil (en el componente raíz) sustituye el perfil entero por lo que se le pase, así
-// que si esta pantalla mandara solo el campo que toca, borraría sin querer todo lo demás (nombre,
-// reparto de comidas...) que vive en otras pantallas.
+// cero, y pasa ese mismo `perfil` como segundo argumento: savePerfil manda solo lo que cambia entre los dos
+// (desde R4, S2b; ui/estado/perfil.js), así que lo que no toca esta pantalla (nombre, reparto de comidas...) no se
+// manda. Sobre todo tras esperar el permiso de las notificaciones: si entretanto llega un cambio del perfil desde
+// otro aparato, el `perfil` de aquí ya es viejo, y comparar con el de ahora devolvería sus campos a lo de antes.
 // Los ajustes de entreno van como sección propia antes de lo de la cuenta (cerrar sesión, eliminarla), que
 // queda siempre lo último. Con `params.seccion === "entreno"` (el enlace «Ajustes de entreno» de la
 // pantalla Entrenar) la pantalla se abre ya desplazada hasta esa sección.
-// `fuentes`: los hooks con todos los datos de la cuenta, para «Descargar mis datos» (data, menuCompleto, menuSimple,
-// despensa, entreno, cuerpo).
+// `fuentes`: los hooks con los datos de la cuenta que no van por el motor de sincronización, para «Descargar mis datos»
+// (menuCompleto, menuSimple, despensa, entreno; ui/ajustes/exportar.js).
 export function SettingsView({ perfil, data, onSave, onRepetirCuestionario, entreno, fuentes, params, idioma }) {
   const refEntreno = useRef(null);
   const irAEntreno = params && params.seccion === "entreno";
@@ -172,7 +173,7 @@ export function SettingsView({ perfil, data, onSave, onRepetirCuestionario, entr
   async function handleToggleDescongelar(activar) {
     setDescongelarError("");
     if (!activar) {
-      onSave({ ...perfil, avisoDescongelar: false });
+      onSave({ ...perfil, avisoDescongelar: false }, perfil);
       setDescongelarEstado("");
       if (!notifPush && typeof window.disablePushNotifications === "function") window.disablePushNotifications().catch(() => {});
       return;
@@ -180,7 +181,7 @@ export function SettingsView({ perfil, data, onSave, onRepetirCuestionario, entr
     setDescongelarEstado("pidiendo");
     try {
       await window.requestPushPermission();
-      onSave({ ...perfil, avisoDescongelar: true });
+      onSave({ ...perfil, avisoDescongelar: true }, perfil);
       apuntarEsteAparato({ pesaje: notifPush, descongelar: true });
       setDescongelarEstado("");
     } catch (err) {
@@ -191,13 +192,13 @@ export function SettingsView({ perfil, data, onSave, onRepetirCuestionario, entr
 
   function cambiarIdioma(nuevo) {
     guardarIdiomaLocal(nuevo);
-    onSave({ ...perfil, idioma: nuevo });
+    onSave({ ...perfil, idioma: nuevo }, perfil);
   }
 
   async function handleToggleNotificaciones(activar) {
     setNotifError("");
     if (!activar) {
-      onSave({ ...perfil, notificacionesPush: false });
+      onSave({ ...perfil, notificacionesPush: false }, perfil);
       setNotifEstado("");
       // Si el aviso para descongelar (C8) sigue activado, el token hace falta para él: no se borra.
       if (!avisoDescongelar && typeof window.disablePushNotifications === "function") {
@@ -208,7 +209,7 @@ export function SettingsView({ perfil, data, onSave, onRepetirCuestionario, entr
     setNotifEstado("pidiendo");
     try {
       await window.requestPushPermission();
-      onSave({ ...perfil, notificacionesPush: true });
+      onSave({ ...perfil, notificacionesPush: true }, perfil);
       apuntarEsteAparato({ pesaje: true, descongelar: avisoDescongelar });
       setNotifEstado("");
     } catch (err) {
@@ -353,7 +354,7 @@ export function SettingsView({ perfil, data, onSave, onRepetirCuestionario, entr
             <div style={{ marginTop: 12 }}>
               <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 13, fontWeight: 700, color: "var(--ink)", marginBottom: 2 }}>{t(idioma, "fitdraft.avatar.titulo")}</div>
               <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 12, color: "var(--ink-soft)", marginBottom: 8 }}>{t(idioma, "fitdraft.avatar.ayuda")}</div>
-              <ElegirAvatar valor={avatarDePerfil(perfil)} onCambio={(avatar) => onSave({ ...perfil, avatar })} idioma={idioma} />
+              <ElegirAvatar valor={avatarDePerfil(perfil)} onCambio={(avatar) => onSave({ ...perfil, avatar }, perfil)} idioma={idioma} />
             </div>
           )}
           <SeccionAjustesEntreno entreno={entreno} idioma={idioma} />

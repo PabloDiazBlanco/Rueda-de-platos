@@ -1,6 +1,6 @@
 // ---------- ui/perfil/reparto-comidas.jsx ----------
 // Pantalla y campos del reparto de comidas (presets de 2 a 5 comidas y su peso en kcal).
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
 import { PRESETS_COMIDAS, repartoUniforme } from "objetivos";
 import { t } from "i18n";
 import { inputStyle } from "../comun/modal.jsx";
@@ -21,6 +21,10 @@ export function RepartoComidasView({ perfil, onSave, idioma }) {
     return presetActual.pesosPorDefecto ? { ...presetActual.pesosPorDefecto } : repartoUniforme(presetActual.meals);
   });
   const [saved, setSaved] = useState(false);
+  // La copia del perfil de la que parte el formulario (la de cuando se abrió, o la última guardada desde aquí): al guardar
+  // solo se manda lo cambiado desde ella (R4, S2b; ui/estado/perfil.js). Lo demás del perfil puede haberlo cambiado otro
+  // aparato mientras esta pantalla estaba abierta, y no se toca.
+  const antes = useRef(perfil);
 
   function selectPreset(preset) {
     if (preset.id === presetId) return;
@@ -35,7 +39,9 @@ export function RepartoComidasView({ perfil, onSave, idioma }) {
     if (!repartoValido) return;
     const repartoComidas = {};
     presetActual.meals.forEach((m) => { repartoComidas[m] = (Number(pesos[m]) || 0) / 100; });
-    onSave({ ...perfil, presetComidas: presetId, repartoComidas });
+    const nuevo = { ...perfil, presetComidas: presetId, repartoComidas };
+    const r = onSave(nuevo, antes.current);
+    if (r === "aplicada" || r === "hecha") antes.current = nuevo;
     setSaved(true);
   }
 

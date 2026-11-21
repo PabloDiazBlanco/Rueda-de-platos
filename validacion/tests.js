@@ -98,6 +98,7 @@ import { columnaExcel, textoXml, celdaXml, partesXlsx, crearXlsx } from "xlsx";
 // El motor de sincronización entre aparatos (R4) tiene sus casos aparte, con la nube falsa de Firestore.
 import { gruposSincronizacion } from "./sincro-pruebas.js";
 import { gruposSincronizacionDatos } from "./sincro-datos-pruebas.js";
+import { gruposSincronizacionApp } from "./sincro-pantallas-pruebas.js";
 import { VERSION_COLA } from "sincro-cola";
 
 // Compara solo las claves presentes en `esperado` (no exige igualdad total del objeto), y admite
@@ -1483,6 +1484,7 @@ export function crearGrupos(mod, carga) {
     grupoVersiones(carga),
     ...gruposSincronizacion(),
     ...gruposSincronizacionDatos(),
+    ...gruposSincronizacionApp(),
   ];
 }
 

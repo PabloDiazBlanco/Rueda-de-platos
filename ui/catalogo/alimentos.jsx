@@ -315,9 +315,13 @@ export function FoodEditModal({ state, onClose, onSave, idioma }) {
     return v === "" || v === null || v === undefined ? undefined : Number(v);
   }
 
+  // Se parte del alimento que se editaba (`...existing`): los campos de este formulario van todos, también los que se
+  // dejan vacíos (`undefined`, que es «quitarlo»), y lo que el formulario no conoce (un campo de una versión más nueva de
+  // la app) se queda como estaba en vez de borrarse (R4, S2b: se manda solo lo cambiado, ui/estado/catalogo.js).
   function handleSave() {
     if (!name.trim()) return;
     onSave({
+      ...(existing || {}),
       id: existing ? existing.id : "f_" + uid(),
       name: name.trim(),
       categoria,
