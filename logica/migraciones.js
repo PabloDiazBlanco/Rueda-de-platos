@@ -15,19 +15,23 @@ import { normalizarSello } from "sincro-sellos";
 // sincronización (logica/datos-operaciones.js) para no podar los sellos que protegen uno quitado a propósito.
 export const CAMPOS_SEMILLA_COMPLETABLES = ["sal", "azucares", "fibra", "grasaSaturada", "categoria", "emoji"];
 
-// ¿Ha decidido la persona sobre este dato con una operación del motor de sincronización entre aparatos (R4, S2)? Lo
-// dice su sello en `_sellos` (logica/sincro-sellos.js). Hace falta porque esta migración **completa lo que falta**: un
-// alimento de la semilla que no está, un campo de la semilla que no tiene, un ingrediente sin alimento de los de
-// AUTO_LINK. Hasta R4 eso solo pasaba al abrir la app, y lo que la persona había quitado a propósito volvía al
-// recargar (borrar un alimento de la semilla, dejar en blanco su sal...), un fallo que casi nadie veía. Con el motor,
-// esta migración se aplica a cada foto que llega del servidor y dentro de cada transacción (diseño de R4, §5.6): lo
-// quitado volvería a los pocos segundos y parecería que no se ha guardado. Así que lo quitado con una operación (que
-// deja su sello, también al quitar: documentacion/sincronizacion.md) no se vuelve a poner. Sin `_sellos` (todo lo
-// guardado antes del motor, y el camino de siempre de useDatos) no cambia nada.
-function decidido(rawData, ruta) {
+// ¿Va ya este documento por el motor de sincronización entre aparatos (R4, S2)? Lo dice su campo técnico `_sellos`, que
+// solo escribe el motor (aunque la poda lo deje vacío, se queda).
+function vaPorElMotor(rawData) {
   const sellos = rawData && rawData._sellos;
-  if (!sellos || typeof sellos !== "object" || Array.isArray(sellos)) return false;
-  return normalizarSello(sellos[ruta])[0] > 0;
+  return !!sellos && typeof sellos === "object" && !Array.isArray(sellos);
+}
+
+// ¿Ha decidido la persona sobre este dato con una operación del motor? Lo dice su sello en `_sellos`
+// (logica/sincro-sellos.js). Hace falta porque esta migración **completa lo que falta**: un alimento de la semilla que
+// no está, un campo de la semilla que no tiene. Hasta R4 eso solo pasaba al abrir la app, y lo que la persona había
+// quitado a propósito volvía al recargar (borrar un alimento de la semilla, dejar en blanco su sal...), un fallo que casi
+// nadie veía. Con el motor, esta migración se aplica a cada foto que llega del servidor y dentro de cada transacción
+// (diseño de R4, §5.6): lo quitado volvería a los pocos segundos y parecería que no se ha guardado. Así que lo quitado
+// con una operación (que deja su sello, también al quitar: documentacion/sincronizacion.md) no se vuelve a poner. Sin
+// `_sellos` (todo lo guardado antes del motor, y el camino de siempre de useDatos) no cambia nada.
+function decidido(rawData, ruta) {
+  return vaPorElMotor(rawData) && normalizarSello(rawData._sellos[ruta])[0] > 0;
 }
 
 // Parchea datos ya guardados que se crearon con una versión anterior del código,
@@ -107,13 +111,13 @@ export function migrateData(rawData) {
     "Pimiento y cebolla sofritos": ["f_pimiento", 150], "Purés variados": ["f_pure_verduras", 200],
     "Garbanzos": ["f_garbanzos_cocidos", 120],
   };
-  // Solo con un alimento que siga en el catálogo (uno de la semilla quitado con el motor ya no está, y el vínculo daría
-  // macros incorrectos sin avisar, lo que deleteFood evita), y nunca en un ingrediente al que la persona le ha quitado el
-  // alimento con el motor (su sello `ingredients.<id>.foodId`, ver decidido()). Sin `_sellos` es lo de siempre: todos los
-  // de AUTO_LINK son de la semilla, que se acaba de completar arriba.
-  const enCatalogo = new Set(data.foods.map((f) => f.id));
+  // Es una migración de una sola vez, para lo que se creó antes de existir la base de datos: cualquier cuenta abierta
+  // desde entonces ya está enlazada (al abrir se enlazaba y se guardaba). Por eso no se aplica a un documento que ya va
+  // por el motor (R4, S2; ver vaPorElMotor()): allí se aplicaría a cada foto, y volvería a enlazar con el de la semilla,
+  // pisándole los gramos, un ingrediente con ese nombre al que la persona acaba de quitarle el alimento (borrando uno
+  // propio, o en el editor). La primera escritura del motor ya guarda lo que enlazó esta migración.
   data.ingredients.forEach((ing) => {
-    if (!ing.foodId && AUTO_LINK[ing.name] && enCatalogo.has(AUTO_LINK[ing.name][0]) && !decidido(rawData, `ingredients.${ing.id}.foodId`)) {
+    if (!vaPorElMotor(rawData) && !ing.foodId && AUTO_LINK[ing.name]) {
       const [foodId, gramos] = AUTO_LINK[ing.name];
       ing.foodId = foodId;
       ing.gramos = gramos;

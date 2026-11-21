@@ -155,11 +155,10 @@ export function datosNuevos() {
 const datosDe = (estados) => (esObjeto(estados[CLAVE_DATOS]) ? estados[CLAVE_DATOS] : datosNuevos());
 
 // La poda de los sellos de más de 400 días (sincro-sellos.js), con una excepción: los que impiden que la migración
-// vuelva a poner algo que la persona quitó a propósito (un alimento de la semilla, un campo suyo que dejó en blanco, el
-// alimento de un ingrediente de los de AUTO_LINK; ver `decidido` en logica/migraciones.js). Si se podaran, lo quitado
-// volvería al cabo de 400 días. Quedarse un sello más tiempo nunca cambia el resultado de una operación (todas las que
-// se aplican son más nuevas que la poda), y son pocos: como mucho, los de la semilla y los de los ingredientes sin
-// alimento.
+// vuelva a poner algo que la persona quitó a propósito (un alimento de la semilla o un campo suyo que dejó en blanco;
+// ver `decidido` en logica/migraciones.js). Si se podaran, lo quitado volvería al cabo de 400 días. Quedarse un sello
+// más tiempo nunca cambia el resultado de una operación (todas las que se aplican son más nuevas que la poda), y son
+// pocos: como mucho, los de la semilla.
 const SEMILLA = new Set(FOODS_SEED.map((f) => f.id));
 function protegeAlgo(doc, ruta) {
   const buscar = (objetos, id) => lista(objetos).find((o) => esObjeto(o) && o.id === id);
@@ -170,11 +169,6 @@ function protegeAlgo(doc, ruta) {
     if (!SEMILLA.has(m[1]) || !CAMPOS_SEMILLA_COMPLETABLES.includes(m[2])) return false;
     const f = buscar(doc.foods, m[1]);
     return !!f && f[m[2]] === undefined;
-  }
-  m = /^ingredients\.([^.]+)\.foodId$/.exec(ruta);
-  if (m) {
-    const i = buscar(doc.ingredients, m[1]);
-    return !!i && !i.foodId;
   }
   return false;
 }
@@ -392,11 +386,11 @@ function finUltimoCiclo(ciclos) {
   for (const c of lista(ciclos)) if (esObjeto(c) && esFecha(c.fin) && (!fin || c.fin > fin)) fin = c.fin;
   return fin;
 }
-// Una pesada en `historial`, en su sitio por fecha (detrás de las de su día): una pesada que llega tarde a un ciclo ya
-// cerrado no se queda al final, después de las de ciclos posteriores.
-function insertarPorFecha(historial, pesada) {
-  const j = ultimoIndice(historial, (p) => esObjeto(p) && typeof p.fecha === "string" && p.fecha <= pesada.fecha);
-  return [...historial.slice(0, j + 1), pesada, ...historial.slice(j + 1)];
+// Una pesada en su sitio por fecha (detrás de las de su día), en `historial` o en `entradas`: una pesada que llega tarde
+// no se queda al final, después de las de días posteriores.
+function insertarPorFecha(pesadas, pesada) {
+  const j = ultimoIndice(pesadas, (p) => esObjeto(p) && typeof p.fecha === "string" && p.fecha <= pesada.fecha);
+  return [...pesadas.slice(0, j + 1), pesada, ...pesadas.slice(j + 1)];
 }
 // La pausa abierta es la última, si no tiene `fin` (como en reanudarCiclo: solo puede haber una, la última).
 function hayPausaAbierta(pausas) {
@@ -414,7 +408,10 @@ const OPERACIONES_PESO = {
   //    el otro cerrara el ciclo), va a `historial`, al ciclo cerrado, sin abrir otro; si allí ya hay una de esa fecha,
   //    se sustituye esa;
   // 4. si no, va al ciclo abierto, y lo abre si no lo hay (como siempre). El mismo día del cierre, una nueva va por aquí,
-  //    al ciclo nuevo, aunque el cerrado tenga una de ese día.
+  //    al ciclo nuevo, aunque el cerrado tenga una de ese día. Va en su sitio por fecha: con un solo aparato siempre es
+  //    al final (solo se apunta hoy), pero una apuntada sin conexión puede llegar después de otras de días posteriores, y
+  //    la pantalla toma la última de la lista como la más reciente (el peso que ofrece al cerrar el ciclo, la pesada con
+  //    que compara una nueva para preguntar si es atípica). `cicloInicio` no cambia: es el día en que empezó a contar.
   // El sello es por id (`pesadas.<id>`), no por fecha: ya hay cuentas con dos pesadas del mismo día (una en `historial`
   // y otra en `entradas`). Al sustituir por fecha (2 y 3) se compara con el sello de **la que estaba**, y si gana la que
   // llega, se queda con el id de la que estaba (y con su sello puesto al día). Así, en §5.3 (80,2 apuntado sin conexión
@@ -459,8 +456,8 @@ const OPERACIONES_PESO = {
         if (iHF >= 0) return poner(historial[iHF].id, { historial: reemplazar(historial, iHF, sustituir(historial[iHF])) });
         return poner(a.id, { historial: insertarPorFecha(historial, { id: a.id, ...contenido }) });
       }
-      // 4. Una nueva en el ciclo abierto.
-      return poner(a.id, enCiclo([...entradas, { id: a.id, ...contenido }]));
+      // 4. Una nueva en el ciclo abierto, en su sitio por fecha.
+      return poner(a.id, enCiclo(insertarPorFecha(entradas, { id: a.id, ...contenido })));
     },
   },
   // { cicloInicio, fecha, ajusteKcal, pesoNuevo, objetivo, anio }: cierra el ciclo (cerrarCicloPeso) con **lo que la
@@ -470,8 +467,13 @@ const OPERACIONES_PESO = {
   // haya en ese momento), las pesadas pasan a `historial`, se cierra la pausa abierta, el resumen va el primero de
   // `historialCiclos` (con los 12 últimos), se olvida el aviso de pesarse y, si el perfil cambia, se recalculan los
   // objetivos. Y además (diseño, §5.6):
-  // - si en `historialCiclos` ya hay uno con ese inicio y ese fin, ya está hecha (otro aparato lo cerró, o se repite);
-  // - si el ciclo abierto no empieza en `cicloInicio` (lo cerró otro aparato y ya hay otro), se descarta;
+  // - si en `historialCiclos` ya hay uno que empieza en `cicloInicio`, ya está hecha, en silencio: otro aparato lo cerró
+  //   (también otro día) o se repite. Lo que se aceptó aquí se pierde, como se decidió en el diseño: el ciclo ya tiene su
+  //   cierre. Basta con el inicio porque dos ciclos nunca empiezan el mismo día: solo se puede cerrar uno que lleve sus
+  //   semanas y dos pesadas (`cicloListoParaCierre`, ui/peso/seguimiento.jsx), y el siguiente empieza el día del cierre
+  //   o después;
+  // - si el ciclo abierto no empieza en `cicloInicio` y no hay ninguno cerrado con ese inicio, se descarta (no debería
+  //   pasar: los ciclos solo terminan cerrándose);
   // - si la fase ya no es la `objetivo` con que se aceptó (otro aparato cambió de fase entretanto, y eso puso la
   //   calibración a 0), cierra el ciclo pero **no suma** el ajuste: era para la fase anterior (R3-M5);
   // - si la calibración se decidió **después** de hacer el cierre (su sello es más nuevo: un cambio de fase hecho después
@@ -494,7 +496,7 @@ const OPERACIONES_PESO = {
       const doc = datosDe(estados);
       const pt = pesoDe(doc);
       const ciclos = lista(pt.historialCiclos);
-      if (ciclos.some((c) => esObjeto(c) && c.inicio === a.cicloInicio && c.fin === a.fecha)) return hecha();
+      if (ciclos.some((c) => esObjeto(c) && c.inicio === a.cicloInicio)) return hecha();
       if (pt.cicloInicio !== a.cicloInicio) return descartada();
       const entradas = lista(pt.entradas);
       const tendencia = calcularTendenciaPeso(entradas);
@@ -661,7 +663,8 @@ function quitarEn(campoLista, nombre, despues = (doc) => doc) {
 // que darían macros incorrectos sin avisar. No lleva sello: no es una decisión sobre ese ingrediente, sino una
 // consecuencia, y así un cambio de alimento de ese ingrediente hecho antes en otro aparato (a otro alimento) se queda
 // llegue cuando llegue. Como hoy, la composición de los platos no se toca. La despensa (alBorrarAlimento) sigue por el
-// camino de hoy hasta S4.
+// camino de hoy hasta S4. El enlace automático de migrateData (AUTO_LINK) no lo vuelve a enlazar con uno de la semilla:
+// no se aplica a un documento que ya va por el motor.
 function desvincularAlimento(doc, id) {
   const ingredientes = lista(doc.ingredients);
   if (!ingredientes.some((i) => esObjeto(i) && i.foodId === id)) return doc;

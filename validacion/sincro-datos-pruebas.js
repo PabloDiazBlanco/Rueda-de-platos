@@ -225,13 +225,35 @@ function grupoPerfilYPeso() {
         },
       },
       {
+        // Un ciclo abierto con la pesada del 1. El aparato A apunta el 21 (80,4) y el 22 (80,2); llega tarde la del 20
+        // (79,0), apuntada por B sin conexión: va al ciclo (paso 4) **en su sitio por fecha**, no al final, y el ciclo
+        // sigue empezando el 1. Así lo que la pantalla toma como la pesada más reciente (la última de la lista) es la del
+        // 22: es la que ofrece argsCerrarCiclo como peso del perfil (80,2, no 79).
+        nombre: "ponerPesada: una que llega tarde al ciclo abierto va en su sitio por fecha, y al cerrar se ofrece la más reciente",
+        ejecutar: () => {
+          const uno = { id: "p1", fecha: "2026-11-01", peso: 81, atipico: false, motivo: "" };
+          const x = aplicarD({ version: 1, pesoTracking: pesoBase({ cicloInicio: "2026-11-01", entradas: [uno] }) }, [
+            entradaD("a21", "ponerPesada", { id: "p21", fecha: "2026-11-21", peso: 80.4 }, T0 + 2 * DIA),
+            entradaD("a22", "ponerPesada", { id: "p22", fecha: "2026-11-22", peso: 80.2 }, T0 + 3 * DIA),
+            entradaD("b20", "ponerPesada", { id: "p20", fecha: "2026-11-20", peso: 79 }, T0 + DIA),
+          ], T0 + 3 * DIA);
+          const pt = x.doc.pesoTracking;
+          const args = argsCerrarCiclo(x.doc, { aplicarKcal: false, actualizarPeso: true }, { fecha: "2026-11-23", anio: 2026 });
+          return comparar(
+            { r: x.resultados, entradas: pt.entradas.map((p) => p.fecha.slice(8)).join(","), cicloInicio: pt.cicloInicio, pesoNuevo: args.pesoNuevo },
+            { r: "aplicada,aplicada,aplicada", entradas: "01,20,21,22", cicloInicio: "2026-11-01", pesoNuevo: 80.2 }
+          );
+        },
+      },
+      {
         // x1 cierra con lo aceptado (+200 y el peso 78): calibración −100 + 200 = 100, peso 78, objetivos con él (1730),
         // las pesadas al historial (detrás de v1), la pausa abierta cerrada el día del cierre, el aviso de pesarse olvidado
         // y el resumen arriba del todo (cuentas de la tendencia en la cabecera). Repetida, y la misma desde otro aparato
-        // (x2), hechas: ya hay un ciclo con ese inicio y ese fin. Una pesada del mismo día abre el ciclo siguiente; x3, un
-        // cierre del ciclo de antes con otra fecha, se descarta (el ciclo abierto ya es otro). Los datos de x1 son los que
-        // da argsCerrarCiclo con lo que se ve; sin aceptar nada, ajuste 0 y sin peso.
-        nombre: "cerrarCiclo: con lo aceptado; repetido o desde otro aparato, en silencio; el de un ciclo que ya no está abierto, descartado",
+        // (x2), hechas: ya hay un ciclo con ese inicio. Una pesada del mismo día abre el ciclo siguiente; x3, el mismo
+        // ciclo cerrado otro día desde otro aparato que no vio el cierre, también hecha (ya está cerrado). x4, el cierre de
+        // un ciclo que nunca ha existido, se descarta. Los datos de x1 son los que da argsCerrarCiclo con lo que se ve; sin
+        // aceptar nada, ajuste 0 y sin peso.
+        nombre: "cerrarCiclo: con lo aceptado; repetido o desde otro aparato (también otro día), en silencio; el de un ciclo que no existe, descartado",
         ejecutar: () => {
           const x = aplicarD(docCierre(), [
             entradaD("x1", "cerrarCiclo", ARGS_CIERRE, T0),
@@ -239,6 +261,7 @@ function grupoPerfilYPeso() {
             entradaD("x2", "cerrarCiclo", ARGS_CIERRE, T0 + 1),
             entradaD("n1", "ponerPesada", { id: "n1", fecha: F, peso: 78.2 }, T0 + 2),
             entradaD("x3", "cerrarCiclo", { ...ARGS_CIERRE, fecha: F2 }, T0 + 3),
+            entradaD("x4", "cerrarCiclo", { ...ARGS_CIERRE, cicloInicio: "2026-09-01", fecha: F2 }, T0 + 4),
           ]);
           const pt = x.doc.pesoTracking;
           const c = pt.historialCiclos[0];
@@ -251,7 +274,7 @@ function grupoPerfilYPeso() {
               argsSin: canon(argsCerrarCiclo(docCierre(), { aplicarKcal: false, actualizarPeso: false }, { fecha: F, anio: 2026 })),
             },
             {
-              r: "aplicada,hecha,hecha,aplicada,descartada", perfil: "100|78|1730", historial: "v1,a1,a2,a3,a4", entradas: "n1:78.2", cicloInicio: F, ciclos: 2,
+              r: "aplicada,hecha,hecha,aplicada,hecha,descartada", perfil: "100|78|1730", historial: "v1,a1,a2,a3,a4", entradas: "n1:78.2", cicloInicio: F, ciclos: 2,
               resumen: canon({
                 inicio: "2026-10-29", fin: F, pctSemana: -1.886792, nivel: "accion", ajusteKcalAplicado: 200, pesoActualizado: true,
                 pausas: [{ inicio: "2026-11-01", fin: "2026-11-03", motivo: "" }, { inicio: "2026-11-15", fin: F, motivo: "viaje" }],
@@ -434,9 +457,9 @@ function grupoCatalogoComidasListas() {
         // Sin sellos, la migración hace lo de siempre: completa la semilla (43 alimentos) y enlaza «Salmón» con f_salmon
         // (150 g). Con el motor: q1 quita f_salmon (y lo desvincula de s1), q2 deja la pechuga de pollo sin sal (la semilla
         // la tiene), q3 le quita el alimento a otro ingrediente de AUTO_LINK («Atún»). Al migrar otra vez, nada de eso
-        // vuelve: f_salmon no se repone, la sal no se completa, «Salmón» no se enlaza (su alimento ya no está) y «Atún»
-        // tampoco (la persona se lo quitó). La poda de 400 días se lleva un sello cualquiera, pero no esos tres. Y
-        // migrateData no cambia lo que recibe (congelado, lanzaría).
+        // vuelve: f_salmon no se repone, la sal no se completa, y ni «Salmón» ni «Atún» se enlazan (AUTO_LINK no se aplica a
+        // un documento que ya va por el motor). La poda de 400 días se lleva un sello cualquiera y el del ingrediente, pero
+        // no los dos de la semilla. Y migrateData no cambia lo que recibe (congelado, lanzaría).
         nombre: "La semilla: lo quitado con el motor no vuelve con la migración (alimento, campo y enlace automático), ni a los 400 días; migrateData no toca lo recibido",
         ejecutar: () => {
           const g0 = migrarDatos({ version: 1, foods: [], ingredients: [{ id: "s1", name: "Salmón" }, { id: "s2", name: "Atún" }] });
@@ -463,8 +486,25 @@ function grupoCatalogoComidasListas() {
             },
             {
               antes: `${FOODS_SEED.length}|f_salmon|150|f_atun`, r: "aplicada,aplicada,aplicada", salmon: false, sal: "null", s1: "null", s2: "null",
-              podado: "foods.f_pechuga_pollo.sal,foods.f_salmon,ingredients.s2.foodId", hoy: true, lanza: "no",
+              podado: "foods.f_pechuga_pollo.sal,foods.f_salmon", hoy: true, lanza: "no",
             }
+          );
+        },
+      },
+      {
+        // «Salmón» (un nombre de AUTO_LINK, como los que crea el cuestionario) enlazado con un alimento propio. Al borrar
+        // el propio, el ingrediente se queda sin alimento (con sus 120 g) y la migración de cada foto no lo vuelve a
+        // enlazar con el salmón de la semilla (ni le pone sus 150 g). Sin `_sellos` (lo guardado antes del motor), AUTO_LINK
+        // hace lo de siempre.
+        nombre: "AUTO_LINK no se aplica a un documento que ya va por el motor: borrar un alimento propio no enlaza el ingrediente con el de la semilla",
+        ejecutar: () => {
+          const g0 = migrarDatos({ version: 1, foods: [{ id: "f_mio", name: "Salmón salvaje", kcal: 180 }], ingredients: [{ id: "i1", name: "Salmón", foodId: "f_mio", gramos: 120 }] });
+          const x = aplicarD(g0, [entradaD("q1", "quitarAlimento", { id: "f_mio" }, T0)]);
+          const m = migrarDatos(x.doc);
+          const antes = migrateData({ version: 1, foods: [], ingredients: [{ id: "i1", name: "Salmón", gramos: 120 }] }).data.ingredients[0];
+          return comparar(
+            { r: x.resultados, tras: canon(m.ingredients[0]), sinMotor: `${antes.foodId}|${antes.gramos}` },
+            { r: "aplicada", tras: canon({ id: "i1", name: "Salmón", gramos: 120 }), sinMotor: "f_salmon|150" }
           );
         },
       },
