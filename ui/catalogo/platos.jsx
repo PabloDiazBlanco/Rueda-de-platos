@@ -201,8 +201,12 @@ export function EditModal({ state, foods = [], onClose, onSave, idioma }) {
   const [cantidad, setCantidad] = useState(existing?.cantidad ?? "");
   const [foodId, setFoodId] = useState(existing?.foodId ?? "");
   const [gramos, setGramos] = useState(existing?.gramos ?? "");
+  // Cada fila de la composición se cambia y se quita por su id, así que la que llega sin él (las de «¿Qué cocino?» →
+  // «Guardar como plato cerrado», ui/premium/que-cocino.jsx, y las que se guardaron así antes) recibe uno al abrir: sin
+  // él, cambiar los gramos de una fila los cambiaba en todas, y quitar una las quitaba todas. Un plato guardado con filas
+  // sin id las recibe al guardarlo, aunque no se cambie nada más (es lo único que se manda).
   const [composicion, setComposicion] = useState(
-    existing?.composicion ? existing.composicion.map((c) => ({ ...c })) : []
+    existing?.composicion ? existing.composicion.map((c) => ({ ...c, id: c.id || uid() })) : []
   );
 
   const isBlockMember = category === "cerrado" || !!blockId;
@@ -242,6 +246,10 @@ export function EditModal({ state, foods = [], onClose, onSave, idioma }) {
   // alimento con sus gramos, una frecuencia o una probabilidad), así que el ingrediente se rehace con ellos. Lo que no
   // conoce (un campo de una versión más nueva de la app) se copia tal cual: desde R4 (S2b) se manda solo lo cambiado
   // (ui/estado/catalogo.js), y un campo que faltara aquí se borraría.
+  //
+  // El id: el del ingrediente que se edita o, si no lo tiene, uno nuevo. Que haya `existing` no basta: «Guardar como
+  // plato cerrado» abre este editor para crear (modo "new") con el nombre y la composición ya puestos, pero sin id, y
+  // sin id la operación de crearlo no se puede hacer (logica/datos-operaciones.js, opGuardarEnCatalogo).
   function handleSave() {
     if (!name.trim()) return;
     const ajenos = {};
@@ -250,7 +258,7 @@ export function EditModal({ state, foods = [], onClose, onSave, idioma }) {
     });
     const ing = {
       ...ajenos,
-      id: existing ? existing.id : uid(),
+      id: existing && existing.id ? existing.id : uid(),
       name: name.trim(),
       category,
       ruleType: isBlockMember ? "bloque_miembro" : ruleType,

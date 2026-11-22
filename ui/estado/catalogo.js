@@ -15,7 +15,8 @@
 //   no se han tocado. Si el otro aparato lo ha borrado, lo editado no lo vuelve a crear: se descarta y sale el aviso de
 //   D-R4-2;
 // - borrar es «quitar» con su hora: si otro aparato lo había editado antes, no vuelve.
-// Cada función devuelve el resultado del motor (lo que no cambia nada no hace nada: «hecha»).
+// Cada función devuelve el resultado del motor (lo que no cambia nada no hace nada: «hecha»; crear algo mal formado,
+// «error»: ver `guardar`).
 import { useState } from "react";
 import { opGuardarEnCatalogo, opQuitarDelCatalogo, opBloque } from "datos-operaciones";
 
@@ -32,8 +33,22 @@ export function useCatalogo(datos, { alBorrarAlimento } = {}) {
   // `antes`: el objeto con que se abrió el editor, `null` si se abrió para crear uno nuevo; sin él (undefined), se decide
   // con lo que se ve (editar si ya hay uno con ese id), para lo que se aplica al momento (la afinidad de un combo desde el
   // detalle de una comida).
+  //
+  // Sin operación, editar es «no ha cambiado nada»; crear, en cambio, siempre la da, salvo con un objeto mal formado
+  // (sin id, por ejemplo). Eso es un fallo del editor que lo ha preparado, no un cambio vacío: se dice en la consola y
+  // vuelve como «error», para que no pase en silencio como si se hubiera guardado (así se escondió que «Guardar como plato
+  // cerrado» llegaba sin id).
+  function guardar(campoLista, objeto, antes) {
+    const o = opGuardarEnCatalogo(datos.actual(), campoLista, objeto, antes);
+    if (!o && antes === null) {
+      console.warn("No se ha podido crear en " + campoLista + ": falta su id o no es un objeto.", objeto);
+      return "error";
+    }
+    return hacer(o);
+  }
+
   function upsertIngredient(ingredient, antes) {
-    return hacer(opGuardarEnCatalogo(datos.actual(), "ingredients", ingredient, antes));
+    return guardar("ingredients", ingredient, antes);
   }
 
   function deleteIngredient(id) {
@@ -43,7 +58,7 @@ export function useCatalogo(datos, { alBorrarAlimento } = {}) {
   }
 
   function upsertFood(food, antes) {
-    return hacer(opGuardarEnCatalogo(datos.actual(), "foods", food, antes));
+    return guardar("foods", food, antes);
   }
 
   // Al borrar un alimento, la operación lo desvincula de cualquier ingrediente que lo usara, para no dejar referencias
@@ -56,7 +71,7 @@ export function useCatalogo(datos, { alBorrarAlimento } = {}) {
   }
 
   function upsertRule(rule, antes) {
-    return hacer(opGuardarEnCatalogo(datos.actual(), "rules", rule, antes));
+    return guardar("rules", rule, antes);
   }
 
   function deleteRule(id) {
