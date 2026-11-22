@@ -242,8 +242,9 @@ que empieza hoy `useDatos`, ya migrado): la primera operación lo crea.
 
 ## Grupos del catálogo (diseño 14)
 
-Cualquier cuenta puede tener grupos (`blocks[]`): el de platos cerrados (uno por cuenta) y los de proteína. Lo que ve la persona y por qué los números del patrón semanal van en cada plato, en `menu.md` («Grupos del
-catálogo»); la regla común, en `logica/grupos.js`; el diseño, en `local/auditoria-2026-11/14-grupos-del-catalogo.md`.
+Cualquier cuenta puede tener grupos (`blocks[]`): el de platos cerrados (uno por cuenta) y los de proteína. Lo que ve la
+persona y por qué los números del patrón semanal van en cada plato, en `menu.md` («Grupos del catálogo»); la regla
+común, en `logica/grupos.js`; el diseño, en `local/auditoria-2026-11/14-grupos-del-catalogo.md`.
 
 | Operación | Qué hace | Resultado |
 |---|---|---|

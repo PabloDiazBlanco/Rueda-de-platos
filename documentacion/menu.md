@@ -117,19 +117,20 @@ igual. El diseño, con sus tres rondas de revisión y las decisiones de Pablo (D
   pantalla dice siempre «Platos cerrados» en el idioma de la app, también en el de Pablo, que lo guarda en español: D9).
   Sus veces se cambian con el lápiz de siempre (`FrequencyModal`). No se borra (D7): vacío, no hace nada en el menú. Su
   tarjeta no lleva papelera ni «Añadir al grupo» (está el botón de la pantalla, D2) ni línea de explicación.
-- **Grupos de proteína** (Mis comidas → Macros → Proteínas): «Crear grupo» abre el editor (`ui/catalogo/grupo.jsx`). Sus filas
-  son los platos del grupo al abrirlo: un plato que otro aparato añade mientras está abierto sale la próxima vez, y lo
-  cambiado en uno que el otro aparato ha borrado (o en un grupo borrado) se descarta al guardar con el aviso de D-R4-2.
-  Lo demás:
+- **Grupos de proteína** (Mis comidas → Macros → Proteínas): «Crear grupo» abre el editor (`ui/catalogo/grupo.jsx`):
   nombre y frecuencia, «Un número de veces cada 2 semanas» (`cicloFrecuencia`, de 1 a 28) o «Distinto cada semana»
   (`weeklyPattern`). Empieza con 2 veces y sin platos (D5, D10); los platos se le añaden desde su tarjeta, «Añadir al
   grupo» (D1: no se mueve a un grupo una proteína que ya existe). El lápiz de la tarjeta abre el mismo editor, con una
   tabla de sus platos: su peso, o sus números de «Una semana» y «La otra» (y una sola línea: «La app sortea cuál de las
-  dos semanas va primero»). La papelera borra el grupo **y sus platos**, después de un aviso que los nombra.
-- **El editor de un plato del grupo** (el de siempre) pide su peso o sus dos números. Un plato nuevo lleva siempre peso 1
-  y 1 y 1 (D6), se vean o no; uno que ya los tenía los conserva aunque no se enseñen. Un peso que se ve y se deja vacío es
-  0 (lo que enseña la tarjeta), salvo en un plato que ya venía sin peso, que se queda sin él (en los dos editores). Con «Distinto cada semana», el total
-  de cada semana del grupo no pasa de 14 (comida y cena de los 7 días: `TOPE_SEMANA`), en los dos editores.
+  dos semanas va primero»). La papelera borra el grupo **y sus platos**, después de un aviso que los nombra. Las filas
+  de la tabla son los platos del grupo al abrir el editor: uno que otro aparato añade mientras está abierto sale la
+  próxima vez, y lo cambiado en uno que el otro ha borrado (o en un grupo borrado) se descarta al guardar con el aviso
+  de D-R4-2.
+- **El editor de un plato del grupo** (el de siempre) pide su peso o sus dos números. Un plato nuevo lleva siempre peso
+  1 y 1 y 1 (D6), se vean o no; uno que ya los tenía los conserva aunque no se enseñen. Un peso que se ve y se deja
+  vacío es 0 (lo que enseña la tarjeta), salvo en un plato que ya venía sin peso, que se queda sin él (en los dos
+  editores). Con «Distinto cada semana», el total de cada semana del grupo no pasa de 14 (comida y cena de los 7 días:
+  `TOPE_SEMANA`), en los dos editores.
 - **La tarjeta**: «Grupo · 4× cada 2 semanas» o «Grupo · distinto cada semana»; cada plato con «peso 3» o «2 y 1» («—» si
   le faltan; nunca un %: con 1 vez y dos platos alternan, pese lo que pese cada uno, D3); y una línea que dice lo que hace
   el menú (`lineaDelGrupo`): con 2 veces o más, se sortea por peso; con 1, sale uno por peso sin repetir el de la vez
@@ -151,13 +152,14 @@ tienen sus dos números (enteros ≥ 0). La usan la migración, las operaciones,
 veces, como hacía antes con un patrón que no cuadraba (revisión del diseño, I1 e I2). Un patrón de otra forma (la app no
 lo escribe) cuenta como «sin patrón» en todas partes.
 
-**La migración** (`migrateData`): a los platos sin números de un grupo con patrón les pone los de su posición, solo si el
-patrón cuadra (tantos números como platos activos, y los que ya tienen los suyos coinciden con su posición): los grupos de
-antes (el «Pollo picado» de Pablo: carne picada 2 y 1, hamburguesa 0 y 1) y un plato editado con una copia de la app de
-antes, cuyo editor borra lo que no conoce. Si no cuadra, no inventa nada. No mira el sello de los números: lo dejan las
-operaciones que los ponen y ninguna los quita (para que un grupo deje de usar su patrón se cambia el modo), así que una
-copia de antes que borra los de un plato ya cambiado con el motor no se los lleva para siempre. El patrón del «Pollo picado» por nombre (semilla antigua) ya no se pone a un documento que va por el motor:
-pasar ese grupo a «X veces» no duraría. Sin subir ninguna versión: `vecesSemanas` es un campo opcional nuevo.
+**La migración** (`migrateData`): a los platos sin números de un grupo con patrón les pone los de su posición, solo si
+el patrón cuadra (tantos números como platos activos, y los que ya tienen los suyos coinciden con su posición): los
+grupos de antes (el «Pollo picado» de Pablo: carne picada 2 y 1, hamburguesa 0 y 1) y un plato editado con una copia de
+la app de antes, cuyo editor borra lo que no conoce. Si no cuadra, no inventa nada. No mira el sello de los números: lo
+dejan las operaciones que los ponen y ninguna los quita (para que un grupo deje de usar su patrón se cambia el modo),
+así que una copia de antes que borra los de un plato ya cambiado con el motor no se los lleva para siempre. El patrón
+del «Pollo picado» por nombre (semilla antigua) ya no se pone a un documento que va por el motor: pasar ese grupo a «X
+veces» no duraría. Sin subir ninguna versión: `vecesSemanas` es un campo opcional nuevo.
 
 **El generador**: un grupo de cerrados vacío ya no aparta huecos (antes dejaba una comida por ciclo sin proteína), y un
 grupo semanal sale con los números de sus platos (nunca los del patrón guardado por posición).
