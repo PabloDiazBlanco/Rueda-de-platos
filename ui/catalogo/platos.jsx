@@ -1,7 +1,7 @@
 // ---------- ui/catalogo/platos.jsx ----------
 // Configuración de comidas: tarjetas de ingredientes y bloques, y los modales para crearlos,
 // editarlos, borrarlos o cambiar su frecuencia.
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
 import { Plus, Trash2, Pencil, AlertCircle, Link2 } from "lucide-react";
 import { composedMacros, fmt } from "macros";
 import { uid } from "comun";
@@ -203,11 +203,20 @@ export function EditModal({ state, foods = [], onClose, onSave, idioma }) {
   const [gramos, setGramos] = useState(existing?.gramos ?? "");
   // Cada fila de la composición se cambia y se quita por su id, así que la que llega sin él (las de «¿Qué cocino?» →
   // «Guardar como plato cerrado», ui/premium/que-cocino.jsx, y las que se guardaron así antes) recibe uno al abrir: sin
-  // él, cambiar los gramos de una fila los cambiaba en todas, y quitar una las quitaba todas. Un plato guardado con filas
-  // sin id las recibe al guardarlo, aunque no se cambie nada más (es lo único que se manda).
-  const [composicion, setComposicion] = useState(
-    existing?.composicion ? existing.composicion.map((c) => ({ ...c, id: c.id || uid() })) : []
-  );
+  // él, cambiar los gramos de una fila los cambiaba en todas, y quitar una las quitaba todas. Los ids inventados aquí se
+  // apuntan (`idsInventados`) para que guardar sin cambiar nada un plato que se guardó así no mande nada (ver
+  // `composicionAGuardar`).
+  const idsInventados = useRef(null);
+  if (!idsInventados.current) idsInventados.current = new Set();
+  const [composicion, setComposicion] = useState(() => {
+    if (!existing?.composicion) return [];
+    return existing.composicion.map((c) => {
+      if (c.id) return { ...c };
+      const id = uid();
+      idsInventados.current.add(id);
+      return { ...c, id };
+    });
+  });
 
   const isBlockMember = category === "cerrado" || !!blockId;
   // Desayuno, media mañana, merienda y platos cerrados son "platos completos": se componen
@@ -250,6 +259,21 @@ export function EditModal({ state, foods = [], onClose, onSave, idioma }) {
   // El id: el del ingrediente que se edita o, si no lo tiene, uno nuevo. Que haya `existing` no basta: «Guardar como
   // plato cerrado» abre este editor para crear (modo "new") con el nombre y la composición ya puestos, pero sin id, y
   // sin id la operación de crearlo no se puede hacer (logica/datos-operaciones.js, opGuardarEnCatalogo).
+  //
+  // La composición: las filas completas, cada una con su id. Al editar, si solo se distingue de la que se abrió en los
+  // ids que ha inventado este editor (mismos alimentos y gramos, en el mismo orden), se guarda la de antes tal cual:
+  // guardar sin cambiar nada no crea ninguna operación (R4) y un cambio de esa composición hecho en otro aparato no se
+  // pisa. Si se cambia algo, las filas se guardan ya con su id.
+  function composicionAGuardar() {
+    const filas = composicion.filter((c) => c.foodId && c.gramos).map((c) => ({ id: c.id, foodId: c.foodId, gramos: Number(c.gramos) }));
+    const previa = mode === "edit" && Array.isArray(existing?.composicion) ? existing.composicion : null;
+    const igual = (fila, antes) =>
+      (idsInventados.current.has(fila.id) ? !antes.id : fila.id === antes.id) &&
+      fila.foodId === antes.foodId && fila.gramos === Number(antes.gramos);
+    if (previa && previa.length === filas.length && filas.every((f, i) => igual(f, previa[i] || {}))) return previa;
+    return filas;
+  }
+
   function handleSave() {
     if (!name.trim()) return;
     const ajenos = {};
@@ -265,7 +289,7 @@ export function EditModal({ state, foods = [], onClose, onSave, idioma }) {
       active: true,
       cantidad: cantidad.trim() || undefined,
       ...(usesComposition
-        ? { composicion: composicion.filter((c) => c.foodId && c.gramos).map((c) => ({ id: c.id, foodId: c.foodId, gramos: Number(c.gramos) })) }
+        ? { composicion: composicionAGuardar() }
         : { foodId: foodId || undefined, gramos: gramos ? Number(gramos) : undefined }),
       ...(existing?.peso !== undefined ? { peso: existing.peso } : {}),
       ...(blockId ? { blockId } : existing?.blockId ? { blockId: existing.blockId } : {}),
