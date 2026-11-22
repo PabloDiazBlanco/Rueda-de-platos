@@ -28,6 +28,12 @@ hechas y listas de la compra)**, desde S2. El motor lo hizo S1a. Reparto (diseñ
 caminos, nunca por los dos**; una operación que toque una clave de cada camino usa el de siempre para la que aún no se ha
 pasado (marcar una comida descuenta de la despensa, y borrar un alimento la limpia, por el camino de antes hasta S4).
 
+**El entreno va en dos partes, como `data-v1`** (diseño en `local/auditoria-2026-11/15-r4-s3-entreno.md`, aprobado por
+Pablo el 22-nov). **S3a** enseñó al motor lo que necesitan los meses del entreno (abajo, «Claves con plantilla, `sinCargar`,
+`leer` y `directa`»: S5 lo reutilizará con las comidas por meses) y escribió las operaciones del entreno
+(`logica/entreno-operaciones.js`, abajo, «Las operaciones del entreno»), **sin conectarlas**: el entreno aún no está en el
+registro de la app y `useEntreno` sigue guardando a su manera. S3b lo conecta.
+
 **`data-v1` fue en dos partes.** Es un solo documento que `useDatos` guardaba entero, así que no se podía pasar por áreas
 (el guardado entero de lo que faltara habría pisado lo del motor). S2a escribió sus operaciones en lógica pura, con sus
 casos (`logica/datos-operaciones.js`, abajo, «Las operaciones de data-v1»), sin usarlas; S2b lo pasó al motor de una vez
@@ -45,7 +51,8 @@ casos (`logica/datos-operaciones.js`, abajo, «Las operaciones de data-v1»), si
 | `logica/versiones.js` | `protegerVersiones` envuelve también `transaccion` y `escuchar` (versión y pausa de «Eliminar cuenta», abajo) |
 | `logica/cuerpo-diario.js` | Las primeras claves y operaciones del registro (`CLAVES_CUERPO`, `OPERACIONES_CUERPO`): sueño, pasos y favoritos |
 | `logica/datos-operaciones.js` | Las de `data-v1` (`CLAVES_DATOS`, `OPERACIONES_DATOS`), su migración y su poda, y lo que manda cada pantalla (`cambiosParaEditar` y las `op…`, con `cambiosEntre`, `argsPonerPesada` y `argsCerrarCiclo`) |
-| `logica/sincro-registro.js` | El registro de la app (`registroDeLaApp`): las áreas que van por el motor (`AREAS_DEL_MOTOR`), juntas sin que un nombre repetido tape a otro (`juntarAreas`, lanza). Lo crea `auth-bootstrap.jsx` y lo usa `validacion/` tal cual |
+| `logica/sincro-registro.js` | El registro de la app (`registroDeLaApp`): las áreas que van por el motor (`AREAS_DEL_MOTOR`), juntas sin que un nombre repetido tape a otro (`juntarAreas`, lanza; también si una clave fija encaja en un patrón). Lo crea `auth-bootstrap.jsx` y lo usa `validacion/` tal cual |
+| `logica/entreno-operaciones.js` | Las del entreno (`CLAVES_ENTRENO`, `PATRONES_ENTRENO`, `OPERACIONES_ENTRENO`): el catálogo, el entreno en curso, terminarlo y las directas que leen todos los meses. Desde S3a, **aún no en el registro de la app** (S3b) |
 | `ui/estado/cuerpo.js` | El primer hook que fue por el motor (`useCuerpo`) |
 | `ui/estado/datos.js` | `useDatos` (los datos principales por el motor: `hacer` y `actual` para los hooks que los cambian) y `useEstadoMotor` (lo que dice el motor, para la cabecera y para saber si la cuenta se ha eliminado) |
 | `ui/estado/motor.js` | Lo que comparten `useDatos` y `useCuerpo` (no es un hook): el motor de la sesión, arrancándolo si hace falta (`motorDeLaSesion`), y hacer una operación sin que la pantalla se rompa (`hacerConMotor`) |
@@ -62,7 +69,9 @@ camino de antes (`window.storage.set`) para esas claves.
 ## Cómo pasar una clave al motor (S1b-S4)
 
 1. **La clave**, exportada desde el módulo de su área (como `CLAVES_CUERPO`) y añadida, con sus operaciones, a
-   `AREAS_DEL_MOTOR` (`logica/sincro-registro.js`; un nombre repetido entre áreas lanza): `{ migrar(guardado) }`, con la migración de siempre pero
+   `AREAS_DEL_MOTOR` (`logica/sincro-registro.js`; un nombre repetido entre áreas lanza). Las que se forman con una plantilla
+   (un documento por mes) van en `patrones`, con su expresión anclada y con el prefijo (`^rueda-de-platos:…$`, la misma que
+   las reglas), y su `migrar` recibe también la clave (abajo, «Claves con plantilla…»): `{ migrar(guardado, clave) }`, con la migración de siempre pero
    **determinista** (un id que falte se deriva del contenido y la posición, nunca con `uid()`: la pantalla y la
    transacción tienen que dar lo mismo) y que **conserve lo que no conoce** (si no, cada foto borraría `_sellos`). Si
    guarda sus marcas fuera de `_sellos` (los menús), también `podar` y `selloMaximo`. Dos trampas que salieron con
@@ -274,6 +283,72 @@ común, en `logica/grupos.js`; el diseño, en `local/auditoria-2026-11/14-grupos
   nuevo, que la repetición no supera). En el segundo, el plato se va con el grupo sin aviso (límite aceptado, `menu.md`).
 - Ninguna operación de las de antes cambia de significado (S2a, S2b y esto salen en el mismo push).
 
+## Claves con plantilla, `sinCargar`, `leer` y `directa` (S3a)
+
+Lo que necesitan los meses del entreno (`entreno-AAAA-MM-v1`, un documento por mes) y, en S5, las comidas por meses. El
+porqué de cada pieza, en el diseño de S3 (§2).
+
+- **Escuchar y soltar.** Las claves fijas se escuchan siempre. Una de plantilla se escucha mientras alguien la usa
+  (`const soltar = motor.usar(clave)`; `cargar` la usa mientras espera su foto) o mientras la cola tiene una entrada suya
+  pendiente o confirmada (si no, una confirmada de un mes que nadie mira no saldría nunca: sale al verse en una foto). Sin
+  uso ni entradas, deja de escucharse y se olvida (quien estuviera suscrito recibe `undefined`): volver de segundo plano no
+  vuelve a bajar los meses que se miraron una vez. Al volver la conexión o la app, y tras «Eliminar cuenta» fallido, se
+  vuelven a abrir todas las que tocan. Una de plantilla que existía y desaparece es una cuenta eliminada, como las fijas.
+- **`sinCargar` y base provisional.** Terminar un entreno el día 1 sin conexión, con la app abierta desde el mes anterior:
+  el mes nuevo no está cargado y no se puede cargar. Una operación declarada `sinCargar` (solo las que **crean** y que, sobre
+  un documento que no existe, siempre se aplican: `terminarSesion`) se acepta igualmente: se guarda en la cola, el mes
+  empieza a escucharse y, hasta su primera foto del servidor, es **provisional**: en lo que se ve cuenta como «no existe»,
+  pero solo para las `sinCargar` (las demás entradas que lo tocan se saltan, y `hacer` de una que no es `sinCargar` sobre él
+  lanza, como sobre una clave sin cargar). Sobre una clave provisional no se juzga nada: no se aparta ninguna entrada por lo
+  que pase sobre ella y ninguna confirmada sale de la cola. `cargar` sigue esperando la foto de verdad.
+- **Una confirmada espera a las fotos de lo que escribió.** Una transacción que escribe varias claves (terminar escribe el
+  borrador, el mes y el índice) da fotos que llegan por separado. Una confirmada no sale de la cola hasta que **cada clave que
+  escribió su transacción** (`escritas`, guardadas en la entrada al confirmarla) ha traído una foto desde que empezó a
+  enviarse. Con una sola clave, es lo de siempre. Las confirmadas de antes de S3a no llevan `escritas` y salen como siempre.
+  Hace falta además que la operación siga poniendo al día todo lo que toca aunque una parte ya esté en la foto (como
+  `terminarSesion` con el índice, abajo): si no, lo que se ve perdería esa parte hasta la foto que falta.
+- **`motor.leer(claves)`**, para lo que solo pinta (la ficha de un ejercicio o Progreso leen todos los meses): las que se
+  escuchan y tienen foto dan lo que se ve; una provisional da lo que se ve y va en `incompletas` (quien pinta avisa de que le
+  puede faltar algo); las que se escuchan sin foto la esperan; las demás se leen del servidor en una sola transacción de solo
+  lectura, con su migración, sin quedarse escuchando. No hace falta poner lo pendiente encima: una clave con entradas en la
+  cola siempre se escucha. Falla como cualquier lectura.
+- **`motor.directa(nombre, args)`**: hace ahora, en una transacción y **sin la cola**, una operación marcada `soloDirecta`
+  (las que leen todos los meses del entreno: no caben en la cola, que tiene un presupuesto de ~1 MB, ni se pueden enseñar
+  antes de hacerlas). Los mismos pasos que un envío (versión y pausa, migrar, aplicar, escribir solo lo que cambia, «la clave
+  existía y ya no»), con un id y una `creada` del reloj del motor. Devuelve `{ resultado }`: «aplicada», «hecha», «descartada»
+  o **«repetir»** (`repetir`: las claves que le faltaba leer; no ha escrito nada), un resultado que solo pueden dar las
+  directas. No avisa por su cuenta: decide la pantalla. Lanza sin conexión, con la app bloqueada (también si lee una versión
+  mayor: bloquea), con la cuenta eliminada, si el servidor la rechaza o si la operación lanza. `hacer` rechaza las directas y
+  `directa`, las de la cola. Tras una respuesta perdida, el SDK puede dar un error aunque se haya escrito: repetirla da
+  «hecha», que la pantalla trata como hecho.
+
+## Las operaciones del entreno (S3a)
+
+En `logica/entreno-operaciones.js`, cada una con el porqué de sus reglas en su comentario. Las migraciones son las de siempre
+(`migrarCatalogo`, `migrarBorrador`, `migrarMes`), salvo la del índice (`migrarIndiceMotor`), que solo completa la forma: la
+de siempre pone `calculo` al de esta copia y completa `rutinas`, y con el motor (que la aplica a cada foto) se perdería la
+señal de «hay que rehacer el índice» y una copia vieja bajaría el `calculo` de una más nueva (`hayQueRehacerIndice` dice si
+hay que rehacerlo: sin `calculo` o menor, o sin `rutinas`; nunca uno mayor). El borrador tiene su propia poda: los cierres
+(`cerrada.<id>`), que viajan en cada envío del entreno en curso, se quedan 60 días.
+
+| Por la cola (`hacer`) | Qué hace |
+|---|---|
+| `crearRutina`, `editarRutina {id, cambios}`, `quitarRutina` · `crearPropio`, `editarPropio`, `archivarPropio` | Como el catálogo de `data-v1`: crear no hace nada si el id ya está; editar, solo lo cambiado, y descartada si ya no está; quitar deja su sello |
+| `personalizar {id, cambios}`, `editarAjustes {cambios}`, `ponerAviso {cambios}` | Campo a campo con su sello; los avisos de grupos, grupo a grupo; crean lo que falte (son de la cuenta) |
+| `ponerBorrador {sesion, reemplaza?}` | La sesión en curso, entera, si gana el sello `sesion` (se queda el último cambio); nada si esa sesión ya se cerró. Se compacta |
+| `descartarBorrador {sesionId, hora}` | Cierra esa sesión (`cerrada.<id>`) y vacía el borrador solo si es ella |
+| `terminarSesion {sesion, mes, defs, pesoCorporal}` | `sinCargar`. Mete la sesión en su mes (si se borró, no la vuelve a crear; si ya está, D4: se queda la de más series salvo que se haya corregido), pone al día el índice con la que queda en el mes (`anotarSesionMotor`: el máximo de `meses`, sin tocar `calculo` ni crear `rutinas`, y sin volver a contarla si ya estaba) y la cierra en el borrador. `mes` y `defs` (el tipo de cada ejercicio) se deciden al terminar |
+
+| Directas (`directa`) | Qué hace (con el catálogo, el índice y todos los meses de `meses`, y el índice rehecho con todo lo leído) |
+|---|---|
+| `recalcularIndice` | Solo rehace el índice |
+| `editarSesion {id, mes, cambios, series, quitarSeries}` | Corregir un entreno pasado: solo lo cambiado, con su sello; descartada si ya no está |
+| `quitarSesion {id, mes}` | Borrarlo, dejando su sello |
+| `importar {lote, app, fecha, propios, porMes}` | Los propios, el registro de la importación (una vez) y las sesiones por id |
+| `deshacerImportacion {lote}` | Quita las sesiones del lote, archiva sus propios y quita el registro |
+
+Todas las directas dan «repetir» si el índice del servidor tiene un mes que no han leído: un índice rehecho no pierde un mes.
+
 ## Sellos y reloj del motor
 
 - `_sellos: { "<ruta del dato>": [creada, id] }`. La ruta la elige la operación (`dias.<fecha>.sueno`,
@@ -478,8 +553,8 @@ común, en `logica/grupos.js`; el diseño, en `local/auditoria-2026-11/14-grupos
   es tachar la lista del súper con un toque cada 10-20 s, que no se agrupa (cada toque sale ~1 s después): 30 artículos,
   ~25 MB (antes, ~8 MB). Con una cuenta nueva el documento es mucho menor. Lo resuelve S5, que saca las comidas (lo que
   más pesa) de `data-v1`; también se podría sacar antes la lista de la compra a su propia clave.
-- Las claves con plantilla (los meses del entreno) se pueden registrar (`patrones`), pero no se escuchan solas y una
-  confirmada solo sale de la cola mirando una foto: S3 tiene que abrir su escucha cuando hagan falta.
+- Tras una respuesta perdida cuya repetición ya no escribe nada, una confirmada de varias claves sale como antes de S3a (sin
+  esperar a las fotos de todas): lo que se ve puede perder un instante una parte (el índice sin la sesión). No se pierde nada.
 - La **cuenta eliminada en otro aparato** solo se detecta si tenía documentos de alguna clave del motor. Desde S2b eso son
   casi todas (`data-v1` existe en cuanto se pasa el alta); solo una cuenta que no ha hecho nada todavía no la nota hasta
   que Authentication cierra la sesión. Y hasta detectarla, lo que no va por el motor (menús, despensa, entreno) puede
@@ -537,6 +612,15 @@ Para una clave nueva, copia un caso de dos aparatos y cambia las operaciones de 
 un documento pequeño escrito a mano (perfil y alta, peso, catálogo, comidas, listas, compactar, la migración y la semilla),
 y diez casos de dos aparatos con un registro que ya lleva `data-v1` (lo que hará S2b). Usa la nube falsa y los aparatos de
 `sincro-pruebas.js`, que los exporta.
+
+`validacion/entreno-sincro-pruebas.js` (cinco grupos «Entreno (R4, S3a)» y «Sincronización (R4, S3a)»): las operaciones del
+entreno sobre documentos pequeños (catálogo, entreno en curso, terminar con D4 y la sesión borrada, la poda del borrador), el
+índice (anotar dos veces no cambia nada, lo incremental da lo mismo que rehacerlo, la migración del motor y cuándo rehacerlo),
+las directas (también «repetir» y nunca por la cola), el motor con meses sobre la nube falsa (usar y soltar, terminar sin
+conexión en un mes sin cargar, la confirmada que espera a la foto de todo lo que escribió, `directa` con y sin conexión y con
+un mes creado durante ella, `leer`, versión mayor y cuenta eliminada por un mes) y dos aparatos. Monta su registro con
+`juntarAreas`, porque el entreno aún no está en el de la app. El aparato de prueba sabe entregar solo las fotos de una clave
+(`entregarFotosDe`).
 
 `validacion/grupos-pruebas.js` (cinco grupos «Grupos del catálogo»): la regla común de `logica/grupos.js`, las operaciones
 de los grupos (sobre documentos pequeños, con el registro de la app), lo que manda cada pantalla, siete casos de dos aparatos
