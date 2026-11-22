@@ -312,9 +312,9 @@ function grupoRegistro() {
     grupo: "Sincronización (R4, S2b): el registro de la app",
     casos: [
       {
-        // Lleva las tres claves (data-v1, el diario y los favoritos) y las 32 operaciones: 6 de Cuerpo (poner y quitar
-        // sueño, pasos y favorito) y 26 de data-v1 (6 del perfil y el alta, 6 del peso, 10 del catálogo, 2 de comidas y 2
-        // de listas). Cada operación de data-v1 toca solo data-v1, y las de Cuerpo, solo la suya.
+        // Lleva las tres claves (data-v1, el diario y los favoritos) y las 37 operaciones: 6 de Cuerpo (poner y quitar
+        // sueño, pasos y favorito) y 31 de data-v1 (6 del perfil y el alta, 6 del peso, 15 del catálogo —10 de antes y las 5
+        // de los grupos del diseño 14—, 2 de comidas y 2 de listas). Cada operación de data-v1 toca solo data-v1, y las de Cuerpo, solo la suya.
         nombre: "registroDeLaApp: las claves y las operaciones de Cuerpo y de data-v1, cada una con su clave",
         ejecutar: () => {
           const { claves, operaciones } = juntarAreas(AREAS_DEL_MOTOR);
@@ -326,7 +326,7 @@ function grupoRegistro() {
               sueno: json(REG.clavesDe({ op: "ponerSueno", args: { fecha: F } })), migra: REG.clave(D) === CLAVES_DATOS[D],
             },
             {
-              claves: [CLAVE_DIARIO, D, CLAVE_FAVORITOS].sort().join(","), n: 32, nClaves: 3, cuerpo: 6, datos: 26, deDatos: true,
+              claves: [CLAVE_DIARIO, D, CLAVE_FAVORITOS].sort().join(","), n: 37, nClaves: 3, cuerpo: 6, datos: 31, deDatos: true,
               sueno: json([CLAVE_DIARIO]), migra: true,
             }
           );

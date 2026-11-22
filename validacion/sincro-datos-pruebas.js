@@ -554,10 +554,11 @@ function grupoCatalogoComidasListas() {
             {
               r: "aplicada", doc: `1|${FOODS_SEED.length}|true|{}|true|${json({ marcados: {}, generadoEn: null })}`, nuevos: true,
               ops: [
-                "cerrarCiclo", "configurarPeso", "crearAlimento", "crearIngrediente", "crearRegla", "descartarRecordatorio", "editarAlimento", "editarBloque",
-                "editarIngrediente", "editarPerfil", "editarRegla", "guardarPerfilInicial", "marcarFila", "pausarCiclo", "ponerComida", "ponerPesada",
-                "quitarAlimento", "quitarComida", "quitarIngrediente", "quitarRegla", "reanudarCiclo", "reiniciarLista", "repetirCuestionario",
-                "saltarCatalogoAlta", "saltarPerfil", "terminarAltaConCatalogo",
+                "cerrarCiclo", "configurarPeso", "crearAlimento", "crearBloque", "crearIngrediente", "crearMiembro", "crearPlatoCerrado", "crearRegla",
+                "descartarRecordatorio", "editarAlimento", "editarBloque", "editarGrupo", "editarIngrediente", "editarPerfil", "editarRegla",
+                "guardarPerfilInicial", "marcarFila", "pausarCiclo", "ponerComida", "ponerPesada", "quitarAlimento", "quitarBloque", "quitarComida",
+                "quitarIngrediente", "quitarRegla", "reanudarCiclo", "reiniciarLista", "repetirCuestionario", "saltarCatalogoAlta", "saltarPerfil",
+                "terminarAltaConCatalogo",
               ].join(","),
             }
           );

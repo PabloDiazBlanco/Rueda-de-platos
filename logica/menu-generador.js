@@ -6,6 +6,7 @@ import { getFood, composedMacros } from "macros";
 import { mealTotals, ingredientePorNombre, CARPETA_COMIDA_LIGERA } from "comida-calculo";
 import { objetivosPorComida } from "objetivos";
 import { weightedPick, allocateCounts, shuffle, clamp, ruleModifier, pickWithRules, sampleIndicesWithRules } from "seleccion";
+import { platosDelGrupo, numerosDelPatron, usaPatron } from "grupos";
 
 export function generateMenu(data, avoid = {}) {
   // Sin perfil (o sin su reparto de comidas) no hay ni idea de qué huecos crear — pasa si se salta
@@ -72,14 +73,17 @@ export function generateMenu(data, avoid = {}) {
   }
 
   // 1. Grupo de platos cerrados (reparto equilibrado por semana; evita repetir el mismo plato
-  // que la última vez, y evita repetir el mismo plato dos veces dentro del mismo ciclo si hay alternativas)
+  // que la última vez, y evita repetir el mismo plato dos veces dentro del mismo ciclo si hay alternativas).
+  // Sin platos no aparta ningún hueco: hasta noviembre de 2026 los apartaba antes de mirar si tenía platos, y esas
+  // comidas se quedaban sin proteína (los huecos salían del pool, así que el paso 4 no les ponía la base). Con un grupo
+  // de cerrados que cualquier cuenta puede crear y vaciar (diseño 14, grupos del catálogo), se notaría.
   const closedBlock = data.blocks.find((b) => b.category === "cerrado");
-  if (closedBlock) {
-    const members = data.ingredients.filter((i) => i.blockId === closedBlock.id && i.active !== false);
+  const closedMembers = closedBlock ? platosDelGrupo(data.ingredients, closedBlock.id) : [];
+  if (closedBlock && closedMembers.length) {
+    const members = closedMembers;
     const idxs = takeRandomIndicesEvenly(closedBlock.cicloFrecuencia);
     const usedThisCycle = [];
     idxs.forEach((idx) => {
-      if (!members.length) return;
       const exclude = avoid.closedDish ? [...usedThisCycle, avoid.closedDish] : [...usedThisCycle];
       const candidates = members.filter((m) => !exclude.includes(m.name));
       const pick = weightedPick(candidates.length ? candidates : members, "probabilidad");
@@ -92,17 +96,22 @@ export function generateMenu(data, avoid = {}) {
   data.blocks
     .filter((b) => b.category === "proteina")
     .forEach((block) => {
-      const members = data.ingredients.filter((i) => i.blockId === block.id && i.active !== false);
+      const members = platosDelGrupo(data.ingredients, block.id);
       if (!members.length) return;
 
-      if (block.weeklyPattern && block.weeklyPattern.length === 2 && members.length === block.weeklyPattern[0].counts.length) {
+      // «Distinto cada semana», solo si el grupo usa su patrón (logica/grupos.js: todos sus platos tienen sus dos
+      // números), y con los números de cada plato. Hasta noviembre de 2026 se leían los del patrón del grupo, por
+      // posición, cuando había tantos como platos: al quitar uno, podían volver a cuadrar desplazados. Si no lo usa, cae a
+      // las veces, como antes con un patrón que no cuadraba.
+      const numeros = numerosDelPatron(block, data.ingredients);
+      if (numeros) {
         // Patrón semanal explícito: se sortea qué semana lleva cada patrón, para variar entre generaciones,
         // pero siempre respetando la forma exacta descrita (p.ej. 2+0 una semana, 1+1 la otra).
-        const patterns = Math.random() < 0.5 ? block.weeklyPattern : [block.weeklyPattern[1], block.weeklyPattern[0]];
+        const patterns = Math.random() < 0.5 ? numeros : [numeros[1], numeros[0]];
         for (let week = 1; week <= 2; week++) {
           const pattern = patterns[week - 1];
           let nameList = [];
-          members.forEach((m, i) => { for (let c = 0; c < (pattern.counts[i] || 0); c++) nameList.push(m.name); });
+          members.forEach((m, i) => { for (let c = 0; c < (pattern[i] || 0); c++) nameList.push(m.name); });
           nameList = shuffle(nameList);
           const idxs = takeRandomIndicesInWeek(week, nameList.length);
           idxs.forEach((idx, i) => { slots[idx].protein = nameList[i]; });
@@ -388,7 +397,9 @@ export function lastPicksFromHistory(history, data) {
   if (closedSlot) avoid.closedDish = closedSlot.closedDish;
 
   data.blocks
-    .filter((b) => b.category === "proteina" && b.cicloFrecuencia === 1 && !b.weeklyPattern)
+    // Los grupos de 1 vez que no usan su patrón (con la misma regla que generateMenu, logica/grupos.js: uno con patrón y
+    // algún plato sin números cae a las veces, y entonces también evita repetir el último).
+    .filter((b) => b.category === "proteina" && b.cicloFrecuencia === 1 && !usaPatron(b, data.ingredients))
     .forEach((block) => {
       const memberNames = data.ingredients.filter((i) => i.blockId === block.id).map((i) => i.name);
       const lastSlot = lastCycle.slots.find((s) => memberNames.includes(s.protein));

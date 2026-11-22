@@ -10,6 +10,7 @@ import { defaultPesoTracking } from "peso";
 import { DEFAULT_IDIOMA } from "i18n";
 import { VERSIONES, exigirVersionConocida } from "versiones";
 import { normalizarSello } from "sincro-sellos";
+import { tienePatron, platosDelGrupo, numerosValidos, esNumeroDeVeces, patronesAlDia } from "grupos";
 
 // Los campos que la semilla completa en un alimento suyo que no los tenga (abajo). Los usa también el motor de
 // sincronización (logica/datos-operaciones.js) para no podar los sellos que protegen uno quitado a propósito.
@@ -67,12 +68,41 @@ export function migrateData(rawData) {
   // Un alimento de la semilla quitado con el motor (su sello `foods.<id>`, sin el alimento) no vuelve (ver decidido()).
   const quitadoDeLaSemilla = (id) => decidido(rawData, `foods.${id}`);
 
+  // El patrón del «Pollo picado» de la semilla de antes del 14-sep (la buscaba por nombre y se lo ponía si le faltaba).
+  // Es de una sola vez, como AUTO_LINK (abajo): toda cuenta que lo tenía lo ha guardado ya. No se aplica a un documento que
+  // va por el motor (R4, S2; ver vaPorElMotor()): allí se aplicaría a cada foto, y desde que los grupos se editan (diseño
+  // 14, grupos del catálogo) pasar ese grupo a «X veces cada 2 semanas» (quitarle el patrón) no duraría ni un segundo.
   const polloBlock = data.blocks.find((b) => b.name === "Pollo picado / hamburguesa de pollo");
-  if (polloBlock && !polloBlock.weeklyPattern) {
+  if (polloBlock && !polloBlock.weeklyPattern && !vaPorElMotor(rawData)) {
     polloBlock.weeklyPattern = [{ counts: [2, 0] }, { counts: [1, 1] }];
     polloBlock.distribucion = "Cada ciclo, una semana (al azar) lleva 2x carne picada de pollo, y la otra semana lleva 1x carne picada + 1x hamburguesa de pollo.";
     changed = true;
   }
+
+  // Los números de cada plato de un grupo «Distinto cada semana» (grupos del catálogo, noviembre de 2026; la regla y el
+  // porqué, en logica/grupos.js). Hasta entonces solo estaban en el patrón del grupo, por posición; desde ahora van en cada
+  // plato (`vecesSemanas`) y el patrón se rehace con ellos. Aquí se ponen a los platos que no los tienen, **solo si el
+  // patrón cuadra** con los platos del grupo: tantos números en cada semana como platos activos, todos enteros ≥ 0, y los
+  // platos que ya tienen los suyos coinciden con su posición. Es el caso de los grupos de antes (el «Pollo picado» de
+  // Pablo: carne picada 2 y 1, hamburguesa 0 y 1) y el de un plato editado con una copia de la app de antes, cuyo editor
+  // borra los campos que no conoce. Si no cuadra (un plato quitado o añadido antes de este cambio, o con una copia de
+  // antes), no se inventa nada: esos platos se quedan sin números y el grupo sigue como hoy, cayendo a sus veces, hasta
+  // que se completen en el editor del grupo. Unos números que la persona haya quitado con una operación del motor (su
+  // sello) no se vuelven a poner (ver decidido()). Después se rehace el patrón (abajo, patronesAlDia).
+  data.blocks.forEach((b) => {
+    if (!tienePatron(b)) return;
+    const platos = platosDelGrupo(data.ingredients, b.id);
+    const [semanaA, semanaB] = b.weeklyPattern.map((s) => s.counts);
+    const cuadra = semanaA.length === platos.length && semanaB.length === platos.length &&
+      platos.every((p, i) => esNumeroDeVeces(semanaA[i]) && esNumeroDeVeces(semanaB[i]) &&
+        (!numerosValidos(p.vecesSemanas) || (p.vecesSemanas[0] === semanaA[i] && p.vecesSemanas[1] === semanaB[i])));
+    if (!cuadra) return;
+    platos.forEach((p, i) => {
+      if (numerosValidos(p.vecesSemanas) || decidido(rawData, `ingredients.${p.id}.vecesSemanas`)) return;
+      p.vecesSemanas = [semanaA[i], semanaB[i]];
+      changed = true;
+    });
+  });
 
   // Base de datos de alimentos: se añade si no existía, y se completan los alimentos nuevos
   // del catálogo sin pisar los que el usuario haya editado o creado por su cuenta.
@@ -255,6 +285,15 @@ export function migrateData(rawData) {
   // hasta aquí (arriba).
   if (data.version !== VERSIONES.datos) {
     data.version = VERSIONES.datos;
+    changed = true;
+  }
+
+  // El patrón de cada grupo «Distinto cada semana», rehecho con los números de sus platos (los de arriba incluidos): así lo
+  // que leen el generador y las copias de antes (que siguen leyendo el patrón por posición) siempre cuadra con los platos,
+  // aunque una copia de antes haya quitado uno. Solo en los grupos que usan su patrón (logica/grupos.js).
+  const conPatrones = patronesAlDia(data);
+  if (conPatrones !== data) {
+    data.blocks = conPatrones.blocks;
     changed = true;
   }
 

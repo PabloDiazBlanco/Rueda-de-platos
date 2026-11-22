@@ -99,6 +99,8 @@ import { columnaExcel, textoXml, celdaXml, partesXlsx, crearXlsx } from "xlsx";
 import { gruposSincronizacion } from "./sincro-pruebas.js";
 import { gruposSincronizacionDatos } from "./sincro-datos-pruebas.js";
 import { gruposSincronizacionApp } from "./sincro-pantallas-pruebas.js";
+import { gruposGruposCatalogo } from "./grupos-pruebas.js";
+import { congelar } from "sincro-sellos";
 import { VERSION_COLA } from "sincro-cola";
 
 // Compara solo las claves presentes en `esperado` (no exige igualdad total del objeto), y admite
@@ -711,6 +713,117 @@ export function crearGrupos(mod, carga) {
             return comparar(
               { pollo: JSON.stringify(data.blocks[0].weeklyPattern), otro: data.blocks[1].weeklyPattern },
               { pollo: JSON.stringify([{ counts: [2, 0] }, { counts: [1, 1] }]), otro: undefined }
+            );
+          },
+        },
+        // ---- Grupos «Distinto cada semana» (diseño 14, grupos del catálogo): los números pasan a cada plato ----
+        // La regla (logica/grupos.js): se ponen por posición solo si el patrón cuadra con los platos activos, y el patrón se
+        // rehace con los de los platos solo si todos los tienen. Valores calculados a mano en cada caso.
+        {
+          // El «Pollo picado» de Pablo: carne picada (1.º) y hamburguesa (2.º) con 2+0 / 1+1 → picada 2 y 1, hamburguesa
+          // 0 y 1, y el patrón queda igual (se rehace con esos mismos números). La explicación (`distribucion`) se queda
+          // guardada. Una segunda pasada no cambia nada de los grupos, y lo recibido (congelado) no se toca.
+          nombre: "Grupos con patrón de antes: cada plato recibe sus números de su posición, el patrón queda igual y no cambia lo recibido",
+          ejecutar: () => {
+            const guardado = congelar({
+              blocks: [{ id: "bp", name: "Pollo picado / hamburguesa de pollo", category: "proteina", cicloFrecuencia: 4, distribucion: "Texto de Pablo", weeklyPattern: [{ counts: [2, 0] }, { counts: [1, 1] }] }],
+              ingredients: [{ id: "p", name: "Carne picada de pollo", category: "proteina", ruleType: "bloque_miembro", blockId: "bp", peso: 3 }, { id: "h", name: "Hamburguesa de pollo", category: "proteina", ruleType: "bloque_miembro", blockId: "bp", peso: 1 }],
+            });
+            const una = migrateData(guardado).data;
+            const dos = migrateData(una).data;
+            const grupos = (d) => JSON.stringify([d.blocks, d.ingredients.map((i) => i.vecesSemanas)]);
+            return comparar(
+              { numeros: JSON.stringify(una.ingredients.map((i) => i.vecesSemanas)), patron: JSON.stringify(una.blocks[0].weeklyPattern), texto: una.blocks[0].distribucion, otraPasada: grupos(dos) === grupos(una), recibido: guardado.ingredients[0].vecesSemanas },
+              { numeros: JSON.stringify([[2, 1], [0, 1]]), patron: JSON.stringify([{ counts: [2, 0] }, { counts: [1, 1] }]), texto: "Texto de Pablo", otraPasada: true, recibido: undefined }
+            );
+          },
+        },
+        {
+          // Descuadre de antes de este cambio: un grupo con 3 platos y 2 números por semana (se añadió uno) y otro con 1
+          // plato (se quitó uno). Ninguno tenía números. No se inventa nada: los platos siguen sin números y los patrones,
+          // igual. (El generador, como hoy, cae a las veces: ronda 1 de la revisión del diseño, I1.)
+          nombre: "Descuadre de antes (un plato de más o de menos, sin números): no se toca nada",
+          ejecutar: () => {
+            const P = [{ counts: [2, 0] }, { counts: [1, 1] }];
+            const { data } = migrateData({
+              blocks: [{ id: "g3", category: "proteina", cicloFrecuencia: 4, weeklyPattern: P }, { id: "g1", category: "proteina", cicloFrecuencia: 4, weeklyPattern: P }],
+              ingredients: [{ id: "a", blockId: "g3" }, { id: "b", blockId: "g3" }, { id: "c", blockId: "g3" }, { id: "d", blockId: "g1" }],
+            });
+            return comparar(
+              { numeros: JSON.stringify(data.ingredients.map((i) => i.vecesSemanas ?? null)), patrones: JSON.stringify(data.blocks.map((b) => b.weeklyPattern)) },
+              { numeros: JSON.stringify([null, null, null, null]), patrones: JSON.stringify([P, P]) }
+            );
+          },
+        },
+        {
+          // Lo que puede dejar una copia de la app de antes de este cambio (su editor borra los campos que no conoce):
+          // - edita la hamburguesa y le quita sus números: el patrón cuadra (2 platos; la picada, 2 y 1, coincide con su
+          //   posición), así que los recupera, 0 y 1;
+          // - añade un tercer plato sin números a un grupo con números: el patrón no cuadra (3 platos, 2 números), así que el
+          //   nuevo se queda sin números y el patrón, sin tocar (el grupo no usa su patrón hasta que se completen);
+          // - números desplazados: la picada tiene 1 y 1 y su posición dice 2 y 1: no cuadra, la hamburguesa se queda sin.
+          nombre: "Lo que deja una copia de antes: recupera los números quitados al editar; uno añadido sin números, o desplazado, no se inventa",
+          ejecutar: () => {
+            const P = [{ counts: [2, 0] }, { counts: [1, 1] }];
+            const grupo = (id) => ({ id, category: "proteina", cicloFrecuencia: 4, weeklyPattern: P });
+            const editado = migrateData({ blocks: [grupo("e")], ingredients: [{ id: "p", blockId: "e", vecesSemanas: [2, 1] }, { id: "h", blockId: "e" }] }).data;
+            const anadido = migrateData({ blocks: [grupo("n")], ingredients: [{ id: "p", blockId: "n", vecesSemanas: [2, 1] }, { id: "h", blockId: "n", vecesSemanas: [0, 1] }, { id: "x", blockId: "n" }] }).data;
+            const desplazado = migrateData({ blocks: [grupo("d")], ingredients: [{ id: "p", blockId: "d", vecesSemanas: [1, 1] }, { id: "h", blockId: "d" }] }).data;
+            const nums = (d) => JSON.stringify(d.ingredients.map((i) => i.vecesSemanas ?? null));
+            return comparar(
+              { editado: nums(editado), anadido: nums(anadido), patronAnadido: JSON.stringify(anadido.blocks[0].weeklyPattern), desplazado: nums(desplazado), patronDesplazado: JSON.stringify(desplazado.blocks[0].weeklyPattern) },
+              { editado: JSON.stringify([[2, 1], [0, 1]]), anadido: JSON.stringify([[2, 1], [0, 1], null]), patronAnadido: JSON.stringify(P), desplazado: JSON.stringify([[1, 1], null]), patronDesplazado: JSON.stringify(P) }
+            );
+          },
+        },
+        {
+          // Con todos los números puestos (1 y 2, 3 y 0), el patrón se rehace con ellos aunque el guardado diga otra cosa
+          // (9 y 9): una semana [1, 3], la otra [2, 0].
+          nombre: "Con los números de todos los platos, el patrón se rehace con ellos",
+          ejecutar: () => {
+            const { data } = migrateData({
+              blocks: [{ id: "g", category: "proteina", cicloFrecuencia: 4, weeklyPattern: [{ counts: [9, 9] }, { counts: [9, 9] }] }],
+              ingredients: [{ id: "p", blockId: "g", vecesSemanas: [1, 2] }, { id: "h", blockId: "g", vecesSemanas: [3, 0] }],
+            });
+            return comparar({ patron: JSON.stringify(data.blocks[0].weeklyPattern) }, { patron: JSON.stringify([{ counts: [1, 3] }, { counts: [2, 0] }]) });
+          },
+        },
+        {
+          // Datos raros (la app no los escribe así, pero lo guardado hace mucho podría):
+          // - p con números mal formados (un texto) cuenta como «sin números»; q está inactivo (`active: false`) y no cuenta
+          //   para la posición; r tiene 0 y 1. Los activos son p y r: 2 platos, 2 números por semana, r coincide con su
+          //   posición (0 y 1) → p recibe 2 y 1, q no se toca, y al rehacer se conserva el campo `nota` de la primera semana;
+          // - un patrón de una sola semana (otra forma) no se toca, ni sus platos.
+          nombre: "Datos raros: números mal formados cuentan como sin números, los inactivos no cuentan y un patrón de otra forma no se toca",
+          ejecutar: () => {
+            const { data } = migrateData({
+              blocks: [
+                { id: "g", category: "proteina", cicloFrecuencia: 4, weeklyPattern: [{ counts: [2, 0], nota: "x" }, { counts: [1, 1] }] },
+                { id: "u", category: "proteina", cicloFrecuencia: 2, weeklyPattern: [{ counts: [1] }] },
+              ],
+              ingredients: [{ id: "p", blockId: "g", vecesSemanas: "2,1" }, { id: "q", blockId: "g", active: false }, { id: "r", blockId: "g", vecesSemanas: [0, 1] }, { id: "s", blockId: "u" }],
+            });
+            return comparar(
+              { numeros: JSON.stringify(data.ingredients.map((i) => i.vecesSemanas ?? null)), patron: JSON.stringify(data.blocks[0].weeklyPattern), otra: JSON.stringify(data.blocks[1].weeklyPattern) },
+              { numeros: JSON.stringify([[2, 1], null, [0, 1], null]), patron: JSON.stringify([{ counts: [2, 0], nota: "x" }, { counts: [1, 1] }]), otra: JSON.stringify([{ counts: [1] }]) }
+            );
+          },
+        },
+        {
+          // Un documento que ya va por el motor (con `_sellos`): el «Pollo picado» sin patrón (alguien lo pasó a «X veces»)
+          // no lo recupera, ni su explicación. Y unos números quitados con una operación del motor (el sello de
+          // `ingredients.h.vecesSemanas`) no se vuelven a poner aunque el patrón cuadre.
+          nombre: "Con el motor: el «Pollo picado» sin patrón no lo recupera, y unos números quitados con una operación no vuelven",
+          ejecutar: () => {
+            const pollo = migrateData({ _sellos: {}, blocks: [{ id: "b1", name: "Pollo picado / hamburguesa de pollo", cicloFrecuencia: 4 }] }).data.blocks[0];
+            const quitados = migrateData({
+              _sellos: { "ingredients.h.vecesSemanas": [1000, "x"] },
+              blocks: [{ id: "g", category: "proteina", cicloFrecuencia: 4, weeklyPattern: [{ counts: [2, 0] }, { counts: [1, 1] }] }],
+              ingredients: [{ id: "p", blockId: "g", vecesSemanas: [2, 1] }, { id: "h", blockId: "g" }],
+            }).data;
+            return comparar(
+              { patron: pollo.weeklyPattern, texto: pollo.distribucion, h: quitados.ingredients[1].vecesSemanas },
+              { patron: undefined, texto: undefined, h: undefined }
             );
           },
         },
@@ -1485,6 +1598,7 @@ export function crearGrupos(mod, carga) {
     ...gruposSincronizacion(),
     ...gruposSincronizacionDatos(),
     ...gruposSincronizacionApp(),
+    ...gruposGruposCatalogo(),
   ];
 }
 

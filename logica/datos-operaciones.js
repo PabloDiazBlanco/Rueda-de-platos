@@ -36,8 +36,9 @@
 // Los sellos, sus rutas (cada uno es solo la etiqueta del dato; ver sincro-sellos.js):
 // - `perfil` (el perfil entero, lo pone `guardarPerfilInicial`) y `perfil.<campo>`;
 // - `perfilOnboardingDone` (el alta) e `ingredients` (la lista entera, la pone el cuestionario del alta);
-// - `foods.<id>`, `ingredients.<id>`, `rules.<id>` (el objeto: al crearlo y al quitarlo) y `foods.<id>.<campo>`, etc.
-//   (cada campo editado); `blocks.<id>.<campo>`;
+// - `foods.<id>`, `ingredients.<id>`, `rules.<id>`, `blocks.<id>` (el objeto: al crearlo y al quitarlo) y
+//   `foods.<id>.<campo>`, etc. (cada campo editado); en un grupo, `blocks.<id>.weeklyPattern` es la decisión de su modo
+//   («Distinto cada semana» o «X veces»), no sus números, que van en cada plato (`ingredients.<id>.vecesSemanas`);
 // - `pesadas.<id>` (cada pesada, por su id: R3-M1), `pesoTracking.pausas` (si el ciclo está en pausa o no),
 //   `pesoTracking.recordatorioDescartadoFecha` y `pesoTracking.<campo>` de la configuración;
 // - `comidas.<fecha>.<tipo>`;
@@ -52,6 +53,7 @@ import { calcularObjetivosPerfil } from "objetivos";
 import { defaultPesoTracking, calcularTendenciaPeso, evaluarTendencia } from "peso";
 import { gana, conSello, podarSellos, normalizarSello, iguales, selloDe, selloDeOperacion, compararSellos } from "sincro-sellos";
 import { APLICADA, HECHA, DESCARTADA } from "sincro-operaciones";
+import { patronesAlDia, tienePatron, numerosValidos, grupoDeCerrados, estadoEditorGrupo, ID_GRUPO_CERRADOS } from "grupos";
 
 // La clave vive aquí (y no solo en el hook, `STORAGE_KEY`) para que las operaciones, que son lógica pura, sepan qué
 // clave tocan, como `CLAVE_DIARIO` en cuerpo-diario.js.
@@ -84,7 +86,12 @@ const ganaTodas = (ctx, doc, rutas) => rutas.every((r) => gana(ctx, doc, r));
 const esLaMisma = (ctx, doc, ruta) => compararSellos(selloDe(doc, ruta), selloDeOperacion(ctx)) === 0;
 // Un dato de la clave, para compactar la cola (`datos(args)`, documentacion/sincronizacion.md).
 const dato = (ruta) => `${CLAVE_DATOS}|${ruta}`;
-const aplicada = (doc) => ({ resultado: APLICADA, estados: { [CLAVE_DATOS]: doc } });
+// Todo lo que cambia una operación sale por aquí, y aquí se rehace el patrón de los grupos «Distinto cada semana» con los
+// números de sus platos (logica/grupos.js, `patronesAlDia`): así ninguna operación se olvida de hacerlo (quitar o editar
+// un plato, el cuestionario del alta, que cambia la lista entera…), dentro de la transacción y en lo que se ve, y el
+// patrón guardado siempre cuadra con los platos aunque dos aparatos cambien el grupo a la vez. Si no hay nada que rehacer,
+// devuelve el mismo documento.
+const aplicada = (doc) => ({ resultado: APLICADA, estados: { [CLAVE_DATOS]: patronesAlDia(doc) } });
 const hecha = () => ({ resultado: HECHA });
 const descartada = () => ({ resultado: DESCARTADA });
 
@@ -680,6 +687,185 @@ function desvincularAlimento(doc, id) {
   };
 }
 
+// ---------- Grupos del catálogo (diseño 14) ----------
+// Hasta noviembre de 2026 los grupos (bloques) eran los heredados de la semilla de antes del 14-sep: no se creaban ni se
+// borraban, y las cuentas nuevas no tenían ninguno (ni el de platos cerrados, así que «Guardar como plato cerrado» no hacía
+// nada). Ahora se crean, se editan y se borran con estas operaciones. La regla de cuándo un grupo usa su patrón y el porqué
+// de los números en cada plato, en logica/grupos.js.
+
+const PATRON_VACIO = () => [{ counts: [] }, { counts: [] }];
+// Lo que editarGrupo cambia del grupo y de cada plato. Una operación nunca cambia de significado: si un día hiciera falta
+// editar otro campo, sería otra operación.
+const CAMPOS_GRUPO = ["name", "cicloFrecuencia"];
+const CAMPOS_PLATO_GRUPO = ["peso", "vecesSemanas"];
+const MODOS_GRUPO = ["semanal", "veces"];
+const rutaModo = (id) => `blocks.${id}.weeklyPattern`;
+const esVecesDelGrupo = (n) => Number.isInteger(n) && n >= 1;
+const esPeso = (n) => esNumero(n) && n >= 0;
+
+// ¿Son válidos los cambios de un plato en editarGrupo? Solo peso (≥ 0) y los dos números de cada semana.
+function cambiosDePlatoValidos(c) {
+  return esObjeto(c) && Object.keys(c).every((k) => CAMPOS_PLATO_GRUPO.includes(k)) &&
+    (c.peso === undefined || esPeso(c.peso)) && (c.vecesSemanas === undefined || numerosValidos(c.vecesSemanas));
+}
+
+const crearGrupoBase = crearEn("blocks", "crearBloque", "bloque");
+const OPERACIONES_GRUPOS = {
+  // { bloque }: «Crear grupo» en Proteínas. Solo de proteína: el generador y las pantallas solo usan los de proteína y el
+  // de cerrados (que crea crearPlatoCerrado), y un grupo de otra carpeta quedaría escondido con sus platos para siempre.
+  // Como crear de siempre: nada si ese id ya está o un cambio más nuevo lo quitó.
+  crearBloque: {
+    claves: () => [CLAVE_DATOS],
+    aplicar(estados, a, ctx) {
+      const b = a && a.bloque;
+      exigir(esObjeto(b) && esId(b.id) && b.category === "proteina", "crearBloque: solo un grupo de proteína con su id");
+      return crearGrupoBase.aplicar(estados, a, ctx);
+    },
+  },
+  // { plato }: un plato cerrado nuevo («Añadir plato cerrado» o «¿Qué cocino?» → «Guardar como plato cerrado»). Va al grupo
+  // de cerrados de la cuenta, el primero (el que lee el generador), y si no hay ninguno lo crea antes, con el id fijo
+  // (ID_GRUPO_CERRADOS) y 1 vez cada 2 semanas (decisión de Pablo). El grupo lo elige la operación **al aplicarse**, en el
+  // servidor, no la pantalla: si dos aparatos guardan a la vez su primer plato cerrado sin conexión, el primero que llega
+  // crea el grupo y el segundo lo encuentra; y aunque los dos lo crearan en su pantalla, sería el mismo id. Así nunca hay
+  // dos grupos de cerrados con los platos repartidos y uno invisible. En orden: el plato ya está (repetida) o un cambio más
+  // nuevo lo quitó → nada.
+  crearPlatoCerrado: {
+    claves: () => [CLAVE_DATOS],
+    aplicar(estados, a, ctx) {
+      const p = a && a.plato;
+      exigir(esObjeto(p) && esId(p.id) && p.category === "cerrado", "crearPlatoCerrado: un plato cerrado con su id");
+      const doc = datosDe(estados);
+      const platos = lista(doc.ingredients);
+      const ruta = rutaObjeto("ingredients", p.id);
+      if (platos.some(conId(p.id)) || !ganaTodas(ctx, doc, [RUTA_INGREDIENTES, ruta])) return hecha();
+      let d = doc;
+      let grupo = grupoDeCerrados(doc.blocks);
+      if (!grupo) {
+        grupo = { id: ID_GRUPO_CERRADOS, category: "cerrado", cicloFrecuencia: 1 };
+        d = { ...conSello(d, rutaObjeto("blocks", grupo.id), ctx), blocks: [...lista(doc.blocks), grupo] };
+      }
+      return aplicada({ ...conSello(d, ruta, ctx), ingredients: [...platos, { ...p, blockId: grupo.id }] });
+    },
+  },
+  // { miembro }: un plato nuevo de un grupo de proteína («Añadir al grupo»). En orden:
+  // 1. el plato ya está → nada (repetida);
+  // 2. la operación no gana al sello del plato o de la lista (igual incluido, como crear de siempre) → nada, en silencio.
+  //    Es el caso de una respuesta perdida con el grupo borrado en medio: quitarBloque deja en cada plato el sello más
+  //    nuevo, así que la repetición no lo vuelve a crear ni avisa de algo que sí se guardó;
+  // 3. el grupo ya no existe (lo ha borrado otro aparato) → descartada, con el aviso de D-R4-2: nunca queda un plato con
+  //    un `blockId` que no existe, que no se vería en ninguna pantalla.
+  // Un plato cerrado va siempre con crearPlatoCerrado, y uno de otra carpeta que la de su grupo es un fallo de la pantalla.
+  crearMiembro: {
+    claves: () => [CLAVE_DATOS],
+    aplicar(estados, a, ctx) {
+      const m = a && a.miembro;
+      exigir(esObjeto(m) && esId(m.id) && esId(m.blockId), "crearMiembro: un plato con su id y su grupo");
+      exigir(m.category !== "cerrado", "crearMiembro: un plato cerrado va con crearPlatoCerrado");
+      const doc = datosDe(estados);
+      const platos = lista(doc.ingredients);
+      const ruta = rutaObjeto("ingredients", m.id);
+      if (platos.some(conId(m.id)) || !ganaTodas(ctx, doc, [RUTA_INGREDIENTES, ruta])) return hecha();
+      const grupo = lista(doc.blocks).find(conId(m.blockId));
+      if (!grupo) return descartada();
+      exigir(grupo.category === m.category, "crearMiembro: el plato no es de la carpeta de su grupo");
+      return aplicada({ ...conSello(doc, ruta, ctx), ingredients: [...platos, { ...m }] });
+    },
+  },
+  // { id, cambios, modo?, miembros? }: guardar el editor de un grupo de proteína. Cada cosa con su sello, como editar:
+  // - `cambios`: el nombre y las veces (`cambios`, como editarBloque, sin `quitar`: los dos son obligatorios);
+  // - `modo`: "semanal" o "veces", **solo si la persona ha cambiado la opción** (lo decide opGrupo). Su sello es el de
+  //   `weeklyPattern` (la decisión del modo); lo que contiene el patrón no viaja nunca, porque se rehace con los números de
+  //   los platos (aplicada → patronesAlDia). Así, un número cambiado en un aparato que no ha visto que el otro pasó el grupo
+  //   a «X veces» no vuelve a poner el patrón (ronda 1 de la revisión del diseño, M1). «semanal» pone uno vacío si no tiene
+  //   (o si el que tiene no es de dos semanas: logica/grupos.js); «veces» lo quita;
+  // - `miembros`: `{ <id>: { peso?, vecesSemanas? } }`, cada campo con su sello. Un plato que ya no está (o que ya no es
+  //   de este grupo) se salta.
+  // Resultado: descartada si el grupo ya no existe (D-R4-2); si no gana nada, descartada si faltaba alguno de los platos
+  // cambiados (como editarIngrediente con un plato borrado) y hecha si no.
+  editarGrupo: {
+    claves: () => [CLAVE_DATOS],
+    datos: (a) => {
+      if (!a || !esId(a.id) || !esObjeto(a.cambios)) return null;
+      const r = Object.keys(a.cambios).map((c) => dato(`blocks.${a.id}.${c}`));
+      if (a.modo !== undefined) r.push(dato(rutaModo(a.id)));
+      if (esObjeto(a.miembros)) {
+        for (const [mid, c] of Object.entries(a.miembros)) if (esObjeto(c)) Object.keys(c).forEach((k) => r.push(dato(`ingredients.${mid}.${k}`)));
+      }
+      return r;
+    },
+    aplicar(estados, a, ctx) {
+      exigir(a && esId(a.id) && esObjeto(a.cambios), "editarGrupo: grupo o cambios no válidos");
+      exigir(Object.keys(a.cambios).every((c) => CAMPOS_GRUPO.includes(c)), "editarGrupo: un campo del grupo no se puede editar");
+      exigir(a.cambios.name === undefined || esTexto(a.cambios.name), "editarGrupo: nombre no válido");
+      exigir(a.cambios.cicloFrecuencia === undefined || esVecesDelGrupo(a.cambios.cicloFrecuencia), "editarGrupo: veces no válidas");
+      exigir(a.modo === undefined || MODOS_GRUPO.includes(a.modo), "editarGrupo: modo no válido");
+      exigir(a.miembros === undefined || (esObjeto(a.miembros) &&
+        Object.entries(a.miembros).every(([mid, c]) => esId(mid) && cambiosDePlatoValidos(c))), "editarGrupo: platos no válidos");
+      const doc = datosDe(estados);
+      const bloques = lista(doc.blocks);
+      const grupo = bloques.find(conId(a.id));
+      if (!grupo) return descartada();
+      const padres = ["blocks", rutaObjeto("blocks", a.id)];
+      const r = camposQueGanan(doc, { cambios: Object.entries(a.cambios), quitar: [] }, ctx, rutaCampo("blocks", a.id), padres);
+      let d = r.doc;
+      let cambia = r.cambia;
+      let nuevo = r.cambia ? aplicarCampos(grupo, r.ganan) : grupo;
+      if (a.modo !== undefined && ganaTodas(ctx, d, [...padres, rutaModo(a.id)])) {
+        d = conSello(d, rutaModo(a.id), ctx);
+        cambia = true;
+        if (a.modo === "semanal" && !tienePatron(nuevo)) nuevo = { ...nuevo, weeklyPattern: PATRON_VACIO() };
+        if (a.modo === "veces" && nuevo.weeklyPattern !== undefined) {
+          nuevo = { ...nuevo };
+          delete nuevo.weeklyPattern;
+        }
+      }
+      let platos = lista(doc.ingredients);
+      let faltaAlguno = false;
+      for (const [mid, c] of Object.entries(a.miembros || {})) {
+        if (!platos.some((p) => conId(mid)(p) && p.blockId === a.id)) {
+          faltaAlguno = true;
+          continue;
+        }
+        const rp = camposQueGanan(d, { cambios: Object.entries(c), quitar: [] }, ctx, rutaCampo("ingredients", mid), [RUTA_INGREDIENTES, rutaObjeto("ingredients", mid)]);
+        if (!rp.cambia) continue;
+        d = rp.doc;
+        cambia = true;
+        platos = platos.map((p) => (conId(mid)(p) ? aplicarCampos(p, rp.ganan) : p));
+      }
+      if (!cambia) return faltaAlguno ? descartada() : hecha();
+      return aplicada({ ...d, blocks: bloques.map((b) => (conId(a.id)(b) ? nuevo : b)), ingredients: platos });
+    },
+  },
+  // { id }: borrar un grupo de proteína (decisión de Pablo: sus platos se borran con él, después de un aviso que los
+  // nombra). Se lleva **todo plato con ese `blockId`** en ese momento, también si el grupo ya no está (no queda ninguno
+  // escondido), y deja el sello del grupo y el de cada plato: en cada plato, el más nuevo entre el suyo y el que tuviera
+  // (así una creación repetida tras una respuesta perdida no lo vuelve a poner, y una hecha después no sale ganando ni
+  // perdiendo por el borrado; crearMiembro). Un plato que otro aparato le añadió y que llegó antes que el borrado se va
+  // también, aunque no saliera en el aviso: es lo que se espera de borrar un grupo, y la otra salida (un plato que no se ve
+  // en ninguna pantalla) es peor. El grupo de cerrados no se borra (decisión de Pablo, D7): ninguna pantalla lo manda.
+  quitarBloque: {
+    claves: () => [CLAVE_DATOS],
+    aplicar(estados, a, ctx) {
+      exigir(a && esId(a.id), "quitarBloque: id no válido");
+      const doc = datosDe(estados);
+      const bloques = lista(doc.blocks);
+      const grupo = bloques.find(conId(a.id));
+      exigir(!grupo || grupo.category !== "cerrado", "quitarBloque: el grupo de platos cerrados no se borra");
+      const ruta = rutaObjeto("blocks", a.id);
+      if (!ganaTodas(ctx, doc, ["blocks", ruta])) return hecha();
+      let d = conSello(doc, ruta, ctx);
+      const delGrupo = (p) => esObjeto(p) && p.blockId === a.id;
+      const platos = lista(doc.ingredients);
+      for (const p of platos.filter(delGrupo)) {
+        const rp = esId(p.id) ? rutaObjeto("ingredients", p.id) : null;
+        if (rp && gana(ctx, d, rp)) d = conSello(d, rp, ctx);
+      }
+      const quedan = platos.some(delGrupo) ? platos.filter((p) => !delGrupo(p)) : doc.ingredients;
+      return aplicada({ ...d, blocks: bloques.filter((b) => !conId(a.id)(b)), ingredients: quedan });
+    },
+  },
+};
+
 const OPERACIONES_CATALOGO = {
   // { alimento } · { id, cambios, quitar? } · { id }: upsertFood (crear o editar, según si ya está) y deleteFood. Un
   // alimento de la semilla quitado así no vuelve con la migración (logica/migraciones.js, `decidido`), ni un campo suyo
@@ -696,8 +882,10 @@ const OPERACIONES_CATALOGO = {
   crearRegla: crearEn("rules", "crearRegla", "regla"),
   editarRegla: editarEn("rules", "editarRegla"),
   quitarRegla: quitarEn("rules", "quitarRegla"),
-  // { id, cambios, quitar? }: updateBlock (los bloques son heredados: hoy no se crean ni se borran).
+  // { id, cambios, quitar? }: updateBlock (hoy, solo las veces del grupo de platos cerrados, desde su ventana de la
+  // frecuencia; los de proteína se editan con editarGrupo, arriba).
   editarBloque: editarEn("blocks", "editarBloque"),
+  ...OPERACIONES_GRUPOS,
 };
 
 // ---------- Comidas hechas ----------
@@ -949,11 +1137,20 @@ const OPS_CATALOGO = {
 //   el aviso de D-R4-2, en vez de volver a crearlo con lo editado (D-R4-2, opción b);
 // - sin `antes` (undefined): algo que se aplica al momento, como la afinidad de un combo desde el detalle de una comida:
 //   editar el que hay con ese id en lo que se ve, o crear si no hay ninguno.
+// Crear un plato de un grupo (diseño 14, grupos del catálogo) no es crearIngrediente:
+// - uno de la carpeta `cerrado` va **siempre** con crearPlatoCerrado, traiga o no `blockId` (el grupo lo decide la
+//   operación al aplicarse: así nunca hay dos grupos de cerrados);
+// - uno con `blockId` (un plato de un grupo de proteína), con crearMiembro, que se descarta si el grupo ya no existe.
 export function opGuardarEnCatalogo(actual, campoLista, nuevo, antes) {
   const nombres = OPS_CATALOGO[campoLista];
   if (!nombres || !esObjeto(nuevo) || !esId(nuevo.id)) return null;
   const objetos = lista(actual && actual[campoLista]);
   const desde = antes === undefined ? objetos.find(conId(nuevo.id)) || null : antes;
+  if (desde === null && campoLista === "ingredients" && nuevo.category === "cerrado") {
+    const { blockId, ...plato } = nuevo;
+    return op("crearPlatoCerrado", { plato });
+  }
+  if (desde === null && campoLista === "ingredients" && esId(nuevo.blockId)) return op("crearMiembro", { miembro: { ...nuevo } });
   if (desde === null) return op(nombres.crear, { [nombres.arg]: { ...nuevo } });
   if (!esObjeto(desde) || !esId(desde.id)) return null;
   const visto = objetos.find(conId(desde.id));
@@ -976,6 +1173,52 @@ export function opBloque(actual, id, cambio) {
   const desde = bloque || {};
   const c = cambiosParaEditar(desde, { ...desde, ...cambio }, desde, { ignorar: ["id"] });
   return c ? op("editarBloque", { id, ...c }) : null;
+}
+
+// «Crear grupo» en Proteínas: el nombre, las veces y si empieza en «Distinto cada semana» (con un patrón vacío, que se
+// rellena con los números de los platos que se le añadan). `id`: uno nuevo, que decide la pantalla (uid()). Sin nombre o
+// sin unas veces válidas (1-28, como la ventana de la frecuencia), nada: el editor no deja guardar así.
+export function opCrearGrupo({ id, name, cicloFrecuencia, semanal }) {
+  if (!esId(id) || !esTexto(name) || !esVecesDelGrupo(cicloFrecuencia)) return null;
+  return op("crearBloque", {
+    bloque: { id, name, category: "proteina", cicloFrecuencia, ...(semanal ? { weeklyPattern: PATRON_VACIO() } : {}) },
+  });
+}
+
+// Guardar el editor de un grupo de proteína. `antes` es lo que enseñaba el editor al abrirse y `despues`, lo que tiene al
+// guardar, los dos con la forma de `estadoEditorGrupo` (logica/grupos.js): `{ name, cicloFrecuencia, semanal, platos: {
+// <id>: { peso, vecesSemanas } } }`. Como cambiosParaEditar: solo lo cambiado desde `antes` que no sea ya lo que se ve.
+// - el nombre y las veces, en `cambios`;
+// - el modo («Distinto cada semana» o «X veces»), en `modo` y **solo si la persona ha cambiado la opción**: se compara como
+//   «tiene o no tiene patrón», nunca por su contenido (que es derivado: si se comparara el patrón entero, cambiar un número
+//   de la tabla mandaría también el modo, con hora nueva, y volvería a poner el patrón que otro aparato acaba de quitar);
+// - el peso y los números de cada plato, en `miembros`.
+// Si el grupo ya no está en lo que se ve (lo ha borrado otro aparato), se compara con `antes` y se manda: la operación se
+// descarta, con el aviso de D-R4-2. Sin nada cambiado, null.
+export function opGrupo(actual, id, antes, despues) {
+  if (!esId(id) || !esObjeto(antes) || !esObjeto(despues)) return null;
+  const grupo = lista(actual && actual.blocks).find(conId(id));
+  const visto = grupo ? estadoEditorGrupo(grupo, actual.ingredients) : antes;
+  const delGrupo = (e) => ({ name: e.name, cicloFrecuencia: e.cicloFrecuencia });
+  const c = cambiosParaEditar(delGrupo(antes), delGrupo(despues), delGrupo(visto));
+  const args = { id, cambios: c ? c.cambios : {} };
+  if (!!despues.semanal !== !!antes.semanal && !!despues.semanal !== !!visto.semanal) args.modo = despues.semanal ? "semanal" : "veces";
+  const miembros = {};
+  const platosAntes = esObjeto(antes.platos) ? antes.platos : {};
+  const platosVistos = esObjeto(visto.platos) ? visto.platos : {};
+  for (const [mid, p] of Object.entries(esObjeto(despues.platos) ? despues.platos : {})) {
+    if (!esObjeto(platosAntes[mid])) continue;
+    const cm = cambiosParaEditar(platosAntes[mid], p, platosVistos[mid] || platosAntes[mid]);
+    if (cm && Object.keys(cm.cambios).length) miembros[mid] = cm.cambios;
+  }
+  if (Object.keys(miembros).length) args.miembros = miembros;
+  if (!Object.keys(args.cambios).length && !args.modo && !args.miembros) return null;
+  return op("editarGrupo", args);
+}
+
+// Borrar un grupo de proteína (con sus platos). Se manda aunque ya no esté, como los demás «quitar».
+export function opQuitarGrupo(id) {
+  return esId(id) ? op("quitarBloque", { id }) : null;
 }
 
 // Marcar o desmarcar una comida de `fecha` (toggleComidaCompletada): `registro` es lo que se comió (registroComida,

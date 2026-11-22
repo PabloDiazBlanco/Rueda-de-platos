@@ -15,6 +15,7 @@ const FILES_TO_CACHE = [
   "./logica/buzon-avisos.js", "./logica/consentimientos.js", "./logica/zip.js", "./logica/xlsx.js",
   "./logica/exportacion.js", "./logica/versiones.js", "./logica/sincro-sellos.js", "./logica/sincro-operaciones.js",
   "./logica/sincro-cola.js", "./logica/sincro-motor.js", "./logica/datos-operaciones.js", "./logica/sincro-registro.js",
+  "./logica/grupos.js",
 ];
 
 // ---------- Notificaciones push en segundo plano (Fase 6) ----------
