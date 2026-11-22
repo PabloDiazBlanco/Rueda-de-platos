@@ -23,20 +23,29 @@ export const AREAS_DEL_MOTOR = Object.freeze([
 // con un `{ ...a, ...b }` a secas, la segunda taparía a la primera sin que nadie lo notara, y las operaciones de la cola
 // con ese nombre se aplicarían con el código de otra (una operación nunca cambia de significado: §5.1, regla 7). Por eso
 // lanza, y el motor no arranca (la carga falla como sin conexión y validacion/ lo marca en rojo).
+// Las claves con plantilla (`patrones`, los meses del entreno desde S3) también se juntan, y una clave fija de cualquier área
+// que encaje en el patrón de otra (o de la suya) también lanza: el motor la daría por fija y por plantilla a la vez, y una
+// misma clave tendría dos migraciones. S5 traerá otro patrón (las comidas por meses).
 export function juntarAreas(areas) {
   const claves = {};
   const operaciones = {};
-  for (const { area, claves: c, operaciones: o } of areas) {
+  const patrones = [];
+  for (const { area, claves: c, patrones: p, operaciones: o } of areas) {
     for (const [nombre, def] of Object.entries(c || {})) {
       if (Object.prototype.hasOwnProperty.call(claves, nombre)) throw new Error(`La clave ${nombre} está en dos áreas del motor (la segunda, ${area})`);
       claves[nombre] = def;
     }
+    for (const x of p || []) patrones.push({ ...x, area });
     for (const [nombre, def] of Object.entries(o || {})) {
       if (Object.prototype.hasOwnProperty.call(operaciones, nombre)) throw new Error(`La operación ${nombre} está en dos áreas del motor (la segunda, ${area})`);
       operaciones[nombre] = def;
     }
   }
-  return { claves, operaciones };
+  for (const nombre of Object.keys(claves)) {
+    const p = patrones.find((x) => x.patron instanceof RegExp && x.patron.test(nombre));
+    if (p) throw new Error(`La clave ${nombre} encaja en un patrón del motor (el del área ${p.area})`);
+  }
+  return { claves, patrones: patrones.map(({ area, ...x }) => x), operaciones };
 }
 
 // El registro del motor de la app (sincro-operaciones.js, `crearRegistro`).

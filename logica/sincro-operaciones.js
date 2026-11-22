@@ -39,7 +39,13 @@ import { congelar, iguales, PODA_MS, podarSellos, selloMaximo, compararSellos } 
 export const APLICADA = "aplicada";
 export const HECHA = "hecha";
 export const DESCARTADA = "descartada";
-const RESULTADOS = [APLICADA, HECHA, DESCARTADA];
+// Un cuarto resultado, **solo para las operaciones directas** (`motor.directa`, subtarea S3; las que leen todos los meses
+// del entreno): «no he escrito nada porque me falta leer algo; repíteme con estas claves». Pasa cuando otro aparato crea un
+// mes justo mientras se rehace el índice: la operación lleva sus claves decididas al crearla, y Firestore, al repetir la
+// transacción, vuelve a leer esas mismas, no el mes nuevo. Una operación de la cola no puede darlo (se aparta): la cola no
+// sabría con qué repetirla.
+export const REPETIR = "repetir";
+const RESULTADOS = [APLICADA, HECHA, DESCARTADA, REPETIR];
 
 // Por qué se aparta una operación (lo guarda la cola en `motivo`).
 export const MOTIVOS = Object.freeze({
@@ -57,10 +63,12 @@ const textoError = (e) => String((e && (e.message || e.code)) || e).slice(0, 300
 
 // Las claves que lleva el motor y las operaciones que sabe hacer esta copia de la app.
 // - `claves`: `{ "<clave>": definición }`; `patrones`: `[{ patron: RegExp, def }]` para las que se forman con una
-//   plantilla (los meses del entreno, en S3). Una definición de clave lleva:
-//   - `migrar(guardado)`: lo leído (ya como JSON, nunca `null`) en la forma de hoy. **Determinista** (§5.6: la
+//   plantilla (los meses del entreno, desde S3). El patrón tiene que ir anclado (`^…$`) y con el prefijo de la clave: con
+//   `test` sin anclar, cualquier clave que lo contuviera sería del motor. Una definición de clave lleva:
+//   - `migrar(guardado, clave)`: lo leído (ya como JSON, nunca `null`) en la forma de hoy. **Determinista** (§5.6: la
 //     pantalla y la transacción tienen que dar lo mismo; un id que falte se deriva del contenido, nunca con `uid()`).
-//     Si encuentra una versión mayor, lanza el error de logica/versiones.js (`exigirVersionConocida`);
+//     Si encuentra una versión mayor, lanza el error de logica/versiones.js (`exigirVersionConocida`). La clave hace falta
+//     en las de plantilla (un mes del entreno lleva su mes dentro); las demás no la usan;
 //   - opcionales: `podar(valor, ahora)` (por defecto, `podarSellos`) y `selloMaximo(valor, ahora)` (por defecto, el de
 //     `_sellos`), para las claves que guardan sus marcas en otro sitio (los menús, en S4).
 // - `operaciones`: `{ "<nombre>": { claves(args), aplicar(estados, args, ctx), datos?(args) } }`:
@@ -70,7 +78,15 @@ const textoError = (e) => String((e && (e.message || e.code)) || e).slice(0, 300
 //     `{ id, creada, ahora }`. Devuelve `{ resultado, estados? }` con solo las claves que cambia;
 //   - `datos(args)` (opcional): los datos que pone, como textos únicos («clave|ruta»). Solo para las operaciones «pon» o
 //     «editar», cuyo efecto no depende de nada más que esos datos: una nueva que cubre todos los de otra pendiente la
-//     sustituye en la cola (compactar, §5.4). Sin `datos`, nunca se compacta.
+//     sustituye en la cola (compactar, §5.4). Sin `datos`, nunca se compacta;
+//   - `sinCargar: true` (opcional, subtarea S3): se puede hacer aunque alguna de sus claves **de plantilla** no se haya
+//     podido cargar todavía (terminar un entreno sin conexión el día 1, con el mes nuevo sin leer). Solo para las que
+//     **crean** y que, sobre un documento que no existe, siempre se aplican (nunca «hecha» ni «descartada»). Mientras esa
+//     clave no tenga foto del servidor es **provisional**: en lo que se ve cuenta como «no existe», pero solo para estas
+//     operaciones (sincro-motor.js, `hacer` y `recalcular`; diseño de S3, §2.2);
+//   - `soloDirecta: true` (opcional, S3): solo se hace con `motor.directa`, en una transacción en el momento y con conexión,
+//     nunca por la cola (las que leen todos los meses del entreno: no caben en la cola ni se pueden enseñar antes de
+//     hacerlas). `hacer` las rechaza.
 export function crearRegistro({ claves = {}, patrones = [], operaciones = {} } = {}) {
   const exactas = new Map(Object.entries(claves));
   for (const [clave, def] of exactas) {
@@ -89,12 +105,15 @@ export function crearRegistro({ claves = {}, patrones = [], operaciones = {} } =
     const p = patrones.find((x) => x.patron.test(clave));
     return p ? p.def : null;
   };
+  const esDePatron = (clave) => typeof clave === "string" && !exactas.has(clave) && patrones.some((x) => x.patron.test(clave));
   const operacion = (nombre) => (typeof nombre === "string" && ops.has(nombre) ? ops.get(nombre) : null);
   return Object.freeze({
     clave: definicionClave,
     operacion,
-    // Las claves que se escuchan desde el principio (las de un patrón se abren cuando hacen falta, en su subtarea).
+    // Las claves que se escuchan desde el principio. Las de un patrón se escuchan mientras alguien las usa o la cola tiene
+    // entradas suyas (sincro-motor.js, `clavesAEscuchar`).
     clavesFijas: () => [...exactas.keys()],
+    esDePatron,
     // Las claves que toca una entrada de la cola según el código de esta copia, sin repetir; null si no se puede saber
     // (operación desconocida, `claves()` que lanza o que devuelve una clave que el motor no lleva).
     clavesDe(entrada) {
@@ -156,7 +175,7 @@ export function leerDocumento(def, clave, texto) {
   }
   if (valor === null || typeof valor !== "object") throw errorIlegible(clave, "no es un documento");
   try {
-    return def.migrar(valor);
+    return def.migrar(valor, clave);
   } catch (e) {
     if (e && e.versionMayor) throw e;
     throw errorIlegible(clave, e);
@@ -182,12 +201,15 @@ export function ordenar(entradas) {
 //   «aplicada»: una operación que dice «aplicada» sin cambiar nada cuenta como «hecha»);
 // - `{ faltan: true }`: alguna de sus claves no está en `estados` (no se ha cargado; solo pasa al calcular lo que se ve);
 // - `{ apartar: motivo, error? }`: no se puede aplicar (desconocida, vieja, lanza...).
-export function aplicarOperacion(registro, entrada, estados, ahora) {
+// Con `directa` (la llama `motor.directa`, sin la cola), una operación `soloDirecta` se aplica y puede dar «repetir»
+// (`{ estados, resultado: "repetir", repetir: [claves] }`); sin él, las dos cosas son un fallo del código y se aparta.
+export function aplicarOperacion(registro, entrada, estados, ahora, { directa = false } = {}) {
   const def = registro.operacion(entrada && entrada.op);
   if (!def) return { apartar: MOTIVOS.DESCONOCIDA };
   if (typeof entrada.creada !== "number" || !Number.isFinite(entrada.creada) || typeof entrada.id !== "string") {
     return { apartar: MOTIVOS.MAL_FORMADA };
   }
+  if (!!def.soloDirecta !== directa) return { apartar: MOTIVOS.LANZA, error: def.soloDirecta ? "solo se puede hacer directa, nunca por la cola" : "no es una operación directa" };
   if (entrada.creada < ahora - PODA_MS) return { apartar: MOTIVOS.VIEJA };
   const claves = registro.clavesDe(entrada);
   if (!claves) return { apartar: MOTIVOS.LANZA, error: "no se han podido calcular sus claves" };
@@ -204,6 +226,12 @@ export function aplicarOperacion(registro, entrada, estados, ahora) {
     return { apartar: MOTIVOS.LANZA, error: textoError(e) };
   }
   if (!r || !RESULTADOS.includes(r.resultado)) return { apartar: MOTIVOS.LANZA, error: "no devuelve un resultado conocido" };
+  if (r.resultado === REPETIR) {
+    if (!directa) return { apartar: MOTIVOS.LANZA, error: "solo una operación directa puede pedir que se repita" };
+    const repetir = Array.isArray(r.repetir) ? [...new Set(r.repetir)].filter((c) => typeof c === "string") : [];
+    if (!repetir.length || repetir.some((c) => !registro.clave(c))) return { apartar: MOTIVOS.LANZA, error: "pide repetir sin decir con qué claves" };
+    return { estados, resultado: REPETIR, repetir };
+  }
   if (r.resultado !== APLICADA) return { estados, resultado: r.resultado };
   const nuevos = r.estados && typeof r.estados === "object" ? r.estados : {};
   let fuera = null;
@@ -231,8 +259,9 @@ export function aplicarOperacion(registro, entrada, estados, ahora) {
 // - `resultados`: `{ id: "aplicada" | "hecha" | "descartada" }`;
 // - `apartar`: `[{ id, motivo, error }]`, las que no se han podido aplicar (las demás siguen: una operación rota no
 //   frena a las de detrás);
-// - `existentes`: las claves que existían al leer; `vistoMax`: la hora más alta de sus sellos (para el reloj del motor).
-export function aplicarGrupo({ registro, leidos, claves, entradas, ahora, existian = new Set() }) {
+// - `existentes`: las claves que existían al leer; `vistoMax`: la hora más alta de sus sellos (para el reloj del motor);
+// - `repetir`: `{ id: [claves] }`, solo con `directa` (una operación directa que pide repetirse con más claves; S3).
+export function aplicarGrupo({ registro, leidos, claves, entradas, ahora, existian = new Set(), directa = false }) {
   const iniciales = {};
   const existentes = [];
   let vistoMax = 0;
@@ -252,13 +281,15 @@ export function aplicarGrupo({ registro, leidos, claves, entradas, ahora, existi
   let estados = iniciales;
   const resultados = {};
   const apartar = [];
+  const repetir = {};
   for (const entrada of entradas) {
-    const r = aplicarOperacion(registro, entrada, estados, ahora);
+    const r = aplicarOperacion(registro, entrada, estados, ahora, { directa });
     if (r.apartar || r.faltan) {
       apartar.push({ id: entrada.id, motivo: r.apartar || MOTIVOS.LANZA, error: r.error || (r.faltan ? "toca una clave fuera de su grupo" : null) });
       continue;
     }
     resultados[entrada.id] = r.resultado;
+    if (r.resultado === REPETIR) repetir[entrada.id] = r.repetir;
     estados = r.estados;
   }
   const escribir = {};
@@ -269,21 +300,33 @@ export function aplicarGrupo({ registro, leidos, claves, entradas, ahora, existi
     const podado = typeof def.podar === "function" ? def.podar(fin, ahora) : podarSellos(fin, ahora);
     escribir[clave] = JSON.stringify(podado);
   }
-  return { escribir, resultados, apartar, existentes, vistoMax };
+  return { escribir, resultados, apartar, existentes, vistoMax, repetir };
 }
 
 // Lo que se ve (§5.7): la base (lo último que ha dicho el servidor de cada clave, ya migrado) con las operaciones de la
 // cola aplicadas encima, en orden. Las que no se pueden aplicar se devuelven en `apartar` (el motor las aparta); las que
 // tocan una clave aún sin cargar se saltan. Una descartada (lo que editaba ya no existe) simplemente no cambia nada: el
 // aviso sale cuando el servidor lo confirme.
-export function vistaDe({ registro, base, entradas, ahora }) {
+// `provisionales` (S3, diseño de S3 §2.2): claves de plantilla que aún no tienen foto del servidor pero sí operaciones
+// `sinCargar` en la cola (un entreno terminado sin conexión en un mes que no se había podido leer). Van en `base` como
+// `null` («no existe»), pero **solo para esas operaciones**: las demás que las tocan se saltan, como con una clave sin
+// cargar, porque aplicarlas sobre un documento inventado daría algo que no es. Y nada se aparta por lo que pase sobre una
+// provisional: sobre la de verdad podría ir bien.
+export function vistaDe({ registro, base, entradas, ahora, provisionales = null }) {
   let estados = base;
   const apartar = [];
   for (const entrada of entradas) {
+    let tocaProvisional = false;
+    if (provisionales && provisionales.size) {
+      const claves = registro.clavesDe(entrada) || [];
+      tocaProvisional = claves.some((c) => provisionales.has(c));
+      const def = registro.operacion(entrada && entrada.op);
+      if (tocaProvisional && !(def && def.sinCargar)) continue;
+    }
     const r = aplicarOperacion(registro, entrada, estados, ahora);
     if (r.faltan) continue;
     if (r.apartar) {
-      apartar.push({ id: entrada.id, motivo: r.apartar, error: r.error || null });
+      if (!tocaProvisional) apartar.push({ id: entrada.id, motivo: r.apartar, error: r.error || null });
       continue;
     }
     estados = r.estados;

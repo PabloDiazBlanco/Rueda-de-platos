@@ -32,12 +32,18 @@
 //   const { resultado } = motor.hacer("ponerSueno", { fecha, horas, calidad });   // se ve al momento
 //   motor.suscribirEstado(fn);                           // pendientes, apartadas, sin conexión... (la cabecera)
 //   motor.porEnviar(), motor.sinGuardar(), motor.esperarEnvio()   // cerrar sesión y «Descargar mis datos»
+// y, para las claves con plantilla (los meses del entreno, desde S3; diseño en
+// local/auditoria-2026-11/15-r4-s3-entreno.md, §2):
+//   const soltar = motor.usar(claveMes);                // se escucha mientras alguien la use (o tenga cambios en la cola)
+//   await motor.cargar(claveMes); …; soltar();
+//   const { valores, incompletas } = await motor.leer([...meses]);   // una vez, sin quedarse escuchando
+//   const { resultado } = await motor.directa("recalcularIndice", { … });   // ahora, en una transacción, sin la cola
 // y `alAviso` (al crearlo) recibe `{ tipo: "descartada", op, args }` cuando se descarta una operación porque lo que
 // editaba ya no existe (aviso de D-R4-2), la descarte el servidor o la descarte `hacer` aquí mismo.
 
 import { congelar, iguales, observar, siguienteCreada } from "sincro-sellos";
 import {
-  APLICADA, HECHA, DESCARTADA, MOTIVOS, aplicarOperacion, aplicarGrupo, vistaDe, confirmadasQueSalen, leerDocumento,
+  APLICADA, HECHA, DESCARTADA, REPETIR, MOTIVOS, aplicarOperacion, aplicarGrupo, vistaDe, confirmadasQueSalen, leerDocumento,
   maxSelloDe, ordenar, errorCuentaEliminada,
 } from "sincro-operaciones";
 import {
@@ -126,6 +132,7 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
   const enCache = new Set(); //  claves cuya última foto ha sido de la caché (sin conexión)
   const escuchas = new Map(); // clave → { quitar }
   const reintentosEscucha = new Map(); // clave → { fallos, cancelar }
+  const usos = new Map(); //     clave de plantilla → cuántos la están usando (`usar`)
   const cargas = new Map(); //   clave → [{ resolver, rechazar }]
   let valores = new Map(); //    lo que se ve
   const suscriptores = new Map();
@@ -311,10 +318,72 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
   function entradasVisibles() {
     return ordenar([...cola.ops.filter(noApartada), ...memoria.filter(noApartada), ...locales]);
   }
-  function baseValores() {
+  // La base: lo último que ha dicho el servidor de cada clave. Con `provisionales`, además, esas claves como «no existe»
+  // (solo para calcular lo que se ve: nunca para decidir que una confirmada sale ni para apartar nada).
+  function baseValores(provisionales = null) {
     const b = {};
     for (const [clave, x] of base) if (x.valor !== undefined) b[clave] = x.valor;
+    if (provisionales) for (const k of provisionales) if (!Object.prototype.hasOwnProperty.call(b, k)) b[k] = null;
     return b;
+  }
+  const tieneBase = (clave) => base.has(clave) && base.get(clave).valor !== undefined;
+
+  // ---- Claves con plantilla (S3; diseño de S3, §2.1 y §2.2) ----
+  // Las claves provisionales: de plantilla, sin foto del servidor todavía, y tocadas por alguna operación `sinCargar` de la
+  // cola (un entreno terminado sin conexión en un mes que no se había podido leer). En lo que se ve cuentan como «no
+  // existe», pero solo para esas operaciones (vistaDe).
+  function provisionalesAhora(lista = entradasVisibles()) {
+    const s = new Set();
+    for (const e of lista) {
+      const def = registro.operacion(e && e.op);
+      if (!def || !def.sinCargar) continue;
+      for (const k of registro.clavesDe(e) || []) if (registro.esDePatron(k) && !tieneBase(k)) s.add(k);
+    }
+    return s;
+  }
+  // Lo que hay que escuchar: las claves fijas, las de plantilla que alguien está usando (`usar`, y `cargar` mientras espera)
+  // y las de plantilla que salen en una entrada de la cola pendiente o confirmada. Sin esto último, una confirmada de un mes
+  // que nadie mira no saldría nunca de la cola (sale al verse en una foto), y una pendiente no se vería sobre el mes de
+  // verdad. Las apartadas no cuentan: no se aplican.
+  function clavesAEscuchar() {
+    const s = new Set(registro.clavesFijas());
+    for (const [k, n] of usos) if (n > 0) s.add(k);
+    for (const e of [...cola.ops, ...memoria, ...locales]) {
+      if (!e || e.estado === APARTADA) continue;
+      for (const k of registro.clavesDe(e) || []) if (registro.esDePatron(k)) s.add(k);
+    }
+    return s;
+  }
+  // Una clave de plantilla que ya no hace falta deja de escucharse y se olvida (su base y lo que se ve): volver de segundo
+  // plano no vuelve a descargar los meses que se miraron una vez. Quien esperase su primera foto (no debería: `cargar` la
+  // usa mientras espera) recibe un error.
+  function soltarClave(k) {
+    const x = escuchas.get(k);
+    escuchas.delete(k);
+    if (x) {
+      try {
+        x.quitar();
+      } catch (e) {
+        // ya estaba parada
+      }
+    }
+    const r = reintentosEscucha.get(k);
+    if (r && r.cancelar) r.cancelar();
+    reintentosEscucha.delete(k);
+    base.delete(k);
+    fotoEn.delete(k);
+    enCache.delete(k);
+    rechazarCargas(k, new Error(`${k} se ha dejado de escuchar`));
+  }
+  // Pone al día lo que se escucha: abre lo que falta y suelta las de plantilla que ya no hacen falta. Lo que se ve de las
+  // soltadas desaparece en el `recalcular` que llama a esto.
+  function sincronizarEscuchas() {
+    if (!vivo) return;
+    const quiero = clavesAEscuchar();
+    if (escuchando) for (const k of quiero) escucharClave(k);
+    for (const k of new Set([...escuchas.keys(), ...reintentosEscucha.keys(), ...base.keys()])) {
+      if (registro.esDePatron(k) && !quiero.has(k)) soltarClave(k);
+    }
   }
   function notificar(clave) {
     const fns = suscriptores.get(clave);
@@ -349,9 +418,11 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
   // en la nube: lo único que escribe es la cola del aparato.
   function recalcular() {
     if (!vivo) return;
+    sincronizarEscuchas();
     const t = ahora();
     const entradasAhora = entradasVisibles();
-    const { valores: nuevos, apartar } = vistaDe({ registro, base: baseValores(), entradas: entradasAhora, ahora: t });
+    const provisionales = provisionalesAhora(entradasAhora);
+    const { valores: nuevos, apartar } = vistaDe({ registro, base: baseValores(provisionales), entradas: entradasAhora, ahora: t, provisionales });
     ponerValores(nuevos);
     // Solo se apartan las pendientes: una confirmada que ya no se puede aplicar está en el servidor y sale de la cola
     // por su camino (revisarConfirmadas). Si se pidiera apartarla, `marcar` no la cambiaría y se volvería a pedir sin fin.
@@ -375,6 +446,12 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
   }
   // Las confirmadas que ya no cambian nada en la foto salen; las que siguen cambiando algo pasado un rato (con una foto
   // llegada después de confirmarse) vuelven a pendiente y se reenvían (§5.7, R3-M2).
+  // Y una confirmada no sale hasta que **cada clave que escribió su transacción** (`escritas`) ha traído una foto desde que
+  // empezó a enviarse (diseño de S3, §2.3; M11 de su revisión). Terminar un entreno escribe el borrador, el mes y el índice,
+  // y sus fotos llegan por separado: si llega antes la del mes, la operación ya no cambiaría nada (la sesión está en el
+  // mes) y saldría, y hasta la foto del índice lo que se ve perdería la sesión en el índice. Una clave escrita siempre trae
+  // foto (cambia, al menos, un sello) y siempre se escucha (las fijas, y las de plantilla mientras tengan entradas). Las
+  // confirmadas de antes de esto no llevan `escritas`: salen como siempre.
   function revisarConfirmadas(t = ahora()) {
     const confirmadas = ordenar([...cola.ops, ...memoria].filter((e) => e.estado === CONFIRMADA));
     if (!confirmadas.length) {
@@ -382,7 +459,13 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
       return;
     }
     programarRepaso();
-    const salen = new Set(confirmadasQueSalen({ registro, base: baseValores(), entradas: confirmadas, ahora: t }));
+    const porId = new Map(confirmadas.map((e) => [e.id, e]));
+    const fotosAlDia = (e) => {
+      const escritas = e && Array.isArray(e.escritas) ? e.escritas : [];
+      const desde = desdeCuandoFoto(e);
+      return escritas.every((k) => (fotoEn.get(k) || 0) >= desde);
+    };
+    const salen = new Set(confirmadasQueSalen({ registro, base: baseValores(), entradas: confirmadas, ahora: t }).filter((id) => fotosAlDia(porId.get(id))));
     const repender = confirmadas.filter((e) => {
       if (salen.has(e.id)) return false;
       const claves = clavesParaAgrupar(e) || [];
@@ -421,11 +504,11 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
     programarRepaso();
   }
   // Cambia el estado de unas entradas, estén en la cola compartida o en la memoria de esta pestaña.
-  function cambiarEntradas({ confirmar = [], quitar = [], apartar = [], repender = [] }, { enviadaEn } = {}) {
+  function cambiarEntradas({ confirmar = [], quitar = [], apartar = [], repender = [] }, { enviadaEn, escritas = null } = {}) {
     const t = ahora();
     const ids = [...confirmar, ...quitar, ...apartar.map((a) => a.id), ...repender];
     ids.forEach((id) => cambiando.add(id));
-    const cambios = { confirmar, quitar, apartar, repender, ahora: t, enviadaEn: esNumero(enviadaEn) ? enviadaEn : t };
+    const cambios = { confirmar, quitar, apartar, repender, ahora: t, enviadaEn: esNumero(enviadaEn) ? enviadaEn : t, escritas };
     memoria = marcar({ ops: memoria }, cambios).ops;
     locales = marcar({ ops: locales }, { ...cambios, confirmar: [], repender: [] }).ops;
     return modificarCola((c) => marcar(c, cambios)).finally(() => {
@@ -523,6 +606,8 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
   // ---- Escucha (§5.7) ----
   function escucharClave(clave) {
     if (!vivo || !escuchando || bloqueo || cuentaEliminada || escuchas.has(clave)) return;
+    // Una de plantilla solo si hace falta (un reintento programado cuando aún la usaba alguien no la vuelve a abrir).
+    if (registro.esDePatron(clave) && !clavesAEscuchar().has(clave)) return;
     const reintento = reintentosEscucha.get(clave);
     if (reintento && reintento.cancelar) {
       reintento.cancelar();
@@ -820,7 +905,7 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
     const apartar = r.apartar || [];
     apartar.forEach((a) => avisar(`Cambio apartado al enviarlo (${a.motivo}${a.error ? ": " + a.error : ""}): no se aplica ni se envía, y se guarda en este aparato.`));
     entradas.forEach((e) => aislar.delete(e.id));
-    await cambiarEntradas({ confirmar, quitar, apartar }, { enviadaEn: t0 });
+    await cambiarEntradas({ confirmar, quitar, apartar }, { enviadaEn: t0, escritas: r.escritas || [] });
     if (vivo) descartadas.forEach((e) => avisarApp({ tipo: "descartada", id: e.id, op: e.op, args: e.args }));
   }
   function esperarTrasFallo(claves) {
@@ -897,15 +982,25 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
   // - "bloqueado": la app está bloqueada (versión más nueva, cuenta eliminada): no se hace nada;
   // - "error": la operación lanza (o hace algo que no debe) al aplicarla aquí: no se guarda, la consola avisa y `error`
   //   dice por qué. Es un fallo del código: el hook puede tratarlo como «no se ha podido hacer».
-  // Lanza si la operación no existe o sus claves no se han cargado (es un fallo del código, no del usuario).
+  // Lanza si la operación no existe, si es de las que solo se hacen directas (`directa`) o si sus claves no se han cargado
+  // (es un fallo del código, no del usuario). Excepción (S3): una operación `sinCargar` se acepta aunque una clave **de
+  // plantilla** suya no se haya podido cargar todavía (terminar un entreno sin conexión el día 1): se guarda, empieza a
+  // escucharse esa clave y, hasta su primera foto, se ve como si no existiera (provisional; diseño de S3, §2.2). Sobre una
+  // clave provisional, las demás operaciones lanzan como sobre una sin cargar.
   function hacer(nombre, args) {
     if (!vivo) throw new Error("El motor de sincronización está cerrado");
     if (bloqueo || cuentaEliminada) return { resultado: "bloqueado", id: null };
-    if (!registro.operacion(nombre)) throw new Error(`Operación desconocida: ${nombre}`);
+    const def = registro.operacion(nombre);
+    if (!def) throw new Error(`Operación desconocida: ${nombre}`);
+    if (def.soloDirecta) throw new Error(`${nombre} solo se hace directa (motor.directa), nunca por la cola`);
     const argsCopia = congelar(copiaJSON(args));
     const claves = registro.clavesDe({ op: nombre, args: argsCopia });
     if (!claves) throw new Error(`No se han podido calcular las claves de ${nombre}`);
-    for (const c of claves) if (!valores.has(c)) throw new Error(`${c} aún no se ha cargado`);
+    for (const c of claves) {
+      if (tieneBase(c) && valores.has(c)) continue;
+      if (def.sinCargar && registro.esDePatron(c)) continue;
+      throw new Error(`${c} aún no se ha cargado`);
+    }
     const t = ahora();
     // «Lo visto» incluye las `creada` de la cola compartida: otra pestaña puede haber creado una que aquí aún no ha
     // llegado (el evento `storage` tarda), y la de esta tiene que ir por delante (R3-M3).
@@ -915,9 +1010,10 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
     const creada = siguienteCreada(t, visto);
     visto = creada;
     const entrada = congelar({ id: nuevoId(), op: nombre, args: argsCopia, creada, claves, estado: PENDIENTE });
+    // Una clave provisional, o que lo va a ser con esta operación, entra como lo que ya se ve de ella o como «no existe».
     const estados = {};
     claves.forEach((c) => {
-      estados[c] = valores.get(c);
+      estados[c] = valores.has(c) ? valores.get(c) : null;
     });
     const r = aplicarOperacion(registro, entrada, estados, t);
     if (r.apartar) {
@@ -930,6 +1026,8 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
     if (r.resultado === DESCARTADA) avisarApp({ tipo: "descartada", id: null, op: nombre, args: argsCopia });
     if (r.resultado !== APLICADA) return { resultado: r.resultado, id: null };
     locales.push(entrada);
+    // Si toca un mes que no se escuchaba, empieza a escucharse ya (para verlo con lo de verdad y para que salga de la cola).
+    sincronizarEscuchas();
     contarCreacion(t);
     // Es la más nueva: aplicarla sobre lo que se ve da lo mismo que recalcularlo todo.
     const nuevos = {};
@@ -946,11 +1044,18 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
   // Espera a la primera foto del servidor de la clave y devuelve lo que se ve. Falla como el getDoc de hoy: sin
   // conexión (la primera foto llega de la caché), si no se puede leer, si es de una versión más nueva o si la cuenta
   // parece eliminada. Así useCargaInicial sigue enseñando «Reintentar» (y nunca el alta encima de una cuenta con datos).
+  // Una clave de plantilla se usa mientras se espera (si no, la siguiente vuelta la soltaría antes de su foto) y se suelta
+  // al acabar: quien quiera seguir viéndola la tiene que `usar`.
   function cargar(clave) {
     if (!vivo) return Promise.reject(new Error("El motor de sincronización está cerrado"));
     if (!registro.clave(clave)) return Promise.reject(new Error(`El motor no lleva la clave ${clave}`));
     if (bloqueo) return Promise.reject(errorVersionMayor(bloqueo));
     if (cuentaEliminada) return Promise.reject(errorCuentaEliminada(clave));
+    if (!registro.esDePatron(clave)) return esperarFoto(clave);
+    const soltar = usar(clave);
+    return esperarFoto(clave).finally(soltar);
+  }
+  function esperarFoto(clave) {
     const b = base.get(clave);
     if (b && b.error) return Promise.reject(b.error);
     if (b && b.valor !== undefined) return Promise.resolve(valores.get(clave));
@@ -961,6 +1066,145 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
       cargas.get(clave).push({ resolver, rechazar });
     });
   }
+  // Una clave de plantilla (un mes del entreno) se escucha mientras alguien la use. Devuelve la función que deja de usarla
+  // (una vez; llamarla otra vez no hace nada). Las fijas se escuchan siempre: no hace falta usarlas.
+  function usar(clave) {
+    if (!vivo || !registro.esDePatron(clave)) return () => {};
+    usos.set(clave, (usos.get(clave) || 0) + 1);
+    if (escuchando) escucharClave(clave);
+    let suelta = false;
+    return () => {
+      if (suelta) return;
+      suelta = true;
+      const n = (usos.get(clave) || 1) - 1;
+      if (n > 0) usos.set(clave, n);
+      else usos.delete(clave);
+      if (vivo) recalcular();
+    };
+  }
+
+  // Lee unas claves una vez, sin quedarse escuchando, para lo que solo pinta (la ficha de un ejercicio o Progreso leen todos
+  // los meses del entreno: escucharlos todos haría bajarlos otra vez en cada vuelta a la app). Diseño de S3, §2.1.
+  // - una clave que se escucha y ya tiene foto del servidor da lo que se ve (con lo pendiente encima);
+  // - una provisional (sin foto, con un `sinCargar` en la cola) da lo que se ve, y va en `incompletas`: quien pinta avisa de
+  //   que a ese mes le puede faltar algo;
+  // - una que se escucha sin foto todavía la espera, como `cargar`;
+  // - las demás se leen del servidor en **una sola** transacción de solo lectura, con su migración. No hace falta poner lo
+  //   pendiente encima: una clave con entradas en la cola siempre se escucha.
+  // Devuelve `{ valores: { clave: valor | null }, incompletas: [claves] }`; falla como cualquier lectura (sin conexión,
+  // ilegible, versión mayor, que bloquea, o cuenta eliminada).
+  async function leer(claves) {
+    if (!vivo) throw new Error("El motor de sincronización está cerrado");
+    if (bloqueo) throw errorVersionMayor(bloqueo);
+    const lista = [...new Set(claves || [])];
+    if (cuentaEliminada) throw errorCuentaEliminada(lista[0] || "");
+    for (const c of lista) if (!registro.clave(c)) throw new Error(`El motor no lleva la clave ${c}`);
+    const fuera = {};
+    const incompletas = [];
+    const esperas = [];
+    const delServidor = [];
+    const provisionales = provisionalesAhora();
+    for (const c of lista) {
+      const b = base.get(c);
+      if (b && b.error) throw b.error;
+      if (tieneBase(c)) fuera[c] = valores.has(c) ? valores.get(c) : null;
+      else if (provisionales.has(c)) {
+        fuera[c] = valores.has(c) ? valores.get(c) : null;
+        incompletas.push(c);
+      } else if (escuchas.has(c) || reintentosEscucha.has(c)) esperas.push(cargar(c).then((v) => { fuera[c] = v === undefined ? null : v; }));
+      else delServidor.push(c);
+    }
+    if (delServidor.length) {
+      let leidos;
+      try {
+        ({ leidos } = await obtenerNube().transaccion(delServidor, (textos) => ({ escribir: {}, leidos: textos })));
+      } catch (e) {
+        if (vivo && e && e.versionMayor) bloquearPorVersion(e.info);
+        else if (vivo && e && e.code === "unavailable") marcarConexion(false);
+        throw e;
+      }
+      if (!vivo) throw new Error("El motor de sincronización está cerrado");
+      const t = ahora();
+      for (const c of delServidor) {
+        const texto = leidos ? leidos[c] : null;
+        if (texto === null || texto === undefined) {
+          fuera[c] = null;
+          continue;
+        }
+        let valor;
+        try {
+          valor = congelar(leerDocumento(registro.clave(c), c, texto));
+        } catch (e) {
+          if (e && e.versionMayor) bloquearPorVersion(e.info);
+          throw e;
+        }
+        existio.add(c);
+        visto = observar(visto, maxSelloDe(registro.clave(c), valor, t), t);
+        fuera[c] = valor;
+      }
+      marcarConexion(true);
+    }
+    await Promise.all(esperas);
+    return { valores: fuera, incompletas };
+  }
+
+  // Hace ahora, en una transacción y sin pasar por la cola, una operación `soloDirecta` (diseño de S3, §2.4): las del entreno
+  // que leen todos los meses (corregir o borrar un entreno pasado, importar, deshacer una importación, rehacer el índice).
+  // Necesitan conexión: no caben en la cola (una importación de dos años ocupa más que su presupuesto) y no se pueden
+  // enseñar antes de hacerlas. Cada intento hace lo mismo que un envío: lee, mira versión y pausa (protegerVersiones), migra,
+  // aplica, escribe solo lo que cambia y comprueba que no haya desaparecido una clave que existía. Con un id y una `creada`
+  // del reloj del motor, como las de la cola (sus sellos ganan a lo que este aparato ha visto).
+  // Devuelve `{ resultado, repetir?, escritas }`: «aplicada», «hecha» (no cambiaba nada; también al repetirse tras una
+  // respuesta perdida), «descartada» (lo que editaba ya no existe) o «repetir» (le falta leer algo: `repetir` dice qué
+  // claves; no se ha escrito nada). No avisa por su cuenta: decide la pantalla. Lanza sin conexión, con la app bloqueada,
+  // con la cuenta eliminada, si el servidor lo rechaza o si la operación lanza. Lo que se ve se pone al día con las fotos.
+  async function directa(nombre, args) {
+    if (!vivo) throw new Error("El motor de sincronización está cerrado");
+    if (bloqueo) throw errorVersionMayor(bloqueo);
+    const def = registro.operacion(nombre);
+    if (!def) throw new Error(`Operación desconocida: ${nombre}`);
+    if (!def.soloDirecta) throw new Error(`${nombre} no es una operación directa: va por la cola (hacer)`);
+    const argsCopia = congelar(copiaJSON(args));
+    const claves = registro.clavesDe({ op: nombre, args: argsCopia });
+    if (!claves) throw new Error(`No se han podido calcular las claves de ${nombre}`);
+    if (cuentaEliminada) throw errorCuentaEliminada(claves[0]);
+    const t = ahora();
+    const guardada = leerGuardada();
+    if (!guardada) throw errorVersionMayor(bloqueo || {});
+    visto = observar(visto, maxCreada([...guardada.ops, ...memoria, ...locales], t), t);
+    const creada = siguienteCreada(t, visto);
+    visto = creada;
+    const entrada = congelar({ id: nuevoId(), op: nombre, args: argsCopia, creada, claves, estado: PENDIENTE });
+    const existian = new Set(claves.filter((k) => existio.has(k)));
+    let r;
+    try {
+      r = await obtenerNube().transaccion(claves, (leidos) => {
+        const x = aplicarGrupo({ registro, leidos, claves, entradas: [entrada], ahora: ahora(), existian, directa: true });
+        return { escribir: x.escribir, resultados: x.resultados, apartar: x.apartar, existentes: x.existentes, vistoMax: x.vistoMax, repetir: x.repetir, escritas: Object.keys(x.escribir) };
+      });
+    } catch (e) {
+      if (vivo) {
+        if (e && e.versionMayor) bloquearPorVersion(e.info);
+        else if (e && e.cuentaEliminada) marcarCuentaEliminada(e.clave);
+        else if (e && e.code === "unavailable") marcarConexion(false);
+      }
+      throw e;
+    }
+    if (!vivo) throw new Error("El motor de sincronización está cerrado");
+    marcarConexion(true);
+    visto = observar(visto, r.vistoMax, ahora());
+    [...(r.existentes || []), ...(r.escritas || [])].forEach((k) => existio.add(k));
+    if (r.apartar && r.apartar.length) {
+      const a = r.apartar[0];
+      avisar(`La operación directa ${nombre} no se ha podido hacer (${a.motivo}${a.error ? ": " + a.error : ""}).`);
+      const e = new Error(`${nombre}: ${a.error || a.motivo}`);
+      e.motivo = a.motivo;
+      throw e;
+    }
+    const resultado = r.resultados ? r.resultados[entrada.id] : undefined;
+    return { resultado, ...(resultado === REPETIR ? { repetir: (r.repetir && r.repetir[entrada.id]) || [] } : {}), escritas: r.escritas || [] };
+  }
+
   function suscribir(clave, fn) {
     if (!suscriptores.has(clave)) suscriptores.set(clave, new Set());
     suscriptores.get(clave).add(fn);
@@ -1043,7 +1287,7 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
     adoptarColas({ soloAbandonadas: !cerrojos });
     modificarCola((c) => reanudarApartadas(c));
     escuchando = true;
-    registro.clavesFijas().forEach(escucharClave);
+    clavesAEscuchar().forEach(escucharClave);
     const mas = (f) => {
       if (typeof f === "function") quitarEventos.push(f);
     };
@@ -1066,7 +1310,7 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
         if (!vivo) return;
         fallos.clear();
         esperaHasta.clear();
-        if (escuchando) registro.clavesFijas().forEach(escucharClave);
+        if (escuchando) clavesAEscuchar().forEach(escucharClave);
         enviar();
       }));
     }
@@ -1084,7 +1328,7 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
   function volverAEscuchar() {
     if (!vivo || bloqueo || cuentaEliminada) return;
     escuchando = true;
-    registro.clavesFijas().forEach(escucharClave);
+    clavesAEscuchar().forEach(escucharClave);
     enviar();
   }
 
@@ -1132,9 +1376,12 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
   return Object.freeze({
     iniciar,
     cargar,
+    usar,
+    leer,
     valor: (clave) => valores.get(clave),
     suscribir,
     hacer,
+    directa,
     estado,
     suscribirEstado,
     entradas,

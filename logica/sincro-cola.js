@@ -128,11 +128,13 @@ export function anadir(cola, entrada, registro) {
 // quitado). Devuelve la misma cola si no cambia nada.
 // - `confirmar`: ya están en el servidor (se marcan con la hora, para la ventana de §5.7, y con `enviadaEn`, cuándo
 //   empezó la transacción: una foto llegada desde entonces cuenta como «posterior» para volver a pendiente). Vale también
-//   para una que otra pestaña había apartado mientras salía: si el servidor la tiene, está confirmada;
+//   para una que otra pestaña había apartado mientras salía: si el servidor la tiene, está confirmada. Con `escritas`
+//   (las claves que escribió su transacción; S3), se guardan en la entrada: no sale de la cola hasta que cada una ha
+//   traído una foto desde `enviadaEn` (sincro-motor.js, `revisarConfirmadas`; diseño de S3, §2.3);
 // - `quitar`: fuera (hechas, descartadas, o confirmadas que ya se ven en la foto);
 // - `apartar`: `[{ id, motivo, error }]`, solo las pendientes;
 // - `repender`: confirmadas que vuelven a `pendiente` para enviarse otra vez.
-export function marcar(cola, { confirmar = [], quitar = [], apartar = [], repender = [], ahora, enviadaEn = ahora }) {
+export function marcar(cola, { confirmar = [], quitar = [], apartar = [], repender = [], ahora, enviadaEn = ahora, escritas = null }) {
   const conf = new Set(confirmar);
   const fuera = new Set(quitar);
   const rep = new Set(repender);
@@ -145,8 +147,8 @@ export function marcar(cola, { confirmar = [], quitar = [], apartar = [], repend
       continue;
     }
     if (conf.has(e.id) && e.estado !== CONFIRMADA) {
-      const { motivo, error, apartadaEn, ...resto } = e;
-      ops.push({ ...resto, estado: CONFIRMADA, confirmadaEn: ahora, enviadaEn });
+      const { motivo, error, apartadaEn, escritas: _antes, ...resto } = e;
+      ops.push({ ...resto, estado: CONFIRMADA, confirmadaEn: ahora, enviadaEn, ...(Array.isArray(escritas) ? { escritas: [...escritas] } : {}) });
       cambia = true;
       continue;
     }
@@ -157,7 +159,7 @@ export function marcar(cola, { confirmar = [], quitar = [], apartar = [], repend
       continue;
     }
     if (rep.has(e.id) && e.estado === CONFIRMADA) {
-      const { confirmadaEn, enviadaEn: _enviada, ...resto } = e;
+      const { confirmadaEn, enviadaEn: _enviada, escritas: _escritas, ...resto } = e;
       ops.push({ ...resto, estado: PENDIENTE });
       cambia = true;
       continue;

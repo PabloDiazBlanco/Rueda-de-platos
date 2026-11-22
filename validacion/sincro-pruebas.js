@@ -333,6 +333,14 @@ function crearAparato(mundo, nube, { nombre = "a", desfase = 0, conCerrojos = tr
       pendientes.clear();
       for (const [o, foto] of lista) if (o.vivo) o.alFoto(foto);
     },
+    // Solo las retenidas de una clave (S3: las fotos de dos documentos escritos a la vez pueden llegar por separado).
+    entregarFotosDe(clave) {
+      for (const [o, foto] of [...pendientes]) {
+        if (o.clave !== clave) continue;
+        pendientes.delete(o);
+        if (o.vivo) o.alFoto(foto);
+      }
+    },
     soltarFotos() {
       aparato.retenerFotos = false;
       aparato.entregarFotos();

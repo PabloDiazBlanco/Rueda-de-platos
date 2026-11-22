@@ -208,20 +208,42 @@ const valorRecord = (r) => (r === null || r === undefined ? null : typeof r === 
 
 // Mete una sesión en el índice (sin tocar el recuento de meses). Los récords se actualizan solo si la
 // sesión los supera estrictamente: a igualdad, se queda la fecha de la primera vez.
-function anotarSesion(indice, sesion, ejercicioDe, pesoCorporal) {
+// **Anotar una sesión que ya cuenta no cambia nada** (R4, S3; diseño en local/auditoria-2026-11/15-r4-s3-entreno.md, §4.1):
+// con el motor de sincronización, el mes y el índice llegan en fotos distintas, y lo que se ve puede aplicar un momento
+// «terminar este entreno» sobre un índice que ya lo tiene. Por eso «la última vez» de cada ejercicio se calcula de una vez
+// con todas sus series hechas en la sesión (juntando las veces que salga) y, si ya era de esta sesión, se sustituye en vez
+// de añadirle series; los récords ya lo cumplían (solo cambian si se superan estrictamente). Rehacer el índice da lo mismo
+// que antes: un ejercicio repetido en la sesión sigue juntando sus series en «la última vez» y contando una sola sesión.
+// El número de sesiones por ejercicio (`sesiones`, que no enseña ninguna pantalla) sí sube si se anota otra vez una sesión
+// que ya no es la última de ese ejercicio: solo es exacto tras rehacer el índice.
+// Con `conRutinas: false` (la anotación del motor sobre un índice que no tiene `rutinas`), no se crea `rutinas`: su falta
+// es la señal de que el índice es de antes de G4 y hay que rehacerlo (§4.3 y §4.4 del diseño de S3). Con `contar: false`
+// (la sesión ya estaba en su mes: ya se contó), el número de sesiones de cada ejercicio no sube: así anotarla otra vez es
+// del todo idempotente, también si ya no es la última de ese ejercicio.
+function anotarSesion(indice, sesion, ejercicioDe, pesoCorporal, { conRutinas = true, contar = true } = {}) {
   const ejercicios = { ...indice.ejercicios };
   const fecha = fechaLocal(sesion.inicio);
+  // Las series hechas de cada ejercicio en la sesión, en orden, juntando las veces que salga.
+  const hechasDe = {};
+  (sesion.ejercicios || []).forEach((ej) => {
+    const hechas = (ej.series || []).filter((s) => s.hecha);
+    if (hechas.length) hechasDe[ej.ejercicioId] = [...(hechasDe[ej.ejercicioId] || []), ...hechas.map(copiaSerie)];
+  });
+  const vistos = new Set();
   (sesion.ejercicios || []).forEach((ej) => {
     const hechas = (ej.series || []).filter((s) => s.hecha);
     if (!hechas.length) return;
     const previo = ejercicios[ej.ejercicioId] || { ultima: null, records: {}, sesiones: 0 };
     const nuevo = { ...previo, records: { ...previo.records } };
-    // Si el mismo ejercicio sale dos veces en la sesión, cuenta una sola sesión.
-    const yaContada = previo.ultima && previo.ultima.sesionId === sesion.id;
-    if (!yaContada) nuevo.sesiones = (previo.sesiones || 0) + 1;
-    if (!previo.ultima || new Date(sesion.inicio) >= new Date(previo.ultima.inicio)) {
-      const series = yaContada ? [...previo.ultima.series, ...hechas.map(copiaSerie)] : hechas.map(copiaSerie);
-      nuevo.ultima = { sesionId: sesion.id, fecha, inicio: sesion.inicio, series };
+    // Si el mismo ejercicio sale dos veces en la sesión, cuenta una sola sesión; y si ya es la última de este ejercicio
+    // (se anota otra vez), tampoco.
+    if (!vistos.has(ej.ejercicioId)) {
+      vistos.add(ej.ejercicioId);
+      const yaContada = previo.ultima && previo.ultima.sesionId === sesion.id;
+      if (!yaContada && contar) nuevo.sesiones = (previo.sesiones || 0) + 1;
+      if (yaContada || !previo.ultima || new Date(sesion.inicio) >= new Date(previo.ultima.inicio)) {
+        nuevo.ultima = { sesionId: sesion.id, fecha, inicio: sesion.inicio, series: hechasDe[ej.ejercicioId] };
+      }
     }
     const e = ejercicioDe(ej.ejercicioId);
     const mejores = mejoresDeEjercicioEnSesion(ej, e || "peso_reps", pesoCorporal);
@@ -233,6 +255,7 @@ function anotarSesion(indice, sesion, ejercicioDe, pesoCorporal) {
     });
     ejercicios[ej.ejercicioId] = nuevo;
   });
+  if (!conRutinas && !(indice.rutinas && typeof indice.rutinas === "object")) return { ...indice, ejercicios };
   let rutinas = indice.rutinas || {};
   if (sesion.rutinaId) {
     const previa = rutinas[sesion.rutinaId];
@@ -267,6 +290,53 @@ export function actualizarIndiceConSesion(indice, sesion, ejercicioDe, pesoCorpo
   const conMes = { ...indice, meses: { ...indice.meses, [mes]: (indice.meses[mes] || 0) + 1 } };
   return anotarSesion(conMes, sesion, ejercicioDe, pesoCorporal);
 }
+
+// La anotación del motor de sincronización al terminar un entreno (R4, S3: `terminarSesion`, logica/entreno-operaciones.js;
+// diseño en local/auditoria-2026-11/15-r4-s3-entreno.md, §4.1). Es otra que `actualizarIndiceConSesion` porque tiene que
+// poder aplicarse dos veces sin cambiar nada (lo que se ve la aplica un momento sobre un índice que ya la tiene) y porque
+// no puede borrar la señal de «hay que rehacerlo»:
+// - el mes es el que se decidió al terminar (`mes`), no `mesDe(inicio)`, que depende de la zona horaria del aparato que
+//   envía;
+// - `meses[mes]` pasa a ser **el mayor** entre lo que había y `cuenta` (las sesiones del mes tras añadir la nueva). En la
+//   transacción el mes se ha leído y es la cuenta exacta; en pantalla, con un mes que aún no se ha podido leer, no se pierden
+//   las que el índice ya contaba. Un mes solo baja o sale del índice al rehacerlo leyéndolo (`reconstruirIndice`);
+// - no toca `calculo` ni crea `rutinas` si falta (`anotarSesion` con `conRutinas: false`);
+// - sobre un índice que aún no existe (el primer entreno de la cuenta), parte de `indiceVacio()`, que ya trae `calculo` y
+//   `rutinas`;
+// - `contar: false` si la sesión ya estaba en su mes (se contó cuando entró): anotarla otra vez no cambia nada.
+export function anotarSesionMotor(indice, sesion, { mes, cuenta, ejercicioDe, pesoCorporal, contar = true }) {
+  const base = indice && typeof indice === "object" ? indice : indiceVacio();
+  const meses = { ...(base.meses || {}) };
+  meses[mes] = Math.max(Number(meses[mes]) || 0, Number(cuenta) || 0);
+  return anotarSesion({ ...base, meses, ejercicios: base.ejercicios || {} }, sesion, ejercicioDe, pesoCorporal, { conRutinas: false, contar });
+}
+
+// La migración del índice en el motor (S3, §4.3 del diseño). La de siempre (`migrarIndice`) completa `rutinas` y pone
+// `calculo` al de esta copia, y devuelve aparte si hay que rehacerlo. Con el motor la migración se aplica a cada foto y en
+// cada intento de la transacción, y quien lo usa solo ve lo migrado: así se perdería la señal de «hay que rehacerlo», y cada
+// entreno terminado en una copia vieja **bajaría** el `calculo` de un índice rehecho por una más nueva. Esta solo completa
+// la forma (`meses` y `ejercicios`) y deja `calculo` y la falta de `rutinas` como están; con una versión mayor lanza (R12).
+// Quien lo usa mira `calculo` y `rutinas` para saber si hay que rehacerlo (`hayQueRehacerIndice`).
+export function migrarIndiceMotor(guardado) {
+  exigirVersionConocida(guardado, V_INDICE, CLAVE_INDICE);
+  const valor = { ...guardado };
+  if (!valor.meses || typeof valor.meses !== "object") valor.meses = {};
+  if (!valor.ejercicios || typeof valor.ejercicios !== "object") valor.ejercicios = {};
+  if (valor.version !== V_INDICE) valor.version = V_INDICE;
+  return valor;
+}
+
+// ¿Hay que rehacer este índice? (§4.4 del diseño de S3.) Si no tiene `calculo` o es de una regla anterior a la de esta
+// copia, o si no tiene `rutinas` (es de antes de G4). Uno con `calculo` **mayor** lo hizo una versión más nueva de la app y
+// no se toca: si no, dos aparatos con versiones distintas se lo rehacían el uno al otro. Un índice que no existe no hace
+// falta rehacerlo (no hay entrenos).
+export function hayQueRehacerIndice(indice) {
+  if (!indice || typeof indice !== "object") return false;
+  const calculo = Number(indice.calculo);
+  if (!Number.isFinite(calculo) || calculo < CALCULO_INDICE) return true;
+  return !(indice.rutinas && typeof indice.rutinas === "object");
+}
+export const VERSION_CALCULO_INDICE = CALCULO_INDICE;
 
 // Meses con sesiones, del más antiguo al más reciente.
 export const mesesDelIndice = (indice) => Object.keys((indice && indice.meses) || {}).filter((m) => indice.meses[m] > 0).sort();
