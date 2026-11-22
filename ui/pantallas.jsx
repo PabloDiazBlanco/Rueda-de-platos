@@ -320,12 +320,12 @@ function PantallaCocinar({ data, idioma, setTab, premium, catalogo, despensa, vo
           data={data}
           despensa={despensa}
           onGuardarComoCerrado={(sugerencia) => {
-            const bloqueCerrado = (data.blocks || []).find((b) => b.category === "cerrado");
-            if (!bloqueCerrado) return; // no debería pasar: siempre hay un bloque de cerrados por defecto
+            // Sin `blockId`: el grupo de cerrados lo elige la operación al guardarse (crearPlatoCerrado,
+            // logica/datos-operaciones.js), y si la cuenta aún no tiene ninguno (las creadas desde el 14-sep), lo crea.
+            // Hasta el diseño 14 (grupos del catálogo) aquí se salía sin hacer nada si no había grupo.
             catalogo.setEditing({
               mode: "new",
               category: "cerrado",
-              blockId: bloqueCerrado.id,
               ingredient: { name: sugerencia.nombre, composicion: sugerencia.composicion },
             });
           }}

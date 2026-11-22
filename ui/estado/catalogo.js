@@ -15,10 +15,14 @@
 //   no se han tocado. Si el otro aparato lo ha borrado, lo editado no lo vuelve a crear: se descarta y sale el aviso de
 //   D-R4-2;
 // - borrar es «quitar» con su hora: si otro aparato lo había editado antes, no vuelve.
+// Los grupos (diseño 14, grupos del catálogo; logica/grupos.js): crear uno de proteína, guardar su editor (solo lo cambiado
+// desde que se abrió) y borrarlo con sus platos. Un plato nuevo de un grupo, o uno cerrado, se guarda como los demás
+// ingredientes (upsertIngredient): opGuardarEnCatalogo decide crearMiembro o crearPlatoCerrado.
 // Cada función devuelve el resultado del motor (lo que no cambia nada no hace nada: «hecha»; crear algo mal formado,
 // «error»: ver `guardar`).
 import { useState } from "react";
-import { opGuardarEnCatalogo, opQuitarDelCatalogo, opBloque } from "datos-operaciones";
+import { uid } from "comun";
+import { opGuardarEnCatalogo, opQuitarDelCatalogo, opBloque, opCrearGrupo, opGrupo, opQuitarGrupo } from "datos-operaciones";
 
 export function useCatalogo(datos, { alBorrarAlimento } = {}) {
   const [editing, setEditing] = useState(null); // { mode: 'new'|'edit', category, ingredient }
@@ -28,6 +32,8 @@ export function useCatalogo(datos, { alBorrarAlimento } = {}) {
   const [confirmDeleteFood, setConfirmDeleteFood] = useState(null);
   const [editingRule, setEditingRule] = useState(null);
   const [confirmDeleteRule, setConfirmDeleteRule] = useState(null);
+  const [editingGroup, setEditingGroup] = useState(null); // { mode: 'new' } o { mode: 'edit', block }
+  const [confirmDeleteGroup, setConfirmDeleteGroup] = useState(null); // el grupo que se va a borrar
   const hacer = (o) => (o ? datos.hacer(o.nombre, o.args) : "hecha");
 
   // `antes`: el objeto con que se abrió el editor, `null` si se abrió para crear uno nuevo; sin él (undefined), se decide
@@ -85,10 +91,29 @@ export function useCatalogo(datos, { alBorrarAlimento } = {}) {
     return hacer(opBloque(datos.actual(), blockId, patch));
   }
 
+  // «Crear grupo»: el id nuevo se decide aquí, al crearlo (las operaciones son deterministas).
+  function createGroup({ name, cicloFrecuencia, semanal }) {
+    return hacer(opCrearGrupo({ id: uid(), name, cicloFrecuencia, semanal }));
+  }
+
+  // Guardar el editor de un grupo: `antes`, lo que enseñaba al abrirse; `despues`, lo que tiene al guardar (con la forma
+  // de estadoEditorGrupo, logica/grupos.js). Se manda solo lo cambiado desde `antes` que no sea ya lo que se ve.
+  function saveGroup(id, antes, despues) {
+    return hacer(opGrupo(datos.actual(), id, antes, despues));
+  }
+
+  // Borrar un grupo con todos sus platos (tras el aviso que los nombra).
+  function deleteGroup(id) {
+    const r = hacer(opQuitarGrupo(id));
+    setConfirmDeleteGroup(null);
+    return r;
+  }
+
   return {
     editing, setEditing, confirmDelete, setConfirmDelete, editingFrequency, setEditingFrequency,
     editingFood, setEditingFood, confirmDeleteFood, setConfirmDeleteFood, editingRule, setEditingRule,
-    confirmDeleteRule, setConfirmDeleteRule,
+    confirmDeleteRule, setConfirmDeleteRule, editingGroup, setEditingGroup, confirmDeleteGroup, setConfirmDeleteGroup,
     upsertIngredient, deleteIngredient, upsertFood, deleteFood, upsertRule, deleteRule, updateBlock,
+    createGroup, saveGroup, deleteGroup,
   };
 }

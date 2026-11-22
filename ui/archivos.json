@@ -6,6 +6,7 @@
   "ui/ajustes/privacidad.jsx",
   "ui/catalogo/alimentos.jsx",
   "ui/catalogo/categoria.jsx",
+  "ui/catalogo/grupo.jsx",
   "ui/catalogo/modales.jsx",
   "ui/catalogo/platos.jsx",
   "ui/catalogo/reglas.jsx",

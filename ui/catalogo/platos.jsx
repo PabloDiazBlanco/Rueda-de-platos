@@ -1,6 +1,7 @@
 // ---------- ui/catalogo/platos.jsx ----------
 // Configuración de comidas: tarjetas de ingredientes y bloques, y los modales para crearlos,
-// editarlos, borrarlos o cambiar su frecuencia.
+// editarlos, borrarlos o cambiar su frecuencia. El editor de un grupo de proteína y su aviso de borrar están en
+// ui/catalogo/grupo.jsx (diseño 14, grupos del catálogo).
 import React, { useState, useRef } from "react";
 import { Plus, Trash2, Pencil, AlertCircle, Link2 } from "lucide-react";
 import { composedMacros, fmt } from "macros";
@@ -10,6 +11,8 @@ import { CATEGORY_META } from "../comun/categorias.js";
 import { ModalShell, Field, inputStyle, ModalBtn, IconBtn } from "../comun/modal.jsx";
 import { MacroPill } from "../comun/tarjetas.jsx";
 import { FUENTE_TEXTO } from "../estilos.js";
+import { tienePatron, lineaDelGrupo, numeroDelPlato, platosDelGrupo, totalesDeLaSemana, esNumeroDeVeces, TOPE_SEMANA } from "grupos";
+import { nombreDeGrupo, lineaDeVeces } from "./grupo.jsx";
 
 function ruleSummary(ing, idioma) {
   if (ing.ruleType === "base") return t(idioma, "catalogo.baseDelMenu");
@@ -95,7 +98,22 @@ export function IngredientCard({ ingredient, data, onEdit, onDelete, extraNote, 
   );
 }
 
-export function BlockCard({ block, data, members, onUpdateBlock, onEditMember, onDeleteMember, onAddMember, onEditFrequency, showProbabilities, idioma }) {
+// La tarjeta de un grupo. De proteína: lápiz (su editor, `onEditGroup`) y papelera (`onDeleteGroup`), la etiqueta de su
+// frecuencia, una línea de explicación que dice lo que hace el menú (lineaDelGrupo, logica/grupos.js; ningún grupo enseña ya
+// su `distribucion`, decisión de Pablo D4) y en cada plato su número (D3: «peso 3» o, con patrón, «2 y 1»; «—» si le
+// faltan). El de platos cerrados: el lápiz de sus veces (`onEditFrequency`), sin papelera (no se borra, D7) ni línea (la de la
+// pantalla ya lo explica), cada plato con su %, y sin su botón «Añadir al grupo» (la pantalla tiene «Añadir plato cerrado»,
+// D2): el botón solo sale con `onAddMember`.
+export function BlockCard({ block, data, members, onEditMember, onDeleteMember, onAddMember, onEditFrequency, onEditGroup, onDeleteGroup, showProbabilities, idioma }) {
+  const esCerrado = block.category === "cerrado";
+  const semanal = !esCerrado && tienePatron(block);
+  const linea = esCerrado ? null : lineaDelGrupo(block, data ? data.ingredients : members);
+  const numeroDe = (m) => {
+    const n = numeroDelPlato(block, m);
+    if (!("semanas" in n)) return t(idioma, "catalogo.grupo.peso", { n: n.peso });
+    return n.semanas ? t(idioma, "catalogo.grupo.semanas", { a: n.semanas[0], b: n.semanas[1] }) : "—";
+  };
+  const editar = onEditGroup || onEditFrequency;
   return (
     <div
       style={{
@@ -107,7 +125,7 @@ export function BlockCard({ block, data, members, onUpdateBlock, onEditMember, o
       }}
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-        <div style={{ fontSize: 15 }}>{block.name}</div>
+        <div style={{ fontSize: 15 }}>{nombreDeGrupo(block, idioma)}</div>
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
           <div
             style={{
@@ -120,16 +138,19 @@ export function BlockCard({ block, data, members, onUpdateBlock, onEditMember, o
               borderRadius: 20,
             }}
           >
-            {t(idioma, "catalogo.grupoFrecuencia", { n: block.cicloFrecuencia })}
+            {semanal ? t(idioma, "catalogo.grupoSemanal") : t(idioma, "catalogo.grupoFrecuencia", { n: block.cicloFrecuencia })}
           </div>
-          {!block.weeklyPattern && onEditFrequency && (
-            <IconBtn onClick={() => onEditFrequency(block)}><Pencil size={11} /></IconBtn>
-          )}
+          {editar && <IconBtn onClick={() => editar(block)}><Pencil size={11} /></IconBtn>}
+          {onDeleteGroup && <IconBtn onClick={() => onDeleteGroup(block)}><Trash2 size={11} /></IconBtn>}
         </div>
       </div>
-      <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 12, color: "var(--ink-soft)", margin: "8px 0 12px 0" }}>
-        {block.distribucion}
-      </div>
+      {linea ? (
+        <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 12, color: "var(--ink-soft)", margin: "8px 0 12px 0" }}>
+          {t(idioma, `catalogo.grupo.linea.${linea}`, { n: block.cicloFrecuencia })}
+        </div>
+      ) : (
+        <div style={{ height: 12 }} />
+      )}
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
         {members.map((m) => (
           <div
@@ -154,16 +175,16 @@ export function BlockCard({ block, data, members, onUpdateBlock, onEditMember, o
                 </span>
               ) : null;
             })()}
-            {showProbabilities && (
+            {(showProbabilities || !esCerrado) && (
               <span style={{ fontFamily: FUENTE_TEXTO, fontSize: 11, color: "var(--mustard-dark)", fontWeight: 700 }}>
-                {m.probabilidad}%
+                {showProbabilities ? `${m.probabilidad}%` : numeroDe(m)}
               </span>
             )}
             <IconBtn onClick={() => onEditMember(m)}><Pencil size={11} /></IconBtn>
             <IconBtn onClick={() => onDeleteMember(m)}><Trash2 size={11} /></IconBtn>
           </div>
         ))}
-        <button
+        {onAddMember && <button
           onClick={onAddMember}
           style={{
             display: "flex",
@@ -179,7 +200,7 @@ export function BlockCard({ block, data, members, onUpdateBlock, onEditMember, o
           }}
         >
           <Plus size={12} /> {t(idioma, "catalogo.anadirAlGrupo")}
-        </button>
+        </button>}
       </div>
     </div>
   );
@@ -187,10 +208,19 @@ export function BlockCard({ block, data, members, onUpdateBlock, onEditMember, o
 
 const CAMPOS_EDITOR_INGREDIENTE = [
   "id", "name", "category", "ruleType", "active", "cantidad", "composicion", "foodId", "gramos", "peso", "blockId",
-  "freqCantidad", "freqPeriodo", "probabilidad",
+  "freqCantidad", "freqPeriodo", "probabilidad", "vecesSemanas",
 ];
 
-export function EditModal({ state, foods = [], onClose, onSave, idioma }) {
+// Un número escrito en un campo del editor: entero ≥ 0 (las veces de cada semana) o número ≥ 0 (un peso); null si no lo es.
+const enteroDe = (texto) => (String(texto).trim() === "" || !esNumeroDeVeces(Number(texto)) ? null : Number(texto));
+const pesoDe = (texto) => {
+  if (String(texto).trim() === "") return null;
+  const n = Number(texto);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+};
+const textoDe = (x) => (x === undefined || x === null ? "" : String(x));
+
+export function EditModal({ state, foods = [], blocks = [], ingredients = [], onClose, onSave, idioma }) {
   const { mode, category, blockId } = state;
   const existing = state.ingredient;
   const [name, setName] = useState(existing ? existing.name : "");
@@ -219,6 +249,25 @@ export function EditModal({ state, foods = [], onClose, onSave, idioma }) {
   });
 
   const isBlockMember = category === "cerrado" || !!blockId;
+  // Un plato de un grupo de proteína (diseño 14): su peso (grupo «X veces») o sus dos números (grupo «Distinto cada
+  // semana»). Lleva siempre las dos cosas, se vean o no (un plato nuevo, peso 1 y 1 y 1, decisión de Pablo D6): así, si
+  // otro aparato cambia la frecuencia del grupo a la vez, el plato sale igualmente; y uno que ya las tenía las conserva
+  // (si no, se borrarían al guardar y no se recuperarían al cambiar de frecuencia).
+  const grupo = blocks.find((b) => b.id === (blockId || (existing && existing.blockId))) || null;
+  const esPlatoDeProteina = isBlockMember && category !== "cerrado" && !!grupo;
+  const semanalGrupo = esPlatoDeProteina && tienePatron(grupo);
+  const [pesoGrupo, setPesoGrupo] = useState(existing ? textoDe(existing.peso) : "1");
+  const [vecesA, setVecesA] = useState(existing ? textoDe(existing.vecesSemanas && existing.vecesSemanas[0]) : "1");
+  const [vecesB, setVecesB] = useState(existing ? textoDe(existing.vecesSemanas && existing.vecesSemanas[1]) : "1");
+  // Con patrón, los dos números son obligatorios y el total de cada semana del grupo (con los demás platos) no pasa de 14,
+  // como en el editor del grupo. Un peso vacío se puede dejar (cuenta 0); uno escrito tiene que valer.
+  const numerosPlato = [enteroDe(vecesA), enteroDe(vecesB)];
+  const otros = esPlatoDeProteina ? platosDelGrupo(ingredients, grupo.id).filter((p) => !existing || p.id !== existing.id).map((p) => p.vecesSemanas) : [];
+  const totalesGrupo = totalesDeLaSemana([...otros, numerosPlato]);
+  const avisoGrupo = !esPlatoDeProteina ? null
+    : semanalGrupo && numerosPlato.some((n) => n === null) ? "grupoModal.faltanNumerosPlato"
+      : semanalGrupo && (totalesGrupo[0] > TOPE_SEMANA || totalesGrupo[1] > TOPE_SEMANA) ? "grupoModal.tope"
+        : !semanalGrupo && String(pesoGrupo).trim() !== "" && pesoDe(pesoGrupo) === null ? "grupoModal.pesoMal" : null;
   // Desayuno, media mañana, merienda y platos cerrados son "platos completos": se componen
   // sumando varios alimentos de la base de datos, en vez de enlazar uno solo directamente.
   const usesComposition = category === "desayuno" || category === "media_manana" || category === "merienda" || (isBlockMember && category === "cerrado");
@@ -275,7 +324,7 @@ export function EditModal({ state, foods = [], onClose, onSave, idioma }) {
   }
 
   function handleSave() {
-    if (!name.trim()) return;
+    if (!name.trim() || avisoGrupo) return;
     const ajenos = {};
     Object.keys(existing || {}).forEach((k) => {
       if (!CAMPOS_EDITOR_INGREDIENTE.includes(k)) ajenos[k] = existing[k];
@@ -292,8 +341,17 @@ export function EditModal({ state, foods = [], onClose, onSave, idioma }) {
         ? { composicion: composicionAGuardar() }
         : { foodId: foodId || undefined, gramos: gramos ? Number(gramos) : undefined }),
       ...(existing?.peso !== undefined ? { peso: existing.peso } : {}),
+      ...(existing?.vecesSemanas !== undefined ? { vecesSemanas: existing.vecesSemanas } : {}),
       ...(blockId ? { blockId } : existing?.blockId ? { blockId: existing.blockId } : {}),
     };
+    if (esPlatoDeProteina) {
+      // Lo escrito si vale; si no (un campo que no se ve, vacío), lo que tenía, y en uno nuevo, peso 1 y 1 y 1.
+      const pe = pesoDe(pesoGrupo);
+      if (pe !== null) ing.peso = pe;
+      else if (!existing) ing.peso = 1;
+      if (numerosPlato[0] !== null && numerosPlato[1] !== null) ing.vecesSemanas = numerosPlato;
+      else if (!existing) ing.vecesSemanas = [1, 1];
+    }
     if (!isBlockMember && ruleType === "frecuencia") {
       ing.freqCantidad = Number(freqCantidad);
       ing.freqPeriodo = freqPeriodo;
@@ -494,6 +552,38 @@ export function EditModal({ state, foods = [], onClose, onSave, idioma }) {
         </Field>
       )}
 
+      {esPlatoDeProteina && !semanalGrupo && (
+        <Field label={t(idioma, "editModal.pesoEnGrupo")}>
+          <input type="number" min={0} value={pesoGrupo} onChange={(e) => setPesoGrupo(e.target.value)} style={inputStyle} />
+          <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 11, color: "var(--ink-soft)", marginTop: 5 }}>
+            {lineaDeVeces(grupo.cicloFrecuencia, idioma)}
+          </div>
+        </Field>
+      )}
+
+      {semanalGrupo && (
+        <div style={{ display: "flex", gap: 10 }}>
+          <div style={{ flex: 1 }}>
+            <Field label={t(idioma, "editModal.vecesUnaSemana")}>
+              <input type="number" min={0} max={TOPE_SEMANA} value={vecesA} onChange={(e) => setVecesA(e.target.value)} style={inputStyle} />
+            </Field>
+          </div>
+          <div style={{ flex: 1 }}>
+            <Field label={t(idioma, "editModal.vecesLaOtra")}>
+              <input type="number" min={0} max={TOPE_SEMANA} value={vecesB} onChange={(e) => setVecesB(e.target.value)} style={inputStyle} />
+            </Field>
+          </div>
+        </div>
+      )}
+      {semanalGrupo && (
+        <p style={{ fontFamily: FUENTE_TEXTO, fontSize: 11, color: "var(--ink-soft)", margin: "-4px 0 8px" }}>{t(idioma, "catalogo.grupo.linea.semanal")}</p>
+      )}
+      {avisoGrupo && (
+        <p role="alert" style={{ fontFamily: FUENTE_TEXTO, fontSize: 12, color: "var(--rust)", margin: "0 0 8px" }}>
+          {t(idioma, avisoGrupo, { n: TOPE_SEMANA })}
+        </p>
+      )}
+
       {isBlockMember && category === "cerrado" && (
         <Field label={t(idioma, "editModal.probabilidadDentroGrupo")}>
           <input
@@ -509,7 +599,7 @@ export function EditModal({ state, foods = [], onClose, onSave, idioma }) {
 
       <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 20 }}>
         <ModalBtn onClick={onClose} variant="ghost">{t(idioma, "common.cancelar")}</ModalBtn>
-        <ModalBtn onClick={handleSave} variant="solid">{t(idioma, "common.guardar")}</ModalBtn>
+        <ModalBtn onClick={handleSave} variant="solid" disabled={!!avisoGrupo}>{t(idioma, "common.guardar")}</ModalBtn>
       </div>
     </ModalShell>
   );
@@ -532,7 +622,7 @@ export function ConfirmModal({ ingredient, onCancel, onConfirm, idioma }) {
 export function FrequencyModal({ block, onClose, onSave, idioma }) {
   const [value, setValue] = useState(block.cicloFrecuencia);
   return (
-    <ModalShell onClose={onClose} title={t(idioma, "frequencyModal.titulo", { nombre: block.name })}>
+    <ModalShell onClose={onClose} title={t(idioma, "frequencyModal.titulo", { nombre: nombreDeGrupo(block, idioma) })}>
       <Field label={t(idioma, "frequencyModal.vecesCada2Semanas")}>
         <input
           type="number"
