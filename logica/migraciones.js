@@ -87,8 +87,11 @@ export function migrateData(rawData) {
   // Pablo: carne picada 2 y 1, hamburguesa 0 y 1) y el de un plato editado con una copia de la app de antes, cuyo editor
   // borra los campos que no conoce. Si no cuadra (un plato quitado o añadido antes de este cambio, o con una copia de
   // antes), no se inventa nada: esos platos se quedan sin números y el grupo sigue como hoy, cayendo a sus veces, hasta
-  // que se completen en el editor del grupo. Unos números que la persona haya quitado con una operación del motor (su
-  // sello) no se vuelven a poner (ver decidido()). Después se rehace el patrón (abajo, patronesAlDia).
+  // que se completen en el editor del grupo. Después se rehace el patrón (abajo, patronesAlDia).
+  // Aquí no se mira `decidido()`: el sello de `ingredients.<id>.vecesSemanas` lo dejan las operaciones que **ponen** los
+  // números (editarGrupo, editarIngrediente), y ninguna los quita (para que un grupo deje de usar su patrón se cambia su
+  // modo). Mirarlo impediría justo lo que esto arregla: que una copia de antes que borre los números de un plato que ya se
+  // habían cambiado con el motor los pierda para siempre (ronda 1 de la revisión del código, M1).
   data.blocks.forEach((b) => {
     if (!tienePatron(b)) return;
     const platos = platosDelGrupo(data.ingredients, b.id);
@@ -98,7 +101,7 @@ export function migrateData(rawData) {
         (!numerosValidos(p.vecesSemanas) || (p.vecesSemanas[0] === semanaA[i] && p.vecesSemanas[1] === semanaB[i])));
     if (!cuadra) return;
     platos.forEach((p, i) => {
-      if (numerosValidos(p.vecesSemanas) || decidido(rawData, `ingredients.${p.id}.vecesSemanas`)) return;
+      if (numerosValidos(p.vecesSemanas)) return;
       p.vecesSemanas = [semanaA[i], semanaB[i]];
       changed = true;
     });

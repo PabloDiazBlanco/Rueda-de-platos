@@ -345,9 +345,13 @@ export function EditModal({ state, foods = [], blocks = [], ingredients = [], on
       ...(blockId ? { blockId } : existing?.blockId ? { blockId: existing.blockId } : {}),
     };
     if (esPlatoDeProteina) {
-      // Lo escrito si vale; si no (un campo que no se ve, vacío), lo que tenía, y en uno nuevo, peso 1 y 1 y 1.
+      // Lo escrito si vale; si no (un campo que no se ve), lo que tenía, y en uno nuevo, peso 1 y 1 y 1. Un peso que se ve
+      // y se deja vacío es 0, lo que enseña la tarjeta («peso 0»), salvo en un plato que ya venía sin peso, que se queda sin
+      // él (también cuenta 0, y así guardar sin tocar nada no manda nada). Ronda 1 de la revisión del código, S1.
       const pe = pesoDe(pesoGrupo);
+      const vacioQueSeVe = !semanalGrupo && String(pesoGrupo).trim() === "";
       if (pe !== null) ing.peso = pe;
+      else if (vacioQueSeVe && (!existing || existing.peso !== undefined)) ing.peso = 0;
       else if (!existing) ing.peso = 1;
       if (numerosPlato[0] !== null && numerosPlato[1] !== null) ing.vecesSemanas = numerosPlato;
       else if (!existing) ing.vecesSemanas = [1, 1];

@@ -465,9 +465,10 @@ function grupoDosAparatos() {
         },
       },
       {
-        // A borra el «Pollo»; B, sin conexión, le cambia el nombre en el editor del grupo (abierto con lo de antes). Al
-        // volver B: descartado con aviso, y el grupo no vuelve.
-        nombre: "Borrar un grupo mientras el otro aparato lo edita: la edición se descarta con aviso y el grupo no vuelve",
+        // A borra el «Pollo»; B, sin conexión, le cambia el nombre en el editor del grupo (abierto con lo de antes) y los
+        // gramos a la hamburguesa en el editor del plato (editarIngrediente, de S2b). Al volver B: las dos ediciones,
+        // descartadas con su aviso, y ni el grupo ni el plato vuelven.
+        nombre: "Borrar un grupo mientras el otro aparato lo edita, o edita uno de sus platos: se descartan con aviso y nada vuelve",
         ejecutar: async () => {
           const { m, nube, B, a, b } = await dos(base({ blocks: [POLLO], ingredients: [PICADA, HAMB] }));
           const copiaB = editor(b);
@@ -476,12 +477,14 @@ function grupoDosAparatos() {
           hacer(a, opQuitarGrupo("g"));
           await m.avanzar(10000);
           hacer(b, opGrupo(valor(b), "g", copiaB, { ...copiaB, name: "Pollo de B" }));
+          const hB = valor(b).ingredients.find((i) => i.id === "h");
+          hacer(b, opGuardarEnCatalogo(valor(b), "ingredients", { ...hB, gramos: 200 }, hB));
           await m.avanzar(MIN);
           B.conectar();
           await m.avanzar(10000);
           return comparar(
-            { nube: `${ids(nube.doc(D).blocks)}|${ids(nube.doc(D).ingredients)}`, b: ids(valor(b).blocks), avisos: avisos(b), colas: estadosCola(a) + estadosCola(b) },
-            { nube: "|", b: "", avisos: "descartada:editarGrupo", colas: "" }
+            { nube: `${ids(nube.doc(D).blocks)}|${ids(nube.doc(D).ingredients)}`, b: `${ids(valor(b).blocks)}|${ids(valor(b).ingredients)}`, avisos: avisos(b), colas: estadosCola(a) + estadosCola(b) },
+            { nube: "|", b: "|", avisos: "descartada:editarGrupo,descartada:editarIngrediente", colas: "" }
           );
         },
       },
@@ -578,14 +581,16 @@ function grupoDosAparatos() {
       },
       {
         // Una copia de la app de antes de este cambio escribe el documento entero quitándole sus números a la hamburguesa
-        // (su editor borra lo que no conoce). La foto siguiente lo recompone en las pantallas (0 y 1, por su posición), sin
-        // escribir nada; la siguiente operación de A ya lo guarda.
+        // (su editor borra lo que no conoce), y con ellos los `_sellos` de siempre (los conserva: copia el documento entero),
+        // entre ellos el de esos números, que se habían cambiado con el motor. La foto siguiente lo recompone en las
+        // pantallas (0 y 1, por su posición) aunque haya sello (ronda 1 de la revisión del código, M1), sin escribir nada; la
+        // siguiente operación de A ya lo guarda.
         nombre: "Una copia de antes quita los números de un plato: la foto siguiente los recompone y la siguiente operación los guarda",
         ejecutar: async () => {
           const { m, nube, a, b } = await dos(base({ blocks: [POLLO], ingredients: [PICADA, HAMB] }));
           const { vecesSemanas, ...sinNumeros } = HAMB;
           const escriturasAntes = nube.escrituras.length;
-          nube.escribirACiegas(D, JSON.stringify(base({ blocks: [POLLO], ingredients: [PICADA, sinNumeros] })));
+          nube.escribirACiegas(D, JSON.stringify(base({ blocks: [POLLO], ingredients: [PICADA, sinNumeros], _sellos: { "ingredients.h.vecesSemanas": [T0 - HORA, "antes"] } })));
           await m.avanzar(10000);
           const recompuesto = `${json(valor(a).ingredients[1].vecesSemanas)}|${json(valor(b).ingredients[1].vecesSemanas)}|${nube.doc(D).ingredients[1].vecesSemanas}|${nube.escrituras.length - escriturasAntes}`;
           const e = editor(a);

@@ -11,7 +11,7 @@
 // total de cada semana como mucho 14 (TOPE_SEMANA: la comida y la cena de los 7 días).
 import React, { useState, useRef } from "react";
 import { t } from "i18n";
-import { estadoEditorGrupo, totalesDeLaSemana, esNumeroDeVeces, VECES_MIN, VECES_MAX, TOPE_SEMANA } from "grupos";
+import { estadoEditorGrupo, platosDelGrupo, totalesDeLaSemana, esNumeroDeVeces, VECES_MIN, VECES_MAX, TOPE_SEMANA } from "grupos";
 import { ModalShell, Field, inputStyle, ModalBtn } from "../comun/modal.jsx";
 import { FUENTE_TEXTO } from "../estilos.js";
 
@@ -47,10 +47,18 @@ const comoTexto = (x) => (x === undefined || x === null ? "" : String(x));
 export function GroupEditModal({ state, data, onClose, onSave, idioma }) {
   const nuevo = state.mode === "new";
   const bloque = nuevo ? null : state.block;
-  const platos = nuevo ? [] : (data.ingredients || []).filter((i) => i.blockId === bloque.id);
   // Lo que enseñaba el editor al abrirse: con eso se compara al guardar (opGrupo manda solo lo cambiado desde aquí).
   const antes = useRef(null);
   if (!antes.current) antes.current = nuevo ? null : estadoEditorGrupo(bloque, data.ingredients);
+  // Las filas de la tabla son los platos del grupo **al abrir el editor** (los que entran en el sorteo, como la regla de
+  // logica/grupos.js), no los de cada momento: con la escucha en vivo, `data` cambia mientras está abierto. Con filas en vivo,
+  // un plato que otro aparato añadía no tenía campos y la pantalla entera se caía; y una fila que otro aparato borraba
+  // desaparecía con lo escrito en ella sin avisar (revisión del código, ronda 1, I1 y M2). Así, lo cambiado en un plato o
+  // un grupo que ya no están se manda igual, editarGrupo lo descarta y sale el aviso de D-R4-2; y un plato que llega después
+  // sale la próxima vez que se abra el editor (opGrupo ya ignora los que no estaban al abrirlo).
+  const platosAlAbrir = useRef(null);
+  if (!platosAlAbrir.current) platosAlAbrir.current = nuevo ? [] : platosDelGrupo(data.ingredients, bloque.id);
+  const platos = platosAlAbrir.current;
   const [name, setName] = useState(nuevo ? "" : bloque.name || "");
   const [veces, setVeces] = useState(nuevo ? "2" : comoTexto(bloque.cicloFrecuencia));
   const [semanal, setSemanal] = useState(nuevo ? false : antes.current.semanal);
@@ -82,14 +90,17 @@ export function GroupEditModal({ state, data, onClose, onSave, idioma }) {
       onSave({ nuevo: true, name: name.trim(), cicloFrecuencia: vecesAGuardar, semanal });
       return;
     }
-    // Cada plato con su peso y sus números: lo escrito si es válido; si no (un campo que no se ve, vacío), lo de antes.
+    // Cada plato con su peso y sus números: lo escrito si es válido; si no, lo de antes (un campo que no se ve). Un peso
+    // que se ve y se deja vacío es 0, lo que enseña la tarjeta («peso 0»), salvo en un plato que ya venía sin peso, que se
+    // queda sin él (sin mandar nada: también cuenta 0). Ronda 1 de la revisión del código, S1.
     const despues = { name: name.trim(), cicloFrecuencia: vecesAGuardar, semanal, platos: {} };
     platos.forEach((p, i) => {
       const previo = antes.current.platos[p.id] || {};
       const pe = peso(campos[p.id].peso);
+      const vacioQueSeVe = !semanal && campos[p.id].peso.trim() === "";
       const [a, b] = numeros[i];
       despues.platos[p.id] = {
-        peso: pe !== null ? pe : previo.peso,
+        peso: pe !== null ? pe : vacioQueSeVe && previo.peso !== undefined ? 0 : previo.peso,
         vecesSemanas: a !== null && b !== null ? [a, b] : previo.vecesSemanas,
       };
     });

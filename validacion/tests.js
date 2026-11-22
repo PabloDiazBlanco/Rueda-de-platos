@@ -811,9 +811,11 @@ export function crearGrupos(mod, carga) {
         },
         {
           // Un documento que ya va por el motor (con `_sellos`): el «Pollo picado» sin patrón (alguien lo pasó a «X veces»)
-          // no lo recupera, ni su explicación. Y unos números quitados con una operación del motor (el sello de
-          // `ingredients.h.vecesSemanas`) no se vuelven a poner aunque el patrón cuadre.
-          nombre: "Con el motor: el «Pollo picado» sin patrón no lo recupera, y unos números quitados con una operación no vuelven",
+          // no lo recupera, ni su explicación. Y una hamburguesa cuyos números se habían cambiado con el motor (el sello de
+          // `ingredients.h.vecesSemanas`) y que una copia de antes ha dejado sin ellos los recupera de su posición, 0 y 1:
+          // ninguna operación quita los números, así que ese sello no quiere decir «los quitó la persona» (ronda 1 de la
+          // revisión del código, M1).
+          nombre: "Con el motor: el «Pollo picado» sin patrón no lo recupera, y los números que borra una copia de antes vuelven aunque tuvieran sello",
           ejecutar: () => {
             const pollo = migrateData({ _sellos: {}, blocks: [{ id: "b1", name: "Pollo picado / hamburguesa de pollo", cicloFrecuencia: 4 }] }).data.blocks[0];
             const quitados = migrateData({
@@ -822,8 +824,8 @@ export function crearGrupos(mod, carga) {
               ingredients: [{ id: "p", blockId: "g", vecesSemanas: [2, 1] }, { id: "h", blockId: "g" }],
             }).data;
             return comparar(
-              { patron: pollo.weeklyPattern, texto: pollo.distribucion, h: quitados.ingredients[1].vecesSemanas },
-              { patron: undefined, texto: undefined, h: undefined }
+              { patron: pollo.weeklyPattern, texto: pollo.distribucion, h: JSON.stringify(quitados.ingredients[1].vecesSemanas) },
+              { patron: undefined, texto: undefined, h: JSON.stringify([0, 1]) }
             );
           },
         },
