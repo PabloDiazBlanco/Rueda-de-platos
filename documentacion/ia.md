@@ -47,6 +47,10 @@ cálculo puramente local.
 - Las recetas pueden llevar ingredientes que no están en el catálogo (lo que hay que comprar, los básicos).
   Cuando uno sí es del catálogo o de la despensa trae su `foodId` (el servidor descarta cualquiera que no
   estuviera en lo enviado) y gramos aproximados, y solo con esos se ofrece «Guardar como plato cerrado».
+  Ese botón abre el editor de platos para crear uno nuevo (`EditModal`, `ui/catalogo/platos.jsx`) con el nombre y la
+  composición ya puestos: el editor le da al plato su id y a cada fila el suyo, que no traen (sin id, desde R4 no se
+  puede crear, y las filas se cambiaban y se quitaban todas a la vez). Necesita un bloque de platos cerrados en el
+  catálogo: sin él, el botón no hace nada.
 - **Mientras piensa** (`PensandoCocina`): debajo del formulario, la cámara entra desde la cocina entera hasta
   la vitro (1 s) y se queda en la encimera vista en primera persona, con un muñón que corta un tomate a
   rodajas y otro que saltea un filete, en bucle hasta la respuesta; frases que cambian

@@ -183,7 +183,7 @@ que empieza hoy `useDatos`, ya migrado): la primera operación lo crea.
   | `pausarCiclo`, `reanudarCiclo` | `opPausarCiclo`, `opReanudarCiclo` (con el día de hoy) | Ya está en pausa / no lo está |
   | `actualizarConfigPeso`, `descartarRecordatorioHoy` | `opConfigPeso`, `opDescartarRecordatorio` | Ya es así / ya se cerró hoy |
   | `cerrarCicloPeso` | `opCerrarCiclo` (con `argsCerrarCiclo`: lo que la persona ve, la fecha y el año de hoy) | No hay ciclo abierto |
-  | `upsertFood`, `upsertIngredient`, `upsertRule` (`obj`, `antes`) | `opGuardarEnCatalogo`: crear (editor abierto para crear, `antes` null) o editar con lo cambiado desde `antes` | No ha cambiado nada |
+  | `upsertFood`, `upsertIngredient`, `upsertRule` (`obj`, `antes`) | `opGuardarEnCatalogo`: crear (editor abierto para crear, `antes` null) o editar con lo cambiado desde `antes` | No ha cambiado nada (al editar). Crear siempre da una operación: sin ella (un objeto sin id), es un fallo del editor, que se dice en la consola y vuelve como «error» |
   | `deleteFood`, `deleteIngredient`, `deleteRule` | `opQuitarDelCatalogo` (se manda aunque ya no esté: quitar es una decisión con hora) | — |
   | `updateBlock` | `opBloque` | Ya es así |
   | `toggleComidaCompletada` | `opComida` (`ponerComida` o `quitarComida`, con el día de hoy decidido al marcar) | Ya está así |
@@ -220,8 +220,9 @@ que empieza hoy `useDatos`, ya migrado): la primera operación lo crea.
   cambia de forma: `datos` sigue siendo `data-v1` entero (`null` en una cuenta que nunca ha guardado nada, que no puede
   llegar a Ajustes), así que `VERSION_EXPORTACION` sigue en 2.
 - **El tamaño de `_sellos`** (R2-S3 del diseño), medido con las operaciones de verdad: un año marcando las 4 comidas de
-  todos los días y 3 pesadas a la semana deja 1617 sellos, **~95 KB**, y un `data-v1` de **~273-293 KB** (según lleven o
-  no cambios las comidas; las comidas hechas ocupan ~157-177 KB): el 26-28 % del tope de las reglas (1 048 000 caracteres).
+  todos los días y 3 pesadas a la semana deja 1616 sellos (1460 comidas y 156 pesadas), **~95 KB**, y un `data-v1` de
+  **~273-293 KB** (según lleven o no cambios las comidas; las comidas hechas ocupan ~157-177 KB): el 26-28 % del tope de
+  las reglas (1 048 000 caracteres).
   Con la poda de 400 días, los sellos se quedan en **~104 KB** pasado el primer año; lo que sigue creciendo son las comidas
   (~170-180 KB al año), como antes de R4. Proyección: ~491 KB a los 2 años y ~681 KB a los 3; el tope llegaría hacia los
   4,9 años (sin los sellos, hacia los 5,5). Cada envío y cada foto mueven el documento entero (~290 KB tras un año de
@@ -231,7 +232,11 @@ que empieza hoy `useDatos`, ya migrado): la primera operación lo crea.
   recargar, también el alta (si en uno se pulsa «Repetir el cuestionario», el otro pasa también al cuestionario, y vuelve
   a la app cuando se termina o se salta); sin conexión, la cabecera dice «Se guardará al volver la conexión» (antes,
   «Guardando…»); un alimento de serie borrado se queda borrado (antes volvía al recargar) y un ingrediente guardado sin
-  alimento no se enlaza solo (antes, AUTO_LINK lo enlazaba al recargar).
+  alimento no se enlaza solo (antes, AUTO_LINK lo enlazaba al recargar). La pantalla de bienvenida de la primera vez
+  (`HistoriaScreen`, que vigila `watchForFirstProfileCompletion` en `auth-bootstrap.jsx`) sale cuando la foto del
+  servidor trae el alta terminada: ~1-2 s después de terminarla y, si se hizo sin conexión, al volver la red (antes salía
+  al momento, con la escritura local). En la cabecera, «Guardado» solo sale en el aparato que ha enviado algo en esa
+  visita: el que solo recibe los cambios del otro no enseña nada.
 
 ## Sellos y reloj del motor
 
@@ -323,6 +328,15 @@ que empieza hoy `useDatos`, ya migrado): la primera operación lo crea.
 - Una operación que esta copia no conoce (la dejó una más nueva y se volvió atrás, o la creó otra pestaña ya
   actualizada) no se aplica ni se envía, pero sigue en la cola: no bloquea. Por eso S1-S4 se pueden deshacer volviendo al
   código anterior; las que no conocía salen al volver a actualizar.
+- **Deshacer S2 en producción** (volver a una copia sin `data-v1` en el motor) se puede, pero tiene dos efectos:
+  - la migración de esa copia no conoce `decidido` ni `vaPorElMotor`: al abrir vuelve a poner los alimentos de serie
+    borrados con el motor y vuelve a enlazar con AUTO_LINK; como la migración «ha cambiado algo», lo guarda al abrir
+    (`data-v1` entero, con el `set` de antes);
+  - las operaciones de `data-v1` que queden en la cola son desconocidas para esa copia: no se ven y la cabecera dice
+    «Sin guardar» hasta volver a actualizar. Entonces salen con su hora de cuando se hicieron, y como lo que guardó la
+    copia vieja no lleva sellos, pueden deshacer lo que se cambió entretanto en esos mismos datos.
+
+  Si hubiera que deshacerlo, mejor arreglarlo hacia delante; y si no, recargar después todos los aparatos.
 
 ## Eliminar la cuenta y cerrar sesión
 
@@ -421,7 +435,13 @@ que empieza hoy `useDatos`, ya migrado): la primera operación lo crea.
 - Al cerrar sesión en una pestaña, otra pestaña de la misma cuenta que escriba en la cola justo antes de cerrarse puede
   dejarla de nuevo en el aparato.
 - **Coste**: cada envío lee y escribe cada clave del grupo; cada aparato que escucha paga una lectura por cambio
-  (también lo suyo), y sin caché persistente cada reconexión vuelve a descargar las claves escuchadas.
+  (también lo suyo), y sin caché persistente cada reconexión vuelve a descargar las claves escuchadas. **En datos
+  móviles, con `data-v1`** (S2b): antes, un cambio era una subida del documento entero; ahora cada envío lo baja en la
+  transacción, lo sube y lo vuelve a bajar en la escucha del propio aparato (y una bajada más en cada aparato que lo
+  escuche): unas tres veces más. Con el `data-v1` de un año de uso (~262-290 KB) son ~0,8-0,9 MB por envío. El caso peor
+  es tachar la lista del súper con un toque cada 10-20 s, que no se agrupa (cada toque sale ~1 s después): 30 artículos,
+  ~25 MB (antes, ~8 MB). Con una cuenta nueva el documento es mucho menor. Lo resuelve S5, que saca las comidas (lo que
+  más pesa) de `data-v1`; también se podría sacar antes la lista de la compra a su propia clave.
 - Las claves con plantilla (los meses del entreno) se pueden registrar (`patrones`), pero no se escuchan solas y una
   confirmada solo sale de la cola mirando una foto: S3 tiene que abrir su escucha cuando hagan falta.
 - La **cuenta eliminada en otro aparato** solo se detecta si tenía documentos de alguna clave del motor. Desde S2b eso son
@@ -451,7 +471,13 @@ que empieza hoy `useDatos`, ya migrado): la primera operación lo crea.
   - un formulario abierto (Perfil, Actividad diaria, Reparto de comidas, un editor del catálogo) no se pone al día con lo
     que llega de otro aparato mientras está abierto: enseña lo de cuando se abrió, aunque no lo pisa al guardar;
   - `comidasCompletadas` y sus sellos siguen creciendo dentro de `data-v1` (~190 KB al año con los sellos podados) hasta
-    S5 (arriba, «El tamaño de `_sellos`»).
+    S5 (arriba, «El tamaño de `_sellos`»);
+  - generar o deshacer un menú **sin conexión** y cerrar la app antes de que vuelva la red: el menú (por el camino de
+    antes) solo estaba en la memoria de Firestore y se pierde, pero el reinicio de la lista va por la cola del motor, que
+    sobrevive al cierre. Al abrir se ve el menú de antes con la lista vacía (se han perdido sus marcas) y con el
+    `generadoEn` de un menú que nunca se guardó. No rompe nada: tachar sigue funcionando (se tacha con el `generadoEn` de
+    la lista) y se arregla generando otra vez. Antes de S2b se perdían las dos cosas a la vez. S4 lo resuelve al juntar las
+    dos operaciones.
 
 ## Pruebas
 
