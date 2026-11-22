@@ -120,7 +120,9 @@ mis datos» y de los estudios: **si cambias la forma de algo guardado, actualíz
 | `rueda-de-platos:push-token-v1` | nadie: `auth-bootstrap.jsx` solo lo borra (texto plano; retirado, R8: las reglas ya no lo aceptan) | — | — | no |
 
 `data-v1` lleva `{ version, foods, ingredients, blocks, rules, perfil, perfilOnboardingDone, objetivos, pesoTracking,
-listaCompra, listaCompraSimple, comidasCompletadas }` y crece con `comidasCompletadas` (≈ 150 KB al año
+listaCompra, listaCompraSimple, comidasCompletadas }` (los grupos del catálogo, `blocks`, y los números de cada plato de un
+grupo semanal, `vecesSemanas`, campo opcional de noviembre de 2026 sin subir la versión: `menu.md`, «Grupos del catálogo») y
+crece con `comidasCompletadas` (≈ 150 KB al año
 marcando todas las comidas; el límite de un documento es 1 MiB). Las cuatro claves del entreno tienen cada una su
 versión en `VERSIONES` (`entrenoCatalogo`, `entrenoIndice`, `entrenoBorrador`, `entrenoMes`), para poder subir
 una sin las otras (salvo la forma de una sesión, que va en dos de ellas: «Subir una versión», abajo).

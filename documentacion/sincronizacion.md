@@ -143,7 +143,8 @@ deciden como hoy: `cambiosEntre` (solo lo cambiado desde que se abrió la pantal
 | `actualizarConfigPeso` · `descartarRecordatorioHoy` | `configurarPeso {cambios}` · `descartarRecordatorio {fecha}` | Campo a campo con su sello |
 | `upsertFood`, `upsertIngredient`, `upsertRule` | `crear… {objeto}` y `editar… {id, cambios, quitar?}` | Crear no hace nada si el id ya está; editar se descarta si ya no existe (D-R4-2) |
 | `deleteFood`, `deleteIngredient`, `deleteRule` | `quitarAlimento`, `quitarIngrediente`, `quitarRegla {id}` | Dejan su sello. Quitar un alimento lo desvincula de los ingredientes (sin sello: es una consecuencia); la despensa, por el camino de hoy hasta S4 |
-| `updateBlock` | `editarBloque {id, cambios}` | Como editar |
+| `updateBlock` | `editarBloque {id, cambios}` | Como editar (hoy, solo las veces del grupo de platos cerrados) |
+| (nuevas, grupos del catálogo) | `crearBloque`, `crearPlatoCerrado`, `crearMiembro`, `editarGrupo`, `quitarBloque` | Abajo, «Grupos del catálogo» |
 | `toggleComidaCompletada` | `ponerComida {fecha, tipo, registro}` · `quitarComida {fecha, tipo}` | «Pon» y «quita» con sello por día y tipo; el descuento de la despensa, por el camino de hoy hasta S4 |
 | `toggleMarcadoCompra` | `marcarFila {lista, generadoEn, fila, marcada}` | «Pon» o «quita»; descartada si la lista es de otro menú |
 | generar y deshacer menú (la lista) | `reiniciarLista {lista, generadoEn}` | Una operación propia de `data-v1` hasta S4 (los menús siguen por el camino de hoy); se queda la del reinicio hecho más tarde |
@@ -183,9 +184,10 @@ que empieza hoy `useDatos`, ya migrado): la primera operación lo crea.
   | `pausarCiclo`, `reanudarCiclo` | `opPausarCiclo`, `opReanudarCiclo` (con el día de hoy) | Ya está en pausa / no lo está |
   | `actualizarConfigPeso`, `descartarRecordatorioHoy` | `opConfigPeso`, `opDescartarRecordatorio` | Ya es así / ya se cerró hoy |
   | `cerrarCicloPeso` | `opCerrarCiclo` (con `argsCerrarCiclo`: lo que la persona ve, la fecha y el año de hoy) | No hay ciclo abierto |
-  | `upsertFood`, `upsertIngredient`, `upsertRule` (`obj`, `antes`) | `opGuardarEnCatalogo`: crear (editor abierto para crear, `antes` null) o editar con lo cambiado desde `antes` | No ha cambiado nada (al editar). Crear siempre da una operación: sin ella (un objeto sin id), es un fallo del editor, que se dice en la consola y vuelve como «error» |
+  | `upsertFood`, `upsertIngredient`, `upsertRule` (`obj`, `antes`) | `opGuardarEnCatalogo`: crear (editor abierto para crear, `antes` null) o editar con lo cambiado desde `antes`. Crear un plato cerrado es `crearPlatoCerrado` (traiga o no `blockId`) y uno de un grupo de proteína, `crearMiembro` | No ha cambiado nada (al editar). Crear siempre da una operación: sin ella (un objeto sin id), es un fallo del editor, que se dice en la consola y vuelve como «error» |
   | `deleteFood`, `deleteIngredient`, `deleteRule` | `opQuitarDelCatalogo` (se manda aunque ya no esté: quitar es una decisión con hora) | — |
   | `updateBlock` | `opBloque` | Ya es así |
+  | `createGroup`, `saveGroup(id, antes, despues)`, `deleteGroup` | `opCrearGrupo`, `opGrupo`, `opQuitarGrupo` (abajo, «Grupos del catálogo») | Sin nombre o con unas veces no válidas / no ha cambiado nada / — |
   | `toggleComidaCompletada` | `opComida` (`ponerComida` o `quitarComida`, con el día de hoy decidido al marcar) | Ya está así |
   | `toggleMarcadoCompra` | `opFila` (lo contrario de lo que se ve, con el `generadoEn` de la lista que se ve) | — |
   | generar y deshacer un menú | `opReiniciarLista` (los menús, por el camino de antes hasta S4) | La lista ya es esa y está vacía |
@@ -237,6 +239,40 @@ que empieza hoy `useDatos`, ya migrado): la primera operación lo crea.
   servidor trae el alta terminada: ~1-2 s después de terminarla y, si se hizo sin conexión, al volver la red (antes salía
   al momento, con la escritura local). En la cabecera, «Guardado» solo sale en el aparato que ha enviado algo en esa
   visita: el que solo recibe los cambios del otro no enseña nada.
+
+## Grupos del catálogo (diseño 14)
+
+Desde noviembre de 2026 cualquier cuenta puede tener grupos (`blocks[]`): el de platos cerrados (uno por cuenta) y los de
+proteína. Lo que ve la persona y por qué los números del patrón semanal van en cada plato, en `menu.md` («Grupos del
+catálogo»); la regla común, en `logica/grupos.js`; el diseño, en `local/auditoria-2026-11/14-grupos-del-catalogo.md`.
+
+| Operación | Qué hace | Resultado |
+|---|---|---|
+| `crearBloque {bloque}` | Un grupo nuevo, **solo** de proteína (lanza con otra carpeta: el generador y las pantallas solo usan los de proteína y el de cerrados; uno de otra quedaría escondido) | `hecha` si el id ya está o un cambio más nuevo lo quitó |
+| `crearPlatoCerrado {plato}` | Mete el plato en el grupo de cerrados de la cuenta (el primero, el que lee el generador); si no hay, lo crea antes (`b_cerrados`, 1 vez cada 2 semanas, con su sello). El grupo se elige **al aplicarse**, no en la pantalla | En orden: el plato ya está, o un cambio más nuevo lo quitó → `hecha`. Lanza si no es de la carpeta `cerrado` |
+| `crearMiembro {miembro}` | Un plato nuevo de un grupo de proteína | En orden: el plato ya está → `hecha`; la operación no gana al sello del plato o de la lista (igual incluido) → `hecha`; el grupo no existe → **`descartada`** (aviso de D-R4-2). Lanza con un plato cerrado o de otra carpeta que su grupo |
+| `editarGrupo {id, cambios, modo?, miembros?}` | `cambios`: `name` y `cicloFrecuencia`, con su sello. `modo` (`"semanal"` o `"veces"`): la decisión del modo, con el sello de `weeklyPattern`; «semanal» pone un patrón vacío si no tiene, «veces» lo quita. Lo que contiene el patrón no viaja nunca. `miembros`: `{ <id>: { peso?, vecesSemanas? } }`, cada campo con su sello; un plato que ya no está se salta | El grupo no existe → **`descartada`**; nada gana y faltaba algún plato → **`descartada`**; nada gana → `hecha` |
+| `quitarBloque {id}` | El grupo **y todo plato con ese `blockId`** en ese momento (también si el grupo ya no está), con el sello del grupo y el de cada plato (en cada plato, el más nuevo entre el suyo y el que tuviera). Lanza con el de cerrados (no se borra) | Deja su sello aunque ya no esté |
+
+- **El patrón es derivado.** `weeklyPattern` se rehace con los números de cada plato (`vecesSemanas`) en `aplicada`, por
+  donde sale todo lo que cambia cualquier operación de `data-v1` (así ninguna se olvida: quitar o editar un plato, el
+  cuestionario del alta…), y en la migración, que se aplica a cada foto. Rehacerlo no lleva sello: es una consecuencia,
+  como desvincular un alimento borrado. Lo que se ve tampoco se vuelve a migrar tras cada operación (`vistaDe`), y por eso
+  hace falta que lo hagan las operaciones. Solo se rehace un grupo que usa su patrón (`usaPatron`, `menu.md`).
+- **El modo viaja aparte de los números** (`opGrupo` manda `modo` solo si la persona ha cambiado la opción y no es ya lo
+  que se ve): si viajara el patrón entero, cambiar un número en un aparato que no ha visto que el otro pasó el grupo a «X
+  veces» mandaría el patrón con hora más nueva y lo volvería a poner.
+- **Con dos aparatos** (casos de `validacion/grupos-pruebas.js`): los dos guardan su primer plato cerrado sin conexión →
+  un solo grupo con los dos; uno borra un grupo y el otro le añade un plato → descartado con aviso si llega después, o se
+  va con el grupo si llega antes (nunca queda un plato con un `blockId` que no existe); uno borra y el otro edita el grupo
+  → la edición, descartada con aviso; los dos añaden un plato al mismo grupo semanal → los dos, y el patrón cuadra; cada
+  uno cambia los números de un plato → se quedan los dos, o el hecho más tarde si es el mismo; uno pasa el grupo a «X
+  veces» y el otro cambia un número sin verlo → se queda en «X veces» con el número; una copia de antes quita los números
+  de un plato → la foto siguiente los recompone.
+- **Una respuesta perdida con el grupo borrado en medio**: la repetición de `crearMiembro` sale `hecha`, sin aviso, en los
+  dos órdenes (el borrado hecho después pone en el plato su sello, más nuevo; el hecho antes deja el del plato, el más
+  nuevo, que la repetición no supera). En el segundo, el plato se va con el grupo sin aviso (límite aceptado, `menu.md`).
+- Ninguna operación de las de antes cambia de significado (S2a, S2b y esto salen en el mismo push).
 
 ## Sellos y reloj del motor
 
@@ -501,6 +537,11 @@ Para una clave nueva, copia un caso de dos aparatos y cambia las operaciones de 
 un documento pequeño escrito a mano (perfil y alta, peso, catálogo, comidas, listas, compactar, la migración y la semilla),
 y diez casos de dos aparatos con un registro que ya lleva `data-v1` (lo que hará S2b). Usa la nube falsa y los aparatos de
 `sincro-pruebas.js`, que los exporta.
+
+`validacion/grupos-pruebas.js` (cinco grupos «Grupos del catálogo»): la regla común de `logica/grupos.js`, las operaciones
+de los grupos (sobre documentos pequeños, con el registro de la app), lo que manda cada pantalla, siete casos de dos aparatos
+con la nube falsa y el generador (aleatorio, repetido). Los casos de la migración de los grupos están con los de
+`migrateData` en `tests.js`.
 
 `validacion/sincro-pantallas-pruebas.js` (tres grupos «Sincronización (R4, S2b)»): lo que manda cada pantalla
 (`cambiosParaEditar` y las `op…`, con el formulario abierto desde antes, Ajustes tras una espera y lo que completa la

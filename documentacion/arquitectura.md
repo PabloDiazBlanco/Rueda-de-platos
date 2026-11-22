@@ -147,6 +147,10 @@ objetivos.js           PAL/TDEE/macros objetivo, calcularObjetivosPerfil, objeti
                          reparto de comidas (PRESETS_COMIDAS) y la recomendación de preentreno
                          (recomendacionPreentreno: no toca ninguna fórmula)
 menu-generador.js      generateMenu, lastPicksFromHistory: el motor de generación completo
+grupos.js              grupos del catálogo (bloques, diseño 14): la regla común de cuándo un grupo usa su patrón
+                         semanal (usaPatron, numerosDelPatron), patronesAlDia (rehace el patrón con los números de
+                         cada plato), grupoDeCerrados e ID_GRUPO_CERRADOS, y lo que enseñan las pantallas
+                         (lineaDelGrupo, numeroDelPlato, estadoEditorGrupo, totalesDeLaSemana). Sin imports
 peso.js                seguimiento de peso: tendencia, cambios atípicos, ciclos, días sugeridos
 salud-publica.js       resumenNutrientesSemana: sal, azúcares y fibra contra los umbrales de la OMS
 resumen-mensual.js     calcularResumenMensual, pesoEnMes, cumplimientoMacrosMes
@@ -154,7 +158,7 @@ i18n.js                diccionario de textos por idioma (es, en, ca, gl, eu) y l
 datos-iniciales.js     FOODS_SEED, CATEGORIAS_ALIMENTOS, initialData (cuenta nueva)
 cuestionario.js        opciones del cuestionario de alta y construirIngredientesDesdeCuestionario (con la
                          proteína predeterminada, que pasa a ser la «base» del motor, A9)
-migraciones.js         migrateData
+migraciones.js         migrateData (también los números de cada plato de un grupo semanal, con grupos.js)
 versiones.js           versiones de lo guardado (R12): VERSIONES (la tabla de todas las claves), versionConocida,
                          esVersionMayor, exigirVersionConocida (para las migraciones), protegerVersiones (envuelve
                          window.storage), EVENTO_VERSION_MAYOR y las dos formas de los menús (leerMenuGuardado,
@@ -235,7 +239,8 @@ datos-operaciones.js   los datos principales (data-v1) como operaciones del moto
                          catálogo, comidas hechas y listas de la compra (OPERACIONES_DATOS, CLAVES_DATOS), la migración
                          del motor (migrarDatos: migrateData más los ids que falten) y su poda (podarDatos), y lo que
                          manda cada pantalla (cambiosParaEditar y las op…: qué operación, o ninguna si no cambia nada;
-                         con cambiosEntre, argsPonerPesada y argsCerrarCiclo). Lo importan sincro-registro.js, los
+                         con cambiosEntre, argsPonerPesada y argsCerrarCiclo; los grupos del catálogo, con
+                         opCrearGrupo, opGrupo y opQuitarGrupo). Lo importan sincro-registro.js, los
                          hooks de ui/estado/ (datos, perfil, peso, catálogo y menús) y ui/ajustes/exportar.js
 sincro-registro.js     el registro del motor de la app (registroDeLaApp): las claves y operaciones de Cuerpo y de
                          data-v1 (AREAS_DEL_MOTOR), juntas sin que una tape a otra (juntarAreas). Lo carga
@@ -256,12 +261,12 @@ nada:
 | Módulo | Importa |
 |---|---|
 | `comida-calculo` | macros, i18n (las notas «mitad» / «ajuste fino» de `mealExportParts`) |
-| `menu-generador` | comida-calculo, comun, macros, objetivos, seleccion |
+| `menu-generador` | comida-calculo, comun, macros, objetivos, seleccion, grupos (la regla del patrón semanal) |
 | `salud-publica` | comida-calculo, comun, macros |
 | `peso` | i18n (mensaje de `evaluarTendencia` y meses de `formatFechaCorta`) |
 | `datos-iniciales` | peso |
 | `cuestionario` | comun, datos-iniciales |
-| `migraciones` | datos-iniciales, i18n, objetivos, peso, versiones, sincro-sellos (`normalizarSello`: lo quitado con el motor no vuelve) |
+| `migraciones` | datos-iniciales, i18n, objetivos, peso, versiones, sincro-sellos (`normalizarSello`: lo quitado con el motor no vuelve), grupos (los números de cada plato) |
 | `despensa` | comun, datos-iniciales |
 | `lista-compra-neta` | comida-calculo, despensa, macros |
 | `comida-real` | comida-calculo, datos-iniciales, despensa, macros |
@@ -278,12 +283,12 @@ nada:
 | `cuerpo-diario` | versiones, sincro-sellos (`gana`, `conSello`), sincro-operaciones (los resultados) |
 | `sincro-cola` | versiones, sincro-sellos, sincro-operaciones (`ordenar`) |
 | `sincro-motor` | sincro-sellos, sincro-operaciones, sincro-cola, versiones (`errorVersionMayor`) |
-| `datos-operaciones` | migraciones, datos-iniciales, objetivos, peso, sincro-sellos, sincro-operaciones (los resultados) |
+| `datos-operaciones` | migraciones, datos-iniciales, objetivos, peso, sincro-sellos, sincro-operaciones (los resultados), grupos (`patronesAlDia` y lo que usan las operaciones de los grupos) |
 | `sincro-registro` | sincro-operaciones (`crearRegistro`), cuerpo-diario, datos-operaciones |
 
 No importan nada: `comun`, `macros`, `seleccion`, `objetivos`, `resumen-mensual`, `i18n`, `nevera`,
 `periodo`, `mapa-corporal`, `consentimientos`, `zip`, `entreno-ejercicios`, `entreno-nombres`,
-`entreno-calculo` y `sincro-sellos`. `auth-bootstrap.jsx` carga `sincro-motor` y `sincro-registro` (que trae las
+`entreno-calculo`, `sincro-sellos` y `grupos`. `auth-bootstrap.jsx` carga `sincro-motor` y `sincro-registro` (que trae las
 operaciones de las áreas: `cuerpo-diario` y `datos-operaciones`) con un `import()` dinámico al entrar en la app; si
 fallaran, la carga de los datos principales y de Cuerpo falla como sin conexión y «Reintentar» lo vuelve a intentar
 (`sincronizacion.md`). Ojo: `sincro-sellos`, `sincro-operaciones`, `sincro-cola`, `cuerpo-diario` y `datos-operaciones` ya los
