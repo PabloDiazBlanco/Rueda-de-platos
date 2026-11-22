@@ -121,7 +121,7 @@ mis datos» y de los estudios: **si cambias la forma de algo guardado, actualíz
 
 `data-v1` lleva `{ version, foods, ingredients, blocks, rules, perfil, perfilOnboardingDone, objetivos, pesoTracking,
 listaCompra, listaCompraSimple, comidasCompletadas }` (los grupos del catálogo, `blocks`, y los números de cada plato de un
-grupo semanal, `vecesSemanas`, campo opcional de noviembre de 2026 sin subir la versión: `menu.md`, «Grupos del catálogo») y
+grupo semanal, `vecesSemanas`, campo opcional que no sube la versión: `menu.md`, «Grupos del catálogo») y
 crece con `comidasCompletadas` (≈ 150 KB al año
 marcando todas las comidas; el límite de un documento es 1 MiB). Las cuatro claves del entreno tienen cada una su
 versión en `VERSIONES` (`entrenoCatalogo`, `entrenoIndice`, `entrenoBorrador`, `entrenoMes`), para poder subir

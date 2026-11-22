@@ -242,8 +242,7 @@ que empieza hoy `useDatos`, ya migrado): la primera operación lo crea.
 
 ## Grupos del catálogo (diseño 14)
 
-Desde noviembre de 2026 cualquier cuenta puede tener grupos (`blocks[]`): el de platos cerrados (uno por cuenta) y los de
-proteína. Lo que ve la persona y por qué los números del patrón semanal van en cada plato, en `menu.md` («Grupos del
+Cualquier cuenta puede tener grupos (`blocks[]`): el de platos cerrados (uno por cuenta) y los de proteína. Lo que ve la persona y por qué los números del patrón semanal van en cada plato, en `menu.md` («Grupos del
 catálogo»); la regla común, en `logica/grupos.js`; el diseño, en `local/auditoria-2026-11/14-grupos-del-catalogo.md`.
 
 | Operación | Qué hace | Resultado |
@@ -268,7 +267,7 @@ catálogo»); la regla común, en `logica/grupos.js`; el diseño, en `local/audi
   → la edición, descartada con aviso; los dos añaden un plato al mismo grupo semanal → los dos, y el patrón cuadra; cada
   uno cambia los números de un plato → se quedan los dos, o el hecho más tarde si es el mismo; uno pasa el grupo a «X
   veces» y el otro cambia un número sin verlo → se queda en «X veces» con el número; una copia de antes quita los números
-  de un plato → la foto siguiente los recompone.
+  de un plato (aunque se hubieran cambiado con el motor y tengan sello) → la foto siguiente los recompone.
 - **Una respuesta perdida con el grupo borrado en medio**: la repetición de `crearMiembro` sale `hecha`, sin aviso, en los
   dos órdenes (el borrado hecho después pone en el plato su sello, más nuevo; el hecho antes deja el del plato, el más
   nuevo, que la repetición no supera). En el segundo, el plato se va con el grupo sin aviso (límite aceptado, `menu.md`).

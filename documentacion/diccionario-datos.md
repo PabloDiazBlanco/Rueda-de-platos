@@ -282,13 +282,12 @@ las cuentas y `migrateData` añade los nuevos sin pisar los editados. Los propio
 | `cantidad` | Texto libre de la cantidad («una lata») |
 | `blockId` | Grupo (`blocks[]`) al que pertenece |
 | `peso` | En un plato de un grupo de proteína, su peso en el sorteo del grupo cuando sale «X veces cada 2 semanas» (relativo: con 1 vez y dos platos alternan). Sin él cuenta 0. Un plato nuevo lleva 1 |
-| `vecesSemanas` | En un plato de un grupo de proteína, `[una semana, la otra]`: cuántas veces sale cuando el grupo está en «Distinto cada semana» (enteros ≥ 0). Opcional (noviembre de 2026): sin él, el grupo no usa su patrón y sale sus veces. Un plato nuevo lleva `[1, 1]`. Se conserva aunque el grupo esté en «X veces» |
+| `vecesSemanas` | En un plato de un grupo de proteína, `[una semana, la otra]`: cuántas veces sale cuando el grupo está en «Distinto cada semana» (enteros ≥ 0). Opcional: los platos guardados antes de que existiera no lo tienen (la migración se lo pone si el patrón del grupo cuadra); sin él, el grupo no usa su patrón y sale sus veces. Un plato nuevo lleva `[1, 1]`. Se conserva aunque el grupo esté en «X veces» |
 
 **`blocks[]`, grupos que se reparten juntos**: `id`, `name`, `category` (`proteina` o `cerrado`), `cicloFrecuencia` (veces cada
 2 semanas), `weeklyPattern` (dos semanas con `counts` por posición de sus platos: **derivado** de los `vecesSemanas` de sus
-platos desde noviembre de 2026; su presencia dice que el grupo está en «Distinto cada semana») y `distribucion` (texto de
-los grupos de la semilla de antes del 14-sep; se conserva, pero la app ya no lo enseña). Desde noviembre de 2026 cualquier
-cuenta crea los suyos: los de proteína con su nombre, y el de platos cerrados (uno por cuenta) con el primer plato, con id
+platos; su presencia dice que el grupo está en «Distinto cada semana») y `distribucion` (texto de
+los grupos de la semilla de antes del 14-sep; se conserva, pero la app ya no lo enseña). Cualquier cuenta crea los suyos: los de proteína con su nombre, y el de platos cerrados (uno por cuenta) con el primer plato, con id
 `b_cerrados` y **sin `name`** (la app enseña «Platos cerrados» en su idioma). Detalle: `menu.md`, «Grupos del catálogo».
 
 **`rules[]`, reglas de combinación**: `id`, `itemIds` (2 a 4 ids de ingredientes) y `level` (`nula`, `baja`,

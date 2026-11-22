@@ -107,9 +107,9 @@ más (la fecha del menú, por ejemplo) es ya la versión 2. Las comidas hechas v
 ## Grupos del catálogo
 
 Un grupo (`blocks[]` de `data-v1`) reúne platos que se reparten juntos; sus platos son ingredientes con `blockId` y
-`ruleType: "bloque_miembro"`. Hasta noviembre de 2026 solo existían los de la semilla de antes del 14-sep (los de Pablo) y
-no se podían crear: las cuentas nuevas no tenían ninguno. El diseño, con sus tres rondas de revisión y las decisiones de
-Pablo (D1-D10), está en `local/auditoria-2026-11/14-grupos-del-catalogo.md` (no está en el repositorio).
+`ruleType: "bloque_miembro"`. Cualquier cuenta crea los suyos; los de la semilla de antes del 14-sep (los de Pablo) se editan
+igual. El diseño, con sus tres rondas de revisión y las decisiones de Pablo (D1-D10), está en
+`local/auditoria-2026-11/14-grupos-del-catalogo.md` (no está en el repositorio).
 
 - **Platos cerrados** (Mis comidas → Comidas especiales → Platos cerrados): un solo grupo por cuenta, el que lee el
   generador (el primero con `category: "cerrado"`). Se crea solo con el primer plato, desde «Añadir plato cerrado» o desde
@@ -117,14 +117,18 @@ Pablo (D1-D10), está en `local/auditoria-2026-11/14-grupos-del-catalogo.md` (no
   pantalla dice siempre «Platos cerrados» en el idioma de la app, también en el de Pablo, que lo guarda en español: D9).
   Sus veces se cambian con el lápiz de siempre (`FrequencyModal`). No se borra (D7): vacío, no hace nada en el menú. Su
   tarjeta no lleva papelera ni «Añadir al grupo» (está el botón de la pantalla, D2) ni línea de explicación.
-- **Grupos de proteína** (Mis comidas → Macros → Proteínas): «Crear grupo» abre el editor (`ui/catalogo/grupo.jsx`):
+- **Grupos de proteína** (Mis comidas → Macros → Proteínas): «Crear grupo» abre el editor (`ui/catalogo/grupo.jsx`). Sus filas
+  son los platos del grupo al abrirlo: un plato que otro aparato añade mientras está abierto sale la próxima vez, y lo
+  cambiado en uno que el otro aparato ha borrado (o en un grupo borrado) se descarta al guardar con el aviso de D-R4-2.
+  Lo demás:
   nombre y frecuencia, «Un número de veces cada 2 semanas» (`cicloFrecuencia`, de 1 a 28) o «Distinto cada semana»
   (`weeklyPattern`). Empieza con 2 veces y sin platos (D5, D10); los platos se le añaden desde su tarjeta, «Añadir al
   grupo» (D1: no se mueve a un grupo una proteína que ya existe). El lápiz de la tarjeta abre el mismo editor, con una
   tabla de sus platos: su peso, o sus números de «Una semana» y «La otra» (y una sola línea: «La app sortea cuál de las
   dos semanas va primero»). La papelera borra el grupo **y sus platos**, después de un aviso que los nombra.
 - **El editor de un plato del grupo** (el de siempre) pide su peso o sus dos números. Un plato nuevo lleva siempre peso 1
-  y 1 y 1 (D6), se vean o no; uno que ya los tenía los conserva aunque no se enseñen. Con «Distinto cada semana», el total
+  y 1 y 1 (D6), se vean o no; uno que ya los tenía los conserva aunque no se enseñen. Un peso que se ve y se deja vacío es
+  0 (lo que enseña la tarjeta), salvo en un plato que ya venía sin peso, que se queda sin él (en los dos editores). Con «Distinto cada semana», el total
   de cada semana del grupo no pasa de 14 (comida y cena de los 7 días: `TOPE_SEMANA`), en los dos editores.
 - **La tarjeta**: «Grupo · 4× cada 2 semanas» o «Grupo · distinto cada semana»; cada plato con «peso 3» o «2 y 1» («—» si
   le faltan; nunca un %: con 1 vez y dos platos alternan, pese lo que pese cada uno, D3); y una línea que dice lo que hace
@@ -150,8 +154,9 @@ lo escribe) cuenta como «sin patrón» en todas partes.
 **La migración** (`migrateData`): a los platos sin números de un grupo con patrón les pone los de su posición, solo si el
 patrón cuadra (tantos números como platos activos, y los que ya tienen los suyos coinciden con su posición): los grupos de
 antes (el «Pollo picado» de Pablo: carne picada 2 y 1, hamburguesa 0 y 1) y un plato editado con una copia de la app de
-antes, cuyo editor borra lo que no conoce. Si no cuadra, no inventa nada. Unos números quitados con una operación del motor
-no vuelven. El patrón del «Pollo picado» por nombre (semilla antigua) ya no se pone a un documento que va por el motor:
+antes, cuyo editor borra lo que no conoce. Si no cuadra, no inventa nada. No mira el sello de los números: lo dejan las
+operaciones que los ponen y ninguna los quita (para que un grupo deje de usar su patrón se cambia el modo), así que una
+copia de antes que borra los de un plato ya cambiado con el motor no se los lleva para siempre. El patrón del «Pollo picado» por nombre (semilla antigua) ya no se pone a un documento que va por el motor:
 pasar ese grupo a «X veces» no duraría. Sin subir ninguna versión: `vecesSemanas` es un campo opcional nuevo.
 
 **El generador**: un grupo de cerrados vacío ya no aparta huecos (antes dejaba una comida por ciclo sin proteína), y un
@@ -170,8 +175,10 @@ lo pasó a «X veces» no vuelve a poner el patrón.
   veces seguidas (aparcado a propósito; `local/diagnostico-2026-10/07-datos-y-deuda.md`, B2).
 - Grupos (apuntado para Pablo, fuera del diseño 14): «Repetir el cuestionario» sustituye todos los platos del catálogo,
   también los de los grupos y los cerrados, y deja los grupos vacíos; las reglas de combinación que nombran un plato
-  borrado (suelto o de un grupo borrado) se quedan apuntando a él; y el % de cada plato cerrado es el que se escribe, no su
-  parte real (el primero de una cuenta nueva sale «25 %» y sale siempre).
+  borrado (suelto o de un grupo borrado) se quedan apuntando a él; el % de cada plato cerrado es el que se escribe, no su
+  parte real (el primero de una cuenta nueva sale «25 %» y sale siempre); y un grupo «Distinto cada semana» con todos sus
+  números a 0 se puede guardar, no sale nunca y su tarjeta sigue diciendo la línea del sorteo (pedir al menos 1, o una
+  línea propia, sería un texto nuevo).
 - Con dos aparatos, un plato que uno añade a un grupo y que llega antes que el borrado del grupo hecho en el otro (sin
   conexión) se va con el grupo, aunque no salía en el aviso de borrar. Una copia de la app anterior a S2 que guarde el
   documento entero puede devolver un grupo borrado (límite de S2: recargar todos los aparatos tras subir), y una copia de
