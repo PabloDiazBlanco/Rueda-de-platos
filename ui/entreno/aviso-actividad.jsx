@@ -20,9 +20,9 @@ export function AvisoActividad({ entreno, data, idioma, navegar, enActividad = f
   const mesHoy = hoy.slice(0, 7);
   // Las 3 semanas anteriores pueden caer en el mes pasado: se leen los dos.
   const mesAntes = sumarDias(hoy, -28).slice(0, 7);
+  // Se leen una vez (R4, S3b): el actual ya lo escucha el hook, y el anterior solo cambia con una corrección o una importación.
   useEffect(() => {
-    entreno.cargarMes(mesHoy).catch(() => {});
-    if (mesAntes !== mesHoy) entreno.cargarMes(mesAntes).catch(() => {});
+    entreno.leerMeses([mesHoy, mesAntes]).catch(() => {});
   }, []);
 
   if (!entreno.catalogo) return null;
@@ -41,7 +41,8 @@ export function AvisoActividad({ entreno, data, idioma, navegar, enActividad = f
   }
 
   const sesiones = [...entreno.sesionesDeMes(mesAntes), ...(mesAntes !== mesHoy ? entreno.sesionesDeMes(mesHoy) : [])];
-  const totalRegistradas = Object.values(entreno.indice.meses || {}).reduce((x, n) => x + n, 0) + entreno.cola.length;
+  // El índice que se ve ya cuenta los entrenos terminados que aún no han llegado a la cuenta (R4, S3b): la cola no se suma aparte.
+  const totalRegistradas = Object.values(entreno.indice.meses || {}).reduce((x, n) => x + n, 0);
   const declarado = declaradoPorSemana(data && data.perfil);
   const semanas = sesionesPorSemana(sesiones, entreno.ejercicioDe, entreno.ajustes.inicioSemana, hoy, 3);
   const resultado = evaluarAvisoActividad({ declaradoSemana: declarado, semanas, totalRegistradas, hoy, aviso });

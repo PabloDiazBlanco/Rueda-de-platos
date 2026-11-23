@@ -15,7 +15,7 @@ import { VistaGimnasio, SelectorVista, leerVista, CLAVE_VISTA } from "./gimnasio
 import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
 import {
   Tarjeta, BotonPrincipal, BotonSecundario, BotonTexto, TituloSeccion, TextoSuave, duracionTexto, fechaCorta,
-  textoPeso,
+  textoPeso, useMesesDelEntreno,
 } from "./comun.jsx";
 
 export function EntrenarView({ entreno, idioma, navegar, aviso }) {
@@ -27,6 +27,9 @@ export function EntrenarView({ entreno, idioma, navegar, aviso }) {
   }
   const { borrador, catalogo } = entreno;
   const rutinas = (catalogo && catalogo.rutinas) || [];
+  // El mes actual se escucha mientras se ve Inicio (R4, S3b): si cambia el mes con la pantalla abierta (a medianoche, en el
+  // gimnasio), los últimos entrenos siguen al día sin tener que salir de la app.
+  useMesesDelEntreno(entreno, [entreno.mesActual()]);
   const recientes = entreno.sesionesDeMes(entreno.mesActual()).slice(0, 6);
 
   function empezar(rutina = null) {

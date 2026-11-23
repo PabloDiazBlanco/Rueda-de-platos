@@ -6,10 +6,12 @@
 // tener copias parciales que parecen completas.
 //
 // De dónde sale cada cosa:
-// - Lo que la app ya tiene cargado en sus hooks (menús, despensa, catálogo y cola del entreno): es lo mismo que se ve en
-//   pantalla, ya migrado. La app solo enseña sus pantallas si todo eso se leyó bien al abrir (`useCargaInicial`), así que
-//   aquí no hay un «a medias».
-// - Los meses del entreno, que se leen bajo demanda: `cargarTodosLosMeses`, que lanza si alguno no se puede leer.
+// - Lo que la app ya tiene cargado en sus hooks (menús y despensa): es lo mismo que se ve en pantalla, ya migrado. La app
+//   solo enseña sus pantallas si todo eso se leyó bien al abrir (`useCargaInicial`), así que aquí no hay un «a medias».
+// - **El entreno** (desde R4, subtarea S3b, va por el motor): el catálogo, el borrador, el índice y todos los meses se leen
+//   del servidor, como `data-v1` (abajo, `leerEntrenoDelServidor`). Los entrenos terminados que no van a salir (en
+//   `motor.sinGuardar`) van en `sesiones` y sus ids en `pendientesDeSubir`, que significa lo que significaba con la cola de
+//   antes; además salen en `cambiosSinGuardar`, como cualquier cambio apartado.
 // - La ficha de la cuenta, las firmas, el buzón y lo de Authentication: `window.leerCuentaParaExportar`
 //   (auth-bootstrap.jsx), leídos del servidor en el momento.
 // - El período, del aparato (`leerPeriodoLocal`, ui/cuerpo/periodo.jsx): nunca sube a la nube.
@@ -28,6 +30,9 @@ import { construirExportacion, archivosExportacion, nombreArchivoExportacion } f
 import { crearZip, leerZip } from "zip";
 import { CLAVE_DIARIO, CLAVE_FAVORITOS, CLAVES_CUERPO } from "cuerpo-diario";
 import { CLAVE_DATOS, CLAVES_DATOS } from "datos-operaciones";
+import { CLAVE_CATALOGO, CLAVE_INDICE, CLAVE_BORRADOR, CLAVES_ENTRENO, PATRONES_ENTRENO } from "entreno-operaciones";
+import { claveMes, mesDe, mesesDelIndice, migrarCatalogo } from "entreno-almacen";
+import { fechaLocal } from "entreno-calculo";
 import { leerPeriodoLocal } from "../cuerpo/periodo.jsx";
 
 // Las claves del motor que se exportan, con la migración que les aplica el motor (la de los datos principales también pone
@@ -43,6 +48,41 @@ const MIGRACIONES = { ...CLAVES_CUERPO, ...CLAVES_DATOS };
 async function leerClavesDelServidor(claves) {
   const { leidos } = await window.storage.transaccion(claves, (textos) => ({ escribir: {}, leidos: textos }));
   return claves.map((clave) => (leidos[clave] ? MIGRACIONES[clave].migrar(JSON.parse(leidos[clave])) : null));
+}
+
+// El entreno, del servidor (R4, S3b; diseño de S3, §5), con la migración del motor de cada clave (a los meses hay que pasarles
+// la clave). Los meses que hay solo los sabe el índice: se lee el índice con el mes actual y los de los entrenos que no van a
+// salir y, si el índice trae meses que no se han leído, se repite con ellos (en la misma transacción que el índice, para que
+// un mes creado entretanto por otro aparato no se quede fuera). `enCurso` es la sesión del borrador, como antes (no el
+// envoltorio), salvo que ya esté en su mes (la pudo volver a subir una copia de antes del motor).
+const migracionEntreno = (clave) => CLAVES_ENTRENO[clave] || (PATRONES_ENTRENO.find((p) => p.patron.test(clave)) || {}).def;
+async function leerEntrenoDelServidor(cambiosSinGuardar) {
+  const terminadas = [];
+  const ids = new Set();
+  for (const e of cambiosSinGuardar || []) {
+    const s = e && e.op === "terminarSesion" && e.args && e.args.sesion;
+    if (s && s.id && !ids.has(s.id)) {
+      ids.add(s.id);
+      terminadas.push(s);
+    }
+  }
+  let meses = [...new Set([fechaLocal(Date.now()).slice(0, 7), ...terminadas.map((s) => mesDe(s.inicio))])].sort();
+  for (let i = 0; i < 3; i++) {
+    const claves = [CLAVE_CATALOGO, CLAVE_BORRADOR, CLAVE_INDICE, ...meses.map(claveMes)];
+    const { leidos } = await window.storage.transaccion(claves, (textos) => ({ escribir: {}, leidos: textos }));
+    const leer = (clave) => (leidos[clave] ? migracionEntreno(clave).migrar(JSON.parse(leidos[clave]), clave) : null);
+    const faltan = mesesDelIndice(leer(CLAVE_INDICE)).filter((m) => !meses.includes(m));
+    if (faltan.length) {
+      meses = [...meses, ...faltan].sort();
+      continue;
+    }
+    const docs = meses.map((m) => leer(claveMes(m))).filter(Boolean);
+    const borrador = leer(CLAVE_BORRADOR);
+    let enCurso = (borrador && borrador.sesion) || null;
+    if (enCurso && docs.some((d) => (d.sesiones || []).some((x) => x && x.id === enCurso.id))) enCurso = null;
+    return { catalogo: leer(CLAVE_CATALOGO) || migrarCatalogo(null).valor, meses: docs, cola: terminadas, enCurso };
+  }
+  throw new Error("El índice del entreno no deja de cambiar");
 }
 
 function zonaHorariaDelAparato() {
@@ -66,12 +106,12 @@ function descargar(blob, nombre) {
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
-// `fuentes`: { menuCompleto, menuSimple, despensa, entreno } (los hooks de ui/estado/, como llegan a las pantallas; los de
-// los datos principales y Cuerpo no hacen falta: sus claves se leen del servidor). Devuelve { nombre } si se ha
+// `fuentes`: { menuCompleto, menuSimple, despensa } (los hooks de ui/estado/, como llegan a las pantallas; los de los datos
+// principales, Cuerpo y el entreno no hacen falta: sus claves se leen del servidor; si llega también `entreno`, no se usa). Devuelve { nombre } si se ha
 // descargado. Lanza un error con `lectura: true` si no se ha podido leer algo (normalmente, sin conexión); cualquier otro
 // error, tal cual.
-export async function descargarTodosMisDatos({ menuCompleto, menuSimple, despensa, entreno }, idioma) {
-  let meses;
+export async function descargarTodosMisDatos({ menuCompleto, menuSimple, despensa }, idioma) {
+  let entreno;
   let cuenta;
   let datos;
   let diario;
@@ -83,8 +123,8 @@ export async function descargarTodosMisDatos({ menuCompleto, menuSimple, despens
     await motor.esperarEnvio();
     cambiosSinGuardar = motor.sinGuardar();
     let delMotor;
-    [meses, cuenta, delMotor] = await Promise.all([
-      entreno.cargarTodosLosMeses(), window.leerCuentaParaExportar(), leerClavesDelServidor([CLAVE_DATOS, CLAVE_DIARIO, CLAVE_FAVORITOS]),
+    [entreno, cuenta, delMotor] = await Promise.all([
+      leerEntrenoDelServidor(cambiosSinGuardar), window.leerCuentaParaExportar(), leerClavesDelServidor([CLAVE_DATOS, CLAVE_DIARIO, CLAVE_FAVORITOS]),
     ]);
     [datos, diario, favoritos] = delMotor;
   } catch (e) {
@@ -106,7 +146,7 @@ export async function descargarTodosMisDatos({ menuCompleto, menuSimple, despens
       simple: { menu: menuSimple.menu, historial: menuSimple.historial },
     },
     despensa: despensa.despensa,
-    entreno: { catalogo: entreno.catalogo, meses, cola: entreno.cola, enCurso: entreno.borrador },
+    entreno,
     cuerpo: { diario, favoritos },
     // Estricto: un período de una versión más nueva de la app (R12) hace fallar la descarga en vez de salir vacío.
     periodo: leerPeriodoLocal({ estricto: true }),

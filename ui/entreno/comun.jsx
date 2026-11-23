@@ -11,6 +11,19 @@ import { pesoAPantalla, distanciaAPantalla } from "entreno-calculo";
 import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
 import { useBloqueoScroll } from "../comun/bloqueo-scroll.js";
 
+// ---------- Meses que enseña una pantalla ----------
+// Desde R4 (S3b) el entreno va por el motor de sincronización: un mes se escucha (lo que se termina o se corrige en otro
+// aparato aparece solo) mientras alguna pantalla lo usa (`entreno.usarMes`, ui/estado/entreno.js), y se suelta al salir.
+// Esto lo hace por una pantalla que enseña unos meses concretos (Inicio, la vista del gimnasio, el resumen mensual de
+// Peso): los usa mientras está montada y los suelta al desmontarse o al cambiar la lista. Con `entreno` nulo no hace nada.
+export function useMesesDelEntreno(entreno, lista) {
+  const clave = entreno ? [...new Set(lista || [])].sort().join(",") : "";
+  useEffect(() => {
+    const usos = clave ? clave.split(",").map((m) => entreno.usarMes(m)) : [];
+    return () => usos.forEach((u) => u.soltar());
+  }, [clave]);
+}
+
 // ---------- Capa a pantalla completa ----------
 // Para lo que no cabe en un modal pequeño (elegir entre 80 ejercicios, crear uno, la sesión en curso):
 // fija sobre todo, con su barra arriba (volver o cerrar y el título), el contenido desplazable y un pie

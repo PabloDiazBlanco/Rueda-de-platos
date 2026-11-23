@@ -16,6 +16,7 @@ import {
   opQuitarDelCatalogo, opBloque, opComida, opFila, opReiniciarLista, argsCerrarCiclo,
 } from "datos-operaciones";
 import { CLAVE_DIARIO, CLAVE_FAVORITOS, CLAVES_CUERPO, OPERACIONES_CUERPO } from "cuerpo-diario";
+import { OPERACIONES_ENTRENO } from "entreno-operaciones";
 import { AREAS_DEL_MOTOR, juntarAreas, registroDeLaApp } from "sincro-registro";
 import { comparar, json, T0, MIN, HORA, DIA, crearMundo, crearNube, crearAparato, abrir, estadosCola, escriturasDe, canon } from "./sincro-pruebas.js";
 
@@ -312,22 +313,29 @@ function grupoRegistro() {
     grupo: "Sincronización (R4, S2b): el registro de la app",
     casos: [
       {
-        // Lleva las tres claves (data-v1, el diario y los favoritos) y las 37 operaciones: 6 de Cuerpo (poner y quitar
-        // sueño, pasos y favorito) y 31 de data-v1 (6 del perfil y el alta, 6 del peso, 15 del catálogo —10 de antes y las 5
-        // de los grupos del diseño 14—, 2 de comidas y 2 de listas). Cada operación de data-v1 toca solo data-v1, y las de Cuerpo, solo la suya.
-        nombre: "registroDeLaApp: las claves y las operaciones de Cuerpo y de data-v1, cada una con su clave",
+        // Lleva las seis claves fijas (data-v1, el diario, los favoritos y, desde S3b, el catálogo, el índice y el borrador del
+        // entreno), el patrón de los meses del entreno y las 54 operaciones: 6 de Cuerpo (poner y quitar sueño, pasos y
+        // favorito), 31 de data-v1 (6 del perfil y el alta, 6 del peso, 15 del catálogo —10 de antes y las 5 de los grupos del
+        // diseño 14—, 2 de comidas y 2 de listas) y 17 del entreno (9 del catálogo, 3 del entreno en curso y terminar, y 5
+        // directas). Cada operación de data-v1 toca solo data-v1, y las de Cuerpo, solo la suya; un mes del entreno es de
+        // plantilla, y terminar un entreno toca el borrador, su mes y el índice.
+        nombre: "registroDeLaApp: las claves y las operaciones de Cuerpo, de data-v1 y del entreno, cada una con su clave",
         ejecutar: () => {
           const { claves, operaciones } = juntarAreas(AREAS_DEL_MOTOR);
           const deDatos = Object.keys(OPERACIONES_DATOS).every((n) => json(REG.clavesDe({ op: n, args: {} })) === json([D]));
+          const mes = "rueda-de-platos:entreno-2026-11-v1";
           return comparar(
             {
               claves: REG.clavesFijas().sort().join(","), n: Object.keys(operaciones).length, nClaves: Object.keys(claves).length,
               cuerpo: Object.keys(OPERACIONES_CUERPO).length, datos: Object.keys(OPERACIONES_DATOS).length, deDatos,
               sueno: json(REG.clavesDe({ op: "ponerSueno", args: { fecha: F } })), migra: REG.clave(D) === CLAVES_DATOS[D],
+              entreno: Object.keys(OPERACIONES_ENTRENO).length, mesDePlantilla: REG.esDePatron(mes) && !!REG.clave(mes),
+              terminar: json(REG.clavesDe({ op: "terminarSesion", args: { mes: "2026-11" } })),
             },
             {
-              claves: [CLAVE_DIARIO, D, CLAVE_FAVORITOS].sort().join(","), n: 37, nClaves: 3, cuerpo: 6, datos: 31, deDatos: true,
-              sueno: json([CLAVE_DIARIO]), migra: true,
+              claves: [CLAVE_DIARIO, D, CLAVE_FAVORITOS, "rueda-de-platos:entreno-catalogo-v1", "rueda-de-platos:entreno-indice-v1", "rueda-de-platos:entreno-borrador-v1"].sort().join(","),
+              n: 54, nClaves: 6, cuerpo: 6, datos: 31, deDatos: true, sueno: json([CLAVE_DIARIO]), migra: true,
+              entreno: 17, mesDePlantilla: true, terminar: json(["rueda-de-platos:entreno-borrador-v1", mes, "rueda-de-platos:entreno-indice-v1"]),
             }
           );
         },

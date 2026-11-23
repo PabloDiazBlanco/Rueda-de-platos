@@ -17,7 +17,9 @@ export function AvisoGrupos({ entreno, idioma }) {
   if (!entreno.catalogo) return null;
   const hoy = fechaLocal(Date.now());
   const aviso = entreno.catalogo.aviso || {};
-  const lista = gruposSinEntrenar({ ultimaVez: ultimaVezPorGrupo(entreno.indice, entreno.ejercicioDe, entreno.cola), hoy, aviso });
+  // El índice que se ve ya cuenta los entrenos terminados que aún no han llegado a la cuenta (R4, S3b): la cola no se suma
+  // aparte.
+  const lista = gruposSinEntrenar({ ultimaVez: ultimaVezPorGrupo(entreno.indice, entreno.ejercicioDe), hoy, aviso });
   if (!lista.length) return null;
 
   function cerrar() {

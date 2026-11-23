@@ -55,6 +55,9 @@ export function EditorRutinaView({ entreno, idioma, navegar, params }) {
   const id = params && params.id;
   const existente = id ? ((entreno.catalogo && entreno.catalogo.rutinas) || []).find((r) => r.id === id) : null;
   const [rutina, setRutina] = useState(() => (existente ? JSON.parse(JSON.stringify(existente)) : rutinaNueva()));
+  // La rutina tal como estaba al abrir el editor (R4, S3b): al guardar se manda solo lo cambiado desde ella, aunque entretanto
+  // otro aparato la haya cambiado en otras cosas. Null si se abrió para crear.
+  const [antes] = useState(() => (existente ? JSON.parse(JSON.stringify(existente)) : null));
   const [selector, setSelector] = useState(false);
   const [mapa, setMapa] = useState(false);
   const [descanso, setDescanso] = useState(null); // índice del ejercicio cuyo descanso se está eligiendo
@@ -96,7 +99,7 @@ export function EditorRutinaView({ entreno, idioma, navegar, params }) {
       setError(t(idioma, "entreno.rutinas.nombreObligatorio"));
       return;
     }
-    entreno.guardarRutina({ ...rutina, nombre: rutina.nombre.trim(), carpeta: (rutina.carpeta || "").trim() || null });
+    entreno.guardarRutina({ ...rutina, nombre: rutina.nombre.trim(), carpeta: (rutina.carpeta || "").trim() || null }, antes);
     navegar("entreno-rutinas");
   }
 

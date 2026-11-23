@@ -35,7 +35,8 @@ export function EditarEjercicio({ entreno, idioma, ejercicio = null, nombreInici
       pareja: tipo === "peso_reps" && equipo === "mancuernas" && pareja, unilateral: llevaReps && unilateral,
     };
     if (ejercicio) {
-      entreno.editarPropio(ejercicio.id, datos);
+      // Solo lo cambiado desde el ejercicio con que se abrió (R4, S3b).
+      entreno.editarPropio(ejercicio.id, datos, ejercicio);
       onGuardado(ejercicio.id);
       return;
     }

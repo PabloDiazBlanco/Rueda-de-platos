@@ -1,11 +1,13 @@
-// Casos del entreno en el motor de sincronización entre aparatos (R4, subtarea S3a). Diseño:
+// Casos del entreno en el motor de sincronización entre aparatos (R4, subtareas S3a y S3b). Diseño:
 // local/auditoria-2026-11/15-r4-s3-entreno.md (versión 2.1, aprobado por Pablo el 22-nov-2026; §8, las pruebas). Las
 // operaciones están en logica/entreno-operaciones.js; lo nuevo del motor (claves con plantilla, `sinCargar` y base
 // provisional, confirmadas que esperan a las fotos de lo que escribieron, `leer` y `directa`), en logica/sincro-motor.js.
 // Los importa validacion/tests.js. No forma parte de la app.
 //
-// En S3a el entreno aún no está en el registro de la app (entra en S3b): aquí se monta un registro solo con el entreno
-// (con `juntarAreas`, como el de la app), más una operación de prueba sobre los meses que no es `sinCargar`.
+// Los casos de S3a montan un registro solo con el entreno (con `juntarAreas`, como el de la app), más unas operaciones de
+// prueba que la app no tiene (una sobre los meses que no es `sinCargar`, otra de dos claves). Los de S3b, cuando el entreno
+// ya está en el registro de la app, usan **el de verdad** (`registroDeLaApp`): lo que manda cada pantalla
+// (`opGuardarRutina`, `argsEditarSesion`…), el paso de las copias viejas del aparato y la app con dos aparatos.
 // Tres clases de casos, como los de data-v1 (validacion/sincro-datos-pruebas.js):
 // - **cada operación sobre documentos pequeños escritos a mano**, aplicada como lo hacen la transacción y la pantalla
 //   (`aplicarOperacion`): determinista, idempotente (repetida, «hecha»), descartada cuando falta lo que edita;
@@ -17,13 +19,14 @@
 import { congelar, iguales } from "sincro-sellos";
 import { crearRegistro, aplicarOperacion } from "sincro-operaciones";
 import { cubre, claveCola } from "sincro-cola";
-import { juntarAreas } from "sincro-registro";
+import { juntarAreas, registroDeLaApp } from "sincro-registro";
 import {
   claveMes, indiceVacio, reconstruirIndice, anotarSesionMotor, migrarIndiceMotor, hayQueRehacerIndice, VERSION_CALCULO_INDICE,
 } from "entreno-almacen";
 import {
   CLAVE_CATALOGO, CLAVE_INDICE, CLAVE_BORRADOR, CLAVES_ENTRENO, PATRONES_ENTRENO, OPERACIONES_ENTRENO, podarBorrador,
-  defsDeSesion, mesDeLaSesion, estaCerrada, DIAS_CIERRES,
+  defsDeSesion, mesDeLaSesion, estaCerrada, DIAS_CIERRES, opGuardarRutina, opEditarPropio, opPersonalizar, opAjustes, opAviso,
+  opPonerBorrador, argsEditarSesion, opsDeLasCopiasViejas,
 } from "entreno-operaciones";
 import { ejercicioPorId } from "entreno-ejercicios";
 import { comparar, json, T0, MIN, HORA, DIA, crearMundo, crearNube, crearAparato, abrir, estadosCola, escriturasDe, resultadoDe } from "./sincro-pruebas.js";
@@ -65,6 +68,8 @@ const OPS_PRUEBA = {
   },
 };
 const REG_E = crearRegistro(juntarAreas([{ area: "entreno", claves: CLAVES_ENTRENO, patrones: PATRONES_ENTRENO, operaciones: { ...OPERACIONES_ENTRENO, ...OPS_PRUEBA } }]));
+// El registro de la app (el que crea auth-bootstrap.jsx), con el entreno dentro desde S3b.
+const REG_APP = registroDeLaApp();
 
 // Una sesión terminada: `series` series hechas del press de banca, de `kg` kg × 5.
 function ses(id, { inicio = "2026-11-19T12:00:00.000Z", series = 1, kg = 100, rutinaId = null, actualizado = T0, nombre = "Empuje", lote } = {}) {
@@ -108,7 +113,7 @@ const idsDe = (m) => (m ? (m.sesiones || []).map((s) => s.id).join(",") : null);
 const sellosDe = (d) => Object.keys((d && d._sellos) || {}).sort().join(",");
 
 export function gruposEntrenoSincro() {
-  return [grupoOperaciones(), grupoIndice(), grupoDirectas(), grupoMotorPlantillas(), grupoDosAparatos()];
+  return [grupoOperaciones(), grupoIndice(), grupoDirectas(), grupoMotorPlantillas(), grupoDosAparatos(), grupoPantallas(), grupoCopiasViejas(), grupoAppDosAparatos()];
 }
 
 // ---------- Operaciones del catálogo y del entreno en curso ----------
@@ -1045,6 +1050,341 @@ function grupoDosAparatos() {
           return comparar({ r: r.resultado, o: nube.doc(K10).sesiones[0].ejercicios[0].series[0].kg, nov: idsDe(nube.doc(K11)), meses: json(i.meses), pesoMax: i.ejercicios[EJ].records.pesoMax.valor, cola: estadosCola(b) }, {
             r: "aplicada", o: 120, nov: "X", meses: json({ [M10]: 1, [M11]: 1 }), pesoMax: 120, cola: "",
           });
+        },
+      },
+    ],
+  };
+}
+
+// ---------- Lo que manda cada pantalla (S3b) ----------
+// Las funciones de logica/entreno-operaciones.js («Lo que manda cada pantalla») que deciden, con lo que se ve y lo que pide
+// la pantalla, qué operación se hace, o ninguna. El hook (ui/estado/entreno.js) solo la hace.
+const ejercicioDeBiblioteca = (id) => ejercicioPorId(null, id);
+// Una operación en pocas letras, para comparar: su nombre y lo que la distingue.
+function opEnTexto(o) {
+  if (!o) return "null";
+  const a = o.args || {};
+  if (o.nombre === "terminarSesion") return `terminarSesion:${a.sesion.id}:${a.mes}`;
+  if (o.nombre === "ponerBorrador") return `ponerBorrador:${a.sesion.id}:${a.sesion.nombre}:${a.sesion.actualizado}:${a.reemplaza || "-"}`;
+  if (o.nombre === "descartarBorrador") return `descartarBorrador:${a.sesionId}:${a.hora}`;
+  return `${o.nombre}:${json(a)}`;
+}
+const opsEnTexto = (ops) => ops.map(opEnTexto).join(",");
+
+function grupoPantallas() {
+  const r1 = { id: "r1", nombre: "Empuje", carpeta: null, ejercicios: [], actualizado: "2026-11-19" };
+  return {
+    grupo: "Entreno (R4, S3b): lo que manda cada pantalla",
+    casos: [
+      {
+        // El catálogo que se ve tiene r1 con la carpeta «Lunes» (la puso otro aparato con el editor abierto aquí).
+        // - crear r2 (editor abierto para crear, `antes` null) → crearRutina con la rutina entera;
+        // - editar desde la copia r1 cambiando el nombre (y el día, que pone el hook) → solo el nombre y el día: la carpeta
+        //   no va (en la copia y en lo guardado es la misma, null), así que la de otro aparato se queda;
+        // - guardar sin tocar nada otro día (solo cambia `actualizado`) → nada;
+        // - editar una que otro aparato borró → editarRutina igualmente (el motor la descarta con aviso), con el nombre y el
+        //   día (no hay nada que ver con qué comparar);
+        // - sin copia (undefined), lo que ya se ve → nada.
+        // Aplicada la edición sobre el catálogo: Pecho, Lunes, 2026-11-20.
+        nombre: "Rutinas: crear, editar solo lo cambiado desde que se abrió el editor, y guardar sin cambios no manda nada",
+        ejecutar: () => {
+          const cat = catalogoBase([{ ...r1, carpeta: "Lunes" }]);
+          const crear = opGuardarRutina(cat, { ...r1, id: "r2" }, null);
+          const editar = opGuardarRutina(cat, { ...r1, nombre: "Pecho", actualizado: "2026-11-20" }, r1);
+          const sinCambios = opGuardarRutina(cat, { ...r1, actualizado: "2026-11-20" }, r1);
+          const borrada = opGuardarRutina(catalogoBase([]), { ...r1, nombre: "X", actualizado: "2026-11-20" }, r1);
+          const sinAntes = opGuardarRutina(cat, { ...r1, carpeta: "Lunes" }, undefined);
+          const { docs } = aplicarE({ [CAT]: cat }, [entradaE("e", editar.nombre, editar.args, T0 + 1)]);
+          const r = docs[CAT].rutinas[0];
+          return comparar(
+            { crear: opEnTexto(crear), editar: opEnTexto(editar), sinCambios: opEnTexto(sinCambios), borrada: opEnTexto(borrada), sinAntes: opEnTexto(sinAntes), queda: `${r.nombre}|${r.carpeta}|${r.actualizado}` },
+            {
+              crear: `crearRutina:${json({ rutina: { ...r1, id: "r2" } })}`,
+              editar: `editarRutina:${json({ id: "r1", cambios: { nombre: "Pecho", actualizado: "2026-11-20" } })}`,
+              sinCambios: "null",
+              borrada: `editarRutina:${json({ id: "r1", cambios: { nombre: "X", actualizado: "2026-11-20" } })}`,
+              sinAntes: "null",
+              queda: "Pecho|Lunes|2026-11-20",
+            }
+          );
+        },
+      },
+      {
+        // Lo que se ve: el propio exp_1 con el equipo cambiado en otro aparato («mancuerna»), el press de banca favorito,
+        // ajustes en kg con 90 s, y el aviso con pecho cerrado el 1-nov y sin pausa.
+        // - el editor del propio, abierto con «barra», guarda el nombre nuevo → solo el nombre (el equipo es el de la copia);
+        //   lo mismo sin cambiar nada → nada;
+        // - favorito a true (ya lo es) → nada; a false → personalizar; la nota de un ejercicio sin personalizar → personalizar;
+        // - ajustes: kg (ya) → nada; lb con 90 (igual) → solo la unidad;
+        // - avisos: la pausa nula (ya) y el mapa de grupos igual → nada; el mapa con pierna nueva → solo pierna; silenciar →
+        //   solo eso.
+        // Aplicados el propio y el aviso de pierna: «Remo bajo» con «mancuerna», y pecho y pierna en los grupos.
+        nombre: "Ejercicios propios, personalizar, ajustes y avisos: solo lo tocado que no es ya así",
+        ejecutar: () => {
+          const remo = { id: "exp_1", nombre: "Remo", tipo: "peso_reps", musculo: "espalda", secundarios: [], equipo: "barra", archivado: false };
+          const cat = { ...catalogoBase(), propios: [{ ...remo, equipo: "mancuerna" }], personalizados: { [EJ]: { favorito: true } }, ajustes: { unidadPeso: "kg", descansoSeg: 90 }, aviso: { grupos: { pecho: "2026-11-01" }, pausa: null } };
+          const ops = {
+            propio: opEditarPropio(cat, "exp_1", { nombre: "Remo bajo", musculo: "espalda", equipo: "barra" }, remo),
+            propioIgual: opEditarPropio(cat, "exp_1", { nombre: "Remo" }, remo),
+            fav0: opPersonalizar(cat, EJ, { favorito: true }),
+            fav1: opPersonalizar(cat, EJ, { favorito: false }),
+            nota: opPersonalizar(cat, "ex_otro", { nota: "x" }),
+            aj0: opAjustes(cat, { unidadPeso: "kg" }),
+            aj1: opAjustes(cat, { unidadPeso: "lb", descansoSeg: 90 }),
+            av0: opAviso(cat, { pausa: null, grupos: { pecho: "2026-11-01" } }),
+            av1: opAviso(cat, { grupos: { pecho: "2026-11-01", pierna: "2026-11-20" } }),
+            av2: opAviso(cat, { silenciadoHasta: "2026-12-01" }),
+          };
+          const { docs, resultados } = aplicarE({ [CAT]: cat }, [entradaE("p", ops.propio.nombre, ops.propio.args, T0 + 1), entradaE("a", ops.av1.nombre, ops.av1.args, T0 + 2)]);
+          const textos = Object.fromEntries(Object.entries(ops).map(([k, o]) => [k, opEnTexto(o)]));
+          const p = docs[CAT].propios[0];
+          return comparar({ ...textos, resultados, propioQueda: `${p.nombre}|${p.equipo}`, grupos: json(docs[CAT].aviso.grupos) }, {
+            propio: `editarPropio:${json({ id: "exp_1", cambios: { nombre: "Remo bajo" } })}`, propioIgual: "null",
+            fav0: "null", fav1: `personalizar:${json({ id: EJ, cambios: { favorito: false } })}`, nota: `personalizar:${json({ id: "ex_otro", cambios: { nota: "x" } })}`,
+            aj0: "null", aj1: `editarAjustes:${json({ cambios: { unidadPeso: "lb" } })}`,
+            av0: "null", av1: `ponerAviso:${json({ cambios: { grupos: { pierna: "2026-11-20" } } })}`, av2: `ponerAviso:${json({ cambios: { silenciadoHasta: "2026-12-01" } })}`,
+            resultados: "aplicada,aplicada", propioQueda: "Remo bajo|mancuerna", grupos: json({ pecho: "2026-11-01", pierna: "2026-11-20" }),
+          });
+        },
+      },
+      {
+        // Con X en curso (actualizado T0), a la hora t = T0 + 9:
+        // - la misma X con otra hora → nada (solo cambia `actualizado`);
+        // - X con otro nombre → ponerBorrador con la sesión entera y `actualizado` = t;
+        // - «reemplazar» X por sí misma → nada (no es otra sesión);
+        // - empezar Y reemplazando X → ponerBorrador de Y con `reemplaza: X`;
+        // - Y sin nada en curso → ponerBorrador de Y sin `reemplaza`;
+        // - una sesión sin id → nada.
+        nombre: "Entreno en curso: solo se manda si cambia algo más que la hora, con la hora de ahora y lo que reemplaza",
+        ejecutar: () => {
+          const X = ses("X");
+          const Y = ses("Y");
+          const t = T0 + 9;
+          const r = [
+            opPonerBorrador(X, { ...X, actualizado: T0 + 5 }, t),
+            opPonerBorrador(X, { ...X, nombre: "Otro" }, t),
+            opPonerBorrador(X, X, t, "X"),
+            opPonerBorrador(X, Y, t, "X"),
+            opPonerBorrador(null, Y, t),
+            opPonerBorrador(null, { inicio: "2026-11-19T12:00:00.000Z" }, t),
+          ];
+          return comparar({ r: opsEnTexto(r) }, { r: `null,ponerBorrador:X:Otro:${t}:-,null,ponerBorrador:Y:Empuje:${t}:X,ponerBorrador:Y:Empuje:${t}:-,null` });
+        },
+      },
+      {
+        // Copia con que se abrió el editor: X con dos series de 100 kg × 5, la primera con RIR 2, y sin gimnasio (null).
+        // Se guarda: nombre «Pecho», esfuerzo 4, el campo gimnasio quitado, la primera serie a 105 kg sin RIR y la segunda
+        // quitada. → cambios { nombre, esfuerzo, actualizado: 999 }, quitar [gimnasio], series { X_s0: { kg: 105, rir: null } }
+        // (el RIR que desaparece va como null), quitarSeries [X_s1]. Lo mismo sin cambios → null; otra sesión → null.
+        // Aplicado (directa) sobre noviembre con la copia: «Pecho», 4, sin gimnasio, una serie de 105 con RIR null.
+        nombre: "Corregir un entreno pasado: solo lo cambiado desde que se abrió el editor, serie a serie",
+        ejecutar: () => {
+          const base = ses("X", { series: 2 });
+          const [s0, s1] = base.ejercicios[0].series;
+          const antes = { ...base, ejercicios: [{ ...base.ejercicios[0], series: [{ ...s0, rir: 2 }, s1] }] };
+          const { gimnasio, ...sinGimnasio } = antes;
+          const despues = { ...sinGimnasio, nombre: "Pecho", esfuerzo: 4, ejercicios: [{ ...antes.ejercicios[0], series: [{ ...s0, kg: 105 }] }] };
+          const args = argsEditarSesion(antes, despues, 999);
+          const igual = argsEditarSesion(antes, JSON.parse(JSON.stringify(antes)), 999);
+          const otra = argsEditarSesion(antes, { ...despues, id: "Y" }, 999);
+          const r = aplicarE({ [K11]: mes(M11, [antes]) }, [entradaE("e", "editarSesion", { ...args, mes: M11, meses: [M11], pesoCorporal: 80 }, T0 + 1)], { directa: true });
+          const s = r.docs[K11].sesiones[0];
+          return comparar(
+            { args: json(args), igual, otra, r: r.resultados, queda: `${s.nombre}|${s.esfuerzo}|${"gimnasio" in s}|${s.ejercicios[0].series.map((x) => `${x.kg}:${x.rir}`).join(",")}` },
+            {
+              args: json({ id: "X", cambios: { nombre: "Pecho", esfuerzo: 4, actualizado: 999 }, quitar: ["gimnasio"], series: { X_s0: { kg: 105, rir: null } }, quitarSeries: ["X_s1"] }),
+              igual: null, otra: null, r: "aplicada", queda: "Pecho|4|false|105:null",
+            }
+          );
+        },
+      },
+    ],
+  };
+}
+
+// ---------- El paso de las copias viejas del aparato (S3b, diseño §5.1) ----------
+function grupoCopiasViejas() {
+  const X = ses("X");
+  const Y = ses("Y", { inicio: "2026-11-19T14:00:00.000Z" });
+  const pasar = (f) => opsEnTexto(opsDeLasCopiasViejas({ ejercicioDe: ejercicioDeBiblioteca, pesoCorporal: 80, ...f }));
+  return {
+    grupo: "Entreno (R4, S3b): el paso de las copias viejas del aparato",
+    casos: [
+      {
+        // - cola vieja con A y B (sin borrador que subir: el del aparato es «no hay entreno» y en la nube tampoco hay) → un
+        //   terminar por cada una, en su mes (2026-11), con los tipos de la biblioteca (DEFS) y el peso del perfil;
+        // - borrador del aparato más nuevo que el de la nube (T0+10 frente a T0) → ponerBorrador del suyo;
+        // - más viejo (T0 frente a T0+10) → nada: gana la nube;
+        // - sin borrador en la nube → ponerBorrador del suyo (con su hora, T0);
+        // - el del aparato ya está en la cola vieja (terminado aquí) → solo su terminar: no vuelve a estar en curso;
+        // - nada en el aparato → nada; un borrador estropeado (sin inicio) → nada (lanzaría en cada carga).
+        nombre: "Cada entreno de la cola vieja, un terminar; el borrador se decide como al abrir antes de S3b",
+        ejecutar: () => {
+          const A = ses("A");
+          const B = ses("B", { inicio: "2026-11-19T13:00:00.000Z" });
+          const ops = opsDeLasCopiasViejas({ cola: [A, B], borradorLocal: { sesion: null, actualizado: T0 + 5, cerradas: { A: T0, B: T0 + 5 } }, borradorNube: { version: 1, sesion: null, actualizado: T0 }, ejercicioDe: ejercicioDeBiblioteca, pesoCorporal: 80 });
+          return comparar({
+            cola: opsEnTexto(ops), defs: json(ops[0].args.defs), peso: ops[1].args.pesoCorporal,
+            masNuevo: pasar({ borradorLocal: { sesion: { ...X, nombre: "aquí", actualizado: T0 + 10 }, actualizado: T0 + 10 }, borradorNube: { version: 1, sesion: { ...X, nombre: "nube" }, actualizado: T0 } }),
+            masViejo: pasar({ borradorLocal: { sesion: { ...X, nombre: "aquí" }, actualizado: T0 }, borradorNube: { version: 1, sesion: { ...X, nombre: "nube", actualizado: T0 + 10 }, actualizado: T0 + 10 } }),
+            sinNube: pasar({ borradorLocal: { sesion: X, actualizado: T0 }, borradorNube: null }),
+            yaTerminado: pasar({ cola: [X], borradorLocal: { sesion: { ...X, actualizado: T0 + 10 }, actualizado: T0 + 10 }, borradorNube: { version: 1, sesion: X, actualizado: T0 } }),
+            nada: pasar({ cola: null, borradorLocal: null, borradorNube: null }),
+            estropeado: pasar({ borradorLocal: { sesion: { id: "Z" }, actualizado: T0 + 10 }, borradorNube: null }),
+          }, {
+            cola: "terminarSesion:A:2026-11,terminarSesion:B:2026-11", defs: json(DEFS), peso: 80,
+            masNuevo: `ponerBorrador:X:aquí:${T0 + 10}:-`, masViejo: "", sinNube: `ponerBorrador:X:Empuje:${T0}:-`,
+            yaTerminado: "terminarSesion:X:2026-11", nada: "", estropeado: "",
+          });
+        },
+      },
+      {
+        // El «no hay entreno» del aparato (T0+10) frente a X en curso en la nube (T0):
+        // - de S0b, con X cerrada aquí a las T0+10 → descartar X con la hora de ese cierre;
+        // - de antes de S0b (sin `cerradas`), con X en la cola vieja → su terminar y descartar X a las T0+10 (la hora del «no
+        //   hay entreno», como hacía la transición de S0b);
+        // - la de la nube es otra (Y, de otro aparato), no cerrada aquí → nada: no se vacía el entreno de otro aparato;
+        // - en la nube tampoco hay entreno → nada;
+        // - X siguió en otro aparato después del cierre (T0+20) → nada: gana la nube.
+        nombre: "Un «no hay entreno» viejo solo cierra en la cuenta una sesión cerrada en este aparato",
+        ejecutar: () => {
+          const conCierre = { sesion: null, actualizado: T0 + 10, cerradas: { X: T0 + 10 } };
+          return comparar({
+            s0b: pasar({ borradorLocal: conCierre, borradorNube: { version: 1, sesion: X, actualizado: T0 } }),
+            antesDeS0b: pasar({ cola: [X], borradorLocal: { sesion: null, actualizado: T0 + 10 }, borradorNube: { version: 1, sesion: X, actualizado: T0 } }),
+            otra: pasar({ borradorLocal: conCierre, borradorNube: { version: 1, sesion: Y, actualizado: T0 } }),
+            sinNada: pasar({ borradorLocal: { sesion: null, actualizado: T0 + 10 }, borradorNube: { version: 1, sesion: null, actualizado: T0 } }),
+            masNueva: pasar({ borradorLocal: conCierre, borradorNube: { version: 1, sesion: { ...X, actualizado: T0 + 20 }, actualizado: T0 + 20 } }),
+          }, {
+            s0b: `descartarBorrador:X:${T0 + 10}`, antesDeS0b: `terminarSesion:X:2026-11,descartarBorrador:X:${T0 + 10}`, otra: "", sinNada: "", masNueva: "",
+          });
+        },
+      },
+      {
+        // Con el motor y el registro de la app. En la nube: noviembre con A (ya subida), el índice rehecho con ella, y el
+        // borrador con Y en curso (de otro aparato, T0) y A cerrada por el `cerradas` de S0b. En el aparato a, la cola vieja
+        // con A y B y un «no hay entreno» de T0+5 con las dos cerradas. a usa noviembre (como el hook, que sostiene el mes
+        // actual) y pasa sus copias:
+        // - terminar A → «hecha» (ya está en su mes con las mismas series, el índice ya la cuenta y está cerrada);
+        // - terminar B → «aplicada»; el borrador no se toca (Y no se cerró aquí).
+        // Al salir: noviembre con A y B, el índice con 2, Y sigue en curso en la nube y en b, y la cola de a vacía.
+        nombre: "Con el motor: lo ya subido no se repite, lo que faltaba sale, y el entreno en curso de otro aparato se queda",
+        ejecutar: async () => {
+          const A = ses("A");
+          const B = ses("B", { inicio: "2026-11-19T13:00:00.000Z" });
+          const m = crearMundo();
+          const nube = crearNube(m);
+          nube.escribirACiegas(K11, JSON.stringify(mes(M11, [A])));
+          nube.escribirACiegas(IND, JSON.stringify(reconstruirIndice([mes(M11, [A])], (id) => DEFS[id], 80)));
+          nube.escribirACiegas(BOR, JSON.stringify({ version: 1, sesion: Y, actualizado: T0, cerradas: { A: T0 } }));
+          const a = await abrir(m, crearAparato(m, nube, { nombre: "a" }), { registro: REG_APP }, [CAT, IND, BOR]);
+          const b = await abrir(m, crearAparato(m, nube, { nombre: "b" }), { registro: REG_APP }, [CAT, IND, BOR]);
+          a.motor.usar(K11);
+          await cargarYa(m, a, K11);
+          const ops = opsDeLasCopiasViejas({ cola: [A, B], borradorLocal: { sesion: null, actualizado: T0 + 5, cerradas: { A: T0, B: T0 + 5 } }, borradorNube: a.motor.valor(BOR), ejercicioDe: ejercicioDeBiblioteca, pesoCorporal: 80 });
+          const resultados = ops.map((o) => a.motor.hacer(o.nombre, o.args).resultado).join(",");
+          await m.avanzar(5000);
+          return comparar(
+            { ops: opsEnTexto(ops), resultados, mes: idsDe(nube.doc(K11)), meses: nube.doc(IND).meses[M11], enCurso: nube.doc(BOR).sesion.id, b: b.motor.valor(BOR).sesion.id, cola: estadosCola(a) },
+            { ops: "terminarSesion:A:2026-11,terminarSesion:B:2026-11", resultados: "hecha,aplicada", mes: "A,B", meses: 2, enCurso: "Y", b: "Y", cola: "" }
+          );
+        },
+      },
+    ],
+  };
+}
+
+// ---------- La app con dos aparatos (S3b) ----------
+// Dos aparatos con la misma cuenta y el registro de la app, con lo que decidirían las pantallas (las op… de
+// logica/entreno-operaciones.js) sobre lo que ve cada uno.
+function grupoAppDosAparatos() {
+  const FIJAS = [CAT, IND, BOR];
+  async function dos(docs = {}) {
+    const m = crearMundo();
+    const nube = crearNube(m);
+    for (const [k, v] of Object.entries(docs)) nube.escribirACiegas(k, JSON.stringify(v));
+    const a = await abrir(m, crearAparato(m, nube, { nombre: "a" }), { registro: REG_APP }, FIJAS);
+    const b = await abrir(m, crearAparato(m, nube, { nombre: "b" }), { registro: REG_APP }, FIJAS);
+    return { m, nube, a, b };
+  }
+  const hacerOp = (p, o) => (o ? p.motor.hacer(o.nombre, o.args).resultado : "nada");
+  const avisos = (p) => p.avisos.map((x) => `${x.tipo}:${x.op}`).join(",");
+  return {
+    grupo: "Entreno (R4, S3b): la app con dos aparatos (el registro de la app)",
+    casos: [
+      {
+        // A empieza X (nada en curso) y pone 105 kg en su serie: B lo ve sin recargar. B la termina con lo que ve (105 kg),
+        // sin haber cargado noviembre (`sinCargar`) → aplicada. En A: el borrador vacío, noviembre (que A usa) con X a 105
+        // kg y el índice que ve con 1 en noviembre; en la nube, noviembre con X. Sin avisos y con las colas vacías.
+        nombre: "El entreno en vivo: lo que se apunta en uno se ve en el otro, y terminarlo en el otro lo cierra en los dos",
+        ejecutar: async () => {
+          const { m, nube, a, b } = await dos();
+          hacerOp(a, opPonerBorrador(null, ses("X"), T0 + 1));
+          await m.avanzar(5000);
+          const vioB1 = b.motor.valor(BOR).sesion.id;
+          const actual = a.motor.valor(BOR).sesion;
+          const ej = actual.ejercicios[0];
+          hacerOp(a, opPonerBorrador(actual, { ...actual, ejercicios: [{ ...ej, series: [{ ...ej.series[0], kg: 105 }] }] }, T0 + 2));
+          await m.avanzar(5000);
+          const s = b.motor.valor(BOR).sesion;
+          const vioB2 = s.ejercicios[0].series[0].kg;
+          const fin = b.motor.hacer("terminarSesion", { sesion: s, mes: M11, defs: defsDeSesion(s, ejercicioDeBiblioteca), pesoCorporal: 80 }).resultado;
+          a.motor.usar(K11);
+          await m.avanzar(5000);
+          const mesA = a.motor.valor(K11);
+          return comparar(
+            {
+              vioB1, vioB2, fin, borradorA: a.motor.valor(BOR).sesion, mesA: idsDe(mesA), kgA: mesA && mesA.sesiones[0].ejercicios[0].series[0].kg,
+              indiceA: a.motor.valor(IND).meses[M11], nube: idsDe(nube.doc(K11)), colas: estadosCola(a) + estadosCola(b), avisos: avisos(a) + avisos(b),
+            },
+            { vioB1: "X", vioB2: 105, fin: "aplicada", borradorA: null, mesA: "X", kgA: 105, indiceA: 1, nube: "X", colas: "", avisos: "" }
+          );
+        },
+      },
+      {
+        // A abre el editor de r1 (su copia). B cambia la carpeta con su copia y guarda (carpeta y día 2026-11-20). A cambia el
+        // nombre y guarda con su copia: manda solo el nombre (ni la carpeta vieja ni el día, que ya es el que ve). Quedan los
+        // dos cambios en la nube y en los dos: Pecho, Lunes, 2026-11-20. Sin avisos y con las colas vacías.
+        nombre: "Una rutina con el editor abierto en un aparato y cambiada en el otro: se quedan los dos cambios",
+        ejecutar: async () => {
+          const r1 = { id: "r1", nombre: "Empuje", carpeta: null, ejercicios: [], actualizado: "2026-11-19" };
+          const { m, nube, a, b } = await dos({ [CAT]: catalogoBase([r1]) });
+          const antesA = JSON.parse(JSON.stringify(a.motor.valor(CAT).rutinas[0]));
+          const antesB = JSON.parse(JSON.stringify(b.motor.valor(CAT).rutinas[0]));
+          hacerOp(b, opGuardarRutina(b.motor.valor(CAT), { ...antesB, carpeta: "Lunes", actualizado: "2026-11-20" }, antesB));
+          await m.avanzar(5000);
+          const opA = opGuardarRutina(a.motor.valor(CAT), { ...antesA, nombre: "Pecho", actualizado: "2026-11-20" }, antesA);
+          hacerOp(a, opA);
+          await m.avanzar(5000);
+          const ver = (c) => `${c.rutinas[0].nombre}|${c.rutinas[0].carpeta}|${c.rutinas[0].actualizado}`;
+          return comparar(
+            { mandaA: json(opA.args.cambios), nube: ver(nube.doc(CAT)), a: ver(a.motor.valor(CAT)), b: ver(b.motor.valor(CAT)), colas: estadosCola(a) + estadosCola(b), avisos: avisos(a) + avisos(b) },
+            { mandaA: json({ nombre: "Pecho" }), nube: "Pecho|Lunes|2026-11-20", a: "Pecho|Lunes|2026-11-20", b: "Pecho|Lunes|2026-11-20", colas: "", avisos: "" }
+          );
+        },
+      },
+      {
+        // O (octubre, 100 kg). A abre el editor de O (su copia). B lo corrige con su copia: el nombre «Pecho B» (directa,
+        // aplicada). A cambia solo el peso de la serie a 120 y guarda con su copia: manda solo esa serie y `actualizado`, no el
+        // nombre viejo (aplicada). Queda «Pecho B» con 120 kg, y el récord de peso del índice en 120.
+        nombre: "Corregir un entreno pasado con el editor abierto mientras el otro lo corrige: solo va lo cambiado",
+        ejecutar: async () => {
+          const O = ses("O", { inicio: "2026-10-05T12:00:00.000Z" });
+          const { m, nube, a, b } = await dos({ [K10]: mes(M10, [O]), [IND]: reconstruirIndice([mes(M10, [O])], (id) => DEFS[id], 80) });
+          const antesA = JSON.parse(JSON.stringify((await a.motor.leer([K10])).valores[K10].sesiones[0]));
+          const antesB = JSON.parse(JSON.stringify((await b.motor.leer([K10])).valores[K10].sesiones[0]));
+          const argsB = argsEditarSesion(antesB, { ...antesB, nombre: "Pecho B" }, T0 + 1);
+          const rB = await b.motor.directa("editarSesion", { ...argsB, mes: M10, meses: [M10], pesoCorporal: 80 });
+          await m.avanzar(5000);
+          const ej = antesA.ejercicios[0];
+          const argsA = argsEditarSesion(antesA, { ...antesA, ejercicios: [{ ...ej, series: [{ ...ej.series[0], kg: 120 }] }] }, T0 + 2);
+          const rA = await a.motor.directa("editarSesion", { ...argsA, mes: M10, meses: [M10], pesoCorporal: 80 });
+          await m.avanzar(5000);
+          const s = nube.doc(K10).sesiones[0];
+          return comparar(
+            { rB: rB.resultado, rA: rA.resultado, mandaA: json(argsA), queda: `${s.nombre}|${s.ejercicios[0].series[0].kg}`, pesoMax: nube.doc(IND).ejercicios[EJ].records.pesoMax.valor },
+            { rB: "aplicada", rA: "aplicada", mandaA: json({ id: "O", cambios: { actualizado: T0 + 2 }, series: { O_s0: { kg: 120 } } }), queda: "Pecho B|120", pesoMax: 120 }
+          );
         },
       },
     ],

@@ -23,7 +23,7 @@ import { fechaLocal, semanaDe, sumarDias, seriesPorMusculo } from "entreno-calcu
 import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
 import { MapaGimnasio } from "./gimnasio.jsx";
 import { HojaZona } from "./hoja-zona.jsx";
-import { HojaInferior, OpcionHoja, TextoSuave, prefiereMenosMovimiento, DIAS_CORTOS } from "./comun.jsx";
+import { HojaInferior, OpcionHoja, TextoSuave, prefiereMenosMovimiento, DIAS_CORTOS, useMesesDelEntreno } from "./comun.jsx";
 import { avatarDePerfil } from "../comun/avatar.jsx";
 
 export const CLAVE_VISTA = "fooddraft:vista-gimnasio";
@@ -89,9 +89,13 @@ export function VistaGimnasio({ entreno, idioma, navegar, empezar, onVista }) {
 
   // La semana puede empezar en el mes anterior: entonces hace falta ese mes también.
   const mesLunes = lunes.slice(0, 7);
-  useEffect(() => { if (mesLunes !== entreno.mesActual()) entreno.cargarMes(mesLunes); }, [mesLunes]);
+  // Se escucha mientras se ve el dibujo (R4, S3b): lo que se termina o se corrige en otro aparato aparece solo. El mes
+  // actual ya lo escucha el hook.
+  useMesesDelEntreno(entreno, [mesLunes]);
 
-  const ultimaVez = useMemo(() => ultimaVezPorZona(entreno.indice, ejercicioDe, entreno.cola), [entreno.indice, entreno.cola, entreno.catalogo]);
+  // El índice que se ve ya cuenta los entrenos terminados que aún no han llegado a la cuenta (R4, S3b): la cola no se suma
+  // aparte.
+  const ultimaVez = useMemo(() => ultimaVezPorZona(entreno.indice, ejercicioDe), [entreno.indice, entreno.catalogo]);
   const estados = useMemo(() => estadoZonas({ ultimaVez, hoy, inicioSemana }), [ultimaVez, hoy, inicioSemana]);
   const sesionesSemana = useMemo(() => {
     const meses = [...new Set([mesLunes, entreno.mesActual()])];

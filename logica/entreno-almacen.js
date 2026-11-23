@@ -1,8 +1,8 @@
 // ---------- Entreno: almacén ----------
 // Módulo de lógica pura (sin JSX, sin React): cómo se reparten los entrenos en documentos guardados, sus
 // versiones y migraciones, el índice, el borrador de la sesión en curso y la cola de envíos pendientes (los
-// entrenos se exportan con todo lo demás en logica/exportacion.js). No lee ni escribe nada: eso lo hace el hook (ui/estado/entreno.js) con
-// window.storage; aquí solo está lo que se puede probar en validacion/.
+// entrenos se exportan con todo lo demás en logica/exportacion.js). No lee ni escribe nada; aquí solo está lo que se
+// puede probar en validacion/.
 //
 // Por qué se reparte así (local/ideas/gimnasio/03-diseno-modulo-entreno.md, §5):
 // - Cada clave es un documento de Firestore, con un tope de 1 MiB. Un historial de entrenos que crece sin
@@ -10,10 +10,17 @@
 // - `window.storage.list()` lee la colección entera del usuario (con su contenido): no sirve para saber qué
 //   meses hay. Lo sabe el **índice**, que además guarda por ejercicio la última vez («anterior») y sus
 //   récords. El índice es una caché: se puede reconstruir siempre a partir de los meses.
-// - La sesión en curso es un **borrador** aparte, que se escribe a cada cambio en este dispositivo
-//   (localStorage) y con un pequeño retraso en la nube: un entreno no se pierde nunca (principio 2).
-// - Al terminar, la sesión entra en una **cola** local y solo sale de ella cuando la nube confirma: sin
-//   conexión en el gimnasio, el entreno queda terminado en el móvil y se sube después.
+// - La sesión en curso es un **borrador** aparte: un entreno no se pierde nunca (principio 2).
+//
+// **Desde R4 (subtarea S3b, noviembre de 2026) el entreno va por el motor de sincronización entre aparatos**: lo que se
+// hace es una operación (logica/entreno-operaciones.js) que espera en la cola del motor si no hay conexión, y el hook
+// (ui/estado/entreno.js) ya no escribe con window.storage. Antes, el borrador se escribía a cada cambio en este
+// dispositivo (localStorage) y con un pequeño retraso en la nube, y al terminar la sesión entraba en una **cola** local
+// propia que solo se vaciaba cuando la nube confirmaba. De aquello quedan aquí las piezas que usa el motor (las
+// migraciones, `anotarSesionMotor`, `migrarIndiceMotor`, `hayQueRehacerIndice`) y las que deciden el paso de esas copias
+// viejas del aparato a la cola del motor (`decidirBorradorAlCargar`, que usa `elegirBorrador` y `anotarCierre`;
+// `borradorParaSubir`; `clavesLocalesEntreno`). `encolar`, `quitarDeCola`, `actualizarIndiceConSesion` y
+// `quitarSesionDeMes`, del camino de antes, ya no las usa la app (se quedan, con sus casos, hasta que se limpie el módulo).
 //
 // Como la despensa, estas claves tienen su propia versión y su propia migración: no pasan por migrateData.
 import { fechaLocal, mejoresDeEjercicioEnSesion } from "entreno-calculo";

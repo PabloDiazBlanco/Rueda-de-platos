@@ -4,7 +4,7 @@
 // de cada sesión (destino `entreno-sesion`, con `params: { id, inicio }`), que se puede corregir (un peso
 // mal puesto, una serie de más), borrar, guardar como rutina o compartir. Corregir o borrar reescribe su
 // mes y reconstruye el índice, así los récords y el «anterior» se recalculan solos.
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { ChevronLeft, ChevronRight, Pencil, Trash2, ClipboardList, X, Medal } from "lucide-react";
 import { t } from "i18n";
 import { camposDeTipo } from "entreno-ejercicios";
@@ -36,14 +36,20 @@ export function HistorialView({ entreno, idioma, navegar }) {
   // G2: si el mes tiene entrenos en más de un gimnasio, unas fichas para ver solo los de uno.
   const [gimnasio, setGimnasio] = useState(null);
 
+  // El mes que se ve se escucha mientras está en pantalla (R4, S3b: lo que se termina o se corrige en otro aparato aparece
+  // solo) y se suelta al cambiar de mes o salir. Sin conexión, deja de esperar y enseña lo que haya.
   useEffect(() => {
     let vivo = true;
     setDia(null);
+    const uso = entreno.usarMes(mes);
     if (!entreno.meses[mes]) {
       setCargando(true);
-      entreno.cargarMes(mes).finally(() => { if (vivo) setCargando(false); });
+      uso.cargado.catch(() => {}).finally(() => { if (vivo) setCargando(false); });
     }
-    return () => { vivo = false; };
+    return () => {
+      vivo = false;
+      uso.soltar();
+    };
   }, [mes]);
 
   const todasDelMes = entreno.sesionesDeMes(mes);
@@ -155,13 +161,23 @@ export function DetalleSesionView({ entreno, idioma, navegar, params, onAbrirEje
   const mes = params && params.inicio ? mesDe(params.inicio) : entreno.mesActual();
   const [cargado, setCargado] = useState(!!entreno.meses[mes]);
   const [editando, setEditando] = useState(null); // copia de la sesión mientras se corrige
+  // La sesión tal como estaba al empezar a corregirla: se manda solo lo cambiado desde ella (R4, S3b), aunque entretanto otro
+  // aparato la haya corregido en otras cosas.
+  const antesDeCorregir = useRef(null);
   const [borrar, setBorrar] = useState(false);
   const [comoRutina, setComoRutina] = useState(null); // nombre de la rutina nueva
   const [aviso, setAviso] = useState("");
   const [guardando, setGuardando] = useState(false);
 
+  // El mes de la sesión se escucha mientras se ve (una corrección en otro aparato aparece sola).
   useEffect(() => {
-    if (!entreno.meses[mes]) entreno.cargarMes(mes).finally(() => setCargado(true));
+    let vivo = true;
+    const uso = entreno.usarMes(mes);
+    uso.cargado.catch(() => {}).finally(() => { if (vivo) setCargado(true); });
+    return () => {
+      vivo = false;
+      uso.soltar();
+    };
   }, [mes]);
 
   const sesion = entreno.sesionesDeMes(mes).find((s) => s.id === id);
@@ -183,7 +199,7 @@ export function DetalleSesionView({ entreno, idioma, navegar, params, onAbrirEje
   async function guardarCambios() {
     setGuardando(true);
     try {
-      await entreno.guardarSesionPasada(editando);
+      await entreno.guardarSesionPasada(editando, antesDeCorregir.current || sesion);
       setEditando(null);
     } catch (e) {
       setAviso(t(idioma, "entreno.detalle.sinConexion"));
@@ -263,7 +279,7 @@ export function DetalleSesionView({ entreno, idioma, navegar, params, onAbrirEje
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 16 }}>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            {!pendiente && <BotonSecundario onClick={() => setEditando(JSON.parse(JSON.stringify(sesion)))}><Pencil size={14} /> {t(idioma, "entreno.detalle.editar")}</BotonSecundario>}
+            {!pendiente && <BotonSecundario onClick={() => { antesDeCorregir.current = JSON.parse(JSON.stringify(sesion)); setEditando(JSON.parse(JSON.stringify(sesion))); }}><Pencil size={14} /> {t(idioma, "entreno.detalle.editar")}</BotonSecundario>}
             <BotonSecundario onClick={() => setComoRutina(sesion.nombre || "")}><ClipboardList size={14} /> {t(idioma, "entreno.detalle.comoRutina")}</BotonSecundario>
             <BotonCompartir construirDocumento={() => documentoSesion(sesion, entreno, idioma)} nombreArchivo="entreno.png" idioma={idioma} />
           </div>

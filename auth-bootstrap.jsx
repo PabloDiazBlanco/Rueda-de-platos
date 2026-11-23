@@ -632,12 +632,13 @@ function makeFirestoreStorage(uid) {
 // transacciones y se escuchan en vivo. Se crea al entrar en la app, después de window.storage, y queda en
 // `window.motor` (los hooks de ui/estado/ lo usan en vez de window.storage para sus claves).
 // **Qué claves lleva**: el sueño, los pasos y los favoritos de los informes (`cuerpo-diario-v1` e
-// `informes-favoritos-v1`, desde S1b) y los datos principales (`data-v1`, desde S2b). El registro, con sus operaciones,
-// está en logica/sincro-registro.js (`registroDeLaApp`), para que validacion/ pruebe el mismo. Las demás claves siguen por
-// window.storage hasta su subtarea (S3, S4). Hace además lo de «por dentro»: cerrarse al cerrar sesión (borrando su
+// `informes-favoritos-v1`, desde S1b), los datos principales (`data-v1`, desde S2b) y el entreno (el catálogo, el índice,
+// el borrador y los meses, desde S3b). El registro, con sus operaciones, está en logica/sincro-registro.js
+// (`registroDeLaApp`), para que validacion/ pruebe el mismo. Los menús y la despensa siguen por window.storage hasta su
+// subtarea (S4). Hace además lo de «por dentro»: cerrarse al cerrar sesión (borrando su
 // cola), parar sus escuchas mientras se elimina la cuenta, y su protección ante versiones (R12).
 // Se carga con un import dinámico y dentro de un try. Si fallara (casi siempre, sin red al pedir sus archivos), la carga
-// de los datos principales y de Cuerpo falla como una lectura sin conexión: la app enseña «Reintentar», y Reintentar
+// de los datos principales, de Cuerpo y del entreno falla como una lectura sin conexión: la app enseña «Reintentar», y Reintentar
 // vuelve a intentar arrancarlo (window.arrancarMotor). Nunca se cae al camino de antes (window.storage.set): cada clave
 // va por uno de los dos caminos, nunca por los dos.
 
@@ -684,6 +685,20 @@ function borrarColaSinMotor(uid) {
       .forEach((k) => localStorage.removeItem(k));
   } catch (e) {
     // sin localStorage no hay cola que borrar
+  }
+}
+
+// Las copias del entreno de antes de R4 · S3b, si siguen en el aparato (la carga con S3b las pasa a la cola del motor y las
+// borra; si no llegó a hacerlo, o una pestaña de antes las volvió a escribir). Al cerrar sesión se borran como la cola del
+// motor (D-R4-4: en un aparato compartido no se quedan datos de salud de la cuenta); antes de S3b se quedaban en el aparato
+// al cerrar sesión. La confirmación las cuenta entre lo que no va a salir (ui/comun/cerrar-sesion.jsx).
+function borrarCopiasViejasDelEntreno(uid) {
+  if (!uid) return;
+  try {
+    localStorage.removeItem(`fooddraft:entreno-pendientes:${uid}`);
+    localStorage.removeItem(`fooddraft:entreno-borrador:${uid}`);
+  } catch (e) {
+    // sin localStorage no hay nada que borrar
   }
 }
 
@@ -737,7 +752,7 @@ async function iniciarMotor(uid) {
       comprobarCuenta: () => comprobarCuentaDelMotor(uid),
       alAviso: (aviso) => {
         // La cuenta parece eliminada en otro aparato (sus claves del motor han desaparecido): lo que aún no va por el
-        // motor (los menús, la despensa, las sesiones del entreno pendientes de subir) tampoco escribe nada más, para no
+        // motor (los menús y la despensa) tampoco escribe nada más, para no
         // volver a crear documentos de una cuenta borrada mientras su token aún vale (revisión de S1b, S1). La app ya
         // enseña una pantalla sin «Reintentar» y la sesión se cierra en cuanto Authentication lo confirma, así que no hace
         // falta reanudarlas.
@@ -786,7 +801,7 @@ window.arrancarMotor = function () {
 // documento padre, que el cliente no puede tocar) y la cuenta de Auth. Hasta octubre de 2026 lo hacía este
 // cliente y se quedaban la suscripción cobrando y users/{uid} con el cliente de Stripe y las cuotas. Si la
 // función falla, no se borra nada aquí (sin plan B a medias). Después se limpia lo que esta cuenta guarda solo
-// en el dispositivo (el período, las copias del entreno) y se cierra la sesión.
+// en el dispositivo (el período, la cola del motor, las copias del entreno de antes de S3b) y se cierra la sesión.
 const deleteAccountCallable = httpsCallable(functions, "deleteAccount");
 
 // Claves de `localStorage` de una cuenta (llevan su uid). Las comodidades del dispositivo (idioma, vistas,
@@ -818,8 +833,8 @@ window.deleteAccount = async function (password) {
   }
 
   const uid = user.uid;
-  // Mientras la función borra, la app no puede escribir nada: un guardado automático pendiente (los datos a
-  // los 0,5 s, el borrador del entreno a los 2,5 s...) que llegara después del borrado volvería a crear
+  // Mientras la función borra, la app no puede escribir nada: un guardado automático pendiente (los menús o la
+  // despensa, lo que aún no va por el motor) que llegara después del borrado volvería a crear
   // documentos de una cuenta que ya no existe (el ID token sigue valiendo hasta que caduca). Las lecturas
   // siguen igual. Si la función falla no se ha borrado nada, así que se devuelve el almacén de siempre.
   // Lo mismo para el buzón de avisos, que no pasa por window.storage: la marca `cuentaBorrandose` hace que la fila
@@ -828,7 +843,8 @@ window.deleteAccount = async function (password) {
   // (la segunda, después de borrar la cuenta de Auth, para las escrituras tardías). No se espera a la fila: puede
   // estar atascada sin conexión. Tras borrar, la marca se queda: esa cuenta ya no existe.
   // Además de la copia que no escribe, se pausa el almacén de dentro (protegerVersiones, R12): una escritura que ya
-  // estaba esperando su lectura previa (el borrador del entreno) lo usa por dentro y, sin la pausa, saldría después.
+  // estaba esperando su lectura previa (una clave que aún no se había leído en esa visita; hasta R4 · S3b, el borrador
+  // del entreno) lo usa por dentro y, sin la pausa, saldría después.
   // El motor de sincronización (R4, §5.8 del diseño): sus transacciones miran la pausa dentro, después de leer y en cada
   // intento (si no, una en marcha confirmaría después del borrado y volvería a crear documentos), y la copia bloqueada
   // tampoco deja hacer transacciones ni escuchar. Antes de llamar a la función se paran sus escuchas: si no, este
@@ -1004,6 +1020,7 @@ window.signOutUser = async function () {
   const uid = auth.currentUser && auth.currentUser.uid;
   cerrarMotor({ borrarCola: true });
   borrarColaSinMotor(uid);
+  borrarCopiasViejasDelEntreno(uid);
   guardarLocal(CLAVE_ESTRENAR_TOKEN, "1");
   const sesion = sesionBuzon;
   if (uid) await enColaBuzon(() => quitarEsteAparatoDelBuzon(uid, sesion), { limiteMs: 3000 }).catch(() => {});

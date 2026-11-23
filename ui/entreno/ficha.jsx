@@ -6,7 +6,7 @@
 // meses» de las capturas es una limitación comercial sin coste real (aquí el cálculo es local).
 // Para el historial y el progreso hacen falta todos los meses: se leen al abrir la ficha (son documentos
 // pequeños, uno por mes con entrenos).
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Medal, MessageSquareWarning } from "lucide-react";
 import { t } from "i18n";
 import { nombreEjercicio } from "entreno-nombres";
@@ -36,17 +36,35 @@ export function vecesDeEjercicio(sesiones, id) {
 // Todas las sesiones conocidas (todos los meses más la cola), una vez leídos los meses. `incompleto`: algún mes
 // no se ha podido leer (sin conexión), así que lo que se pinte puede faltarle algo: quien lo use enseña
 // AvisoMesesSinLeer en vez de darlo por completo en silencio.
+// Desde R4 (S3b) los meses se leen una vez, sin quedarse escuchando (`leerMesesDisponibles`, ui/estado/entreno.js): con la
+// pantalla abierta en segundo plano, escucharlos todos haría bajarlos otra vez en cada vuelta a la app. Se vuelven a leer
+// cuando cambia el índice que se ve (un entreno terminado o corregido, aquí o en otro aparato), pero solo con la pantalla
+// visible (si no, al volver a verse). Si una lectura falla, se sigue enseñando lo que ya se tenía, con el aviso.
 export function useTodasLasSesiones(entreno) {
   const [listo, setListo] = useState(false);
   const [incompleto, setIncompleto] = useState(false);
+  const pendiente = useRef(false);
+  const leer = useRef(null);
   useEffect(() => {
     let vivo = true;
-    entreno.leerMesesDisponibles()
-      .then(({ faltan }) => { if (vivo) setIncompleto(faltan > 0); })
-      .catch(() => { if (vivo) setIncompleto(true); })
-      .finally(() => { if (vivo) setListo(true); });
-    return () => { vivo = false; };
+    leer.current = () => {
+      pendiente.current = false;
+      entreno.leerMesesDisponibles()
+        .then(({ faltan }) => { if (vivo) setIncompleto(faltan > 0); })
+        .catch(() => { if (vivo) setIncompleto(true); })
+        .finally(() => { if (vivo) setListo(true); });
+    };
+    const alVolver = () => { if (document.visibilityState === "visible" && pendiente.current) leer.current(); };
+    document.addEventListener("visibilitychange", alVolver);
+    return () => {
+      vivo = false;
+      document.removeEventListener("visibilitychange", alVolver);
+    };
   }, []);
+  useEffect(() => {
+    if (document.visibilityState === "visible") leer.current();
+    else pendiente.current = true;
+  }, [entreno.indice]);
   const sesiones = [];
   Object.keys(entreno.meses).forEach((mes) => entreno.sesionesDeMes(mes).forEach((s) => sesiones.push(s)));
   entreno.cola.forEach((s) => { if (!sesiones.some((x) => x.id === s.id)) sesiones.push(s); });

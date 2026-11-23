@@ -27,7 +27,7 @@ import {
 } from "./comun.jsx";
 import { HojaSuperserieCon } from "./superserie.jsx";
 import { FilaSerie, HojaTipoSerie, etiquetasSeries, plantillaColumnas, columnasDe } from "./fila-serie.jsx";
-import { BarraDescanso, prepararAudio, BotonDescanso, HojaDescanso } from "./descanso.jsx";
+import { BarraDescanso, prepararAudio, BotonDescanso, HojaDescanso, useDescansoActivo, avisarFinDescanso } from "./descanso.jsx";
 import { MiniMapaPaseo } from "./mini-mapa.jsx";
 import { SelectorEjercicio } from "./selector-ejercicio.jsx";
 import { TerminarEntreno, textoRecord } from "./terminar.jsx";
@@ -96,6 +96,13 @@ export function SesionEnCurso({ entreno, idioma, onGuardado, navegar }) {
   const [discos, setDiscos] = useState(null); // kg de partida de la calculadora de discos, si está abierta
   const [descansoDe, setDescansoDe] = useState(null); // inst del ejercicio cuyo descanso se está eligiendo
   const [paseoSaltado, setPaseoSaltado] = useState(null); // `inicio` del descanso cuyo paseo se saltó
+  // El descanso se da por acabado cuando pasa su hora, sin guardarlo (R4, S3b: ninguna escritura del entreno en curso la
+  // decide la app sola). El pitido, solo en el aparato donde se empezó (D9 del diseño de S3): con el entreno en vivo, sonaría
+  // en todos los que lo tienen abierto.
+  const descanso = s ? s.descanso : null;
+  const descansoActivo = useDescansoActivo(descanso, () => {
+    if (descanso && !descanso.avisado && entreno.descansoDeAqui(descanso)) avisarFinDescanso(ajustes);
+  });
   const onTerminar = () => setTerminando(true);
 
   usePantallaEncendida();
@@ -347,7 +354,7 @@ export function SesionEnCurso({ entreno, idioma, onGuardado, navegar }) {
 
       {/* FitDraft (26-oct-2026): al cerrar un ejercicio, el mini-mapa con el paseo hasta la máquina del
           siguiente, encima de la barra del descanso. Un toque lo salta; se apaga en los ajustes de entreno. */}
-      {s.descanso && ajustes.paseoDescanso !== false && paseoSaltado !== s.descanso.inicio && (() => {
+      {s.descanso && descansoActivo && ajustes.paseoDescanso !== false && paseoSaltado !== s.descanso.inicio && (() => {
         const paso = s.descanso.inst ? pasoEntreEjercicios(s, s.descanso.inst) : null;
         return paso ? (
           <div style={{ borderTop: "1px solid var(--line)", background: "var(--card)", paddingTop: 8 }}>
@@ -355,15 +362,13 @@ export function SesionEnCurso({ entreno, idioma, onGuardado, navegar }) {
           </div>
         ) : null;
       })()}
-      {s.descanso && (
+      {s.descanso && descansoActivo && (
         <BarraDescanso
           key={s.descanso.inicio}
           descanso={s.descanso}
-          ajustes={ajustes}
           idioma={idioma}
           onAjustar={entreno.ajustarDescanso}
           onSaltar={entreno.saltarDescanso}
-          onTerminado={entreno.saltarDescanso}
         />
       )}
 

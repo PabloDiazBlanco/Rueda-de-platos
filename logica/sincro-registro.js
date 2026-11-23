@@ -6,17 +6,21 @@
 //
 // Qué lleva (documentacion/sincronizacion.md, «Qué claves van ya por el motor»):
 // - el sueño, los pasos y los favoritos de los informes (logica/cuerpo-diario.js, desde S1b);
-// - los datos principales, `data-v1` (logica/datos-operaciones.js, desde S2b).
-// Cada subtarea que pase una clave al motor añade aquí su módulo (S3, el entreno; S4, menús y despensa). Este módulo se
+// - los datos principales, `data-v1` (logica/datos-operaciones.js, desde S2b);
+// - el entreno: el catálogo, el índice, el borrador y los meses, estos con plantilla (logica/entreno-operaciones.js, desde
+//   S3b).
+// Cada subtarea que pase una clave al motor añade aquí su módulo (S4, menús y despensa). Este módulo se
 // carga con un import dinámico junto con el motor (auth-bootstrap.jsx, `cargarModulosMotor`), y con él los de las áreas.
 import { crearRegistro } from "sincro-operaciones";
 import { CLAVES_CUERPO, OPERACIONES_CUERPO } from "cuerpo-diario";
 import { CLAVES_DATOS, OPERACIONES_DATOS } from "datos-operaciones";
+import { CLAVES_ENTRENO, PATRONES_ENTRENO, OPERACIONES_ENTRENO } from "entreno-operaciones";
 
 // Las áreas que van por el motor, cada una con sus claves y sus operaciones.
 export const AREAS_DEL_MOTOR = Object.freeze([
   { area: "cuerpo", claves: CLAVES_CUERPO, operaciones: OPERACIONES_CUERPO },
   { area: "datos", claves: CLAVES_DATOS, operaciones: OPERACIONES_DATOS },
+  { area: "entreno", claves: CLAVES_ENTRENO, patrones: PATRONES_ENTRENO, operaciones: OPERACIONES_ENTRENO },
 ]);
 
 // Junta las áreas en un registro. Una clave o una operación con el mismo nombre en dos áreas es un fallo del código:

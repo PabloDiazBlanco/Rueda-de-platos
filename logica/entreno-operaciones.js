@@ -34,10 +34,12 @@
 import { gana, conSello, selloDe, podarSellos, normalizarSello, compararSellos, iguales, SELLO_CERO } from "sincro-sellos";
 import { APLICADA, HECHA, DESCARTADA, REPETIR } from "sincro-operaciones";
 import {
-  CLAVE_CATALOGO, CLAVE_INDICE, CLAVE_BORRADOR, claveMes, migrarCatalogo, migrarBorrador, migrarMes, catalogoVacio,
-  reconstruirIndice, anotarSesionMotor, migrarIndiceMotor, mesesDelIndice, VERSION_BORRADOR,
+  CLAVE_CATALOGO, CLAVE_INDICE, CLAVE_BORRADOR, claveMes, mesDe, migrarCatalogo, migrarBorrador, migrarMes, catalogoVacio,
+  reconstruirIndice, anotarSesionMotor, migrarIndiceMotor, mesesDelIndice, decidirBorradorAlCargar, borradorParaSubir,
+  VERSION_BORRADOR,
 } from "entreno-almacen";
 import { ejercicioPorId } from "entreno-ejercicios";
+import { cambiosEntre, cambiosParaEditar } from "datos-operaciones";
 
 export { CLAVE_CATALOGO, CLAVE_INDICE, CLAVE_BORRADOR };
 
@@ -653,3 +655,153 @@ const OPERACIONES_DIRECTAS = {
 // Todas las del entreno, para el registro del motor (logica/sincro-registro.js, desde S3b).
 export const OPERACIONES_ENTRENO = { ...OPERACIONES_CATALOGO, ...OPERACIONES_BORRADOR, ...OPERACIONES_DIRECTAS };
 
+// ---------- Lo que manda cada pantalla (S3b) ----------
+// Como en data-v1 (datos-operaciones.js, «Lo que manda cada pantalla»): cada función recibe lo que se ve ahora y lo que
+// pide la pantalla, y devuelve la operación (`{ nombre, args }`) o `null` si no cambiaría nada. Lo que no cambia nada no crea
+// una operación: tocar «Guardar» sin haber cambiado nada crearía una con una hora más nueva que ganaría a un cambio que
+// otro aparato ha hecho mientras tanto y que este aún no ha visto. El hook (ui/estado/entreno.js) solo la hace.
+
+const op = (nombre, args) => ({ nombre, args });
+const enLista = (catalogo, campoLista, id) => lista(catalogo && catalogo[campoLista]).find(conId(id)) || null;
+
+// Guardar una rutina desde el editor (o «actualizar la rutina» al terminar). `antes`: la rutina con que se abrió el editor;
+// `null` si se abrió para crear (también duplicar y «guardar como rutina»); sin `antes` (undefined), lo que se ve ahora.
+// Si no existía, crear; si sí, solo lo cambiado desde `antes` que no sea ya lo que se ve. Si otro aparato la ha borrado con
+// el editor abierto, la edición sale (y el motor la descarta con el aviso de D-R4-2), en vez de volver a crearla.
+// `actualizado` (el día de la última edición, que pone el hook) no cuenta como cambio: «Guardar» sin haber tocado nada otro
+// día no crea una operación. Si cambia algo más, va con lo demás.
+export function opGuardarRutina(catalogo, rutina, antes) {
+  const actual = enLista(catalogo, "rutinas", rutina.id);
+  if (antes === null || (antes === undefined && !actual)) return op("crearRutina", { rutina });
+  const c = cambiosParaEditar(antes === undefined ? actual : antes, rutina, actual || {}, { ignorar: ["id", "actualizado"] });
+  if (!c) return null;
+  if (rutina.actualizado !== undefined && !iguales((actual || {}).actualizado, rutina.actualizado)) c.cambios.actualizado = rutina.actualizado;
+  return op("editarRutina", { id: rutina.id, ...c });
+}
+
+// Editar un ejercicio propio: `datos`, los campos del formulario; `antes`, el ejercicio con que se abrió.
+export function opEditarPropio(catalogo, id, datos, antes) {
+  const actual = enLista(catalogo, "propios", id);
+  const base = antes === undefined ? actual : antes;
+  const c = cambiosParaEditar(base, { ...(base || {}), ...datos }, actual || {}, { ignorar: ["id"] });
+  return c ? op("editarPropio", { id, ...c }) : null;
+}
+
+// Los campos que cambian frente a un objeto de la cuenta que se ve ahora.
+function camposDistintos(objeto, cambios) {
+  const actual = esObjeto(objeto) ? objeto : {};
+  const fuera = {};
+  for (const [k, v] of Object.entries(cambios || {})) if (!iguales(actual[k], v)) fuera[k] = v;
+  return Object.keys(fuera).length ? fuera : null;
+}
+// Favorito, nota fija o descanso de un ejercicio: lo tocado que no sea ya así.
+export function opPersonalizar(catalogo, id, cambios) {
+  const c = camposDistintos(esObjeto(catalogo && catalogo.personalizados) ? catalogo.personalizados[id] : null, cambios);
+  return c ? op("personalizar", { id, cambios: c }) : null;
+}
+export function opAjustes(catalogo, cambios) {
+  const c = camposDistintos(catalogo && catalogo.ajustes, cambios);
+  return c ? op("editarAjustes", { cambios: c }) : null;
+}
+// El estado de los avisos. La pantalla de grupos manda el mapa entero de grupos: aquí se queda en los grupos que cambian (si
+// no, cerraría con su fecha de hoy un grupo que otro aparato acaba de cerrar con otra).
+export function opAviso(catalogo, cambios) {
+  const aviso = esObjeto(catalogo && catalogo.aviso) ? catalogo.aviso : {};
+  const c = {};
+  for (const [k, v] of Object.entries(cambios || {})) {
+    if (k === "grupos" && esObjeto(v)) {
+      const grupos = camposDistintos(aviso.grupos, v);
+      if (grupos) c.grupos = grupos;
+    } else if (!iguales(aviso[k], v)) c[k] = v;
+  }
+  return Object.keys(c).length ? op("ponerAviso", { cambios: c }) : null;
+}
+
+// Un cambio del entreno en curso: la sesión entera con la hora de ahora, solo si cambia algo más que `actualizado` (el
+// descanso que se acaba solo ni siquiera llega aquí: no se guarda). `reemplaza`: la sesión que se descarta al empezar otra.
+const sinHora = (s) => {
+  if (!esObjeto(s)) return s;
+  const { actualizado, ...resto } = s;
+  return resto;
+};
+export function opPonerBorrador(actual, nueva, ahora, reemplaza = null) {
+  if (!esObjeto(nueva) || !esId(nueva.id)) return null;
+  const reemplazaOtra = esId(reemplaza) && reemplaza !== nueva.id;
+  if (!reemplazaOtra && esObjeto(actual) && actual.id === nueva.id && iguales(sinHora(actual), sinHora(nueva))) return null;
+  return op("ponerBorrador", { sesion: { ...nueva, actualizado: ahora }, ...(reemplazaOtra ? { reemplaza } : {}) });
+}
+
+// Corregir un entreno pasado (historial): lo cambiado desde que se abrió el editor (`antes`) en los campos de la sesión
+// (`cambios` y `quitar`; con `actualizado`, la hora real de la corrección, como hasta ahora), en cada serie por su id
+// (`series`; un campo que desaparece de una serie va como `null`) y las series quitadas (`quitarSeries`). Null si no ha
+// cambiado nada. El mes y la lista de meses los pone el hook.
+export function argsEditarSesion(antes, despues, ahora) {
+  if (!esObjeto(antes) || !esObjeto(despues) || antes.id !== despues.id) return null;
+  const sinEjercicios = (s) => {
+    const { ejercicios, actualizado, id, ...resto } = s;
+    return resto;
+  };
+  const top = cambiosEntre(sinEjercicios(antes), sinEjercicios(despues));
+  const seriesDe = (s) => {
+    const m = new Map();
+    lista(s.ejercicios).forEach((ej) => lista(ej && ej.series).forEach((sr) => { if (esObjeto(sr) && esId(sr.id)) m.set(sr.id, sr); }));
+    return m;
+  };
+  const seriesAntes = seriesDe(antes);
+  const seriesDespues = seriesDe(despues);
+  const series = {};
+  for (const [sid, sr] of seriesDespues) {
+    const previa = seriesAntes.get(sid);
+    if (!previa) continue;
+    const c = {};
+    for (const k of new Set([...Object.keys(previa), ...Object.keys(sr)])) {
+      if (k === "id") continue;
+      if (!iguales(previa[k], sr[k])) c[k] = sr[k] === undefined ? null : sr[k];
+    }
+    if (Object.keys(c).length) series[sid] = c;
+  }
+  const quitarSeries = [...seriesAntes.keys()].filter((sid) => !seriesDespues.has(sid));
+  if (!Object.keys(top.cambios).length && !top.quitar.length && !Object.keys(series).length && !quitarSeries.length) return null;
+  return {
+    id: antes.id,
+    cambios: { ...top.cambios, actualizado: ahora },
+    ...(top.quitar.length ? { quitar: top.quitar } : {}),
+    ...(Object.keys(series).length ? { series } : {}),
+    ...(quitarSeries.length ? { quitarSeries } : {}),
+  };
+}
+
+// ---------- El paso de las copias viejas del aparato (S3b, diseño §5.1) ----------
+// Hasta S3, el entreno guardaba en el aparato una copia del entreno en curso (`fooddraft:entreno-borrador:<uid>`) y una cola
+// de entrenos terminados sin subir (`fooddraft:entreno-pendientes:<uid>`). La primera vez que se abre con S3, con lo del
+// servidor ya leído, se pasan a operaciones del motor:
+// - cada sesión de la cola vieja, un `terminarSesion` (si ya estaba en su mes, no hace nada);
+// - el borrador viejo se decide como se decidía al abrir (`decidirBorradorAlCargar` con el del servidor): si gana lo del
+//   aparato (se cerró la app antes de que subiera), con sesión, un `ponerBorrador`; sin ella, si `borradorParaSubir` diría que
+//   hay que vaciar, un `descartarBorrador` de la sesión del servidor. Si gana el servidor, nada.
+// `ejercicioDe`, para los tipos de cada sesión terminada; `pesoCorporal`, el del perfil; `mesDeSesion`, el mes de una hora
+// (por defecto el de la hora local, como al terminar).
+export function opsDeLasCopiasViejas({ cola, borradorLocal, borradorNube, ejercicioDe, pesoCorporal = null, mesDeSesion = mesDe }) {
+  const ops = [];
+  const enCola = [];
+  for (const s of Array.isArray(cola) ? cola : []) {
+    if (!esObjeto(s) || !esId(s.id) || !esTexto(s.inicio) || !Array.isArray(s.ejercicios)) continue;
+    enCola.push(s.id);
+    ops.push(op("terminarSesion", { sesion: s, mes: mesDeSesion(s.inicio), defs: defsDeSesion(s, ejercicioDe), pesoCorporal }));
+  }
+  if (esObjeto(borradorLocal)) {
+    const nube = esObjeto(borradorNube) ? borradorNube : null;
+    const d = decidirBorradorAlCargar(borradorLocal, nube, { enCola });
+    if (d.subir) {
+      // Una sesión que no se puede poner (sin id o sin inicio: un borrador estropeado) no se pasa: la operación lanzaría en
+      // cada carga y las copias viejas no se borrarían nunca.
+      if (esObjeto(borradorLocal.sesion)) {
+        if (esId(borradorLocal.sesion.id) && esTexto(borradorLocal.sesion.inicio)) ops.push(op("ponerBorrador", { sesion: borradorLocal.sesion }));
+      } else {
+        const aSubir = borradorParaSubir(d.propio, nube);
+        if (aSubir && nube && esObjeto(nube.sesion) && esId(nube.sesion.id)) ops.push(op("descartarBorrador", { sesionId: nube.sesion.id, hora: Number(aSubir.actualizado) || 0 }));
+      }
+    }
+  }
+  return ops;
+}

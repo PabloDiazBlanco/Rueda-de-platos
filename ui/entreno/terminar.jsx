@@ -136,6 +136,12 @@ export function TerminarEntreno({ entreno, idioma, onVolver, onGuardado }) {
   async function guardar() {
     setGuardando(true);
     const guardada = await entreno.terminar({ nombre, esfuerzo, nota, inicio: inicioISO, gimnasio }, { actualizarRutina: hayCambios && actualizarRutina });
+    // Si no se ha podido terminar (app bloqueada, un fallo del código; R4, S3b), la sesión sigue en curso: no se sale como si
+    // se hubiera guardado y el botón vuelve a funcionar.
+    if (!guardada) {
+      setGuardando(false);
+      return;
+    }
     if (onGuardado) onGuardado(guardada);
   }
 

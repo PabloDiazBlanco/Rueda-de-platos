@@ -17,7 +17,7 @@
 // de servidor. Solo el apartado de Peso sigue necesitando premium, porque sus datos salen del seguimiento
 // de peso, que lo es. Lo que de verdad aporta valor extra — juntar entreno, comida y peso para
 // interpretarlos — son los informes cruzados (ui/cuerpo/informes.jsx), y esos son premium.
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { fmt } from "macros";
 import { OBJETIVO_ETAPAS, calcularObjetivosPerfil } from "objetivos";
@@ -29,7 +29,7 @@ import { SectionIntro } from "../comun/tarjetas.jsx";
 import { PesoLineChart } from "./grafica.jsx";
 import { PremiumRequiredNotice } from "../premium/premium.jsx";
 import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
-import { nombreMes, textoPeso, duracionTexto, formatoNumero, HojaInferior } from "../entreno/comun.jsx";
+import { nombreMes, textoPeso, duracionTexto, formatoNumero, HojaInferior, useMesesDelEntreno } from "../entreno/comun.jsx";
 import { BotonGrafica, Linea, Lectura, aDatos } from "../cuerpo/graficas.jsx";
 import { MapaCorporal } from "../comun/mapa-corporal.jsx";
 
@@ -107,12 +107,9 @@ export function ResumenMensualView({ data, premium, onGoPremium, idioma, entreno
   }
   const anterior = sumarMes(mes, -1);
 
-  // Los entrenos se guardan por meses y se leen bajo demanda: este mes y el anterior (para comparar).
-  useEffect(() => {
-    if (!entreno) return;
-    entreno.cargarMes(mes).catch(() => {});
-    entreno.cargarMes(anterior).catch(() => {});
-  }, [mes]);
+  // Los entrenos se guardan por meses: este mes y el anterior (para comparar) se escuchan mientras se ve el resumen (R4,
+  // S3b: lo que se termina o se corrige en otro aparato aparece solo) y se sueltan al cambiar de mes o salir.
+  useMesesDelEntreno(entreno, [mes, anterior]);
 
   const resumen = calcularResumenMensual(data, mes, hoy);
   const objetivosCalculados = calcularObjetivosPerfil(data.perfil);

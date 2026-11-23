@@ -1,38 +1,54 @@
 // ---------- ui/estado/entreno.js ----------
-// Hook del módulo de entreno: el catálogo (ejercicios propios, personalización, rutinas, ajustes), el
-// índice, la sesión en curso (borrador) con su guardado seguro, los meses de entrenos bajo demanda y la
-// cola de envíos pendientes. Toda la lógica pura está en logica/entreno-*.js; aquí solo se lee y escribe
-// con window.storage y localStorage, y se envuelven las operaciones para las pantallas de ui/entreno/.
-// Como el resto de hooks de ui/estado/, no importa ningún otro: los datos (para el peso corporal del
-// perfil) le llegan desde app.jsx.
+// Hook del módulo de entreno: el catálogo (ejercicios propios, personalización, rutinas, ajustes), el índice, la sesión en
+// curso (borrador), los meses de entrenos y lo que aún no ha llegado a la cuenta. Toda la lógica pura está en
+// logica/entreno-*.js; aquí se usan el motor y las operaciones, y se envuelven para las pantallas de ui/entreno/. Como el
+// resto de hooks de ui/estado/, no importa ningún otro (salvo ./motor.js, que no es un hook): los datos (para el peso
+// corporal del perfil) le llegan desde app.jsx.
 //
-// Reglas de guardado (CLAUDE.md, «Entrenamiento»; diseño en local/ideas/gimnasio/03-…, §5.3):
-// 1. Cada cambio del borrador va al instante a localStorage y, con 2,5 s de retraso y al ocultarse la app,
-//    a la nube. Al cargar gana el de `actualizado` mayor (este dispositivo o la nube). Un «no hay entreno» solo
-//    vacía la nube si allí está una sesión que se cerró aquí (R4, arreglo S0b: borradorParaSubir).
-// 2. Al terminar, la sesión entra en la cola local; se escribe en su mes y, si va bien, se actualiza el
-//    índice y sale de la cola. Si falla (sin conexión en el gimnasio), se reintenta al cargar y con `online`.
-// 3. Editar o borrar una sesión pasada reescribe su mes y reconstruye el índice.
-// 4. Nunca window.storage.list(): los meses se conocen por el índice.
+// **Desde R4 (subtarea S3b, noviembre de 2026) va por el motor de sincronización entre aparatos** (`window.motor`,
+// documentacion/sincronizacion.md; diseño en local/auditoria-2026-11/15-r4-s3-entreno.md), como Cuerpo y los datos
+// principales. Antes guardaba a su manera: el entreno en curso se subía entero cada 2,5 s (con una copia en el aparato), lo
+// terminado esperaba en una cola propia del aparato, y el catálogo y el índice se guardaban enteros desde la memoria; con dos
+// aparatos se pisaban (una rutina cambiada en uno la borraba el otro, y el índice podía perder un mes). Ahora:
+// - **lo que se hace es una operación** (logica/entreno-operaciones.js), que se ve al momento, espera en la cola del
+//   aparato si no hay conexión (aunque se cierre la app) y sale sola: cada cambio de la sesión en curso (`ponerBorrador`, la
+//   sesión entera, solo si ha cambiado algo), terminar (`terminarSesion`, que mete la sesión en su mes, pone al día el índice
+//   y la cierra en el borrador, en la misma transacción, también en un mes que aún no se ha podido leer) y el catálogo dato a
+//   dato. Qué operación manda cada pantalla, o ninguna si no cambia nada, se decide en logica/entreno-operaciones.js («Lo
+//   que manda cada pantalla»);
+// - **lo que cambia en otro aparato aparece aquí solo** (`motor.suscribir`): el catálogo, el índice y el borrador se
+//   escuchan siempre; un mes, mientras algo lo enseña (`usarMes`, que se suelta al salir de la pantalla) o tiene cambios en la
+//   cola. Lo que pinta el historial entero (la ficha, Progreso, los informes) lo **lee una vez** (`leerMeses`), sin quedarse
+//   escuchando: así volver de segundo plano no vuelve a bajar decenas de meses;
+// - **lo que necesita leer todos los meses** (corregir o borrar un entreno pasado, importar, deshacer una importación,
+//   rehacer el índice) es una **operación directa** (`motor.directa`): una sola transacción, con conexión, que rehace el
+//   índice con todo lo leído. Sin conexión falla, como antes;
+// - el índice nunca lo escribe la memoria de un aparato.
+// Se fueron la subida del borrador con su temporizador, las comprobaciones del arreglo S0b, `procesarCola`,
+// `guardarIndice`, el guardado del catálogo con retardo y las copias en `localStorage` (que se pasan una vez a la cola del
+// motor: `pasarCopiasViejas`).
 import { useState, useEffect, useRef, useMemo } from "react";
 import { uid } from "comun";
 import { listaEjercicios, ejercicioPorId } from "entreno-ejercicios";
 import { anteriorEquivalente, fechaLocal } from "entreno-calculo";
 import * as S from "entreno-sesion";
 import {
-  CLAVE_CATALOGO, CLAVE_INDICE, CLAVE_BORRADOR, claveMes, mesDe, migrarCatalogo, migrarMes, migrarIndice,
-  migrarBorrador, anadirSesionAMes, quitarSesionDeMes, reconstruirIndice, actualizarIndiceConSesion,
-  borradorParaSubir, anotarCierre, decidirBorradorAlCargar, encolar, quitarDeCola, mesesAReconstruir, indiceVacio,
-  clavesLocalesEntreno, migrarLocalesEntreno, VERSION_BORRADOR,
+  claveMes, mesDe, migrarCatalogo, migrarMes, indiceVacio, mesesAReconstruir, hayQueRehacerIndice, clavesLocalesEntreno,
+  migrarLocalesEntreno,
 } from "entreno-almacen";
+import {
+  CLAVE_CATALOGO, CLAVE_INDICE, CLAVE_BORRADOR, PATRON_MES_ENTRENO, mesDeClave, defsDeSesion, opGuardarRutina, opEditarPropio,
+  opPersonalizar, opAjustes, opAviso, opPonerBorrador, argsEditarSesion, opsDeLasCopiasViejas,
+} from "entreno-operaciones";
+import { iguales } from "sincro-sellos";
+import { motorDeLaSesion, hacerConMotor } from "./motor.js";
 
-// Copias de este dispositivo (comodidad y red de seguridad, ver la excepción documentada en el diseño:
-// aquí localStorage guarda el borrador para que no dependa de la red, pero los datos definitivos siguen
-// en la cuenta). Sus claves llevan la cuenta (clavesLocalesEntreno): ver useEntreno.
-const RETRASO_NUBE_MS = 2500;
+const CAT = CLAVE_CATALOGO;
+const IND = CLAVE_INDICE;
+const BOR = CLAVE_BORRADOR;
 
-// Claves locales de la cuenta que ha iniciado sesión. La primera vez, pasa a ella las copias de antes, que
-// no llevaban cuenta (migrarLocalesEntreno, logica/entreno-almacen.js).
+// Copias del aparato de antes de S3b (se pasan una vez a la cola del motor). Llevan la cuenta en el nombre: la primera vez,
+// `migrarLocalesEntreno` pasa a ella las de antes de octubre, que no la llevaban.
 function clavesLocalesDeLaCuenta() {
   const cuenta = window.cuentaId || "sin-cuenta";
   try {
@@ -42,438 +58,454 @@ function clavesLocalesDeLaCuenta() {
   }
   return clavesLocalesEntreno(cuenta);
 }
-
-function leerLocal(clave, porDefecto) {
+function leerLocal(clave) {
   try {
     const v = localStorage.getItem(clave);
-    return v ? JSON.parse(v) : porDefecto;
+    return v ? JSON.parse(v) : null;
   } catch (e) {
-    return porDefecto;
+    return null;
   }
 }
-function escribirLocal(clave, valor) {
+function quitarLocal(clave) {
   try {
-    localStorage.setItem(clave, JSON.stringify(valor));
+    localStorage.removeItem(clave);
   } catch (e) {
-    // sin localStorage (navegación privada muy restrictiva) solo queda la nube
-  }
-}
-
-async function leerNube(clave) {
-  const res = await window.storage.get(clave, false);
-  return res && res.value ? JSON.parse(res.value) : null;
-}
-const escribirNube = (clave, valor) => window.storage.set(clave, JSON.stringify(valor), false);
-
-// Si lo que no se ha podido leer es de una versión más nueva de la app y lo ha parado la migración (capa 2 de
-// logica/versiones.js) sin que window.storage lo viera, se bloquea igual: aquí los errores de lectura se recogen sin
-// llegar a useCargaInicial (el entreno sigue sin conexión), y sin esto el borrador, ya dado por leído, se volvería a
-// subir encima (revisión de R12, ronda 2, R2-3). Hoy no pasa: la capa 1 corta antes.
-function siVersionMayor(e) {
-  if (e && e.versionMayor && window.storage && typeof window.storage.bloquearPorVersion === "function") {
-    window.storage.bloquearPorVersion(e.info);
+    // sin localStorage no hay nada que quitar
   }
 }
 
 const mesActual = () => fechaLocal(Date.now()).slice(0, 7);
+function mesAnteriorA(mes) {
+  const [a, m] = mes.split("-").map(Number);
+  return m === 1 ? `${a - 1}-12` : `${a}-${String(m - 1).padStart(2, "0")}`;
+}
+// Un mes que el motor lleva (de 1970 a 2099, como las reglas): con otra fecha no hay clave que leer.
+const esMesValido = (mes) => typeof mes === "string" && PATRON_MES_ENTRENO.test(claveMes(mes));
+const mesVacio = (mes) => migrarMes(null, mes).valor;
+const catalogoPorDefecto = () => migrarCatalogo(null).valor;
+const porInicioDesc = (a, b) => new Date(b.inicio) - new Date(a.inicio);
+// ¿Esta entrada de la cola del motor es del entreno? (por la pista de sus claves: solo para enseñar)
+const esDelEntreno = (e) => Array.isArray(e && e.claves) && e.claves.some((k) => k === CAT || k === IND || k === BOR || PATRON_MES_ENTRENO.test(k));
+
+function errorSinConexion(texto) {
+  const e = new Error(texto);
+  e.code = "unavailable";
+  return e;
+}
 
 export function useEntreno(data) {
-  // Se calculan una vez, antes de la primera lectura de la cola (el estado inicial de `cola`).
-  const locales = useRef(null);
-  if (!locales.current) locales.current = clavesLocalesDeLaCuenta();
-  const LOCAL_BORRADOR = locales.current.borrador;
-  const LOCAL_COLA = locales.current.cola;
+  const motorRef = useRef(null);
+  const quitarEscuchas = useRef([]);
   const [catalogo, setCatalogo] = useState(null);
   const [indice, setIndice] = useState(indiceVacio());
-  const [borrador, setBorrador] = useState(null);
-  const [meses, setMeses] = useState({});
-  const [cola, setCola] = useState(() => leerLocal(LOCAL_COLA, []));
-  const [sesionVisible, setSesionVisible] = useState(false);
-  // "ok" | "pendiente": si algo (el borrador o un entreno terminado) aún no ha llegado a la nube. Lo
-  // enseña la sesión como «Guardado en este móvil».
+  const [borradorDoc, setBorradorDoc] = useState(null);
+  // Meses que se escuchan (los usa alguna pantalla o el propio hook) y meses leídos una vez: `meses` los junta.
+  const [escuchados, setEscuchados] = useState({});
+  const [leidos, setLeidos] = useState({});
+  // Entrenos terminados que aún no han llegado a la cuenta (en la cola del motor), y si hay cambios del entreno esperando sin
+  // conexión o que no van a salir («Guardado en este móvil, pendiente de subir»).
+  const [cola, setCola] = useState([]);
   const [nube, setNube] = useState("ok");
+  const [sesionVisible, setSesionVisible] = useState(false);
 
   const pesoCorporal = (data && data.perfil && Number(data.perfil.peso)) || null;
   const ref = useRef({});
-  ref.current.borrador = borrador;
-  ref.current.indice = indice;
   ref.current.catalogo = catalogo;
-  ref.current.meses = meses;
+  ref.current.indice = indice;
+  ref.current.escuchados = escuchados;
   ref.current.pesoCorporal = pesoCorporal;
-  const temporizadorNube = useRef(null);
-  // Lo que este aparato quiere que haya en la nube como borrador: el mismo envoltorio que guarda en localStorage,
-  // `{ sesion, actualizado, cerradas? }` (`cerradas`: las últimas sesiones terminadas o descartadas aquí, con su
-  // hora). Se sube con la hora en que se decidió y no con la de la subida: antes un «no hay entreno» que salía tarde
-  // parecía más reciente de lo que era (R4, arreglo S0b; ver borradorParaSubir).
-  const envoltorioPropio = useRef(null);
-  // Las subidas del borrador van de una en una: la de un «no hay entreno» lee la nube antes de escribir, y no
-  // puede leerla mientras aún está en camino una subida anterior de este mismo aparato (vería la nube de antes y
-  // decidiría mal). Como cada subida sube lo último que quiere el aparato, basta con una en espera: si ya hay una,
-  // no se añade otra (sin conexión se amontonarían y, al volver, escribirían lo mismo una y otra vez).
-  const subidas = useRef(Promise.resolve());
-  const subidaEnEspera = useRef(false);
-  // El borrador tiene algo que quizá no ha llegado a la nube (no se pudo leer al abrir, o una subida falló). Va
-  // aparte de `nube`, que también lleva la cola de terminados: procesarCola lo pondría en «ok» sin haber subido el
-  // borrador, y al volver la conexión ya no se intentaría (revisión de S0b, ronda 1, hallazgo 2).
-  const borradorSinSubir = useRef(false);
-  // Al abrir no se pudo leer la nube: lo que se enseña es la copia del aparato, sin comparar con nada. La primera
-  // subida que lea la nube tiene que decidir como lo habría hecho la carga con conexión (decidirBorradorAlCargar), y
-  // no subir a ciegas una sesión vieja del aparato encima de algo más nuevo (revisión de S0b, ronda 2, R2-1).
-  // `envoltorioDeCarga` es lo que quedó al abrir, para saber si la persona ha tocado algo desde entonces.
-  const cargaSinLeer = useRef(false);
-  const envoltorioDeCarga = useRef(null);
-  const ultimoCatalogo = useRef(null);
-  // Si la carga de un documento falló (sin conexión al abrir), no se escribe encima hasta haberlo leído
-  // bien: escribir un catálogo vacío sobre el bueno sería perder las rutinas.
-  const cargaFiable = useRef({ catalogo: false, indice: false });
-  const indiceIncompleto = useRef(false);
-  const procesandoCola = useRef(false);
+  if (!ref.current.leidos) ref.current.leidos = {};
+
+  // Meses en uso: mes → { n, soltar, quitar }. Y los que sostiene el propio hook: el actual y el de la sesión en curso.
+  const usados = useRef(new Map());
+  const sostenidos = useRef({});
+  // Sesiones empezadas en este aparato en esta visita (para M2: si la sesión en curso pasa a ser otra que viene de otro
+  // aparato, la capa se cierra) y descansos empezados aquí (D9: el pitido solo suena en el aparato que lo empezó).
+  const iniciadasAqui = useRef(new Set());
+  const descansosAqui = useRef(new Set());
 
   const ejercicioDe = (id) => ejercicioPorId(ref.current.catalogo, id);
 
+  const ponerCatalogo = (v) => { if (v !== undefined) setCatalogo(v || catalogoPorDefecto()); };
+  const ponerIndice = (v) => { if (v !== undefined) setIndice(v || indiceVacio()); };
+  const ponerBorradorDoc = (v) => { if (v !== undefined) setBorradorDoc(v || null); };
+  function ponerMes(mes, v) {
+    setEscuchados((m) => {
+      if (v === undefined) {
+        if (!(mes in m)) return m;
+        const { [mes]: _fuera, ...resto } = m;
+        return resto;
+      }
+      const doc = v || mesVacio(mes);
+      return m[mes] === doc ? m : { ...m, [mes]: doc };
+    });
+  }
+
   // ---------- Carga ----------
-  async function cargarCatalogo() {
-    try {
-      const guardado = await leerNube(CLAVE_CATALOGO);
-      const { valor, changed } = migrarCatalogo(guardado);
-      ultimoCatalogo.current = guardado && changed ? null : JSON.stringify(valor);
-      cargaFiable.current.catalogo = true;
-      setCatalogo(valor);
-    } catch (e) {
-      siVersionMayor(e);
-      if (!ref.current.catalogo) setCatalogo(migrarCatalogo(null).valor);
-    }
-  }
-
-  async function cargarIndice() {
-    try {
-      const { valor, reconstruir: incompleto } = migrarIndice(await leerNube(CLAVE_INDICE));
-      cargaFiable.current.indice = true;
-      // Un índice de antes de G4 no sabe la última sesión de cada rutina: se reconstruye una vez, cuando
-      // ya hay datos (ver el efecto de «comprobado» más abajo).
-      indiceIncompleto.current = incompleto;
-      setIndice(valor);
-      return valor;
-    } catch (e) {
-      siVersionMayor(e);
-      return ref.current.indice;
-    }
-  }
-
-  async function cargarBorrador() {
-    const local = leerLocal(LOCAL_BORRADOR, null);
-    let enNube = null;
-    let nubeLeida = false;
-    try {
-      enNube = migrarBorrador(await leerNube(CLAVE_BORRADOR)).valor;
-      nubeLeida = true;
-    } catch (e) {
-      siVersionMayor(e);
-      setNube("pendiente");
-    }
-    // Qué sesión se enseña, qué envoltorio es el de este aparato a partir de ahora y si hay algo sin subir
-    // (decidirBorradorAlCargar, logica/entreno-almacen.js: R4, arreglo S0b).
-    const enCola = leerLocal(LOCAL_COLA, []).map((s) => s && s.id).filter(Boolean);
-    const { sesion, propio, subir } = decidirBorradorAlCargar(local, enNube, { nubeLeida, enCola });
-    setBorrador(sesion);
-    envoltorioPropio.current = propio;
-    // Sin haber leído la nube no se sabe si lo de este aparato ya está allí: se intenta al volver la conexión.
-    cargaSinLeer.current = !nubeLeida;
-    envoltorioDeCarga.current = propio;
-    if (!nubeLeida) borradorSinSubir.current = true;
-    if (subir) subirBorrador();
-  }
-
-  // Las cuatro lecturas no dependen entre sí y cada una se ocupa de sus errores: a la vez. Si el catálogo o
-  // el índice no se han podido leer, se lanza al final: así useCargaInicial lo cuenta como fallo y
-  // «Reintentar» vuelve a llamar a esta función. Antes no lanzaba nunca y, tras abrir sin conexión y
-  // reintentar, FitDraft seguía enseñando un catálogo sin rutinas y un historial vacío hasta recargar la app
-  // (sin perder nada, porque `cargaFiable` impide escribir, pero parecía que se había perdido). El borrador
-  // no cuenta: tiene su copia en el dispositivo y, si falla la nube, `nube` ya queda «pendiente».
+  // Espera la primera foto del servidor del catálogo, el índice y el borrador (como las lecturas de antes): sin conexión, con
+  // un documento ilegible o de una versión más nueva, lanza, y app.jsx enseña «Reintentar» (o «Actualiza FoodDraft»). Los
+  // meses que sostiene el hook se piden a la vez **pero no frenan la carga**: si no se pueden leer, el historial lo dice, y
+  // terminar un entreno funciona igual (el motor acepta `terminarSesion` en un mes sin cargar). Lo que se pone al terminar
+  // es lo que se ve justo después de suscribirse (como en useCuerpo y useDatos: revisión de S1b, M5).
   async function cargar() {
-    await Promise.all([cargarCatalogo(), cargarIndice(), cargarBorrador(), cargarMes(mesActual())]);
-    if (!cargaFiable.current.catalogo || !cargaFiable.current.indice) {
-      throw new Error("No se ha podido leer el catálogo o el índice del entreno");
+    const motor = await motorDeLaSesion();
+    await Promise.all([motor.cargar(CAT), motor.cargar(IND), motor.cargar(BOR)]);
+    if (motorRef.current && motorRef.current !== motor) soltarTodosLosMeses();
+    quitarEscuchas.current.forEach((q) => q());
+    quitarEscuchas.current = [
+      motor.suscribir(CAT, ponerCatalogo),
+      motor.suscribir(IND, ponerIndice),
+      motor.suscribir(BOR, ponerBorradorDoc),
+      motor.suscribirEstado(() => refrescarCola()),
+    ];
+    motorRef.current = motor;
+    ponerCatalogo(motor.valor(CAT));
+    ponerIndice(motor.valor(IND));
+    ponerBorradorDoc(motor.valor(BOR));
+    sostener("actual", mesActual());
+    sostenerMesDeLaSesion();
+    refrescarCola();
+  }
+  useEffect(() => () => {
+    quitarEscuchas.current.forEach((q) => q());
+    soltarTodosLosMeses();
+  }, []);
+
+  // ---------- Meses ----------
+  // Usa un mes mientras una pantalla lo enseña: se escucha (lo de otro aparato aparece solo) y se suelta al llamar a
+  // `soltar`. Devuelve `{ soltar, cargado }`; `cargado` es la promesa de su primera foto (sin conexión, falla; la pantalla deja
+  // de esperar y enseña lo que haya). Varias pantallas pueden usar el mismo mes a la vez.
+  function usarMes(mes) {
+    const motor = motorRef.current;
+    if (!motor || !esMesValido(mes)) return { soltar: () => {}, cargado: Promise.resolve(null) };
+    const clave = claveMes(mes);
+    let u = usados.current.get(mes);
+    if (!u) {
+      u = { n: 0, soltar: motor.usar(clave), quitar: motor.suscribir(clave, (v) => ponerMes(mes, v)) };
+      usados.current.set(mes, u);
+      ponerMes(mes, motor.valor(clave));
     }
+    u.n++;
+    const cargado = motor.cargar(clave).then(() => {
+      ponerMes(mes, motor.valor(clave));
+      return motor.valor(clave) || null;
+    });
+    cargado.catch(() => {});
+    let suelto = false;
+    const soltar = () => {
+      if (suelto) return;
+      suelto = true;
+      u.n--;
+      if (u.n > 0 || usados.current.get(mes) !== u) return;
+      usados.current.delete(mes);
+      u.quitar();
+      u.soltar();
+      guardarComoLeido(mes);
+      ponerMes(mes, undefined);
+    };
+    return { soltar, cargado };
   }
-
-  // Lee un mes (una sola vez: queda en memoria). Devuelve su documento.
-  // Si la lectura falla, lo que se devuelve (lo que ya hubiera en memoria, o un mes vacío) **no** se guarda
-  // en memoria: un mes vacío por error parecería un mes sin entrenos, y quien reconstruyera el índice o
-  // exportara con él lo daría por bueno (riesgo D4). Con `estricto`, el error se lanza en vez de devolver
-  // nada: lo usan reconstruir el índice, exportar, deshacer una importación y corregir sesiones pasadas, que
-  // no pueden seguir con un mes que no se ha leído.
-  async function cargarMes(mes, { forzar = false, estricto = false } = {}) {
-    if (!forzar && ref.current.meses[mes]) return ref.current.meses[mes];
-    let doc;
-    try {
-      doc = migrarMes(await leerNube(claveMes(mes)), mes).valor;
-    } catch (e) {
-      siVersionMayor(e);
-      if (estricto) throw e;
-      return ref.current.meses[mes] || migrarMes(null, mes).valor;
-    }
-    ref.current.meses = { ...ref.current.meses, [mes]: doc };
-    setMeses((m) => ({ ...m, [mes]: doc }));
-    return doc;
+  // Un mes que deja de escucharse y que también se había leído una vez (la ficha, Progreso) se queda con lo último que se
+  // escuchó, que es más nuevo que lo leído: si no, al soltarlo volvería a verse lo de la lectura (`meses` junta los dos, y
+  // lo escuchado tapa lo leído mientras se escucha).
+  function guardarComoLeido(mes) {
+    const ultimo = ref.current.escuchados[mes];
+    if (!ultimo || !(mes in ref.current.leidos)) return;
+    ref.current.leidos = { ...ref.current.leidos, [mes]: ultimo };
+    setLeidos(ref.current.leidos);
   }
-
-  // Todos los meses que tienen entrenos (exportar, gráficas de todo el periodo, reconstruir el índice).
-  // `extra`: meses que aún no están en el índice (los que acaba de escribir una importación). Si alguno no se
-  // puede leer, lanza: mejor un aviso de «hace falta conexión» que un resultado al que le faltan meses.
-  async function cargarTodosLosMeses(extra = []) {
-    const lista = mesesAReconstruir([ref.current.indice], [mesActual(), ...extra]);
-    const docs = [];
-    for (const mes of lista) docs.push(await cargarMes(mes, { estricto: true }));
-    return docs;
-  }
-
-  // Para enseñar (gráficas de la ficha, Progreso, informes de Cuerpo): todos los meses que se puedan leer,
-  // sin cortar en el primero que falle, y cuántos faltan. Quien pinta avisa de que lo que ve puede estar
-  // incompleto (`faltan > 0`) en vez de darlo por bueno en silencio. Quien escribe a partir de los meses
-  // (reconstruir, exportar...) usa cargarTodosLosMeses, que sí corta.
-  async function leerMesesDisponibles() {
-    const lista = mesesAReconstruir([ref.current.indice], [mesActual()]);
-    const docs = [];
-    let faltan = 0;
-    for (const mes of lista) {
+  function soltarTodosLosMeses() {
+    for (const [mes, u] of usados.current) {
       try {
-        docs.push(await cargarMes(mes, { estricto: true }));
+        u.quitar();
+        u.soltar();
       } catch (e) {
-        faltan++;
+        // el motor ya estaba cerrado
+      }
+      ponerMes(mes, undefined);
+    }
+    usados.current.clear();
+    sostenidos.current = {};
+  }
+  // Los que sostiene el hook: el mes actual (Inicio, los avisos de actividad) y el de la sesión en curso (para no enseñar
+  // como «en curso» una sesión que ya está en su mes). Se recalculan al volver a la app y al cambiar la sesión: la PWA
+  // dura días abierta y cambia de mes.
+  function sostener(tipo, mes) {
+    if (!motorRef.current) return;
+    const s = sostenidos.current[tipo];
+    if (s && s.mes === mes) return;
+    if (s) s.soltar();
+    sostenidos.current[tipo] = mes && esMesValido(mes) ? { mes, soltar: usarMes(mes).soltar } : null;
+  }
+  function sesionCruda() {
+    const motor = motorRef.current;
+    const d = motor ? motor.valor(BOR) : null;
+    return (d && d.sesion) || null;
+  }
+  function sostenerMesDeLaSesion() {
+    const s = sesionCruda();
+    sostener("sesion", s && s.inicio ? mesDe(s.inicio) : null);
+  }
+
+  // Lee unos meses una vez, sin quedarse escuchando (motor.leer: los que ya se escuchan dan lo que se ve). Lo leído se guarda
+  // y se conserva si una lectura posterior falla (sin conexión, en el gimnasio: la ficha sigue enseñando lo que tenía, con el
+  // aviso). Devuelve `{ docs, faltan }` (`faltan`: los que no se han podido leer o están incompletos). Con `estricto`, lanza
+  // si alguno no se puede leer: para lo que escribe a partir de ellos (buscar duplicados al importar).
+  async function leerMeses(lista, { estricto = false } = {}) {
+    const motor = motorRef.current;
+    if (!motor) throw errorSinConexion("Sin el motor de sincronización no se pueden leer los meses");
+    const validos = [...new Set(lista || [])].filter(esMesValido).sort();
+    const porLeer = validos.filter((m) => !(m in ref.current.escuchados));
+    let faltan = 0;
+    if (porLeer.length) {
+      try {
+        const r = await motor.leer(porLeer.map(claveMes));
+        const nuevos = {};
+        for (const m of porLeer) nuevos[m] = r.valores[claveMes(m)] || mesVacio(m);
+        ref.current.leidos = { ...ref.current.leidos, ...nuevos };
+        setLeidos(ref.current.leidos);
+        faltan = r.incompletas.length;
+      } catch (e) {
+        if (estricto) throw e;
+        faltan = porLeer.length;
       }
     }
+    const docs = validos.map((m) => ref.current.escuchados[m] || ref.current.leidos[m]).filter(Boolean);
     return { docs, faltan };
   }
+  // Para enseñar (gráficas de la ficha, Progreso, informes de Cuerpo): todos los meses del índice y el actual.
+  const leerMesesDisponibles = () => leerMeses(mesesAReconstruir([ref.current.indice], [mesActual()]));
+  // Para lo que escribe a partir de ellos (buscar duplicados al importar): todos o lanza.
+  async function cargarTodosLosMeses(extra = []) {
+    return (await leerMeses(mesesAReconstruir([ref.current.indice], [mesActual(), ...extra]), { estricto: true })).docs;
+  }
 
-  async function guardarIndice(nuevo) {
-    if (!cargaFiable.current.indice) {
-      // El índice no se leyó bien al abrir (sin conexión), así que `nuevo` se calculó sobre uno vacío: solo
-      // conoce los meses que se han tocado desde entonces. Escribirlo tal cual dejaría huérfanos todos los
-      // meses anteriores, porque los meses solo se conocen por el índice (riesgo D3). Se lee ahora el de la
-      // nube y se reconstruye a partir de la unión de sus meses y los de `nuevo`. Si tampoco se puede leer,
-      // se queda en memoria sin escribir nada.
-      let remoto;
-      try {
-        remoto = migrarIndice(await leerNube(CLAVE_INDICE)).valor;
-      } catch (e) {
-        siVersionMayor(e);
-        ref.current.indice = nuevo;
-        setIndice(nuevo);
-        return;
-      }
-      cargaFiable.current.indice = true;
-      ref.current.indice = remoto;
-      setIndice(remoto);
-      await reconstruir(mesesAReconstruir([nuevo]));
+  // ---------- Lo que aún no ha llegado a la cuenta ----------
+  // De la cola del motor: los entrenos terminados que aún no han llegado (el detalle del historial no deja corregirlos, como
+  // antes, y la exportación los saca aparte) y si hay cambios del entreno esperando sin conexión o que no van a salir.
+  function refrescarCola() {
+    const motor = motorRef.current;
+    if (!motor) return;
+    let entradas = [];
+    let est = {};
+    try {
+      const e = motor.entradas();
+      entradas = [...e.guardadas, ...e.soloEnMemoria];
+      est = motor.estado();
+    } catch (e) {
       return;
     }
-    ref.current.indice = nuevo;
-    setIndice(nuevo);
-    try { await escribirNube(CLAVE_INDICE, nuevo); } catch (e) { /* se corrige solo: ver comprobarIndice */ }
-  }
-
-  async function reconstruir(extra = []) {
-    const docs = await cargarTodosLosMeses(extra);
-    const nuevo = reconstruirIndice(docs, ejercicioDe, ref.current.pesoCorporal);
-    await guardarIndice(nuevo);
-    return nuevo;
-  }
-
-  // Comprobación del índice: si el nº de sesiones del mes actual no cuadra con lo que dice el índice (otra
-  // copia de la app terminó un entreno y no llegó a actualizarlo, o se perdió una escritura), se
-  // reconstruye leyendo los meses.
-  async function comprobarIndice() {
-    const mes = mesActual();
-    const doc = await cargarMes(mes, { estricto: true });
-    const enIndice = (ref.current.indice.meses || {})[mes] || 0;
-    if ((doc.sesiones || []).length !== enIndice) await reconstruir();
-  }
-
-  // ---------- Cola de envíos ----------
-  async function procesarCola() {
-    if (procesandoCola.current) return;
-    procesandoCola.current = true;
-    try {
-      let pendientes = leerLocal(LOCAL_COLA, []);
-      for (const sesion of pendientes) {
-        const mes = mesDe(sesion.inicio);
-        let doc;
-        try {
-          doc = migrarMes(await leerNube(claveMes(mes)), mes).valor;
-          const yaEstaba = doc.sesiones.some((s) => s.id === sesion.id);
-          doc = anadirSesionAMes(doc, sesion);
-          await escribirNube(claveMes(mes), doc);
-          ref.current.meses = { ...ref.current.meses, [mes]: doc };
-          setMeses((m) => ({ ...m, [mes]: doc }));
-          // Si ya estaba (un reintento tras escribir el mes pero sin llegar a quitarlo de la cola), sumarla
-          // otra vez descuadraría el índice: se reconstruye.
-          if (yaEstaba) await reconstruir();
-          else await guardarIndice(actualizarIndiceConSesion(ref.current.indice, sesion, ejercicioDe, ref.current.pesoCorporal));
-        } catch (e) {
-          siVersionMayor(e);
-          setNube("pendiente");
-          return;
-        }
-        pendientes = quitarDeCola(leerLocal(LOCAL_COLA, []), sesion.id);
-        escribirLocal(LOCAL_COLA, pendientes);
-        setCola(pendientes);
+    const delEntreno = entradas.filter((e) => e && e.estado !== "confirmada" && esDelEntreno(e));
+    const vistas = new Set();
+    const sesiones = [];
+    for (const e of delEntreno) {
+      const s = e.op === "terminarSesion" && e.args && e.args.sesion;
+      if (s && s.id && !vistas.has(s.id)) {
+        vistas.add(s.id);
+        sesiones.push(s);
       }
-      if (!pendientes.length) setNube((n) => (n === "pendiente" && !temporizadorNube.current && !borradorSinSubir.current ? "ok" : n));
-    } finally {
-      procesandoCola.current = false;
     }
+    setCola((antes) => (iguales(antes, sesiones) ? antes : sesiones));
+    const noSalen = delEntreno.some((e) => e.estado === "apartada") || !!est.parado || (est.soloEnMemoria || 0) > 0;
+    setNube(delEntreno.length && (est.sinConexion || noSalen) ? "pendiente" : "ok");
   }
 
-  // ---------- Borrador ----------
-  const marcarNubeAlDia = () => setNube(leerLocal(LOCAL_COLA, []).length ? "pendiente" : "ok");
+  // ---------- Hacer ----------
+  const hacer = (nombre, args) => hacerConMotor(motorRef.current, nombre, args);
+  const hacerOp = (o) => (o ? hacer(o.nombre, o.args) : "hecha");
 
-  // Sube lo último que quiere este aparato (no lo que había al pedir la subida: si entretanto ha cambiado, sale ya
-  // lo nuevo). Una sesión en curso se sube como siempre; un «no hay entreno», solo si borradorParaSubir lo permite
-  // con lo que hay en la nube en ese momento. Si no hace falta escribir, no es un fallo: en la nube manda otro
-  // aparato (o ya no hay entreno), y este no tiene nada pendiente.
-  //
-  // Excepción: si al abrir no se pudo leer la nube (`cargaSinLeer`) y la persona no ha tocado nada desde entonces, lo
-  // del aparato no se ha comparado con nada. Se decide como si se abriera ahora con conexión: si en la nube hay algo
-  // más nuevo (un entreno que siguió o se terminó en otro aparato), no se escribe y se enseña lo de la nube, como al
-  // abrir (R2-1). Si la persona ya ha tocado la sesión, lo del aparato es más nuevo y se sube como siempre (la misma
-  // sesión en dos aparatos a la vez es de la sincronización completa, S3).
-  async function subirAhora() {
-    const propio = envoltorioPropio.current;
-    try {
-      let aSubir = propio;
-      const trasCargaSinLeer = cargaSinLeer.current;
-      if (trasCargaSinLeer || (propio && !propio.sesion)) {
-        const enNube = migrarBorrador(await leerNube(CLAVE_BORRADOR)).valor;
-        cargaSinLeer.current = false;
-        if (trasCargaSinLeer && propio === envoltorioDeCarga.current) {
-          const enCola = leerLocal(LOCAL_COLA, []).map((s) => s && s.id).filter(Boolean);
-          const decision = decidirBorradorAlCargar(propio, enNube, { enCola });
-          if (!decision.subir) {
-            // Gana la nube: se enseña lo suyo, salvo que la persona haya tocado algo mientras se leía (entonces lo
-            // suyo es más nuevo y su propia subida, ya programada, lo llevará).
-            if (envoltorioPropio.current === propio) {
-              ref.current.borrador = decision.sesion;
-              setBorrador(decision.sesion);
-              envoltorioPropio.current = decision.propio;
-            }
-            aSubir = null;
-          } else aSubir = borradorParaSubir(decision.propio, enNube);
-        } else aSubir = borradorParaSubir(propio, enNube);
-      }
-      if (aSubir) await escribirNube(CLAVE_BORRADOR, { ...aSubir, version: VERSION_BORRADOR });
-      borradorSinSubir.current = false;
-      marcarNubeAlDia();
-    } catch (e) {
-      siVersionMayor(e);
-      borradorSinSubir.current = true;
-      setNube("pendiente");
+  // Una operación directa con la lista de meses que toca (los del índice que se ve, el actual y `extra`). Si el índice del
+  // servidor tiene un mes que no se ha leído (lo acaba de crear otro aparato), se repite con él (hasta dos veces).
+  async function directa(nombre, args, extra = []) {
+    const motor = motorRef.current;
+    if (!motor) throw errorSinConexion("Sin el motor de sincronización");
+    let meses = mesesAReconstruir([ref.current.indice], [mesActual(), ...extra]).filter(esMesValido);
+    for (let i = 0; i < 3; i++) {
+      const r = await motor.directa(nombre, { ...args, meses, pesoCorporal: ref.current.pesoCorporal });
+      if (r.resultado !== "repetir") return r;
+      meses = [...new Set([...meses, ...r.repetir.map(mesDeClave)])].filter(esMesValido).sort();
     }
+    throw errorSinConexion("El índice no deja de cambiar: inténtalo otra vez");
   }
-
-  function subirBorrador() {
-    clearTimeout(temporizadorNube.current);
-    temporizadorNube.current = null;
-    if (subidaEnEspera.current) return subidas.current;
-    subidaEnEspera.current = true;
-    const tarea = subidas.current.then(() => {
-      subidaEnEspera.current = false;
-      return subirAhora();
+  // Tras una directa que ha escrito, espera a la foto de la clave que enseña la pantalla (unos segundos como mucho), para no
+  // enseñar un momento lo de antes al salir de «Guardando…».
+  function esperarFoto(clave, antes, ms = 4000) {
+    const motor = motorRef.current;
+    return new Promise((resolver) => {
+      if (!motor || motor.valor(clave) !== antes) return resolver();
+      let quitar = () => {};
+      const t = setTimeout(() => {
+        quitar();
+        resolver();
+      }, ms);
+      quitar = motor.suscribir(clave, (v) => {
+        if (v === antes) return;
+        clearTimeout(t);
+        quitar();
+        resolver();
+      });
     });
-    subidas.current = tarea.catch(() => {});
-    return tarea;
+  }
+  // El aviso de D-R4-2 (ui/comun/aviso-motor.jsx) para una directa descartada: la sesión ya no existe.
+  function avisarDescartada(op) {
+    window.dispatchEvent(new CustomEvent("fooddraft:motor", { detail: { tipo: "descartada", id: null, op } }));
   }
 
-  // Todo cambio de la sesión en curso pasa por aquí: se sella con la hora, se guarda al instante en este
-  // dispositivo y se programa la subida a la nube. `cerrada`: al terminar o descartar (sesion null), el id de la
-  // sesión que se cierra, que se apunta en `cerradas` con la hora del cierre. Los cierres se conservan también
-  // mientras hay otra sesión en curso: puede que la subida de una sesión ya cerrada aún no haya llegado a la nube.
-  function fijarBorrador(sesion, { cerrada = null } = {}) {
-    const ahora = Date.now();
-    const sellada = sesion ? { ...sesion, actualizado: ahora } : null;
-    ref.current.borrador = sellada;
-    setBorrador(sellada);
-    // Si aún no hay envoltorio en memoria (no ha terminado de cargar), los cierres salen de la copia del aparato.
-    const previo = envoltorioPropio.current || leerLocal(LOCAL_BORRADOR, null);
-    const anteriores = (previo && previo.cerradas) || {};
-    const cerradas = cerrada ? anotarCierre(anteriores, cerrada, ahora) : anteriores;
-    const conCierres = Object.keys(cerradas).length ? { cerradas } : {};
-    const envoltorio = sellada
-      ? { sesion: sellada, actualizado: ahora, ...conCierres }
-      : { sesion: null, actualizado: ahora, ...conCierres };
-    envoltorioPropio.current = envoltorio;
-    escribirLocal(LOCAL_BORRADOR, envoltorio);
-    // `nube` no pasa a «pendiente» aquí: los 2,5 s de espera son lo normal y avisar en cada toque sería
-    // ruido. Solo cambia si la subida falla (ver subirBorrador).
-    clearTimeout(temporizadorNube.current);
-    temporizadorNube.current = setTimeout(subirBorrador, RETRASO_NUBE_MS);
+  async function reconstruir() {
+    const motor = motorRef.current;
+    const antes = motor ? motor.valor(IND) : undefined;
+    const r = await directa("recalcularIndice", {});
+    if (r.resultado === "aplicada") await esperarFoto(IND, antes);
+    return ref.current.indice;
   }
 
-  function cambiar(fn) {
-    const actual = ref.current.borrador;
-    if (!actual) return;
-    const nueva = fn(actual);
-    if (nueva !== actual) fijarBorrador(nueva);
-  }
-
-  // Al ocultarse la app (se bloquea el móvil, se cambia de app) se sube ya lo pendiente; al volver la
-  // conexión, también, y se vacía la cola.
-  useEffect(() => {
-    function alCambiarVisibilidad() {
-      if (document.visibilityState === "hidden" && temporizadorNube.current) subirBorrador();
-      // Con cobertura débil, `navigator.onLine` puede seguir en «sí» y el evento `online` no llega nunca: al volver a
-      // la app, si algo quedó sin subir, se reintenta igual que al volver la conexión.
-      else if (document.visibilityState === "visible" && (nube === "pendiente" || borradorSinSubir.current)) alVolverConexion();
+  // ---------- Al cargar, una vez por visita (con los datos, por el peso corporal) ----------
+  // El paso de las copias viejas del aparato y las comprobaciones del índice (§4.4 del diseño de S3): rehacerlo si la
+  // migración lo pide (sin `calculo` o menor, o sin `rutinas`; nunca uno mayor), o si el número de sesiones del mes actual o
+  // del anterior no cuadra con el índice (la red para un mes perdido por una copia de antes del motor).
+  // El índice se mira en el motor, no en el estado de React: el paso de las copias viejas, justo antes, puede haberlo
+  // cambiado sin que la pantalla se haya vuelto a pintar todavía.
+  const indiceQueSeVe = () => (motorRef.current && motorRef.current.valor(IND)) || indiceVacio();
+  async function comprobarIndice() {
+    const motor = motorRef.current;
+    const actual = mesActual();
+    const anterior = mesAnteriorA(actual);
+    const r = await motor.leer([claveMes(actual), claveMes(anterior)]);
+    if (r.incompletas.length) return;
+    for (const m of [actual, anterior]) {
+      const doc = r.valores[claveMes(m)];
+      const n = ((doc && doc.sesiones) || []).length;
+      const indice = indiceQueSeVe();
+      const enIndice = Number(((indice && indice.meses) || {})[m]) || 0;
+      if (n !== enIndice) {
+        await reconstruir();
+        return;
+      }
     }
-    function alVolverConexion() {
-      if (!cargaFiable.current.catalogo) cargarCatalogo();
-      if (temporizadorNube.current || nube === "pendiente" || borradorSinSubir.current) subirBorrador();
-      procesarCola();
-    }
-    document.addEventListener("visibilitychange", alCambiarVisibilidad);
-    window.addEventListener("online", alVolverConexion);
-    return () => {
-      document.removeEventListener("visibilitychange", alCambiarVisibilidad);
-      window.removeEventListener("online", alVolverConexion);
-    };
-  });
-
-  // Cuando ya hay datos (el peso corporal hace falta para el volumen de los ejercicios de peso corporal):
-  // vaciar la cola y comprobar el índice, una vez.
+  }
   const comprobado = useRef(false);
   useEffect(() => {
-    if (!catalogo || !data || comprobado.current) return;
+    if (!catalogo || !data || comprobado.current || !motorRef.current) return;
     comprobado.current = true;
+    pasarCopiasViejas();
     (async () => {
-      await procesarCola();
       try {
-        if (indiceIncompleto.current) {
-          await reconstruir();
-          indiceIncompleto.current = false;
-        } else await comprobarIndice();
-      } catch (e) { /* se reintentará la próxima vez */ }
+        if (hayQueRehacerIndice(indiceQueSeVe())) await reconstruir();
+        else await comprobarIndice();
+      } catch (e) {
+        // se reintentará la próxima vez que se abra la app
+      }
     })();
   }, [catalogo, data]);
 
-  // ---------- Catálogo: guardado con retraso, como la despensa ----------
-  useEffect(() => {
-    if (!catalogo) return undefined;
-    const texto = JSON.stringify(catalogo);
-    if (texto === ultimoCatalogo.current || !cargaFiable.current.catalogo) return undefined;
-    const id = setTimeout(() => {
-      window.storage.set(CLAVE_CATALOGO, texto, false).then(() => { ultimoCatalogo.current = texto; }).catch(() => {});
-    }, 500);
-    return () => clearTimeout(id);
-  }, [catalogo]);
-
-  function cambiarCatalogo(fn) {
-    setCatalogo((c) => (c ? fn(c) : c));
+  // El paso de las copias viejas del aparato (diseño §5.1; opsDeLasCopiasViejas, logica/entreno-operaciones.js): sus
+  // operaciones a la cola del motor y, solo cuando ya no están solo en la memoria de la pestaña (guardadas en
+  // `localStorage`, ya salidas o compactadas por un cambio posterior), se borran las claves viejas. Si algo no se puede hacer
+  // o guardar, se dejan para la siguiente carga: repetir el paso no hace daño (las operaciones son idempotentes).
+  function pasarCopiasViejas() {
+    const motor = motorRef.current;
+    if (!motor) return;
+    const claves = clavesLocalesDeLaCuenta();
+    const colaVieja = leerLocal(claves.cola);
+    const borradorViejo = leerLocal(claves.borrador);
+    if (colaVieja === null && borradorViejo === null) return;
+    const ops = opsDeLasCopiasViejas({ cola: colaVieja, borradorLocal: borradorViejo, borradorNube: motor.valor(BOR) || null, ejercicioDe, pesoCorporal: ref.current.pesoCorporal });
+    const ids = [];
+    for (const o of ops) {
+      let r;
+      try {
+        r = motor.hacer(o.nombre, o.args);
+      } catch (e) {
+        console.warn("No se han podido pasar las copias viejas del entreno a la cola:", (e && e.message) || e);
+        return;
+      }
+      if (r.resultado === "aplicada") ids.push(r.id);
+      else if (r.resultado !== "hecha") return;
+    }
+    const borrar = () => {
+      quitarLocal(claves.cola);
+      quitarLocal(claves.borrador);
+    };
+    if (!ids.length) {
+      borrar();
+      return;
+    }
+    let hecho = false;
+    let quitar = () => {};
+    const mirar = () => {
+      if (hecho) return;
+      const est = motor.estado();
+      if (est.cerrado) {
+        hecho = true;
+        quitar();
+        return;
+      }
+      const enMemoria = new Set(motor.entradas().soloEnMemoria.map((x) => x.id));
+      if (ids.some((id) => enMemoria.has(id))) return;
+      hecho = true;
+      quitar();
+      borrar();
+    };
+    quitar = motor.suscribirEstado(mirar);
+    setTimeout(mirar, 0);
   }
 
+  // Al volver a la app: el mes actual puede haber cambiado.
+  useEffect(() => {
+    function alVolver() {
+      if (document.visibilityState === "visible" && motorRef.current) sostener("actual", mesActual());
+    }
+    document.addEventListener("visibilitychange", alVolver);
+    return () => document.removeEventListener("visibilitychange", alVolver);
+  }, []);
+
+  // ---------- El entreno en curso ----------
+  // Una sesión que ya está en su mes no se enseña como «en curso», aunque el borrador la traiga (lo puede haber vuelto a
+  // subir una copia de antes del motor). Solo se deja de enseñar; no se escribe nada.
+  const sesionDelBorrador = (borradorDoc && borradorDoc.sesion) || null;
+  const enSuMes = (s) => {
+    const m = s && s.inicio ? escuchados[mesDe(s.inicio)] : null;
+    return !!(m && (m.sesiones || []).some((x) => x && x.id === s.id));
+  };
+  const borrador = sesionDelBorrador && !enSuMes(sesionDelBorrador) ? sesionDelBorrador : null;
+  const idBorrador = borrador ? borrador.id : null;
+  useEffect(() => {
+    sostenerMesDeLaSesion();
+  }, [sesionDelBorrador && sesionDelBorrador.id, sesionDelBorrador && sesionDelBorrador.inicio]);
+  // M2 (D2): si el entreno en curso pasa a ser **otro** por un cambio de otro aparato, la capa se cierra sola (queda la
+  // pastilla con el del otro aparato). Si es la misma sesión que se pone al día, sigue abierta. También se cierra (por
+  // dentro) cuando deja de haber entreno: si no, al terminarlo o descartarlo en otro aparato la capa desaparecería solo
+  // porque no hay sesión, pero seguiría «abierta», y el siguiente entreno que empezara el otro aparato la abriría aquí
+  // sola. La que se acaba de empezar en este aparato no la cierra (`empezar` la abre).
+  const idVisto = useRef(null);
+  useEffect(() => {
+    const antes = idVisto.current;
+    idVisto.current = idBorrador;
+    if (antes !== idBorrador && !(idBorrador && iniciadasAqui.current.has(idBorrador))) setSesionVisible(false);
+  }, [idBorrador]);
+
+  // Todo cambio de la sesión en curso pasa por aquí: la operación (la sesión entera con la hora de ahora) solo si cambia
+  // algo. Un descanso que empieza aquí se apunta para el pitido (D9).
+  function ponerSesion(nueva, reemplaza = null) {
+    const actual = sesionCruda();
+    const o = opPonerBorrador(actual, nueva, Date.now(), reemplaza);
+    if (!o) return "hecha";
+    const d = o.args.sesion.descanso;
+    if (d && (!actual || !actual.descanso || actual.descanso.inicio !== d.inicio)) descansosAqui.current.add(d.inicio);
+    return hacer(o.nombre, o.args);
+  }
+  function cambiar(fn) {
+    const actual = sesionCruda();
+    if (!actual) return;
+    const nueva = fn(actual);
+    if (nueva && nueva !== actual) ponerSesion(nueva);
+  }
+
+  // ---------- Catálogo ----------
   const lista = useMemo(() => listaEjercicios(catalogo), [catalogo]);
-  const ajustes = (catalogo && catalogo.ajustes) || migrarCatalogo(null).valor.ajustes;
-  // «Anterior» de un ejercicio. Con `contexto` ({ rutinaId, ocurrencia }), el equivalente de G4: lo que se
-  // hizo en la última sesión de esa rutina; sin él, la última vez a secas.
+  const ajustes = (catalogo && catalogo.ajustes) || catalogoPorDefecto().ajustes;
+  // «Anterior» de un ejercicio. Con `contexto` ({ rutinaId, ocurrencia }), el equivalente de G4: lo que se hizo en la última
+  // sesión de esa rutina; sin él, la última vez a secas.
   const anteriorDe = (id, contexto) => anteriorEquivalente(ref.current.indice, id, contexto || {});
   const descansoDe = (id) => {
     const e = ejercicioDe(id);
@@ -483,12 +515,14 @@ export function useEntreno(data) {
   // Descanso con el que entra un ejercicio nuevo en una rutina o en un entreno (G3).
   const descansoInicial = (id) => S.descansoInicial(id, opcionesSesion());
 
-  // Sesiones de un mes para pintar: las del documento más las terminadas que aún esperan en la cola.
+  // Sesiones de un mes para pintar: las del mes (escuchado o leído, que ya llevan lo pendiente si se escucha) más las
+  // terminadas que aún esperan en la cola y no están (un mes que aquí no se usa).
+  const meses = useMemo(() => ({ ...leidos, ...escuchados }), [leidos, escuchados]);
   function sesionesDeMes(mes) {
     const doc = meses[mes];
     const enDoc = (doc && doc.sesiones) || [];
-    const pendientes = cola.filter((s) => mesDe(s.inicio) === mes && !enDoc.some((d) => d.id === s.id));
-    return [...enDoc, ...pendientes].sort((a, b) => new Date(b.inicio) - new Date(a.inicio));
+    const pendientes = cola.filter((s) => s.inicio && mesDe(s.inicio) === mes && !enDoc.some((d) => d.id === s.id));
+    return [...enDoc, ...pendientes].sort(porInicioDesc);
   }
 
   // ---------- Acciones ----------
@@ -498,17 +532,21 @@ export function useEntreno(data) {
     // El perfil, para el mapa corporal (hombre o mujer según su sexo; ui/comun/mapa-corporal.jsx).
     perfil: (data && data.perfil) || null,
     recordsDe: (id) => ((indice.ejercicios || {})[id] || {}).records || {},
-    cargarMes, cargarTodosLosMeses, leerMesesDisponibles, sesionesDeMes, mesActual, reconstruir,
+    usarMes, leerMeses, leerMesesDisponibles, cargarTodosLosMeses, sesionesDeMes, mesActual, reconstruir,
+    // ¿Se empezó este descanso en este aparato? (D9: el pitido del final solo suena aquí)
+    descansoDeAqui: (d) => !!d && descansosAqui.current.has(d.inicio),
 
     // Visibilidad de la capa a pantalla completa de la sesión (la pastilla la vuelve a abrir).
     sesionVisible: sesionVisible && !!borrador,
     mostrarSesion: () => setSesionVisible(true),
     ocultarSesion: () => setSesionVisible(false),
 
-    // Sesión en curso
+    // Sesión en curso. Empezar otra con una en curso la descarta («reemplazar» de Inicio: `reemplaza`, que la cierra).
     empezar(rutina = null) {
-      fijarBorrador(S.nuevaSesion({ rutina, ahora: Date.now(), ...opcionesSesion() }));
-      setSesionVisible(true);
+      const actual = sesionCruda();
+      const nueva = S.nuevaSesion({ rutina, ahora: Date.now(), ...opcionesSesion() });
+      iniciadasAqui.current.add(nueva.id);
+      if (ponerSesion(nueva, actual ? actual.id : null) === "aplicada") setSesionVisible(true);
     },
     anadirEjercicios: (ids) => cambiar((s) => S.anadirEjercicios(s, ids, opcionesSesion())),
     quitarEjercicio: (inst) => cambiar((s) => S.quitarEjercicio(s, inst)),
@@ -525,13 +563,16 @@ export function useEntreno(data) {
     // «Superserie con…» (27-oct-2026): con el ejercicio elegido, esté donde esté (se coloca tras el grupo).
     superserieCon: (inst, otro) => cambiar((s) => ({ ...s, ejercicios: S.superserieCon(s.ejercicios, s.ejercicios.findIndex((e) => e.inst === inst), s.ejercicios.findIndex((e) => e.inst === otro)) })),
     separarSuperserie: (inst) => cambiar((s) => ({ ...s, ejercicios: S.separarSuperserie(s.ejercicios, s.ejercicios.findIndex((e) => e.inst === inst)) })),
+    // «Saltar» el descanso (lo toca la persona). El final de un descanso que se acaba solo **no se guarda**: lo que lo
+    // enseña lo da por acabado al pasar su hora (ui/entreno/descanso.jsx, useDescansoActivo). Si se guardara, cada aparato
+    // con la sesión abierta escribiría al acabar el descanso su copia, quizá atrasada, encima de lo último que se ha hecho
+    // en el que entrena (I2 de la revisión del diseño de S3).
     saltarDescanso: () => cambiar(S.saltarDescanso),
     // Descanso a mano (botón ⏱ de la barra de la sesión), sin marcar ninguna serie.
     iniciarDescanso: (segundos) => cambiar((s) => {
       const ahora = Date.now();
       return { ...s, descanso: { inicio: ahora, hasta: ahora + segundos * 1000, inst: null, avisado: false } };
     }),
-    descansoAvisado: () => cambiar(S.descansoAvisado),
     sustituirHoy: (inst, id) => cambiar((s) => S.sustituirHoy(s, inst, id)),
     reordenar: (desde, hasta) => cambiar((s) => S.reordenar(s, desde, hasta)),
     notaEjercicio: (inst, texto) => cambiar((s) => S.notaEjercicio(s, inst, texto)),
@@ -539,130 +580,108 @@ export function useEntreno(data) {
     pausar: () => cambiar((s) => S.pausar(s, Date.now())),
     reanudar: () => cambiar((s) => S.reanudar(s, Date.now())),
 
-    // Terminar: la sesión pasa a la cola (ya es definitiva en este dispositivo) y se intenta subir.
-    // `actualizarRutina`: pasar a la rutina los cambios de estructura (ejercicios, orden, series) y de
-    // descanso.
+    // Terminar: una operación que mete la sesión en su mes, pone al día el índice y la cierra en el borrador (también sin
+    // conexión, también en un mes sin cargar). `actualizarRutina`: pasar a la rutina los cambios de estructura (ejercicios,
+    // orden, series) y de descanso. Si no se puede (app bloqueada, un fallo del código), la capa no se cierra como si se
+    // hubiera guardado: la sesión sigue en curso y devuelve null. «Hecha» es que ya estaba terminada y cerrada.
     async terminar(opciones = {}, { actualizarRutina = false } = {}) {
-      const actual = ref.current.borrador;
+      const actual = sesionCruda();
       if (!actual) return null;
       const final = S.terminarSesion(actual, Date.now(), opciones);
-      if (actualizarRutina && actual.rutinaId) {
-        const hoy = fechaLocal(Date.now());
-        cambiarCatalogo((c) => ({ ...c, rutinas: c.rutinas.map((r) => (r.id === actual.rutinaId ? S.aplicarARutina(r, final, hoy) : r)) }));
+      const mes = mesDe(final.inicio);
+      const r = hacer("terminarSesion", { sesion: final, mes, defs: defsDeSesion(final, ejercicioDe), pesoCorporal: ref.current.pesoCorporal });
+      if (r !== "aplicada" && r !== "hecha") {
+        console.warn("No se ha podido terminar el entreno:", r);
+        return null;
       }
-      const nuevaCola = encolar(leerLocal(LOCAL_COLA, []), final);
-      escribirLocal(LOCAL_COLA, nuevaCola);
-      setCola(nuevaCola);
+      if (actualizarRutina && actual.rutinaId) {
+        const rutina = (ref.current.catalogo && ref.current.catalogo.rutinas || []).find((x) => x.id === actual.rutinaId);
+        if (rutina) hacerOp(opGuardarRutina(ref.current.catalogo, S.aplicarARutina(rutina, final, fechaLocal(Date.now())), rutina));
+      }
       setSesionVisible(false);
-      fijarBorrador(null, { cerrada: actual.id });
-      subirBorrador();
-      await procesarCola();
+      // El mes actual, otra vez: la PWA dura días abierta, y un entreno que empezó el 31 y se termina el 1 tiene que verse
+      // en Inicio con el mes nuevo (el de la sesión se recalcula solo al vaciarse el borrador).
+      sostener("actual", mesActual());
       return final;
     },
     descartar() {
       // Sin entreno no hay nada que descartar (como en terminar): una segunda llamada no debe tocar el borrador.
-      const actual = ref.current.borrador;
+      const actual = sesionCruda();
       if (!actual) return;
       setSesionVisible(false);
-      fijarBorrador(null, { cerrada: actual.id });
-      subirBorrador();
+      hacer("descartarBorrador", { sesionId: actual.id, hora: Date.now() });
     },
 
-    // Historial: corregir o borrar una sesión pasada (reescribe su mes y reconstruye el índice).
-    async guardarSesionPasada(sesion) {
-      const mes = mesDe(sesion.inicio);
-      const doc = anadirSesionAMes(await cargarMes(mes, { forzar: true, estricto: true }), { ...sesion, actualizado: Date.now() });
-      await escribirNube(claveMes(mes), doc);
-      ref.current.meses = { ...ref.current.meses, [mes]: doc };
-      setMeses((m) => ({ ...m, [mes]: doc }));
-      await reconstruir();
+    // Historial: corregir o borrar una sesión pasada (directas, con conexión). `antes`: la sesión con que se abrió el editor.
+    // Sin conexión lanzan (la pantalla dice que hace falta conexión). Una corrección de una sesión que ya no existe sale con
+    // el aviso de D-R4-2. Repetida tras una respuesta perdida, puede dar «hecha» o «aplicada»: las dos son hecho.
+    async guardarSesionPasada(sesion, antes) {
+      const original = antes || sesion;
+      const args = argsEditarSesion(original, sesion, Date.now());
+      if (!args) return;
+      const mes = mesDe(original.inicio);
+      const motor = motorRef.current;
+      const previo = motor ? motor.valor(claveMes(mes)) : undefined;
+      const r = await directa("editarSesion", { ...args, mes }, [mes]);
+      if (r.resultado === "descartada") avisarDescartada("editarSesion");
+      else if (r.resultado === "aplicada") await esperarFoto(claveMes(mes), previo);
     },
     async borrarSesionPasada(sesion) {
       const mes = mesDe(sesion.inicio);
-      const doc = quitarSesionDeMes(await cargarMes(mes, { forzar: true, estricto: true }), sesion.id);
-      await escribirNube(claveMes(mes), doc);
-      ref.current.meses = { ...ref.current.meses, [mes]: doc };
-      setMeses((m) => ({ ...m, [mes]: doc }));
-      await reconstruir();
+      const motor = motorRef.current;
+      const previo = motor ? motor.valor(claveMes(mes)) : undefined;
+      const r = await directa("quitarSesion", { id: sesion.id, mes }, [mes]);
+      if (r.resultado === "aplicada") await esperarFoto(claveMes(mes), previo);
     },
 
-    // Rutinas
-    guardarRutina(rutina) {
+    // Rutinas. `antes`: la rutina con que se abrió el editor (null o sin `id`: crear).
+    guardarRutina(rutina, antes) {
       const conId = rutina.id ? rutina : { ...rutina, id: "rt_" + uid() };
-      const hoy = fechaLocal(Date.now());
-      cambiarCatalogo((c) => {
-        const existe = c.rutinas.some((r) => r.id === conId.id);
-        const final = { ...conId, actualizado: hoy };
-        return { ...c, rutinas: existe ? c.rutinas.map((r) => (r.id === conId.id ? final : r)) : [...c.rutinas, final] };
-      });
+      const final = { ...conId, actualizado: fechaLocal(Date.now()) };
+      hacerOp(opGuardarRutina(ref.current.catalogo, final, rutina.id ? antes : null));
       return conId.id;
     },
-    borrarRutina: (id) => cambiarCatalogo((c) => ({ ...c, rutinas: c.rutinas.filter((r) => r.id !== id) })),
+    borrarRutina: (id) => hacer("quitarRutina", { id }),
     rutinaDesdeSesion(sesion, nombre) {
       const r = S.rutinaDesdeSesion(sesion, nombre, fechaLocal(Date.now()));
-      cambiarCatalogo((c) => ({ ...c, rutinas: [...c.rutinas, r] }));
+      hacer("crearRutina", { rutina: r });
       return r.id;
     },
 
     // Ejercicios propios y personalización (favorito, nota fija, descanso propio)
     crearPropio(ejercicio) {
       const id = "exp_" + uid();
-      cambiarCatalogo((c) => ({ ...c, propios: [...c.propios, { secundarios: [], ...ejercicio, id, creado: fechaLocal(Date.now()), archivado: false }] }));
+      hacer("crearPropio", { ejercicio: { secundarios: [], ...ejercicio, id, creado: fechaLocal(Date.now()), archivado: false } });
       return id;
     },
-    editarPropio: (id, cambios) => cambiarCatalogo((c) => ({ ...c, propios: c.propios.map((e) => (e.id === id ? { ...e, ...cambios } : e)) })),
+    // `antes`: el ejercicio con que se abrió el editor (solo se manda lo cambiado desde entonces).
+    editarPropio: (id, cambios, antes) => hacerOp(opEditarPropio(ref.current.catalogo, id, cambios, antes)),
     // Un propio no se borra: se archiva, para que las sesiones antiguas sigan sabiendo cómo se llamaba.
-    archivarPropio: (id) => cambiarCatalogo((c) => ({ ...c, propios: c.propios.map((e) => (e.id === id ? { ...e, archivado: true } : e)) })),
-    personalizar: (id, cambios) => cambiarCatalogo((c) => ({ ...c, personalizados: { ...c.personalizados, [id]: { ...(c.personalizados[id] || {}), ...cambios } } })),
+    archivarPropio: (id) => hacer("archivarPropio", { id }),
+    personalizar: (id, cambios) => hacerOp(opPersonalizar(ref.current.catalogo, id, cambios)),
 
-    // Importar de Hevy o Lyfta (G10): `resultado` es el de construirImportacion (logica/entreno-importar.js).
-    // Primero los ejercicios propios nuevos (también en ref, porque reconstruir el índice los necesita ya),
-    // después cada mes (leer → añadir → escribir, como al terminar un entreno) y al final el índice entero.
+    // Importar de Hevy o Lyfta (G10): `resultado` es el de construirImportacion (logica/entreno-importar.js). Una sola
+    // directa: los propios nuevos y el registro de la importación en el catálogo, las sesiones en sus meses y el índice
+    // rehecho. Necesita conexión (si no, lanza y la pantalla lo dice).
     async importar(resultado, app) {
       const { lote, propios, sesiones } = resultado;
-      const actual = ref.current.catalogo;
-      const nuevo = {
-        ...actual,
-        propios: [...actual.propios, ...propios],
-        importaciones: [...(actual.importaciones || []), { lote, app, fecha: fechaLocal(Date.now()), sesiones: sesiones.length }],
-      };
-      ref.current.catalogo = nuevo;
-      setCatalogo(nuevo);
       const porMes = {};
       sesiones.forEach((s) => { (porMes[mesDe(s.inicio)] = porMes[mesDe(s.inicio)] || []).push(s); });
-      for (const [mes, lista] of Object.entries(porMes)) {
-        let doc = migrarMes(await leerNube(claveMes(mes)), mes).valor;
-        lista.forEach((s) => { doc = anadirSesionAMes(doc, s); });
-        await escribirNube(claveMes(mes), doc);
-        ref.current.meses = { ...ref.current.meses, [mes]: doc };
-        setMeses((m) => ({ ...m, [mes]: doc }));
-      }
-      await reconstruir(Object.keys(porMes));
+      const motor = motorRef.current;
+      const previo = motor ? motor.valor(IND) : undefined;
+      const r = await directa("importar", { lote, app, fecha: fechaLocal(Date.now()), propios, porMes }, Object.keys(porMes));
+      if (r.resultado === "aplicada") await esperarFoto(IND, previo);
     },
-    // Deshacer una importación entera: quita de cada mes las sesiones de ese lote, archiva los ejercicios
-    // propios que creó (no se borran: alguna sesión hecha después en la app podría usarlos) y reconstruye.
+    // Deshacer una importación entera: quita de cada mes las sesiones de ese lote, archiva los propios que creó (no se borran:
+    // alguna sesión hecha después en la app podría usarlos) y rehace el índice.
     async deshacerImportacion(lote) {
-      const docs = await cargarTodosLosMeses();
-      for (const doc of docs) {
-        const quedan = (doc.sesiones || []).filter((s) => s.lote !== lote);
-        if (quedan.length === (doc.sesiones || []).length) continue;
-        const limpio = { ...doc, sesiones: quedan };
-        await escribirNube(claveMes(doc.mes), limpio);
-        ref.current.meses = { ...ref.current.meses, [doc.mes]: limpio };
-        setMeses((m) => ({ ...m, [doc.mes]: limpio }));
-      }
-      const actual = ref.current.catalogo;
-      const nuevo = {
-        ...actual,
-        propios: actual.propios.map((e) => (e.lote === lote ? { ...e, archivado: true } : e)),
-        importaciones: (actual.importaciones || []).filter((i) => i.lote !== lote),
-      };
-      ref.current.catalogo = nuevo;
-      setCatalogo(nuevo);
-      await reconstruir();
+      const motor = motorRef.current;
+      const previo = motor ? motor.valor(IND) : undefined;
+      const r = await directa("deshacerImportacion", { lote });
+      if (r.resultado === "aplicada") await esperarFoto(IND, previo);
     },
 
-    cambiarAjustes: (cambios) => cambiarCatalogo((c) => ({ ...c, ajustes: { ...c.ajustes, ...cambios } })),
-    cambiarAviso: (cambios) => cambiarCatalogo((c) => ({ ...c, aviso: { ...c.aviso, ...cambios } })),
+    cambiarAjustes: (cambios) => hacerOp(opAjustes(ref.current.catalogo, cambios)),
+    cambiarAviso: (cambios) => hacerOp(opAviso(ref.current.catalogo, cambios)),
   };
 }

@@ -56,10 +56,35 @@ export function avisarFinDescanso(ajustes) {
   }
 }
 
-// Si se vuelve a la app mucho después de acabar el descanso, no tiene sentido pitar: se cierra en silencio.
+// Si se vuelve a la app mucho después de acabar el descanso, no tiene sentido pitar.
 const MARGEN_AVISO_MS = 3000;
 
-export function BarraDescanso({ descanso, ajustes, idioma, onAjustar, onSaltar, onTerminado }) {
+// ¿Sigue corriendo el descanso? Cambia a falso justo cuando pasa su `hasta`, y entonces llama a `alAcabar` si se acaba con
+// la pantalla delante (no si se abre con el descanso ya acabado hace rato: más de 3 s, sin pitido).
+// **El final de un descanso no se guarda** (R4, S3b; I2 de la revisión del diseño de S3): antes, la barra lo quitaba sola al
+// llegar a cero (`saltarDescanso`), y con el entreno en vivo en dos aparatos eso lo hacía cada aparato con la sesión
+// abierta, también el que solo mira: escribía su copia, quizá atrasada, encima de lo último que se había hecho en el que
+// entrena. Ahora todo lo que enseña el descanso (la barra, el paseo del mini-mapa) lo da por acabado cuando pasa su hora, y
+// solo lo quita lo que hace la persona (la siguiente serie, «Saltar», terminar).
+export function useDescansoActivo(descanso, alAcabar) {
+  const hasta = descanso ? Number(descanso.hasta) || 0 : 0;
+  const [activo, setActivo] = useState(() => hasta > Date.now());
+  const avisar = React.useRef(alAcabar);
+  avisar.current = alAcabar;
+  useEffect(() => {
+    const queda = hasta - Date.now();
+    setActivo(queda > 0);
+    if (queda <= 0) return undefined;
+    const id = setTimeout(() => {
+      setActivo(false);
+      if (Date.now() - hasta < MARGEN_AVISO_MS && typeof avisar.current === "function") avisar.current();
+    }, queda);
+    return () => clearTimeout(id);
+  }, [hasta]);
+  return activo;
+}
+
+export function BarraDescanso({ descanso, idioma, onAjustar, onSaltar }) {
   const [ahora, setAhora] = useState(Date.now());
   useEffect(() => {
     const id = setInterval(() => setAhora(Date.now()), 500);
@@ -68,12 +93,6 @@ export function BarraDescanso({ descanso, ajustes, idioma, onAjustar, onSaltar, 
 
   const restante = Math.max(0, descanso.hasta - ahora);
   const total = Math.max(1, descanso.hasta - descanso.inicio);
-
-  useEffect(() => {
-    if (restante > 0) return;
-    if (!descanso.avisado && ahora - descanso.hasta < MARGEN_AVISO_MS) avisarFinDescanso(ajustes);
-    onTerminado();
-  }, [restante <= 0]);
 
   const boton = {
     minWidth: 52, height: 44, borderRadius: 10, border: "1px solid var(--line)", background: "var(--card)", cursor: "pointer",
