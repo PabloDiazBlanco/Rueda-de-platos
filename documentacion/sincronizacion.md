@@ -71,7 +71,9 @@ camino de antes (`window.storage.set`) para esas claves.
 1. **La clave**, exportada desde el módulo de su área (como `CLAVES_CUERPO`) y añadida, con sus operaciones, a
    `AREAS_DEL_MOTOR` (`logica/sincro-registro.js`; un nombre repetido entre áreas lanza). Las que se forman con una plantilla
    (un documento por mes) van en `patrones`, con su expresión anclada y con el prefijo (`^rueda-de-platos:…$`, la misma que
-   las reglas), y su `migrar` recibe también la clave (abajo, «Claves con plantilla…»): `{ migrar(guardado, clave) }`, con la migración de siempre pero
+   las reglas), y su `migrar` recibe también la clave (abajo, «Claves con plantilla…»). `juntarAreas` comprueba que ninguna
+   clave fija encaje en un patrón, pero no que dos patrones no se solapen (ganaría el primero): cada patrón nuevo tiene que
+   tener su prefijo propio (`entreno-…`, y en S5 el de las comidas). `{ migrar(guardado, clave) }`, con la migración de siempre pero
    **determinista** (un id que falte se deriva del contenido y la posición, nunca con `uid()`: la pantalla y la
    transacción tienen que dar lo mismo) y que **conserve lo que no conoce** (si no, cada foto borraría `_sellos`). Si
    guarda sus marcas fuera de `_sellos` (los menús), también `podar` y `selloMaximo`. Dos trampas que salieron con
@@ -289,11 +291,16 @@ Lo que necesitan los meses del entreno (`entreno-AAAA-MM-v1`, un documento por m
 porqué de cada pieza, en el diseño de S3 (§2).
 
 - **Escuchar y soltar.** Las claves fijas se escuchan siempre. Una de plantilla se escucha mientras alguien la usa
-  (`const soltar = motor.usar(clave)`; `cargar` la usa mientras espera su foto) o mientras la cola tiene una entrada suya
-  pendiente o confirmada (si no, una confirmada de un mes que nadie mira no saldría nunca: sale al verse en una foto). Sin
-  uso ni entradas, deja de escucharse y se olvida (quien estuviera suscrito recibe `undefined`): volver de segundo plano no
-  vuelve a bajar los meses que se miraron una vez. Al volver la conexión o la app, y tras «Eliminar cuenta» fallido, se
-  vuelven a abrir todas las que tocan. Una de plantilla que existía y desaparece es una cuenta eliminada, como las fijas.
+  (`const soltar = motor.usar(clave)`) o mientras la cola tiene una entrada suya pendiente o confirmada (si no, una
+  confirmada de un mes que nadie mira no saldría nunca: sale al verse en una foto). Sin uso ni entradas, deja de escucharse
+  y se olvida (quien estuviera suscrito recibe `undefined`): volver de segundo plano no vuelve a bajar los meses que se
+  miraron una vez. **Para seguir viendo un mes, `usar` antes de `cargar`** (`const soltar = motor.usar(mes); await
+  motor.cargar(mes); motor.suscribir(mes, fn)`, y `soltar()` al salir de la pantalla): `cargar` solo lo usa mientras espera
+  su foto, así que un `cargar` a secas da el documento y lo suelta en ese momento (el diseño decía que `cargar` contaba un
+  uso; así una carga de una vez no deja un mes escuchado para siempre). Al volver la conexión o la app, y tras «Eliminar
+  cuenta» fallido, se vuelven a abrir todas las que tocan. **Una escucha que ha fallado y espera su reintento** (5, 15, 30 y
+  60 s) no se reabre antes por llegar fotos de otras claves ni por hacer operaciones: solo con su temporizador o al volver la
+  conexión o la app. Una de plantilla que existía y desaparece es una cuenta eliminada, como las fijas.
 - **`sinCargar` y base provisional.** Terminar un entreno el día 1 sin conexión, con la app abierta desde el mes anterior:
   el mes nuevo no está cargado y no se puede cargar. Una operación declarada `sinCargar` (solo las que **crean** y que, sobre
   un documento que no existe, siempre se aplican: `terminarSesion`) se acepta igualmente: se guarda en la cola, el mes
@@ -305,8 +312,13 @@ porqué de cada pieza, en el diseño de S3 (§2).
   borrador, el mes y el índice) da fotos que llegan por separado. Una confirmada no sale de la cola hasta que **cada clave que
   escribió su transacción** (`escritas`, guardadas en la entrada al confirmarla) ha traído una foto desde que empezó a
   enviarse. Con una sola clave, es lo de siempre. Las confirmadas de antes de S3a no llevan `escritas` y salen como siempre.
-  Hace falta además que la operación siga poniendo al día todo lo que toca aunque una parte ya esté en la foto (como
-  `terminarSesion` con el índice, abajo): si no, lo que se ve perdería esa parte hasta la foto que falta.
+  Lo que da esta regla es que la entrada se quede en la cola hasta la última de esas fotos (y, con ello, que se recupere a
+  los 3 minutos si una copia de antes del motor pisa una de esas claves). **Lo que se ve lo protege otra cosa**: que la
+  operación vuelva a poner al día todo lo suyo aunque una parte ya esté en la foto (como `terminarSesion` con el índice,
+  abajo); si no, aplicarla sobre la foto que ya ha llegado daría «hecha» y lo que se ve de la otra clave volvería a lo de
+  antes hasta su foto. Para que una clave escrita traiga siempre su foto, una transacción no escribe lo que, ya podado, queda
+  igual que lo leído (si lo único que cambiaba era un sello que la poda se lleva, el documento no cambiaría y Firestore
+  podría no mandar foto).
 - **`motor.leer(claves)`**, para lo que solo pinta (la ficha de un ejercicio o Progreso leen todos los meses): las que se
   escuchan y tienen foto dan lo que se ve; una provisional da lo que se ve y va en `incompletas` (quien pinta avisa de que le
   puede faltar algo); las que se escuchan sin foto la esperan; las demás se leen del servidor en una sola transacción de solo
@@ -319,8 +331,9 @@ porqué de cada pieza, en el diseño de S3 (§2).
   o **«repetir»** (`repetir`: las claves que le faltaba leer; no ha escrito nada), un resultado que solo pueden dar las
   directas. No avisa por su cuenta: decide la pantalla. Lanza sin conexión, con la app bloqueada (también si lee una versión
   mayor: bloquea), con la cuenta eliminada, si el servidor la rechaza o si la operación lanza. `hacer` rechaza las directas y
-  `directa`, las de la cola. Tras una respuesta perdida, el SDK puede dar un error aunque se haya escrito: repetirla da
-  «hecha», que la pantalla trata como hecho.
+  `directa`, las de la cola. Tras una respuesta perdida, el SDK puede dar un error aunque se haya escrito, y la persona la
+  repetirá: con otro id y otra hora, puede dar «hecha» (importar lo ya importado) o «aplicada» (corregir o borrar otra vez:
+  vuelve a ganar y escribe sellos nuevos, sin cambiar nada de lo que se ve). La pantalla trata las dos como hecho.
 
 ## Las operaciones del entreno (S3a)
 
@@ -554,7 +567,13 @@ Todas las directas dan «repetir» si el índice del servidor tiene un mes que n
   ~25 MB (antes, ~8 MB). Con una cuenta nueva el documento es mucho menor. Lo resuelve S5, que saca las comidas (lo que
   más pesa) de `data-v1`; también se podría sacar antes la lista de la compra a su propia clave.
 - Tras una respuesta perdida cuya repetición ya no escribe nada, una confirmada de varias claves sale como antes de S3a (sin
-  esperar a las fotos de todas): lo que se ve puede perder un instante una parte (el índice sin la sesión). No se pierde nada.
+  esperar a las fotos de todas). Con `terminarSesion` no se nota, porque vuelve a anotar el índice aunque la sesión ya esté en
+  el mes; una operación futura de varias claves que no lo haga podría perder un instante una parte de lo que se ve.
+- **Meses del entreno (S3a)**: con un mes aún sin leer (provisional), el índice que se ve no le suma un entreno terminado
+  ahí sin conexión si ya contaba sesiones de ese mes (no las baja, pero tampoco cuenta la nueva hasta volver la red). Y «la
+  última vez» y los récords del índice guardan el día en la hora del aparato que aplica la operación: si un aparato cambia de
+  zona horaria con un entreno terminado en la cola, esa entrada puede tardar en salir (el mes ya no depende de eso: va en la
+  operación).
 - La **cuenta eliminada en otro aparato** solo se detecta si tenía documentos de alguna clave del motor. Desde S2b eso son
   casi todas (`data-v1` existe en cuanto se pasa el alta); solo una cuenta que no ha hecho nada todavía no la nota hasta
   que Authentication cierra la sesión. Y hasta detectarla, lo que no va por el motor (menús, despensa, entreno) puede
@@ -618,7 +637,10 @@ entreno sobre documentos pequeños (catálogo, entreno en curso, terminar con D4
 índice (anotar dos veces no cambia nada, lo incremental da lo mismo que rehacerlo, la migración del motor y cuándo rehacerlo),
 las directas (también «repetir» y nunca por la cola), el motor con meses sobre la nube falsa (usar y soltar, terminar sin
 conexión en un mes sin cargar, la confirmada que espera a la foto de todo lo que escribió, `directa` con y sin conexión y con
-un mes creado durante ella, `leer`, versión mayor y cuenta eliminada por un mes) y dos aparatos. Monta su registro con
+un mes creado durante ella, `leer` que espera la foto y que falla sin dejar promesas sueltas, versión mayor y cuenta
+eliminada por un mes y por `directa`, una escucha que falla y no se reabre antes de su espera, un cierre de más de 60 días,
+`cargar` sin `usar`, la regla de las `escritas` con una operación de prueba de dos claves, las fotos de terminar en los dos
+órdenes y la respuesta perdida) y dos aparatos (también corregir un entreno pasado mientras el otro termina uno). Monta su registro con
 `juntarAreas`, porque el entreno aún no está en el de la app. El aparato de prueba sabe entregar solo las fotos de una clave
 (`entregarFotosDe`).
 

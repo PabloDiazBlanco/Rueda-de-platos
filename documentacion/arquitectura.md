@@ -182,7 +182,9 @@ entreno-calculo.js     1RM (Epley), volumen, duración con pausas, récords, «a
                          validarSerie, semanas, resumenEntrenoMes, conversiones de libras y millas
 entreno-sesion.js      operaciones puras de la sesión en curso (series, descanso, sustituir hoy, pausa,
                          terminar), superseries y rutinas (aplicarARutina, rutinaDesdeSesion)
-entreno-almacen.js     claves, migraciones, meses, índice, borrador y cola de envíos
+entreno-almacen.js     claves, migraciones, meses, índice, borrador y cola de envíos; para el motor (R4, S3a), la
+                         anotación idempotente del índice (anotarSesionMotor), su migración (migrarIndiceMotor) y
+                         cuándo rehacerlo (hayQueRehacerIndice)
 entreno-importar.js    importar de Hevy y Lyfta: leerCSV, adaptadores, emparejar con la biblioteca,
                          prepararImportacion (vista previa) y construirImportacion
 informes.js            informes cruzados del área Cuerpo: los 15 predefinidos (INFORMES, informesVisibles)
@@ -242,6 +244,10 @@ datos-operaciones.js   los datos principales (data-v1) como operaciones del moto
                          con cambiosEntre, argsPonerPesada y argsCerrarCiclo; los grupos del catálogo, con
                          opCrearGrupo, opGrupo y opQuitarGrupo). Lo importan sincro-registro.js, los
                          hooks de ui/estado/ (datos, perfil, peso, catálogo y menús) y ui/ajustes/exportar.js
+entreno-operaciones.js el entreno como operaciones del motor (R4, S3a): el catálogo, el entreno en curso, terminarlo y
+                         las directas que leen todos los meses (CLAVES_ENTRENO, PATRONES_ENTRENO con los meses,
+                         OPERACIONES_ENTRENO), la poda del borrador y defsDeSesion. Hasta S3b no lo importa nadie de la
+                         app (solo validacion/)
 sincro-registro.js     el registro del motor de la app (registroDeLaApp): las claves y operaciones de Cuerpo y de
                          data-v1 (AREAS_DEL_MOTOR), juntas sin que una tape a otra (juntarAreas). Lo carga
                          auth-bootstrap.jsx con el motor, y validacion/ prueba con él los dos aparatos
@@ -272,7 +278,8 @@ nada:
 | `comida-real` | comida-calculo, datos-iniciales, despensa, macros |
 | `entreno-sesion` | comun |
 | `entreno-importar` | comun, entreno-ejercicios |
-| `entreno-almacen` | entreno-calculo |
+| `entreno-almacen` | entreno-calculo, versiones |
+| `entreno-operaciones` | sincro-sellos, sincro-operaciones (los resultados), entreno-almacen, entreno-ejercicios (`ejercicioPorId`, al rehacer el índice) |
 | `informes` | entreno-calculo, objetivos (solo lee), resumen-mensual |
 | `cuerpo-series` | entreno-calculo, periodo |
 | `gimnasio` | entreno-calculo (fechas) |
