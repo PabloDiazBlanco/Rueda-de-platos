@@ -329,9 +329,13 @@ export function estaCerrada(borrador, id) {
 // dan «hecha») y, si es la que está en curso, lo vacía con `actualizado` = la hora real del cierre (para que las copias de
 // antes, que comparan esa hora, no vuelvan a poner la suya). Vaciar es definitivo (D3): aunque otro aparato la tocara
 // después, sin haber visto el cierre.
+// Un cierre más viejo que la ventana de la poda (60 días: un entreno terminado sin conexión en un aparato que no ha vuelto a
+// abrir la app en dos meses) no se sella: la poda lo quitaría al escribir, la operación volvería a ponerlo en cada foto y su
+// entrada no saldría nunca de la cola (M1 de la revisión de S3a). Pasado ese tiempo, el sello `sesion` de lo que se haya hecho
+// después ya protege igual.
 function cerrarEnBorrador(borrador, id, hora, ctx) {
   let b = borrador;
-  if (!estaCerrada(b, id)) b = conSello(b, `cerrada.${id}`, ctx);
+  if (!estaCerrada(b, id) && ctx.creada >= ctx.ahora - DIAS_CIERRES * DIA_MS) b = conSello(b, `cerrada.${id}`, ctx);
   if (esObjeto(b.sesion) && b.sesion.id === id) {
     b = { ...conSelloSiGana(b, "sesion", ctx), sesion: null, actualizado: Number(hora) || 0 };
   }
@@ -422,7 +426,11 @@ const OPERACIONES_BORRADOR = {
       const sustituye = i >= 0 && seriesHechas(s) > seriesHechas(mes.sesiones[i]) && !corregida(mes, s.id);
       const enElMes = nueva || sustituye ? conSesion(conSelloSiGana(mes, ruta, ctx), s) : mes;
       if (enElMes !== mes) fuera[km] = enElMes;
-      // El índice, con la que queda en el mes (si no se borró).
+      // El índice, con la que queda en el mes (si no se borró). La cuenta del mes, el máximo entre lo que ya contaba y las
+      // sesiones que tiene (§4.1 del diseño): en la transacción el mes se ha leído y es exacta. Con el mes aún sin leer
+      // (provisional), lo que se ve no baja lo que ya contaba, aunque tampoco le suma la nueva hasta volver la red (límite
+      // conocido). Sumarle una (S1 de la revisión de S3a) contaría dos veces la sesión, por un momento, cada vez que la foto
+      // del índice llega antes que la del mes, que es más frecuente.
       const queda = lista(enElMes.sesiones).find(conId(s.id));
       if (queda) {
         const ejercicioDe = (id) => a.defs[id] || null;

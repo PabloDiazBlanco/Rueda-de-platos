@@ -16,7 +16,7 @@
 
 import { congelar, iguales } from "sincro-sellos";
 import { crearRegistro, aplicarOperacion } from "sincro-operaciones";
-import { cubre } from "sincro-cola";
+import { cubre, claveCola } from "sincro-cola";
 import { juntarAreas } from "sincro-registro";
 import {
   claveMes, indiceVacio, reconstruirIndice, anotarSesionMotor, migrarIndiceMotor, hayQueRehacerIndice, VERSION_CALCULO_INDICE,
@@ -51,6 +51,18 @@ const OPS_PRUEBA = {
       return d ? { resultado: "aplicada", estados: { [claveMes(a.mes)]: { ...d, tocado: true } } } : { resultado: "descartada" };
     },
   },
+  // Escribe dos claves (el catálogo y el borrador) y, si el catálogo ya tiene su marca, da «hecha» sin volver a tocar el
+  // borrador: como era `terminarSesion` antes del §14 del diseño. Sirve para comprobar la regla de las confirmadas que
+  // esperan a la foto de todo lo que escribieron (M4 de la revisión de S3a).
+  dosClaves: {
+    claves: () => [CAT, BOR],
+    aplicar(estados, a, ctx) {
+      const cat = estados[CAT] || { version: 1, propios: [], personalizados: {}, rutinas: [], ajustes: {}, aviso: {}, importaciones: [] };
+      if (cat.marca === ctx.id) return { resultado: "hecha" };
+      const bor = estados[BOR] || { version: 1, sesion: null };
+      return { resultado: "aplicada", estados: { [CAT]: { ...cat, marca: ctx.id }, [BOR]: { ...bor, marca: ctx.id } } };
+    },
+  },
 };
 const REG_E = crearRegistro(juntarAreas([{ area: "entreno", claves: CLAVES_ENTRENO, patrones: PATRONES_ENTRENO, operaciones: { ...OPERACIONES_ENTRENO, ...OPS_PRUEBA } }]));
 
@@ -63,6 +75,7 @@ function ses(id, { inicio = "2026-11-19T12:00:00.000Z", series = 1, kg = 100, ru
   };
 }
 const mes = (m, sesiones, extra = {}) => congelar({ version: 1, mes: m, sesiones, ...extra });
+const catalogoBase = (rutinas = []) => ({ version: 1, propios: [], personalizados: {}, rutinas, ajustes: {}, aviso: {}, importaciones: [] });
 const borrador = (sesion, extra = {}) => congelar({ version: 1, sesion, actualizado: sesion ? sesion.actualizado : 0, ...extra });
 
 const entradaE = (id, op, args, creada) => congelar({ id, op, args, creada, claves: REG_E.clavesDe({ op, args }) || [], estado: "pendiente" });
@@ -275,7 +288,7 @@ function grupoOperaciones() {
       },
       {
         // Con el mes aún sin leer (provisional: «no existe»), el índice que ya contaba 5 sesiones en diciembre no baja a 1:
-        // máx(5, 1) = 5.
+        // máx(5, 1) = 5 (§4.1 del diseño; no le suma la nueva hasta volver la red).
         nombre: "Terminar en un mes provisional no baja la cuenta del índice",
         ejecutar: () => {
           const indice = congelar({ ...indiceVacio(), meses: { [M12]: 5 } });
@@ -625,6 +638,232 @@ function grupoMotorPlantillas() {
           return comparar({ eliminada: a.motor.estado().cuentaEliminada, aviso: a.avisos.some((x) => x.tipo === "cuentaEliminada" && x.clave === K11) }, { eliminada: true, aviso: true });
         },
       },
+      {
+        // Una clave fija de un área que encaja en el patrón de los meses del entreno: el registro no se monta.
+        nombre: "`juntarAreas` lanza si una clave fija encaja en el patrón de un área",
+        ejecutar: () => {
+          let r = "no";
+          try {
+            juntarAreas([{ area: "entreno", claves: CLAVES_ENTRENO, patrones: PATRONES_ENTRENO, operaciones: {} }, { area: "otra", claves: { [K11]: { migrar: (g) => g } }, operaciones: {} }]);
+          } catch (e) {
+            r = /encaja en un patrón del motor \(el del área entreno\)/.test(e.message) ? "lanza" : e.message;
+          }
+          return comparar({ r }, { r: "lanza" });
+        },
+      },
+      {
+        // I1 de la revisión de S3a: el índice no se puede escuchar (un rechazo al leer, como App Check). Falla al abrirse (1.ª
+        // apertura) y espera 5 s. Cinco cambios del catálogo en 3 s, con sus fotos, no la vuelven a abrir (sigue en 1). A los
+        // 5 s, el reintento (2), que vuelve a fallar y espera 15 s. Volver a la app la abre ya (3).
+        nombre: "Una escucha que falla no se reabre antes de su espera aunque lleguen fotos u operaciones; volver a la app, sí",
+        ejecutar: async () => {
+          const m = crearMundo();
+          const nube = crearNube(m);
+          nube.escribirACiegas(CAT, JSON.stringify(catalogoBase()));
+          const original = nube.paraAparato;
+          let aperturas = 0;
+          nube.paraAparato = (ap) => {
+            const n = original(ap);
+            return {
+              ...n,
+              escuchar(clave, alFoto, alError) {
+                if (clave !== IND) return n.escuchar(clave, alFoto, alError);
+                aperturas++;
+                m.programar(() => {
+                  const e = new Error("Firestore: permission-denied");
+                  e.code = "permission-denied";
+                  alError(e);
+                }, 0);
+                return () => {};
+              },
+            };
+          };
+          const A = crearAparato(m, nube, { nombre: "a" });
+          const a = await abrir(m, A, { registro: REG_E }, [CAT, BOR]);
+          const alAbrir = aperturas;
+          for (let i = 0; i < 5; i++) {
+            a.motor.hacer("editarAjustes", { cambios: { descansoSeg: 60 + i } });
+            await m.avanzar(600);
+          }
+          const tras3s = aperturas;
+          await m.avanzar(5000);
+          const tras8s = aperturas;
+          a.volver();
+          await m.avanzar(0);
+          return comparar({ alAbrir, tras3s, tras8s, alVolver: aperturas }, { alAbrir: 1, tras3s: 1, tras8s: 2, alVolver: 3 });
+        },
+      },
+      {
+        // M1 de la revisión de S3a: un entreno terminado sin conexión hace 61 días (septiembre), con la app sin abrir desde
+        // entonces. Al abrir, su `terminarSesion` sale sin sellar el cierre (caería fuera de la poda de 60 días): septiembre
+        // con S, el borrador sin tocar (no existe), la cola vacía y septiembre sin escuchar (3), también media hora después.
+        nombre: "Un cierre de hace más de 60 días sale de la cola y no deja el mes escuchado",
+        ejecutar: async () => {
+          const m = crearMundo();
+          const nube = crearNube(m);
+          const A = crearAparato(m, nube, { nombre: "a" });
+          const S = ses("S", { inicio: "2026-09-18T12:00:00.000Z", actualizado: T0 - 61 * DIA });
+          const args = { sesion: S, mes: "2026-09", defs: DEFS, pesoCorporal: 80 };
+          // La cola de la cuenta "u1" (la de los aparatos de prueba, validacion/sincro-pruebas.js), como la dejó la otra visita.
+          A.almacen.vista("prep").setItem(claveCola("u1"), JSON.stringify({ version: 1, ops: [{ id: "viejo1", op: "terminarSesion", args, creada: T0 - 61 * DIA, claves: REG_E.clavesDe({ op: "terminarSesion", args }), estado: "pendiente" }] }));
+          const a = await abrir(m, A, { registro: REG_E }, [CAT, IND, BOR]);
+          await m.avanzar(5000);
+          await m.avanzar(30 * MIN);
+          return comparar({ cola: estadosCola(a), mes: idsDe(nube.doc(claveMes("2026-09"))), borrador: nube.doc(BOR), escuchas: nube.escuchasActivas(A) }, { cola: "", mes: "S", borrador: null, escuchas: 3 });
+        },
+      },
+      {
+        // M2 de la revisión de S3a: `cargar` de un mes sin `usar` da el documento, pero el mes se suelta enseguida: su valor
+        // pasa a `undefined` y vuelven a ser 3 escuchas. Quien quiera seguir viéndolo, `usar` antes.
+        nombre: "`cargar` de un mes sin `usar` da el documento pero lo suelta enseguida",
+        ejecutar: async () => {
+          const { m, nube, A, a } = await uno({ [K11]: { version: 1, mes: M11, sesiones: [ses("X")] } });
+          const v = await cargarYa(m, a, K11);
+          await m.avanzar(0);
+          return comparar({ doc: idsDe(v), valor: a.motor.valor(K11) === undefined, escuchas: nube.escuchasActivas(A) }, { doc: "X", valor: true, escuchas: 3 });
+        },
+      },
+      {
+        // `leer` de un mes escuchado sin foto todavía (retenida) la espera: al llegar, da el mes.
+        nombre: "`leer` de un mes que se escucha pero aún no tiene foto la espera",
+        ejecutar: async () => {
+          const { m, A, a } = await uno({ [K11]: { version: 1, mes: M11, sesiones: [ses("X")] } });
+          A.retenerFotos = true;
+          const soltar = a.motor.usar(K11);
+          await m.avanzar(0);
+          let leido = null;
+          const promesa = a.motor.leer([K11]).then((r) => { leido = r; });
+          await m.avanzar(0);
+          const antes = leido;
+          A.soltarFotos();
+          await m.avanzar(0);
+          await promesa;
+          soltar();
+          return comparar({ antes, mes: idsDe(leido.valores[K11]) }, { antes: null, mes: "X" });
+        },
+      },
+      {
+        // M3 de la revisión de S3a: octubre se escucha sin foto (retenida) y noviembre no se escucha. Sin conexión, `leer` de los
+        // dos falla por noviembre; cuando después le llega a octubre la foto de la caché, su espera también falla, pero ya está
+        // recogida: ningún «unhandledrejection».
+        nombre: "`leer` que falla no deja promesas sin recoger",
+        ejecutar: async () => {
+          const { m, A, a } = await uno();
+          let sueltas = 0;
+          const contar = () => { sueltas++; };
+          window.addEventListener("unhandledrejection", contar);
+          A.retenerFotos = true;
+          const soltar = a.motor.usar(K10);
+          await m.avanzar(0);
+          A.desconectar();
+          const r = await resultadoDe(a.motor.leer([K10, K11]));
+          A.soltarFotos();
+          await m.avanzar(0);
+          await new Promise((x) => setTimeout(x, 50));
+          window.removeEventListener("unhandledrejection", contar);
+          soltar();
+          return comparar({ r, sueltas }, { r: "Firestore: unavailable", sueltas: 0 });
+        },
+      },
+      {
+        // M4 de la revisión de S3a: `dosClaves` escribe el catálogo y el borrador y, si el catálogo ya tiene su marca, da
+        // «hecha» sin tocar el borrador. Con las fotos retenidas, llega solo la del catálogo: aplicarla ya no cambia nada, pero
+        // la entrada no sale porque le falta la foto del borrador; al llegar, sale.
+        nombre: "Una confirmada espera a la foto de cada clave que escribió aunque ya no cambie nada",
+        ejecutar: async () => {
+          const { m, A, a } = await uno();
+          A.retenerFotos = true;
+          a.motor.hacer("dosClaves", {});
+          await m.avanzar(2000);
+          A.entregarFotosDe(CAT);
+          await m.avanzar(0);
+          const tras1 = estadosCola(a);
+          A.entregarFotosDe(BOR);
+          A.retenerFotos = false;
+          await m.avanzar(0);
+          return comparar({ tras1, despues: estadosCola(a) }, { tras1: "dosClaves:confirmada", despues: "" });
+        },
+      },
+      {
+        // Diciembre sin cargar: `tocarMes` (no es `sinCargar`) lanza. Con conexión y las fotos retenidas, terminar en diciembre
+        // sale y se confirma; con las fotos del índice y del borrador, diciembre sigue provisional (sin foto) y la confirmada no
+        // sale, aunque se ve con X; con la de diciembre, sale.
+        nombre: "Un mes sin cargar: otra operación lanza, y sobre un mes provisional ninguna confirmada sale",
+        ejecutar: async () => {
+          const X = ses("X", { inicio: "2026-12-01T12:00:00.000Z" });
+          const { m, A, a } = await uno({ [BOR]: { version: 1, sesion: X, actualizado: T0 } });
+          let lanza = "no";
+          try {
+            a.motor.hacer("tocarMes", { mes: M12 });
+          } catch (e) {
+            lanza = /aún no se ha cargado/.test(e.message) ? "sí" : e.message;
+          }
+          A.retenerFotos = true;
+          a.motor.hacer("terminarSesion", { sesion: X, mes: M12, defs: DEFS, pesoCorporal: 80 });
+          await m.avanzar(2000);
+          A.entregarFotosDe(IND);
+          A.entregarFotosDe(BOR);
+          await m.avanzar(0);
+          const tras = { cola: estadosCola(a), visto: idsDe(a.motor.valor(K12)) };
+          A.entregarFotosDe(K12);
+          A.retenerFotos = false;
+          await m.avanzar(0);
+          return comparar({ lanza, tras: json(tras), despues: estadosCola(a) }, { lanza: "sí", tras: json({ cola: "terminarSesion:confirmada", visto: "X" }), despues: "" });
+        },
+      },
+      {
+        // Las fotos de terminar en el otro orden: llegan las del índice y del borrador, y la del mes la última. Mientras, la
+        // confirmada no sale y lo que se ve tiene X en el mes y 1 en el índice; con la del mes, sale.
+        nombre: "Terminar con las fotos en el otro orden (índice, borrador y por último el mes): lo que se ve no pierde nada",
+        ejecutar: async () => {
+          const X = ses("X");
+          const { m, A, a } = await uno({ [BOR]: { version: 1, sesion: X, actualizado: T0 } });
+          const soltar = a.motor.usar(K11);
+          await cargarYa(m, a, K11);
+          A.retenerFotos = true;
+          a.motor.hacer("terminarSesion", { sesion: X, mes: M11, defs: DEFS, pesoCorporal: 80 });
+          await m.avanzar(2000);
+          A.entregarFotosDe(IND);
+          A.entregarFotosDe(BOR);
+          await m.avanzar(0);
+          const tras2 = { cola: estadosCola(a), mes: idsDe(a.motor.valor(K11)), meses: a.motor.valor(IND).meses[M11] };
+          A.entregarFotosDe(K11);
+          A.retenerFotos = false;
+          await m.avanzar(0);
+          soltar();
+          return comparar({ tras2: json(tras2), cola: estadosCola(a) }, { tras2: json({ cola: "terminarSesion:confirmada", mes: "X", meses: 1 }), cola: "" });
+        },
+      },
+      {
+        // Respuesta perdida al terminar, de las dos maneras: el SDK repite la transacción, o al motor le llega el error y la
+        // reenvía. En las dos, noviembre con X una sola vez, el índice con 1 y la cola vacía.
+        nombre: "Respuesta perdida al terminar un entreno: no se duplica nada",
+        ejecutar: async () => {
+          const resultados = [];
+          for (const perder of ["repetir", "fallar"]) {
+            const X = ses("X");
+            const { m, nube, a } = await uno({ [BOR]: { version: 1, sesion: X, actualizado: T0 } });
+            nube.perderRespuesta = perder;
+            a.motor.hacer("terminarSesion", { sesion: X, mes: M11, defs: DEFS, pesoCorporal: 80 });
+            await m.avanzar(20000);
+            resultados.push(`${perder}:${idsDe(nube.doc(K11))}:${nube.doc(IND).meses[M11]}:${estadosCola(a)}`);
+          }
+          return comparar({ r: resultados.join("|") }, { r: "repetir:X:1:|fallar:X:1:" });
+        },
+      },
+      {
+        // `directa` con la cuenta eliminada en otro aparato (la nube borrada entera, que el motor ve en sus fotos): lanza como
+        // cuenta eliminada y no escribe nada.
+        nombre: "`directa` con la cuenta eliminada no escribe nada",
+        ejecutar: async () => {
+          const { m, nube, a } = await uno({ [CAT]: catalogoBase(), [K11]: { version: 1, mes: M11, sesiones: [ses("X")] } });
+          nube.borrarTodo();
+          await m.avanzar(0);
+          const antes = escriturasDe(nube);
+          const r = await resultadoDe(a.motor.directa("recalcularIndice", { meses: [M11], pesoCorporal: 80 }));
+          return comparar({ r, escritas: escriturasDe(nube) - antes, eliminada: a.motor.estado().cuentaEliminada }, { r: "cuentaEliminada", escritas: 0, eliminada: true });
+        },
+      },
     ],
   };
 }
@@ -748,6 +987,28 @@ function grupoDosAparatos() {
           B.conectar();
           await m.avanzar(5000);
           return comparar({ imp: imp.resultado, mes: idsDe(nube.doc(K11)), meses: nube.doc(IND).meses[M11], cola: estadosCola(b) }, { imp: "aplicada", mes: "I1,X", meses: 2, cola: "" });
+        },
+      },
+      {
+        // A corrige O (octubre, 100 kg → 120 kg) mientras B, sin conexión, termina X (noviembre, 100 kg). Al volver B: O con 120,
+        // noviembre con X, el índice con octubre: 1 y noviembre: 1, y el récord de peso en 120 (el de O corregido; X no lo
+        // supera).
+        nombre: "Corregir un entreno pasado en un aparato mientras el otro termina uno nuevo sin conexión",
+        ejecutar: async () => {
+          const O = ses("O", { inicio: "2026-10-05T12:00:00.000Z" });
+          const X = ses("X");
+          const indice = reconstruirIndice([mes(M10, [O])], (id) => DEFS[id], 80);
+          const { m, nube, B, a, b } = await dos({ [K10]: mes(M10, [O]), [IND]: indice, [BOR]: { version: 1, sesion: X, actualizado: T0 } });
+          B.desconectar();
+          await m.avanzar(0);
+          terminar(b, X);
+          const r = await a.motor.directa("editarSesion", { id: "O", mes: M10, meses: [M10, M11], pesoCorporal: 80, cambios: {}, series: { O_s0: { kg: 120 } } });
+          B.conectar();
+          await m.avanzar(5000);
+          const i = nube.doc(IND);
+          return comparar({ r: r.resultado, o: nube.doc(K10).sesiones[0].ejercicios[0].series[0].kg, nov: idsDe(nube.doc(K11)), meses: json(i.meses), pesoMax: i.ejercicios[EJ].records.pesoMax.valor, cola: estadosCola(b) }, {
+            r: "aplicada", o: 120, nov: "X", meses: json({ [M10]: 1, [M11]: 1 }), pesoMax: 120, cola: "",
+          });
         },
       },
     ],

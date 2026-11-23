@@ -298,6 +298,10 @@ export function aplicarGrupo({ registro, leidos, claves, entradas, ahora, existi
     if (fin === null || fin === iniciales[clave] || iguales(fin, iniciales[clave])) continue;
     const def = registro.clave(clave);
     const podado = typeof def.podar === "function" ? def.podar(fin, ahora) : podarSellos(fin, ahora);
+    // Si lo único que cambiaba se lo lleva la poda (un sello que ya cae fuera de su ventana), no se escribe: el documento
+    // quedaría igual, y una confirmada que espera la foto de lo que escribió (sincro-motor.js) podría quedarse esperando una
+    // foto que no llega (S3a, M1 de su revisión).
+    if (iguales(podado, iniciales[clave])) continue;
     escribir[clave] = JSON.stringify(podado);
   }
   return { escribir, resultados, apartar, existentes, vistoMax, repetir };

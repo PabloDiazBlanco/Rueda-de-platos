@@ -327,6 +327,11 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
     return b;
   }
   const tieneBase = (clave) => base.has(clave) && base.get(clave).valor !== undefined;
+  // ¿Esta clave tiene una escucha que falló y un reintento programado?
+  const escuchaEnEspera = (clave) => {
+    const r = reintentosEscucha.get(clave);
+    return !!(r && r.cancelar);
+  };
 
   // ---- Claves con plantilla (S3; diseño de S3, §2.1 y §2.2) ----
   // Las claves provisionales: de plantilla, sin foto del servidor todavía, y tocadas por alguna operación `sinCargar` de la
@@ -376,11 +381,14 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
     rechazarCargas(k, new Error(`${k} se ha dejado de escuchar`));
   }
   // Pone al día lo que se escucha: abre lo que falta y suelta las de plantilla que ya no hacen falta. Lo que se ve de las
-  // soltadas desaparece en el `recalcular` que llama a esto.
+  // soltadas desaparece en el `recalcular` que llama a esto. Una escucha que ha fallado y espera su reintento (5, 15, 30 y
+  // 60 s) **no se abre aquí**: esto se llama en cada foto y en cada operación, y abrirla saltándose la espera machacaría a
+  // Firestore mientras el fallo dure (un rechazo al leer, App Check), justo lo que evita la espera creciente (revisión de
+  // S1a, M3; I1 de la revisión de S3a). Solo la adelantan volver la conexión o la app y `volverAEscuchar`, como siempre.
   function sincronizarEscuchas() {
     if (!vivo) return;
     const quiero = clavesAEscuchar();
-    if (escuchando) for (const k of quiero) escucharClave(k);
+    if (escuchando) for (const k of quiero) if (!escuchaEnEspera(k)) escucharClave(k);
     for (const k of new Set([...escuchas.keys(), ...reintentosEscucha.keys(), ...base.keys()])) {
       if (registro.esDePatron(k) && !quiero.has(k)) soltarClave(k);
     }
@@ -447,11 +455,15 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
   // Las confirmadas que ya no cambian nada en la foto salen; las que siguen cambiando algo pasado un rato (con una foto
   // llegada después de confirmarse) vuelven a pendiente y se reenvían (§5.7, R3-M2).
   // Y una confirmada no sale hasta que **cada clave que escribió su transacción** (`escritas`) ha traído una foto desde que
-  // empezó a enviarse (diseño de S3, §2.3; M11 de su revisión). Terminar un entreno escribe el borrador, el mes y el índice,
-  // y sus fotos llegan por separado: si llega antes la del mes, la operación ya no cambiaría nada (la sesión está en el
-  // mes) y saldría, y hasta la foto del índice lo que se ve perdería la sesión en el índice. Una clave escrita siempre trae
-  // foto (cambia, al menos, un sello) y siempre se escucha (las fijas, y las de plantilla mientras tengan entradas). Las
-  // confirmadas de antes de esto no llevan `escritas`: salen como siempre.
+  // empezó a enviarse (diseño de S3, §2.3). Terminar un entreno escribe el borrador, el mes y el índice, y sus fotos llegan
+  // por separado. Lo que hace esta regla es que la entrada se quede en la cola hasta la última de esas fotos: mientras tanto
+  // se sigue aplicando encima de lo que se ve y, si una copia de la app de antes del motor pisa una de esas claves, se
+  // recupera como siempre (vuelve a pendiente a los 3 minutos). Lo que se ve, en cambio, lo protege que la operación vuelva
+  // a poner al día todo lo suyo aunque una parte ya esté en la foto (`terminarSesion` vuelve a anotar el índice: §14 del
+  // diseño de S3; M4 de su revisión): sin eso, aplicarla sobre el mes nuevo daría «hecha» y el índice que se ve volvería a lo
+  // de antes hasta su foto. Una clave escrita siempre trae foto: siempre cambia (aplicarGrupo no escribe lo que queda igual
+  // tras la poda) y siempre se escucha (las fijas, y las de plantilla mientras tengan entradas). Las confirmadas de antes de
+  // esto no llevan `escritas`: salen como siempre.
   function revisarConfirmadas(t = ahora()) {
     const confirmadas = ordenar([...cola.ops, ...memoria].filter((e) => e.estado === CONFIRMADA));
     if (!confirmadas.length) {
@@ -1045,7 +1057,10 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
   // conexión (la primera foto llega de la caché), si no se puede leer, si es de una versión más nueva o si la cuenta
   // parece eliminada. Así useCargaInicial sigue enseñando «Reintentar» (y nunca el alta encima de una cuenta con datos).
   // Una clave de plantilla se usa mientras se espera (si no, la siguiente vuelta la soltaría antes de su foto) y se suelta
-  // al acabar: quien quiera seguir viéndola la tiene que `usar`.
+  // al acabar: **quien quiera seguir viéndola la tiene que `usar` antes** (`const soltar = motor.usar(mes); await
+  // motor.cargar(mes); motor.suscribir(mes, fn)`). Un `cargar` a secas de un mes da el documento, pero el mes se suelta en ese
+  // momento (y su valor pasa a `undefined`). Es una diferencia con el diseño de S3, que decía que `cargar` contaba un uso:
+  // así una carga de una vez no deja un mes escuchado para siempre si nadie lo suelta (§14 del diseño; M2 de su revisión).
   function cargar(clave) {
     if (!vivo) return Promise.reject(new Error("El motor de sincronización está cerrado"));
     if (!registro.clave(clave)) return Promise.reject(new Error(`El motor no lleva la clave ${clave}`));
@@ -1071,7 +1086,7 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
   function usar(clave) {
     if (!vivo || !registro.esDePatron(clave)) return () => {};
     usos.set(clave, (usos.get(clave) || 0) + 1);
-    if (escuchando) escucharClave(clave);
+    if (escuchando && !escuchaEnEspera(clave)) escucharClave(clave);
     let suelta = false;
     return () => {
       if (suelta) return;
@@ -1114,7 +1129,7 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
       } else if (escuchas.has(c) || reintentosEscucha.has(c)) esperas.push(cargar(c).then((v) => { fuera[c] = v === undefined ? null : v; }));
       else delServidor.push(c);
     }
-    if (delServidor.length) {
+    async function leerDelServidor() {
       let leidos;
       try {
         ({ leidos } = await obtenerNube().transaccion(delServidor, (textos) => ({ escribir: {}, leidos: textos })));
@@ -1144,7 +1159,9 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
       }
       marcarConexion(true);
     }
-    await Promise.all(esperas);
+    // Todo a la vez y recogido junto: si la lectura del servidor falla, las esperas de las claves escuchadas no se quedan
+    // sin recoger (saldría un error en la consola; M3 de la revisión de S3a).
+    await Promise.all([...esperas, ...(delServidor.length ? [leerDelServidor()] : [])]);
     return { valores: fuera, incompletas };
   }
 
