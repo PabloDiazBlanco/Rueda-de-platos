@@ -1126,7 +1126,9 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
       else if (provisionales.has(c)) {
         fuera[c] = valores.has(c) ? valores.get(c) : null;
         incompletas.push(c);
-      } else if (escuchas.has(c) || reintentosEscucha.has(c)) esperas.push(cargar(c).then((v) => { fuera[c] = v === undefined ? null : v; }));
+      // Una que se escucha sin foto todavía la espera; una cuya escucha falló y espera su reintento se lee del servidor (con
+      // `cargar` se reabriría al momento, saltándose la espera: S1 de la ronda 2 de la revisión de S3a).
+      } else if ((escuchas.has(c) || reintentosEscucha.has(c)) && !escuchaEnEspera(c)) esperas.push(cargar(c).then((v) => { fuera[c] = v === undefined ? null : v; }));
       else delServidor.push(c);
     }
     async function leerDelServidor() {

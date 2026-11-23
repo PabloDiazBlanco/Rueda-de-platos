@@ -694,6 +694,42 @@ function grupoMotorPlantillas() {
         },
       },
       {
+        // S1 de la ronda 2 de la revisión de S3a: noviembre se usa pero su escucha falla (espera el reintento). Tres `leer`
+        // seguidos lo leen del servidor (dan X) sin reabrir la escucha: sigue en 1 apertura.
+        nombre: "`leer` de un mes con la escucha en espera lo lee del servidor sin reabrirla",
+        ejecutar: async () => {
+          const m = crearMundo();
+          const nube = crearNube(m);
+          nube.escribirACiegas(K11, JSON.stringify({ version: 1, mes: M11, sesiones: [ses("X")] }));
+          const original = nube.paraAparato;
+          let aperturas = 0;
+          nube.paraAparato = (ap) => {
+            const n = original(ap);
+            return {
+              ...n,
+              escuchar(clave, alFoto, alError) {
+                if (clave !== K11) return n.escuchar(clave, alFoto, alError);
+                aperturas++;
+                m.programar(() => {
+                  const e = new Error("Firestore: permission-denied");
+                  e.code = "permission-denied";
+                  alError(e);
+                }, 0);
+                return () => {};
+              },
+            };
+          };
+          const A = crearAparato(m, nube, { nombre: "a" });
+          const a = await abrir(m, A, { registro: REG_E }, [CAT, IND, BOR]);
+          const soltar = a.motor.usar(K11);
+          await m.avanzar(0);
+          const meses = [];
+          for (let i = 0; i < 3; i++) meses.push(idsDe((await a.motor.leer([K11])).valores[K11]));
+          soltar();
+          return comparar({ meses: meses.join(","), aperturas }, { meses: "X,X,X", aperturas: 1 });
+        },
+      },
+      {
         // M1 de la revisión de S3a: un entreno terminado sin conexión hace 61 días (septiembre), con la app sin abrir desde
         // entonces. Al abrir, su `terminarSesion` sale sin sellar el cierre (caería fuera de la poda de 60 días): septiembre
         // con S, el borrador sin tocar (no existe), la cola vacía y septiembre sin escuchar (3), también media hora después.
