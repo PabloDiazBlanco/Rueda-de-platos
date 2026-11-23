@@ -22,17 +22,18 @@ cambian. Lo único nuevo dentro de lo guardado son campos técnicos opcionales (
 `_t`, `_g`, `_e`), que las copias de antes conservan y que no suben ninguna versión.
 
 **Qué claves van ya por el motor: `cuerpo-diario-v1` (sueño y pasos) e `informes-favoritos-v1` (las estrellas de los
-informes)**, desde la subtarea S1b (el piloto), **y `data-v1` (los datos principales: perfil, peso, catálogo, comidas
-hechas y listas de la compra)**, desde S2. El motor lo hizo S1a. Reparto (diseño, §6): el entreno (S3), menús y despensa
-(S4), las comidas por meses (S5, que sube la versión de `data-v1`). Mientras tanto **cada clave va por uno de los dos
-caminos, nunca por los dos**; una operación que toque una clave de cada camino usa el de siempre para la que aún no se ha
-pasado (marcar una comida descuenta de la despensa, y borrar un alimento la limpia, por el camino de antes hasta S4).
+informes)**, desde la subtarea S1b (el piloto); **`data-v1` (los datos principales: perfil, peso, catálogo, comidas
+hechas y listas de la compra)**, desde S2; **y el entreno (`entreno-catalogo-v1`, `entreno-indice-v1`,
+`entreno-borrador-v1` y los meses, `entreno-AAAA-MM-v1`)**, desde S3. El motor lo hizo S1a. Reparto (diseño, §6): menús y
+despensa (S4), las comidas por meses (S5, que sube la versión de `data-v1`). Mientras tanto **cada clave va por uno de los
+dos caminos, nunca por los dos**; una operación que toque una clave de cada camino usa el de siempre para la que aún no se
+ha pasado (marcar una comida descuenta de la despensa, y borrar un alimento la limpia, por el camino de antes hasta S4).
 
-**El entreno va en dos partes, como `data-v1`** (diseño en `local/auditoria-2026-11/15-r4-s3-entreno.md`, aprobado por
+**El entreno fue en dos partes, como `data-v1`** (diseño en `local/auditoria-2026-11/15-r4-s3-entreno.md`, aprobado por
 Pablo el 22-nov). **S3a** enseñó al motor lo que necesitan los meses del entreno (abajo, «Claves con plantilla, `sinCargar`,
 `leer` y `directa`»: S5 lo reutilizará con las comidas por meses) y escribió las operaciones del entreno
-(`logica/entreno-operaciones.js`, abajo, «Las operaciones del entreno»), **sin conectarlas**: el entreno aún no está en el
-registro de la app y `useEntreno` sigue guardando a su manera. S3b lo conecta.
+(`logica/entreno-operaciones.js`, abajo, «Las operaciones del entreno»), sin conectarlas. **S3b** las conectó: el entreno
+entra en el registro de la app y `useEntreno` va por el motor (abajo, «El entreno en el motor»).
 
 **`data-v1` fue en dos partes.** Es un solo documento que `useDatos` guardaba entero, así que no se podía pasar por áreas
 (el guardado entero de lo que faltara habría pisado lo del motor). S2a escribió sus operaciones en lógica pura, con sus
@@ -51,16 +52,17 @@ casos (`logica/datos-operaciones.js`, abajo, «Las operaciones de data-v1»), si
 | `logica/versiones.js` | `protegerVersiones` envuelve también `transaccion` y `escuchar` (versión y pausa de «Eliminar cuenta», abajo) |
 | `logica/cuerpo-diario.js` | Las primeras claves y operaciones del registro (`CLAVES_CUERPO`, `OPERACIONES_CUERPO`): sueño, pasos y favoritos |
 | `logica/datos-operaciones.js` | Las de `data-v1` (`CLAVES_DATOS`, `OPERACIONES_DATOS`), su migración y su poda, y lo que manda cada pantalla (`cambiosParaEditar` y las `op…`, con `cambiosEntre`, `argsPonerPesada` y `argsCerrarCiclo`) |
-| `logica/sincro-registro.js` | El registro de la app (`registroDeLaApp`): las áreas que van por el motor (`AREAS_DEL_MOTOR`), juntas sin que un nombre repetido tape a otro (`juntarAreas`, lanza; también si una clave fija encaja en un patrón). Lo crea `auth-bootstrap.jsx` y lo usa `validacion/` tal cual |
-| `logica/entreno-operaciones.js` | Las del entreno (`CLAVES_ENTRENO`, `PATRONES_ENTRENO`, `OPERACIONES_ENTRENO`): el catálogo, el entreno en curso, terminarlo y las directas que leen todos los meses. Desde S3a, **aún no en el registro de la app** (S3b) |
+| `logica/sincro-registro.js` | El registro de la app (`registroDeLaApp`): las áreas que van por el motor (`AREAS_DEL_MOTOR`: Cuerpo, `data-v1` y el entreno), juntas sin que un nombre repetido tape a otro (`juntarAreas`, lanza; también si una clave fija encaja en un patrón). Lo crea `auth-bootstrap.jsx` y lo usa `validacion/` tal cual |
+| `logica/entreno-operaciones.js` | Las del entreno (`CLAVES_ENTRENO`, `PATRONES_ENTRENO`, `OPERACIONES_ENTRENO`): el catálogo, el entreno en curso, terminarlo y las directas que leen todos los meses; lo que manda cada pantalla (`opGuardarRutina`, `opEditarPropio`, `opPersonalizar`, `opAjustes`, `opAviso`, `opPonerBorrador`, `argsEditarSesion`) y el paso de las copias viejas del aparato (`opsDeLasCopiasViejas`) |
 | `ui/estado/cuerpo.js` | El primer hook que fue por el motor (`useCuerpo`) |
+| `ui/estado/entreno.js` | `useEntreno`, por el motor desde S3b (abajo, «El entreno en el motor») |
 | `ui/estado/datos.js` | `useDatos` (los datos principales por el motor: `hacer` y `actual` para los hooks que los cambian) y `useEstadoMotor` (lo que dice el motor, para la cabecera y para saber si la cuenta se ha eliminado) |
 | `ui/estado/motor.js` | Lo que comparten `useDatos` y `useCuerpo` (no es un hook): el motor de la sesión, arrancándolo si hace falta (`motorDeLaSesion`), y hacer una operación sin que la pantalla se rompa (`hacerConMotor`) |
 | `ui/estado/perfil.js`, `peso.js`, `catalogo.js`, `menu.js` | Mandan las operaciones de `data-v1` que deciden las `op…` (abajo, «data-v1 en el motor») |
 | `ui/marco/cabecera.jsx`, `ui/comun/aviso-motor.jsx`, `ui/comun/cerrar-sesion.jsx`, `ui/ajustes/exportar.js` | Lo que se ve: la cabecera, el aviso de D-R4-2, cerrar sesión con cambios sin enviar y «Descargar mis datos» (abajo, «Lo que ve la persona») |
 
 El motor se carga con un `import()` dinámico dentro de un `try`, junto con su registro (`sincro-registro`, que trae los
-módulos de las áreas: `cuerpo-diario` y `datos-operaciones`). Sus módulos se piden al empezar a entrar en la app, a la vez
+módulos de las áreas: `cuerpo-diario`, `datos-operaciones` y `entreno-operaciones`). Sus módulos se piden al empezar a entrar en la app, a la vez
 que la interfaz y las firmas, para no alargar el arranque, y se espera al motor antes de montar la app: así ya está
 escuchando cuando los hooks piden sus claves. **Si no arranca** (casi siempre, sin red al pedir sus archivos), la carga de las claves que van por él falla como
 una lectura sin conexión: la app enseña «Reintentar», que lo vuelve a arrancar (`window.arrancarMotor`). Nunca se cae al
@@ -363,6 +365,59 @@ hay que rehacerlo: sin `calculo` o menor, o sin `rutinas`; nunca uno mayor). El 
 
 Todas las directas dan «repetir» si el índice del servidor tiene un mes que no han leído: un índice rehecho no pierde un mes.
 
+## El entreno en el motor (S3b)
+
+Lo que ve la persona y las reglas del área, en `entreno.md` («Reglas de guardado»). Por dentro:
+
+- **`useEntreno`** (`ui/estado/entreno.js`) carga el catálogo, el índice y el borrador con `motor.cargar` y los escucha con
+  `motor.suscribir`, como `useDatos`. Se fueron la subida del borrador con su temporizador (y las comprobaciones de S0b),
+  `procesarCola`, `guardarIndice`, el guardado del catálogo con retardo y las copias en `localStorage`.
+- **Qué operación manda cada pantalla** lo decide `entreno-operaciones.js` («Lo que manda cada pantalla»), con sus casos, y
+  el hook solo la hace: `opPonerBorrador` (la sesión entera con la hora de ahora, solo si cambia algo más que
+  `actualizado`; `reemplaza` al empezar otra), `opGuardarRutina` y `opEditarPropio` (con la copia de cuando se abrió el
+  editor: crear, o editar lo cambiado desde ella que no sea ya lo que se ve; `actualizado` de una rutina no cuenta como
+  cambio), `opPersonalizar`, `opAjustes` y `opAviso` (lo tocado que no es ya así; los grupos, uno a uno) y
+  `argsEditarSesion` (corregir un entreno pasado: los campos de la sesión y cada serie por su id, desde la copia de cuando
+  se empezó a corregir). Terminar y descartar, tal cual (`terminarSesion` con su `mes` y sus `defs`, decididos al terminar).
+- **Los meses**, de dos maneras (diseño §5): `usarMes(mes)` los usa mientras una pantalla los enseña (`motor.usar` antes de
+  `motor.cargar`, que si no los soltaría al momento; devuelve `{ soltar, cargado }`), y el hook sostiene el mes actual (se
+  recalcula al volver a la app y al terminar) y el de la sesión en curso; `leerMeses(lista)` los lee una vez con
+  `motor.leer`, sin quedarse escuchando, y se queda con lo último leído de cada uno (si una lectura falla, no lo vacía). Al
+  soltar un mes que también se había leído, se queda lo último que se escuchó. `meses` junta los dos.
+- **Las directas** (`corregir`, `borrar`, `importar`, `deshacer`, `recalcular`) van con la lista de meses del índice que se
+  ve, el actual y los suyos; con «repetir», se repiten con los que faltaban (hasta dos veces; si no, fallan como sin
+  conexión). Tras una que escribe, la pantalla espera la foto de lo que enseña (el mes al corregir o borrar, el índice al
+  importar, deshacer o recalcular), 4 s como mucho, para no enseñar un momento lo de antes. Una corrección descartada (la
+  sesión ya no está) saca el aviso de D-R4-2.
+- **Una vez por visita, al cargar**: el paso de las copias viejas del aparato (abajo) y la comprobación del índice
+  (`hayQueRehacerIndice`, o el número de sesiones del mes actual y del anterior, leídos con `motor.leer`), con el índice que
+  se ve en el motor.
+- **Lo pendiente** (`entreno.cola`): las `terminarSesion` de la cola del motor que aún no están confirmadas. Lo usan el
+  detalle del historial (no deja corregir lo que aún no ha subido), `sesionesDeMes` y la exportación. Los avisos de
+  actividad y de grupos y la vista del gimnasio ya no la suman: el índice que se ve ya la cuenta. `entreno.nube` es
+  «pendiente» si hay cambios del entreno esperando sin conexión o que no van a salir.
+- **M2 (D2) y D9**, en el hook: si el entreno en curso pasa a ser otro que no se empezó aquí, o deja de haberlo, la capa se
+  cierra (`iniciadasAqui`); el pitido del final del descanso solo suena si ese descanso se empezó aquí (`descansoDeAqui`,
+  en memoria).
+- **El paso de las copias viejas** (diseño §5.1): `opsDeLasCopiasViejas` decide las operaciones (cada entreno de la cola
+  vieja, un `terminarSesion`; el borrador viejo, como `decidirBorradorAlCargar`) y el hook las hace. Las claves viejas se
+  borran cuando, en una notificación del estado del motor, ninguna de esas operaciones está en `soloEnMemoria` (o ya
+  salieron, o un cambio posterior las compactó); si no hacía falta ninguna, al momento. Repetir el paso no hace daño: las
+  operaciones son idempotentes.
+- **Cerrar sesión**: lo pendiente del entreno va en la cola del motor, así que la confirmación lo cuenta y deja esperar, como
+  lo demás. Las copias viejas que no se hayan pasado (`copiasViejasDelEntreno`, `ui/comun/cerrar-sesion.jsx`: una por
+  entreno de la cola vieja, y el borrador viejo solo si trae una sesión) cuentan entre lo que no saldrá, también sin motor,
+  y `signOutUser` las borra (`borrarCopiasViejasDelEntreno`, `auth-bootstrap.jsx`).
+- **«Descargar mis datos»** (`leerEntrenoDelServidor`, `ui/ajustes/exportar.js`): tras `esperarEnvio`, una transacción de
+  solo lectura con el catálogo, el borrador, el índice y los meses que dice ese mismo índice (más el actual y los de los
+  entrenos que no van a salir); si el índice trae un mes que no se ha leído, se repite con él. Cada clave con la migración
+  del motor (los meses, con su clave). Los entrenos terminados que no van a salir (en `sinGuardar`) van en `sesiones` y sus
+  ids en `pendientesDeSubir` (lo que significaba con la cola de antes); además salen en `cambiosSinGuardar`. `enCurso` es la
+  sesión del borrador, salvo que ya esté en su mes. `datos.json` no cambia de forma (`VERSION_EXPORTACION` sigue en 2).
+- **El texto de privacidad** (D6, `privacidad.datosDispositivo`, 5 idiomas): ya no dice «una copia del entreno en curso»
+  (no hay copia aparte: lo que no ha llegado a la cuenta espera con los demás cambios). Pablo decidió que no hace falta
+  volver a firmar (guarda menos que antes).
+
 ## Sellos y reloj del motor
 
 - `_sellos: { "<ruta del dato>": [creada, id] }`. La ruta la elige la operación (`dias.<fecha>.sueno`,
@@ -491,7 +546,8 @@ Todas las directas dan «repetir» si el índice del servidor tiene un mes que n
   conexión»** (D-R4-3, con el icono de la nube tachada) si el motor tiene cambios esperando y no hay conexión;
   **«Guardando…»** y **«Guardado»**. Las confirmadas ya están en el servidor y no cuentan. Desde S2b dice solo lo del motor
   (`estadoGuardado(estadoMotor)`), que ya lleva los datos principales: hasta entonces, estos decían «Guardando…» sin
-  conexión. Lo que aún va por el camino de antes (menús, despensa, entreno) no se enseña aquí, como antes.
+  conexión. Desde S3b dice también lo del entreno. Lo que aún va por el camino de antes (menús, despensa) no se enseña
+  aquí, como antes.
 - **El aviso de D-R4-2** (`ui/comun/aviso-motor.jsx`): un aviso pequeño abajo, que se va solo a los 6 s, cuando se
   descarta un cambio porque lo que editaba ya no existe (lo descarte el servidor o `hacer` al momento). Llega con el
   evento `fooddraft:motor` (`tipo: "descartada"`). Una respuesta perdida que se repite no avisa (sale «hecha»). Hoy ninguna
@@ -577,9 +633,16 @@ Todas las directas dan «repetir» si el índice del servidor tiene un mes que n
   operación).
 - La **cuenta eliminada en otro aparato** solo se detecta si tenía documentos de alguna clave del motor. Desde S2b eso son
   casi todas (`data-v1` existe en cuanto se pasa el alta); solo una cuenta que no ha hecho nada todavía no la nota hasta
-  que Authentication cierra la sesión. Y hasta detectarla, lo que no va por el motor (menús, despensa, entreno) puede
+  que Authentication cierra la sesión. Y hasta detectarla, lo que no va por el motor (menús, despensa) puede
   volver a crear documentos de la cuenta borrada mientras su token aún vale, como antes de R4. Se cierra del todo al pasar
-  las demás al motor (S3, S4).
+  las demás al motor (S4).
+- **El entreno en el motor (S3b)**: los límites de D1, D3 y D4 (`entreno.md`, «Reglas de guardado»); un mes que se suelta
+  se olvida, así que una pantalla que lo vuelva a usar lo vuelve a bajar (una lectura); lo que se lee una vez (la ficha,
+  Progreso) se vuelve a leer entero, en una transacción, cada vez que cambia el índice que se ve con la pantalla delante
+  (también por un entreno terminado en el otro aparato); y las copias de la app de antes de S3 siguen guardando el
+  catálogo, el borrador y el índice enteros desde la memoria hasta que se recargan (lo pisado se recupera como siempre, y
+  un mes que una de ellas quite del índice lo recupera la comprobación de cada visita). **Tras subir S3, hay que recargar
+  la app en todos los aparatos.**
 - Un cambio apartado deja la cabecera en «Sin guardar» hasta que sale (al abrir la app se vuelven a probar los que
   lanzaban o el servidor rechazaba) o se cierra sesión. No hay una pantalla que los enseñe uno a uno: los saca «Descargar
   mis datos».
@@ -633,7 +696,8 @@ un documento pequeño escrito a mano (perfil y alta, peso, catálogo, comidas, l
 y diez casos de dos aparatos con un registro que ya lleva `data-v1` (lo que hará S2b). Usa la nube falsa y los aparatos de
 `sincro-pruebas.js`, que los exporta.
 
-`validacion/entreno-sincro-pruebas.js` (cinco grupos «Entreno (R4, S3a)» y «Sincronización (R4, S3a)»): las operaciones del
+`validacion/entreno-sincro-pruebas.js` (cinco grupos «Entreno (R4, S3a)» y «Sincronización (R4, S3a)», y tres «Entreno
+(R4, S3b)»): las operaciones del
 entreno sobre documentos pequeños (catálogo, entreno en curso, terminar con D4 y la sesión borrada, la poda del borrador), el
 índice (anotar dos veces no cambia nada, lo incremental da lo mismo que rehacerlo, la migración del motor y cuándo rehacerlo),
 las directas (también «repetir» y nunca por la cola), el motor con meses sobre la nube falsa (usar y soltar, terminar sin
@@ -641,9 +705,14 @@ conexión en un mes sin cargar, la confirmada que espera a la foto de todo lo qu
 un mes creado durante ella, `leer` que espera la foto y que falla sin dejar promesas sueltas, versión mayor y cuenta
 eliminada por un mes y por `directa`, una escucha que falla y no se reabre antes de su espera, un cierre de más de 60 días,
 `cargar` sin `usar`, la regla de las `escritas` con una operación de prueba de dos claves, las fotos de terminar en los dos
-órdenes y la respuesta perdida) y dos aparatos (también corregir un entreno pasado mientras el otro termina uno). Monta su registro con
-`juntarAreas`, porque el entreno aún no está en el de la app. El aparato de prueba sabe entregar solo las fotos de una clave
-(`entregarFotosDe`).
+órdenes y la respuesta perdida) y dos aparatos (también corregir un entreno pasado mientras el otro termina uno). Los de
+S3a montan su registro con `juntarAreas` (con unas operaciones de prueba que la app no tiene). Los de S3b usan el de la app
+(`registroDeLaApp`): lo que manda cada pantalla (rutinas, propios, personalizar, ajustes, avisos, el entreno en curso y
+corregir), el paso de las copias viejas (cola con un entreno ya subido y otro no, el borrador del aparato más nuevo y más
+viejo que el de la cuenta, el «no hay entreno» de S0b y el de antes, con el motor) y la app con dos aparatos (el entreno
+en vivo y terminado en el otro, una rutina con el editor abierto en los dos, corregir con el editor abierto en los dos). El
+aparato de prueba sabe entregar solo las fotos de una clave (`entregarFotosDe`). La app entera con dos aparatos (iframes)
+sobre una nube falsa se probó además en un arnés que no está en el repositorio (`local/arnes/r4-s3b/`).
 
 `validacion/grupos-pruebas.js` (cinco grupos «Grupos del catálogo»): la regla común de `logica/grupos.js`, las operaciones
 de los grupos (sobre documentos pequeños, con el registro de la app), lo que manda cada pantalla, siete casos de dos aparatos

@@ -74,7 +74,7 @@ Ningún campo guarda la zona horaria (hueco **H2**).
 | `keys/…despensa-v1` | Lo que hay en casa | [7](#7-despensa-v1) |
 | `keys/…entreno-catalogo-v1`, `entreno-indice-v1`, `entreno-borrador-v1`, `entreno-AAAA-MM-v1` | Todo el entreno | [8](#8-entreno) |
 | `keys/…cuerpo-diario-v1`, `informes-favoritos-v1` | Sueño, pasos y favoritos de los informes | [9](#9-cuerpo) |
-| `localStorage` del aparato | Período, copias del entreno, firma del buzón, comodidades | [10](#10-solo-en-el-aparato-localstorage) |
+| `localStorage` del aparato | Período, cola del motor de sincronización, copias del entreno de antes de S3b, firma del buzón, comodidades | [10](#10-solo-en-el-aparato-localstorage) |
 
 Todas las claves de `keys/` llevan delante `rueda-de-platos:` (nombre histórico). Las acepta `firestore.rules`
 (`esClaveConocida`); no hay ninguna más.
@@ -357,6 +357,15 @@ Cuatro tipos de clave, cada una con `version: 1` y su migración (`migrarCatalog
 (`ajustes.unidadPeso`). Salud: s? en general (rendimiento físico), **S** cuando se cruza con peso o sueño; las notas
 libres pueden contener cualquier cosa.
 
+Desde R4 (subtarea S3b) van por el motor de sincronización entre aparatos (`sincronizacion.md`): cada cambio es una
+operación que toca solo sus datos. El catálogo, el borrador y los meses llevan por eso un campo técnico más,
+`_sellos` (**T**): la hora del último cambio de cada dato, `{ "<ruta>": [ms, id de la operación] }`, con rutas como
+`rutinas.<id>.nombre`, `personalizados.<id>.favorito`, `aviso.grupos.<grupo>`, `sesiones.<id>` (y
+`sesiones.<id>.series.<serie>.kg` al corregir), `sesion` y `cerrada.<id>` (en el borrador: una sesión terminada o
+descartada, que ya no vuelve a estar en curso; se quedan 60 días). Un dato quitado conserva su sello. Sin el campo =
+ningún cambio por el motor todavía. No es de la persona: **no sale en la exportación**. El índice no lleva sellos (es una
+caché).
+
 ### 8.1 Respuestas cortas
 
 - **Ids de ejercicio.** Los de la biblioteca común (`ex_…`, 80, `EJERCICIOS_SEMILLA`) son fijos y no se reutilizan:
@@ -378,7 +387,8 @@ libres pueden contener cualquier cosa.
 
 ### 8.2 `entreno-AAAA-MM-v1`: las sesiones terminadas
 
-Un documento por mes: `{ version, mes, sesiones }`. El mes es el del inicio, en hora local. **Medidas**: cada sesión
+Un documento por mes: `{ version, mes, sesiones, _sellos? }`. El mes es el del inicio, en hora local (decidido al
+terminar, en el aparato que termina). **Medidas**: cada sesión
 es un registro con fecha que solo cambia si la persona la edita (`actualizado` dice cuándo).
 
 | Campo de la sesión | Qué es | Tipo y unidad | Si falta | Origen · clase | Para estudios |
@@ -430,6 +440,7 @@ Todo **decisión** (se sobrescribe; H1).
 | `ajustes` | `unidadPeso` (`kg`/`lb`), `unidadDistancia`, `precargar`, `mostrarEsfuerzo`, `descansoSeg`, `descansoCalentamientoSeg` (s), `inicioSemana` (1 lunes, 0 domingo), `sonido`, `vibracion`, `gimnasio` (habitual, texto libre), `paseoDescanso` | objeto | `migrarCatalogo` completa |
 | `aviso` | Aviso de «sin entrenar»: `pausa` (`{ desde, hasta }`, días locales), `silenciadoHasta`, `descartadoEl`, `grupos` (por grupo muscular, el día en que se cerró) | objeto | `null` = nada |
 | `importaciones[]` | `{ lote, app, fecha, sesiones }` de cada importación | lista | vacía |
+| `_sellos` | **Técnico (T)**: la hora del último cambio de cada dato (arriba, en la introducción de esta sección) | objeto | sin el campo = ningún cambio por el motor todavía |
 
 Para estudios: `aviso.pausa` dice cuándo alguien declaró un parón (contexto útil), pero solo el último. Las rutinas
 son lo planificado y se pisan (H1, H7).
@@ -451,14 +462,16 @@ Ojo: los récords con peso corporal usan `perfil.peso` de **hoy**, no el de aque
 
 ### 8.5 `entreno-borrador-v1` y las copias del aparato
 
-`{ version, sesion, actualizado, cerradas? }`, con `sesion: null` si no hay entreno en curso. `actualizado` (ms) es
-cuándo se decidió lo que hay: el último cambio de la sesión o el momento en que se terminó o descartó. `cerradas`
-(opcional) son las últimas sesiones (hasta 10) terminadas o descartadas en el aparato que escribió, con la hora del
-cierre: `{ <id de la sesión>: <ms> }`; los borradores de antes no lo llevan. Clase T: sirven para que un «no hay
-entreno» que llega tarde no vacíe el entreno en curso de otro aparato (`entreno.md`, «Reglas de guardado»). La sesión
-en curso tiene la forma de 8.2 más
+`{ version, sesion, actualizado, cerradas?, _sellos? }`, con `sesion: null` si no hay entreno en curso. `actualizado`
+(ms) es cuándo se decidió lo que hay: el último cambio de la sesión o el momento en que se terminó o descartó.
+`cerradas` (opcional) lo escribían las copias de la app de antes del motor (S0b): las últimas sesiones (hasta 10)
+terminadas o descartadas en el aparato que escribió, con la hora del cierre, `{ <id de la sesión>: <ms> }`. Desde S3b
+eso lo dicen los sellos `cerrada.<id>`, y `cerradas` se conserva y sigue valiendo como cierre. Clase T los dos: sirven
+para que una sesión cerrada no vuelva a estar en curso y para que un «no hay entreno» que llega tarde no vacíe el
+entreno en curso de otro aparato (`entreno.md`, «Reglas de guardado»). La sesión en curso tiene la forma de 8.2 más
 `descanso` (`{ inicio, hasta, inst, avisado }`, en ms) y series aún sin hacer (`hecha: false`). Es lo único donde lo
-planificado convive con lo hecho, y se pierde al terminar (H7). Copias en el aparato: sección 10.
+planificado convive con lo hecho, y se pierde al terminar (H7). Lo que aún no ha llegado a la cuenta espera en la cola
+del motor del aparato, con los demás cambios (sección 10).
 
 ---
 
@@ -493,9 +506,9 @@ cuenta y se borran con «Eliminar cuenta» en ese aparato.
 | Clave | Qué es | Salud | Para estudios |
 |---|---|---|---|
 | `fooddraft:periodo-v1:<uid>` | Período: `{ version, regla, relaciones }`, dos listas de días locales (`migrarPeriodo`) | **S** (regla) y **VS** (`relaciones`: días con relaciones sexuales) | La regla, solo con un consentimiento propio; `relaciones`, nunca |
-| `fooddraft:entreno-borrador:<uid>` | Copia inmediata del borrador del entreno | s? | Copia |
-| `fooddraft:entreno-pendientes:<uid>` | Sesiones terminadas aún sin confirmar en la nube (misma forma que 8.2) | s? | Copia: lo que haya aquí aún no está en la nube |
-| `fooddraft:pendientes:<uid>` (y sus variantes por pestaña e ilegible, `datos.md`) | Cola del motor de sincronización (`sincronizacion.md`): `{ version, ops, tocada }`, cada operación `{ id, op, args, creada, claves, estado, ... }` con sus datos en `args`. Desde S1b lleva el sueño, los pasos y las estrellas mientras no llegan a la cuenta, y desde S2 los cambios de los datos principales (perfil, pesadas, comidas hechas, catálogo, listas; el entreno, los menús y la despensa, en su subtarea) | **S** (el sueño, los pasos, las pesadas, las comidas hechas, el perfil) | Copia: lo pendiente aún no está en la nube; lo apartado no llegará (la exportación lo saca aparte, `soloEsteAparato.cambiosSinGuardar`) |
+| `fooddraft:entreno-borrador:<uid>` | Copia del borrador del entreno de antes de S3b. Ya no se escribe: la primera carga con S3b la pasa a la cola del motor y la borra (también al cerrar sesión) | s? | Copia |
+| `fooddraft:entreno-pendientes:<uid>` | Sesiones terminadas sin confirmar en la nube, de antes de S3b (misma forma que 8.2). Se pasan a la cola del motor y se borran, como la de arriba | s? | Copia: lo que haya aquí aún no está en la nube |
+| `fooddraft:pendientes:<uid>` (y sus variantes por pestaña e ilegible, `datos.md`) | Cola del motor de sincronización (`sincronizacion.md`): `{ version, ops, tocada }`, cada operación `{ id, op, args, creada, claves, estado, ... }` con sus datos en `args`. Desde S1b lleva el sueño, los pasos y las estrellas mientras no llegan a la cuenta, desde S2 los cambios de los datos principales (perfil, pesadas, comidas hechas, catálogo, listas) y desde S3 los del entreno (el entreno en curso, los terminados, rutinas y ajustes; los menús y la despensa, en S4) | **S** (el sueño, los pasos, las pesadas, las comidas hechas, el perfil, los entrenos) | Copia: lo pendiente aún no está en la nube; lo apartado no llegará (la exportación lo saca aparte, `soloEsteAparato.cambiosSinGuardar`) |
 | `fooddraft:buzon-avisos:<uid>` | Lo último que este aparato escribió en el buzón | — | Técnica |
 | `fooddraft:verificacion-enviada:<uid>`, `fooddraft:push-token-v1-borrado:<uid>`, `rueda-de-platos:migrated:<uid>` | Marcas técnicas | — | — |
 | `fooddraft:avisos-estrenar-token`, `fooddraft:idioma`, `fooddraft:ultima-pantalla`, vistas, avisos y juegos | Comodidades del navegador, sin cuenta (lista en `datos.md`) | — | — |
@@ -559,10 +572,10 @@ Ajustes → Privacidad descarga un ZIP con todo lo de este documento (`logica/ex
 | `datos` | `data-v1` entero, leído del servidor con la migración del motor (sin `_sellos`); `null` si la cuenta no lo tiene | 5 |
 | `menus.completo`, `menus.simple` | `{ menu, historial }` de cada uno | 6 |
 | `despensa` | `despensa-v1` | 7 |
-| `entreno.catalogo` | `entreno-catalogo-v1` | 8.3 |
-| `entreno.sesiones` | Todas las sesiones de todos los meses, más las de la cola de este aparato, por inicio | 8.2 |
-| `entreno.pendientesDeSubir` | Ids de las que este aparato aún no ha confirmado en la nube | 10 |
-| `entreno.enCurso` | El entreno a medias, o `null` | 8.5 |
+| `entreno.catalogo` | `entreno-catalogo-v1`, leído del servidor (como `datos`, igual que los meses y el borrador de abajo) con la migración del motor y sin `_sellos` | 8.3 |
+| `entreno.sesiones` | Todas las sesiones de todos los meses, más los entrenos terminados en este aparato que no van a llegar a la cuenta (en la cola del motor, apartados o de una versión más nueva), por inicio | 8.2 |
+| `entreno.pendientesDeSubir` | Ids de esos entrenos de este aparato que no han llegado a la cuenta (van también en `soloEsteAparato.cambiosSinGuardar`) | 10 |
+| `entreno.enCurso` | El entreno a medias (la `sesion` del borrador), o `null`; también `null` si esa sesión ya está en su mes | 8.5 |
 | `cuerpo.diario`, `cuerpo.favoritos` | `cuerpo-diario-v1` e `informes-favoritos-v1` | 9 |
 | `soloEsteAparato.periodo` | El período de este aparato (`regla`, `relaciones`) | 10 |
 | `soloEsteAparato.cambiosSinGuardar` | Cambios de este aparato que no se han podido guardar en la cuenta, tal como se hicieron: `[{ id, operacion, datos, hechoEn (ISO), motivo }]`, del más antiguo al más reciente. `motivo`: el de un cambio apartado por el motor (`rechazada`, `lanza`, `vieja`, `malFormada`), `desconocida` (de una versión más nueva de la app) o `parado` (retenido porque el envío se paró por un ritmo anormal). No están en el resto del archivo | 10 |

@@ -7,10 +7,11 @@ tiene su propio documento (`fitdraft-gimnasio.md`). Diseño y porqué:
 
 ## Archivos
 
-- Lógica, en **seis** módulos, con sus casos en `validacion/` (grupos «Entreno: …»): `entreno-ejercicios.js`,
-  `entreno-nombres.js`, `entreno-calculo.js`, `entreno-sesion.js`, `entreno-almacen.js`,
-  `entreno-importar.js`.
-- Estado: `ui/estado/entreno.js` (`useEntreno`).
+- Lógica, en **siete** módulos, con sus casos en `validacion/` (grupos «Entreno: …» y «Entreno (R4, …)»):
+  `entreno-ejercicios.js`, `entreno-nombres.js`, `entreno-calculo.js`, `entreno-sesion.js`, `entreno-almacen.js`,
+  `entreno-importar.js` y `entreno-operaciones.js` (las operaciones del motor de sincronización y lo que manda cada
+  pantalla).
+- Estado: `ui/estado/entreno.js` (`useEntreno`), por el motor de sincronización (abajo, «Reglas de guardado»).
 - Interfaz: `ui/entreno/` (`inicio.jsx`, `sesion.jsx`, `fila-serie.jsx`, `descanso.jsx`, `terminar.jsx`,
   `pastilla.jsx`, `rutinas.jsx`, `editor-rutina.jsx`, `ejercicios.jsx`, `ficha.jsx`, `historial.jsx`,
   `progreso.jsx`, `graficas.jsx`, `importar.jsx`, `ajustes.jsx`, `discos.jsx`, `superserie.jsx`,
@@ -44,21 +45,25 @@ tiene su propio documento (`fitdraft-gimnasio.md`). Diseño y porqué:
 
 | Clave | Contenido |
 |---|---|
-| `rueda-de-platos:entreno-catalogo-v1` | ejercicios propios, personalización de los de fábrica (favorito, nota fija, descanso), rutinas, ajustes, estado de los avisos, importaciones hechas |
-| `rueda-de-platos:entreno-AAAA-MM-v1` | las sesiones **terminadas** de ese mes |
-| `rueda-de-platos:entreno-indice-v1` | caché reconstruible: sesiones por mes; por ejercicio, la última vez y sus récords; por rutina (`rutinas`), los ejercicios de su última sesión |
-| `rueda-de-platos:entreno-borrador-v1` | `{ version, sesion, actualizado, cerradas? }`: la sesión en curso (o `null`); `cerradas`, las últimas sesiones terminadas o descartadas en el aparato que escribió, con la hora del cierre |
-| `localStorage` `fooddraft:entreno-borrador:<uid>` / `fooddraft:entreno-pendientes:<uid>` | copia inmediata del borrador y cola de sesiones terminadas sin confirmar en la nube, de esa cuenta |
+| `rueda-de-platos:entreno-catalogo-v1` | ejercicios propios, personalización de los de fábrica (favorito, nota fija, descanso), rutinas, ajustes, estado de los avisos, importaciones hechas; `_sellos` |
+| `rueda-de-platos:entreno-AAAA-MM-v1` | las sesiones **terminadas** de ese mes; `_sellos` |
+| `rueda-de-platos:entreno-indice-v1` | caché reconstruible: sesiones por mes; por ejercicio, la última vez y sus récords; por rutina (`rutinas`), los ejercicios de su última sesión. Sin sellos |
+| `rueda-de-platos:entreno-borrador-v1` | `{ version, sesion, actualizado, cerradas?, _sellos? }`: la sesión en curso (o `null`); `cerradas`, de las copias de antes del motor (las últimas sesiones terminadas o descartadas en el aparato que escribió, con la hora del cierre) |
+| `localStorage` `fooddraft:entreno-borrador:<uid>` / `fooddraft:entreno-pendientes:<uid>` | copias de antes de S3b (el borrador y la cola de terminados sin confirmar). Ya no se escriben: la primera carga con S3b las pasa a la cola del motor y las borra (abajo, regla 9) |
+
+`_sellos` es el campo técnico del motor de sincronización (la hora del último cambio de cada dato: `rutinas.<id>.<campo>`,
+`personalizados.<id>.<campo>`, `sesiones.<id>…`, `sesion`, `cerrada.<id>`…; `sincronizacion.md`). Es opcional y no sube
+ninguna versión; las copias de antes lo conservan y la exportación no lo saca.
 
 Cada una de las cuatro claves de la nube tiene su propia `version` en `VERSIONES` de `logica/versiones.js`
 (`entrenoCatalogo`, `entrenoIndice`, `entrenoBorrador`, `entrenoMes`), para poder subir una sin las otras. Pero la
-forma de una sesión vive en los meses, en el borrador de la nube y en el borrador y la cola del aparato (estos dos,
-sin `version`): un cambio en ella sube a la vez `entrenoMes` y `entrenoBorrador`, y la versión nueva acepta las
-sesiones de la forma anterior que le lleguen de la cola o del borrador del aparato. Si la app lee una versión mayor
-que la suya (también a mitad de uso: un mes, el índice), no guarda nada y enseña «Actualiza FoodDraft»; lo terminado
-sin subir se queda en la cola del aparato y lo sube la versión nueva. El borrador de la nube no se sube sin haberlo
-leído antes en esa sesión (si su lectura falló sin conexión, se lee justo antes de subirlo). Todo, en `datos.md`,
-«Versiones y copias viejas de la app». El `calculo` del índice va aparte y no bloquea: el índice es una caché.
+forma de una sesión vive en los meses, en el borrador de la nube y, en el aparato, en la cola del motor (`ponerBorrador`
+y `terminarSesion` llevan la sesión entera, sin `version`): un cambio en ella sube a la vez `entrenoMes` y
+`entrenoBorrador`, y la versión nueva acepta las sesiones de la forma anterior que le lleguen en esas operaciones. Si la
+app lee una versión mayor que la suya (también a mitad de uso: un mes, el índice), no guarda nada y enseña «Actualiza
+FoodDraft»; lo terminado sin subir se queda en la cola del aparato y lo sube la versión nueva. Con el motor todo se
+escribe en transacciones que leen justo antes, así que nada se escribe encima de lo que no se ha leído. Todo, en
+`datos.md`, «Versiones y copias viejas de la app». El `calculo` del índice va aparte y no bloquea: el índice es una caché.
 
 Los ajustes del catálogo incluyen `paseoDescanso` (el mini-mapa del descanso; `true` por defecto, lo completa
 `migrarCatalogo`) y `gimnasio` (el habitual).
@@ -70,70 +75,83 @@ hasta, inst, avisado }`.
 
 ## Reglas de guardado
 
-1. Cada cambio del borrador va al instante a `localStorage` y, con 2,5 s de retraso y al ocultarse la app, a
-   la nube. Al cargar, si hay borrador en los dos sitios gana el de `actualizado` mayor; si gana el del aparato y
-   es más nuevo que el de la nube (se cerró la app antes de que saliera), se sube entonces.
-   - **Lo que se sube es el mismo envoltorio que guarda el aparato**, con la hora en que se decidió (el último
-     cambio, o el momento de terminar o descartar), no la de la subida.
-   - **Las subidas van de una en una, con una sola en espera**: la de un «no hay entreno» lee la nube antes de
-     escribir y no puede adelantarse a una anterior del mismo aparato. Cada subida sube lo último que quiere el
-     aparato, así que, sin conexión, no se amontonan.
-   - **Un «no hay entreno» no vacía el entreno de otro aparato** (auditoría de noviembre de 2026, R4, arreglo S0b).
-     Cada aparato recuerda sus últimos cierres (`cerradas`: hasta 10 sesiones terminadas o descartadas, con la
-     hora). Antes de subir un «no hay entreno» se lee la nube, y solo se escribe si allí está **una sesión cerrada
-     en este aparato** y su cierre es posterior a su último cambio. Se escribe con la hora de ese cierre
-     (`borradorParaSubir`, `entreno-almacen.js`). Son varios cierres, no solo el último, porque en el gimnasio sin
-     cobertura se pueden cerrar dos entrenos seguidos, y la primera subida, que se quedó en la cola de Firestore,
-     llega a la nube con el primero al volver la red.
-     Antes se subía a ciegas, con la hora de la subida: una copia que volvía de estar sin conexión con una subida
-     pendiente vaciaba la nube aunque otro aparato tuviera en curso otro entreno. Al volver a abrir la app en ese
-     aparato, el «no hay entreno», más reciente, ganaba y el entreno desaparecía.
-   - **Al abrir** (`decidirBorradorAlCargar`): si la nube no se pudo leer, o una subida del borrador falla, el
-     borrador queda «sin subir». Se intenta al volver la conexión y al volver a la app (con cobertura débil el
-     evento `online` puede no llegar nunca). Va aparte de la cola de terminados, para que vaciar la cola no lo dé
-     por subido.
-   - **Tras abrir sin conexión**, lo que se enseña es la copia del aparato, sin comparar con nada. El primer
-     intento con red decide **igual que la carga con conexión**: si en la nube hay algo más nuevo (un entreno que
-     siguió o se terminó en otro aparato), no se escribe y se enseña lo de la nube. Solo si la persona ya ha tocado
-     la sesión se sube lo suyo, que es más nuevo (la misma sesión en dos aparatos, abajo).
-   - **Límites conocidos** (los resuelve la sincronización completa de R4,
-     `local/auditoria-2026-11/13-r4-diseno-sincronizacion.md`, subtarea S3):
-     - dos entrenos distintos a la vez en dos aparatos: una sesión en curso se sube encima de otra, como siempre
-       (gana la última subida en la nube);
-     - la misma sesión en dos aparatos: se compara la hora del cierre (reloj de uno) con la de su último cambio
-       (que puede venir del reloj del otro). Si el otro va adelantado y ha tocado la sesión hace poco (basta que se
-       le acabe un descanso en pantalla), el cierre no vacía la nube, y la sesión puede volver a verse «en curso»
-       cuando sale de la cola de terminados;
-     - un «no hay entreno» guardado por la versión anterior no lleva `cerradas`, así que no vacía la nube, salvo que
-       la sesión de la nube esté en la cola de terminados del aparato (entonces se sabe que la cerró él);
-     - tras abrir sin conexión, «tocar» la sesión vieja incluye que se cierre solo un descanso ya acabado al abrir
-       su capa (`BarraDescanso` llama a `saltarDescanso`, que sella una hora nueva). Entonces el primer intento con
-       red ya no decide como la carga: sube esa sesión aunque en la nube haya algo más nuevo (por ejemplo, la misma
-       sesión terminada en otro aparato, que volvería a verse «en curso»);
-     - si al volver la red gana en la nube **otra** sesión, en curso en otro aparato, y la capa de la sesión está
-       abierta, la capa no se cierra: su contenido pasa de la sesión vieja a la de la nube, y lo que se haga en ella
-       (terminar, descartar) se hace sobre la del otro aparato.
-2. Al terminar, la sesión entra en la cola; se escribe en su mes (leer → fusionar por `id` → escribir) y, si
-   va bien, se actualiza el índice, se borra el borrador y sale de la cola. Si falla, se reintenta al cargar
-   la app y con el evento `online`.
-3. Editar o borrar una sesión pasada reescribe su mes y **reconstruye el índice**; también se reconstruye si
-   el nº de sesiones del mes actual no cuadra con `indice.meses`.
-4. Si la carga del catálogo o del índice falla (sin conexión al abrir), no se escribe encima hasta haberlos
-   leído bien (`cargaFiable`). Para el índice, `guardarIndice` lee el de la nube y reconstruye con la unión
-   de sus meses y los del calculado (`mesesAReconstruir`): un índice calculado sobre uno vacío nunca se
-   escribe tal cual, porque dejaría huérfanos los meses que no conoce.
-5. Un mes que no se puede leer no se guarda en memoria como vacío. `cargarMes(mes, { estricto: true })`
-   lanza el error; lo usan reconstruir, «Descargar mis datos», deshacer una importación y corregir o borrar una sesión
-   pasada, que avisan de que hace falta conexión en vez de seguir con meses que faltan. Lo que solo pinta
-   (ficha, Progreso, informes y constructor de Cuerpo, por `useTodasLasSesiones`) usa
-   `leerMesesDisponibles`: lee todos los que puede y, si falta alguno, enseña `AvisoMesesSinLeer`
-   (`ficha.jsx`, `entreno.mesesSinLeer`) en vez de dar por completo lo que ve.
-6. `useEntreno.cargar` lanza si no ha podido leer el catálogo o el índice, para que la pantalla de reintento
-   de `app.jsx` los vuelva a leer (si no, tras abrir sin conexión y reintentar, FitDraft seguiría sin rutinas
-   ni historial hasta recargar). El borrador no cuenta: tiene su copia en el dispositivo.
-7. Las copias del dispositivo son por cuenta (`fooddraft:entreno-borrador:<uid>`,
-   `fooddraft:entreno-pendientes:<uid>`, `clavesLocalesEntreno`). `migrarLocalesEntreno` pasa una vez las
-   de antes (sin cuenta) a la primera cuenta que abre la app.
+**Desde R4 (subtarea S3b) el entreno va por el motor de sincronización entre aparatos**, como Cuerpo y los datos
+principales (`sincronizacion.md`, «El entreno en el motor»; diseño en `local/auditoria-2026-11/15-r4-s3-entreno.md`, con
+las decisiones D1-D9 de Pablo). Lo que hace la persona es una operación (`logica/entreno-operaciones.js`) que se ve al
+momento, espera en la cola del aparato si no hay conexión (aunque se cierre la app) y sale sola; lo que se hace en otro
+aparato aparece aquí sin recargar (el entreno en curso, el historial, las rutinas). Antes, el borrador se subía entero
+cada 2,5 s, lo terminado esperaba en una cola propia del aparato y el catálogo y el índice se guardaban enteros desde la
+memoria: con dos aparatos se pisaban (una rutina cambiada en uno la borraba el otro, y el índice podía perder un mes).
+
+1. **El entreno en curso** es el borrador que se ve. Cada cambio que hace la persona es un `ponerBorrador` con la sesión
+   entera, y solo si cambia algo más que `actualizado` (`opPonerBorrador`). Sale ~1 s después; seguidos sin conexión, se
+   compactan en la cola (queda el último). **Ninguna escritura del entreno en curso la decide la app sola**: el final de un
+   descanso no se guarda. Lo que lo enseña (la barra, el paseo del mini-mapa) lo da por acabado cuando pasa su `hasta`, y
+   solo lo quita lo que hace la persona (la serie siguiente, «Saltar», terminar). Si se guardara, cada aparato con la
+   sesión abierta, también el que solo mira, escribiría al acabar el descanso su copia, quizá atrasada, encima de lo
+   último que se ha hecho en el que entrena.
+2. **Terminar** (`terminarSesion`) mete la sesión en su mes, pone al día el índice y la cierra en el borrador, en una sola
+   transacción. Funciona sin conexión, también en un mes que el aparato no tenía cargado (el día 1 con la app abierta desde
+   el mes anterior, o cambiando la fecha en «Terminar»). Si no sale «aplicada» o «hecha» (app bloqueada, un fallo del
+   código), la capa no se cierra como si se hubiera guardado: la sesión sigue en curso. **Descartar** (`descartarBorrador`)
+   cierra la sesión. **Cerrar es definitivo** (D3): una sesión terminada o descartada no vuelve a estar en curso en ningún
+   aparato, aunque otro la siguiera tocando sin conexión (el sello `cerrada.<id>` del borrador, que se queda 60 días, o el
+   `cerradas` de las copias de antes).
+3. **Con dos aparatos**:
+   - dos entrenos distintos en curso a la vez: se queda el último tocado, entero, y el otro se pierde (D1). Lo mismo dentro
+     de una misma sesión tocada a la vez en los dos;
+   - si en un aparato el entreno en curso pasa a ser **otro** (de otro aparato), su capa se cierra sola y queda la pastilla
+     con el del otro (D2); si es la misma sesión que se pone al día, sigue abierta;
+   - la misma sesión terminada en los dos se queda con la de más series hechas, salvo que la que ya estaba se haya
+     corregido después (D4); a igualdad, la que ya estaba.
+4. **El catálogo** (rutinas, ejercicios propios, personalizar, ajustes, avisos) va dato a dato, cada uno con su sello. Lo
+   decide «Lo que manda cada pantalla» (`entreno-operaciones.js`): el editor de rutinas y el de ejercicios propios mandan
+   solo lo cambiado desde que se abrieron (su copia, `antes`), así que lo que otro aparato cambie entretanto en otro campo
+   se queda. Guardar sin haber tocado nada no manda nada. Editar algo que otro aparato ha borrado se descarta con el aviso
+   de D-R4-2. Los avisos de grupos, grupo a grupo (antes se mandaba el mapa entero).
+5. **Lo que necesita leer todos los meses** (corregir o borrar un entreno pasado, importar, deshacer una importación,
+   recalcular el índice) es una **operación directa** (`motor.directa`): una sola transacción, con conexión (D5), que rehace
+   el índice con todo lo leído. Sin conexión falla y la pantalla lo dice, como antes. Si el índice del servidor trae un mes
+   que la operación no ha leído (lo acaba de crear otro aparato), se repite con él. Corregir manda solo lo cambiado desde
+   que se abrió el editor (`argsEditarSesion`: los campos de la sesión y las series una a una). Un entreno terminado que
+   aún no ha llegado a la cuenta no se puede corregir ni borrar («podrás corregirlo en cuanto suba»).
+6. **El índice** nunca lo escribe la memoria de un aparato: o lo pone al día terminar, en la transacción del mes, o lo
+   rehace una directa. Una vez por visita, al cargar y con conexión, se rehace si no tiene `calculo` (o es menor que el de
+   esta copia) o no tiene `rutinas` (nunca uno con `calculo` mayor: dos versiones de la app no se lo rehacen la una a la
+   otra), o si el número de sesiones del mes actual o del anterior no cuadra con él (la red para un mes que una copia de
+   antes del motor haya quitado del índice).
+7. **Los meses** se piden de dos maneras: **escuchados** mientras algo los enseña (`usarMes`, que se suelta al salir de la
+   pantalla: Inicio, el historial y el detalle del mes que se ve, la vista del gimnasio y el resumen mensual de Peso; con
+   `useMesesDelEntreno`, `ui/entreno/comun.jsx`), y el hook sostiene siempre el mes actual y el de la sesión en curso; y
+   **leídos una vez** (`leerMeses`) los que pinta el historial entero (la ficha, Progreso, los informes y el constructor de
+   Cuerpo, por `useTodasLasSesiones`, y la búsqueda de duplicados al importar). Estos se vuelven a leer cuando cambia el
+   índice que se ve, solo con la pantalla visible. Si una lectura falla, se sigue enseñando lo que había, con
+   `AvisoMesesSinLeer`: nunca se vacía. Lo que necesita todos los meses para escribir (buscar duplicados al importar) usa
+   `cargarTodosLosMeses`, que lanza si falta alguno.
+8. **La carga** espera el catálogo, el índice y el borrador (sin ellos no se puede empezar ni seguir un entreno sin pisar
+   nada); sin conexión, «Reintentar», como todo lo que va por el motor. Los meses no la frenan.
+9. **Las copias del aparato de antes de S3b** (`fooddraft:entreno-borrador:<uid>`, `fooddraft:entreno-pendientes:<uid>`,
+   y las de antes de octubre sin cuenta, que `migrarLocalesEntreno` pasa primero): la primera carga con S3b, con lo del
+   servidor ya leído, las pasa a la cola del motor (`opsDeLasCopiasViejas`): cada entreno de la cola vieja, un
+   `terminarSesion` (si ya estaba en su mes, no hace nada); el borrador viejo se decide como se decidía al abrir
+   (`decidirBorradorAlCargar`): si era más nuevo que el de la cuenta, un `ponerBorrador`, o, si era un «no hay entreno» de
+   una sesión cerrada en este aparato, un `descartarBorrador` de ella. Las claves viejas se borran **solo cuando esas
+   operaciones ya no están solo en la memoria de la pestaña** (guardadas en la cola, o ya salidas): si `localStorage` no
+   deja escribir la cola, se quedan para la siguiente carga. Cerrar sesión cuenta las que queden entre los cambios que no
+   saldrán y las borra (antes se quedaban en el aparato hasta «Eliminar cuenta»).
+
+**Límites conocidos** (además de los de `sincronizacion.md`):
+- dos entrenos distintos a la vez en dos aparatos: el otro se pierde entero (D1);
+- la misma sesión terminada en dos aparatos con fechas de meses distintos (cambiadas en «Terminar») queda en los dos meses
+  (D4: cada aparato la mete en el suyo), y con D4 la que gana sustituye entera a la otra, también la nota y el esfuerzo;
+- un `ponerBorrador` atrasado más de 60 días de una sesión descartada, sin ningún entreno en medio, la vuelve a poner en
+  curso (si se terminó, no se enseña: ya está en su mes);
+- el número de sesiones por ejercicio del índice (`sesiones`, que no se enseña) solo es exacto tras rehacerlo; con un índice
+  rehecho por una versión más nueva de la app, una copia vieja anota con su regla de récords;
+- el pitido del final del descanso solo suena en el aparato donde empezó ese descanso (D9), y si la app se recarga en mitad
+  de uno, ya no suena (cada aparato lo sabe en memoria, sin guardar nada);
+- **tras subir S3, hay que recargar la app en todos los aparatos**: una copia abierta desde antes sigue guardando el
+  catálogo, el borrador y el índice a su manera (enteros desde la memoria) hasta que se recarga.
 
 ## Cálculos
 
@@ -157,11 +175,16 @@ hasta, inst, avisado }`.
 
 ## Interfaz
 
-- **`useEntreno(data)`** lleva todo: catálogo, índice, borrador, meses (se leen **bajo demanda** con
-  `cargarMes`; `sesionesDeMes` junta los del mes con los que esperan en la cola), cola y las acciones, que
-  envuelven las operaciones puras de `entreno-sesion.js`. Todo cambio del borrador pasa por `fijarBorrador`
-  (sella `actualizado`, guarda en `localStorage` y programa la subida). No crea ningún documento hasta que se
-  usa. `nube === "pendiente"` solo si una subida falló.
+- **`useEntreno(data)`** lleva todo, por el motor (`ui/estado/motor.js`): catálogo, índice y borrador (cargados y
+  escuchados), los meses (`usarMes`, `leerMeses`, `leerMesesDisponibles`, `cargarTodosLosMeses`; `meses` junta los
+  escuchados y los leídos, y `sesionesDeMes` les añade los terminados que aún no han llegado a la cuenta), y las acciones,
+  que envuelven las operaciones puras de `entreno-sesion.js` y hacen la operación del motor que decide
+  `entreno-operaciones.js`. Todo cambio del entreno en curso pasa por `ponerSesion` (con `opPonerBorrador`). `cola` son
+  los entrenos terminados que aún no han llegado a la cuenta (las `terminarSesion` de la cola del motor que no están
+  confirmadas), y `nube === "pendiente"` si hay cambios del entreno esperando sin conexión o que no van a salir (el icono
+  «Guardado en este móvil, pendiente de subir» de la capa). No crea ningún documento hasta que se usa. Una sesión que
+  ya está en su mes no se enseña como «en curso» aunque el borrador la traiga (la puede haber vuelto a subir una copia de
+  antes del motor); no se escribe nada por eso.
 - **Pantallas** (destinos de FitDraft en `ui/pantallas.jsx`): `entreno` (`inicio.jsx`: vistas Dibujo y
   Lista; la Lista tiene empezar vacío o con una rutina, seguir uno a medias y últimos entrenos),
   `entreno-rutinas` y `entreno-rutina` (`params: { id }`, editor), `entreno-ejercicios` (biblioteca),
@@ -176,7 +199,10 @@ hasta, inst, avisado }`.
 - **El entreno en curso no es un destino**: es una capa a pantalla completa (`sesion.jsx`, z-index 45) que
   pinta `app.jsx` cuando `entreno.sesionVisible`; ˅ la minimiza y queda la **pastilla** (`pastilla.jsx`,
   z-index 31, encima de la barra o abajo del todo en la zona común). Mientras se ve: Wake Lock, cronómetro y
-  descanso repintados cada segundo en piezas aparte (la tabla no), y la pantalla de debajo inmóvil.
+  descanso repintados cada segundo en piezas aparte (la tabla no), y la pantalla de debajo inmóvil. Con dos aparatos:
+  lo que se hace en uno se ve en el otro, también con la capa abierta en los dos; si el entreno en curso pasa a ser otro
+  (de otro aparato) o deja de haberlo, la capa se cierra sola (D2), y un entreno que empieza otro aparato nunca la abre
+  aquí.
 - **La tabla** (`fila-serie.jsx`): columnas según `camposDeTipo`; cada campo guarda su propio texto mientras
   se escribe (coma decimal, unidades de pantalla) y manda el valor convertido en cada cambio. ✓ valida con
   `validarSerie` (aviso con «Corregir» / «Es correcto»), marca y arranca el descanso, **sin enfocar nada**
@@ -184,7 +210,10 @@ hasta, inst, avisado }`.
   (`siguienteSerie`) es de otro ejercicio, este se pliega y aquel se abre y se trae a la vista (en una
   superserie, ronda a ronda). Tocar la cabecera abre o cierra cualquiera a mano.
 - **Descanso** (`descanso.jsx`): se calcula con `descanso.hasta` y avisa una vez con un pitido de Web Audio
-  (el contexto se crea con el primer toque) y vibración donde exista.
+  (el contexto se crea con el primer toque) y vibración donde exista, **solo en el aparato donde se empezó ese
+  descanso** (D9: `descansoDeAqui`; con el entreno en vivo sonaría en todos los que lo tienen abierto). Cuando pasa su
+  hora, la barra y el paseo del mini-mapa dejan de enseñarse (`useDescansoActivo`), pero el descanso **no se quita del
+  borrador**: eso solo lo hace lo que toca la persona (regla de guardado 1).
 - **Terminar** (`terminar.jsx`): resumen, esfuerzo 1-5, nota, fecha (solo cambia si se toca, y solo dentro
   de 1970-2099), gimnasio,
   récords batidos, «actualizar la rutina» si cambió su estructura (o el descanso de algún ejercicio),
@@ -193,8 +222,8 @@ hasta, inst, avisado }`.
 - **«Anterior» equivalente** (G4): en un entreno que viene de una rutina, la columna «anterior» y la precarga
   usan lo que se hizo en la **última sesión de esa misma rutina** (`anteriorEquivalente`; el mismo ejercicio
   dos veces, cada uno con el suyo por `ocurrencia`). Primera vez de la rutina, ejercicio que aquella vez no
-  estaba o entreno sin rutina: la última vez a secas. Un índice guardado sin `rutinas` hace que
-  `migrarIndice` pida `reconstruir`, y el hook lo reconstruye una vez al cargar.
+  estaba o entreno sin rutina: la última vez a secas. Un índice guardado sin `rutinas` se rehace una vez al
+  cargar (`hayQueRehacerIndice`, regla de guardado 6).
 - **Descanso de cada ejercicio** (G3): cada ejercicio de una rutina lleva su `descansoSeg` (número; 0 = sin
   descanso). Entra con el de su ficha o el de los ajustes (`descansoInicial`) al añadirlo a una rutina o a un
   entreno empezado de cero, y se cambia con el botón del reloj de su tarjeta (`BotonDescanso` /
@@ -208,7 +237,8 @@ hasta, inst, avisado }`.
   índice: se recolocan solas al corregir).
 - **Ficha de cada ejercicio** (`ficha.jsx`): Resumen · Historial · Progreso · Récords, con gráficas propias en
   SVG (`graficas.jsx`: `GraficaLineas`, `GraficaBarras`) y rangos 3 meses / 1 año / todo, todo gratis. Lee
-  todos los meses al abrirse (`useTodasLasSesiones`). «¿Datos erróneos o que faltan?» navega a `feedback` con
+  todos los meses al abrirse, una vez y sin quedarse escuchándolos (`useTodasLasSesiones`), y los vuelve a leer cuando
+  cambia el índice que se ve, solo con la pantalla visible (regla de guardado 7). «¿Datos erróneos o que faltan?» navega a `feedback` con
   `params: { categoria: "ejercicio", ejercicioId }`, y `FeedbackView` ofrece el correo ya rellenado (nunca lo
   abre solo).
 - **Historial**: calendario con puntos en los días entrenados; si un mes tiene entrenos en más de un gimnasio,
@@ -220,8 +250,9 @@ hasta, inst, avisado }`.
   al tocar y botón «Gráfica».
 - **Importar de otra app** (G10; `importar.jsx`, en Ajustes → FitDraft; la interfaz no nombra Hevy ni Lyfta):
   se elige el CSV exportado, se ve un resumen (entrenos nuevos, los que ya estaban, ejercicios reconocidos y
-  los que se crearán como propios, con la opción de elegir uno de la biblioteca) y se importa por el mismo
-  camino que un entreno terminado (por meses + `reconstruir`). Las sesiones llevan `origen:
+  los que se crearán como propios, con la opción de elegir uno de la biblioteca) y se importa en una sola
+  operación directa (`importar`, con conexión: los propios, el registro y las sesiones en sus meses, y el índice
+  rehecho; un lote que ya está no se repite). Deshacer, otra (`deshacerImportacion`). Las sesiones llevan `origen:
   "importado:hevy|lyfta"` y un `lote`, que guarda `catalogo.importaciones` para **deshacer** la importación
   entera (los propios que creó se archivan). No duplica: mismo nombre y misma hora de inicio (±5 min). El
   emparejamiento usa la biblioteca de cada momento con sus nombres en los cinco idiomas y los alias. RPE de

@@ -79,9 +79,9 @@ mis datos» y de los estudios: **si cambias la forma de algo guardado, actualíz
   a la vez (no dependen entre sí), lo
   recoge y `app.jsx` enseña «No se han podido cargar tus datos · Reintentar» (`ui/comun/error-carga.jsx`),
   que reintenta solo lo que falló. Mientras tanto no se guarda nada. Un hook nuevo que lea de la nube tiene
-  que seguir el mismo patrón: lanzar en el cargador y no autoguardar sin haber leído bien. El entreno se
-  puede usar sin conexión y lleva sus propias reglas (`entreno.md`), pero su cargador también lanza si no ha
-  podido leer el catálogo o el índice, para que «Reintentar» los vuelva a leer.
+  que seguir el mismo patrón: lanzar en el cargador y no autoguardar sin haber leído bien. El entreno va también
+  por el motor (desde R4, S3b): su cargador lanza si no ha podido leer el catálogo, el índice o el borrador, para que
+  «Reintentar» los vuelva a leer; los meses no frenan la carga (`entreno.md`, «Reglas de guardado»).
 - **Leído pero inservible** (JSON roto, una migración que falla) tampoco es una cuenta nueva, y tampoco es la
   conexión: el cargador marca el error con `error.ilegible = true` (datos principales, despensa y cuerpo) y la
   pantalla de reintento lo dice así, con el correo de contacto (`carga.error.textoIlegible`). No se escribe
@@ -111,10 +111,10 @@ mis datos» y de los estudios: **si cambias la forma de algo guardado, actualíz
 | `rueda-de-platos:menu-v1`, `history-v1` | `useMenu` (`MENU_COMPLETO`) | 1, sin campo: lista suelta (el sobre se lee, aún no se escribe) | ninguna (`leerMenuGuardado`, `leerHistorialGuardado`) | sí, grupo «Versiones» |
 | `rueda-de-platos:menu-simple-v1`, `history-simple-v1` | `useMenu` (`MENU_SIMPLE`) | ídem | ídem | ídem |
 | `rueda-de-platos:despensa-v1` | `useDespensa` | 1 | `migrarDespensa` (`logica/despensa.js`) | sí |
-| `rueda-de-platos:entreno-catalogo-v1` | `useEntreno` | 1 | `migrarCatalogo` (`entreno-almacen.js`) | sí |
-| `rueda-de-platos:entreno-indice-v1` | `useEntreno` | 1 + `calculo` (`CALCULO_INDICE`) | `migrarIndice` | sí |
-| `rueda-de-platos:entreno-borrador-v1` | `useEntreno` | 1 | `migrarBorrador` | no |
-| `rueda-de-platos:entreno-AAAA-MM-v1` | `useEntreno` (un documento por mes) | 1 | `migrarMes` | no |
+| `rueda-de-platos:entreno-catalogo-v1` | `useEntreno`, **por el motor de sincronización** (R4, S3: operaciones de `logica/entreno-operaciones.js`; `sincronizacion.md`) | 1 | `migrarCatalogo` (`entreno-almacen.js`) | sí, también «Entreno (R4, …)» |
+| `rueda-de-platos:entreno-indice-v1` | `useEntreno`, por el motor (lo pone al día terminar un entreno o lo rehace una operación directa; nunca la memoria de un aparato) | 1 + `calculo` (`CALCULO_INDICE`) | `migrarIndice`; en el motor, `migrarIndiceMotor` (no toca `calculo` ni crea `rutinas`) | sí |
+| `rueda-de-platos:entreno-borrador-v1` | `useEntreno`, por el motor | 1 | `migrarBorrador` | sí, «Entreno (R4, …)» |
+| `rueda-de-platos:entreno-AAAA-MM-v1` | `useEntreno` (un documento por mes), por el motor (clave con plantilla: se escucha mientras se usa) | 1 | `migrarMes` (en el motor, con la clave) | sí, «Entreno (R4, …)» |
 | `rueda-de-platos:cuerpo-diario-v1` | `useCuerpo`, **por el motor de sincronización** (R4, S1b: operaciones, cola y escucha en vivo; `sincronizacion.md`) | 1 | `migrarDiario` (`logica/cuerpo-diario.js`) | sí |
 | `rueda-de-platos:informes-favoritos-v1` | `useCuerpo`, por el motor de sincronización | 1 | `migrarFavoritos` | sí |
 | `rueda-de-platos:push-token-v1` | nadie: `auth-bootstrap.jsx` solo lo borra (texto plano; retirado, R8: las reglas ya no lo aceptan) | — | — | no |
@@ -152,12 +152,11 @@ hook la reescribía (auditoría de noviembre de 2026, R12 y el primer paso de R1
   la versión (y la pausa de «Eliminar cuenta») justo después de leer, y cada foto de una escucha se mira antes de
   usarla (`sincronizacion.md`, «Versiones»).
 - **Leer antes de escribir**: una clave de `CLAVES` no se escribe ni se borra sin haberla leído bien en esa sesión
-  (lo leído al cargar cuenta, también un «no existe»). Casi todos los hooks ya lo cumplen; el borrador del entreno
-  no, porque se sube aunque su lectura fallara sin conexión, y así una copia vieja lo escribía encima de uno de
-  una versión mayor sin verlo. Ahora esa primera escritura lee antes: con una versión mayor bloquea; sin conexión
-  falla (el borrador se queda «pendiente» en el aparato, como ya pasaba). Mientras esa lectura está en marcha,
-  toda escritura de la misma clave la espera (aunque otra lectura la haya dado por leída entretanto), para que
-  ninguna se adelante a otra pedida antes. «Eliminar cuenta» pausa además las escrituras que estuvieran
+  (lo leído al cargar cuenta, también un «no existe»). Lo que va por el motor de sincronización lo cumple solo: solo
+  escribe en transacciones que leen justo antes. Lo demás también: los hooks leen al cargar. (El caso que lo pedía era
+  el borrador del entreno de antes de S3b, que se subía aunque su lectura fallara sin conexión; esa primera escritura
+  lee antes, y mientras esa lectura está en marcha, toda escritura de la misma clave la espera, para que ninguna se
+  adelante a otra pedida antes. Sigue en `protegerVersiones` para cualquier clave.) «Eliminar cuenta» pausa además las escrituras que estuvieran
   esperándola (`pausarEscrituras`): si no, saldrían después del borrado y volverían a crear documentos. La copia de
   los datos antiguos del navegador (`migrateLocalDataIfNeeded`) escribe con una transacción por clave (que lee justo
   antes, y solo escribe si la clave no existe).
@@ -167,7 +166,7 @@ hook la reescribía (auditoría de noviembre de 2026, R12 y el primer paso de R1
 - **Capa 2, las migraciones**: todas (`migrateData`, `migrarDespensa`, las cuatro del entreno, `migrarDiario`,
   `migrarFavoritos`, `migrarPeriodo`) llaman a `exigirVersionConocida`: con una versión mayor lanzan en vez de
   rebajarla. Con la capa 1 no les llega ninguna; están por si alguna vez se lee por otro camino, y entonces
-  `useCargaInicial` (y el entreno, que recoge sus propios errores de lectura) bloquean igual
+  `useCargaInicial` (y el motor, con lo que lee a mitad de uso) bloquean igual
   (`bloquearPorVersion`) para que salga la misma pantalla.
 - **El período**, que vive en `localStorage` y no pasa por `window.storage`: `ui/cuerpo/periodo.jsx` mira la
   versión al leer y otra vez justo antes de escribir, y bloquea con `window.storage.bloquearPorVersion`.
@@ -205,10 +204,11 @@ hook la reescribía (auditoría de noviembre de 2026, R12 y el primer paso de R1
 5. **No se deshace volviendo al código anterior**: esa copia vería la versión nueva y se bloquearía sin tener a
    qué actualizar. Si algo falla, se arregla hacia delante, con otra versión nueva. Un cambio que no sube ninguna
    versión (como esta protección misma) se puede deshacer como siempre.
-6. **La forma de una sesión del entreno** vive en cuatro sitios: los meses, el borrador de la nube y, en el
-   aparato, el borrador y la cola (estos dos sin `version`). Un cambio en ella sube a la vez `entrenoMes` y
-   `entrenoBorrador`, y la versión nueva tiene que aceptar sesiones de la forma anterior que le lleguen de la cola
-   y del borrador del aparato (los sube ella, tal cual).
+6. **La forma de una sesión del entreno** vive en los meses, en el borrador de la nube y, en el aparato, en la cola
+   del motor (`ponerBorrador` y `terminarSesion` llevan la sesión entera, sin `version`) y en las copias de antes de
+   S3b que aún no se hayan pasado a ella. Un cambio en ella sube a la vez `entrenoMes` y `entrenoBorrador`, y la
+   versión nueva tiene que aceptar sesiones de la forma anterior que le lleguen en esas operaciones y en esas copias
+   (las sube ella, tal cual).
 7. Si pruebas la subida en `localhost`, los datos de esa cuenta en el proyecto de pruebas se quedan en la versión
    nueva, y cualquier rama sin la subida se bloqueará ahí. Déjalos como estaban al terminar.
 8. Una clave nueva en la nube entra en `CLAVES` (`logica/versiones.js`): el grupo «Versiones» de `validacion/`
@@ -351,18 +351,20 @@ en cualquier Excel) y en un CSV por tabla (formato internacional: comas y punto 
 `ui/ajustes/exportar.js` (reunir, empaquetar, releer y descargar) y el puente `window.leerCuentaParaExportar`
 (`auth-bootstrap.jsx`).
 
-- **De dónde sale**: lo que aún no va por el motor de sincronización (menús, despensa, catálogo y cola del entreno), de lo
-  que ya tienen cargado los hooks (lo mismo que se ve en pantalla). Los meses del entreno, con `cargarTodosLosMeses`
-  (estricto); la ficha `users/{uid}`, las firmas, el buzón y lo de Authentication,
-  del servidor en el momento; el período y la cola del entreno, de este aparato. El índice del entreno no va (es una
-  caché).
+- **De dónde sale**: lo que aún no va por el motor de sincronización (menús y despensa), de lo que ya tienen cargado
+  los hooks (lo mismo que se ve en pantalla); la ficha `users/{uid}`, las firmas, el buzón y lo de Authentication,
+  del servidor en el momento; el período, de este aparato. El índice del entreno no va (es una caché): solo dice qué
+  meses leer.
 - **Si una lectura falla, no se descarga nada** y la pantalla lo dice: una copia incompleta presentada como completa
   es peor que un error. Antes de entregar el ZIP se relee entero (cada CRC-32) y se compara con lo que se quería meter.
 - **Nada se escribe**: la descarga no guarda ni migra nada en la nube.
 - **Lo que va por el motor de sincronización** (R4, S1b): antes de leer nada se envía lo que espera en la cola del aparato
   y se espera a que salga (`motor.esperarEnvio`, 15 s como mucho); si no sale (sin conexión), no se descarga nada, para no
-  presentar como guardado lo que no lo está. Después, sus claves (los datos principales, el sueño, los pasos y los
-  favoritos) se leen del servidor, con su migración, no de lo que tiene cargado el hook: sale lo que hay en la cuenta. Lo que no puede salir (apartado, de una versión más nueva de la
+  presentar como guardado lo que no lo está. Después, sus claves (los datos principales, el sueño, los pasos, los
+  favoritos y, desde S3b, el entreno: el catálogo, el borrador, el índice y todos los meses que dice, en una sola
+  transacción que se repite si el índice trae un mes sin leer) se leen del servidor, con su migración, no de lo que tiene
+  cargado el hook: sale lo que hay en la cuenta. Los entrenos terminados que no van a salir van en `entreno.sesiones` y
+  sus ids en `pendientesDeSubir`, como antes con la cola del aparato. Lo que no puede salir (apartado, de una versión más nueva de la
   app, o todo si el envío está parado por un ritmo anormal) no bloquea la descarga: va aparte, en
   `soloEsteAparato.cambiosSinGuardar`, y el `LEEME` lo explica. Los campos técnicos del motor (`_sellos`, `_aplicadas`,
   `_t`, `_g`, `_e`) no salen.
@@ -385,7 +387,7 @@ en el dispositivo desde el que se elimina, las claves de esa cuenta (las que aca
 
 | Clave | Qué es | ¿Por cuenta? |
 |---|---|---|
-| `fooddraft:entreno-borrador:<uid>`, `fooddraft:entreno-pendientes:<uid>` | Copia inmediata del borrador y cola de sesiones sin confirmar en la nube | sí |
+| `fooddraft:entreno-borrador:<uid>`, `fooddraft:entreno-pendientes:<uid>` | Copias del entreno de antes de R4 · S3b (el borrador y la cola de sesiones sin confirmar en la nube). Ya no se escriben: la primera carga con S3b las pasa a la cola del motor y las borra en cuanto sus operaciones no están solo en memoria; cerrar sesión también las borra (`entreno.md`, regla de guardado 9) | sí |
 | `fooddraft:periodo-v1:<uid>` | Período (`migrarPeriodo`, `logica/periodo.js`); nunca va a la nube | sí |
 | `fooddraft:pendientes:<uid>` | Cola del motor de sincronización: cambios aún sin confirmar en la nube, confirmados aún no vistos y apartados (`sincronizacion.md`; versión en `VERSIONES.colaSincro`). Sin cerrojos, una por pestaña, `fooddraft:pendientes:<pestaña>:<uid>` (la pestaña, en `sessionStorage`, `fooddraft:pestana`); una ilegible se guarda en `fooddraft:pendientes-ilegible:<uid>`. Se borra al cerrar sesión | sí |
 | `rueda-de-platos:migrated:<uid>` | Marca de la migración única desde `localStorage` | sí |
@@ -401,10 +403,10 @@ en el dispositivo desde el que se elimina, las claves de esa cuenta (las que aca
 ## Limitaciones conocidas
 
 - **Última escritura gana** en lo que aún no va por el motor: esos hooks leen una vez al montar y luego escriben el
-  documento entero, así que dos dispositivos (o dos pestañas) abiertos a la vez se pisan. Las sesiones de entreno sí se
-  fusionan por `id`. Se arregla clave a clave al pasarlas al motor de sincronización (R4, `sincronizacion.md`): ya no pasa
-  con el sueño, los pasos ni los favoritos (S1b), ni con los datos principales (S2: perfil, peso, catálogo, comidas y
-  listas). Quedan el entreno (S3), los menús y la despensa (S4).
+  documento entero, así que dos dispositivos (o dos pestañas) abiertos a la vez se pisan. Se arregla clave a clave al
+  pasarlas al motor de sincronización (R4, `sincronizacion.md`): ya no pasa con el sueño, los pasos ni los favoritos
+  (S1b), ni con los datos principales (S2: perfil, peso, catálogo, comidas y listas), ni con el entreno (S3). Quedan los
+  menús y la despensa (S4).
 - Una copia vieja de la app que guarda desde la memoria lo que leyó antes de una versión nueva no se detecta
   (ver «Versiones y copias viejas de la app»): es el caso de dos aparatos (R4).
 - Detalle de todos los riesgos: `local/diagnostico-2026-10/07-datos-y-deuda.md`.

@@ -147,6 +147,7 @@ hacen nada. Lo que cambia con dos aparatos, por diseño:
 - **Grupos sin entrenar** (G8; `ui/entreno/aviso-grupos.jsx`, solo en Entrenar; regla en `gruposSinEntrenar`,
   grupo «Aviso de actividad»): pecho, espalda, pierna, hombros y brazos (`GRUPO_DE_MUSCULO`; cuenta solo el
   músculo principal; abdomen y cardio, ninguno). Sale un grupo que se entrenaba y lleva 21 días o más sin
-  hacerse, sacando la última vez del índice (y de la cola), sin leer meses. No avisa si no se ha entrenado
+  hacerse, sacando la última vez del índice (que ya cuenta los entrenos terminados que aún no han llegado a la cuenta:
+  desde R4, S3b, el entreno va por el motor de sincronización), sin leer meses. No avisa si no se ha entrenado
   nada en esas 3 semanas ni con una pausa en ellas. La ✕ guarda en `catalogo.aviso.grupos[grupo]` el día, y
   ese grupo no vuelve en 14 días. La ilustración de la tarjeta es provisional.

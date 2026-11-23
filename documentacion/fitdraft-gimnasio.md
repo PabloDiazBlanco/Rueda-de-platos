@@ -48,8 +48,10 @@ FINALES», bloque ENTRENO / FITDRAFT); maquetas `local/ideas/esteticas/v3-01-gim
   su ejercicio principal y el resto de su músculo de cerca a lejos (`ejerciciosDeZona`). Sin nombres de
   máquina: el título es la zona y bajo cada ejercicio, «equipo · músculo». Sin «Añadir todos».
 - **Zonas teñidas** (botón de capas, `localStorage` `fooddraft:capas-gimnasio`): verde con ✓ = entrenada esta
-  semana; gris con telarañas = 14 días o más sin entrenar; nunca entrenada, sin tinte. Sale del índice y de
-  la cola, sin leer meses (`ultimaVezPorZona`, `estadoZonas`).
+  semana; gris con telarañas = 14 días o más sin entrenar; nunca entrenada, sin tinte. Sale del índice (que ya
+  cuenta lo terminado que aún no ha llegado a la cuenta), sin leer meses (`ultimaVezPorZona`, `estadoZonas`). Los
+  días de la semana sí salen de los meses: el actual y, si la semana empezó en el anterior, ese también, que se
+  escucha mientras se ve el dibujo (`useMesesDelEntreno`).
 - **Monitor**: 15 frases (`fitdraft.monitor.<situacion>.<n>`, cinco por situación: saludo, una zona olvidada
   14 días, mucho tiempo sin venir = 14 días sin ninguna sesión), al azar, **como mucho una al día**
   (`localStorage` `fooddraft:monitor-gym`); tocarlo la repite. El grupo va siempre detrás de «de» o «sin»
