@@ -366,7 +366,8 @@ en cualquier Excel) y en un CSV por tabla (formato internacional: comas y punto 
   cargado el hook: sale lo que hay en la cuenta. Los entrenos terminados que no van a salir van en `entreno.sesiones` y
   sus ids en `pendientesDeSubir`, como antes con la cola del aparato. Lo que no puede salir (apartado, de una versión más nueva de la
   app, o todo si el envío está parado por un ritmo anormal) no bloquea la descarga: va aparte, en
-  `soloEsteAparato.cambiosSinGuardar`, y el `LEEME` lo explica. Los campos técnicos del motor (`_sellos`, `_aplicadas`,
+  `soloEsteAparato.cambiosSinGuardar`, y el `LEEME` lo explica. Ahí van también las copias del entreno de antes de S3b que
+  no se han podido pasar a la cola del motor (motivo `copiaVieja`; `entreno.md`, regla de guardado 9). Los campos técnicos del motor (`_sellos`, `_aplicadas`,
   `_t`, `_g`, `_e`) no salen.
 - **Al añadir una clave o un campo**: si es de la cuenta, tiene que llegar a la exportación (en `datos.json` sale
   solo si lo lleva un hook que ya se exporta; una clave nueva necesita su sitio en `construirExportacion`) y a su

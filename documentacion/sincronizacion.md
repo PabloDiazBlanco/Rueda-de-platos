@@ -382,7 +382,8 @@ Lo que ve la persona y las reglas del área, en `entreno.md` («Reglas de guarda
 - **Los meses**, de dos maneras (diseño §5): `usarMes(mes)` los usa mientras una pantalla los enseña (`motor.usar` antes de
   `motor.cargar`, que si no los soltaría al momento; devuelve `{ soltar, cargado }`), y el hook sostiene el mes actual (se
   recalcula al volver a la app y al terminar) y el de la sesión en curso; `leerMeses(lista)` los lee una vez con
-  `motor.leer`, sin quedarse escuchando, y se queda con lo último leído de cada uno (si una lectura falla, no lo vacía). Al
+  `motor.leer`, sin quedarse escuchando, y se queda con lo último leído de cada uno (si una lectura falla, no lo vacía; un
+  mes que llega incompleto, provisional, no sustituye al que ya se había leído entero). Al
   soltar un mes que también se había leído, se queda lo último que se escuchó. `meses` junta los dos.
 - **Las directas** (`corregir`, `borrar`, `importar`, `deshacer`, `recalcular`) van con la lista de meses del índice que se
   ve, el actual y los suyos; con «repetir», se repiten con los que faltaban (hasta dos veces; si no, fallan como sin
@@ -395,25 +396,33 @@ Lo que ve la persona y las reglas del área, en `entreno.md` («Reglas de guarda
 - **Lo pendiente** (`entreno.cola`): las `terminarSesion` de la cola del motor que aún no están confirmadas. Lo usan el
   detalle del historial (no deja corregir lo que aún no ha subido), `sesionesDeMes` y la exportación. Los avisos de
   actividad y de grupos y la vista del gimnasio ya no la suman: el índice que se ve ya la cuenta. `entreno.nube` es
-  «pendiente» si hay cambios del entreno esperando sin conexión o que no van a salir.
+  «pendiente» si hay cambios del entreno esperando sin conexión o que no van a salir (solo en la memoria de la pestaña
+  cuentan los del entreno, no los de otras áreas).
 - **M2 (D2) y D9**, en el hook: si el entreno en curso pasa a ser otro que no se empezó aquí, o deja de haberlo, la capa se
   cierra (`iniciadasAqui`); el pitido del final del descanso solo suena si ese descanso se empezó aquí (`descansoDeAqui`,
   en memoria).
 - **El paso de las copias viejas** (diseño §5.1): `opsDeLasCopiasViejas` decide las operaciones (cada entreno de la cola
-  vieja, un `terminarSesion`; el borrador viejo, como `decidirBorradorAlCargar`) y el hook las hace. Las claves viejas se
-  borran cuando, en una notificación del estado del motor, ninguna de esas operaciones está en `soloEnMemoria` (o ya
-  salieron, o un cambio posterior las compactó); si no hacía falta ninguna, al momento. Repetir el paso no hace daño: las
-  operaciones son idempotentes.
+  vieja, un `terminarSesion`; el borrador viejo, como `decidirBorradorAlCargar`) y `hacerLasCopiasViejas` las hace en el
+  motor, **todas aunque alguna falle**. Una sesión cuyo mes el motor no lleva (un inicio ilegible, o un año fuera de
+  1970-2099: una copia de antes de que «Terminar» limitara el año) no tiene operación. Cuando, en una notificación del
+  estado del motor, ninguna de las que han entrado está en `soloEnMemoria` (o ya salieron, o un cambio posterior las
+  compactó), se quita de las copias viejas lo que ha pasado (`colaViejaQueQueda`, con la cola tal como está entonces; el
+  borrador, si su operación salió bien y nadie lo ha cambiado); si no ha entrado ninguna, al momento. Lo que no ha pasado
+  se queda para la siguiente carga. Repetir el paso no hace daño: las operaciones son idempotentes.
 - **Cerrar sesión**: lo pendiente del entreno va en la cola del motor, así que la confirmación lo cuenta y deja esperar, como
-  lo demás. Las copias viejas que no se hayan pasado (`copiasViejasDelEntreno`, `ui/comun/cerrar-sesion.jsx`: una por
-  entreno de la cola vieja, y el borrador viejo solo si trae una sesión) cuentan entre lo que no saldrá, también sin motor,
-  y `signOutUser` las borra (`borrarCopiasViejasDelEntreno`, `auth-bootstrap.jsx`).
+  lo demás. Las copias viejas que no están en la cola del motor (`copiasViejasSinPasar`: una por entreno de la cola vieja
+  cuyo `terminarSesion` no está en ella, y el borrador viejo solo si trae una sesión y su `ponerBorrador` no está) cuentan
+  entre lo que no saldrá, también sin motor, y `signOutUser` las borra (`borrarCopiasViejasDelEntreno`,
+  `auth-bootstrap.jsx`). Lo que ya está en la cola del motor no se cuenta otra vez: si no, mientras esa operación está solo
+  en la memoria de la pestaña se contaría dos veces, y «Esperar» dejaría de esperar sin cerrar la sesión.
 - **«Descargar mis datos»** (`leerEntrenoDelServidor`, `ui/ajustes/exportar.js`): tras `esperarEnvio`, una transacción de
   solo lectura con el catálogo, el borrador, el índice y los meses que dice ese mismo índice (más el actual y los de los
   entrenos que no van a salir); si el índice trae un mes que no se ha leído, se repite con él. Cada clave con la migración
   del motor (los meses, con su clave). Los entrenos terminados que no van a salir (en `sinGuardar`) van en `sesiones` y sus
-  ids en `pendientesDeSubir` (lo que significaba con la cola de antes); además salen en `cambiosSinGuardar`. `enCurso` es la
-  sesión del borrador, salvo que ya esté en su mes. `datos.json` no cambia de forma (`VERSION_EXPORTACION` sigue en 2).
+  ids en `pendientesDeSubir` (lo que significaba con la cola de antes); además salen en `cambiosSinGuardar`. Las copias
+  viejas que no están en la cola del motor (`copiasViejasSinPasar`) salen en `cambiosSinGuardar` con el motivo
+  `copiaVieja`, sin `id` ni `hechoEn` (y no en `sesiones`: su fecha puede ser imposible). `enCurso` es la sesión del
+  borrador, salvo que ya esté en su mes. `datos.json` no cambia de forma (`VERSION_EXPORTACION` sigue en 2).
 - **El texto de privacidad** (D6, `privacidad.datosDispositivo`, 5 idiomas): ya no dice «una copia del entreno en curso»
   (no hay copia aparte: lo que no ha llegado a la cuenta espera con los demás cambios). Pablo decidió que no hace falta
   volver a firmar (guarda menos que antes).

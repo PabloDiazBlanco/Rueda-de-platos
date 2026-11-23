@@ -126,19 +126,24 @@ memoria: con dos aparatos se pisaban (una rutina cambiada en uno la borraba el o
    **leídos una vez** (`leerMeses`) los que pinta el historial entero (la ficha, Progreso, los informes y el constructor de
    Cuerpo, por `useTodasLasSesiones`, y la búsqueda de duplicados al importar). Estos se vuelven a leer cuando cambia el
    índice que se ve, solo con la pantalla visible. Si una lectura falla, se sigue enseñando lo que había, con
-   `AvisoMesesSinLeer`: nunca se vacía. Lo que necesita todos los meses para escribir (buscar duplicados al importar) usa
-   `cargarTodosLosMeses`, que lanza si falta alguno.
+   `AvisoMesesSinLeer`: nunca se vacía (tampoco por un mes que llega incompleto, provisional: se queda el que ya se había
+   leído entero, y lo pendiente se le añade desde la cola). Lo que necesita todos los meses para escribir (buscar
+   duplicados al importar) usa `cargarTodosLosMeses`, que lanza si falta alguno.
 8. **La carga** espera el catálogo, el índice y el borrador (sin ellos no se puede empezar ni seguir un entreno sin pisar
    nada); sin conexión, «Reintentar», como todo lo que va por el motor. Los meses no la frenan.
 9. **Las copias del aparato de antes de S3b** (`fooddraft:entreno-borrador:<uid>`, `fooddraft:entreno-pendientes:<uid>`,
    y las de antes de octubre sin cuenta, que `migrarLocalesEntreno` pasa primero): la primera carga con S3b, con lo del
-   servidor ya leído, las pasa a la cola del motor (`opsDeLasCopiasViejas`): cada entreno de la cola vieja, un
-   `terminarSesion` (si ya estaba en su mes, no hace nada); el borrador viejo se decide como se decidía al abrir
-   (`decidirBorradorAlCargar`): si era más nuevo que el de la cuenta, un `ponerBorrador`, o, si era un «no hay entreno» de
-   una sesión cerrada en este aparato, un `descartarBorrador` de ella. Las claves viejas se borran **solo cuando esas
-   operaciones ya no están solo en la memoria de la pestaña** (guardadas en la cola, o ya salidas): si `localStorage` no
-   deja escribir la cola, se quedan para la siguiente carga. Cerrar sesión cuenta las que queden entre los cambios que no
-   saldrán y las borra (antes se quedaban en el aparato hasta «Eliminar cuenta»).
+   servidor ya leído, las pasa a la cola del motor (`opsDeLasCopiasViejas` y `hacerLasCopiasViejas`): cada entreno de la
+   cola vieja, un `terminarSesion` (si ya estaba en su mes, no hace nada); el borrador viejo se decide como se decidía al
+   abrir (`decidirBorradorAlCargar`): si era más nuevo que el de la cuenta, un `ponerBorrador`, o, si era un «no hay
+   entreno» de una sesión cerrada en este aparato, un `descartarBorrador` de ella. Se hacen **todas aunque alguna falle**,
+   y de las copias viejas se quita lo que ha pasado **solo cuando esas operaciones ya no están solo en la memoria de la
+   pestaña** (guardadas en la cola, o ya salidas): si `localStorage` no deja escribir la cola, se quedan para la siguiente
+   carga. Lo que no puede pasar se queda en la copia vieja: una sesión cuyo mes el motor no lleva (inicio ilegible, o un
+   año fuera de 1970-2099, de una copia de antes de que «Terminar» limitara el año) no tiene operación. Cerrar sesión cuenta
+   lo que quede sin estar en la cola del motor (`copiasViejasSinPasar`) entre los cambios que no saldrán y lo borra (antes
+   se quedaba en el aparato hasta «Eliminar cuenta»), y «Descargar mis datos» lo saca aparte, en
+   `soloEsteAparato.cambiosSinGuardar` con el motivo `copiaVieja`.
 
 **Límites conocidos** (además de los de `sincronizacion.md`):
 - dos entrenos distintos a la vez en dos aparatos: el otro se pierde entero (D1);
@@ -150,6 +155,12 @@ memoria: con dos aparatos se pisaban (una rutina cambiada en uno la borraba el o
   rehecho por una versión más nueva de la app, una copia vieja anota con su regla de récords;
 - el pitido del final del descanso solo suena en el aparato donde empezó ese descanso (D9), y si la app se recarga en mitad
   de uno, ya no suena (cada aparato lo sabe en memoria, sin guardar nada);
+- una sesión de las copias viejas con fecha imposible (regla 9) no se puede pasar a la cuenta: no sale en el historial; solo
+  la cuenta la ventana de cerrar sesión (que la borra) y la saca «Descargar mis datos», aparte;
+- si el servidor rechazara para siempre un `terminarSesion` (se aparta: en la práctica, solo un mes fuera de 1970-2099, que
+  «Terminar» no deja poner, o un documento de más de ~1 MB), la sesión saldría a la vez como terminada «aún no ha subido»
+  (de la cola) y como entreno en curso, en todos los aparatos: el cierre del borrador va en la misma operación, que no se
+  aplica. La exportación la saca en `sesiones` y en `enCurso`;
 - **tras subir S3, hay que recargar la app en todos los aparatos**: una copia abierta desde antes sigue guardando el
   catálogo, el borrador y el índice a su manera (enteros desde la memoria) hasta que se recarga.
 
@@ -182,8 +193,9 @@ memoria: con dos aparatos se pisaban (una rutina cambiada en uno la borraba el o
   `entreno-operaciones.js`. Todo cambio del entreno en curso pasa por `ponerSesion` (con `opPonerBorrador`). `cola` son
   los entrenos terminados que aún no han llegado a la cuenta (las `terminarSesion` de la cola del motor que no están
   confirmadas), y `nube === "pendiente"` si hay cambios del entreno esperando sin conexión o que no van a salir (el icono
-  «Guardado en este móvil, pendiente de subir» de la capa). No crea ningún documento hasta que se usa. Una sesión que
-  ya está en su mes no se enseña como «en curso» aunque el borrador la traiga (la puede haber vuelto a subir una copia de
+  «Guardado en este móvil, pendiente de subir» de la capa; solo en la memoria de la pestaña cuentan los del entreno, no los
+  de otras áreas). No crea ningún documento hasta que se usa.
+  Una sesión que ya está en su mes no se enseña como «en curso» aunque el borrador la traiga (la puede haber vuelto a subir una copia de
   antes del motor); no se escribe nada por eso.
 - **Pantallas** (destinos de FitDraft en `ui/pantallas.jsx`): `entreno` (`inicio.jsx`: vistas Dibujo y
   Lista; la Lista tiene empezar vacío o con una rutina, seguir uno a medias y últimos entrenos),
@@ -211,7 +223,8 @@ memoria: con dos aparatos se pisaban (una rutina cambiada en uno la borraba el o
   superserie, ronda a ronda). Tocar la cabecera abre o cierra cualquiera a mano.
 - **Descanso** (`descanso.jsx`): se calcula con `descanso.hasta` y avisa una vez con un pitido de Web Audio
   (el contexto se crea con el primer toque) y vibración donde exista, **solo en el aparato donde se empezó ese
-  descanso** (D9: `descansoDeAqui`; con el entreno en vivo sonaría en todos los que lo tienen abierto). Cuando pasa su
+  descanso** (D9: `descansoDeAqui`; con el entreno en vivo sonaría en todos los que lo tienen abierto), también si la capa
+  se abre en los 3 s siguientes al final, y nunca dos veces por el mismo final. Cuando pasa su
   hora, la barra y el paseo del mini-mapa dejan de enseñarse (`useDescansoActivo`), pero el descanso **no se quita del
   borrador**: eso solo lo hace lo que toca la persona (regla de guardado 1).
 - **Terminar** (`terminar.jsx`): resumen, esfuerzo 1-5, nota, fecha (solo cambia si se toca, y solo dentro

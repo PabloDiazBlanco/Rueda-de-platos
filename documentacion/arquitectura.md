@@ -184,7 +184,8 @@ entreno-sesion.js      operaciones puras de la sesión en curso (series, descans
                          terminar), superseries y rutinas (aplicarARutina, rutinaDesdeSesion)
 entreno-almacen.js     claves, migraciones, meses, índice, borrador y cola de envíos; para el motor (R4, S3a), la
                          anotación idempotente del índice (anotarSesionMotor), su migración (migrarIndiceMotor) y
-                         cuándo rehacerlo (hayQueRehacerIndice)
+                         cuándo rehacerlo (hayQueRehacerIndice); las copias del aparato de antes de S3b
+                         (leerCopiasViejasEntreno)
 entreno-importar.js    importar de Hevy y Lyfta: leerCSV, adaptadores, emparejar con la biblioteca,
                          prepararImportacion (vista previa) y construirImportacion
 informes.js            informes cruzados del área Cuerpo: los 15 predefinidos (INFORMES, informesVisibles)
@@ -249,8 +250,9 @@ entreno-operaciones.js el entreno como operaciones del motor (R4, S3): el catál
                          las directas que leen todos los meses (CLAVES_ENTRENO, PATRONES_ENTRENO con los meses,
                          OPERACIONES_ENTRENO), la poda del borrador y defsDeSesion; lo que manda cada pantalla (las op… y
                          argsEditarSesion, con cambiosEntre y cambiosParaEditar de datos-operaciones) y el paso de las
-                         copias viejas del aparato (opsDeLasCopiasViejas). Lo importan sincro-registro.js,
-                         ui/estado/entreno.js y ui/ajustes/exportar.js
+                         copias viejas del aparato (opsDeLasCopiasViejas, hacerLasCopiasViejas, colaViejaQueQueda y
+                         copiasViejasSinPasar). Lo importan sincro-registro.js, ui/estado/entreno.js,
+                         ui/ajustes/exportar.js y ui/comun/cerrar-sesion.jsx
 sincro-registro.js     el registro del motor de la app (registroDeLaApp): las claves y operaciones de Cuerpo, de
                          data-v1 y del entreno (AREAS_DEL_MOTOR), juntas sin que una tape a otra (juntarAreas). Lo carga
                          auth-bootstrap.jsx con el motor, y validacion/ prueba con él los dos aparatos
