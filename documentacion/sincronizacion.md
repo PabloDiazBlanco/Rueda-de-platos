@@ -71,9 +71,7 @@ camino de antes (`window.storage.set`) para esas claves.
 1. **La clave**, exportada desde el módulo de su área (como `CLAVES_CUERPO`) y añadida, con sus operaciones, a
    `AREAS_DEL_MOTOR` (`logica/sincro-registro.js`; un nombre repetido entre áreas lanza). Las que se forman con una plantilla
    (un documento por mes) van en `patrones`, con su expresión anclada y con el prefijo (`^rueda-de-platos:…$`, la misma que
-   las reglas), y su `migrar` recibe también la clave (abajo, «Claves con plantilla…»). `juntarAreas` comprueba que ninguna
-   clave fija encaje en un patrón, pero no que dos patrones no se solapen (ganaría el primero): cada patrón nuevo tiene que
-   tener su prefijo propio (`entreno-…`, y en S5 el de las comidas). `{ migrar(guardado, clave) }`, con la migración de siempre pero
+   las reglas), y su `migrar` recibe también la clave (abajo, «Claves con plantilla…»): `{ migrar(guardado, clave) }`, con la migración de siempre pero
    **determinista** (un id que falte se deriva del contenido y la posición, nunca con `uid()`: la pantalla y la
    transacción tienen que dar lo mismo) y que **conserve lo que no conoce** (si no, cada foto borraría `_sellos`). Si
    guarda sus marcas fuera de `_sellos` (los menús), también `podar` y `selloMaximo`. Dos trampas que salieron con
@@ -88,6 +86,9 @@ camino de antes (`window.storage.set`) para esas claves.
    - **si esos sellos tienen que durar, la poda no se los puede llevar**: a los 400 días lo quitado volvería. La clave
      lleva entonces su propio `podar` (`podarDatos`), que deja los que protegen algo. Quedarse un sello más tiempo nunca
      cambia el resultado de una operación.
+   - **los patrones no pueden solaparse**: `juntarAreas` comprueba que ninguna clave fija encaje en un patrón, pero no que
+     dos patrones no se solapen (ganaría el primero). Cada patrón nuevo lleva su prefijo propio (`entreno-…`, y en S5 el
+     de las comidas).
 2. **Las operaciones**, en el módulo de su área de `logica/` (como `OPERACIONES_CUERPO`) y añadidas en el mismo sitio: `{ claves(args),
    aplicar(estados, args, ctx), datos?(args) }`. `aplicar` recibe `{ clave: valor | null }` (congelado) y
    `ctx = { id, creada, ahora }`, y devuelve `{ resultado, estados }` con solo lo que cambia. Reglas (diseño, §5.1):
