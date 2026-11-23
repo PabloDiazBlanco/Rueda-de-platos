@@ -59,8 +59,19 @@ export function avisarFinDescanso(ajustes) {
 // Si se vuelve a la app mucho después de acabar el descanso, no tiene sentido pitar.
 const MARGEN_AVISO_MS = 3000;
 
+// Los descansos que ya han avisado en esta pestaña, por su `hasta` (cambia con −15/+15, así que identifica cada final). La
+// capa se puede cerrar y volver a abrir dentro del margen, y no debe pitar dos veces. Se guardan los últimos, nada más.
+const avisados = new Set();
+function avisarUnaVez(hasta, alAcabar) {
+  if (avisados.has(hasta) || typeof alAcabar !== "function") return;
+  avisados.add(hasta);
+  if (avisados.size > 20) avisados.delete(avisados.values().next().value);
+  alAcabar();
+}
+
 // ¿Sigue corriendo el descanso? Cambia a falso justo cuando pasa su `hasta`, y entonces llama a `alAcabar` si se acaba con
-// la pantalla delante (no si se abre con el descanso ya acabado hace rato: más de 3 s, sin pitido).
+// la pantalla delante o si la pantalla se abre dentro de los 3 s siguientes (como hacía la barra antes de S3b: revisión de
+// S3b, C4); no si se abre con el descanso ya acabado hace rato, y nunca dos veces por el mismo final.
 // **El final de un descanso no se guarda** (R4, S3b; I2 de la revisión del diseño de S3): antes, la barra lo quitaba sola al
 // llegar a cero (`saltarDescanso`), y con el entreno en vivo en dos aparatos eso lo hacía cada aparato con la sesión
 // abierta, también el que solo mira: escribía su copia, quizá atrasada, encima de lo último que se había hecho en el que
@@ -74,10 +85,13 @@ export function useDescansoActivo(descanso, alAcabar) {
   useEffect(() => {
     const queda = hasta - Date.now();
     setActivo(queda > 0);
-    if (queda <= 0) return undefined;
+    if (queda <= 0) {
+      if (hasta > 0 && -queda < MARGEN_AVISO_MS) avisarUnaVez(hasta, avisar.current);
+      return undefined;
+    }
     const id = setTimeout(() => {
       setActivo(false);
-      if (Date.now() - hasta < MARGEN_AVISO_MS && typeof avisar.current === "function") avisar.current();
+      if (Date.now() - hasta < MARGEN_AVISO_MS) avisarUnaVez(hasta, avisar.current);
     }, queda);
     return () => clearTimeout(id);
   }, [hasta]);

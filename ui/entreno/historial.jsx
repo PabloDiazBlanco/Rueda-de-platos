@@ -201,6 +201,7 @@ export function DetalleSesionView({ entreno, idioma, navegar, params, onAbrirEje
     try {
       await entreno.guardarSesionPasada(editando, antesDeCorregir.current || sesion);
       setEditando(null);
+      setAviso("");
     } catch (e) {
       setAviso(t(idioma, "entreno.detalle.sinConexion"));
     }
@@ -273,7 +274,7 @@ export function DetalleSesionView({ entreno, idioma, navegar, params, onAbrirEje
 
       {editando ? (
         <div style={{ display: "flex", gap: 8, marginTop: 16 }}>
-          <BotonSecundario onClick={() => setEditando(null)} style={{ flex: 1 }}>{t(idioma, "common.cancelar")}</BotonSecundario>
+          <BotonSecundario onClick={() => { setEditando(null); setAviso(""); }} style={{ flex: 1 }}>{t(idioma, "common.cancelar")}</BotonSecundario>
           <BotonPrincipal onClick={guardarCambios} disabled={guardando} style={{ flex: 2 }}>{t(idioma, "entreno.detalle.guardarCambios")}</BotonPrincipal>
         </div>
       ) : (

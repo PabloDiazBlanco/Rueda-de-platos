@@ -38,7 +38,8 @@ import {
 } from "entreno-almacen";
 import {
   CLAVE_CATALOGO, CLAVE_INDICE, CLAVE_BORRADOR, PATRON_MES_ENTRENO, mesDeClave, defsDeSesion, opGuardarRutina, opEditarPropio,
-  opPersonalizar, opAjustes, opAviso, opPonerBorrador, argsEditarSesion, opsDeLasCopiasViejas,
+  opPersonalizar, opAjustes, opAviso, opPonerBorrador, argsEditarSesion, opsDeLasCopiasViejas, hacerLasCopiasViejas,
+  colaViejaQueQueda,
 } from "entreno-operaciones";
 import { iguales } from "sincro-sellos";
 import { motorDeLaSesion, hacerConMotor } from "./motor.js";
@@ -71,6 +72,14 @@ function quitarLocal(clave) {
     localStorage.removeItem(clave);
   } catch (e) {
     // sin localStorage no hay nada que quitar
+  }
+}
+// Si no deja escribir, la copia vieja se queda como estaba (con lo ya pasado, que se vuelve a pasar sin hacer nada).
+function escribirLocal(clave, valor) {
+  try {
+    localStorage.setItem(clave, JSON.stringify(valor));
+  } catch (e) {
+    // sin sitio: se queda como estaba
   }
 }
 
@@ -251,6 +260,9 @@ export function useEntreno(data) {
   // y se conserva si una lectura posterior falla (sin conexión, en el gimnasio: la ficha sigue enseñando lo que tenía, con el
   // aviso). Devuelve `{ docs, faltan }` (`faltan`: los que no se han podido leer o están incompletos). Con `estricto`, lanza
   // si alguno no se puede leer: para lo que escribe a partir de ellos (buscar duplicados al importar).
+  // Un mes incompleto (provisional: un entreno terminado en él sin conexión, que aún no tiene la foto del servidor) solo
+  // trae lo pendiente; si ya se había leído entero antes, se conserva lo de antes (lo pendiente lo añade `sesionesDeMes`
+  // desde la cola) y cuenta en `faltan`: lo leído no se vacía nunca (revisión de S3b, C5).
   async function leerMeses(lista, { estricto = false } = {}) {
     const motor = motorRef.current;
     if (!motor) throw errorSinConexion("Sin el motor de sincronización no se pueden leer los meses");
@@ -260,8 +272,12 @@ export function useEntreno(data) {
     if (porLeer.length) {
       try {
         const r = await motor.leer(porLeer.map(claveMes));
+        const incompletas = new Set(r.incompletas);
         const nuevos = {};
-        for (const m of porLeer) nuevos[m] = r.valores[claveMes(m)] || mesVacio(m);
+        for (const m of porLeer) {
+          if (incompletas.has(claveMes(m)) && ref.current.leidos[m]) continue;
+          nuevos[m] = r.valores[claveMes(m)] || mesVacio(m);
+        }
         ref.current.leidos = { ...ref.current.leidos, ...nuevos };
         setLeidos(ref.current.leidos);
         faltan = r.incompletas.length;
@@ -287,15 +303,18 @@ export function useEntreno(data) {
     const motor = motorRef.current;
     if (!motor) return;
     let entradas = [];
+    let enMemoria = [];
     let est = {};
     try {
       const e = motor.entradas();
       entradas = [...e.guardadas, ...e.soloEnMemoria];
+      enMemoria = e.soloEnMemoria;
       est = motor.estado();
     } catch (e) {
       return;
     }
-    const delEntreno = entradas.filter((e) => e && e.estado !== "confirmada" && esDelEntreno(e));
+    const pendienteDelEntreno = (e) => e && e.estado !== "confirmada" && esDelEntreno(e);
+    const delEntreno = entradas.filter(pendienteDelEntreno);
     const vistas = new Set();
     const sesiones = [];
     for (const e of delEntreno) {
@@ -306,7 +325,11 @@ export function useEntreno(data) {
       }
     }
     setCola((antes) => (iguales(antes, sesiones) ? antes : sesiones));
-    const noSalen = delEntreno.some((e) => e.estado === "apartada") || !!est.parado || (est.soloEnMemoria || 0) > 0;
+    // Solo en la memoria de la pestaña (`localStorage` lleno o que no deja escribir): solo cuentan los cambios del entreno,
+    // no los de otras áreas (revisión de S3b, C3). `est.soloEnMemoria` dice si hay alguno de verdad: la lista de `entradas`
+    // incluye también los recién hechos que esperan un instante a guardarse.
+    const enMemoriaDelEntreno = (est.soloEnMemoria || 0) > 0 && enMemoria.some(pendienteDelEntreno);
+    const noSalen = delEntreno.some((e) => e.estado === "apartada") || !!est.parado || enMemoriaDelEntreno;
     setNube(delEntreno.length && (est.sinConexion || noSalen) ? "pendiente" : "ok");
   }
 
@@ -398,10 +421,12 @@ export function useEntreno(data) {
     })();
   }, [catalogo, data]);
 
-  // El paso de las copias viejas del aparato (diseño §5.1; opsDeLasCopiasViejas, logica/entreno-operaciones.js): sus
-  // operaciones a la cola del motor y, solo cuando ya no están solo en la memoria de la pestaña (guardadas en
-  // `localStorage`, ya salidas o compactadas por un cambio posterior), se borran las claves viejas. Si algo no se puede hacer
-  // o guardar, se dejan para la siguiente carga: repetir el paso no hace daño (las operaciones son idempotentes).
+  // El paso de las copias viejas del aparato (diseño §5.1; opsDeLasCopiasViejas y hacerLasCopiasViejas,
+  // logica/entreno-operaciones.js): sus operaciones a la cola del motor, todas aunque alguna falle, y, solo cuando las que
+  // han entrado ya no están solo en la memoria de la pestaña (guardadas en `localStorage`, ya salidas o compactadas por un
+  // cambio posterior), se quita de las copias viejas lo que ha pasado. Lo que no ha podido pasar (una sesión con fecha
+  // imposible, un motor bloqueado, un fallo del código) se queda en ellas para la siguiente carga, y cerrar sesión lo cuenta
+  // entre lo que no se puede guardar (revisión de S3b, C1). Repetir el paso no hace daño: las operaciones son idempotentes.
   function pasarCopiasViejas() {
     const motor = motorRef.current;
     if (!motor) return;
@@ -410,24 +435,20 @@ export function useEntreno(data) {
     const borradorViejo = leerLocal(claves.borrador);
     if (colaVieja === null && borradorViejo === null) return;
     const ops = opsDeLasCopiasViejas({ cola: colaVieja, borradorLocal: borradorViejo, borradorNube: motor.valor(BOR) || null, ejercicioDe, pesoCorporal: ref.current.pesoCorporal });
-    const ids = [];
-    for (const o of ops) {
-      let r;
-      try {
-        r = motor.hacer(o.nombre, o.args);
-      } catch (e) {
-        console.warn("No se han podido pasar las copias viejas del entreno a la cola:", (e && e.message) || e);
-        return;
-      }
-      if (r.resultado === "aplicada") ids.push(r.id);
-      else if (r.resultado !== "hecha") return;
-    }
-    const borrar = () => {
-      quitarLocal(claves.cola);
-      quitarLocal(claves.borrador);
+    const { ids, pasadas, borradorQueda, errores } = hacerLasCopiasViejas(motor, ops);
+    errores.forEach((e) => console.warn("No se ha podido pasar una copia vieja del entreno a la cola:", e));
+    // Se vuelven a leer al borrar: una pestaña de antes de S3b las puede haber escrito entretanto, y lo que haya añadido no
+    // se ha pasado. El borrador viejo se quita si su operación ha salido bien (o no hacía falta ninguna) y nadie lo ha
+    // cambiado desde que se leyó; si no, se queda para la siguiente carga.
+    const quitarLoPasado = () => {
+      const colaAhora = leerLocal(claves.cola);
+      const resto = colaViejaQueQueda(colaAhora, pasadas);
+      if (!resto) quitarLocal(claves.cola);
+      else if (!iguales(resto, colaAhora)) escribirLocal(claves.cola, resto);
+      if (!borradorQueda && iguales(leerLocal(claves.borrador), borradorViejo)) quitarLocal(claves.borrador);
     };
     if (!ids.length) {
-      borrar();
+      quitarLoPasado();
       return;
     }
     let hecho = false;
@@ -444,7 +465,7 @@ export function useEntreno(data) {
       if (ids.some((id) => enMemoria.has(id))) return;
       hecho = true;
       quitar();
-      borrar();
+      quitarLoPasado();
     };
     quitar = motor.suscribirEstado(mirar);
     setTimeout(mirar, 0);

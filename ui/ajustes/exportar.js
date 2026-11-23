@@ -23,15 +23,16 @@
 //   que hay en la cuenta, también si durante la espera el servidor rechazó un cambio o lo superó otro aparato (revisión
 //   de S1b, M6). Los cambios que **no van a salir** (apartados, de una versión más nueva de la app, o todos si el envío
 //   está parado por un ritmo anormal) no la bloquean, porque la descarga es un derecho y no puede depender de un fallo
-//   interno: van aparte, en `soloEsteAparato.cambiosSinGuardar` (`motor.sinGuardar`).
+//   interno: van aparte, en `soloEsteAparato.cambiosSinGuardar` (`motor.sinGuardar`). Con ellos, las copias del entreno de
+//   antes de S3b que no se han podido pasar a la cola del motor (motivo `copiaVieja`; abajo, `copiasViejasDelEntreno`).
 // Si cualquiera de las lecturas falla, no se descarga nada (una copia incompleta presentada como completa es peor que
 // un error) y la pantalla lo dice. Antes de entregar el ZIP se relee entero y se comprueba (`leerZip`).
 import { construirExportacion, archivosExportacion, nombreArchivoExportacion } from "exportacion";
 import { crearZip, leerZip } from "zip";
 import { CLAVE_DIARIO, CLAVE_FAVORITOS, CLAVES_CUERPO } from "cuerpo-diario";
 import { CLAVE_DATOS, CLAVES_DATOS } from "datos-operaciones";
-import { CLAVE_CATALOGO, CLAVE_INDICE, CLAVE_BORRADOR, CLAVES_ENTRENO, PATRONES_ENTRENO } from "entreno-operaciones";
-import { claveMes, mesDe, mesesDelIndice, migrarCatalogo } from "entreno-almacen";
+import { CLAVE_CATALOGO, CLAVE_INDICE, CLAVE_BORRADOR, CLAVES_ENTRENO, PATRONES_ENTRENO, copiasViejasSinPasar } from "entreno-operaciones";
+import { claveMes, mesDe, mesesDelIndice, migrarCatalogo, leerCopiasViejasEntreno } from "entreno-almacen";
 import { fechaLocal } from "entreno-calculo";
 import { leerPeriodoLocal } from "../cuerpo/periodo.jsx";
 
@@ -85,6 +86,23 @@ async function leerEntrenoDelServidor(cambiosSinGuardar) {
   throw new Error("El índice del entreno no deja de cambiar");
 }
 
+// Las copias del entreno de antes de S3b que siguen en el aparato sin estar en la cola del motor (`copiasViejasSinPasar`,
+// logica/entreno-operaciones.js): sobre todo, una sesión con fecha imposible, que no se puede pasar (revisión de S3b, C1).
+// No están en la cuenta y cerrar sesión las borra, y la ventana de cerrar sesión aconseja descargar antes los datos: van
+// aparte, como cualquier cambio sin guardar, con el motivo `copiaVieja`. No pasan por `leerEntrenoDelServidor`: su mes puede
+// no tener clave que leer.
+function copiasViejasDelEntreno(motor) {
+  if (!window.cuentaId) return [];
+  const e = motor.entradas();
+  let copias;
+  try {
+    copias = leerCopiasViejasEntreno(localStorage, window.cuentaId);
+  } catch (err) {
+    return []; // sin localStorage no hay copias
+  }
+  return copiasViejasSinPasar(copias, [...e.guardadas, ...e.soloEnMemoria]).map((c) => ({ op: c.op, args: { sesion: c.sesion }, motivo: "copiaVieja" }));
+}
+
 function zonaHorariaDelAparato() {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || null;
@@ -121,12 +139,13 @@ export async function descargarTodosMisDatos({ menuCompleto, menuSimple, despens
     const motor = window.motor;
     if (!motor) throw new Error("Sin el motor de sincronización no se sabe qué hay sin guardar");
     await motor.esperarEnvio();
-    cambiosSinGuardar = motor.sinGuardar();
+    const delMotorSinGuardar = motor.sinGuardar();
     let delMotor;
     [entreno, cuenta, delMotor] = await Promise.all([
-      leerEntrenoDelServidor(cambiosSinGuardar), window.leerCuentaParaExportar(), leerClavesDelServidor([CLAVE_DATOS, CLAVE_DIARIO, CLAVE_FAVORITOS]),
+      leerEntrenoDelServidor(delMotorSinGuardar), window.leerCuentaParaExportar(), leerClavesDelServidor([CLAVE_DATOS, CLAVE_DIARIO, CLAVE_FAVORITOS]),
     ]);
     [datos, diario, favoritos] = delMotor;
+    cambiosSinGuardar = [...delMotorSinGuardar, ...copiasViejasDelEntreno(motor)];
   } catch (e) {
     console.warn("Descargar mis datos: no se ha podido leer todo:", (e && (e.code || e.message)) || e);
     const error = new Error("lectura");

@@ -24,6 +24,8 @@ import React, { useState, useEffect } from "react";
 import { LogOut } from "lucide-react";
 import { t } from "i18n";
 import { leerCola } from "sincro-cola";
+import { leerCopiasViejasEntreno } from "entreno-almacen";
+import { copiasViejasSinPasar } from "entreno-operaciones";
 import { ModalShell, ModalBtn } from "./modal.jsx";
 import { FUENTE_TEXTO } from "../estilos.js";
 
@@ -33,10 +35,10 @@ import { FUENTE_TEXTO } from "../estilos.js";
 // porque entonces el motor aún no lo sabe y la espera no acabaría nunca (revisión de S1b, S2).
 function pendientesDelMotor() {
   const motor = window.motor;
-  if (!motor || typeof motor.estado !== "function") return { porEnviar: 0, noSaldran: colaSinMotor() + copiasViejasDelEntreno(), puedeEsperar: false, sinConexion: false, sinMotor: true };
+  if (!motor || typeof motor.estado !== "function") return { porEnviar: 0, noSaldran: colaSinMotor() + copiasViejasDelEntreno(null), puedeEsperar: false, sinConexion: false, sinMotor: true };
   const e = motor.estado();
   const porEnviar = typeof motor.porEnviar === "function" ? motor.porEnviar() : 0;
-  const noSaldran = (e.apartadas || 0) + Math.max(0, (e.pendientes || 0) - porEnviar) + copiasViejasDelEntreno();
+  const noSaldran = (e.apartadas || 0) + Math.max(0, (e.pendientes || 0) - porEnviar) + copiasViejasDelEntreno(motor);
   const versionMayor = !!(window.storage && typeof window.storage.versionMayor === "function" && window.storage.versionMayor());
   const bloqueado = e.bloqueado || e.cuentaEliminada || e.parado || e.cerrado || versionMayor;
   return { porEnviar, noSaldran, puedeEsperar: porEnviar > 0 && !bloqueado, sinConexion: !!e.sinConexion };
@@ -62,24 +64,27 @@ function colaSinMotor() {
 }
 
 // Las copias del entreno de antes de R4 · S3b (`fooddraft:entreno-pendientes:<uid>`, `fooddraft:entreno-borrador:<uid>`) que
-// aún no se han pasado a la cola del motor (la carga con S3b no llegó a hacerlo, o una pestaña de antes las volvió a
-// escribir): esperar no las envía y cerrar sesión las borra (window.signOutUser), así que cuentan entre las que no van a
-// salir. Una por cada entreno terminado de la cola vieja, y el borrador viejo solo si lleva una sesión (tras cualquier
-// entreno queda «no hay entreno», que no es nada sin guardar).
-function copiasViejasDelEntreno() {
+// no están en la cola del motor (la carga con S3b no llegó a pasarlas, no se han podido pasar —una sesión con fecha
+// imposible— o una pestaña de antes las volvió a escribir): esperar no las envía y cerrar sesión las borra
+// (window.signOutUser), así que cuentan entre las que no van a salir. Una por cada entreno terminado de la cola vieja, y el
+// borrador viejo solo si lleva una sesión (tras cualquier entreno queda «no hay entreno», que no es nada sin guardar). Lo que
+// ya tiene su operación en la cola del motor no cuenta (`copiasViejasSinPasar`, logica/entreno-operaciones.js; revisión de
+// S3b, C2).
+function copiasViejasDelEntreno(motor) {
   const uid = window.cuentaId;
   if (!uid) return 0;
-  const leer = (k) => {
-    try {
-      const v = localStorage.getItem(k);
-      return v ? JSON.parse(v) : null;
-    } catch (e) {
-      return null;
-    }
-  };
-  const cola = leer(`fooddraft:entreno-pendientes:${uid}`);
-  const borrador = leer(`fooddraft:entreno-borrador:${uid}`);
-  return (Array.isArray(cola) ? cola.filter((s) => s && s.id).length : 0) + (borrador && borrador.sesion ? 1 : 0);
+  let entradas = [];
+  try {
+    const e = motor ? motor.entradas() : null;
+    if (e) entradas = [...e.guardadas, ...e.soloEnMemoria];
+  } catch (e) {
+    entradas = [];
+  }
+  try {
+    return copiasViejasSinPasar(leerCopiasViejasEntreno(localStorage, uid), entradas).length;
+  } catch (e) {
+    return 0; // sin localStorage no hay copias
+  }
 }
 
 // Los pendientes del motor, al día mientras la ventana está abierta.

@@ -781,13 +781,20 @@ export function argsEditarSesion(antes, despues, ahora) {
 //   hay que vaciar, un `descartarBorrador` de la sesión del servidor. Si gana el servidor, nada.
 // `ejercicioDe`, para los tipos de cada sesión terminada; `pesoCorporal`, el del perfil; `mesDeSesion`, el mes de una hora
 // (por defecto el de la hora local, como al terminar).
+// Una sesión cuyo mes no lleva el motor (un inicio ilegible, o un año fuera de 1970-2099: una copia de antes de que «Terminar»
+// limitara el año pudo guardar uno mal tecleado, y las reglas lo rechazan) no tiene operación: `motor.hacer` lanzaría al
+// calcular sus claves, en cada carga. Se queda en la copia vieja (`colaViejaQueQueda`), como el borrador estropeado de abajo,
+// y cuenta al cerrar sesión entre lo que no se puede guardar (revisión de S3b, C1). Sigue contando como terminada en este
+// aparato para decidir el borrador.
 export function opsDeLasCopiasViejas({ cola, borradorLocal, borradorNube, ejercicioDe, pesoCorporal = null, mesDeSesion = mesDe }) {
   const ops = [];
   const enCola = [];
   for (const s of Array.isArray(cola) ? cola : []) {
     if (!esObjeto(s) || !esId(s.id) || !esTexto(s.inicio) || !Array.isArray(s.ejercicios)) continue;
     enCola.push(s.id);
-    ops.push(op("terminarSesion", { sesion: s, mes: mesDeSesion(s.inicio), defs: defsDeSesion(s, ejercicioDe), pesoCorporal }));
+    const mes = mesDeSesion(s.inicio);
+    if (!esMes(mes) || !PATRON_MES_ENTRENO.test(claveMes(mes))) continue;
+    ops.push(op("terminarSesion", { sesion: s, mes, defs: defsDeSesion(s, ejercicioDe), pesoCorporal }));
   }
   if (esObjeto(borradorLocal)) {
     const nube = esObjeto(borradorNube) ? borradorNube : null;
@@ -804,4 +811,62 @@ export function opsDeLasCopiasViejas({ cola, borradorLocal, borradorNube, ejerci
     }
   }
   return ops;
+}
+
+// Hace en el motor las operaciones de `opsDeLasCopiasViejas`, **todas**, aunque alguna falle (revisión de S3b, C1): antes,
+// la primera que fallaba cortaba el paso, y como el fallo de una sesión con fecha imposible es permanente, los entrenos
+// buenos de detrás no llegaban nunca a la cola del motor (ni al historial, ni a «Descargar mis datos») y cerrar sesión los
+// borraba. Devuelve:
+// - `ids`: las entradas que han entrado en la cola del motor («aplicada»). Las copias viejas no se tocan mientras alguna
+//   siga solo en la memoria de la pestaña;
+// - `pasadas`: los ids de las sesiones de la cola vieja que ya están en la cola del motor o en su mes («aplicada» o
+//   «hecha»). Las demás se quedan en la copia vieja (`colaViejaQueQueda`);
+// - `borradorQueda`: si la operación del borrador viejo no ha salido bien (se conserva para la siguiente carga);
+// - `errores`: los textos de las que han lanzado (para la consola).
+// Un motor bloqueado da «bloqueado» en todas: no pasa nada y todo se queda.
+export function hacerLasCopiasViejas(motor, ops) {
+  const ids = [];
+  const pasadas = new Set();
+  const errores = [];
+  let borradorQueda = false;
+  for (const o of Array.isArray(ops) ? ops : []) {
+    let r = null;
+    try {
+      r = motor.hacer(o.nombre, o.args);
+    } catch (e) {
+      errores.push(`${o.nombre}: ${(e && e.message) || e}`);
+    }
+    const bien = !!r && (r.resultado === APLICADA || r.resultado === HECHA);
+    if (bien && r.resultado === APLICADA) ids.push(r.id);
+    if (o.nombre === "terminarSesion") {
+      if (bien) pasadas.add(o.args.sesion.id);
+    } else if (!bien) borradorQueda = true;
+  }
+  return { ids, pasadas, borradorQueda, errores };
+}
+
+// Lo que se queda en la cola vieja del aparato: las sesiones que no han pasado (`pasadas`, de `hacerLasCopiasViejas`), o
+// null si no queda ninguna (entonces se borra la clave). Se le pasa la cola **tal como está al borrar**, no la que se leyó
+// al pasarlas: una pestaña de antes de S3b la puede haber vuelto a escribir entretanto, y lo que haya añadido se pasa en la
+// siguiente carga. Lo que no es una sesión con id no se queda: no se puede pasar ni contar (`copiasViejasDelEntreno`).
+export function colaViejaQueQueda(cola, pasadas) {
+  const resto = (Array.isArray(cola) ? cola : []).filter((s) => esObjeto(s) && esId(s.id) && !(pasadas && pasadas.has(s.id)));
+  return resto.length ? resto : null;
+}
+
+// Lo que queda en las copias viejas del aparato sin estar en la cola del motor: `[{ op, sesion }]`, cada sesión de la cola
+// vieja (con id) cuyo `terminarSesion` no está en `entradas` (las de la cola del motor, también las confirmadas), y el
+// borrador viejo si lleva una sesión y su `ponerBorrador` no está. Cerrar sesión las borra sin que hayan llegado a la cuenta:
+// la ventana las cuenta entre lo que no se puede guardar (ui/comun/cerrar-sesion.jsx) y «Descargar mis datos» las saca aparte,
+// como cambios sin guardar con el motivo `copiaVieja` (ui/ajustes/exportar.js), que es lo que esa ventana aconseja hacer
+// antes (revisión de S3b, C1). Lo que ya tiene su operación en la cola del motor no se cuenta: se contaría dos veces mientras
+// esa operación esté solo en la memoria de la pestaña (la copia vieja no se borra hasta entonces), y al salir habría un
+// momento en que ya no queda nada por enviar pero la copia aún no se ha borrado, y «Esperar» dejaría de esperar sin cerrar
+// la sesión (revisión de S3b, C2).
+export function copiasViejasSinPasar({ cola, borrador }, entradas = []) {
+  const enElMotor = (nombre, id) => lista(entradas).some((e) => esObjeto(e) && e.op === nombre && esObjeto(e.args) && esObjeto(e.args.sesion) && e.args.sesion.id === id);
+  const fuera = [];
+  for (const s of lista(cola)) if (esObjeto(s) && esId(s.id) && !enElMotor("terminarSesion", s.id)) fuera.push({ op: "terminarSesion", sesion: s });
+  if (esObjeto(borrador) && esObjeto(borrador.sesion) && !enElMotor("ponerBorrador", borrador.sesion.id)) fuera.push({ op: "ponerBorrador", sesion: borrador.sesion });
+  return fuera;
 }

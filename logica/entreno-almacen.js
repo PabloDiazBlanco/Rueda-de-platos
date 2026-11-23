@@ -467,6 +467,21 @@ export const clavesLocalesEntreno = (cuenta) => ({
   borrador: `${LOCAL_BORRADOR_SIN_CUENTA}:${cuenta}`,
   cola: `${LOCAL_COLA_SIN_CUENTA}:${cuenta}`,
 });
+// Las copias de la cuenta tal como están en el aparato: `{ cola, borrador }`, cada una null si no está o no se puede leer
+// (desde R4 · S3b solo se leen, para pasarlas a la cola del motor o contar y exportar lo que no ha pasado). `almacen` es
+// localStorage (o uno falso en las pruebas); sin él, las dos null.
+export function leerCopiasViejasEntreno(almacen, cuenta) {
+  const claves = clavesLocalesEntreno(cuenta);
+  const leer = (clave) => {
+    try {
+      const v = almacen.getItem(clave);
+      return v ? JSON.parse(v) : null;
+    } catch (e) {
+      return null;
+    }
+  };
+  return { cola: leer(claves.cola), borrador: leer(claves.borrador) };
+}
 
 // Pasa las copias de antes (sin cuenta) a la cuenta que abra primero la app en ese dispositivo y las quita
 // de la clave vieja, para que ninguna otra las herede. No se sabe de quién eran: la primera cuenta que entra

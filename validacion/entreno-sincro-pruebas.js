@@ -22,11 +22,12 @@ import { cubre, claveCola } from "sincro-cola";
 import { juntarAreas, registroDeLaApp } from "sincro-registro";
 import {
   claveMes, indiceVacio, reconstruirIndice, anotarSesionMotor, migrarIndiceMotor, hayQueRehacerIndice, VERSION_CALCULO_INDICE,
+  leerCopiasViejasEntreno,
 } from "entreno-almacen";
 import {
   CLAVE_CATALOGO, CLAVE_INDICE, CLAVE_BORRADOR, CLAVES_ENTRENO, PATRONES_ENTRENO, OPERACIONES_ENTRENO, podarBorrador,
   defsDeSesion, mesDeLaSesion, estaCerrada, DIAS_CIERRES, opGuardarRutina, opEditarPropio, opPersonalizar, opAjustes, opAviso,
-  opPonerBorrador, argsEditarSesion, opsDeLasCopiasViejas,
+  opPonerBorrador, argsEditarSesion, opsDeLasCopiasViejas, hacerLasCopiasViejas, colaViejaQueQueda, copiasViejasSinPasar,
 } from "entreno-operaciones";
 import { ejercicioPorId } from "entreno-ejercicios";
 import { comparar, json, T0, MIN, HORA, DIA, crearMundo, crearNube, crearAparato, abrir, estadosCola, escriturasDe, resultadoDe } from "./sincro-pruebas.js";
@@ -1288,6 +1289,98 @@ function grupoCopiasViejas() {
             { ops: opsEnTexto(ops), resultados, mes: idsDe(nube.doc(K11)), meses: nube.doc(IND).meses[M11], enCurso: nube.doc(BOR).sesion.id, b: b.motor.valor(BOR).sesion.id, cola: estadosCola(a) },
             { ops: "terminarSesion:A:2026-11,terminarSesion:B:2026-11", resultados: "hecha,aplicada", mes: "A,B", meses: 2, enCurso: "Y", b: "Y", cola: "" }
           );
+        },
+      },
+      {
+        // Revisión de S3b, C1. Cola vieja con sesiones cuyo mes el motor no lleva (un inicio ilegible; 2202 y 1969, fuera de
+        // 1970-2099) delante de una buena (B, 19-nov-2026) y de una del límite (E, 15-ene-1970 a mediodía UTC: 1970-01 en
+        // cualquier zona de España). Solo B y E tienen su terminar; las otras se quedan sin operación (lanzaría al calcular
+        // sus claves). El borrador del aparato lleva la de inicio ilegible, más nueva que la nube (T0+10 frente a T0): sigue
+        // contando como terminada aquí, así que no vuelve a estar en curso (ningún ponerBorrador).
+        nombre: "Una sesión vieja con fecha imposible no tiene operación, y no frena a las demás",
+        ejecutar: () => {
+          const Mala = ses("Mala", { inicio: "no-es-fecha" });
+          const Lejos = ses("Lejos", { inicio: "2202-11-19T12:00:00.000Z" });
+          const Antes = ses("Antes", { inicio: "1969-06-15T12:00:00.000Z" });
+          const B = ses("B", { inicio: "2026-11-19T13:00:00.000Z" });
+          const E = ses("E", { inicio: "1970-01-15T12:00:00.000Z" });
+          return comparar({
+            ops: pasar({
+              cola: [Mala, Lejos, Antes, B, E],
+              borradorLocal: { sesion: { ...Mala, actualizado: T0 + 10 }, actualizado: T0 + 10 },
+              borradorNube: { version: 1, sesion: null, actualizado: T0 },
+            }),
+          }, { ops: "terminarSesion:B:2026-11,terminarSesion:E:1970-01" });
+        },
+      },
+      {
+        // Con el motor (revisión de S3b, C1). Nube vacía. El aparato hace, por este orden:
+        // 1. un terminar de Lejos con su mes (2202-11), como lo habría preparado una copia sin la comprobación → lanza («No se
+        //    han podido calcular las claves de terminarSesion») y se apunta en `errores`;
+        // 2. el terminar de B → «aplicada» (no se para en la de antes);
+        // 3. un ponerBorrador de una sesión sin inicio → «error» (la operación lanza al aplicarse): el borrador viejo se queda.
+        // Resultado: una entrada en la cola (`ids`), B pasada, el borrador se queda, un error. Lo que queda de la cola vieja
+        // `[Lejos, B, una sin id, null]` es solo Lejos; de `[B]`, nada (null: se borra la clave). Al salir: noviembre con B,
+        // el índice con 1 en noviembre y la cola del aparato vacía.
+        nombre: "Con el motor: tras una que falla se siguen haciendo las demás, y de la copia vieja solo se queda lo que no ha pasado",
+        ejecutar: async () => {
+          const Lejos = ses("Lejos", { inicio: "2202-11-19T12:00:00.000Z" });
+          const B = ses("B", { inicio: "2026-11-19T13:00:00.000Z" });
+          const m = crearMundo();
+          const nube = crearNube(m);
+          const a = await abrir(m, crearAparato(m, nube, { nombre: "a" }), { registro: REG_APP }, [CAT, IND, BOR]);
+          const ops = [
+            { nombre: "terminarSesion", args: { sesion: Lejos, mes: "2202-11", defs: DEFS, pesoCorporal: 80 } },
+            { nombre: "terminarSesion", args: { sesion: B, mes: M11, defs: DEFS, pesoCorporal: 80 } },
+            { nombre: "ponerBorrador", args: { sesion: { id: "Z" } } },
+          ];
+          const r = hacerLasCopiasViejas(a.motor, ops);
+          await m.avanzar(5000);
+          return comparar({
+            ids: r.ids.length, pasadas: [...r.pasadas].join(","), borradorQueda: r.borradorQueda, errores: r.errores.length,
+            error: r.errores[0], queda: idsDe({ sesiones: colaViejaQueQueda([Lejos, B, { nombre: "sin id" }, null], r.pasadas) }),
+            nada: colaViejaQueQueda([B], r.pasadas), mes: idsDe(nube.doc(K11)), meses: nube.doc(IND).meses[M11], cola: estadosCola(a),
+          }, {
+            ids: 1, pasadas: "B", borradorQueda: true, errores: 1, error: "terminarSesion: No se han podido calcular las claves de terminarSesion",
+            queda: "Lejos", nada: null, mes: "B", meses: 1, cola: "",
+          });
+        },
+      },
+      {
+        // Revisión de S3b, C1 y C2. Copias viejas del aparato: cola `[A, B, una sin id, null]` y el borrador con X en curso.
+        // - En la cola del motor, el terminar de A (ya confirmado) y un ponerBorrador de otra sesión (Y) → quedan sin pasar el
+        //   terminar de B y el borrador X (lo que no es una sesión con id no cuenta);
+        // - con el ponerBorrador de X también en la cola del motor → solo B;
+        // - el borrador viejo «no hay entreno» → solo cuentan las de la cola (A y B, sin nada en el motor);
+        // - sin copias → nada.
+        // Y la lectura: la cola vieja se lee; un borrador que no es JSON, como si no estuviera (null); otra cuenta, nada.
+        nombre: "Lo que queda en las copias viejas sin estar en la cola del motor (cerrar sesión y «Descargar mis datos»)",
+        ejecutar: () => {
+          const A = ses("A");
+          const B = ses("B", { inicio: "2026-11-19T13:00:00.000Z" });
+          const enTexto = (l) => l.map((c) => `${c.op}:${c.sesion.id}`).join(",");
+          const entradas = [
+            { id: "e1", op: "terminarSesion", args: { sesion: A, mes: M11 }, estado: "confirmada" },
+            { id: "e2", op: "ponerBorrador", args: { sesion: Y }, estado: "pendiente" },
+          ];
+          const copias = { cola: [A, B, { nombre: "sin id" }, null], borrador: { sesion: X, actualizado: T0 } };
+          const almacen = {
+            "fooddraft:entreno-pendientes:cuenta-a": JSON.stringify([A]),
+            "fooddraft:entreno-borrador:cuenta-a": "{roto",
+          };
+          const falso = { getItem: (k) => (k in almacen ? almacen[k] : null) };
+          const leida = leerCopiasViejasEntreno(falso, "cuenta-a");
+          const otra = leerCopiasViejasEntreno(falso, "cuenta-b");
+          return comparar({
+            conMotor: enTexto(copiasViejasSinPasar(copias, entradas)),
+            conBorrador: enTexto(copiasViejasSinPasar(copias, [...entradas, { id: "e3", op: "ponerBorrador", args: { sesion: X }, estado: "pendiente" }])),
+            sinEntreno: enTexto(copiasViejasSinPasar({ cola: [A, B], borrador: { sesion: null, actualizado: T0 } })),
+            sinCopias: enTexto(copiasViejasSinPasar({ cola: null, borrador: null }, entradas)),
+            leida: `${idsDe({ sesiones: leida.cola })}|${leida.borrador}`, otra: `${otra.cola}|${otra.borrador}`,
+          }, {
+            conMotor: "terminarSesion:B,ponerBorrador:X", conBorrador: "terminarSesion:B", sinEntreno: "terminarSesion:A,terminarSesion:B",
+            sinCopias: "", leida: "A|null", otra: "null|null",
+          });
         },
       },
     ],
