@@ -383,8 +383,9 @@ Lo que ve la persona y las reglas del área, en `entreno.md` («Reglas de guarda
   `motor.cargar`, que si no los soltaría al momento; devuelve `{ soltar, cargado }`), y el hook sostiene el mes actual (se
   recalcula al volver a la app y al terminar) y el de la sesión en curso; `leerMeses(lista)` los lee una vez con
   `motor.leer`, sin quedarse escuchando, y se queda con lo último leído de cada uno (si una lectura falla, no lo vacía; un
-  mes que llega incompleto, provisional, no sustituye al que ya se había leído entero). Al
-  soltar un mes que también se había leído, se queda lo último que se escuchó. `meses` junta los dos.
+  mes que llega incompleto, provisional, no sustituye al que ya se había leído entero). Al soltar un mes que también se
+  había leído, se queda lo último que se escuchó, si llegó a tener la foto del servidor (si no, era provisional y se queda
+  lo leído). `meses` junta los dos.
 - **Las directas** (`corregir`, `borrar`, `importar`, `deshacer`, `recalcular`) van con la lista de meses del índice que se
   ve, el actual y los suyos; con «repetir», se repiten con los que faltaban (hasta dos veces; si no, fallan como sin
   conexión). Tras una que escribe, la pantalla espera la foto de lo que enseña (el mes al corregir o borrar, el índice al
