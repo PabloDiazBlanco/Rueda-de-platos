@@ -190,12 +190,15 @@ export function useEntreno(data) {
     const clave = claveMes(mes);
     let u = usados.current.get(mes);
     if (!u) {
-      u = { n: 0, soltar: motor.usar(clave), quitar: motor.suscribir(clave, (v) => ponerMes(mes, v)) };
+      // `foto`: si mientras se usa ha llegado la foto del servidor (`cargar` ha resuelto); hasta entonces, lo que se ve puede
+      // ser provisional (abajo, guardarComoLeido).
+      u = { n: 0, foto: false, soltar: motor.usar(clave), quitar: motor.suscribir(clave, (v) => ponerMes(mes, v)) };
       usados.current.set(mes, u);
       ponerMes(mes, motor.valor(clave));
     }
     u.n++;
     const cargado = motor.cargar(clave).then(() => {
+      u.foto = true;
       ponerMes(mes, motor.valor(clave));
       return motor.valor(clave) || null;
     });
@@ -209,7 +212,7 @@ export function useEntreno(data) {
       usados.current.delete(mes);
       u.quitar();
       u.soltar();
-      guardarComoLeido(mes);
+      if (u.foto) guardarComoLeido(mes);
       ponerMes(mes, undefined);
     };
     return { soltar, cargado };
@@ -217,6 +220,10 @@ export function useEntreno(data) {
   // Un mes que deja de escucharse y que también se había leído una vez (la ficha, Progreso) se queda con lo último que se
   // escuchó, que es más nuevo que lo leído: si no, al soltarlo volvería a verse lo de la lectura (`meses` junta los dos, y
   // lo escuchado tapa lo leído mientras se escucha).
+  // Solo si mientras se escuchaba llegó la foto del servidor (revisión de S3b, ronda 2, R2-1): un mes escuchado sin ella
+  // (terminar un entreno sin conexión en un mes que solo se había leído abre su detalle, que lo escucha) es provisional,
+  // solo con lo pendiente, y sustituiría a lo leído entero; entonces se queda lo leído, y lo pendiente se le añade desde la
+  // cola (`sesionesDeMes`), como en `leerMeses` (C5).
   function guardarComoLeido(mes) {
     const ultimo = ref.current.escuchados[mes];
     if (!ultimo || !(mes in ref.current.leidos)) return;
