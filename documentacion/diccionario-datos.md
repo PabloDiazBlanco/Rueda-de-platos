@@ -307,8 +307,9 @@ Una por cada menú. Clase T. Sin interés para estudios.
 
 Cuatro claves: el menú completo (`menu-v1`) y su historial (`history-v1`), y lo mismo del menú simple
 (`menu-simple-v1`, `history-simple-v1`). Son **lo planificado** de la nutrición. Se guardan como una lista suelta,
-sin campo `version` (cuenta como la 1) ni migración (H3); la app ya lee también el sobre `{ version, slots }` (menú) y
-`{ version, lista }` (historial), pero aún no lo escribe (`datos.md`, «Versiones y copias viejas de la app»). Salud:
+sin campo `version` (cuenta como la 1) (H3); la app ya lee también el sobre `{ version, slots }` (menú) y
+`{ version, lista }` (historial), pero aún no lo escribe (`datos.md`, «Versiones y copias viejas de la app»). Desde R4 (S4a)
+van por el motor de sincronización, con su migración (`migrarMenu`, `migrarHistorial`, `logica/menu-operaciones.js`). Salud:
 s? (una dieta). Origen: A (el motor, con lo que decide la persona). Clase: C para el menú
 en curso (se rehace al generar) y M para el historial.
 
@@ -323,10 +324,12 @@ en curso (se rehace al generar) y M para el historial.
 | `garbanzos` | Lleva garbanzos | sí/no | — |
 | `grasaExtra` | Grasa añadida para cuadrar: `{ nombre, foodId, gramos }` | objeto; g | sin grasa extra |
 | `raciones` | Raciones ajustadas a los objetivos (`protein`, `carbo`, `closedDish`, `item`); la persona puede cambiarlas | objeto, número de raciones | = 1 ración |
+| `_g` | Técnico (T), del motor de sincronización (S4a): el sello `[ms, id]` de la operación que puso ese menú (generar o deshacer), igual en todos los huecos. No se exporta | pareja | menú de antes de S4 («hora 0») |
+| `_t` | Técnico (T), S4a: un sello por ración cambiada (`{ protein: [ms, id], "*": … }`; `*` es «restablecer»). No se exporta | objeto | sin cambios de raciones con el motor |
 
 **El historial**: lista de `{ id, generatedAt, slots }`, el más reciente primero, **con los 8 últimos** (H9).
 `generatedAt` es un instante ISO en UTC. Los huecos guardan cómo se generó el menú, sin los cambios de raciones
-posteriores.
+posteriores y sin marcas del motor.
 
 Para estudios: lo planificado se identifica por nombres que la persona puede cambiar (H3), y lo comido no lleva al
 lado lo que se planificó (H7).

@@ -8,6 +8,9 @@ Léelo antes de tocar `ui/menu/`, `ui/estado/menu.js`, `logica/menu-generador.js
 
 - `ui/menu/menu-completo.jsx` (`MenuView`) y `ui/menu/menu-simple.jsx` (`MenuSimpleView`).
 - `ui/estado/menu.js`: `useMenu`, con `MENU_COMPLETO` y `MENU_SIMPLE`.
+- `logica/menu-operaciones.js`: los menús como operaciones del motor de sincronización (R4, S4a): sus claves y su
+  migración, `generarMenu`, `deshacerMenu` y `editarHueco`, el menú actual (`entradaActual`) y lo que manda cada pantalla
+  (`opGenerar`, `opDeshacer`, `opHueco`). Abajo, «Con el motor de sincronización».
 - `ui/menu/selector-dia.jsx` (`SelectorDia`, `TarjetaDia`), `estadisticas.jsx` (`DayStatsPanel`),
   `generando.jsx` (animación de generar), `detalle-comida.jsx`, `cambie-algo.jsx`, `lista-compra.jsx`,
   `historial.jsx`, `exportar.js` (`documentoMenu`).
@@ -41,10 +44,14 @@ Léelo antes de tocar `ui/menu/`, `ui/estado/menu.js`, `logica/menu-generador.js
 | Simple | `rueda-de-platos:menu-simple-v1` | `rueda-de-platos:history-simple-v1` | `data.listaCompraSimple`, con casillas |
 
 Estos cuatro documentos se guardan como una **lista suelta** (de huecos; el historial, de `{ id, generatedAt,
-slots }`), sin campo `version` (cuenta como la 1) ni migración. `useMenu` lee también el **sobre** con versión,
-`{ version: 1, slots }` el menú y `{ version: 1, lista }` el historial (`leerMenuGuardado`,
-`leerHistorialGuardado` de `logica/versiones.js`), y cualquier otra forma se ignora como un menú ilegible. Escribir
-el sobre es el paso 2 de R13, pendiente: va con el primer cambio de forma de un hueco del menú, y no antes de que
+slots }`, el más reciente primero), sin campo `version` (cuenta como la 1). **Desde R4 (S4a) van por el motor de
+sincronización** (abajo, «Con el motor de sincronización»): su migración (`migrarMenu`, `migrarHistorial`,
+`logica/menu-operaciones.js`) lee también el **sobre** con versión, `{ version: 1, slots }` el menú y `{ version: 1, lista }`
+el historial (como `leerMenuGuardado` y `leerHistorialGuardado` de `logica/versiones.js`), quita lo que no es un hueco o
+una entrada, y cualquier otra forma, o un JSON roto (`siIlegible`), se ve como «sin menú» (el historial, vacío): no bloquea
+la app, porque no hay nada que proteger en ellos. Dentro de cada hueco van dos **marcas del motor**, campos técnicos que
+la exportación no saca: `_g` (cuándo se puso ese menú) y `_t` (cuándo se cambió cada ración). El historial no lleva
+marcas. Escribir el sobre es el paso 2 de R13, pendiente: va con el primer cambio de forma de un hueco del menú, y no antes de que
 la protección de versiones lleve su tiempo en producción (una copia de antes no sabría abrir el sobre; `datos.md`,
 «Versiones y copias viejas de la app»). El sobre de la versión 1 solo puede llevar `version` y `slots` (o `lista`):
 estas copias guardan la lista suelta y borrarían cualquier otro campo del sobre sin bloquearse, así que uno con algo
@@ -82,14 +89,32 @@ más (la fecha del menú, por ejemplo) es ya la versión 2. Las comidas hechas v
   con un registro `{ hecha: true, slotId, macros, cambios? }` (`registroComida`); los antiguos `true` los
   convierte `migrateData` en `{ hecha: true }`. Las kcal del día y de cada comida enseñan lo comido de verdad
   en las comidas con cambios (`totalesDiaReal`). La despensa descuenta lo comido de verdad.
-- **Con el motor de sincronización** (desde R4, S2: `logica/datos-operaciones.js`, `sincronizacion.md`): marcar y
-  desmarcar una comida son `ponerComida` y `quitarComida` (con el día, que decide la pantalla al marcar; gana lo hecho más
-  tarde en el mismo día y tipo; lo que ya está así no hace nada). Tachar una fila de la lista del Menú simple es
-  `marcarFila` («pon» o «quita», con el `generadoEn` de la lista que se ve: una marca hecha sin conexión sobre la lista de
-  un menú que el otro aparato ya ha sustituido se descarta, con el aviso de D-R4-2), y generar o deshacer un menú reinicia
-  la lista con `reiniciarLista`. Lo marcado y lo tachado en un aparato se ve en el otro sin recargar. **Los menús en sí y
-  lo que descuenta la despensa siguen por el camino de antes hasta S4**: un menú generado en un aparato solo se ve en el
-  otro al recargar, y mientras tanto ese otro tacha en la lista del menú nuevo (límite conocido, `sincronizacion.md`).
+- **Con el motor de sincronización** (R4; `sincronizacion.md`):
+  - **marcar y desmarcar una comida** (desde S2, `logica/datos-operaciones.js`) son `ponerComida` y `quitarComida` (con el
+    día, que decide la pantalla al marcar; gana lo hecho más tarde en el mismo día y tipo; lo que ya está así no hace
+    nada). Lo que descuenta la despensa sigue por el camino de antes hasta S4b;
+  - **tachar una fila de la lista del Menú simple** (desde S2) es `marcarFila` («pon» o «quita», con el `generadoEn` de la
+    lista que se ve: una marca hecha sin conexión sobre la lista de un menú que el otro aparato ya ha sustituido se
+    descarta, con el aviso de D-R4-2);
+  - **los menús y sus historiales** (desde S4a, `logica/menu-operaciones.js`; diseño en
+    `local/auditoria-2026-11/16-r4-s4-menus-despensa.md`, no está en el repositorio): generar, deshacer y cambiar las
+    raciones de un hueco son `generarMenu`, `deshacerMenu` y `editarHueco`. El menú generado (aleatorio) viaja entero en la
+    operación. Generar y deshacer **reinician la lista de la compra de `data-v1` en la misma operación**, así que el menú y
+    su lista salen juntos. Lo que se hace en un aparato aparece en el otro sin recargar (el menú, el historial, las
+    raciones, la lista), y sin conexión se sigue pudiendo generar, deshacer y cambiar raciones: sale todo al volver, aunque
+    se cierre la app (la cabecera lo dice). Las reglas:
+    - **el menú actual** es la entrada del historial cuyo primer hueco tiene el mismo id (`entradaActual`, la regla de
+      `menuEstaConfirmado`); si ninguna cuadra (un menú escrito por una copia de antes), la primera del historial, como
+      suponía «Deshacer» antes. «Deshacer» se puede pulsar si el menú actual tiene otra entrada después (`puedeDeshacer`);
+    - **gana el menú puesto más tarde** (generado o deshecho), por su marca `_g`. Un menú generado que pierde contra otro
+      más nuevo (los dos aparatos generan sin verse) **no queda en el historial** (decisión D1 de Pablo): una lista suelta no
+      puede guardar «esta entrada se quitó», y si entrara, un menú ya deshecho podría volver a aparecer;
+    - **deshacer** lo que ya deshizo el otro aparato no hace nada (sin aviso); deshacer un menú que el otro aparato cambió
+      antes sin que este lo viera se descarta con el aviso de D-R4-2 (decisión D5: el texto de siempre);
+    - **las raciones** llevan un sello por ración (`_t`), así que cambiar el arroz en un aparato y el pollo en el otro
+      se quedan los dos. Cambiar las raciones de un hueco que ya no existe (el menú se regeneró en el otro aparato) se
+      descarta con el aviso; un cambio más viejo que el menú puesto no hace nada. Restablecer es «todas» (`*`);
+    - el detalle de una comida abierto se cierra solo si su hueco deja de existir (otro menú en el otro aparato).
 - **Compartir** (`BotonCompartir`, `ui/comun/compartir.jsx`): el menú de la semana elegida y las dos listas
   de la compra se comparten como texto o como imagen (PNG dibujado en un `<canvas>`, sin librerías), con
   `navigator.share` y, donde no se puede, copiando el texto o descargando la imagen. Cada pantalla arma un
@@ -181,6 +206,12 @@ lo pasó a «X veces» no vuelve a poner el patrón.
   parte real (el primero de una cuenta nueva sale «25 %» y sale siempre); y un grupo «Distinto cada semana» con todos sus
   números a 0 se puede guardar, no sale nunca y su tarjeta sigue diciendo la línea del sorteo (pedir al menos 1, o una
   línea propia, sería un texto nuevo).
+- Menús con dos aparatos (S4a): un menú generado que pierde contra otro más nuevo no queda en el historial (D1); la lista
+  de la compra que viene dentro de `generarMenu` no se reinicia si hay un reinicio más nuevo de una cola de antes de S4
+  (`reiniciarLista`); y **una copia de la app de antes de S4** (abierta desde antes de subirlo) sigue guardando el menú y el
+  historial enteros desde la memoria hasta que se recarga, y puede pisar lo que haya hecho el motor entretanto (una
+  operación confirmada que se pisa se vuelve a enviar a los 3 minutos). Tras subir S4, hay que recargar la app en todos
+  los aparatos.
 - Con dos aparatos, un plato que uno añade a un grupo y que llega antes que el borrado del grupo hecho en el otro (sin
   conexión) se va con el grupo, aunque no salía en el aviso de borrar. Una copia de la app anterior a S2 que guarde el
   documento entero puede devolver un grupo borrado (límite de S2: recargar todos los aparatos tras subir), y una copia de

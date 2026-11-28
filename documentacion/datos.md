@@ -73,8 +73,8 @@ mis datos» y de los estudios: **si cambias la forma de algo guardado, actualíz
   lectura falla y una escritura queda en cola en memoria hasta que vuelve la conexión (si se cierra la app
   antes, se pierde).
 - **«No existe» no es «no se pudo leer».** `get` devuelve `null` si el documento no existe (cuenta nueva o
-  función sin usar: se empieza vacío) y **lanza** si no se puede leer. Los cargadores de `useMenu` y `useDespensa`
-  dejan pasar ese error, y los de `useDatos` y `useCuerpo`, que van por el motor de sincronización, fallan igual
+  función sin usar: se empieza vacío) y **lanza** si no se puede leer. El cargador de `useDespensa` deja pasar ese
+  error, y los de `useDatos`, `useCuerpo` y `useMenu`, que van por el motor de sincronización, fallan igual
   (`motor.cargar`: sin conexión, la primera foto llega de la caché y no cuenta como «no existe»); `useCargaInicial` (`ui/estado/datos.js`), que lanza todos los cargadores
   a la vez (no dependen entre sí), lo
   recoge y `app.jsx` enseña «No se han podido cargar tus datos · Reintentar» (`ui/comun/error-carga.jsx`),
@@ -87,13 +87,13 @@ mis datos» y de los estudios: **si cambias la forma de algo guardado, actualíz
   pantalla de reintento lo dice así, con el correo de contacto (`carga.error.textoIlegible`). No se escribe
   nada encima. Los menús son la excepción: un menú o un historial ilegibles, o con una forma que no es ni la lista
   suelta ni el sobre (abajo), se ignoran (el historial se empieza de nuevo), porque no hay nada que proteger en
-  ellos.
+  ellos. Desde S4a lo hace el motor (`siIlegible` de sus claves, `sincronizacion.md`).
 - **Datos de una versión más nueva** de la app tampoco son una cuenta nueva ni algo dañado: la lectura falla, no
   se guarda nada y la app enseña «Actualiza FoodDraft» en vez de «Reintentar» (abajo).
-- Lo que va por el motor de sincronización (los datos principales desde S2b; sueño, pasos y favoritos desde S1b) espera
-  en la cola del aparato y la cabecera lo dice («Se guardará al volver la conexión», o «Sin guardar» si algo no puede
-  salir: `sincronizacion.md`, «Lo que ve la persona»). La despensa deja en la consola un guardado que falla y lo reintenta
-  con el siguiente cambio; un menú que no se puede guardar sigue en pantalla.
+- Lo que va por el motor de sincronización (los datos principales desde S2b; sueño, pasos y favoritos desde S1b; el
+  entreno desde S3b; los menús desde S4a) espera en la cola del aparato y la cabecera lo dice («Se guardará al volver la
+  conexión», o «Sin guardar» si algo no puede salir: `sincronizacion.md`, «Lo que ve la persona»). La despensa deja en la
+  consola un guardado que falla y lo reintenta con el siguiente cambio.
 - El documento padre `users/{uid}` guarda el estado premium (`premium { active, pendiente, stripeCustomerId,
   subscriptionId, updatedAt }`) y los contadores de cuota (`usoFotos`, `usoCocinar`). Es de **solo lectura
   para el cliente**: solo lo escriben las Cloud Functions con el Admin SDK (ver `backend.md`).
@@ -108,7 +108,7 @@ mis datos» y de los estudios: **si cambias la forma de algo guardado, actualíz
 | Clave | Lo lleva | `version` | Migración | Casos en `validacion/` |
 |---|---|---|---|---|
 | `rueda-de-platos:data-v1` | `useDatos` (`ui/estado/datos.js`), **por el motor de sincronización** (R4, S2: operaciones de `logica/datos-operaciones.js` que mandan los hooks del perfil, el peso, el catálogo y los menús; `sincronizacion.md`); también lo leen `auth-bootstrap.jsx` (la pantalla de la primera vez y la copia única desde `localStorage`) y `sendWeighInReminders` (solo de quien tiene el recordatorio de pesaje activado y un buzón sin los datos de pesaje, `backend.md`) | 1 (sin campo = 1: la añade `migrateData`) | `migrateData` (en el motor, `migrarDatos`: también los ids que falten) | sí, grupos «migrateData», «Versiones» y «Sincronización (R4, S2a/S2b)» |
-| `rueda-de-platos:menu-v1`, `history-v1` | `useMenu` (`MENU_COMPLETO`) | 1, sin campo: lista suelta (el sobre se lee, aún no se escribe) | ninguna (`leerMenuGuardado`, `leerHistorialGuardado`) | sí, grupo «Versiones» |
+| `rueda-de-platos:menu-v1`, `history-v1` | `useMenu` (`MENU_COMPLETO`), **por el motor de sincronización** desde R4, S4a (`logica/menu-operaciones.js`; `sincronizacion.md`); también «Descargar mis datos», del servidor | 1, sin campo: lista suelta (el sobre se lee, aún no se escribe) | `migrarMenu`, `migrarHistorial` (`logica/menu-operaciones.js`; un JSON roto se ve vacío) | sí, grupos «Versiones» y «Menús (R4, S4a)» |
 | `rueda-de-platos:menu-simple-v1`, `history-simple-v1` | `useMenu` (`MENU_SIMPLE`) | ídem | ídem | ídem |
 | `rueda-de-platos:despensa-v1` | `useDespensa` | 1 | `migrarDespensa` (`logica/despensa.js`) | sí |
 | `rueda-de-platos:entreno-catalogo-v1` | `useEntreno`, **por el motor de sincronización** (R4, S3: operaciones de `logica/entreno-operaciones.js`; `sincronizacion.md`) | 1 | `migrarCatalogo` (`entreno-almacen.js`) | sí, también «Entreno (R4, …)» |
@@ -183,12 +183,15 @@ hook la reescribía (auditoría de noviembre de 2026, R12 y el primer paso de R1
   lleve su tiempo en producción. Su versión puede ser la 1 **solo si el sobre no lleva nada más que `version` y
   `slots` (o `lista`)**: estas copias guardan la lista suelta, así que cualquier otro campo del sobre (la fecha
   que le falta al menú, H3) lo borrarían sin bloquearse; un sobre con algo más es ya la versión 2. Lo de dentro de
-  cada hueco sí lo conservan.
+  cada hueco sí lo conservan: por eso las marcas del motor de sincronización (S4a: `_g` y `_t`) van dentro de cada hueco y
+  no en un sobre. Desde S4a la migración de los menús en el motor (`migrarMenu`, `migrarHistorial`) lee las dos formas y
+  se sigue guardando la lista suelta.
 - **Lo que no cubre**: una copia vieja que ya leyó los datos antes de que la nueva los cambiara y guarda desde
   la memoria (una pestaña o una PWA abierta en segundo plano desde antes de actualizar, en un segundo aparato).
   Es el caso de dos aparatos que se pisan (R4, punto 15 del plan). Se cierra para cada clave cuando pasa al motor de
   sincronización, que escucha en vivo y escribe con transacciones (`sincronizacion.md`): desde S1b, el sueño, los pasos y
-  los favoritos; desde S2, los datos principales. Una copia de la app abierta desde antes de subir el motor sigue
+  los favoritos; desde S2, los datos principales; desde S3, el entreno; desde S4a, los menús. Una copia de la app abierta
+  desde antes de subir el motor sigue
   guardando a ciegas hasta que se recarga (`sincronizacion.md`, «Límites conocidos»).
 
 ### Subir una versión
@@ -351,8 +354,9 @@ en cualquier Excel) y en un CSV por tabla (formato internacional: comas y punto 
 `ui/ajustes/exportar.js` (reunir, empaquetar, releer y descargar) y el puente `window.leerCuentaParaExportar`
 (`auth-bootstrap.jsx`).
 
-- **De dónde sale**: lo que aún no va por el motor de sincronización (menús y despensa), de lo que ya tienen cargado
-  los hooks (lo mismo que se ve en pantalla); la ficha `users/{uid}`, las firmas, el buzón y lo de Authentication,
+- **De dónde sale**: lo que aún no va por el motor de sincronización (la despensa, hasta S4b), de lo que ya tiene
+  cargado su hook (lo mismo que se ve en pantalla); lo que va por el motor (datos principales, Cuerpo, el entreno y,
+  desde S4a, los menús), del servidor tras enviar lo pendiente; la ficha `users/{uid}`, las firmas, el buzón y lo de Authentication,
   del servidor en el momento; el período, de este aparato. El índice del entreno no va (es una caché): solo dice qué
   meses leer.
 - **Si una lectura falla, no se descarga nada** y la pantalla lo dice: una copia incompleta presentada como completa
@@ -406,8 +410,8 @@ en el dispositivo desde el que se elimina, las claves de esa cuenta (las que aca
 - **Última escritura gana** en lo que aún no va por el motor: esos hooks leen una vez al montar y luego escriben el
   documento entero, así que dos dispositivos (o dos pestañas) abiertos a la vez se pisan. Se arregla clave a clave al
   pasarlas al motor de sincronización (R4, `sincronizacion.md`): ya no pasa con el sueño, los pasos ni los favoritos
-  (S1b), ni con los datos principales (S2: perfil, peso, catálogo, comidas y listas), ni con el entreno (S3). Quedan los
-  menús y la despensa (S4).
+  (S1b), ni con los datos principales (S2: perfil, peso, catálogo, comidas y listas), ni con el entreno (S3), ni con los
+  menús (S4a). Queda la despensa (S4b).
 - Una copia vieja de la app que guarda desde la memoria lo que leyó antes de una versión nueva no se detecta
   (ver «Versiones y copias viejas de la app»): es el caso de dos aparatos (R4).
 - Detalle de todos los riesgos: `local/diagnostico-2026-10/07-datos-y-deuda.md`.

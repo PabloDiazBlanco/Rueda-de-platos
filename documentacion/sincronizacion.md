@@ -24,10 +24,14 @@ cambian. Lo único nuevo dentro de lo guardado son campos técnicos opcionales (
 **Qué claves van ya por el motor: `cuerpo-diario-v1` (sueño y pasos) e `informes-favoritos-v1` (las estrellas de los
 informes)**, desde la subtarea S1b (el piloto); **`data-v1` (los datos principales: perfil, peso, catálogo, comidas
 hechas y listas de la compra)**, desde S2; **y el entreno (`entreno-catalogo-v1`, `entreno-indice-v1`,
-`entreno-borrador-v1` y los meses, `entreno-AAAA-MM-v1`)**, desde S3. El motor lo hizo S1a. Reparto (diseño, §6): menús y
-despensa (S4), las comidas por meses (S5, que sube la versión de `data-v1`). Mientras tanto **cada clave va por uno de los
+`entreno-borrador-v1` y los meses, `entreno-AAAA-MM-v1`)**, desde S3; **y los menús (`menu-v1`, `menu-simple-v1` y sus
+historiales, `history-v1` e `history-simple-v1`)**, desde S4a. El motor lo hizo S1a. Reparto (diseño, §6): la despensa
+(S4b), las comidas por meses (S5, que sube la versión de `data-v1`). Mientras tanto **cada clave va por uno de los
 dos caminos, nunca por los dos**; una operación que toque una clave de cada camino usa el de siempre para la que aún no se
-ha pasado (marcar una comida descuenta de la despensa, y borrar un alimento la limpia, por el camino de antes hasta S4).
+ha pasado (marcar una comida descuenta de la despensa, y borrar un alimento la limpia, por el camino de antes hasta S4b).
+
+**S4 va en dos partes, por área** (diseño en `local/auditoria-2026-11/16-r4-s4-menus-despensa.md`, aprobado por Pablo el
+28-nov): S4a, los menús (abajo, «Los menús en el motor»); S4b, la despensa y lo que toca a la vez `data-v1` y la despensa.
 
 **El entreno fue en dos partes, como `data-v1`** (diseño en `local/auditoria-2026-11/15-r4-s3-entreno.md`, aprobado por
 Pablo el 22-nov). **S3a** enseñó al motor lo que necesitan los meses del entreno (abajo, «Claves con plantilla, `sinCargar`,
@@ -53,9 +57,11 @@ casos (`logica/datos-operaciones.js`, abajo, «Las operaciones de data-v1»), si
 | `logica/cuerpo-diario.js` | Las primeras claves y operaciones del registro (`CLAVES_CUERPO`, `OPERACIONES_CUERPO`): sueño, pasos y favoritos |
 | `logica/datos-operaciones.js` | Las de `data-v1` (`CLAVES_DATOS`, `OPERACIONES_DATOS`), su migración y su poda, y lo que manda cada pantalla (`cambiosParaEditar` y las `op…`, con `cambiosEntre`, `argsPonerPesada` y `argsCerrarCiclo`) |
 | `logica/sincro-registro.js` | El registro de la app (`registroDeLaApp`): las áreas que van por el motor (`AREAS_DEL_MOTOR`: Cuerpo, `data-v1` y el entreno), juntas sin que un nombre repetido tape a otro (`juntarAreas`, lanza; también si una clave fija encaja en un patrón). Lo crea `auth-bootstrap.jsx` y lo usa `validacion/` tal cual |
+| `logica/menu-operaciones.js` | Las de los menús (`CLAVES_MENUS`, `OPERACIONES_MENUS`): generar, deshacer y las raciones de un hueco, su migración (`migrarMenu`, `migrarHistorial`), el menú actual (`entradaActual`) y lo que manda cada pantalla (`opGenerar`, `opDeshacer`, `opHueco`). Abajo, «Los menús en el motor (S4a)» |
 | `logica/entreno-operaciones.js` | Las del entreno (`CLAVES_ENTRENO`, `PATRONES_ENTRENO`, `OPERACIONES_ENTRENO`): el catálogo, el entreno en curso, terminarlo y las directas que leen todos los meses; lo que manda cada pantalla (`opGuardarRutina`, `opEditarPropio`, `opPersonalizar`, `opAjustes`, `opAviso`, `opPonerBorrador`, `argsEditarSesion`) y el paso de las copias viejas del aparato (`opsDeLasCopiasViejas`) |
 | `ui/estado/cuerpo.js` | El primer hook que fue por el motor (`useCuerpo`) |
 | `ui/estado/entreno.js` | `useEntreno`, por el motor desde S3b (abajo, «El entreno en el motor») |
+| `ui/estado/menu.js` | `useMenu`, por el motor desde S4a (abajo, «Los menús en el motor») |
 | `ui/estado/datos.js` | `useDatos` (los datos principales por el motor: `hacer` y `actual` para los hooks que los cambian) y `useEstadoMotor` (lo que dice el motor, para la cabecera y para saber si la cuenta se ha eliminado) |
 | `ui/estado/motor.js` | Lo que comparten `useDatos` y `useCuerpo` (no es un hook): el motor de la sesión, arrancándolo si hace falta (`motorDeLaSesion`), y hacer una operación sin que la pantalla se rompa (`hacerConMotor`) |
 | `ui/estado/perfil.js`, `peso.js`, `catalogo.js`, `menu.js` | Mandan las operaciones de `data-v1` que deciden las `op…` (abajo, «data-v1 en el motor») |
@@ -88,6 +94,12 @@ camino de antes (`window.storage.set`) para esas claves.
    - **si esos sellos tienen que durar, la poda no se los puede llevar**: a los 400 días lo quitado volvería. La clave
      lleva entonces su propio `podar` (`podarDatos`), que deja los que protegen algo. Quedarse un sello más tiempo nunca
      cambia el resultado de una operación.
+   - **una clave cuyo valor es una lista** (los menús, S4a) funciona igual: `leerDocumento` acepta objetos y listas,
+     `podarSellos` y `selloMaximo` por defecto devuelven la lista y 0. Como una lista no lleva `_sellos`, la clave pone
+     sus marcas en otro sitio (dentro de cada hueco) y trae su propio `selloMaximo`. Y si lo guardado no se puede leer y
+     no hay nada que proteger en ello (un menú), la clave puede traer **`siIlegible()`**: lo que vale en vez de dar
+     «ilegible» (en la escucha, en la transacción, en `leer` y en «Descargar mis datos», que también lee con
+     `leerDocumento`);
    - **los patrones no pueden solaparse**: `juntarAreas` comprueba que ninguna clave fija encaje en un patrón, pero no que
      dos patrones no se solapen (ganaría el primero). Cada patrón nuevo lleva su prefijo propio (`entreno-…`, y en S5 el
      de las comidas).
@@ -428,6 +440,37 @@ Lo que ve la persona y las reglas del área, en `entreno.md` («Reglas de guarda
   (no hay copia aparte: lo que no ha llegado a la cuenta espera con los demás cambios). Pablo decidió que no hace falta
   volver a firmar (guarda menos que antes).
 
+## Los menús en el motor (S4a)
+
+Lo que ve la persona y las reglas del área, en `menu.md` («Con el motor de sincronización»). Por dentro:
+
+- **Las cuatro claves siguen siendo listas sueltas** (no se escribe el sobre de R13). Las marcas van **dentro de cada hueco**,
+  que las copias de antes conservan (`updateMeal` copia el hueco entero): `_g`, el sello de la operación que puso ese menú
+  (igual en todos los huecos: el sello del menú es el mayor), y `_t`, un sello por ración (`{ protein: sello, "*": sello }`).
+  El historial no lleva marcas: sus huecos se guardan como se generaron. `selloMaximo` del menú mira `_g` y `_t`; el del
+  historial, nada. La migración es determinista (un hueco sin id recibiría uno derivado de su posición y de los campos del
+  generador, nunca de las raciones ni de las marcas) y `siIlegible` da una lista vacía.
+
+| Operación | Claves | Qué hace |
+|---|---|---|
+| `generarMenu {menu, entrada: {id, generatedAt, slots}}` | menú, historial, `data-v1` | Repetida (el `_g` del menú es el suyo) o más vieja que el menú → hecha (**sin entrar en el historial**). Si gana: pone el menú con su `_g`, la entrada la primera del historial (si no estaba; recortado a 8) y reinicia la lista de la compra de `data-v1` (`reiniciarListaEnDatos`: la lógica de `reiniciarLista`, si gana al sello de la lista) |
+| `deshacerMenu {menu, idEntrada, idAnterior}` | menú, historial, `data-v1` | En orden: repetida → hecha; más vieja que el menú → hecha; `idEntrada` ya no está en el historial → hecha (ya deshecho, sin aviso); el menú actual ya no es `idEntrada` → descartada (aviso); `idAnterior` no está → descartada. Si no: quita `idEntrada`, pone los huecos de `idAnterior` con su `_g` (sin `_t`) y reinicia la lista |
+| `editarHueco {menu, slotId, raciones: {clave: valor \| null}, todas?}` | menú | Más vieja que el menú → hecha (exista o no el hueco). Hueco que no está → descartada (aviso). Cada ración, si gana a su sello y al de `*`; `todas` quita las que tengan un sello más viejo y sella `*`. Se compacta por ración |
+
+- **Por qué una `generarMenu` que pierde no entra en el historial** (diseño de S4, §2): si entrara, una `generarMenu` ya
+  **confirmada** aplicada sobre una foto en la que ese menú ya se ha deshecho lo volvería a meter («cambia algo»), no saldría
+  nunca de la cola y a los 3 minutos lo volvería a escribir en el servidor. Un historial en lista suelta no puede guardar
+  «esta entrada se quitó». Con la regla, la marca del menú basta (caso «La confirmada de un menú ya deshecho…»).
+- **`useMenu`** (`ui/estado/menu.js`) carga el menú y su historial con `motor.cargar`, los escucha con `motor.suscribir` y
+  manda `opGenerar`, `opDeshacer` y `opHueco` con lo que se ve **en ese momento** (el menú se genera tras la espera de C11
+  con `datos.actual()` y el historial del motor). Se fueron `window.storage.set`, `leidoBien` y el guardado con retardo de
+  las raciones. `puedeDeshacer` dice si hay a dónde volver. Lo que llega está congelado (se ha comprobado que las pantallas
+  y la lógica que reciben el menú y el historial no los cambian en el sitio).
+- **«Descargar mis datos»**: los menús y sus historiales se leen del servidor con `data-v1` y Cuerpo, en la misma
+  transacción; `leerClavesDelServidor` lee con `leerDocumento`, así que un menú dañado sale como `null` (y un historial
+  dañado como `[]`), como lo daban los hooks, en vez de hacer fallar la descarga. `datos.json` no cambia de forma.
+- **La cabecera** dice ya lo de los menús (generar sin conexión: «Se guardará al volver la conexión»).
+
 ## Sellos y reloj del motor
 
 - `_sellos: { "<ruta del dato>": [creada, id] }`. La ruta la elige la operación (`dias.<fecha>.sueno`,
@@ -556,8 +599,8 @@ Lo que ve la persona y las reglas del área, en `entreno.md` («Reglas de guarda
   conexión»** (D-R4-3, con el icono de la nube tachada) si el motor tiene cambios esperando y no hay conexión;
   **«Guardando…»** y **«Guardado»**. Las confirmadas ya están en el servidor y no cuentan. Desde S2b dice solo lo del motor
   (`estadoGuardado(estadoMotor)`), que ya lleva los datos principales: hasta entonces, estos decían «Guardando…» sin
-  conexión. Desde S3b dice también lo del entreno. Lo que aún va por el camino de antes (menús, despensa) no se enseña
-  aquí, como antes.
+  conexión. Desde S3b dice también lo del entreno, y desde S4a lo de los menús. Lo que aún va por el camino de antes (la
+  despensa, hasta S4b) no se enseña aquí, como antes.
 - **El aviso de D-R4-2** (`ui/comun/aviso-motor.jsx`): un aviso pequeño abajo, que se va solo a los 6 s, cuando se
   descarta un cambio porque lo que editaba ya no existe (lo descarte el servidor o `hacer` al momento). Llega con el
   evento `fooddraft:motor` (`tipo: "descartada"`). Una respuesta perdida que se repite no avisa (sale «hecha»). Hoy ninguna
@@ -643,9 +686,9 @@ Lo que ve la persona y las reglas del área, en `entreno.md` («Reglas de guarda
   operación).
 - La **cuenta eliminada en otro aparato** solo se detecta si tenía documentos de alguna clave del motor. Desde S2b eso son
   casi todas (`data-v1` existe en cuanto se pasa el alta); solo una cuenta que no ha hecho nada todavía no la nota hasta
-  que Authentication cierra la sesión. Y hasta detectarla, lo que no va por el motor (menús, despensa) puede
+  que Authentication cierra la sesión. Y hasta detectarla, lo que no va por el motor (la despensa, hasta S4b) puede
   volver a crear documentos de la cuenta borrada mientras su token aún vale, como antes de R4. Se cierra del todo al pasar
-  las demás al motor (S4).
+  la despensa al motor (S4b).
 - **El entreno en el motor (S3b)**: los límites de D1, D3 y D4 (`entreno.md`, «Reglas de guardado»); un mes que se suelta
   se olvida, así que una pantalla que lo vuelva a usar lo vuelve a bajar (una lectura); lo que se lee una vez (la ficha,
   Progreso) se vuelve a leer entero, en una transacción, cada vez que cambia el índice que se ve con la pantalla delante
@@ -659,12 +702,11 @@ Lo que ve la persona y las reglas del área, en `entreno.md` («Reglas de guarda
 - `navigator.storage.persist()` solo se pide en Chromium con la app instalada: en Safari (en una pestaña) lo guardado
   por la web, cola incluida, se borra tras 7 días sin entrar en ella (la PWA instalada no lo sufre).
 - **`data-v1` en el motor (S2b)**:
-  - hasta S4, la lista de la compra se reinicia por el motor (gana el reinicio hecho más tarde) y el menú por el camino de
-    antes (gana el que llega último, y no se escucha: el otro aparato lo ve al recargar): si dos aparatos generan a la vez,
-    la lista puede quedar con el `generadoEn` del menú que no se ve. Y una pantalla que aún enseña el menú de antes tacha en
-    la lista del menú nuevo, si su reinicio ya ha llegado (si aún no, porque se tachó sin conexión, la marca se descarta
-    con aviso). Se tacha con el `generadoEn` de la lista que se ve y no con el del historial de la pantalla para no
-    descartar nunca por error: en una cuenta antigua pueden no coincidir. Basta con recargar y volver a tachar;
+  - **resuelto en S4a**: hasta entonces la lista de la compra se reiniciaba por el motor y el menú por el camino de antes, y
+    si dos aparatos generaban a la vez la lista podía quedar con el `generadoEn` del menú que no se veía. Desde S4a el menú
+    y su lista salen en la misma operación. Queda un caso: una `reiniciarLista` de una cola de antes de S4 hecha más tarde
+    que una `generarMenu` deja su lista (gana el reinicio más nuevo). Se sigue tachando con el `generadoEn` de la lista que
+    se ve, no con el del historial (en una cuenta antigua pueden no coincidir);
   - el resumen de un ciclo cerrado (`ajusteKcalAplicado`) depende del orden de llegada en un caso: un cambio de fase hecho
     **antes** del cierre en otro aparato, que el que cierra no había visto (dice el ajuste si llega antes el cierre, 0 si
     llega antes el cambio). La calibración queda a 0 en los dos órdenes;
@@ -676,12 +718,12 @@ Lo que ve la persona y las reglas del área, en `entreno.md` («Reglas de guarda
     que llega de otro aparato mientras está abierto: enseña lo de cuando se abrió, aunque no lo pisa al guardar;
   - `comidasCompletadas` y sus sellos siguen creciendo dentro de `data-v1` (~190 KB al año con los sellos podados) hasta
     S5 (arriba, «El tamaño de `_sellos`»);
-  - generar o deshacer un menú **sin conexión** y cerrar la app antes de que vuelva la red: el menú (por el camino de
-    antes) solo estaba en la memoria de Firestore y se pierde, pero el reinicio de la lista va por la cola del motor, que
-    sobrevive al cierre. Al abrir se ve el menú de antes con la lista vacía (se han perdido sus marcas) y con el
-    `generadoEn` de un menú que nunca se guardó. No rompe nada: tachar sigue funcionando (se tacha con el `generadoEn` de
-    la lista) y se arregla generando otra vez. Antes de S2b se perdían las dos cosas a la vez. S4 lo resuelve al juntar las
-    dos operaciones.
+  - **resuelto en S4a**: generar o deshacer un menú sin conexión y cerrar la app antes de que volviera la red perdía el menú
+    (iba por el camino de antes) y dejaba la lista reiniciada. Desde S4a los dos van en la misma operación de la cola, que
+    sobrevive al cierre.
+- **Los menús en el motor (S4a)**: un menú generado que pierde contra otro más nuevo (los dos aparatos generan sin verse)
+  no queda en el historial (D1); y las copias de la app de antes de S4 siguen guardando el menú y el historial enteros desde
+  la memoria hasta que se recargan. **Tras subir S4, hay que recargar la app en todos los aparatos.**
 
 ## Pruebas
 
@@ -723,6 +765,14 @@ viejo que el de la cuenta, el «no hay entreno» de S0b y el de antes, con el mo
 en vivo y terminado en el otro, una rutina con el editor abierto en los dos, corregir con el editor abierto en los dos). El
 aparato de prueba sabe entregar solo las fotos de una clave (`entregarFotosDe`). La app entera con dos aparatos (iframes)
 sobre una nube falsa se probó además en un arnés que no está en el repositorio (`local/arnes/r4-s3b/`).
+
+`validacion/menus-despensa-sincro-pruebas.js` (cuatro grupos «Menús (R4, S4a)»; S4b añadirá los de la despensa): la
+migración de los menús, el menú actual y las marcas; cada operación sobre documentos pequeños (también repetida, más vieja que
+el menú, deshacer lo ya deshecho, el historial recortado a 8 y la lista con un reinicio más nuevo); lo que manda cada pantalla;
+y la app con dos aparatos con el registro de verdad (generar y verlo en el otro, la confirmada de un menú ya deshecho que sale
+de la cola sin volver al historial, los dos generan o deshacen sin verse, deshacer sin ver un menú generado antes, raciones
+del mismo hueco en los dos, un menú dañado y uno de una versión más nueva). La app entera con dos aparatos (iframes) sobre una
+nube falsa se probó además en un arnés que no está en el repositorio (`local/arnes/r4-s4a/`).
 
 `validacion/grupos-pruebas.js` (cinco grupos «Grupos del catálogo»): la regla común de `logica/grupos.js`, las operaciones
 de los grupos (sobre documentos pequeños, con el registro de la app), lo que manda cada pantalla, siete casos de dos aparatos
