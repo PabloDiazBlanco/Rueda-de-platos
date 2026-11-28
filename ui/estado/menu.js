@@ -3,24 +3,35 @@
 // no repetir lo último), generar, deshacer, ajustar una comida y marcar la lista de la compra.
 // Menú completo y Menú simple usan el mismo hook con su propia configuración (claves de
 // almacenamiento y campo de la lista de la compra), así que generar o deshacer en uno nunca toca
-// al otro (ver CLAUDE.md, "Menú completo y Menú simple"). Antes eran dos copias casi idénticas del
+// al otro (ver documentacion/menu.md, «Reglas de esta área»). Antes eran dos copias casi idénticas del
 // mismo código dentro del componente principal de app.jsx.
 //
-// Desde R4 (subtarea S2b), lo que este hook cambia de los datos principales (data-v1) va por el motor de sincronización,
-// como operaciones (logica/datos-operaciones.js; `datos`, lo que da useDatos: `hacer` y `actual`): tachar una fila de la
-// lista de la compra (`marcarFila`), reiniciar la lista al generar o deshacer un menú (`reiniciarLista`) y marcar las
-// comidas hechas (`ponerComida`, `quitarComida`). **Los menús y su historial siguen por el camino de antes**
-// (`window.storage.set` de sus cuatro claves) hasta la subtarea S4, que los pasa al motor; mientras tanto, si dos aparatos
-// generan a la vez, el menú es el del que llega último y la lista la del reinicio hecho más tarde (límite conocido,
-// documentacion/sincronizacion.md).
-import { useState, useRef } from "react";
+// **Desde R4 (subtarea S4a), los menús y sus historiales van por el motor de sincronización** (`window.motor`,
+// documentacion/sincronizacion.md), como data-v1 desde S2b. Antes se leían una vez al abrir y se guardaban **enteros**
+// desde la memoria: un menú generado en el móvil no se veía en el portátil hasta recargar, el último en guardar ganaba y
+// el historial de un aparato pisaba el del otro. Ahora:
+// - **se escuchan en vivo** (`motor.suscribir`): un menú generado, deshecho o con las raciones cambiadas en otro aparato
+//   aparece aquí solo;
+// - **se guarda lo que se hace**: generar, deshacer y cambiar raciones son operaciones con nombre (`generarMenu`,
+//   `deshacerMenu`, `editarHueco`, logica/menu-operaciones.js), que se ven al momento, esperan en la cola del aparato
+//   (aunque se cierre la app o no haya conexión) y salen solas. Generar y deshacer reinician la lista de la compra de
+//   data-v1 **en la misma operación**: el menú y su lista salen juntos (se acabó el límite de S2b). Qué operación se manda
+//   lo decide la lógica (`opGenerar`, `opDeshacer`, `opHueco`) con lo que se ve en ese momento;
+// - ya no hay `window.storage.set`, ni guardado con retardo de las raciones, ni `leidoBien` (el motor nunca escribe
+//   encima de algo que no ha leído);
+// - lo que se ve llega **congelado** del motor.
+// Tachar la lista de la compra (`marcarFila`) y marcar las comidas hechas (`ponerComida`, `quitarComida`) siguen yendo por
+// las operaciones de data-v1 desde S2b (`datos`, lo que da useDatos: `hacer` y `actual`).
+import { useState, useRef, useEffect } from "react";
 import { uid } from "comun";
 import { generateMenu, lastPicksFromHistory } from "menu-generador";
 import { fechaISO } from "peso";
-import { leerMenuGuardado, leerHistorialGuardado } from "versiones";
-import { opFila, opReiniciarLista, opComida } from "datos-operaciones";
+import { opFila, opComida } from "datos-operaciones";
+import { MENUS, HISTORY_MAX as MAX_HISTORIAL, opGenerar, opDeshacer, opHueco } from "menu-operaciones";
+import { motorDeLaSesion, hacerConMotor } from "./motor.js";
 
-export const HISTORY_MAX = 8;
+// Vive en logica/menu-operaciones.js (lo necesita la operación); se sigue exportando aquí por quien lo importe.
+export const HISTORY_MAX = MAX_HISTORIAL;
 
 // C11 (25-oct-2026): generar deja de ser instantáneo. El menú se calcula igual que siempre, pero se
 // enseña tras una espera al azar de entre 3 y 6 segundos con una animación (ui/menu/generando.jsx), la
@@ -34,61 +45,64 @@ function prefiereMenosMovimiento() {
     return false;
   }
 }
+// `menu` es el nombre del menú en las operaciones (logica/menu-operaciones.js, MENUS), que decide sus claves y su lista.
 export const MENU_COMPLETO = {
-  claveMenu: "rueda-de-platos:menu-v1",
-  claveHistorial: "rueda-de-platos:history-v1",
-  campoLista: "listaCompra",
+  menu: "completo",
+  claveMenu: MENUS.completo.menu,
+  claveHistorial: MENUS.completo.historial,
+  campoLista: MENUS.completo.lista,
 };
 // Menú simple (Tanda 3 del rediseño): ciclo y ciclos anteriores independientes de los de arriba —
 // las dos pantallas conviven, cada una con su propio "Generar"/"Deshacer", sin pisarse.
 export const MENU_SIMPLE = {
-  claveMenu: "rueda-de-platos:menu-simple-v1",
-  claveHistorial: "rueda-de-platos:history-simple-v1",
-  campoLista: "listaCompraSimple",
+  menu: "simple",
+  claveMenu: MENUS.simple.menu,
+  claveHistorial: MENUS.simple.historial,
+  campoLista: MENUS.simple.lista,
 };
 
-export function useMenu({ claveMenu, claveHistorial, campoLista }, data, datos) {
+// Lo que da el motor: el menú es una lista (vacía si no hay nada que enseñar, o si lo guardado no se podía leer: se
+// ignora, como antes) y se enseña como null si no tiene huecos; el historial, una lista. null del motor es «no existe»;
+// `undefined`, «aún sin cargar».
+const comoMenu = (v) => (Array.isArray(v) && v.length ? v : null);
+const comoHistorial = (v) => (Array.isArray(v) ? v : []);
+
+export function useMenu({ menu: nombreMenu, claveMenu, claveHistorial, campoLista }, data, datos) {
   const [menu, setMenu] = useState(null);
   const [semana, setSemana] = useState(1);
   const [historial, setHistorial] = useState([]);
-  const menuSaveTimer = useRef(null);
   // null | { inicio, duracion } (ms) mientras dura la espera de C11.
   const [generando, setGenerando] = useState(null);
   const temporizadorGenerar = useRef(null);
-  const leidoBien = useRef(false);
+  const motorRef = useRef(null);
+  const quitarEscuchas = useRef([]);
 
-  // Que no haya menú o historial todavía no es un error (`get` devuelve null). Una lectura que falla sí: se
-  // lanza para que app.jsx enseñe la pantalla de reintento, porque generar con el historial vacío por error
-  // escribiría un historial de un solo ciclo encima del de verdad (riesgo D2 del diagnóstico de octubre de
-  // 2026). Mientras no se haya leído bien, el historial no se escribe (`leidoBien`). Un documento ilegible
-  // (JSON roto) no bloquea la app, que sería desproporcionado para un menú: se ignora como antes. Un historial
-  // ilegible cuenta como leído (y vacío): no hay nada que proteger en él, y si no se pudiera volver a escribir
-  // el motor dejaría de evitar repeticiones entre ciclos para siempre, sin que nadie se enterase.
-  // Se leen las dos formas (R13, primer paso: logica/versiones.js): la lista suelta de siempre y el sobre con
-  // `version` que se guardará más adelante; se sigue guardando la lista suelta. Uno con otra forma se ignora,
-  // como uno ilegible (antes llegaba tal cual a las pantallas, que esperan una lista). Unos de una versión más nueva
-  // de la app no llegan aquí: window.storage hace fallar la lectura, y entonces no se escribe nada.
+  // Carga: espera la primera foto del servidor del menú y de su historial (como el getDoc de antes). Que no haya menú o
+  // historial todavía no es un error (el motor da null: se ve «sin menú»). Una lectura que falla sí: `motor.cargar` lanza,
+  // useCargaInicial lo recoge y app.jsx enseña la pantalla de reintento (como antes, para no generar con el historial vacío
+  // por error). Un menú o un historial dañados no bloquean la app: el motor los da vacíos (`siIlegible`), como antes. Lo
+  // que se pone al terminar es lo que se ve justo después de suscribirse (`motor.valor`), como en useDatos.
   async function cargar() {
-    const [menuRes, historyRes] = await Promise.all([window.storage.get(claveMenu, false), window.storage.get(claveHistorial, false)]);
-    try {
-      if (menuRes && menuRes.value) {
-        const huecos = leerMenuGuardado(JSON.parse(menuRes.value));
-        if (huecos) setMenu(huecos);
-        else console.warn("Menú guardado con una forma desconocida (" + claveMenu + "), se ignora");
-      }
-    } catch (e) {
-      console.warn("Menú guardado ilegible (" + claveMenu + "):", e.message);
-    }
-    try {
-      if (historyRes && historyRes.value) {
-        const lista = leerHistorialGuardado(JSON.parse(historyRes.value));
-        if (lista) setHistorial(lista);
-        else console.warn("Historial guardado con una forma desconocida (" + claveHistorial + "), se empieza de nuevo");
-      }
-    } catch (e) {
-      console.warn("Historial guardado ilegible (" + claveHistorial + "), se empieza de nuevo:", e.message);
-    }
-    leidoBien.current = true;
+    const motor = await motorDeLaSesion();
+    await Promise.all([motor.cargar(claveMenu), motor.cargar(claveHistorial)]);
+    quitarEscuchas.current.forEach((q) => q());
+    quitarEscuchas.current = [
+      motor.suscribir(claveMenu, (v) => { if (v !== undefined) setMenu(comoMenu(v)); }),
+      motor.suscribir(claveHistorial, (v) => { if (v !== undefined) setHistorial(comoHistorial(v)); }),
+    ];
+    motorRef.current = motor;
+    setMenu(comoMenu(motor.valor(claveMenu)));
+    setHistorial(comoHistorial(motor.valor(claveHistorial)));
+  }
+  useEffect(() => () => quitarEscuchas.current.forEach((q) => q()), []);
+
+  // Lo que se ve **ahora mismo** del motor (no lo del pintado en que empezó una función que espera algo).
+  const menuAhora = () => (motorRef.current ? motorRef.current.valor(claveMenu) : undefined);
+  const historialAhora = () => (motorRef.current ? motorRef.current.valor(claveHistorial) : undefined);
+  function hacer(o) {
+    if (!o) return "hecha";
+    if (!motorRef.current || menuAhora() === undefined || historialAhora() === undefined) return "bloqueado";
+    return hacerConMotor(motorRef.current, o.nombre, o.args);
   }
 
   // Pide un menú nuevo: con la espera de C11 o, con «reducir movimiento», al momento. Mientras se espera,
@@ -108,89 +122,48 @@ export function useMenu({ claveMenu, claveHistorial, campoLista }, data, datos) 
     }, duracion);
   }
 
-  // Con lo que se ve ahora (`datos.actual()`), no con el `data` del pintado en que se pidió: entre medias han pasado los
-  // segundos de la espera, y puede haber llegado un cambio del catálogo desde otro aparato.
-  async function generarYa() {
+  // Con lo que se ve ahora (`datos.actual()` y el historial del motor), no con lo del pintado en que se pidió: entre medias
+  // han pasado los segundos de la espera, y puede haber llegado un cambio del catálogo o un menú desde otro aparato. El
+  // menú es aleatorio: se genera aquí y viaja entero en la operación, con el id de su entrada y la hora real.
+  function generarYa() {
     const actuales = datos.actual() || data;
-    const avoid = lastPicksFromHistory(historial, actuales);
+    const avoid = lastPicksFromHistory(comoHistorial(historialAhora()), actuales);
     const result = generateMenu(actuales, avoid);
-    setMenu(result);
     setSemana(1);
     setGenerando(null);
-    try {
-      await window.storage.set(claveMenu, JSON.stringify(result), false);
-    } catch (e) {
-      // si falla el guardado, el menú sigue visible en pantalla igualmente
-    }
-    const entry = { id: uid(), generatedAt: new Date().toISOString(), slots: result };
-    const newHistory = [entry, ...historial].slice(0, HISTORY_MAX);
-    setHistorial(newHistory);
-    try {
-      if (leidoBien.current) await window.storage.set(claveHistorial, JSON.stringify(newHistory), false);
-    } catch (e) {
-      // el historial no es crítico: si falla el guardado, seguimos igualmente
-    }
-    // Un menú nuevo es una lista de la compra nueva: se olvidan las marcas de la anterior.
-    reiniciarLista(entry.generatedAt);
-  }
-  function reiniciarLista(generadoEn) {
-    const o = opReiniciarLista(datos.actual(), campoLista, generadoEn);
-    if (o) datos.hacer(o.nombre, o.args);
+    hacer(opGenerar(nombreMenu, result, { id: uid(), generatedAt: new Date().toISOString() }));
   }
 
-  // Deshacer: vuelve al ciclo que había antes del último generado. historial[0] es siempre el más
-  // reciente (el que se está deshaciendo), así que el destino es historial[1] — y como se quita
-  // historial[0] de la lista, repetir "Deshacer" sigue retrocediendo un paso más, hasta donde llegue
-  // el historial guardado (hasta HISTORY_MAX ciclos).
-  async function deshacer() {
-    if (historial.length < 2) return;
-    const previous = historial[1];
-    setMenu(previous.slots);
+  // Deshacer: vuelve al ciclo que había antes del menú que se ve (`opDeshacer`: del menú actual a la entrada siguiente del
+  // historial). Repetir "Deshacer" sigue retrocediendo un paso más, hasta donde llegue el historial guardado (hasta
+  // HISTORY_MAX ciclos). Si no hay a dónde volver, no hace nada.
+  function deshacer() {
+    const o = opDeshacer(nombreMenu, menuAhora(), historialAhora());
+    if (!o) return;
     setSemana(1);
-    const newHistory = historial.slice(1);
-    setHistorial(newHistory);
-    try {
-      await window.storage.set(claveMenu, JSON.stringify(previous.slots), false);
-    } catch (e) {
-      // si falla el guardado, el menú sigue visible en pantalla igualmente
-    }
-    try {
-      if (leidoBien.current) await window.storage.set(claveHistorial, JSON.stringify(newHistory), false);
-    } catch (e) {
-      // el historial no es crítico: si falla el guardado, seguimos igualmente
-    }
-    // Mismo motivo que al generar: la lista de la compra marcada corresponde al menú que se acaba
-    // de abandonar, no al que se restaura.
-    reiniciarLista(previous.generatedAt);
+    hacer(o);
   }
+  // Si se puede pulsar «Deshacer» (lo que se ve tiene una entrada anterior en el historial).
+  const puedeDeshacer = !!opDeshacer(nombreMenu, menu || [], historial);
 
   // Tacha o destacha una fila: lo contrario de lo que se ve («pon» o «quita» con la fila, no «alterna»: repetido tras
   // una respuesta perdida no deshace lo hecho), con el `generadoEn` de la lista que se ve. Si el otro aparato genera otro
   // menú antes de que la marca llegue al servidor (esta, sin conexión), era de la lista de antes y se descarta, con el
-  // aviso de D-R4-2. Si el reinicio ya ha llegado aquí, la marca va a la lista nueva aunque esta pantalla aún enseñe el
-  // menú de antes (los menús no se escuchan hasta S4): límite conocido, documentacion/sincronizacion.md. Se usa el
-  // `generadoEn` de la lista y no el del historial de esta pantalla para no descartar nunca por error (en una cuenta
-  // antigua pueden no coincidir aunque no haya otro aparato).
+  // aviso de D-R4-2. Se usa el `generadoEn` de la lista y no el del historial de esta pantalla para no descartar nunca por
+  // error (en una cuenta antigua pueden no coincidir aunque no haya otro aparato).
   function toggleMarcadoCompra(key) {
     const o = opFila(datos.actual(), campoLista, key);
     return o ? datos.hacer(o.nombre, o.args) : "hecha";
   }
 
-  // Actualiza una comida concreta del menú (por ejemplo, al cambiar las raciones de un componente)
-  // y persiste el menú completo. El historial no se toca: guarda cómo se generó originalmente.
+  // Las raciones de una comida concreta del menú (el detalle de la comida): solo lo que cambia respecto a lo que se ve, una
+  // ración cada vez (`editarHueco`, que se compacta en la cola: tocar «+» diez veces deja una). El historial no se toca:
+  // guarda cómo se generó originalmente.
   function updateMeal(mealId, patch) {
-    setMenu((prev) => {
-      if (!prev) return prev;
-      const next = prev.map((s) => (s.id === mealId ? { ...s, ...patch } : s));
-      if (menuSaveTimer.current) clearTimeout(menuSaveTimer.current);
-      menuSaveTimer.current = setTimeout(() => {
-        window.storage.set(claveMenu, JSON.stringify(next), false).catch(() => {});
-      }, 400);
-      return next;
-    });
+    return hacer(opHueco(nombreMenu, menuAhora(), mealId, patch));
   }
 
-  return { menu, semana, setSemana, historial, cargar, generar, generando, deshacer, toggleMarcadoCompra, updateMeal };
+  return { menu, semana, setSemana, historial, cargar, generar, generando, deshacer, puedeDeshacer, toggleMarcadoCompra, updateMeal };
 }
 
 // Marca (o desmarca) el tipo de comida indicado como completado HOY — no para el día abstracto
@@ -203,7 +176,7 @@ export function useMenu({ claveMenu, claveHistorial, campoLista }, data, datos) 
 // (marca `{ hecha: true }` o desmarca).
 // Desde R4 (S2b), `ponerComida` o `quitarComida` del motor, con el día decidido aquí, al marcarla (si la operación sale
 // pasada la medianoche, sigue siendo la comida de ese día). Lo que descuenta la despensa sigue por el camino de antes
-// (despensa.alMarcarComida, que llama la pantalla) hasta S4. Si ya está así, no hace nada.
+// (despensa.alMarcarComida, que llama la pantalla) hasta S4b. Si ya está así, no hace nada.
 export function useComidasCompletadas(datos) {
   return function toggleComidaCompletada(mealType, registro) {
     const o = opComida(datos.actual(), { fecha: fechaISO(new Date()), tipo: mealType, registro });

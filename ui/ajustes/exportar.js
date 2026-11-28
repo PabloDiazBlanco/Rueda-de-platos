@@ -6,8 +6,11 @@
 // tener copias parciales que parecen completas.
 //
 // De dónde sale cada cosa:
-// - Lo que la app ya tiene cargado en sus hooks (menús y despensa): es lo mismo que se ve en pantalla, ya migrado. La app
-//   solo enseña sus pantallas si todo eso se leyó bien al abrir (`useCargaInicial`), así que aquí no hay un «a medias».
+// - Lo que la app ya tiene cargado en su hook (la despensa): es lo mismo que se ve en pantalla, ya migrado. La app solo
+//   enseña sus pantallas si eso se leyó bien al abrir (`useCargaInicial`), así que aquí no hay un «a medias».
+// - **Los menús y sus historiales** (desde R4, subtarea S4a, van por el motor): se leen del servidor como `data-v1`, en la
+//   misma transacción (abajo, `leerClavesDelServidor`). Un menú que no está, vacío o dañado sale como `null` y su
+//   historial como `[]`: lo que daban los hooks (un menú dañado se ignoraba; un historial dañado se empezaba de nuevo).
 // - **El entreno** (desde R4, subtarea S3b, va por el motor): el catálogo, el borrador, el índice y todos los meses se leen
 //   del servidor, como `data-v1` (abajo, `leerEntrenoDelServidor`). Los entrenos terminados que no van a salir (en
 //   `motor.sinGuardar`) van en `sesiones` y sus ids en `pendientesDeSubir`, que significa lo que significaba con la cola de
@@ -31,6 +34,8 @@ import { construirExportacion, archivosExportacion, nombreArchivoExportacion } f
 import { crearZip, leerZip } from "zip";
 import { CLAVE_DIARIO, CLAVE_FAVORITOS, CLAVES_CUERPO } from "cuerpo-diario";
 import { CLAVE_DATOS, CLAVES_DATOS } from "datos-operaciones";
+import { MENUS, CLAVES_MENUS } from "menu-operaciones";
+import { leerDocumento } from "sincro-operaciones";
 import { CLAVE_CATALOGO, CLAVE_INDICE, CLAVE_BORRADOR, CLAVES_ENTRENO, PATRONES_ENTRENO, copiasViejasSinPasar } from "entreno-operaciones";
 import { claveMes, mesDe, mesesDelIndice, migrarCatalogo, leerCopiasViejasEntreno } from "entreno-almacen";
 import { fechaLocal } from "entreno-calculo";
@@ -38,7 +43,7 @@ import { leerPeriodoLocal } from "../cuerpo/periodo.jsx";
 
 // Las claves del motor que se exportan, con la migración que les aplica el motor (la de los datos principales también pone
 // los ids que falten, derivados del contenido: los mismos que se ven en pantalla).
-const MIGRACIONES = { ...CLAVES_CUERPO, ...CLAVES_DATOS };
+const MIGRACIONES = { ...CLAVES_CUERPO, ...CLAVES_DATOS, ...CLAVES_MENUS };
 
 // Las claves del motor tal como están en el servidor, con su migración de siempre (`null` la que aún no existe). Un JSON
 // roto lanza: la descarga falla en vez de salir sin esos datos. Se leen con una **transacción de solo lectura** y no con
@@ -46,10 +51,18 @@ const MIGRACIONES = { ...CLAVES_CUERPO, ...CLAVES_DATOS };
 // después de enviar puede no traer aún lo que se acaba de escribir (las escrituras de una transacción no se aplican en
 // local; diseño de R4, §3). La transacción siempre lee del servidor (revisión de S1b, ronda 2, N1). Cuesta lo mismo: una
 // lectura por clave.
+// Cada clave se lee como la lee el motor (`leerDocumento`, logica/sincro-operaciones.js): así un menú dañado, que la app
+// ignora (`siIlegible`), no hace fallar toda la descarga (revisión del diseño de S4, M1). Para las demás claves no cambia
+// nada: un JSON roto sigue lanzando («ilegible») y una versión mayor, también.
 async function leerClavesDelServidor(claves) {
   const { leidos } = await window.storage.transaccion(claves, (textos) => ({ escribir: {}, leidos: textos }));
-  return claves.map((clave) => (leidos[clave] ? MIGRACIONES[clave].migrar(JSON.parse(leidos[clave])) : null));
+  return claves.map((clave) => (leidos[clave] ? leerDocumento(MIGRACIONES[clave], clave, leidos[clave]) : null));
 }
+// Un menú y su historial, como los daban los hooks antes de S4a: el menú, null si no hay (o está vacío); el historial, [].
+const menuParaExportar = (menu, historial) => ({
+  menu: Array.isArray(menu) && menu.length ? menu : null,
+  historial: Array.isArray(historial) ? historial : [],
+});
 
 // El entreno, del servidor (R4, S3b; diseño de S3, §5), con la migración del motor de cada clave (a los meses hay que pasarles
 // la clave). Los meses que hay solo los sabe el índice: se lee el índice con el mes actual y los de los entrenos que no van a
@@ -124,16 +137,17 @@ function descargar(blob, nombre) {
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
-// `fuentes`: { menuCompleto, menuSimple, despensa } (los hooks de ui/estado/, como llegan a las pantallas; los de los datos
-// principales, Cuerpo y el entreno no hacen falta: sus claves se leen del servidor; si llega también `entreno`, no se usa). Devuelve { nombre } si se ha
+// `fuentes`: { despensa } (su hook de ui/estado/, como llega a las pantallas; los de los datos principales, los menús, Cuerpo
+// y el entreno no hacen falta: sus claves se leen del servidor; si llegan también, no se usan). Devuelve { nombre } si se ha
 // descargado. Lanza un error con `lectura: true` si no se ha podido leer algo (normalmente, sin conexión); cualquier otro
 // error, tal cual.
-export async function descargarTodosMisDatos({ menuCompleto, menuSimple, despensa }, idioma) {
+export async function descargarTodosMisDatos({ despensa }, idioma) {
   let entreno;
   let cuenta;
   let datos;
   let diario;
   let favoritos;
+  let menus;
   let cambiosSinGuardar = [];
   try {
     const motor = window.motor;
@@ -142,9 +156,12 @@ export async function descargarTodosMisDatos({ menuCompleto, menuSimple, despens
     const delMotorSinGuardar = motor.sinGuardar();
     let delMotor;
     [entreno, cuenta, delMotor] = await Promise.all([
-      leerEntrenoDelServidor(delMotorSinGuardar), window.leerCuentaParaExportar(), leerClavesDelServidor([CLAVE_DATOS, CLAVE_DIARIO, CLAVE_FAVORITOS]),
+      leerEntrenoDelServidor(delMotorSinGuardar), window.leerCuentaParaExportar(),
+      leerClavesDelServidor([CLAVE_DATOS, CLAVE_DIARIO, CLAVE_FAVORITOS, MENUS.completo.menu, MENUS.completo.historial, MENUS.simple.menu, MENUS.simple.historial]),
     ]);
-    [datos, diario, favoritos] = delMotor;
+    let completo, historialCompleto, simple, historialSimple;
+    [datos, diario, favoritos, completo, historialCompleto, simple, historialSimple] = delMotor;
+    menus = { completo: menuParaExportar(completo, historialCompleto), simple: menuParaExportar(simple, historialSimple) };
     cambiosSinGuardar = [...delMotorSinGuardar, ...copiasViejasDelEntreno(motor)];
   } catch (e) {
     console.warn("Descargar mis datos: no se ha podido leer todo:", (e && (e.code || e.message)) || e);
@@ -160,10 +177,7 @@ export async function descargarTodosMisDatos({ menuCompleto, menuSimple, despens
     idioma,
     cuenta,
     datos,
-    menus: {
-      completo: { menu: menuCompleto.menu, historial: menuCompleto.historial },
-      simple: { menu: menuSimple.menu, historial: menuSimple.historial },
-    },
+    menus,
     despensa: despensa.despensa,
     entreno,
     cuerpo: { diario, favoritos },

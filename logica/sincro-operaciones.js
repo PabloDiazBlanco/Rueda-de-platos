@@ -70,7 +70,9 @@ const textoError = (e) => String((e && (e.message || e.code)) || e).slice(0, 300
 //     Si encuentra una versión mayor, lanza el error de logica/versiones.js (`exigirVersionConocida`). La clave hace falta
 //     en las de plantilla (un mes del entreno lleva su mes dentro); las demás no la usan;
 //   - opcionales: `podar(valor, ahora)` (por defecto, `podarSellos`) y `selloMaximo(valor, ahora)` (por defecto, el de
-//     `_sellos`), para las claves que guardan sus marcas en otro sitio (los menús, en S4).
+//     `_sellos`), para las claves que guardan sus marcas en otro sitio (los menús, desde S4: dentro de cada hueco); y
+//     `siIlegible()`: lo que vale la clave si lo guardado no es JSON o no es un documento, en vez de «ilegible» (los menús:
+//     una lista vacía; `leerDocumento`, abajo). El valor de una clave puede ser un objeto o una **lista** (los menús).
 // - `operaciones`: `{ "<nombre>": { claves(args), aplicar(estados, args, ctx), datos?(args) } }`:
 //   - `claves(args)`: las claves que toca (una o varias). Se vuelve a calcular siempre con el código de esta copia: la
 //     lista que guarda la cola es solo una pista (una operación de antes de S5 podría ir a otra clave);
@@ -166,14 +168,24 @@ export function errorIlegible(clave, causa) {
 // Lo guardado en una clave (el texto del campo `value`), en la forma de hoy: lo usan la escucha y cada intento de la
 // transacción, con la misma migración, para que la pantalla y el servidor partan de lo mismo. Una versión mayor se
 // deja pasar tal cual (es el error de logica/versiones.js, que bloquea la app); cualquier otro fallo es «ilegible».
+// Una clave con `siIlegible` en su definición (los menús, desde S4: diseño de S4, §6) no da «ilegible» si el texto no es
+// JSON o no es un objeto ni una lista: se usa lo que devuelve `siIlegible()`, en la escucha, en cada intento de la
+// transacción y en `leer` (los tres pasan por aquí), así que la pantalla y el servidor parten de lo mismo. Es lo que hacía
+// la app con un menú dañado antes del motor: lo ignoraba (no hay nada que proteger en él) en vez de bloquear la app entera.
+// Una versión mayor sigue bloqueando (la ve `migrar`), y un fallo de `migrar` sigue siendo «ilegible».
 export function leerDocumento(def, clave, texto) {
+  const tolera = def && typeof def.siIlegible === "function";
   let valor;
   try {
     valor = JSON.parse(texto);
   } catch (e) {
+    if (tolera) return def.siIlegible();
     throw errorIlegible(clave, e);
   }
-  if (valor === null || typeof valor !== "object") throw errorIlegible(clave, "no es un documento");
+  if (valor === null || typeof valor !== "object") {
+    if (tolera) return def.siIlegible();
+    throw errorIlegible(clave, "no es un documento");
+  }
   try {
     return def.migrar(valor, clave);
   } catch (e) {

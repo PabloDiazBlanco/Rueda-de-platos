@@ -313,13 +313,15 @@ function grupoRegistro() {
     grupo: "Sincronización (R4, S2b): el registro de la app",
     casos: [
       {
-        // Lleva las seis claves fijas (data-v1, el diario, los favoritos y, desde S3b, el catálogo, el índice y el borrador del
-        // entreno), el patrón de los meses del entreno y las 54 operaciones: 6 de Cuerpo (poner y quitar sueño, pasos y
-        // favorito), 31 de data-v1 (6 del perfil y el alta, 6 del peso, 15 del catálogo —10 de antes y las 5 de los grupos del
-        // diseño 14—, 2 de comidas y 2 de listas) y 17 del entreno (9 del catálogo, 3 del entreno en curso y terminar, y 5
-        // directas). Cada operación de data-v1 toca solo data-v1, y las de Cuerpo, solo la suya; un mes del entreno es de
-        // plantilla, y terminar un entreno toca el borrador, su mes y el índice.
-        nombre: "registroDeLaApp: las claves y las operaciones de Cuerpo, de data-v1 y del entreno, cada una con su clave",
+        // Lleva las diez claves fijas (data-v1, el diario, los favoritos; desde S3b, el catálogo, el índice y el borrador del
+        // entreno; y desde S4a, los dos menús y sus dos historiales), el patrón de los meses del entreno y las 57 operaciones: 6
+        // de Cuerpo (poner y quitar sueño, pasos y favorito), 31 de data-v1 (6 del perfil y el alta, 6 del peso, 15 del
+        // catálogo —10 de antes y las 5 de los grupos del diseño 14—, 2 de comidas y 2 de listas), 17 del entreno (9 del
+        // catálogo, 3 del entreno en curso y terminar, y 5 directas) y 3 de los menús (generar, deshacer y las raciones de un
+        // hueco). Cada operación de data-v1 toca solo data-v1, y las de Cuerpo, solo la suya; un mes del entreno es de
+        // plantilla, y terminar un entreno toca el borrador, su mes y el índice. Es un caso de inventario: cuenta lo que hay en
+        // el registro, y por eso cambia cuando una subtarea pasa claves al motor (S3b, S4a), con el valor nuevo contado a mano.
+        nombre: "registroDeLaApp: las claves y las operaciones de Cuerpo, de data-v1, del entreno y de los menús, cada una con su clave",
         ejecutar: () => {
           const { claves, operaciones } = juntarAreas(AREAS_DEL_MOTOR);
           const deDatos = Object.keys(OPERACIONES_DATOS).every((n) => json(REG.clavesDe({ op: n, args: {} })) === json([D]));
@@ -333,8 +335,11 @@ function grupoRegistro() {
               terminar: json(REG.clavesDe({ op: "terminarSesion", args: { mes: "2026-11" } })),
             },
             {
-              claves: [CLAVE_DIARIO, D, CLAVE_FAVORITOS, "rueda-de-platos:entreno-catalogo-v1", "rueda-de-platos:entreno-indice-v1", "rueda-de-platos:entreno-borrador-v1"].sort().join(","),
-              n: 54, nClaves: 6, cuerpo: 6, datos: 31, deDatos: true, sueno: json([CLAVE_DIARIO]), migra: true,
+              claves: [
+                CLAVE_DIARIO, D, CLAVE_FAVORITOS, "rueda-de-platos:entreno-catalogo-v1", "rueda-de-platos:entreno-indice-v1", "rueda-de-platos:entreno-borrador-v1",
+                "rueda-de-platos:menu-v1", "rueda-de-platos:history-v1", "rueda-de-platos:menu-simple-v1", "rueda-de-platos:history-simple-v1",
+              ].sort().join(","),
+              n: 57, nClaves: 10, cuerpo: 6, datos: 31, deDatos: true, sueno: json([CLAVE_DIARIO]), migra: true,
               entreno: 17, mesDePlantilla: true, terminar: json(["rueda-de-platos:entreno-borrador-v1", mes, "rueda-de-platos:entreno-indice-v1"]),
             }
           );

@@ -1,4 +1,4 @@
-const CACHE_NAME = "fooddraft-v44";
+const CACHE_NAME = "fooddraft-v45";
 // Las páginas legales van también: se enlazan desde la app (Ajustes, alta) y tienen que abrirse sin conexión
 // (solo usan logica/i18n.js, que ya está en la lista).
 const FILES_TO_CACHE = [
@@ -9,7 +9,7 @@ const FILES_TO_CACHE = [
   "./logica/resumen-mensual.js", "./logica/i18n.js", "./logica/datos-iniciales.js", "./logica/cuestionario.js",
   "./logica/migraciones.js", "./logica/despensa.js", "./logica/lista-compra-neta.js",
   "./logica/nevera.js", "./logica/entreno-ejercicios.js", "./logica/entreno-nombres.js",
-  "./logica/entreno-calculo.js", "./logica/entreno-sesion.js", "./logica/entreno-almacen.js", "./logica/entreno-operaciones.js",
+  "./logica/entreno-calculo.js", "./logica/entreno-sesion.js", "./logica/entreno-almacen.js", "./logica/entreno-operaciones.js", "./logica/menu-operaciones.js",
   "./logica/informes.js", "./logica/comida-real.js", "./logica/entreno-importar.js", "./logica/periodo.js",
   "./logica/cuerpo-diario.js", "./logica/cuerpo-series.js", "./logica/mapa-corporal.js", "./logica/gimnasio.js",
   "./logica/buzon-avisos.js", "./logica/consentimientos.js", "./logica/zip.js", "./logica/xlsx.js",

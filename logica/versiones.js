@@ -55,8 +55,8 @@
 // La versión que conoce esta copia de la app, por clave. Todas son la 1: lo que se ha guardado siempre.
 export const VERSIONES = Object.freeze({
   datos: 1, //             rueda-de-platos:data-v1 (migrateData, logica/migraciones.js)
-  menu: 1, //              menu-v1 y menu-simple-v1, el menú en curso (sin migración: ver leerMenuGuardado)
-  historial: 1, //         history-v1 y history-simple-v1, los últimos menús generados (ver leerHistorialGuardado)
+  menu: 1, //              menu-v1 y menu-simple-v1, el menú en curso (migrarMenu, logica/menu-operaciones.js)
+  historial: 1, //         history-v1 y history-simple-v1, los últimos menús generados (migrarHistorial, ídem)
   despensa: 1, //          despensa-v1 (migrarDespensa, logica/despensa.js)
   entrenoCatalogo: 1, //   entreno-catalogo-v1 (migrarCatalogo, logica/entreno-almacen.js)
   entrenoIndice: 1, //     entreno-indice-v1 (migrarIndice; `calculo` va aparte y no bloquea: el índice es una caché)
@@ -298,6 +298,9 @@ export function protegerVersiones(almacen, alDetectar = () => {}) {
 //    que ser ya la versión 2. Lo de dentro de cada hueco sí lo conservan (updateMeal copia el hueco entero).
 // Como cuando sale un formato de archivo nuevo: primero todos los programas aprenden a abrirlo, y solo después se
 // empieza a guardar en él. Una versión mayor la para antes protegerVersiones; estas funciones solo leen la forma.
+// Desde R4 (S4a) los menús van por el motor de sincronización y los lee su migración (`migrarMenu` y `migrarHistorial`,
+// logica/menu-operaciones.js), que entiende las dos formas igual que estas y sigue guardando la lista suelta; estas dos se
+// quedan para los casos de validacion/ (grupo «Versiones»).
 
 // La lista de huecos del menú guardado (ya leído como JSON), o null si no tiene ninguna de las dos formas (se
 // ignora, como un menú ilegible: no hay nada que proteger en él).

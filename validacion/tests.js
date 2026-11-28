@@ -101,6 +101,7 @@ import { gruposSincronizacionDatos } from "./sincro-datos-pruebas.js";
 import { gruposSincronizacionApp } from "./sincro-pantallas-pruebas.js";
 import { gruposGruposCatalogo } from "./grupos-pruebas.js";
 import { gruposEntrenoSincro } from "./entreno-sincro-pruebas.js";
+import { gruposMenusDespensaSincro } from "./menus-despensa-sincro-pruebas.js";
 import { congelar } from "sincro-sellos";
 import { VERSION_COLA } from "sincro-cola";
 
@@ -1603,6 +1604,7 @@ export function crearGrupos(mod, carga) {
     ...gruposSincronizacionApp(),
     ...gruposGruposCatalogo(),
     ...gruposEntrenoSincro(),
+    ...gruposMenusDespensaSincro(),
   ];
 }
 

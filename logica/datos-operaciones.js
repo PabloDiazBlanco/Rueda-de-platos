@@ -30,8 +30,9 @@
 // este archivo, «Lo que manda cada pantalla». Cada clave va por un solo camino (diseño, §6): nada de data-v1 pasa ya por
 // `window.storage.set`.
 // Lo que estas operaciones descuentan de la despensa (borrar un alimento, marcar una comida) sigue por el camino de antes
-// hasta S4, que pasa la despensa al motor; los menús también (generar y deshacer), y por eso reiniciar la lista de la
-// compra es una operación propia de data-v1 (`reiniciarLista`), que en S4 hará `generarMenu` por dentro.
+// hasta S4b, que pasa la despensa al motor. Los menús van por el motor desde S4a (logica/menu-operaciones.js): generar y
+// deshacer reinician la lista de la compra dentro de su propia operación (`reiniciarListaEnDatos`, abajo); la operación
+// propia de data-v1 de S2b (`reiniciarLista`) se queda para las colas de antes de S4, que aún puedan tenerla.
 //
 // Los sellos, sus rutas (cada uno es solo la etiqueta del dato; ver sincro-sellos.js):
 // - `perfil` (el perfil entero, lo pone `guardarPerfilInicial`) y `perfil.<campo>`;
@@ -961,21 +962,31 @@ const OPERACIONES_LISTAS = {
       return aplicada({ ...conSello(doc, ruta, ctx), [a.lista]: { ...lc, marcados } });
     },
   },
-  // { lista, generadoEn }: una lista nueva, sin nada tachado, para el menú de `generadoEn` (lo que hacen generar y
-  // deshacer un menú, ui/estado/menu.js). Los menús siguen por el camino de hoy hasta S4, que lo hará dentro de
-  // `generarMenu` y `deshacerMenu`; hasta entonces es una operación propia de data-v1. A diferencia de hoy, conserva lo
-  // que una versión más nueva le haya añadido a la lista (§5.1, regla 6). Si dos aparatos generan, se queda la lista del
-  // reinicio hecho más tarde (el menú, mientras no esté en el motor, lo decide el que llega último: límite hasta S4).
+  // { lista, generadoEn }: una lista nueva, sin nada tachado, para el menú de `generadoEn` (lo que hacían generar y
+  // deshacer un menú entre S2b y S4a, cuando los menús aún iban por el camino de antes). Desde S4a, `generarMenu` y
+  // `deshacerMenu` lo hacen dentro de su propia operación (logica/menu-operaciones.js) y ya nadie manda esta; se queda en
+  // el registro porque una cola de antes puede tenerla (una operación nunca se quita: §5.1, regla 7). Conserva lo que una
+  // versión más nueva le haya añadido a la lista (§5.1, regla 6). Se queda la lista del reinicio hecho más tarde.
   reiniciarLista: {
     claves: () => [CLAVE_DATOS],
     aplicar(estados, a, ctx) {
       exigir(a && LISTAS_COMPRA.includes(a.lista) && esGeneradoEn(a.generadoEn), "reiniciarLista: datos no válidos");
-      const doc = datosDe(estados);
-      if (!gana(ctx, doc, a.lista)) return hecha();
-      return aplicada({ ...conSello(doc, a.lista, ctx), [a.lista]: { ...listaDe(doc, a.lista), marcados: {}, generadoEn: a.generadoEn } });
+      return reiniciarListaEnDatos(estados, a.lista, a.generadoEn, ctx) || hecha();
     },
   },
 };
+
+// Lo que hace `reiniciarLista`, para las operaciones de los menús (logica/menu-operaciones.js, desde S4: `generarMenu` y
+// `deshacerMenu` reinician la lista dentro de su propia transacción, que es lo que dejó pendiente S2b). Devuelve el
+// resultado «aplicada» con el `data-v1` nuevo, o null si no gana al sello de la lista (hay un reinicio más nuevo, por
+// ejemplo de una `reiniciarLista` de una cola de antes de S4). `reiniciarLista` no cambia de significado (§5.1, regla 7):
+// usa esto mismo.
+export function reiniciarListaEnDatos(estados, lista, generadoEn, ctx) {
+  exigir(LISTAS_COMPRA.includes(lista) && esGeneradoEn(generadoEn), "reiniciar la lista: datos no válidos");
+  const doc = datosDe(estados);
+  if (!gana(ctx, doc, lista)) return null;
+  return aplicada({ ...conSello(doc, lista, ctx), [lista]: { ...listaDe(doc, lista), marcados: {}, generadoEn } });
+}
 
 // Todas, por nombre, para el registro del motor (logica/sincro-registro.js). Una operación nunca se quita ni cambia
 // de significado (la cola puede tener operaciones de otra versión de la app): si hay que cambiar una, se crea otra.

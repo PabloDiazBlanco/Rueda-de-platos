@@ -3,7 +3,7 @@
 // los objetivos del día. Desde la Fase A de la despensa, un menú recién generado es un borrador
 // hasta que se confirma: solo entonces su lista de la compra se puede tachar (y llena la despensa) y
 // las comidas completadas descuentan de la despensa (ver useDespensa, ui/estado/despensa.js).
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Shuffle, Undo2, Check } from "lucide-react";
 import { registroComida, indiceRegistros, totalesComidaReal, totalesDiaReal } from "comida-real";
 import { fechaISO } from "peso";
@@ -19,7 +19,7 @@ import { GenerandoMenu } from "./generando.jsx";
 import { SelectorDia, TarjetaDia, diaDeHoy } from "./selector-dia.jsx";
 import { FUENTE_TEXTO } from "../estilos.js";
 
-export function MenuView({ menu, onGenerate, generando, onUndo, menuWeek, setMenuWeek, history, data, onUpdateMeal, objetivos, onUpsertRule, onToggleComidaCompletada, despensa, idioma }) {
+export function MenuView({ menu, onGenerate, generando, onUndo, puedeDeshacer, menuWeek, setMenuWeek, history, data, onUpdateMeal, objetivos, onUpsertRule, onToggleComidaCompletada, despensa, idioma }) {
   // El día que se enseña (uno solo a la vez); al abrir la pantalla, hoy.
   const [dia, setDia] = useState(diaDeHoy);
   const [selectedMealId, setSelectedMealId] = useState(null);
@@ -29,6 +29,12 @@ export function MenuView({ menu, onGenerate, generando, onUndo, menuWeek, setMen
   // Se busca la comida por id en cada render en vez de guardar una copia en el estado:
   // así, al cambiar las raciones, el modal refleja el valor nuevo inmediatamente.
   const selectedMeal = selectedMealId && menu ? menu.find((s) => s.id === selectedMealId) : null;
+  // Desde R4 (S4a) el menú se escucha en vivo: si otro aparato genera otro menú (o deshace) con el detalle de una comida
+  // abierto aquí, su hueco deja de existir y el detalle se cierra solo. Se olvida también el id: si después se deshiciera
+  // hasta ese menú, el detalle se volvería a abrir sin que nadie lo pidiera.
+  useEffect(() => {
+    if (selectedMealId && !selectedMeal) setSelectedMealId(null);
+  }, [selectedMealId, selectedMeal]);
   // Lo marcado hoy para ese tipo de comida (como siempre, la comida se marca para HOY, no para el día del
   // menú) y lo guardado de cada comida del menú, por su id (B1+B3: para enseñar las kcal de verdad).
   const registroHoy = selectedMeal ? ((data.comidasCompletadas || {})[fechaISO(new Date())] || {})[selectedMeal.mealType] : null;
@@ -84,7 +90,7 @@ export function MenuView({ menu, onGenerate, generando, onUndo, menuWeek, setMen
           <Shuffle size={15} />
           {menu ? t(idioma, "menu.generarOtro") : t(idioma, "menu.generarPrimero")}
         </button>
-        {history && history.length >= 2 && !generando && (
+        {puedeDeshacer && !generando && (
           <button
             onClick={onUndo}
             style={{
