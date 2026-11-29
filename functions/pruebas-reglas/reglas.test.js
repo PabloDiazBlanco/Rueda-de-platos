@@ -330,6 +330,53 @@ describe("Solo las claves que usa la app", () => {
     );
   });
 
+  // Las comidas hechas, un documento por mes (R4, S5: logica/comidas-meses.js). Es una clave con plantilla
+  // (`comidas-${mes}-v1`), así que la prueba que lee el código no la ve: va aquí, como los meses del entreno.
+  it("acepta un documento por mes de comidas, de 1970 a 2099: lo escribe, lo lee, lo reescribe y lo borra", async () => {
+    const db = de("alicia");
+    for (const mes of ["2026-11", "2026-12", "2027-01", "1998-05", "1970-01", "2099-12"]) {
+      const ref = doc(db, "users", "alicia", "keys", `rueda-de-platos:comidas-${mes}-v1`);
+      await assertSucceeds(setDoc(ref, { value: "{}" }));
+      await assertSucceeds(getDoc(ref));
+      await assertSucceeds(setDoc(ref, { value: '{"version":1}' }));
+      await assertSucceeds(deleteDoc(ref));
+    }
+  });
+
+  it("rechaza meses de comidas fuera del rango, imposibles o mal escritos", async () => {
+    const db = de("alicia");
+    for (const mes of ["1969-12", "2100-01", "0000-01", "9999-12", "202-03", "2026-13", "2026-00", "2026-1", "26-10", "2026-10-01", "abcd-10"]) {
+      const clave = `rueda-de-platos:comidas-${mes}-v1`;
+      await assertFails(setDoc(doc(db, "users", "alicia", "keys", clave), { value: "{}" }));
+    }
+    for (const clave of ["rueda-de-platos:comidas-2026-11-v2", "rueda-de-platos:comida-2026-11-v1", "rueda-de-platos:comidas-2026-11", "comidas-2026-11-v1", "rueda-de-platos:COMIDAS-2026-11-v1"]) {
+      await assertFails(setDoc(doc(db, "users", "alicia", "keys", clave), { value: "{}" }));
+    }
+  });
+
+  it("un mes de comidas de otra persona, ni leerlo ni escribirlo", async () => {
+    await preparar(["users", "bruno", "keys", "rueda-de-platos:comidas-2026-11-v1"], { value: "{}" });
+    const db = de("alicia");
+    await assertFails(getDoc(doc(db, "users", "bruno", "keys", "rueda-de-platos:comidas-2026-11-v1")));
+    await assertFails(setDoc(doc(db, "users", "bruno", "keys", "rueda-de-platos:comidas-2026-12-v1"), { value: "{}" }));
+  });
+
+  it("el rango de años de los meses de comidas es el mismo que el de la app", async () => {
+    // La app solo forma la clave de una fecha con un año de ANIO_MIN_COMIDAS-ANIO_MAX_COMIDAS (logica/comidas-meses.js,
+    // `mesDeFechaComida`); si alguien cambia el rango allí y no aquí (o al revés), una comida de un año en el borde no se
+    // podría subir.
+    const texto = fs.readFileSync(path.join(RAIZ, "logica", "comidas-meses.js"), "utf8");
+    const min = Number((texto.match(/ANIO_MIN_COMIDAS\s*=\s*(\d+)/) || [])[1]);
+    const max = Number((texto.match(/ANIO_MAX_COMIDAS\s*=\s*(\d+)/) || [])[1]);
+    assert.ok(min > 0 && max > min, "no se han encontrado ANIO_MIN_COMIDAS y ANIO_MAX_COMIDAS en la app");
+    const db = de("alicia");
+    const clave = (anio, mes) => `rueda-de-platos:comidas-${anio}-${mes}-v1`;
+    await assertSucceeds(setDoc(doc(db, "users", "alicia", "keys", clave(min, "01")), { value: "{}" }));
+    await assertSucceeds(setDoc(doc(db, "users", "alicia", "keys", clave(max, "12")), { value: "{}" }));
+    await assertFails(setDoc(doc(db, "users", "alicia", "keys", clave(min - 1, "12")), { value: "{}" }));
+    await assertFails(setDoc(doc(db, "users", "alicia", "keys", clave(max + 1, "01")), { value: "{}" }));
+  });
+
   it("rechaza claves inventadas o parecidas", async () => {
     const db = de("alicia");
     const inventadas = [

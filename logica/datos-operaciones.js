@@ -895,7 +895,10 @@ const OPERACIONES_CATALOGO = {
 
 export const rutaComida = (fecha, tipo) => `comidas.${fecha}.${tipo}`;
 
-const OPERACIONES_COMIDAS = {
+// Se exportan para logica/comidas-meses.js (R4, S5): mientras data-v1 esté en la versión 1, las comidas se siguen guardando
+// aquí, exactamente con esta lógica (diseño de S5, §4.1, local/auditoria-2026-11/17-r4-s5-comidas-por-meses.md); desde la
+// versión 2, en su mes. Hasta que S5 se conecte (S5b), estas siguen siendo las de la app.
+export const OPERACIONES_COMIDAS = {
   // { fecha, tipo, registro }: marca la comida como hecha ese día (toggleComidaCompletada con registro), con lo que se
   // comió (registroComida, logica/comida-real.js). El día lo decide la pantalla (hoy, al marcarla). Desde S4b la app manda
   // `ponerComidaConDespensa` (logica/despensa-operaciones.js), que aplica esta y, solo si se aplica, descuenta de la despensa.

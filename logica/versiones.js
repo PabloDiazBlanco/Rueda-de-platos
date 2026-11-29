@@ -62,6 +62,7 @@ export const VERSIONES = Object.freeze({
   entrenoIndice: 1, //     entreno-indice-v1 (migrarIndice; `calculo` va aparte y no bloquea: el índice es una caché)
   entrenoBorrador: 1, //   entreno-borrador-v1 (migrarBorrador)
   entrenoMes: 1, //        entreno-AAAA-MM-v1, un documento por mes (migrarMes)
+  comidasMes: 1, //        comidas-AAAA-MM-v1, las comidas hechas de un mes (R4, S5; migrarMesComidas, logica/comidas-meses.js)
   cuerpoDiario: 1, //      cuerpo-diario-v1 (migrarDiario, logica/cuerpo-diario.js)
   informesFavoritos: 1, // informes-favoritos-v1 (migrarFavoritos)
   periodo: 1, //           solo en el aparato, fooddraft:periodo-v1:<uid> (migrarPeriodo, logica/periodo.js)
@@ -86,14 +87,17 @@ const CLAVES = new Map([
   ["rueda-de-platos:cuerpo-diario-v1", "cuerpoDiario"],
   ["rueda-de-platos:informes-favoritos-v1", "informesFavoritos"],
 ]);
-// Los meses del entreno se forman con una plantilla (claveMes, logica/entreno-almacen.js).
+// Los meses del entreno se forman con una plantilla (claveMes, logica/entreno-almacen.js), y los de las comidas también (R4,
+// S5: claveMesComidas, logica/comidas-meses.js). Por su forma, como las reglas de Firestore.
 const MES_ENTRENO = /^rueda-de-platos:entreno-\d{4}-\d{2}-v1$/;
+const MES_COMIDAS = /^rueda-de-platos:comidas-\d{4}-\d{2}-v1$/;
 
 // La versión que esta copia conoce de una clave de la nube, o null si no la comprueba.
 export function versionConocida(clave) {
   if (typeof clave !== "string") return null;
   if (CLAVES.has(clave)) return VERSIONES[CLAVES.get(clave)];
   if (MES_ENTRENO.test(clave)) return VERSIONES.entrenoMes;
+  if (MES_COMIDAS.test(clave)) return VERSIONES.comidasMes;
   return null;
 }
 

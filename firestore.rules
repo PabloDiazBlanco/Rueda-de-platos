@@ -64,7 +64,11 @@ service cloud.firestore {
       // El rango es el de `ANIO_MIN_ENTRENO` y `ANIO_MAX_ENTRENO` (logica/entreno-calculo.js): la app
       // descarta al importar, y no guarda al terminar, una fecha fuera de él. **Si cambia uno, cambia el
       // otro.** El techo de verdad para las funciones que leen todas las cuentas es no leerlas todas (R8).
-      || clave.matches('rueda-de-platos:entreno-(19[7-9][0-9]|20[0-9][0-9])-(0[1-9]|1[0-2])-v1');
+      || clave.matches('rueda-de-platos:entreno-(19[7-9][0-9]|20[0-9][0-9])-(0[1-9]|1[0-2])-v1')
+      // Un documento por mes con las comidas hechas (`comidas-AAAA-MM-v1`, logica/comidas-meses.js; R4, S5), con el mismo
+      // rango de años y por el mismo motivo. El rango es el de `ANIO_MIN_COMIDAS` y `ANIO_MAX_COMIDAS` de ese archivo (una
+      // prueba lo compara). **Si cambia uno, cambia el otro.** Hay que publicar esto antes de subir la app que lo escribe.
+      || clave.matches('rueda-de-platos:comidas-(19[7-9][0-9]|20[0-9][0-9])-(0[1-9]|1[0-2])-v1');
     }
 
     // Tamaño máximo de `value`, en caracteres: justo por debajo del tope de Firestore (1 MiB por documento,
