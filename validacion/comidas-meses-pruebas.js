@@ -10,6 +10,7 @@
 
 import { congelar } from "sincro-sellos";
 import { aplicarOperacion, crearRegistro, leerDocumento } from "sincro-operaciones";
+import { anadir } from "sincro-cola";
 import { juntarAreas } from "sincro-registro";
 import { versionConocida } from "versiones";
 import { CLAVE_DATOS, CLAVES_DATOS, OPERACIONES_DATOS, datosNuevos } from "datos-operaciones";
@@ -18,7 +19,7 @@ import {
   ANIO_MIN_COMIDAS, ANIO_MAX_COMIDAS, PATRON_MES_COMIDAS, PATRONES_COMIDAS, OPERACIONES_COMIDAS_MESES, PRIMER_MES_CON_MESES,
   claveMesComidas, mesDeClaveComidas, mesDeFechaComida, esMesComidas, mesesEntre, migrarMesComidas, mesesDelLegado,
   hayLegadoQueMudar, mesesParaExportar, mesesParaVentana, comidasAntesDe, esSuMarcaComida, fusionarComidas,
-  fusionarComidasConSellos, juntarLegado, mismasComidasVistas, datosConComidas, comidasEnMeses,
+  fusionarComidasConSellos, juntarLegado, mismasComidasVistas, sellosLlevados, datosConComidas, comidasEnMeses,
 } from "comidas-meses";
 import { comparar, json, T0, MIN, HORA, DIA, crearMundo, crearNube, crearAparato, abrir, estadosCola, escriturasDe } from "./sincro-pruebas.js";
 
@@ -280,11 +281,16 @@ function grupoOperaciones() {
         // Lo demás: una fecha que no existe (30-feb) no tiene claves y se aparta («lanza»); poner y quitar son `sinCargar` y
         // ponen el mismo dato (la ruta en el mes: se compactan); la mudanza es solo directa (por la cola, «lanza») y una de la
         // cola no se puede hacer directa.
-        nombre: "Fecha sin mes apartada, sinCargar, el dato para compactar, y la mudanza solo como directa",
+        // Y compactar de verdad (revisión del código de S5a, S2): con una `ponerComida` pendiente en la cola, añadir una
+        // `quitarComida` posterior de la misma comida la quita (`anadir` de sincro-cola.js); la de otra comida, no.
+        nombre: "Fecha sin mes apartada, sinCargar, compactar en la cola, y la mudanza solo como directa",
         ejecutar: () => {
           const datos = (op) => json(REG.datosDe({ op, args: { fecha: F, tipo: "Comida" } }));
+          const cola = { version: 1, ops: [poner("p", F, "Comida", R, T0), poner("o", F, "Cena", R, T0)] };
+          const tras = anadir(cola, quitar("q", F, "Comida", T0 + 1), REG);
           return comparar(
             {
+              quitadas: tras.quitadas.join(","), quedan: tras.cola.ops.map((x) => x.id).join(","),
               mala: aplicar({ [D]: { version: 2 } }, [poner("x", "2026-02-30", "Comida", R, T0)]).resultados,
               sinCargar: `${REG.operacion("ponerComida").sinCargar}|${REG.operacion("quitarComida").sinCargar}`,
               directa: REG.operacion("pasarComidasAMeses").soloDirecta, datosPoner: datos("ponerComida"), datosQuitar: datos("quitarComida"),
@@ -292,6 +298,7 @@ function grupoOperaciones() {
               ponerDirecta: aplicar({ [D]: { version: 2 }, [KM]: null }, [poner("y", F, "Comida", R, T0)], { directa: true }).resultados,
             },
             {
+              quitadas: "p", quedan: "o,q",
               mala: "apartada:lanza", sinCargar: "true|true", directa: true, datosPoner: json([`${KM}|${ruta(F, "Comida")}`]),
               datosQuitar: json([`${KM}|${ruta(F, "Comida")}`]), mudarPorCola: "apartada:lanza", ponerDirecta: "apartada:lanza",
             }
@@ -360,19 +367,27 @@ function grupoJuntar() {
       {
         // Un sello que va más de 24 h por delante cuenta como hora 0, como en `gana`: a las T0, el de T0+2días+1ms del legado
         // pierde contra el de T0-1h del mes (RB, en los dos órdenes); dos días después ya cuenta y gana (RA). Sale el sello tal
-        // cual del que gana. Un día vacío se queda.
-        nombre: "fusionarComidas: un sello de más de 24 h en el futuro cuenta como hora 0; los días vacíos se quedan",
+        // cual del que gana. Un día vacío se queda. Sin `ahora`, lanza (revisión del código de S5a, S1: si no, el tope de 24 h
+        // desaparecería sin avisar).
+        nombre: "fusionarComidas: un sello de más de 24 h en el futuro cuenta como hora 0; los días vacíos se quedan; sin `ahora`, lanza",
         ejecutar: () => {
           const A = { comidasCompletadas: { [F]: { Comida: RA } }, _sellos: { [rC]: [T0 + 2 * DIA + 1, "f"] } };
           const B = { comidasCompletadas: { [F]: { Comida: RB } }, _sellos: { [rC]: [T0 - HORA, "m"] } };
           const E = { comidasCompletadas: { "2026-11-10": {} } };
+          let sinAhora = "no";
+          try {
+            fusionarComidas([A, B]);
+          } catch (e) {
+            sinAhora = "lanza";
+          }
           return comparar(
             {
+              sinAhora,
               ahora: fusionarComidas([A, B], T0)[F].Comida.slotId, alReves: fusionarComidas([B, A], T0)[F].Comida.slotId,
               despues: fusionarComidas([A, B], T0 + 2 * DIA)[F].Comida.slotId, sello: json(fusionarComidasConSellos([A, B], T0)._sellos[rC]),
               vacio: json(fusionarComidas([E, B], T0)["2026-11-10"]),
             },
-            { ahora: "b", alReves: "b", despues: "a", sello: json([T0 - HORA, "m"]), vacio: "{}" }
+            { sinAhora: "lanza", ahora: "b", alReves: "b", despues: "a", sello: json([T0 - HORA, "m"]), vacio: "{}" }
           );
         },
       },
@@ -450,11 +465,17 @@ function grupoMudanza() {
           const { e, resultados } = directa(ini, ["2026-08", "2026-09", "2026-12"]);
           const otra = directa(e, []);
           const falta = aplicarOperacion(REG, mudar("m2", ["2026-08", "2026-12"], AH), congelar(ini), AH, { directa: true });
+          // La segunda red (revisión del código de S5a, M2): con los meses de verdad, todos los sellos llegan; con un agosto sin
+          // el sello del «quitar» del 6-ago, no (y la primera red, la de lo que se ve, no lo vería: no se ve nada en los dos).
+          const despues = { "2026-08": e[K08], "2026-09": mesVacio("2026-09"), "2026-12": e[K12] };
+          const sinSello = { ...despues, "2026-08": { ...e[K08], _sellos: {} } };
           return comparar(
             {
               legado: mesesDelLegado(DA).join(","), hay: `${hayLegadoQueMudar(DA)}|${hayLegadoQueMudar(e[D])}|${hayLegadoQueMudar({ version: 1 })}|${hayLegadoQueMudar(null)}`,
               resultados, ago: cj(e[K08]), dic: cj(e[K12]), sep: json(e[K09]), datos: cj(e[D]),
               otra: otra.resultados, falta: `${falta.resultado}:${(falta.repetir || []).join(",")}`,
+              sellos: sellosLlevados(DA, despues, AH), sellosRoto: sellosLlevados(DA, sinSello, AH),
+              vistaRoto: mismasComidasVistas(DA, [mesVacio("2026-08"), mesVacio("2026-09"), mesVacio("2026-12")], e[D], Object.values(sinSello), AH),
             },
             {
               legado: "2026-08,2026-09,2026-12", hay: "true|false|true|false", resultados: "aplicada",
@@ -462,7 +483,7 @@ function grupoMudanza() {
               dic: cj({ version: 1, mes: "2026-12", comidasCompletadas: { "2026-12-01": { Cena: reg("c") } }, _sellos: { [ruta("2026-12-01", "Cena")]: [T0 + 12 * DIA, "c2"] } }),
               sep: "null",
               datos: cj({ version: 2, perfil: { nombre: "Ana" }, _sellos: { "perfil.nombre": [T0, "p"] }, comidasDesde: "2026-08", comidasHasta: "2026-12" }),
-              otra: "hecha", falta: `repetir:${K09}`,
+              otra: "hecha", falta: `repetir:${K09}`, sellos: true, sellosRoto: false, vistaRoto: true,
             }
           );
         },
@@ -518,6 +539,55 @@ function grupoMudanza() {
             {
               resultados: "aplicada",
               mes: cj({ version: 1, mes: "2026-11", comidasCompletadas: { [F1]: { Comida: reg("m"), Cena: reg("y") } }, _sellos: { [r1("Comida")]: [T0, "m"], [r1("Cena")]: [T0 + 4 * DIA, "fut2"] } }),
+            }
+          );
+        },
+      },
+      {
+        // M1 de la revisión del código de S5a: un «quitar» de la Cena del 20-nov con un sello de T0+4d (hora 0 a las T0+1d) y el
+        // mes sin nada en esa ruta: el mes recibe solo ese sello (sin día vacío), y data-v1 se queda sin él ni el día vacío. Antes
+        // del arreglo, el sello desaparecía de los dos sitios. Si el mes ya tiene un sello suyo en esa ruta (un «quitar» de
+        // T0-1h), se queda el suyo: el «quitar» adelantado no se lleva (límite aceptado, en el comentario de la mudanza).
+        nombre: "Mudanza: un «quitar» con un sello de más de 24 h por delante pasa al mes si el mes no tiene nada en esa ruta",
+        ejecutar: () => {
+          const r = r1("Cena");
+          const DQ = { version: 1, comidasCompletadas: { [F1]: {} }, _sellos: { [r]: [T0 + 4 * DIA, "futq"] } };
+          const a = directa({ [D]: DQ, [KM]: null }, ["2026-11"], T0 + DIA);
+          const conSuyo = { version: 1, mes: "2026-11", comidasCompletadas: {}, _sellos: { [r]: [T0 - HORA, "m"] } };
+          const b = directa({ [D]: DQ, [KM]: conSuyo }, ["2026-11"], T0 + DIA);
+          return comparar(
+            { a: a.resultados, aMes: cj(a.e[KM]), aDatos: cj(a.e[D]), bMes: cj(b.e[KM]) },
+            {
+              a: "aplicada", aMes: cj({ version: 1, mes: "2026-11", comidasCompletadas: {}, _sellos: { [r]: [T0 + 4 * DIA, "futq"] } }),
+              aDatos: cj({ version: 2, _sellos: {}, comidasDesde: "2026-11", comidasHasta: "2026-11" }), bMes: cj(conSuyo),
+            }
+          );
+        },
+      },
+      {
+        // §6.3, fila 2: una marca y la mudanza, en los dos órdenes (revisión del código de S5a, S2).
+        // a) Antes la marca (data-v1 en la 1): va al legado con su sello [T0, p]; la mudanza la lleva al mes con ese sello y data-v1
+        //    queda en la 2 sin comidas.
+        // b) Antes la mudanza (data-v1 en la 1 sin comidas, con los dos campos ya en 2026-11): queda en la 2 con ellos; la marca
+        //    [T0+1d+1, p2] va al mes y data-v1 no cambia (los campos ya lo cubren: el mismo objeto).
+        nombre: "Una marca y la mudanza, en los dos órdenes: la comida acaba en el mes con su sello",
+        ejecutar: () => {
+          const r = ruta(F, "Comida");
+          const a1 = aplicar({ [D]: { version: 1, comidasCompletadas: {} }, [KM]: null }, [poner("p", F, "Comida", R, T0)]).e;
+          const a2 = directa(a1, ["2026-11"], T0 + DIA);
+          const b1 = directa({ [D]: { version: 1, comidasCompletadas: {}, comidasDesde: "2026-11", comidasHasta: "2026-11" }, [KM]: null }, [], T0 + DIA);
+          const b2 = aplicar(b1.e, [poner("p2", F, "Comida", R, T0 + DIA + 1)]);
+          return comparar(
+            {
+              aMes: cj(a2.e[KM]), aDatos: cj(a2.e[D]),
+              b1: `${b1.resultados}|${cj(b1.e[D])}`, b2: b2.resultados, bMes: cj(b2.e[KM]), bDatosIgual: b2.e[D] === b1.e[D],
+            },
+            {
+              aMes: cj({ version: 1, mes: "2026-11", comidasCompletadas: { [F]: { Comida: R } }, _sellos: { [r]: [T0, "p"] } }),
+              aDatos: cj({ version: 2, _sellos: {}, comidasDesde: "2026-11", comidasHasta: "2026-11" }),
+              b1: `aplicada|${cj({ version: 2, comidasDesde: "2026-11", comidasHasta: "2026-11" })}`, b2: "aplicada",
+              bMes: cj({ version: 1, mes: "2026-11", comidasCompletadas: { [F]: { Comida: R } }, _sellos: { [r]: [T0 + DIA + 1, "p2"] } }),
+              bDatosIgual: true,
             }
           );
         },

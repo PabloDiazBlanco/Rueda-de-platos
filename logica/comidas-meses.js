@@ -328,7 +328,11 @@ export function esSuMarcaComida(estados, a, ctx) {
 // Los días vacíos (`{}`) se quedan si alguna fuente los tiene: no cuentan en ningún sitio, y es lo que daba la app. Devuelve
 // `{ comidasCompletadas, _sellos }`, con el sello (tal cual, no el efectivo) de la fuente que gana en cada ruta que tenga
 // alguno: lo necesita el legado de la visita de `useDatos`, que se va juntando (`juntarLegado`). No cambia lo que recibe.
+// `ahora` (ms) es obligatorio: sin él, `selloEfectivo` compararía con NaN y un sello de más de 24 h por delante ganaría como si
+// fuera bueno, y lo que se ve dejaría de coincidir con lo que deciden las transacciones (que siempre tienen `ctx.ahora`). Si
+// falta, lanza: es un fallo del código y salta en validacion/ (revisión del código de S5a, S1).
 export function fusionarComidasConSellos(fuentes, ahora) {
+  exigir(typeof ahora === "number" && Number.isFinite(ahora), "fusionarComidas: falta `ahora`");
   const docs = (fuentes || []).filter(esObjeto);
   const dias = new Set();
   const rutas = new Map();
@@ -409,16 +413,22 @@ export function juntarLegado(previo, D, sinConfirmar, ahora) {
 //   la mudanza (no es un cambio de la persona y no puede ganar a nada). Un sello adelantado sigue adelantado y cuenta como hora
 //   0 hasta que llegue su hora, igual que en data-v1;
 // - el mes más nuevo: se queda el mes;
-// - empate: con el mismo sello, es lo mismo; sin sello en ninguno (comidas de antes de S2), el mes se queda la suya si la
-//   tiene y, si no, recibe la de data-v1 (con el sello que traiga, aunque vaya adelantado).
-// Límite aceptado: un «quitar» del legado con un sello de más de 24 h por delante (hora 0 ahora) no se lleva al mes si el mes
-// ya tenía la comida; al llegar su hora ya no estaría para taparla. Hace falta un reloj disparatado y una comida en los dos
+// - empate: con el mismo sello, es lo mismo; sin sello efectivo en ninguno (comidas de antes de S2, o un sello de más de 24 h
+//   por delante), si data-v1 tiene la comida y el mes no, el mes la recibe; si data-v1 tiene un «quitar» y el mes no tiene
+//   **nada** en esa ruta (ni la comida ni ningún sello), el mes recibe ese sello (revisión del código de S5a, M1: si no, un
+//   «quitar» adelantado desaparecería de los dos sitios, y al llegar su hora ya no taparía una marca atrasada de la cola). En
+//   los dos casos, con el sello que traiga, tal cual. En lo demás, el mes se queda lo suyo.
+// Límite aceptado: un «quitar» del legado con un sello de más de 24 h por delante no se lleva al mes si el mes ya tenía la
+// comida (o un sello suyo); al llegar su hora ya no estaría para taparla. Hace falta un reloj disparatado y algo en los dos
 // sitios: no se complica la regla por eso.
 // Los días vacíos del legado con mes se quitan (no cuentan en ningún sitio). Lo que no tiene mes (fechas mal escritas o de
 // otro siglo) se queda en data-v1, con sus sellos. data-v1 se escribe con `version: 2` y con `comidasDesde`/`comidasHasta`
 // cubriendo lo mudado (y lo que ya cubrieran).
-// **Comprobación antes de escribir**: lo que se ve de las comidas (los dos sitios juntos) tiene que ser lo mismo antes y
-// después. Si no, lanza y no se escribe nada: es un fallo del código, y mejor no mudar que perder. Es una red.
+// **Comprobación antes de escribir**, dos redes (§6.2 del diseño y la revisión del código de S5a, M2): (1) lo que se ve de las
+// comidas (los dos sitios juntos) es lo mismo antes y después (`mismasComidasVistas`), y (2) para cada ruta mudada, el mes
+// tiene un sello efectivo igual o más nuevo que el de data-v1 (`sellosLlevados`): sin esta, un «quitar» que no llegara al mes
+// pasaría la primera (no se ve nada en ningún caso) y se perdería en silencio lo que impide que esa comida vuelva. Si alguna
+// falla, lanza y no se escribe nada: es un fallo del código, y mejor no mudar que perder.
 const repetir = (faltan) => ({ resultado: REPETIR, repetir: faltan.map(claveMesComidas) });
 const sinDiasVacios = (cc) => Object.fromEntries(Object.entries(cc).filter(([, d]) => esObjeto(d) && Object.keys(d).length));
 
@@ -427,6 +437,20 @@ const sinDiasVacios = (cc) => Object.fromEntries(Object.entries(cc).filter(([, d
 export function mismasComidasVistas(Dantes, mesesAntes, Ddespues, mesesDespues, ahora) {
   const vista = (Dx, meses) => sinDiasVacios(fusionarComidas([Dx, ...meses], ahora));
   return iguales(vista(Dantes, mesesAntes), vista(Ddespues, mesesDespues));
+}
+
+// La segunda red: para cada ruta de comida con mes de data-v1 (`Dantes`), ¿el mes de después (`mesesDespues`: { "AAAA-MM": doc })
+// tiene un sello efectivo igual o más nuevo que el de data-v1? Con el código correcto se cumple siempre: si data-v1 era más
+// nuevo se copia su sello; si el mes ya era más nuevo, se queda; si empatan, son iguales. Exportada para probarla sola.
+export function sellosLlevados(Dantes, mesesDespues, ahora) {
+  const sellosD = esObjeto(Dantes) && esObjeto(Dantes._sellos) ? Dantes._sellos : {};
+  for (const [ruta, { fecha }] of rutasDe(Dantes)) {
+    const mes = mesDeFechaComida(fecha);
+    if (!mes) continue;
+    const enMes = selloEfectivo(selloDe(mesesDespues && mesesDespues[mes], ruta), ahora);
+    if (compararSellos(enMes, selloEfectivo(sellosD[ruta], ahora)) < 0) return false;
+  }
+  return true;
 }
 
 function pasarComidasAMeses(estados, a, ctx) {
@@ -454,9 +478,10 @@ function pasarComidasAMeses(estados, a, ctx) {
     const sD = selloEfectivo(sellosD[ruta], ctx.ahora);
     const sM = selloEfectivo(selloDe(M, ruta), ctx.ahora);
     const c = compararSellos(sD, sM);
-    // Con la misma regla que `fusionarComidas` (empate → la que tenga la entrada): así la red de abajo no salta por un caso
-    // que lo que se ve ya resolvía igual.
-    if (!(c > 0 || (c === 0 && enD && !enM))) continue;
+    // En un empate, con la misma regla que `fusionarComidas` (la que tenga la entrada), y un «quitar» de data-v1 solo si el
+    // mes no tiene nada en esa ruta (M1, arriba): así la red de abajo no salta por un caso que lo que se ve ya resolvía igual.
+    const mesSinNada = !enM && esCero(selloDe(M, ruta));
+    if (!(c > 0 || (c === 0 && (enD ? !enM : mesSinNada)))) continue;
     let nuevo = M;
     if (enD || enM) {
       const dia = { ...(esObjeto(ccM[fecha]) ? ccM[fecha] : {}) };
@@ -487,9 +512,10 @@ function pasarComidasAMeses(estados, a, ctx) {
     if (!esMesComidas(D2.comidasHasta)) D2 = { ...D2, comidasHasta: null };
   }
 
-  // La red: lo que se ve, igual antes y después.
+  // Las dos redes: lo que se ve, igual antes y después; y ningún sello de data-v1 se queda sin llevar.
   const docs = (meses) => necesarios.map((m) => meses[m]);
   exigir(mismasComidasVistas(D, docs(antes), D2, docs(despues), ctx.ahora), "pasarComidasAMeses: lo que se ve cambiaría; no se escribe nada");
+  exigir(sellosLlevados(D, despues, ctx.ahora), "pasarComidasAMeses: un sello de data-v1 no llegaría a su mes; no se escribe nada");
 
   const fuera = { [CLAVE_DATOS]: patronesAlDia(D2) };
   // Solo los meses que cambian: un mes que no existía y al que no llega nada no se crea vacío.
