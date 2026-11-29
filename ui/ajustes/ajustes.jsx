@@ -110,7 +110,7 @@ export function DeleteAccountModal({ onClose, idioma }) {
 // queda siempre lo último. Con `params.seccion === "entreno"` (el enlace «Ajustes de entreno» de la
 // pantalla Entrenar) la pantalla se abre ya desplazada hasta esa sección.
 // `fuentes`: los hooks con los datos de la cuenta que no van por el motor de sincronización, para «Descargar mis datos»
-// (menuCompleto, menuSimple, despensa, entreno; ui/ajustes/exportar.js).
+// (desde R4 · S4a, solo la despensa, hasta S4b; lo que va por el motor se lee del servidor: ui/ajustes/exportar.js).
 export function SettingsView({ perfil, data, onSave, onRepetirCuestionario, entreno, fuentes, params, idioma }) {
   const refEntreno = useRef(null);
   const irAEntreno = params && params.seccion === "entreno";

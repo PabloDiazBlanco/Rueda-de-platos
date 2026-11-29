@@ -120,23 +120,26 @@ function huecosLimpios(huecos, prefijo) {
     });
 }
 // La lista de huecos de lo guardado: la lista suelta de siempre o el sobre de R13 (`{ version, slots }`, que nadie escribe
-// todavía). Una versión mayor lanza (R12; protegerVersiones ya la para antes). Cualquier otra forma, un menú vacío (antes se
-// ignoraba igual: no hay nada que proteger en él).
-export function migrarMenu(guardado) {
+// todavía). Una versión mayor lanza (R12; protegerVersiones ya la para antes), con la clave de verdad en el error (el motor
+// le pasa la clave a `migrar`; revisión del código de S4a, S2), como las demás migraciones. Cualquier otra forma, un menú
+// vacío (antes se ignoraba igual: no hay nada que proteger en él).
+export function migrarMenu(guardado, clave = MENUS.completo.menu) {
   if (Array.isArray(guardado)) return huecosLimpios(guardado, "h_");
   if (esObjeto(guardado)) {
-    exigirVersionConocida(guardado, VERSIONES.menu, "menú");
+    exigirVersionConocida(guardado, VERSIONES.menu, clave);
     if (Array.isArray(guardado.slots)) return huecosLimpios(guardado.slots, "h_");
   }
   return [];
 }
-// El historial igual (`lista` en el sobre). Se quedan solo las entradas que son objetos con `id` y `slots` lista (una entrada
-// sin `slots` rompía `HistoryPanel`), con sus huecos limpios como los del menú.
-export function migrarHistorial(guardado) {
+// El historial igual (`lista` en el sobre). Se quedan solo las entradas que son objetos con `id` y que, con sus huecos
+// limpios como los del menú, **tienen al menos un hueco**: una entrada sin `slots` rompía `HistoryPanel`, y una sin huecos no
+// se puede volver a poner (dejaría «Deshacer» a la vista para acabar en un aviso de D-R4-2 falso; revisión del código de S4a,
+// S1). La app nunca escribe una así (`generateMenu` siempre da huecos): solo puede venir de datos dañados.
+export function migrarHistorial(guardado, clave = MENUS.completo.historial) {
   let entradas = null;
   if (Array.isArray(guardado)) entradas = guardado;
   else if (esObjeto(guardado)) {
-    exigirVersionConocida(guardado, VERSIONES.historial, "historial de menús");
+    exigirVersionConocida(guardado, VERSIONES.historial, clave);
     if (Array.isArray(guardado.lista)) entradas = guardado.lista;
   }
   return lista(entradas)
@@ -144,7 +147,8 @@ export function migrarHistorial(guardado) {
     .map((e) => {
       const huecos = huecosLimpios(e.slots, `h_${e.id}_`);
       return huecos.every((h, i) => h === e.slots[i]) && huecos.length === e.slots.length ? e : { ...e, slots: huecos };
-    });
+    })
+    .filter((e) => e.slots.length > 0);
 }
 
 // Las claves, para el registro del motor (logica/sincro-registro.js). `siIlegible`: un menú o un historial con el JSON roto

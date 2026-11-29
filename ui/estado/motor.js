@@ -1,7 +1,8 @@
 // ---------- ui/estado/motor.js ----------
 // Lo que comparten los hooks que van por el motor de sincronización entre aparatos (R4, `window.motor`;
-// documentacion/sincronizacion.md): `useDatos` (ui/estado/datos.js, los datos principales, desde S2b) y `useCuerpo`
-// (ui/estado/cuerpo.js, sueño, pasos y favoritos, desde S1b). No es un hook: así los dos lo usan sin importarse entre sí.
+// documentacion/sincronizacion.md): `useCuerpo` (ui/estado/cuerpo.js, sueño, pasos y favoritos, desde S1b), `useDatos`
+// (ui/estado/datos.js, los datos principales, desde S2b), `useEntreno` (ui/estado/entreno.js, desde S3b) y `useMenu`
+// (ui/estado/menu.js, desde S4a). No es un hook: así todos lo usan sin importarse entre sí.
 
 // El motor de la sesión, arrancándolo otra vez si al entrar no se pudo (auth-bootstrap.jsx, `window.arrancarMotor`). Sin
 // motor no se lee ni se guarda nada de sus claves (nunca por el camino de antes): la carga falla como sin conexión y

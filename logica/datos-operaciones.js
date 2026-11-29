@@ -1251,8 +1251,11 @@ export function opFila(actual, campoLista, fila) {
   return op("marcarFila", { lista: campoLista, generadoEn: lc.generadoEn ?? null, fila, marcada: !marcados[fila] });
 }
 
-// Una lista nueva, sin nada tachado, para el menú de `generadoEn` (al generar y al deshacer un menú). Si ya es esa y está
-// vacía, nada. Un `generadoEn` que no sea texto (una entrada del historial sin fecha) cuenta como null, «sin menú».
+// Una lista nueva, sin nada tachado, para el menú de `generadoEn` (lo que mandaban generar y deshacer un menú entre S2b y
+// S4a). Si ya es esa y está vacía, nada. Un `generadoEn` que no sea texto (una entrada del historial sin fecha) cuenta como
+// null, «sin menú». **Desde S4a la app ya no la usa**: generar y deshacer reinician la lista dentro de su propia operación
+// (logica/menu-operaciones.js). Se queda con sus casos de validacion/ mientras exista la operación `reiniciarLista`, que no
+// se puede quitar (puede quedar en colas de antes).
 export function opReiniciarLista(actual, campoLista, generadoEn) {
   const g = typeof generadoEn === "string" ? generadoEn : null;
   const lc = esObjeto(actual && actual[campoLista]) ? actual[campoLista] : null;

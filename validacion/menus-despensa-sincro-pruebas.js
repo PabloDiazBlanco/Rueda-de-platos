@@ -7,7 +7,9 @@
 // comentario de cada uno).
 
 import { congelar } from "sincro-sellos";
-import { aplicarOperacion, leerDocumento } from "sincro-operaciones";
+import { aplicarOperacion, leerDocumento, crearRegistro } from "sincro-operaciones";
+import { cubre } from "sincro-cola";
+import { menuParaExportar, sinCamposTecnicos } from "exportacion";
 import { CLAVE_DATOS, datosNuevos } from "datos-operaciones";
 import {
   MENUS, CLAVES_MENUS, OPERACIONES_MENUS, HISTORY_MAX, migrarMenu, migrarHistorial, entradaActual, selloMaximoMenu,
@@ -71,9 +73,9 @@ function grupoMenusMigracion() {
           const otraPosicion = migrarMenu([sinId, hueco("a1")]);
           let mayor = "no";
           try {
-            migrarMenu({ version: 2, slots: [] });
+            migrarMenu({ version: 2, slots: [] }, MENUS.simple.menu);
           } catch (e) {
-            mayor = e.versionMayor ? "versionMayor" : "otro";
+            mayor = e.versionMayor ? `versionMayor:${e.info.clave}` : "otro";
           }
           return comparar(
             {
@@ -81,17 +83,18 @@ function grupoMenusMigracion() {
               otra: otraPosicion[0].id !== m[1].id, sobre: ids(migrarMenu({ version: 1, slots: [hueco("a1")] })),
               otraForma: json(migrarMenu({ otra: 1 })), mayor,
             },
-            { n: 2, primero: "a1", derivado: true, igual: true, otra: true, sobre: "a1", otraForma: "[]", mayor: "versionMayor" }
+            { n: 2, primero: "a1", derivado: true, igual: true, otra: true, sobre: "a1", otraForma: "[]", mayor: `versionMayor:${MENUS.simple.menu}` }
           );
         },
       },
       {
-        // Se quedan E0 y E1 (las otras no tienen id o no tienen slots, o no son objetos), y E0 es el mismo objeto (no había
-        // nada que arreglar). Un menú con el JSON roto se lee como lista vacía (`siIlegible`); data-v1 roto sigue siendo
-        // ilegible.
-        nombre: "migrarHistorial y leerDocumento: entradas sin id o sin slots fuera; un menú roto no es ilegible y data-v1 sí",
+        // Se quedan E0 y E1: las otras no tienen id, no tienen slots, no son objetos, o se quedan sin ningún hueco (una vacía,
+        // y una con solo un null y un 3: no se pueden volver a poner; revisión del código de S4a, S1). E0 es el mismo objeto (no
+        // había nada que arreglar). Un menú con el JSON roto se lee como lista vacía (`siIlegible`); data-v1 roto sigue
+        // siendo ilegible.
+        nombre: "migrarHistorial y leerDocumento: entradas sin id, sin slots o sin huecos fuera; un menú roto no es ilegible y data-v1 sí",
         ejecutar: () => {
-          const h = migrarHistorial([E0, { id: "sin" }, null, { slots: [] }, E1]);
+          const h = migrarHistorial([E0, { id: "sin" }, null, { slots: [] }, { id: "vacia", slots: [] }, { id: "nulos", slots: [null, 3] }, E1]);
           let datosRoto = "no";
           try {
             leerDocumento(REG.clave(D), D, "{roto");
@@ -218,6 +221,22 @@ function grupoMenusOperaciones() {
         },
       },
       {
+        // E0 (t1) y E1 (t2); deshacer (t3) vuelve a poner E0: su hueco a1 existe otra vez, pero un cambio de raciones de t2,5
+        // es anterior al menú puesto (t3) → hecha. Y una `generarMenu` de E1 con otro id de operación (t4), con e1 ya en el
+        // historial: pone el menú pero no reescribe el historial (no está entre lo que cambia: el motor solo escribe eso).
+        nombre: "Raciones más viejas que un menú vuelto a poner (con el hueco existiendo), y generar con la entrada ya en el historial",
+        ejecutar: () => {
+          const { e } = aplicar(inicial(), [gen("g0", E0, t(1)), gen("g1", E1, t(2)), desh("d1", "e1", "e0", t(3))]);
+          const raciones = aplicar(e, [rac("h1", "a1", { protein: 2 }, t(2.5))]).resultados;
+          const conE1 = { ...e, [HK]: [E1, ...e[HK]] };
+          const r = aplicarOperacion(REG, gen("g9", E1, t(4)), congelar(conE1), T0 + DIA);
+          return comparar(
+            { raciones, resultado: r.resultado, menu: ids(r.estados[MK]), historialIntacto: r.estados[HK] === conE1[HK] },
+            { raciones: "hecha", resultado: "aplicada", menu: "b1,b2", historialIntacto: true }
+          );
+        },
+      },
+      {
         // La lista de data-v1 tiene un reinicio más nuevo (una `reiniciarLista` de una cola de antes de S4, t9): g1 (t1)
         // pone el menú y la entrada, pero no toca data-v1 (sigue GX, el mismo documento).
         nombre: "generarMenu con un reinicio de la lista más nuevo: el menú se pone y la lista se queda",
@@ -288,6 +307,56 @@ function grupoMenusPantallas() {
               otro: "null", sinRaciones: "null",
             }
           );
+        },
+      },
+      {
+        // Compactar (`cubre`, logica/sincro-cola.js, con el registro de la app): «+» otra vez sobre la misma ración quita la
+        // anterior; una {carbo} no quita una {carbo, protein} (se perdería protein); restablecer tras restablecer, sí; las del
+        // simple no quitan las del completo (otra clave).
+        nombre: "editarHueco se compacta por ración: la misma ración sí, una que cubre menos no, y el simple no toca el completo",
+        ejecutar: () => {
+          const r = (id, menu, raciones, creada, todas) => entrada(id, "editarHueco", { menu, slotId: "b1", raciones, ...(todas ? { todas: true } : {}) }, creada);
+          const c = (n, v) => cubre(REG, n, v);
+          return comparar(
+            {
+              misma: c(r("n", "completo", { carbo: 3 }, T0 + 2), r("v", "completo", { carbo: 2 }, T0 + 1)),
+              menos: c(r("n", "completo", { carbo: 3 }, T0 + 2), r("v", "completo", { carbo: 2, protein: 1 }, T0 + 1)),
+              todas: c(r("n", "completo", {}, T0 + 2, true), r("v", "completo", {}, T0 + 1, true)),
+              otroMenu: c(r("n", "simple", { carbo: 3 }, T0 + 2), r("v", "completo", { carbo: 2 }, T0 + 1)),
+            },
+            { misma: true, menos: false, todas: true, otroMenu: false }
+          );
+        },
+      },
+      {
+        // «Descargar mis datos» (ui/ajustes/exportar.js) lee cada menú con leerDocumento y lo pasa por menuParaExportar: un
+        // menú roto (`siIlegible`, lista vacía) sale null; un historial con basura, []; lo que no existe, null y []; y con
+        // marcas del motor, sinCamposTecnicos (lo que hace construirExportacion) no deja ni `_g` ni `_t`.
+        nombre: "La exportación de los menús: roto → null, historial con basura → [], sin nada → null y [], sin campos técnicos",
+        ejecutar: () => {
+          const roto = menuParaExportar(leerDocumento(REG.clave(MK), MK, "{roto"), leerDocumento(REG.clave(HK), HK, JSON.stringify([1, null, { id: "x" }])));
+          const conMarcas = E1.slots.map((s) => ({ ...s, _g: [T0, "g"], _t: { protein: [T0, "h"] }, raciones: { protein: 1.5 } }));
+          const limpio = sinCamposTecnicos(menuParaExportar(conMarcas, [E1]));
+          return comparar(
+            { roto: json(roto), nada: json(menuParaExportar(null, null)), sinTecnicos: !/"_(g|t)"/.test(json(limpio)), raciones: json(limpio.menu[0].raciones) },
+            { roto: json({ menu: null, historial: [] }), nada: json({ menu: null, historial: [] }), sinTecnicos: true, raciones: json({ protein: 1.5 }) }
+          );
+        },
+      },
+      {
+        // `siIlegible` también en `motor.leer` (una clave que no se escucha se lee del servidor en una transacción): con la
+        // definición de la clave de los menús en una clave de plantilla de prueba, un texto roto da [] y no «ilegible».
+        nombre: "siIlegible en motor.leer: un menú roto leído del servidor da una lista vacía",
+        ejecutar: async () => {
+          const m = crearMundo();
+          const nube = crearNube(m);
+          nube.escribirACiegas("prueba:menu-1", "{roto");
+          const registro = crearRegistro({ patrones: [{ patron: /^prueba:menu-[0-9]+$/, def: CLAVES_MENUS[MK] }] });
+          const p = crearAparato(m, nube, { nombre: "a" }).pestana({ registro });
+          p.motor.iniciar();
+          await m.avanzar(0);
+          const r = await p.motor.leer(["prueba:menu-1"]);
+          return comparar({ valor: json(r.valores["prueba:menu-1"]), incompletas: r.incompletas.length }, { valor: "[]", incompletas: 0 });
         },
       },
       {

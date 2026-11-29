@@ -26,7 +26,7 @@ const estiloLinea = { fontFamily: FUENTE_TEXTO, fontSize: 12.5, lineHeight: 1.5,
 const estiloEnlace = { fontFamily: FUENTE_TEXTO, fontSize: 12.5, color: "var(--green-dark)", fontWeight: 700 };
 
 // El botón de la descarga, con su estado: preparando (no se puede pulsar otra vez), descargado o el error. `fuentes`:
-// los hooks con los datos de la cuenta (ver descargarTodosMisDatos).
+// los hooks con los datos de la cuenta que aún no van por el motor (la despensa, hasta S4b; ver descargarTodosMisDatos).
 function DescargarMisDatos({ fuentes, idioma }) {
   const [estado, setEstado] = useState(null); // null | "preparando" | { ok: nombre } | { error: "lectura" | "otro" }
   const preparando = estado === "preparando";
@@ -69,7 +69,7 @@ function DescargarMisDatos({ fuentes, idioma }) {
 }
 
 // `onEliminarCuenta`: abre la ventana de «Eliminar cuenta» de Ajustes. `fuentes`: los hooks con los datos de la
-// cuenta que no van por el motor de sincronización, para la descarga (menuCompleto, menuSimple, despensa, entreno; lo
+// cuenta que no van por el motor de sincronización, para la descarga (desde R4 · S4a, solo la despensa, hasta S4b; lo
 // que va por el motor se lee del servidor: ui/ajustes/exportar.js).
 export function SeccionPrivacidad({ idioma, fuentes, onEliminarCuenta }) {
   const [retirando, setRetirando] = useState(false);

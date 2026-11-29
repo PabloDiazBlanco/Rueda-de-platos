@@ -30,7 +30,7 @@
 //   antes de S3b que no se han podido pasar a la cola del motor (motivo `copiaVieja`; abajo, `copiasViejasDelEntreno`).
 // Si cualquiera de las lecturas falla, no se descarga nada (una copia incompleta presentada como completa es peor que
 // un error) y la pantalla lo dice. Antes de entregar el ZIP se relee entero y se comprueba (`leerZip`).
-import { construirExportacion, archivosExportacion, nombreArchivoExportacion } from "exportacion";
+import { construirExportacion, archivosExportacion, nombreArchivoExportacion, menuParaExportar } from "exportacion";
 import { crearZip, leerZip } from "zip";
 import { CLAVE_DIARIO, CLAVE_FAVORITOS, CLAVES_CUERPO } from "cuerpo-diario";
 import { CLAVE_DATOS, CLAVES_DATOS } from "datos-operaciones";
@@ -58,11 +58,7 @@ async function leerClavesDelServidor(claves) {
   const { leidos } = await window.storage.transaccion(claves, (textos) => ({ escribir: {}, leidos: textos }));
   return claves.map((clave) => (leidos[clave] ? leerDocumento(MIGRACIONES[clave], clave, leidos[clave]) : null));
 }
-// Un menú y su historial, como los daban los hooks antes de S4a: el menú, null si no hay (o está vacío); el historial, [].
-const menuParaExportar = (menu, historial) => ({
-  menu: Array.isArray(menu) && menu.length ? menu : null,
-  historial: Array.isArray(historial) ? historial : [],
-});
+
 
 // El entreno, del servidor (R4, S3b; diseño de S3, §5), con la migración del motor de cada clave (a los meses hay que pasarles
 // la clave). Los meses que hay solo los sabe el índice: se lee el índice con el mes actual y los de los entrenos que no van a

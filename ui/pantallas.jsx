@@ -248,11 +248,11 @@ const PANTALLAS = {
   // 25-oct-2026; antes eran el destino `entreno-ajustes`, que ya no existe).
   // `fuentes`: para «Descargar mis datos» (Ajustes → Privacidad), lo de la cuenta que ya tienen cargado los hooks que aún
   // no van por el motor de sincronización (lo que va por él se lee del servidor: ui/ajustes/exportar.js).
-  ajustes: ({ data, idioma, perfil, entreno, params, menuCompleto, menuSimple, despensa }) => (
+  ajustes: ({ data, idioma, perfil, entreno, params, despensa }) => (
     <SettingsView
       perfil={data.perfil} data={data} onSave={perfil.savePerfil} onRepetirCuestionario={perfil.repetirCuestionarioCatalogo}
       entreno={entreno} params={params} idioma={idioma}
-      fuentes={{ menuCompleto, menuSimple, despensa, entreno }}
+      fuentes={{ despensa, entreno }}
     />
   ),
 
