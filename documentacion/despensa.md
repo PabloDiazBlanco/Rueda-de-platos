@@ -82,8 +82,8 @@ aunque se cierre la app). Las cantidades, con dos aparatos (decisión D2 de Pabl
   80 g en el otro aparato da 220 g, llegue antes lo que llegue). Descontar y devolver una comida se deciden por alimento (si
   se contó el arroz después de comer, no se vuelve a descontar de otra entrada de arroz); lo demás, por la entrada que
   toca. Lo que deshace algo (desmarcar una comida, destachar) se compara con la hora de lo que deshace: marcar, recontar y
-  desmarcar no devuelve nada. Es exacto mientras haya existencias; como mucho puede quedar de menos (nunca se descuenta dos
-  veces).
+  desmarcar no devuelve nada. Es exacto mientras haya existencias. Nunca se descuenta dos veces; lo que puede pasar es que
+  se descuente **de menos**, y entonces en la despensa queda **más** de lo que hay de verdad.
 - **El campo de la cantidad de la lista** se comporta como el de los pasos: mientras se escribe no cambia por lo que llega
   del otro aparato, y al salir solo guarda si se ha escrito algo (salir sin escribir no pisa un descuento que haya llegado).
 - **La ficha**: si solo se han usado los botones, guarda un movimiento (la diferencia con lo que había al abrirla); si se
@@ -120,8 +120,10 @@ dibujo). Los que crea el usuario: forma + pegatina, o emoji en la Lista.
 **Fecha de cambio**: hoy no la usa nada; es para el futuro aviso de revisar lo que lleva mucho sin tocarse
 (idea F2).
 
-**Limitaciones conocidas (con dos aparatos, S4b)**: un descuento repartido entre varias entradas puede quedar de menos si
-llega antes un recuento de una de ellas; tachar y destachar la misma fila sin conexión mientras el otro aparato confirma
+**Limitaciones conocidas (con dos aparatos, S4b)**: un descuento repartido entre varias entradas puede descontar de menos
+(y quedar más de lo que hay) si llega antes un recuento de una de ellas; una comida marcada en un aparato antes de que
+lleguen las compras hechas sin conexión en el otro no descuenta lo que aún no había entrado en la despensa (si no había
+nada de ese alimento, queda de más justo lo comido); tachar y destachar la misma fila sin conexión mientras el otro aparato confirma
 otro menú deja la compra en casa; dos «añadir» del mismo alimento sin verse se juntan, y si en el aparato que creó la suya
 se vuelve a tocar antes de que llegue la foto, ese cambio se descarta con el aviso; dos líneas de limpieza con el mismo
 nombre si se añaden a la vez sin verse; confirmar un menú que el otro aparato acaba de cambiar sin verlo deja confirmado

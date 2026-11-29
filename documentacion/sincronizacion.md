@@ -66,7 +66,7 @@ casos (`logica/datos-operaciones.js`, abajo, «Las operaciones de data-v1»), si
 | `ui/estado/menu.js` | `useMenu`, por el motor desde S4a (abajo, «Los menús en el motor») |
 | `ui/estado/despensa.js` | `useDespensa`, por el motor desde S4b (abajo, «La despensa en el motor»), con `marcarComida` |
 | `ui/estado/datos.js` | `useDatos` (los datos principales por el motor: `hacer` y `actual` para los hooks que los cambian) y `useEstadoMotor` (lo que dice el motor, para la cabecera y para saber si la cuenta se ha eliminado) |
-| `ui/estado/motor.js` | Lo que comparten `useCuerpo`, `useDatos`, `useEntreno` y `useMenu` (no es un hook): el motor de la sesión, arrancándolo si hace falta (`motorDeLaSesion`), y hacer una operación sin que la pantalla se rompa (`hacerConMotor`) |
+| `ui/estado/motor.js` | Lo que comparten `useCuerpo`, `useDatos`, `useEntreno`, `useMenu` y `useDespensa` (no es un hook): el motor de la sesión, arrancándolo si hace falta (`motorDeLaSesion`), y hacer una operación sin que la pantalla se rompa (`hacerConMotor`) |
 | `ui/estado/perfil.js`, `peso.js`, `catalogo.js`, `menu.js` | Mandan las operaciones de `data-v1` que deciden las `op…` (abajo, «data-v1 en el motor») |
 | `ui/marco/cabecera.jsx`, `ui/comun/aviso-motor.jsx`, `ui/comun/cerrar-sesion.jsx`, `ui/ajustes/exportar.js` | Lo que se ve: la cabecera, el aviso de D-R4-2, cerrar sesión con cambios sin enviar y «Descargar mis datos» (abajo, «Lo que ve la persona») |
 
@@ -761,7 +761,8 @@ con el porqué de sus reglas en su comentario de `logica/despensa-operaciones.js
   no queda en el historial (D1); y las copias de la app de antes de S4 siguen guardando el menú y el historial enteros desde
   la memoria hasta que se recargan. **Tras subir S4, hay que recargar la app en todos los aparatos.**
 - **La despensa en el motor (S4b)**: los límites de `despensa.md` («Limitaciones conocidas»): un descuento repartido entre
-  varias entradas puede quedar de menos según el orden; tachar y destachar sin red mientras el otro confirma otro menú deja
+  varias entradas puede descontar de menos según el orden (y quedar más de lo que hay); una comida marcada antes de que
+  lleguen las compras hechas sin conexión en el otro aparato no descuenta lo que aún no había entrado; tachar y destachar sin red mientras el otro confirma otro menú deja
   la compra en casa; confirmar un menú que el otro acaba de cambiar sin verlo; dos «añadir» o dos líneas de limpieza sin
   verse; entradas de un alimento borrado en el otro aparato (no se enseñan); un recuento más viejo que los 300 movimientos
   guardados; y una marca hecha sin red con una copia de antes de S4 (un `ponerComida` en la cola) que sale tras recargar no
