@@ -262,6 +262,13 @@ despensa-operaciones.js la despensa como operaciones del motor (R4, S4b): recuen
                          CLAVES_DESPENSA con migrarDespensaMotor, podarDespensa y selloMaximoDespensa) y lo que manda cada
                          pantalla (las op…). Lo importan sincro-registro.js, ui/estado/despensa.js, ui/estado/catalogo.js y
                          ui/ajustes/exportar.js
+comidas-meses.js       las comidas hechas, a un documento por mes (R4, S5; diseño 17): la clave del mes y su patrón
+                         (PATRONES_COMIDAS, migrarMesComidas), mesDeFechaComida (la única regla de «esta fecha tiene mes»),
+                         las operaciones de comidas que escriben en data-v1 con la versión 1 y en el mes con la 2
+                         (OPERACIONES_COMIDAS_MESES, marcarEnSuSitio, quitarEnSuSitio, esSuMarcaComida), juntar los dos
+                         sitios (fusionarComidas, juntarLegado), la mudanza (pasarComidasAMeses, directa) y qué meses leer
+                         (mesesParaExportar, mesesParaVentana, comidasAntesDe). **Desde S5a, sin conectar**: no lo importa
+                         nadie de la app (lo conecta S5b); solo validacion/
 sincro-registro.js     el registro del motor de la app (registroDeLaApp): las claves y operaciones de Cuerpo, de
                          data-v1, del entreno, de los menús y de la despensa (AREAS_DEL_MOTOR), juntas sin que una tape a otra (juntarAreas). Lo carga
                          auth-bootstrap.jsx con el motor, y validacion/ prueba con él los dos aparatos
@@ -308,6 +315,7 @@ nada:
 | `menu-operaciones` | sincro-sellos, sincro-operaciones (los resultados), versiones (`exigirVersionConocida`), datos-operaciones (`reiniciarListaEnDatos`: generar y deshacer reinician la lista en la misma operación) |
 | `despensa-operaciones` | sincro-sellos, sincro-operaciones (los resultados), versiones, despensa, lista-compra-neta (`necesidadesComida`), comida-real (`necesidadesComidaReal`), datos-operaciones (las de comidas y `quitarAlimento`, que aplican las de dos claves) |
 | `sincro-registro` | sincro-operaciones (`crearRegistro`), cuerpo-diario, datos-operaciones, entreno-operaciones, menu-operaciones, despensa-operaciones |
+| `comidas-meses` | datos-operaciones (`OPERACIONES_COMIDAS`: con data-v1 en la versión 1 se escribe con ellas; `rutaComida`, `datosNuevos`), versiones, sincro-sellos, sincro-operaciones (los resultados), grupos (`patronesAlDia`) |
 
 No importan nada: `comun`, `macros`, `seleccion`, `objetivos`, `resumen-mensual`, `i18n`, `nevera`,
 `periodo`, `mapa-corporal`, `consentimientos`, `zip`, `entreno-ejercicios`, `entreno-nombres`,

@@ -27,8 +27,10 @@ hechas y listas de la compra)**, desde S2; **y el entreno (`entreno-catalogo-v1`
 `entreno-borrador-v1` y los meses, `entreno-AAAA-MM-v1`)**, desde S3; **y los menús (`menu-v1`, `menu-simple-v1` y sus
 historiales, `history-v1` e `history-simple-v1`)**, desde S4a; **y la despensa (`despensa-v1`)**, desde S4b. Con S4b ya
 no queda ninguna clave de la nube fuera del motor. El motor lo hizo S1a. Queda (diseño, §6): las comidas por meses (S5, que
-sube la versión de `data-v1`). Cada clave va por un solo camino; lo que toca a la vez `data-v1` y la despensa (marcar una
-comida, borrar un alimento) son, desde S4b, operaciones de las dos claves.
+sube la versión de `data-v1`; diseño en `local/auditoria-2026-11/17-r4-s5-comidas-por-meses.md`, aprobado por Pablo el 29-nov). Va
+en dos partes: **S5a**, la lógica sin conectar (abajo, «Las comidas por meses (S5a)»), y **S5b**, conectarla. Cada clave va por
+un solo camino; lo que toca a la vez `data-v1` y la despensa (marcar una comida, borrar un alimento) son, desde S4b, operaciones
+de las dos claves.
 
 **S4 va en dos partes, por área** (diseño en `local/auditoria-2026-11/16-r4-s4-menus-despensa.md`, aprobado por Pablo el
 28-nov): S4a, los menús (abajo, «Los menús en el motor»); S4b, la despensa y lo que toca a la vez `data-v1` y la despensa
@@ -60,6 +62,7 @@ casos (`logica/datos-operaciones.js`, abajo, «Las operaciones de data-v1»), si
 | `logica/sincro-registro.js` | El registro de la app (`registroDeLaApp`): las áreas que van por el motor (`AREAS_DEL_MOTOR`: Cuerpo, `data-v1` y el entreno), juntas sin que un nombre repetido tape a otro (`juntarAreas`, lanza; también si una clave fija encaja en un patrón). Lo crea `auth-bootstrap.jsx` y lo usa `validacion/` tal cual |
 | `logica/menu-operaciones.js` | Las de los menús (`CLAVES_MENUS`, `OPERACIONES_MENUS`): generar, deshacer y las raciones de un hueco, su migración (`migrarMenu`, `migrarHistorial`), el menú actual (`entradaActual`) y lo que manda cada pantalla (`opGenerar`, `opDeshacer`, `opHueco`). Abajo, «Los menús en el motor (S4a)» |
 | `logica/despensa-operaciones.js` | Las de la despensa (`CLAVES_DESPENSA`, `OPERACIONES_DESPENSA`): recuentos y movimientos, la compra, la confirmación, la limpieza, y las tres que tocan también `data-v1` (marcar y desmarcar una comida, borrar un alimento); su migración determinista, su poda y su `selloMaximo`, y lo que manda cada pantalla. Abajo, «La despensa en el motor (S4b)» |
+| `logica/comidas-meses.js` | Las comidas hechas por meses (S5): la clave del mes con plantilla (`PATRONES_COMIDAS`), su migración, las operaciones de comidas (con `data-v1` en la versión 1, en él; con la 2, en el mes), juntar los dos sitios (`fusionarComidas`, `juntarLegado`), la mudanza (`pasarComidasAMeses`, directa) y qué meses leer. **En S5a, sin conectar.** Abajo, «Las comidas por meses (S5a)» |
 | `logica/entreno-operaciones.js` | Las del entreno (`CLAVES_ENTRENO`, `PATRONES_ENTRENO`, `OPERACIONES_ENTRENO`): el catálogo, el entreno en curso, terminarlo y las directas que leen todos los meses; lo que manda cada pantalla (`opGuardarRutina`, `opEditarPropio`, `opPersonalizar`, `opAjustes`, `opAviso`, `opPonerBorrador`, `argsEditarSesion`) y el paso de las copias viejas del aparato (`opsDeLasCopiasViejas`) |
 | `ui/estado/cuerpo.js` | El primer hook que fue por el motor (`useCuerpo`) |
 | `ui/estado/entreno.js` | `useEntreno`, por el motor desde S3b (abajo, «El entreno en el motor») |
@@ -509,6 +512,41 @@ con el porqué de sus reglas en su comentario de `logica/despensa-operaciones.js
   vacía, como antes (`despensaParaExportar`). Ya no recibe ningún hook.
 - **La cabecera** dice ya lo de todo lo que se guarda en la cuenta.
 
+## Las comidas por meses (S5a)
+
+Las comidas hechas (`data-v1.comidasCompletadas`, con sus sellos `comidas.<fecha>.<tipo>`) son lo que más pesa de `data-v1`
+(arriba, «El tamaño de `_sellos`»). S5 las lleva a un documento por mes, `rueda-de-platos:comidas-AAAA-MM-v1`, con **la misma
+forma de dentro y la misma ruta de los sellos**, y sube `data-v1` a la versión 2 (diseño 17, `local/auditoria-2026-11/`). S5a
+deja escrita la lógica en `logica/comidas-meses.js`, con sus casos, **sin conectarla**: no entra en el registro de la app y
+`VERSIONES.datos` sigue en la 1, así que la app guarda las comidas como hasta ahora. Lo que hay:
+
+- **La clave del mes**: `claveMesComidas(mes)`, con plantilla (`PATRON_MES_COMIDAS`, de 1970 a 2099, con su prefijo propio: no se
+  solapa con los meses del entreno) y su migración (`migrarMesComidas`: completa `version`, `mes` y `comidasCompletadas`, pasa los
+  `true` a `{ hecha: true }`, conserva lo que no conoce; con una versión mayor lanza, y algo que no es un documento es ilegible,
+  nunca un mes vacío). `VERSIONES.comidasMes` y su forma en `versionConocida` (`logica/versiones.js`); su patrón, en
+  `firestore.rules` (con sus pruebas: **hay que publicar esas reglas antes de subir S5b**).
+- **`mesDeFechaComida(fecha)`**, la única regla de «esta fecha tiene mes»: un día que existe (no solo con la forma: «2026-02-30»
+  no), con un año del rango. La usan todas las piezas que lo deciden.
+- **Las operaciones de comidas**, con los mismos nombres de siempre (`ponerComida`, `quitarComida`; las de la despensa usarán
+  `marcarEnSuSitio` y `quitarEnSuSitio`). Claves: `data-v1` **siempre** y el mes de la fecha (`sinCargar` por el mes). **Escriben
+  donde toque según la versión del `data-v1` que leen**: con la 1, en el legado, exactamente con la lógica de siempre (la de
+  `OPERACIONES_COMIDAS` de `datos-operaciones.js`); con la 2, en el mes, poniendo el mes dentro de `comidasDesde`/`comidasHasta`.
+  Tienen que ganar al sello de la ruta en los dos sitios. Así, hasta la mudanza, todo funciona como en S4b (ronda 1 de la revisión
+  del diseño, M2: una copia sin S5 que marca sin conexión compara con los mismos sellos, y la despensa no puede quedar descontada
+  con la comida desmarcada).
+- **Juntar los dos sitios** (`fusionarComidas`): por cada ruta, vale la fuente con el sello efectivo más nuevo (el criterio de
+  `gana`); sin entrada es un «quitar»; en un empate, la última fuente que la tiene (los meses van al final). `juntarLegado` es el
+  «legado de la visita» que guardará `useDatos`: se junta, nunca se sustituye, y no recoge lo pendiente de la cola.
+- **La mudanza** (`pasarComidasAMeses {meses}`, directa): lleva el legado a sus meses **juntando** por sello (los sellos se
+  copian tal cual), quita los días vacíos, deja en `data-v1` lo que no tiene mes y lo pone en la versión 2 con `comidasDesde` y
+  `comidasHasta`. Pide «repetir» si el legado del servidor tiene un mes que no ha leído. Antes de escribir comprueba que lo que se
+  ve no cambia (`mismasComidasVistas`); si cambiara, lanza y no escribe nada.
+- **Qué meses leer**: `mesesParaExportar` (de `min(comidasDesde, "2026-11")` al mayor de hoy y `comidasHasta`: el suelo cubre una
+  reescritura a ciegas que borre `comidasDesde`), `mesesParaVentana` (los informes de Cuerpo: de un día a hoy, sin futuros) y
+  `comidasAntesDe`. Y `datosConComidas`, `data-v1` con las comidas de los dos sitios dentro, para la descarga.
+
+`datos-operaciones.js` exporta ahora `OPERACIONES_COMIDAS` (sin cambiarlas): es lo que usa este módulo con la versión 1.
+
 ## Sellos y reloj del motor
 
 - `_sellos: { "<ruta del dato>": [creada, id] }`. La ruta la elige la operación (`dias.<fecha>.sueno`,
@@ -820,6 +858,13 @@ y la app con dos aparatos con el registro de verdad (generar y verlo en el otro,
 de la cola sin volver al historial, los dos generan o deshacen sin verse, deshacer sin ver un menú generado antes, raciones
 del mismo hueco en los dos, un menú dañado y uno de una versión más nueva). La app entera con dos aparatos (iframes) sobre una
 nube falsa se probó además en un arnés que no está en el repositorio (`local/arnes/r4-s4a/`).
+
+`validacion/comidas-meses-pruebas.js` (cinco grupos «Comidas por meses (R4, S5a)»): la clave, la fecha y el mes (con la
+migración y los meses que se leen), las operaciones según la versión de `data-v1`, juntar los dos sitios (con el legado de la
+visita), la mudanza (cada caso de la tabla de §6.3 del diseño, con su red) y dos aparatos con `data-v1` en la versión 1. Usa un
+registro de prueba (`data-v1` sin sus `ponerComida`/`quitarComida`, y el área de las comidas por meses, con `juntarAreas`). Con
+`VERSIONES.datos` aún en la 1, los casos con un `data-v1` de la versión 2 le dan a `aplicar` el documento sin migrarlo, y la mudanza
+por el motor se prueba en S5b.
 
 `validacion/grupos-pruebas.js` (cinco grupos «Grupos del catálogo»): la regla común de `logica/grupos.js`, las operaciones
 de los grupos (sobre documentos pequeños, con el registro de la app), lo que manda cada pantalla, siete casos de dos aparatos

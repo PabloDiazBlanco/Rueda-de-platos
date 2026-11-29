@@ -55,7 +55,9 @@ mis datos» y de los estudios: **si cambias la forma de algo guardado, actualíz
   verificado** (`request.auth.token.email_verified`: verificación estricta, la misma que aplica la app con
   `VerificarCorreoScreen`, `arquitectura.md`; las de Google llegan verificadas); `users/{uid}` es de solo
   lectura; en `keys/` solo se aceptan las claves de la tabla de abajo (y los meses del entreno de 1970 a 2099,
-  el mismo rango que `ANIO_MIN_ENTRENO`/`ANIO_MAX_ENTRENO` de `entreno-calculo.js`), con un único
+  el mismo rango que `ANIO_MIN_ENTRENO`/`ANIO_MAX_ENTRENO` de `entreno-calculo.js`; y, para R4 · S5, los meses de
+  comidas `comidas-AAAA-MM-v1`, con el mismo rango, el de `ANIO_MIN_COMIDAS`/`ANIO_MAX_COMIDAS` de `comidas-meses.js`:
+  hasta que se conecte S5 la app no los escribe, y hay que publicar esas reglas antes de subirlo), con un único
   campo `value` de texto, de hasta 1 048 000 caracteres (justo por debajo del tope de 1 MiB de Firestore, para
   no bloquear nunca a una cuenta con muchos datos). Listar la colección está
   denegado, lo que garantiza que nadie use `storage.list()`. Se puede leer y borrar una clave propia que no
@@ -115,6 +117,7 @@ mis datos» y de los estudios: **si cambias la forma de algo guardado, actualíz
 | `rueda-de-platos:entreno-indice-v1` | `useEntreno`, por el motor (lo pone al día terminar un entreno o lo rehace una operación directa; nunca la memoria de un aparato) | 1 + `calculo` (`CALCULO_INDICE`) | `migrarIndice`; en el motor, `migrarIndiceMotor` (no toca `calculo` ni crea `rutinas`) | sí |
 | `rueda-de-platos:entreno-borrador-v1` | `useEntreno`, por el motor | 1 | `migrarBorrador` | sí, «Entreno (R4, …)» |
 | `rueda-de-platos:entreno-AAAA-MM-v1` | `useEntreno` (un documento por mes), por el motor (clave con plantilla: se escucha mientras se usa) | 1 | `migrarMes` (en el motor, con la clave) | sí, «Entreno (R4, …)» |
+| `rueda-de-platos:comidas-AAAA-MM-v1` | **Todavía nadie** (R4, S5a: la lógica está en `logica/comidas-meses.js`, sin conectar; S5b lo conecta). Las comidas hechas de un mes, con la misma forma de dentro que `data-v1.comidasCompletadas` | 1 (`VERSIONES.comidasMes`; por su forma en `versionConocida`) | `migrarMesComidas` (con la clave) | sí, «Comidas por meses (R4, S5a)» |
 | `rueda-de-platos:cuerpo-diario-v1` | `useCuerpo`, **por el motor de sincronización** (R4, S1b: operaciones, cola y escucha en vivo; `sincronizacion.md`) | 1 | `migrarDiario` (`logica/cuerpo-diario.js`) | sí |
 | `rueda-de-platos:informes-favoritos-v1` | `useCuerpo`, por el motor de sincronización | 1 | `migrarFavoritos` | sí |
 | `rueda-de-platos:push-token-v1` | nadie: `auth-bootstrap.jsx` solo lo borra (texto plano; retirado, R8: las reglas ya no lo aceptan) | — | — | no |
