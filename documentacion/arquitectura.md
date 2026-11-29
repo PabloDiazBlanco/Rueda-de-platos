@@ -315,7 +315,7 @@ nada:
 | `menu-operaciones` | sincro-sellos, sincro-operaciones (los resultados), versiones (`exigirVersionConocida`), datos-operaciones (`reiniciarListaEnDatos`: generar y deshacer reinician la lista en la misma operación) |
 | `despensa-operaciones` | sincro-sellos, sincro-operaciones (los resultados), versiones, despensa, lista-compra-neta (`necesidadesComida`), comida-real (`necesidadesComidaReal`), datos-operaciones (las de comidas y `quitarAlimento`, que aplican las de dos claves) |
 | `sincro-registro` | sincro-operaciones (`crearRegistro`), cuerpo-diario, datos-operaciones, entreno-operaciones, menu-operaciones, despensa-operaciones |
-| `comidas-meses` | datos-operaciones (`OPERACIONES_COMIDAS`: con data-v1 en la versión 1 se escribe con ellas; `rutaComida`, `datosNuevos`), versiones, sincro-sellos, sincro-operaciones (los resultados), grupos (`patronesAlDia`) |
+| `comidas-meses` | datos-operaciones (`OPERACIONES_COMIDAS`: con data-v1 en la versión 1 se escribe con ellas; `CLAVE_DATOS`, `rutaComida`, `datosNuevos`), versiones, sincro-sellos, sincro-operaciones (los resultados), grupos (`patronesAlDia`) |
 
 No importan nada: `comun`, `macros`, `seleccion`, `objetivos`, `resumen-mensual`, `i18n`, `nevera`,
 `periodo`, `mapa-corporal`, `consentimientos`, `zip`, `entreno-ejercicios`, `entreno-nombres`,

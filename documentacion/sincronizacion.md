@@ -537,10 +537,14 @@ deja escrita la lógica en `logica/comidas-meses.js`, con sus casos, **sin conec
 - **Juntar los dos sitios** (`fusionarComidas`): por cada ruta, vale la fuente con el sello efectivo más nuevo (el criterio de
   `gana`); sin entrada es un «quitar»; en un empate, la última fuente que la tiene (los meses van al final). `juntarLegado` es el
   «legado de la visita» que guardará `useDatos`: se junta, nunca se sustituye, y no recoge lo pendiente de la cola.
-- **La mudanza** (`pasarComidasAMeses {meses}`, directa): lleva el legado a sus meses **juntando** por sello (los sellos se
-  copian tal cual), quita los días vacíos, deja en `data-v1` lo que no tiene mes y lo pone en la versión 2 con `comidasDesde` y
-  `comidasHasta`. Pide «repetir» si el legado del servidor tiene un mes que no ha leído. Antes de escribir comprueba que lo que se
-  ve no cambia (`mismasComidasVistas`); si cambiara, lanza y no escribe nada.
+- **La mudanza** (`pasarComidasAMeses {meses}`, directa): lleva el legado a sus meses **juntando** por sello efectivo (los
+  sellos se copian tal cual). En un empate sin sello efectivo, el mes recibe la comida si no la tiene, y un «quitar» si no tiene
+  nada en esa ruta (si no, un «quitar» con un sello de más de 24 h por delante desaparecería de los dos sitios). Quita los días
+  vacíos, deja en `data-v1` lo que no tiene mes y lo pone en la versión 2 con `comidasDesde` y `comidasHasta`. Pide «repetir» si el
+  legado del servidor tiene un mes que no ha leído. Antes de escribir, **dos redes**: que lo que se ve no cambia
+  (`mismasComidasVistas`) y que cada sello de comida de `data-v1` llega a su mes igual o superado (`sellosLlevados`: un «quitar»
+  que se quedara por el camino no cambiaría lo que se ve, pero dejaría volver esa comida). Si alguna falla, lanza y no escribe
+  nada.
 - **Qué meses leer**: `mesesParaExportar` (de `min(comidasDesde, "2026-11")` al mayor de hoy y `comidasHasta`: el suelo cubre una
   reescritura a ciegas que borre `comidasDesde`), `mesesParaVentana` (los informes de Cuerpo: de un día a hoy, sin futuros) y
   `comidasAntesDe`. Y `datosConComidas`, `data-v1` con las comidas de los dos sitios dentro, para la descarga.
