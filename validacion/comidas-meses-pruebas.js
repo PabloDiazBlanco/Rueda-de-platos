@@ -555,11 +555,15 @@ function grupoMudanza() {
           const a = directa({ [D]: DQ, [KM]: null }, ["2026-11"], T0 + DIA);
           const conSuyo = { version: 1, mes: "2026-11", comidasCompletadas: {}, _sellos: { [r]: [T0 - HORA, "m"] } };
           const b = directa({ [D]: DQ, [KM]: conSuyo }, ["2026-11"], T0 + DIA);
+          // Un «quitar» con un sello dañado (`[0, ""]`) no se lleva: el mes no se crea vacío (ronda 2 de la revisión, S4), y
+          // data-v1 queda en la 2 sin él.
+          const c = directa({ [D]: { version: 1, comidasCompletadas: {}, _sellos: { [r]: [0, ""] } }, [KM]: null }, ["2026-11"], T0 + DIA);
           return comparar(
-            { a: a.resultados, aMes: cj(a.e[KM]), aDatos: cj(a.e[D]), bMes: cj(b.e[KM]) },
+            { a: a.resultados, aMes: cj(a.e[KM]), aDatos: cj(a.e[D]), bMes: cj(b.e[KM]), cMes: json(c.e[KM]), cDatos: cj(c.e[D]) },
             {
               a: "aplicada", aMes: cj({ version: 1, mes: "2026-11", comidasCompletadas: {}, _sellos: { [r]: [T0 + 4 * DIA, "futq"] } }),
               aDatos: cj({ version: 2, _sellos: {}, comidasDesde: "2026-11", comidasHasta: "2026-11" }), bMes: cj(conSuyo),
+              cMes: "null", cDatos: cj({ version: 2, _sellos: {}, comidasDesde: "2026-11", comidasHasta: "2026-11" }),
             }
           );
         },

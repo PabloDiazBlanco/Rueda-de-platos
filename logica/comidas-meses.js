@@ -480,7 +480,9 @@ function pasarComidasAMeses(estados, a, ctx) {
     const c = compararSellos(sD, sM);
     // En un empate, con la misma regla que `fusionarComidas` (la que tenga la entrada), y un «quitar» de data-v1 solo si el
     // mes no tiene nada en esa ruta (M1, arriba): así la red de abajo no salta por un caso que lo que se ve ya resolvía igual.
-    const mesSinNada = !enM && esCero(selloDe(M, ruta));
+    // Y solo si el «quitar» trae un sello de verdad: uno dañado (`[0, ""]`, un texto) vale hora 0 en los dos sitios y la poda lo
+    // quitaría al escribir, así que solo crearía un mes vacío (ronda 2 de la revisión del código de S5a, S4).
+    const mesSinNada = !enM && esCero(selloDe(M, ruta)) && !esCero(normalizarSello(sellosD[ruta]));
     if (!(c > 0 || (c === 0 && (enD ? !enM : mesSinNada)))) continue;
     let nuevo = M;
     if (enD || enM) {
