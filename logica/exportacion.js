@@ -101,8 +101,6 @@ export function marcasATexto(valor) {
   return valor;
 }
 
-// Una copia de `valor` sin los campos técnicos del motor (`CAMPOS_TECNICOS`), en cualquier profundidad. Lo demás se
-// copia tal cual; no toca lo que recibe (lo que se ve en pantalla viene congelado del motor).
 // Un menú y su historial para `datos.json`, como los daban los hooks antes de R4 · S4a (desde entonces se leen del servidor,
 // ui/ajustes/exportar.js): el menú, null si no hay o está vacío (lo que da la migración del motor con un menú dañado:
 // `siIlegible`); el historial, una lista (vacía si no hay). Así `datos.json` no cambia ni de forma ni de valores.
@@ -110,6 +108,8 @@ export function menuParaExportar(menu, historial) {
   return { menu: Array.isArray(menu) && menu.length ? menu : null, historial: Array.isArray(historial) ? historial : [] };
 }
 
+// Una copia de `valor` sin los campos técnicos del motor (`CAMPOS_TECNICOS`), en cualquier profundidad. Lo demás se
+// copia tal cual; no toca lo que recibe (lo que se ve en pantalla viene congelado del motor).
 export function sinCamposTecnicos(valor) {
   if (Array.isArray(valor)) return valor.map(sinCamposTecnicos);
   if (!valor || typeof valor !== "object") return valor;

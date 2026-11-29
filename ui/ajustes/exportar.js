@@ -59,7 +59,6 @@ async function leerClavesDelServidor(claves) {
   return claves.map((clave) => (leidos[clave] ? leerDocumento(MIGRACIONES[clave], clave, leidos[clave]) : null));
 }
 
-
 // El entreno, del servidor (R4, S3b; diseño de S3, §5), con la migración del motor de cada clave (a los meses hay que pasarles
 // la clave). Los meses que hay solo los sabe el índice: se lee el índice con el mes actual y los de los entrenos que no van a
 // salir y, si el índice trae meses que no se han leído, se repite con ellos (en la misma transacción que el índice, para que
