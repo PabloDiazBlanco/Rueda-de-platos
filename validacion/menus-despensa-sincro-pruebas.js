@@ -245,6 +245,24 @@ function grupoMenusOperaciones() {
         },
       },
       {
+        // Repetidas con la foto de data-v1 aún sin llegar (revisión del código de S4b, S1): el menú ya es el de g1 (su `_g`)
+        // pero data-v1 sigue con la lista de antes (G0, con el arroz tachado). Repetir g1 vuelve a poner la lista vacía de
+        // E1 (aplicada, solo data-v1); con data-v1 ya al día (su sello), hecha. Igual deshacer (d1, que volvió a E0: la lista de E0).
+        nombre: "generarMenu y deshacerMenu repetidas vuelven a poner la lista si lo que se ve aún no la tiene; si ya la tiene, hecha",
+        ejecutar: () => {
+          const tras = aplicar(inicial(), [gen("g1", E1, t(1))]).e;
+          const fotoVieja = { ...tras, [D]: datosConLista() };
+          const r1 = aplicarOperacion(REG, gen("g1", E1, t(1)), congelar(fotoVieja), T0 + DIA);
+          const r2 = aplicarOperacion(REG, gen("g1", E1, t(1)), congelar(tras), T0 + DIA);
+          const conD = aplicar(inicial(), [gen("g0", E0, t(1)), gen("g1", E1, t(2)), desh("d1", "e1", "e0", t(3))]).e;
+          const r3 = aplicarOperacion(REG, desh("d1", "e1", "e0", t(3)), congelar({ ...conD, [D]: datosConLista() }), T0 + DIA);
+          return comparar(
+            { r1: `${r1.resultado}|${json(r1.estados[D].listaCompra)}|${r1.estados[MK] === fotoVieja[MK]}`, r2: r2.resultado, r3: `${r3.resultado}|${r3.estados[D].listaCompra.generadoEn}` },
+            { r1: `aplicada|${json({ marcados: {}, generadoEn: E1.generatedAt })}|true`, r2: "hecha", r3: `aplicada|${E0.generatedAt}` }
+          );
+        },
+      },
+      {
         // La lista de data-v1 tiene un reinicio más nuevo (una `reiniciarLista` de una cola de antes de S4, t9): g1 (t1)
         // pone el menú y la entrada, pero no toca data-v1 (sigue GX, el mismo documento).
         nombre: "generarMenu con un reinicio de la lista más nuevo: el menú se pone y la lista se queda",

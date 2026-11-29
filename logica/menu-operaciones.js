@@ -183,11 +183,20 @@ function conLista(estados, m, generadoEn, ctx) {
   const r = reiniciarListaEnDatos(estados, m.lista, generadoEn, ctx);
   return r ? r.estados : {};
 }
+// Una operación de menú repetida (el menú ya es el suyo): vuelve a poner lo suyo de data-v1, la lista, si aún no lo tiene.
+// En el servidor no cambia nada (data-v1 ya lleva su sello, escrito en la misma transacción que el menú). Pero en lo que se
+// ve, una confirmada se vuelve a aplicar sobre cada foto, y las fotos del menú y de data-v1 llegan por separado: sin esto,
+// con la del menú ya llegada y la de data-v1 aún no, la lista que se ve volvería un instante a la de antes. Lo que se ve no va
+// nunca hacia atrás (como `terminarSesion` con el índice en S3; revisión del código de S4b, S1).
+function repetida(estados, m, generadoEn, ctx) {
+  return reiniciarListaEnDatos(estados, m.lista, generadoEn, ctx) || hecha();
+}
 
 const OPERACIONES = {
   // { menu, entrada: { id, generatedAt, slots } }: el menú recién generado (lo genera la pantalla: `generateMenu` es
   // aleatorio y tiene que ir decidido en la operación) y su entrada del historial, con la hora real en `generatedAt` (se
-  // enseña en el historial). En orden: si el menú ya es el de esta operación (repetida tras una respuesta perdida), hecha;
+  // enseña en el historial). En orden: si el menú ya es el de esta operación (repetida tras una respuesta perdida), hecha
+  // (salvo la lista, si lo que se ve aún no la tiene: `repetida`);
   // si no gana al menú actual (otro aparato generó o deshizo **después**), hecha, sin entrar en el historial (D1); si gana,
   // pone el menú con su `_g`, la entrada la primera del historial (si no estaba), recorta a 8 y reinicia la lista.
   generarMenu: {
@@ -204,7 +213,8 @@ const OPERACIONES = {
       const menu = lista(estados[m.menu]);
       const historial = lista(estados[m.historial]);
       const sello = selloDelMenu(menu);
-      if (esLaMisma(ctx, sello) || !ganaAl(ctx, sello)) return hecha();
+      if (esLaMisma(ctx, sello)) return repetida(estados, m, generadoEnDe(e), ctx);
+      if (!ganaAl(ctx, sello)) return hecha();
       const huecos = e.slots.map(sinMarcas);
       const nuevoHistorial = historial.some((x) => esObjeto(x) && x.id === e.id)
         ? historial
@@ -219,7 +229,8 @@ const OPERACIONES = {
       };
     },
   },
-  // { menu, idEntrada, idAnterior }: vuelve al menú de antes. En orden: (1) el menú ya es el de esta operación → hecha;
+  // { menu, idEntrada, idAnterior }: vuelve al menú de antes. En orden: (1) el menú ya es el de esta operación → hecha
+  // (salvo la lista, como en generarMenu);
   // (2) no gana al menú actual (otro aparato generó o deshizo **después**) → hecha; (3) `idEntrada` ya no está en el
   // historial (ya deshecho, también si lo deshizo el otro aparato: repetida no es lo mismo que superada) → hecha, sin
   // aviso; (4) el menú actual ya no es `idEntrada` (otro aparato generó **antes** otro sin que este lo viera) → descartada,
@@ -237,7 +248,11 @@ const OPERACIONES = {
       const menu = lista(estados[m.menu]);
       const historial = lista(estados[m.historial]);
       const sello = selloDelMenu(menu);
-      if (esLaMisma(ctx, sello) || !ganaAl(ctx, sello)) return hecha();
+      if (esLaMisma(ctx, sello)) {
+        const puesta = historial.find((x) => esObjeto(x) && x.id === a.idAnterior);
+        return puesta ? repetida(estados, m, generadoEnDe(puesta), ctx) : hecha();
+      }
+      if (!ganaAl(ctx, sello)) return hecha();
       if (!historial.some((x) => esObjeto(x) && x.id === a.idEntrada)) return hecha();
       if (entradaActual(menu, historial) !== a.idEntrada) return descartada();
       const anterior = historial.find((x) => esObjeto(x) && x.id === a.idAnterior);
