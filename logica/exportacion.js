@@ -171,7 +171,8 @@ export function sesionesParaExportar(meses, cola) {
 //   ahora (ms), zonaHoraria (texto o null), idioma,
 //   cuenta: { autenticacion: { email, proveedor, emailVerificado, creada, ultimoAcceso }, ficha, buzon,
 //             consentimientos: { <id del documento>: contenido } }  (lo leído de Firebase, con sus marcas de tiempo)
-//   datos (data-v1), menus: { completo: { menu, historial }, simple: { menu, historial } }, despensa,
+//   datos (data-v1; desde R4 · S5b, con las comidas de sus meses juntas en `comidasCompletadas`, donde siempre: lo hace
+//   ui/ajustes/exportar.js, y aquí no cambia nada), menus: { completo: { menu, historial }, simple: { menu, historial } }, despensa,
 //   entreno: { catalogo, meses (documentos de mes), cola, enCurso }, cuerpo: { diario, favoritos }, periodo,
 //   cambiosSinGuardar (las entradas de `motor.sinGuardar()`)
 // No modifica nada de lo que recibe. Lo que guarda la app sale sin los campos técnicos del motor (`sinCamposTecnicos`).
