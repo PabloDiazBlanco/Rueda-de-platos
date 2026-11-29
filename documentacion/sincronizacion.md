@@ -499,7 +499,7 @@ con el porqué de sus reglas en su comentario de `logica/despensa-operaciones.js
 | `confirmarMenu {menuId, slotIds, hoy, fecha}` · `quitarConfirmacion {fecha}` | Como `confirmarMenu` y `quitarConfirmacion` de `logica/despensa.js`; confirmar el confirmado solo sella |
 | `comprar {fila, zona, confirmado, fecha}` · `desComprar {key, confirmado, fecha}` | Tachar (el stock entra siempre; la fila, solo si la lista sigue siendo esa) y destachar (con otra lista, hecha sin sellar) |
 | `anadirLimpieza`, `ponerLimpieza`, `quitarLimpieza`, `quitarLimpiezaComprada {ids}` | La lista de limpieza, por id; tachar es «pon» |
-| `ponerComidaConDespensa {fecha, tipo, registro, descuento, desde}` · `quitarComidaConDespensa {fecha, tipo}` | `data-v1` y despensa: la lógica de `ponerComida`/`quitarComida` y, solo si se aplica, descontar o devolver |
+| `ponerComidaConDespensa {fecha, tipo, registro, descuento, desde}` · `quitarComidaConDespensa {fecha, tipo}` | `data-v1` y despensa: la lógica de `ponerComida`/`quitarComida` y, solo si se aplica, descontar o devolver; o si es repetida (la marca ya es suya) dentro de la hora siguiente y la despensa que se ve aún no tiene sus movimientos (así no vuelve atrás un instante; fuera de esa hora, nunca: las filas de `_aplicadas` se podan y se descontaría dos veces) |
 | `quitarAlimentoConDespensa {id}` | `data-v1` y despensa: `quitarAlimento` y, si se aplica, sus entradas, su fila de la compra y sus líneas de consumos |
 
 - **`useDespensa`** carga y escucha por el motor y manda las `op…`; ya no guarda nada entero ni pone `actualizado` (lo pone
