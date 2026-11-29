@@ -2,10 +2,9 @@
 // Hook de la configuración de comidas: crear, editar y borrar ingredientes, alimentos, reglas de
 // combinación y bloques, más el estado de los modales que lo hacen (qué se está editando o a punto
 // de borrarse). Los modales en sí están en ui/catalogo/modales.jsx.
-// `alBorrarAlimento` (opcional) avisa de que un alimento ha salido del catálogo, para que otras
-// partes de la app que lo guardan por su cuenta lo quiten también (hoy, la despensa, que sigue por el camino de antes
-// hasta la subtarea S4 de R4). Se recibe como aviso en vez de importar el otro hook: los hooks de ui/estado/ no se
-// importan entre sí, los conecta app.jsx.
+// Borrar un alimento lo quita también de la despensa: desde R4 (subtarea S4b) es una sola operación que toca data-v1 y la
+// despensa a la vez (`quitarAlimentoConDespensa`, logica/despensa-operaciones.js), en vez del aviso `alBorrarAlimento` que
+// app.jsx conectaba con la despensa (que iba por el camino de antes).
 //
 // Desde R4 (subtarea S2b) cada cambio es una operación del motor de sincronización (logica/datos-operaciones.js; `datos`,
 // lo que da useDatos: `hacer` y `actual`), en vez de un `setData` que reescribía los datos enteros:
@@ -23,8 +22,9 @@
 import { useState } from "react";
 import { uid } from "comun";
 import { opGuardarEnCatalogo, opQuitarDelCatalogo, opBloque, opCrearGrupo, opGrupo, opQuitarGrupo } from "datos-operaciones";
+import { opQuitarAlimentoConDespensa } from "despensa-operaciones";
 
-export function useCatalogo(datos, { alBorrarAlimento } = {}) {
+export function useCatalogo(datos) {
   const [editing, setEditing] = useState(null); // { mode: 'new'|'edit', category, ingredient }
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [editingFrequency, setEditingFrequency] = useState(null);
@@ -68,10 +68,10 @@ export function useCatalogo(datos, { alBorrarAlimento } = {}) {
   }
 
   // Al borrar un alimento, la operación lo desvincula de cualquier ingrediente que lo usara, para no dejar referencias
-  // rotas que darían macros incorrectos silenciosamente. La despensa, por el camino de antes (alBorrarAlimento).
+  // rotas que darían macros incorrectos silenciosamente; y lo quita de la despensa (sus entradas, su fila de la compra y sus
+  // líneas de lo descontado), en la misma operación (desde S4b).
   function deleteFood(id) {
-    const r = hacer(opQuitarDelCatalogo("foods", id));
-    if (alBorrarAlimento) alBorrarAlimento(id);
+    const r = hacer(opQuitarAlimentoConDespensa(id));
     setConfirmDeleteFood(null);
     return r;
   }

@@ -20,13 +20,12 @@
 // - ya no hay `window.storage.set`, ni guardado con retardo de las raciones, ni `leidoBien` (el motor nunca escribe
 //   encima de algo que no ha leído);
 // - lo que se ve llega **congelado** del motor.
-// Tachar la lista de la compra (`marcarFila`) y marcar las comidas hechas (`ponerComida`, `quitarComida`) siguen yendo por
-// las operaciones de data-v1 desde S2b (`datos`, lo que da useDatos: `hacer` y `actual`).
+// Tachar la lista de la compra del simple (`marcarFila`) sigue yendo por las operaciones de data-v1 desde S2b (`datos`, lo
+// que da useDatos: `hacer` y `actual`). Marcar las comidas hechas está en la despensa desde S4b (abajo).
 import { useState, useRef, useEffect } from "react";
 import { uid } from "comun";
 import { generateMenu, lastPicksFromHistory } from "menu-generador";
-import { fechaISO } from "peso";
-import { opFila, opComida } from "datos-operaciones";
+import { opFila } from "datos-operaciones";
 import { MENUS, HISTORY_MAX as MAX_HISTORIAL, opGenerar, opDeshacer, opHueco } from "menu-operaciones";
 import { motorDeLaSesion, hacerConMotor } from "./motor.js";
 
@@ -166,20 +165,7 @@ export function useMenu({ menu: nombreMenu, claveMenu, claveHistorial, campoList
   return { menu, semana, setSemana, historial, cargar, generar, generando, deshacer, puedeDeshacer, toggleMarcadoCompra, updateMeal };
 }
 
-// Marca (o desmarca) el tipo de comida indicado como completado HOY — no para el día abstracto
-// "semana 1, lunes" del menú generado, que no tiene fecha real. La idea es que se marque en el
-// momento en que de verdad comes, no que quede ligado a una casilla del menú que puede cambiar
-// si regeneras. Vive en data.comidasCompletadas (persistente, como cualquier otro dato de la
-// app), completamente aparte de "menu" — regenerar el menú nunca borra este historial.
-// `registro` (B1+B3, 25-oct-2026): lo que se guarda (registroComida en logica/comida-real.js: qué
-// comida del menú era, sus macros y lo cambiado); `null` la desmarca. Sin registro, alterna como antes
-// (marca `{ hecha: true }` o desmarca).
-// Desde R4 (S2b), `ponerComida` o `quitarComida` del motor, con el día decidido aquí, al marcarla (si la operación sale
-// pasada la medianoche, sigue siendo la comida de ese día). Lo que descuenta la despensa sigue por el camino de antes
-// (despensa.alMarcarComida, que llama la pantalla) hasta S4b. Si ya está así, no hace nada.
-export function useComidasCompletadas(datos) {
-  return function toggleComidaCompletada(mealType, registro) {
-    const o = opComida(datos.actual(), { fecha: fechaISO(new Date()), tipo: mealType, registro });
-    return o ? datos.hacer(o.nombre, o.args) : "hecha";
-  };
-}
+// Marcar o desmarcar una comida como hecha **hoy** (no para el día abstracto «semana 1, lunes» del menú, que no tiene fecha
+// real) vivió aquí (`useComidasCompletadas`) hasta R4 · S4b. Desde entonces lo hace la despensa (`marcarComida`,
+// ui/estado/despensa.js): la marca de data-v1 y lo que descuenta la despensa son una sola operación
+// (`ponerComidaConDespensa`, logica/despensa-operaciones.js), y solo se descuenta si se aplica la marca.

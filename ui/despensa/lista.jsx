@@ -3,7 +3,7 @@
 // misma fila (gramos o «tengo / se acabó», zona y quitar). Es la vista de la Fase A y sigue disponible
 // siempre junto a la nevera dibujada (ui/despensa/cocina.jsx): para cambiar muchas cosas seguidas es
 // más rápida que ir abriendo puertas. Al final, la lista de limpieza de debajo del fregadero.
-import React from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Trash2, Check, Droplets } from "lucide-react";
 import { getFood } from "macros";
 import { t } from "i18n";
@@ -58,11 +58,41 @@ function ZonaDespensa({ zona, items, data, despensa, idioma }) {
   );
 }
 
-// Una entrada de la despensa. Los gramos se escriben en un campo que solo guarda al salir de él (o
-// con Intro), para poder borrar y teclear un número nuevo sin que se guarde cada pulsación; la
-// `key` con los gramos hace que el campo se rehaga si cambian desde fuera (al descontar una comida
-// o al tachar la lista de la compra). Si se está acabando (`alerta`: "poco" o "acabado", ver
-// alertasStock), la cantidad sale en rojo.
+// El campo de los gramos de una entrada. Solo guarda al salir de él (o con Intro), para poder borrar y teclear un número
+// nuevo sin que se guarde cada pulsación. Desde R4 (S4b) se hace como el de los pasos (ui/cuerpo/pasos.jsx): mientras tiene
+// el foco no se pone al día con lo que llega del otro aparato (antes, su `key` llevaba los gramos y se rehacía en cuanto
+// cambiaban, y se perdía lo que se estaba escribiendo), y al salir **solo manda un recuento si se ha escrito algo desde que
+// tomó el foco**: salir sin escribir con un valor viejo en el campo (llegó un descuento entretanto) mandaría un recuento que
+// borraría ese descuento (diseño de S4, §7.2). Sin el foco, enseña siempre lo que se ve.
+function CampoGramos({ item, despensa, alerta, idioma }) {
+  const [texto, setTexto] = useState(String(item.gramos));
+  const escribiendo = useRef(false);
+  const editado = useRef(false);
+  useEffect(() => { if (!escribiendo.current) setTexto(String(item.gramos)); }, [item.gramos]);
+  return (
+    <input
+      type="number"
+      min="0"
+      step="10"
+      inputMode="numeric"
+      value={texto}
+      aria-label={t(idioma, "despensa.cantidad")}
+      onChange={(e) => { editado.current = true; setTexto(e.target.value); }}
+      onFocus={() => { escribiendo.current = true; editado.current = false; }}
+      onBlur={() => {
+        escribiendo.current = false;
+        if (editado.current) despensa.editar(item.id, { gramos: Math.max(0, Math.round(Number(texto) || 0)) });
+        // Lo que se ve (el recuento recién hecho ya está en lo que se ve; si no se ha escrito, lo que haya llegado).
+        setTexto(String(item.gramos));
+      }}
+      onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
+      style={{ ...inputStyle, width: 70, padding: "5px 6px", textAlign: "right", fontSize: 13, fontWeight: 700, color: alerta ? "var(--rust)" : "var(--ink)" }}
+    />
+  );
+}
+
+// Una entrada de la despensa. Si se está acabando (`alerta`: "poco" o "acabado", ver alertasStock), la cantidad sale en
+// rojo.
 function FilaDespensa({ item, food, nombre, despensa, alerta, idioma }) {
   const conGramos = typeof item.gramos === "number";
   const agotado = conGramos ? item.gramos <= 0 : !item.tengo;
@@ -80,21 +110,7 @@ function FilaDespensa({ item, food, nombre, despensa, alerta, idioma }) {
       <span style={{ display: "flex", alignItems: "center", gap: 6, marginLeft: "auto" }}>
         {conGramos ? (
           <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
-            <input
-              key={`${item.id}:${item.gramos}`}
-              type="number"
-              min="0"
-              step="10"
-              inputMode="numeric"
-              defaultValue={item.gramos}
-              aria-label={t(idioma, "despensa.cantidad")}
-              onBlur={(e) => {
-                const g = Math.max(0, Math.round(Number(e.target.value) || 0));
-                if (g !== item.gramos) despensa.editar(item.id, { gramos: g });
-              }}
-              onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
-              style={{ ...inputStyle, width: 70, padding: "5px 6px", textAlign: "right", fontSize: 13, fontWeight: 700, color: alerta ? "var(--rust)" : "var(--ink)" }}
-            />
+            <CampoGramos item={item} despensa={despensa} alerta={alerta} idioma={idioma} />
             <span style={{ fontFamily: FUENTE_TEXTO, fontSize: 12, color: "var(--ink-soft)" }}>g</span>
           </span>
         ) : (

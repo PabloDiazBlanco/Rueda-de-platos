@@ -25,9 +25,9 @@ import { descargarTodosMisDatos } from "./exportar.js";
 const estiloLinea = { fontFamily: FUENTE_TEXTO, fontSize: 12.5, lineHeight: 1.5, color: "var(--ink)", margin: "0 0 6px" };
 const estiloEnlace = { fontFamily: FUENTE_TEXTO, fontSize: 12.5, color: "var(--green-dark)", fontWeight: 700 };
 
-// El botón de la descarga, con su estado: preparando (no se puede pulsar otra vez), descargado o el error. `fuentes`:
-// los hooks con los datos de la cuenta que aún no van por el motor (la despensa, hasta S4b; ver descargarTodosMisDatos).
-function DescargarMisDatos({ fuentes, idioma }) {
+// El botón de la descarga, con su estado: preparando (no se puede pulsar otra vez), descargado o el error. Desde R4 · S4b todo
+// se lee del servidor (ver descargarTodosMisDatos): ya no recibe los hooks.
+function DescargarMisDatos({ idioma }) {
   const [estado, setEstado] = useState(null); // null | "preparando" | { ok: nombre } | { error: "lectura" | "otro" }
   const preparando = estado === "preparando";
 
@@ -35,7 +35,7 @@ function DescargarMisDatos({ fuentes, idioma }) {
     if (preparando) return;
     setEstado("preparando");
     try {
-      const { nombre } = await descargarTodosMisDatos(fuentes, idioma);
+      const { nombre } = await descargarTodosMisDatos(idioma);
       setEstado({ ok: nombre });
     } catch (e) {
       if (!(e && e.lectura)) console.warn("Descargar mis datos:", (e && e.message) || e);
@@ -68,10 +68,8 @@ function DescargarMisDatos({ fuentes, idioma }) {
   );
 }
 
-// `onEliminarCuenta`: abre la ventana de «Eliminar cuenta» de Ajustes. `fuentes`: los hooks con los datos de la
-// cuenta que no van por el motor de sincronización, para la descarga (desde R4 · S4a, solo la despensa, hasta S4b; lo
-// que va por el motor se lee del servidor: ui/ajustes/exportar.js).
-export function SeccionPrivacidad({ idioma, fuentes, onEliminarCuenta }) {
+// `onEliminarCuenta`: abre la ventana de «Eliminar cuenta» de Ajustes.
+export function SeccionPrivacidad({ idioma, onEliminarCuenta }) {
   const [retirando, setRetirando] = useState(false);
   const firmas = resumenFirmas(window.consentimientos);
   // Una fecha que faltara (no debería: las firmas se releen del servidor al entrar) sale como «—», sin inventarla.
@@ -103,7 +101,7 @@ export function SeccionPrivacidad({ idioma, fuentes, onEliminarCuenta }) {
       </div>
 
       <div style={{ borderTop: "1px solid var(--line)", padding: "12px 0 14px" }}>
-        <DescargarMisDatos fuentes={fuentes} idioma={idioma} />
+        <DescargarMisDatos idioma={idioma} />
         <p style={{ fontFamily: FUENTE_TEXTO, fontSize: 12, lineHeight: 1.45, color: "var(--ink-soft)", margin: "6px 0 0" }}>
           {t(idioma, "ajustes.privacidad.descargarAyuda", { donde: t(idioma, "premiumView.gestionarSuscripcion") })}
         </p>
@@ -128,7 +126,7 @@ export function SeccionPrivacidad({ idioma, fuentes, onEliminarCuenta }) {
           <p style={{ fontFamily: FUENTE_TEXTO, fontSize: 12.5, lineHeight: 1.5, color: "var(--ink-soft)", margin: "0 0 8px" }}>
             {t(idioma, "ajustes.privacidad.retirarCopia")}
           </p>
-          <DescargarMisDatos fuentes={fuentes} idioma={idioma} />
+          <DescargarMisDatos idioma={idioma} />
           <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 18 }}>
             <ModalBtn onClick={() => setRetirando(false)} variant="ghost">{t(idioma, "common.cancelar")}</ModalBtn>
             <ModalBtn

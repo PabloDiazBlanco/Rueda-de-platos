@@ -633,12 +633,12 @@ function makeFirestoreStorage(uid) {
 // `window.motor` (los hooks de ui/estado/ lo usan en vez de window.storage para sus claves).
 // **Qué claves lleva**: el sueño, los pasos y los favoritos de los informes (`cuerpo-diario-v1` e
 // `informes-favoritos-v1`, desde S1b), los datos principales (`data-v1`, desde S2b) y el entreno (el catálogo, el índice,
-// el borrador y los meses, desde S3b). El registro, con sus operaciones, está en logica/sincro-registro.js
-// (`registroDeLaApp`), para que validacion/ pruebe el mismo. Los menús y la despensa siguen por window.storage hasta su
-// subtarea (S4). Hace además lo de «por dentro»: cerrarse al cerrar sesión (borrando su
+// el borrador y los meses, desde S3b), los menús (desde S4a) y la despensa (desde S4b): desde S4b, todas las claves de la
+// nube. El registro, con sus operaciones, está en logica/sincro-registro.js (`registroDeLaApp`), para que validacion/ pruebe
+// el mismo. Hace además lo de «por dentro»: cerrarse al cerrar sesión (borrando su
 // cola), parar sus escuchas mientras se elimina la cuenta, y su protección ante versiones (R12).
 // Se carga con un import dinámico y dentro de un try. Si fallara (casi siempre, sin red al pedir sus archivos), la carga
-// de los datos principales, de Cuerpo y del entreno falla como una lectura sin conexión: la app enseña «Reintentar», y Reintentar
+// de las claves (todas desde S4b) falla como una lectura sin conexión: la app enseña «Reintentar», y Reintentar
 // vuelve a intentar arrancarlo (window.arrancarMotor). Nunca se cae al camino de antes (window.storage.set): cada clave
 // va por uno de los dos caminos, nunca por los dos.
 

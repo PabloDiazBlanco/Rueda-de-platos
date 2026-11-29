@@ -2,6 +2,10 @@
 // Cambiar una cosa de la despensa al tocarla dentro de la nevera dibujada: cuánto queda (con botones
 // rápidos de ±50/±100 g, para cuando has gastado algo sin pasar por el menú), si queda o se acabó
 // (verdura y fruta), dónde está, o quitarla. Nada se guarda hasta pulsar «Guardar».
+// Desde R4 (S4b), con dos aparatos (diseño de S4, §4.2 y §7.2): lo que se **escribe** en el campo es un recuento («tengo
+// 300 g»); si solo se han usado los botones, es un **movimiento** («he gastado 50 g»), que no borra un descuento hecho entretanto
+// en el otro aparato. Se manda lo cambiado desde que se abrió la ficha (`entrada.item` es la copia de ese momento): lo decide
+// opFicha (logica/despensa-operaciones.js).
 import React, { useState } from "react";
 import { t } from "i18n";
 import { ModalShell, Field, inputStyle, ModalBtn } from "../comun/modal.jsx";
@@ -15,16 +19,15 @@ export function EditarEntradaModal({ entrada, despensa, onClose, idioma }) {
   const [gramos, setGramos] = useState(conGramos ? String(item.gramos) : "");
   const [tengo, setTengo] = useState(!!item.tengo);
   const [zona, setZona] = useState(item.zona);
+  // Si se ha escrito en el campo de los gramos (recuento) o solo se han usado los botones (movimiento).
+  const [escrito, setEscrito] = useState(false);
 
   function sumar(delta) {
     setGramos((g) => String(Math.max(0, Math.round((Number(g) || 0) + delta))));
   }
 
   function guardar() {
-    const cambios = { zona };
-    if (conGramos) cambios.gramos = Math.max(0, Math.round(Number(gramos) || 0));
-    else cambios.tengo = tengo;
-    despensa.editar(item.id, cambios);
+    despensa.guardarFicha(item, conGramos ? { gramos: Math.max(0, Math.round(Number(gramos) || 0)), escrito, zona } : { tengo, zona });
     onClose();
   }
 
@@ -57,7 +60,7 @@ export function EditarEntradaModal({ entrada, despensa, onClose, idioma }) {
             step="10"
             inputMode="numeric"
             value={gramos}
-            onChange={(e) => setGramos(e.target.value)}
+            onChange={(e) => { setEscrito(true); setGramos(e.target.value); }}
             onKeyDown={(e) => { if (e.key === "Enter") guardar(); }}
             style={inputStyle}
           />

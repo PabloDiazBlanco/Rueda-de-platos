@@ -29,8 +29,10 @@
 // operaciones; lo que decide cada pantalla (qué operación, con qué datos, o ninguna si no cambia nada) está al final de
 // este archivo, «Lo que manda cada pantalla». Cada clave va por un solo camino (diseño, §6): nada de data-v1 pasa ya por
 // `window.storage.set`.
-// Lo que estas operaciones descuentan de la despensa (borrar un alimento, marcar una comida) sigue por el camino de antes
-// hasta S4b, que pasa la despensa al motor. Los menús van por el motor desde S4a (logica/menu-operaciones.js): generar y
+// Lo que descuentan de la despensa marcar una comida y borrar un alimento lo hacen, desde S4b, otras operaciones que tocan a
+// la vez data-v1 y la despensa (`ponerComidaConDespensa`, `quitarComidaConDespensa`, `quitarAlimentoConDespensa`,
+// logica/despensa-operaciones.js), que aplican la lógica de las de aquí; `ponerComida`, `quitarComida` y `quitarAlimento` se
+// quedan tal cual para las colas de antes (una operación nunca cambia de significado). Los menús van por el motor desde S4a (logica/menu-operaciones.js): generar y
 // deshacer reinician la lista de la compra dentro de su propia operación (`reiniciarListaEnDatos`, abajo); la operación
 // propia de data-v1 de S2b (`reiniciarLista`) se queda para las colas de antes de S4, que aún puedan tenerla.
 //
@@ -672,8 +674,8 @@ function quitarEn(campoLista, nombre, despues = (doc) => doc) {
 // Al quitar un alimento, se desvincula de los ingredientes que lo usaban (deleteFood), para no dejar referencias rotas
 // que darían macros incorrectos sin avisar. No lleva sello: no es una decisión sobre ese ingrediente, sino una
 // consecuencia, y así un cambio de alimento de ese ingrediente hecho antes en otro aparato (a otro alimento) se queda
-// llegue cuando llegue. Como hoy, la composición de los platos no se toca. La despensa (alBorrarAlimento) sigue por el
-// camino de hoy hasta S4. El enlace automático de migrateData (AUTO_LINK) no lo vuelve a enlazar con uno de la semilla:
+// llegue cuando llegue. Como hoy, la composición de los platos no se toca. La despensa la limpia, desde S4b,
+// `quitarAlimentoConDespensa` (logica/despensa-operaciones.js), que aplica esta misma operación. El enlace automático de migrateData (AUTO_LINK) no lo vuelve a enlazar con uno de la semilla:
 // no se aplica a un documento que ya va por el motor.
 function desvincularAlimento(doc, id) {
   const ingredientes = lista(doc.ingredients);
@@ -895,8 +897,8 @@ export const rutaComida = (fecha, tipo) => `comidas.${fecha}.${tipo}`;
 
 const OPERACIONES_COMIDAS = {
   // { fecha, tipo, registro }: marca la comida como hecha ese día (toggleComidaCompletada con registro), con lo que se
-  // comió (registroComida, logica/comida-real.js). El día lo decide la pantalla (hoy, al marcarla). Lo que descuenta de
-  // la despensa sigue por el camino de hoy hasta S4; entonces irán juntas, y el descuento solo si se aplica la marca.
+  // comió (registroComida, logica/comida-real.js). El día lo decide la pantalla (hoy, al marcarla). Desde S4b la app manda
+  // `ponerComidaConDespensa` (logica/despensa-operaciones.js), que aplica esta y, solo si se aplica, descuenta de la despensa.
   ponerComida: {
     claves: () => [CLAVE_DATOS],
     datos: (a) => [dato(rutaComida(a.fecha, a.tipo))],

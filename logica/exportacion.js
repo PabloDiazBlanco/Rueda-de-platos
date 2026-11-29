@@ -35,6 +35,7 @@
 //   ui/ajustes/exportar.js envía lo que se pueda y espera a que salga.
 
 import { t } from "i18n";
+import { despensaVacia } from "despensa";
 import { PRESETS_COMIDAS } from "objetivos";
 import { ejercicioPorId } from "entreno-ejercicios";
 import { nombreEjercicio } from "entreno-nombres";
@@ -108,6 +109,12 @@ export function marcasATexto(valor) {
 // `siIlegible`); el historial, una lista (vacía si no hay). Así `datos.json` no cambia ni de forma ni de valores.
 export function menuParaExportar(menu, historial) {
   return { menu: Array.isArray(menu) && menu.length ? menu : null, historial: Array.isArray(historial) ? historial : [] };
+}
+
+// La despensa para `datos.json`, como la daba el hook antes de R4 · S4b (una cuenta que nunca ha apuntado nada salía con una
+// vacía, `despensaVacia`, no con null): así `datos.json` no cambia (revisión del diseño de S4, S5).
+export function despensaParaExportar(guardada) {
+  return guardada && typeof guardada === "object" && !Array.isArray(guardada) ? guardada : despensaVacia();
 }
 
 export function sinCamposTecnicos(valor) {

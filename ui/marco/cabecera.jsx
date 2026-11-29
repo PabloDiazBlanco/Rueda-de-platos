@@ -128,8 +128,8 @@ export function Header({ estadoMotor, idioma, onOpenMenu, titulo = "header.tuRec
   );
 }
 
-// El indicador de guardado: lo que dice el motor de sincronización (R4). Desde S2b lleva los datos principales además de
-// Cuerpo; lo que aún va por el camino de antes (menús, despensa, entreno) no lo enseña aquí, como antes. Por orden de lo
+// El indicador de guardado: lo que dice el motor de sincronización (R4). Lleva Cuerpo (desde S1b), los datos principales
+// (S2b), el entreno (S3b), los menús (S4a) y la despensa (S4b): desde S4b, todo lo que se guarda en la cuenta. Por orden de lo
 // que más importa:
 // 1. «Sin guardar» («error»): el motor tiene cambios que no van a salir solos (apartados, de una versión más nueva de la
 //    app, solo en la memoria de la pestaña, o el envío parado). Antes el indicador simplemente desaparecía y el fallo no

@@ -19,7 +19,7 @@ import { GenerandoMenu } from "./generando.jsx";
 import { SelectorDia, TarjetaDia, diaDeHoy } from "./selector-dia.jsx";
 import { FUENTE_TEXTO } from "../estilos.js";
 
-export function MenuView({ menu, onGenerate, generando, onUndo, puedeDeshacer, menuWeek, setMenuWeek, history, data, onUpdateMeal, objetivos, onUpsertRule, onToggleComidaCompletada, despensa, idioma }) {
+export function MenuView({ menu, onGenerate, generando, onUndo, puedeDeshacer, menuWeek, setMenuWeek, history, data, onUpdateMeal, objetivos, onUpsertRule, despensa, idioma }) {
   // El día que se enseña (uno solo a la vez); al abrir la pantalla, hoy.
   const [dia, setDia] = useState(diaDeHoy);
   const [selectedMealId, setSelectedMealId] = useState(null);
@@ -274,16 +274,14 @@ export function MenuView({ menu, onGenerate, generando, onUndo, puedeDeshacer, m
           registro={registros.get(selectedMeal.id) || null}
           cambiosHoy={registroHoy && registroHoy.slotId === selectedMeal.id && registroHoy.cambios ? registroHoy.cambios : null}
           onToggleCompletada={() => {
-            // «Hecha»: guarda qué comida era y sus macros (lo del menú, tal cual); quitarla la borra.
-            onToggleComidaCompletada(selectedMeal.mealType, completadaHoy ? null : registroComida(data, selectedMeal));
-            despensa.alMarcarComida(selectedMeal, !completadaHoy);
+            // «Hecha»: guarda qué comida era y sus macros (lo del menú, tal cual); quitarla la borra. Desde R4 (S4b), la marca
+            // y lo que descuenta (o devuelve) la despensa son una sola operación (despensa.marcarComida).
+            despensa.marcarComida(selectedMeal, completadaHoy ? null : registroComida(data, selectedMeal));
           }}
           onGuardarCambios={(cambios) => {
             // «Cambié algo»: la comida queda hecha con lo comido de verdad, y la despensa devuelve lo que
             // hubiera descontado y descuenta eso (sin tocar el menú ni el ciclo).
-            const registro = registroComida(data, selectedMeal, cambios);
-            onToggleComidaCompletada(selectedMeal.mealType, registro);
-            despensa.alMarcarComida(selectedMeal, true, registro.cambios || null);
+            despensa.marcarComida(selectedMeal, registroComida(data, selectedMeal, cambios));
           }}
           avisoDespensa={avisoDespensa()}
           idioma={idioma}

@@ -14,7 +14,7 @@ import { t, guardarIdiomaLocal } from "i18n";
 import { datosPesajeBuzon } from "buzon-avisos";
 import { anioDeclarado } from "consentimientos";
 import { useDatos, usePremium, useCargaInicial, useVersionMayor, useEstadoMotor } from "./ui/estado/datos.js";
-import { useMenu, useComidasCompletadas, MENU_COMPLETO, MENU_SIMPLE } from "./ui/estado/menu.js";
+import { useMenu, MENU_COMPLETO, MENU_SIMPLE } from "./ui/estado/menu.js";
 import { useCatalogo } from "./ui/estado/catalogo.js";
 import { usePerfil } from "./ui/estado/perfil.js";
 import { usePeso } from "./ui/estado/peso.js";
@@ -140,9 +140,9 @@ export default function RuedaDePlatos() {
   useEffect(() => { if (idiomaDelPerfil) guardarIdiomaLocal(idiomaDelPerfil); }, [idiomaDelPerfil]);
   const menuCompleto = useMenu(MENU_COMPLETO, data, datos);
   const menuSimple = useMenu(MENU_SIMPLE, data, datos);
-  const toggleComidaCompletada = useComidasCompletadas(datos);
-  const despensa = useDespensa(data, menuCompleto.menu);
-  const catalogo = useCatalogo(datos, { alBorrarAlimento: despensa.alBorrarAlimento });
+  // La despensa recibe `datos` para marcar las comidas: desde R4 (S4b), la marca y lo que descuenta son una sola operación.
+  const despensa = useDespensa(data, menuCompleto.menu, datos);
+  const catalogo = useCatalogo(datos);
   const perfil = usePerfil(datos);
   const peso = usePeso(datos);
   const entreno = useEntreno(data);
@@ -257,7 +257,7 @@ export default function RuedaDePlatos() {
 
   const area = areaDe(tab);
   const hayPastilla = !!entreno.borrador && !entreno.sesionVisible;
-  const ctx = { data, idioma, premium, setTab, navegar, params, menuCompleto, menuSimple, toggleComidaCompletada, catalogo, perfil, peso, despensa, entreno, cuerpo };
+  const ctx = { data, idioma, premium, setTab, navegar, params, menuCompleto, menuSimple, catalogo, perfil, peso, despensa, entreno, cuerpo };
 
   return (
     <Shell>

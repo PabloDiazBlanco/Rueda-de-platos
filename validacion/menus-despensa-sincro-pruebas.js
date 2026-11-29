@@ -16,6 +16,11 @@ import {
   opGenerar, opDeshacer, opHueco,
 } from "menu-operaciones";
 import { registroDeLaApp } from "sincro-registro";
+import { despensaVacia } from "despensa";
+import {
+  CLAVE_DESPENSA, migrarDespensaMotor, podarDespensa, selloMaximoDespensa, opAnadir, opEditar, opFicha, opQuitar, opComprar,
+  opDesComprar, opLimpieza, opComidaConDespensa,
+} from "despensa-operaciones";
 import { comparar, json, T0, MIN, DIA, crearMundo, crearNube, crearAparato, abrir, estadosCola, resultadoDe, canon } from "./sincro-pruebas.js";
 
 const REG = registroDeLaApp();
@@ -54,7 +59,10 @@ const desh = (id, idEntrada, idAnterior, creada) => entrada(id, "deshacerMenu", 
 const rac = (id, slotId, raciones, creada, todas) => entrada(id, "editarHueco", { menu: "completo", slotId, raciones, ...(todas ? { todas: true } : {}) }, creada);
 
 export function gruposMenusDespensaSincro() {
-  return [grupoMenusMigracion(), grupoMenusOperaciones(), grupoMenusPantallas(), grupoMenusDosAparatos()];
+  return [
+    grupoMenusMigracion(), grupoMenusOperaciones(), grupoMenusPantallas(), grupoMenusDosAparatos(),
+    grupoDespensaMigracion(), grupoDespensaCantidades(), grupoDespensaCompras(), grupoDespensaDosClaves(), grupoDespensaPantallas(), grupoDespensaDosAparatos(),
+  ];
 }
 
 function grupoMenusMigracion() {
@@ -532,6 +540,506 @@ function grupoMenusDosAparatos() {
           await m2.avanzar(0);
           const mayor = await resultadoDe(p.motor.cargar(MK));
           return comparar({ vio, nube: ids(nube.doc(MK)), mayor }, { vio: "[]", nube: "b1,b2", mayor: "versionMayor" });
+        },
+      },
+    ],
+  };
+}
+
+// ==================== S4b: la despensa ====================
+
+const PK = CLAVE_DESPENSA;
+const AR = "f_arroz_basmati"; // carbohidratos: va a la despensa por defecto y con cantidad
+const PA = "f_pasta";
+const F = "2026-11-29";
+const s = (min) => T0 + min * MIN; // horas de las operaciones, en minutos desde T0
+const it = (id, gramos, zona = "nevera", foodId = AR) => ({ id, foodId, zona, gramos });
+const desp = (items, extra = {}) => ({ ...despensaVacia(), items, ...extra });
+const estP = (P, datos = datosNuevos()) => ({ [PK]: P, [D]: datos });
+const g = (e, id) => {
+  const i = e[PK] && e[PK].items.find((x) => x.id === id);
+  return i ? i.gramos : "—";
+};
+const rec = (id, item, gramos, creada) => entrada(id, "editarArticulo", { id: item, cambios: { gramos }, fecha: F }, creada);
+const COMIDA = { hecha: true, slotId: "s1" };
+const com = (id, gramos, creada, desde = null, foodId = AR) =>
+  entrada(id, "ponerComidaConDespensa", { fecha: F, tipo: "Comida", registro: { ...COMIDA, n: gramos }, descuento: { slotId: "s1", necesidades: [{ foodId, gramos }] }, desde }, creada);
+const qcom = (id, creada) => entrada(id, "quitarComidaConDespensa", { fecha: F, tipo: "Comida" }, creada);
+const pdesp = (id, nombre, args, creada) => entrada(id, nombre, { fecha: F, ...args }, creada);
+const ambos = (P, a, b) => [aplicar(estP(P), a), aplicar(estP(P), b)];
+
+function grupoDespensaMigracion() {
+  return {
+    grupo: "Despensa (R4, S4b): la migración y las marcas",
+    casos: [
+      {
+        // Una entrada sin id recibe uno derivado («i_…»), el mismo las dos veces (determinista, sin uid()); no se le pone
+        // `actualizado` (sin `hoy`); se conservan `_sellos` y `_aplicadas`. Una versión mayor lanza con la clave; lo que no es
+        // un objeto, una despensa vacía.
+        nombre: "migrarDespensaMotor: determinista, sin `hoy`, conserva lo técnico; versión mayor con su clave",
+        ejecutar: () => {
+          const g1 = { version: 1, items: [{ foodId: AR, zona: "nevera", gramos: 200 }], _sellos: { a: [1, "x"] }, _aplicadas: [["o", [1, "o"], null, 0]] };
+          const m1 = migrarDespensaMotor(g1);
+          const m2 = migrarDespensaMotor(g1);
+          let mayor = "no";
+          try {
+            migrarDespensaMotor({ version: 2, items: [] });
+          } catch (e) {
+            mayor = e.versionMayor ? e.info.clave : "otro";
+          }
+          return comparar(
+            { id: /^i_[0-9a-z]+$/.test(m1.items[0].id), igual: m1.items[0].id === m2.items[0].id, actualizado: "actualizado" in m1.items[0], tecnicos: !!m1._sellos && m1._aplicadas.length, mayor, vacia: json(migrarDespensaMotor([1])) },
+            { id: true, igual: true, actualizado: false, tecnicos: 1, mayor: PK, vacia: json(despensaVacia()) }
+          );
+        },
+      },
+      {
+        // 305 movimientos → la poda deja los 300 últimos (el primero que queda es el sexto, f5). Con 300, el mismo documento.
+        // selloMaximo: `_sellos` hasta T0+5, una fila de T0+9 y otra dos días por delante (no cuenta) → T0+9.
+        nombre: "podarDespensa recorta _aplicadas a 300 por número; selloMaximoDespensa mira también los movimientos",
+        ejecutar: () => {
+          const filas = (n) => Array.from({ length: n }, (_, i) => ["f" + i, [T0, "f" + i], null, 0]);
+          const P = desp([], { _aplicadas: filas(305) });
+          const podado = podarDespensa(P, T0);
+          const igual = desp([], { _aplicadas: filas(300) });
+          const conSellos = desp([], { _sellos: { a: [T0 + 5, "a"] }, _aplicadas: [["x", [T0 + 9, "x"], null, 0], ["y", [T0 + 2 * DIA, "y"], null, 0]] });
+          return comparar(
+            { n: podado._aplicadas.length, primero: podado._aplicadas[0][0], mismo: podarDespensa(igual, T0) === igual, max: selloMaximoDespensa(conSellos, T0) },
+            { n: 300, primero: "f5", mismo: true, max: T0 + 9 }
+          );
+        },
+      },
+    ],
+  };
+}
+
+function grupoDespensaCantidades() {
+  return {
+    grupo: "Despensa (R4, S4b): recuentos y movimientos",
+    casos: [
+      {
+        // x 500. Recuento 300 a las 10:00 y una comida de 80 g a las 10:30. Recuento primero: 300 y la comida (posterior)
+        // descuenta: 220. Comida primero: 420; el recuento pone 300 más los movimientos posteriores a él (−80): 220.
+        // Comida a las 9:00 y recuento a las 10:00: el recuento ya la incluía: 300 en los dos órdenes.
+        nombre: "Recuento y descuento en los dos órdenes: 220 si la comida es posterior, 300 si es anterior (reglas 1 y 4)",
+        ejecutar: () => {
+          const P = desp([it("x", 500)]);
+          const [a1, a2] = ambos(P, [rec("r", "x", 300, s(10)), com("d", 80, s(10.5))], [com("d", 80, s(10.5)), rec("r", "x", 300, s(10))]);
+          const [b1, b2] = ambos(P, [com("d", 80, s(9)), rec("r", "x", 300, s(10))], [rec("r", "x", 300, s(10)), com("d", 80, s(9))]);
+          return comparar({ a: `${g(a1.e, "x")},${g(a2.e, "x")}`, b: `${g(b1.e, "x")},${g(b2.e, "x")}`, r: a1.resultados }, { a: "220,220", b: "300,300", r: "aplicada,aplicada" });
+        },
+      },
+      {
+        // I1 de la revisión del diseño: x (nevera) 80 y y (despensa) 500. La comida de las 13:00 (80 g) y, a las 13:30, x
+        // recontada a 0 (se acabó con esa comida) o quitada (R2-M4). En los dos órdenes, x 0 (o quitada) e y 500: la comida no
+        // vuelve a descontar de y. Antes del arreglo, el reparto (que salta las entradas a 0) la sacaba de y: 420.
+        nombre: "Por alimento: una entrada recontada a 0 o quitada después de comer no hace descontar de otra (I1, R2-M4)",
+        ejecutar: () => {
+          const P = desp([it("x", 80, "nevera"), it("y", 500, "despensa")]);
+          const quitar = pdesp("q", "quitarArticulo", { id: "x" }, s(13.5));
+          const [r1, r2] = ambos(P, [rec("r", "x", 0, s(13.5)), com("d", 80, s(13))], [com("d", 80, s(13)), rec("r", "x", 0, s(13.5))]);
+          const [q1, q2] = ambos(P, [quitar, com("d", 80, s(13))], [com("d", 80, s(13)), quitar]);
+          const v = (x) => `${g(x.e, "x")}|${g(x.e, "y")}`;
+          return comparar({ recontada: `${v(r1)},${v(r2)}`, quitada: `${v(q1)},${v(q2)}` }, { recontada: "0|500,0|500", quitada: "—|500,—|500" });
+        },
+      },
+      {
+        // R2-S1: x (nevera) 50 e y (despensa) 500; comida de 80 g a las 13:00; x recontada a 0 a las 13:30. Comida primero:
+        // 50 de x y 30 de y, y el recuento deja x en 0: 0|470 (lo correcto). Recuento primero: se salta el arroz entero: 0|500
+        // (de menos). Con varias entradas, depende del orden (límite conocido).
+        nombre: "Un descuento repartido entre dos entradas depende del orden: 0|470 o 0|500 (R2-S1)",
+        ejecutar: () => {
+          const P = desp([it("x", 50, "nevera"), it("y", 500, "despensa")]);
+          const [r1, r2] = ambos(P, [com("d", 80, s(13)), rec("r", "x", 0, s(13.5))], [rec("r", "x", 0, s(13.5)), com("d", 80, s(13))]);
+          return comparar({ v: `${g(r1.e, "x")}|${g(r1.e, "y")},${g(r2.e, "x")}|${g(r2.e, "y")}` }, { v: "0|470,0|500" });
+        },
+      },
+      {
+        // x 500. «Hecha» a las 13:00 (−80), recuento a las 14:00 (300) y desmarcar a las 15:00: no se devuelve (el recuento
+        // ya daba por comido el arroz): 300. Con el recuento llegando el último (desmarcar antes de verlo): la devolución +80
+        // lleva la hora de la comida (13:00), así que el recuento no se la suma: 300 (R2-M1).
+        nombre: "Marcar, recontar y desmarcar: 300 en los dos órdenes; la devolución lleva la hora de la comida (R2-M1)",
+        ejecutar: () => {
+          const P = desp([it("x", 500)]);
+          const [a, b] = ambos(P, [com("d", 80, s(13)), rec("r", "x", 300, s(14)), qcom("q", s(15))], [com("d", 80, s(13)), qcom("q", s(15)), rec("r", "x", 300, s(14))]);
+          return comparar({ v: `${g(a.e, "x")},${g(b.e, "x")}`, consumo: json(a.e[PK].consumos) }, { v: "300,300", consumo: "{}" });
+        },
+      },
+      {
+        // R2-M2: «Hecha» 13:00 (−80), recuento 14:00 (300), «Cambié algo» 15:00 (se comieron 60, `desde` = la comida de las
+        // 13:00). Sin compactar: 300. Compactada (solo «Cambié algo», con el `desde` que se veía), con el recuento antes o
+        // después: 300. Sin `desde` (la hora propia, 15:00) daría 240: se comprueba también.
+        nombre: "«Cambié algo» después de un recuento: 300 con la cola compactada o sin compactar; sin `desde`, 240 (R2-M2)",
+        ejecutar: () => {
+          const P = desp([it("x", 500)]);
+          const desde = [s(13), "d1"];
+          const sin = aplicar(estP(P), [com("d1", 80, s(13)), rec("r", "x", 300, s(14)), com("d2", 60, s(15), desde)]);
+          const [c1, c2] = ambos(P, [rec("r", "x", 300, s(14)), com("d2", 60, s(15), desde)], [com("d2", 60, s(15), desde), rec("r", "x", 300, s(14))]);
+          const sinDesde = aplicar(estP(P), [com("d1", 80, s(13)), rec("r", "x", 300, s(14)), com("d2", 60, s(15))]);
+          return comparar({ v: `${g(sin.e, "x")},${g(c1.e, "x")},${g(c2.e, "x")}`, sinDesde: g(sinDesde.e, "x") }, { v: "300,300,300", sinDesde: 240 });
+        },
+      },
+      {
+        // Dos «añadir arroz» (500 g a la despensa) sin verse: el primero crea n1; el segundo encuentra n1 al aplicarse y le
+        // suma: 1000 en una entrada. Repetidos (respuesta perdida): hechas. Crear no es un recuento (regla 6): el segundo,
+        // aunque sea de las 1:00 y n1 se creara a las 2:00, se suma.
+        nombre: "Dos «añadir arroz» sin verse cuentan los dos (una entrada, 1000 g); repetidos, hechas (R3-I2, regla 6)",
+        ejecutar: () => {
+          const an = (id, idNuevo, creada) => pdesp(id, "anadirArticulo", { foodId: AR, zona: "despensa", conCantidad: true, gramos: 500, idNuevo }, creada);
+          const { e, resultados } = aplicar(estP(desp([])), [an("a2", "n2", s(2)), an("a1", "n1", s(1)), an("a1", "n1", s(1)), an("a2", "n2", s(2))]);
+          return comparar({ resultados, items: e[PK].items.map((i) => `${i.id}:${i.gramos}`).join(",") }, { resultados: "aplicada,aplicada,hecha,hecha", items: "n2:1000" });
+        },
+      },
+      {
+        // Un movimiento (+50) que llega con cinco días de retraso a una despensa con 300 movimientos: se aplica (350), la poda
+        // por número deja 300 con el suyo el último, y repetido tras una respuesta perdida da hecha: no suma dos veces. Con
+        // una poda por edad se habría quitado al escribirlo.
+        nombre: "Un movimiento que llega días tarde y se repite no suma dos veces (poda por número)",
+        ejecutar: () => {
+          const filas = Array.from({ length: 300 }, (_, i) => ["f" + i, [T0, "f" + i], null, 0]);
+          const P = desp([it("x", 300)], { _aplicadas: filas });
+          const m = pdesp("m", "moverArticulo", { id: "x", gramos: 50 }, T0 - 5 * DIA);
+          const r1 = aplicar(estP(P), [m]);
+          const podado = podarDespensa(r1.e[PK], T0 + DIA);
+          const r2 = aplicar(estP(podado), [m]);
+          return comparar({ r: `${r1.resultados}|${podado._aplicadas.length}|${podado._aplicadas[299][0]}|${r2.resultados}|${g(r2.e, "x")}` }, { r: "aplicada|300|m|hecha|350" });
+        },
+      },
+      {
+        // M6 de la revisión del diseño: una fila de +500 de un aparato con la hora tres días por delante. Un recuento de 300
+        // no se la vuelve a sumar (cuenta como hora 0): 300. (Si contara, saldrían 800 en cada recuento hasta que la hora real
+        // la alcanzara.)
+        nombre: "Un movimiento con la hora más de 24 h por delante no se vuelve a sumar al recontar (M6)",
+        ejecutar: () => {
+          const P = desp([it("x", 800)], { _aplicadas: [["m", [T0 + 3 * DIA, "m"], "x", 500]] });
+          return comparar({ x: g(aplicar(estP(P), [rec("r", "x", 300, s(1))], s(1)).e, "x") }, { x: 300 });
+        },
+      },
+      {
+        // M5 de la revisión del diseño: los botones de la ficha son un movimiento. x 300; −50 a las 14:00 (250) y llega
+        // después la comida de las 13:00 (−80): 170. Con un recuento de 250 a las 14:00, la comida (anterior) se saltaría.
+        nombre: "Los botones de la ficha (moverArticulo) no borran un descuento que llega tarde: 170 (M5)",
+        ejecutar: () => {
+          const P = desp([it("x", 300)]);
+          return comparar({ x: g(aplicar(estP(P), [pdesp("m", "moverArticulo", { id: "x", gramos: -50 }, s(14)), com("d", 80, s(13))]).e, "x") }, { x: 170 });
+        },
+      },
+      {
+        // x (nevera, 200) pasa a la despensa, donde ya está y (300): se juntan (x fuera con su sello, y 500). Repetida tras
+        // una respuesta perdida: x ya no está, pero la quitó esta misma operación → hecha, sin aviso (M3).
+        nombre: "Juntar al cambiar de zona y su respuesta perdida: hecha, sin aviso (M3)",
+        ejecutar: () => {
+          const P = desp([it("x", 200, "nevera"), it("y", 300, "despensa")]);
+          const z = pdesp("z", "editarArticulo", { id: "x", cambios: { zona: "despensa" } }, s(1));
+          const { e, resultados } = aplicar(estP(P), [z, z]);
+          return comparar({ resultados, items: e[PK].items.map((i) => `${i.id}:${i.gramos}`).join(","), sello: !!e[PK]._sellos["items.x"] }, { resultados: "aplicada,hecha", items: "y:500", sello: true });
+        },
+      },
+    ],
+  };
+}
+
+function grupoDespensaCompras() {
+  const conf = (menu, creada) => pdesp("c" + creada, "confirmarMenu", { menuId: menu, slotIds: [menu], hoy: F }, creada);
+  const compra = (id, confirmado, creada) => pdesp(id, "comprar", { fila: { key: AR, foodId: AR, sinCantidad: false, comprar: 500 }, zona: "despensa", confirmado }, creada);
+  const descompra = (id, confirmado, creada) => pdesp(id, "desComprar", { key: AR, confirmado }, creada);
+  const conCompraDeB = () => desp([it("x", 800, "despensa")], { menuConfirmadoId: "m2", compras: { [AR]: { itemId: "x", delta: 500, creado: false, _t: [s(4), "b"] } }, _sellos: { [`compras.${AR}`]: [s(4), "b"], compras: [s(3), "c"], menuConfirmadoId: [s(3), "c"] } });
+  return {
+    grupo: "Despensa (R4, S4b): la compra, la confirmación y la limpieza",
+    casos: [
+      {
+        // D3: x 300 con el menú m1 confirmado. Un tachado sin red de la lista de m1 (a las 3) llega después de que el otro
+        // aparato confirmara m2 (a las 5): el arroz entra en casa (800) sin tachar nada en la lista nueva.
+        nombre: "Tachar en una lista que ya no está: lo comprado entra en casa sin tachar nada (D3)",
+        ejecutar: () => {
+          const P = desp([it("x", 300, "despensa")], { menuConfirmadoId: "m1" });
+          const { e, resultados } = aplicar(estP(P), [conf("m2", s(5)), compra("a", "m1", s(3))]);
+          return comparar({ resultados, x: g(e, "x"), compras: json(e[PK].compras) }, { resultados: "aplicada,aplicada", x: 800, compras: "{}" });
+        },
+      },
+      {
+        // S2 del diseño: B confirmó m2 y tachó el arroz (a las 4: x 800 y la fila). El tachado de A en la lista de m1, más
+        // nuevo (a las 5), ve la fila ya tachada: hecha, una sola compra (800).
+        nombre: "Tachar el mismo alimento en la lista vieja y en la nueva: una sola compra",
+        ejecutar: () => {
+          const { e, resultados } = aplicar(estP(conCompraDeB()), [compra("a", "m1", s(5))]);
+          return comparar({ resultados, x: g(e, "x") }, { resultados: "hecha", x: 800 });
+        },
+      },
+      {
+        // M7 y R2-M3: destachar el arroz en la lista de m1 (A, a las 5) con m2 confirmado. Con la compra de B ya hecha: hecha,
+        // y no la deshace (800). Si llega antes que el tachado de B (a las 4): hecha **sin sellar**, así que el tachado de B
+        // entra después (300 → 800, con su fila).
+        nombre: "Destachar en una lista que ya no es la de ahora: hecha, sin tocar el stock ni bloquear la lista nueva (M7, R2-M3)",
+        ejecutar: () => {
+          const r1 = aplicar(estP(conCompraDeB()), [descompra("a", "m1", s(5))]);
+          const antesDeB = desp([it("x", 300, "despensa")], { menuConfirmadoId: "m2", _sellos: { compras: [s(3), "c"], menuConfirmadoId: [s(3), "c"] } });
+          const r2 = aplicar(estP(antesDeB), [descompra("a", "m1", s(5)), compra("b", "m2", s(4))]);
+          return comparar({ r1: `${r1.resultados}|${g(r1.e, "x")}`, r2: `${r2.resultados}|${g(r2.e, "x")}|${Object.keys(r2.e[PK].compras).join(",")}` }, { r1: "hecha|800", r2: `hecha,aplicada|800|${AR}` });
+        },
+      },
+      {
+        // m1 confirmado (sello a la 1) con una fila tachada. Confirmar m1 otra vez (a las 3): solo sella (la fila se queda).
+        // «Quitar la confirmación» de las 2, que llega después: hecha (la de las 3 es más nueva). Sigue m1 con su fila.
+        nombre: "Confirmar el confirmado solo sella; una «quitar confirmación» más vieja que llega después no gana",
+        ejecutar: () => {
+          const P = desp([it("x", 800, "despensa")], { menuConfirmadoId: "m1", compras: { [AR]: { itemId: "x", delta: 500, creado: false } }, _sellos: { menuConfirmadoId: [s(1), "c"] } });
+          const { e, resultados } = aplicar(estP(P), [conf("m1", s(3)), pdesp("q", "quitarConfirmacion", {}, s(2))]);
+          return comparar({ resultados, conf: e[PK].menuConfirmadoId, filas: Object.keys(e[PK].compras).length }, { resultados: "aplicada,hecha", conf: "m1", filas: 1 });
+        },
+      },
+      {
+        // Limpieza: añadir «Lejía» (l1), tacharla (pon true), la misma repetida (hecha), vaciar las compradas que se veían
+        // ([l1]: fuera) y tacharla otra vez (ya no está: descartada).
+        nombre: "La lista de limpieza: «pon» en vez de alternar, vaciar lo que se veía comprado",
+        ejecutar: () => {
+          const pon = pdesp("p", "ponerLimpieza", { id: "l1", comprado: true }, s(2));
+          const { e, resultados } = aplicar(estP(desp([])), [
+            pdesp("a", "anadirLimpieza", { id: "l1", nombre: "  Lejía " }, s(1)), pon, pon,
+            pdesp("v", "quitarLimpiezaComprada", { ids: ["l1"] }, s(3)), pdesp("p2", "ponerLimpieza", { id: "l1", comprado: false }, s(4)),
+          ]);
+          return comparar({ resultados, n: e[PK].limpieza.length }, { resultados: "aplicada,aplicada,hecha,aplicada,descartada", n: 0 });
+        },
+      },
+    ],
+  };
+}
+
+function grupoDespensaDosClaves() {
+  return {
+    grupo: "Despensa (R4, S4b): marcar una comida y borrar un alimento (data-v1 y la despensa a la vez)",
+    casos: [
+      {
+        // La comida tiene un «quitar» de las 20:00 (sello en data-v1). Una marca atrasada de las 10:00 con descuento pierde:
+        // hecha, y la despensa no se descuenta (x 500). Nunca queda descontada una comida no marcada.
+        nombre: "Una marca atrasada que pierde contra un «quitar» más nuevo no descuenta la despensa",
+        ejecutar: () => {
+          const datos = { ...datosNuevos(), _sellos: { [`comidas.${F}.Comida`]: [s(20), "q"] } };
+          const { e, resultados } = aplicar(estP(desp([it("x", 500)]), datos), [com("d", 80, s(10))]);
+          return comparar({ resultados, x: g(e, "x") }, { resultados: "hecha", x: 500 });
+        },
+      },
+      {
+        // La pantalla no ve el consumo (aún no ha llegado su foto) pero sí la marca: manda igualmente la que toca las dos
+        // claves. En el servidor, con el consumo de 80 g de x (420), desmarcar lo devuelve: 500.
+        nombre: "Desmarcar sin ver el consumo: se manda la de dos claves y en el servidor se devuelve",
+        ejecutar: () => {
+          const conMarca = { ...datosNuevos(), comidasCompletadas: { [F]: { Comida: COMIDA } }, _sellos: { [`comidas.${F}.Comida`]: [s(10), "d"] } };
+          const o = opComidaConDespensa(conMarca, desp([it("x", 500)]), null, { fecha: F, tipo: "Comida", registro: null });
+          const servidor = desp([it("x", 420)], { consumos: { [F]: { Comida: { slotId: "s1", items: [{ itemId: "x", foodId: AR, zona: "nevera", gramos: 80 }], _t: [s(10), "d"] } } } });
+          const { e } = aplicar(estP(servidor, conMarca), [entrada("q", o.nombre, o.args, s(12))]);
+          return comparar({ op: o.nombre, x: g(e, "x"), consumos: json(e[PK].consumos) }, { op: "quitarComidaConDespensa", x: 500, consumos: "{}" });
+        },
+      },
+      {
+        // Compactar (`cubre`): «Cambié algo» quita la «Hecha» pendiente de la misma comida; desmarcar quita la marca.
+        nombre: "Compactar: «Cambié algo» sobre «Hecha» y desmarcar sobre marcar",
+        ejecutar: () => comparar(
+          { cambie: cubre(REG, com("d2", 60, s(15)), com("d1", 80, s(13))), desmarcar: cubre(REG, qcom("q", s(14)), com("d1", 80, s(13))), otra: cubre(REG, com("d2", 60, s(15)), rec("r", "x", 1, s(13))) },
+          { cambie: true, desmarcar: true, otra: false }
+        ),
+      },
+      {
+        // Borrar el arroz del catálogo: se van x (con su sello), su fila de la compra y sus líneas de lo descontado; se quedan
+        // z (pasta), su fila y su línea. Repetida: hecha (quitarAlimento ya no gana). Sin despensa guardada, no se escribe.
+        nombre: "Borrar un alimento lo quita de la despensa en la misma operación; repetida, hecha; sin despensa, no la crea",
+        ejecutar: () => {
+          const P = desp([it("x", 300), it("z", 200, "despensa", PA)], {
+            compras: { [AR]: { itemId: "x", delta: 100 }, [PA]: { itemId: "z", delta: 100 } },
+            consumos: { [F]: { Comida: { slotId: "s1", items: [{ itemId: "x", foodId: AR, gramos: 50 }, { itemId: "z", foodId: PA, gramos: 50 }] } } },
+          });
+          const q = entrada("b", "quitarAlimentoConDespensa", { id: AR }, s(1));
+          const { e, resultados } = aplicar(estP(P), [q, q]);
+          const sin = aplicarOperacion(REG, q, congelar(estP(null)), T0 + DIA);
+          return comparar(
+            {
+              resultados, items: e[PK].items.map((i) => i.id).join(","), compras: Object.keys(e[PK].compras).join(","),
+              consumo: e[PK].consumos[F].Comida.items.map((x) => x.foodId).join(","), sello: !!e[PK]._sellos["items.x"], sinDespensa: `${sin.resultado}|${sin.estados[PK]}`,
+            },
+            { resultados: "aplicada,hecha", items: "z", compras: PA, consumo: PA, sello: true, sinDespensa: "aplicada|null" }
+          );
+        },
+      },
+    ],
+  };
+}
+
+function grupoDespensaPantallas() {
+  const datos = datosNuevos();
+  const food = (id) => datos.foods.find((f) => f.id === id);
+  return {
+    grupo: "Despensa (R4, S4b): lo que manda cada pantalla",
+    casos: [
+      {
+        // Arroz (carbohidratos): a la despensa, con cantidad, gramos redondeados. Ensalada (vegetales): a la nevera, sin
+        // cantidad. Con una zona elegida, esa.
+        nombre: "opAnadir: zona por defecto y cantidad según la carpeta del alimento que se ve",
+        ejecutar: () => {
+          const a = opAnadir(food(AR), { gramos: 499.6 }, { idNuevo: "n1", fecha: F });
+          const v = opAnadir(food("f_ensalada"), {}, { idNuevo: "n2", fecha: F });
+          const z = opAnadir(food(AR), { zona: "congelador", gramos: 10 }, { idNuevo: "n3", fecha: F });
+          return comparar(
+            { a: json(a.args), v: json(v.args), z: z.args.zona, nada: json(opAnadir(null, {}, { idNuevo: "n", fecha: F })) },
+            {
+              a: json({ foodId: AR, zona: "despensa", conCantidad: true, gramos: 500, idNuevo: "n1", fecha: F }),
+              v: json({ foodId: "f_ensalada", zona: "nevera", conCantidad: false, tengo: true, idNuevo: "n2", fecha: F }), z: "congelador", nada: "null",
+            }
+          );
+        },
+      },
+      {
+        // La ficha, abierta con x a 30 g en la nevera: −50 y +50 (el campo enseña 50: los botones no bajan de 0) → movimiento
+        // de +20 (la diferencia, no la suma de lo pulsado, que es 0); escrito 120 → recuento; botones a 0 y congelador →
+        // primero el movimiento (−30) y después la zona; sin cambios → nada. Desde la lista, unos gramos iguales a los que se
+        // ven → nada.
+        nombre: "opFicha y opEditar: botones → movimiento (la diferencia), escrito → recuento, el movimiento antes que la zona",
+        ejecutar: () => {
+          const antes = it("x", 30, "nevera");
+          const P = desp([antes]);
+          const f = (v) => json(opFicha(P, antes, v, { fecha: F }).map((o) => [o.nombre, o.args.gramos ?? o.args.cambios]));
+          return comparar(
+            {
+              botones: f({ gramos: 50, escrito: false, zona: "nevera" }), escrito: f({ gramos: 120, escrito: true, zona: "nevera" }),
+              zona: f({ gramos: 0, escrito: false, zona: "congelador" }), nada: f({ gramos: 30, escrito: false, zona: "nevera" }),
+              lista: json(opEditar(P, "x", { gramos: 30 }, undefined, { fecha: F })),
+            },
+            {
+              botones: json([["moverArticulo", 20]]), escrito: json([["editarArticulo", { gramos: 120 }]]),
+              zona: json([["moverArticulo", -30], ["editarArticulo", { zona: "congelador" }]]), nada: "[]", lista: "null",
+            }
+          );
+        },
+      },
+      {
+        // Tachar: la zona del alimento y la lista que se ve (`confirmado`); ya tachada → nada. Destachar: con `confirmado`;
+        // sin fila → nada. Limpieza: «lejía» ya pendiente (sin distinguir mayúsculas) → nada; comprada → a pendiente; nueva →
+        // añadir.
+        nombre: "opComprar, opDesComprar y opLimpieza: la lista que se ve; nada si ya está así",
+        ejecutar: () => {
+          const fila = { key: AR, foodId: AR, sinCantidad: false, comprar: 300 };
+          const P = desp([], { menuConfirmadoId: "m1", limpieza: [{ id: "l1", nombre: "Lejía", comprado: false }, { id: "l2", nombre: "Bayetas", comprado: true }] });
+          const tachada = { ...P, compras: { [AR]: { itemId: "x", delta: 300 } } };
+          return comparar(
+            {
+              comprar: json(opComprar(P, fila, food(AR), { fecha: F }).args), ya: json(opComprar(tachada, fila, food(AR), { fecha: F })),
+              des: json(opDesComprar(tachada, fila, { fecha: F }).args), desSin: json(opDesComprar(P, fila, { fecha: F })),
+              pendiente: json(opLimpieza(P, "lejía", { idNuevo: "n", fecha: F })), comprada: json(opLimpieza(P, "bayetas", { idNuevo: "n", fecha: F })),
+              nueva: json(opLimpieza(P, "Papel", { idNuevo: "n", fecha: F })),
+            },
+            {
+              comprar: json({ fila, zona: "despensa", confirmado: "m1", fecha: F }), ya: "null", des: json({ key: AR, confirmado: "m1", fecha: F }), desSin: "null",
+              pendiente: "null", comprada: json({ nombre: "ponerLimpieza", args: { id: "l2", comprado: false, fecha: F } }),
+              nueva: json({ nombre: "anadirLimpieza", args: { id: "n", nombre: "Papel", fecha: F } }),
+            }
+          );
+        },
+      },
+      {
+        // Marcar con el menú confirmado: descuento con su hueco; sin confirmar: sin descuento. `desde`: el `_t` del consumo que
+        // se ve; uno de antes de S4 (sin `_t`) → hora 0 (R3-S1); sin consumo → null. Lo mismo que ya está → nada; desmarcar
+        // sin marca → nada.
+        nombre: "opComidaConDespensa: descuento solo confirmado; `desde` del consumo que se ve (hora 0 si es de antes de S4)",
+        ejecutar: () => {
+          const meal = { id: "s1", mealType: "Comida", protein: null, carbo: null, verdura: null, closedDish: null, item: null };
+          const menu = [meal];
+          const conf = desp([], { menuConfirmadoId: "s1" });
+          const reg = { hecha: true, slotId: "s1" };
+          const o = (P, d = datos, r = reg) => opComidaConDespensa(d, P, menu, { fecha: F, tipo: "Comida", registro: r, meal });
+          const con = (c) => ({ ...conf, consumos: { [F]: { Comida: c } } });
+          const marcado = { ...datos, comidasCompletadas: { [F]: { Comida: reg } } };
+          return comparar(
+            {
+              confirmado: json(o(conf).args.descuento), sinConfirmar: json(o(desp([])).args.descuento), sinConsumo: json(o(conf).args.desde),
+              conT: json(o(con({ slotId: "s1", items: [], _t: [5, "x"] })).args.desde), antiguo: json(o(con({ slotId: "s1", items: [] })).args.desde),
+              igual: json(o(conf, marcado)), desmarcarSin: json(o(conf, datos, null)),
+            },
+            {
+              confirmado: json({ slotId: "s1", necesidades: [] }), sinConfirmar: "null", sinConsumo: "null", conT: json([5, "x"]), antiguo: json([0, ""]),
+              igual: "null", desmarcarSin: "null",
+            }
+          );
+        },
+      },
+    ],
+  };
+}
+
+function grupoDespensaDosAparatos() {
+  async function dos(P, datos = datosNuevos()) {
+    const m = crearMundo();
+    const nube = crearNube(m);
+    nube.escribirACiegas(D, JSON.stringify(datos));
+    if (P) nube.escribirACiegas(PK, JSON.stringify(P));
+    const A = crearAparato(m, nube, { nombre: "a" });
+    const B = crearAparato(m, nube, { nombre: "b" });
+    const claves = [D, PK];
+    const a = await abrir(m, A, { registro: REG }, claves);
+    const b = await abrir(m, B, { registro: REG }, claves);
+    return { m, nube, A, B, a, b };
+  }
+  const hacer = (p, o) => (o ? p.motor.hacer(o.nombre, o.args).resultado : "nada");
+  const marcar = (p, gramos) => p.motor.hacer("ponerComidaConDespensa", { fecha: F, tipo: "Comida", registro: COMIDA, descuento: { slotId: "s1", necesidades: [{ foodId: AR, gramos }] }, desde: null }).resultado;
+  const gn = (doc, id) => {
+    const i = doc && doc.items.find((x) => x.id === id);
+    return i ? i.gramos : "—";
+  };
+  const avisos = (p) => p.avisos.map((x) => `${x.tipo}:${x.op}`).join(",");
+  return {
+    grupo: "Despensa (R4, S4b): la app con dos aparatos",
+    casos: [
+      {
+        // x 300 (despensa), menú s1 confirmado. A, sin red en el súper, tacha arroz (+500) y pasta (no hay: la crea con 400).
+        // B marca la comida (−80 de arroz). Al volver la red: 300 + 500 − 80 = 720, la pasta, las dos filas tachadas; lo mismo
+        // en los dos y en la nube, sin avisos ni nada en las colas.
+        nombre: "El súper sin red en uno mientras el otro marca una comida: todo cuenta (720)",
+        ejecutar: async () => {
+          const datos = datosNuevos();
+          const { m, nube, A, a, b } = await dos(desp([it("x", 300, "despensa")], { menuConfirmadoId: "s1" }), datos);
+          A.desconectar();
+          const f = (id) => datos.foods.find((x) => x.id === id);
+          hacer(a, opComprar(a.motor.valor(PK), { key: AR, foodId: AR, sinCantidad: false, comprar: 500 }, f(AR), { fecha: F }));
+          hacer(a, opComprar(a.motor.valor(PK), { key: PA, foodId: PA, sinCantidad: false, comprar: 400 }, f(PA), { fecha: F }));
+          await m.avanzar(MIN);
+          marcar(b, 80);
+          await m.avanzar(10000);
+          A.conectar();
+          await m.avanzar(10000);
+          const ver = (doc) => `${gn(doc, "x")}|${doc.items.filter((i) => i.foodId === PA).map((i) => i.gramos).join(",")}|${Object.keys(doc.compras).sort().join(",")}`;
+          return comparar(
+            { nube: ver(nube.doc(PK)), a: ver(a.motor.valor(PK)), b: ver(b.motor.valor(PK)), colas: estadosCola(a) + estadosCola(b), avisos: avisos(a) + avisos(b) },
+            { nube: `720|400|${[AR, PA].sort().join(",")}`, a: `720|400|${[AR, PA].sort().join(",")}`, b: `720|400|${[AR, PA].sort().join(",")}`, colas: "", avisos: "" }
+          );
+        },
+      },
+      {
+        // x 500. A, sin red, recuenta 300. Un minuto después B marca la comida (−80). Al volver la red, el recuento (anterior)
+        // se aplica con el movimiento posterior: 220 en la nube y en los dos.
+        nombre: "Recuento sin red contra un descuento con red: 220 en los dos",
+        ejecutar: async () => {
+          const { m, nube, A, a, b } = await dos(desp([it("x", 500)]));
+          A.desconectar();
+          hacer(a, opEditar(a.motor.valor(PK), "x", { gramos: 300 }, undefined, { fecha: F }));
+          await m.avanzar(MIN);
+          marcar(b, 80);
+          await m.avanzar(10000);
+          A.conectar();
+          await m.avanzar(10000);
+          return comparar({ v: `${gn(nube.doc(PK), "x")}|${gn(a.motor.valor(PK), "x")}|${gn(b.motor.valor(PK), "x")}`, colas: estadosCola(a) + estadosCola(b) }, { v: "220|220|220", colas: "" });
+        },
+      },
+      {
+        // A, sin red, recuenta x; B la quita. Al volver la red, el recuento se descarta con el aviso de D-R4-2 en A, y x no
+        // vuelve.
+        nombre: "Recontar sin red una entrada que el otro ha quitado: descartada, con el aviso",
+        ejecutar: async () => {
+          const { m, nube, A, a, b } = await dos(desp([it("x", 500)]));
+          A.desconectar();
+          hacer(b, opQuitar("x", { fecha: F }));
+          await m.avanzar(10000);
+          hacer(a, opEditar(a.motor.valor(PK), "x", { gramos: 300 }, undefined, { fecha: F }));
+          A.conectar();
+          await m.avanzar(10000);
+          return comparar({ x: `${gn(nube.doc(PK), "x")}|${gn(a.motor.valor(PK), "x")}`, avisos: avisos(a) + "/" + avisos(b) }, { x: "—|—", avisos: "descartada:editarArticulo/" });
         },
       },
     ],

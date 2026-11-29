@@ -6,8 +6,9 @@
 // tener copias parciales que parecen completas.
 //
 // De dónde sale cada cosa:
-// - Lo que la app ya tiene cargado en su hook (la despensa): es lo mismo que se ve en pantalla, ya migrado. La app solo
-//   enseña sus pantallas si eso se leyó bien al abrir (`useCargaInicial`), así que aquí no hay un «a medias».
+// - **La despensa** (desde R4, subtarea S4b, va por el motor): del servidor, como `data-v1`, en la misma transacción. Una
+//   cuenta sin despensa sale con una vacía (`despensaParaExportar`), como cuando salía del hook. Desde S4b no queda nada que
+//   salga de los hooks: la descarga no recibe ninguno.
 // - **Los menús y sus historiales** (desde R4, subtarea S4a, van por el motor): se leen del servidor como `data-v1`, en la
 //   misma transacción (abajo, `leerClavesDelServidor`). Un menú que no está, vacío o dañado sale como `null` y su
 //   historial como `[]`: lo que daban los hooks (un menú dañado se ignoraba; un historial dañado se empezaba de nuevo).
@@ -30,11 +31,12 @@
 //   antes de S3b que no se han podido pasar a la cola del motor (motivo `copiaVieja`; abajo, `copiasViejasDelEntreno`).
 // Si cualquiera de las lecturas falla, no se descarga nada (una copia incompleta presentada como completa es peor que
 // un error) y la pantalla lo dice. Antes de entregar el ZIP se relee entero y se comprueba (`leerZip`).
-import { construirExportacion, archivosExportacion, nombreArchivoExportacion, menuParaExportar } from "exportacion";
+import { construirExportacion, archivosExportacion, nombreArchivoExportacion, menuParaExportar, despensaParaExportar } from "exportacion";
 import { crearZip, leerZip } from "zip";
 import { CLAVE_DIARIO, CLAVE_FAVORITOS, CLAVES_CUERPO } from "cuerpo-diario";
 import { CLAVE_DATOS, CLAVES_DATOS } from "datos-operaciones";
 import { MENUS, CLAVES_MENUS } from "menu-operaciones";
+import { CLAVE_DESPENSA, CLAVES_DESPENSA } from "despensa-operaciones";
 import { leerDocumento } from "sincro-operaciones";
 import { CLAVE_CATALOGO, CLAVE_INDICE, CLAVE_BORRADOR, CLAVES_ENTRENO, PATRONES_ENTRENO, copiasViejasSinPasar } from "entreno-operaciones";
 import { claveMes, mesDe, mesesDelIndice, migrarCatalogo, leerCopiasViejasEntreno } from "entreno-almacen";
@@ -43,7 +45,7 @@ import { leerPeriodoLocal } from "../cuerpo/periodo.jsx";
 
 // Las claves del motor que se exportan, con la migración que les aplica el motor (la de los datos principales también pone
 // los ids que falten, derivados del contenido: los mismos que se ven en pantalla).
-const MIGRACIONES = { ...CLAVES_CUERPO, ...CLAVES_DATOS, ...CLAVES_MENUS };
+const MIGRACIONES = { ...CLAVES_CUERPO, ...CLAVES_DATOS, ...CLAVES_MENUS, ...CLAVES_DESPENSA };
 
 // Las claves del motor tal como están en el servidor, con su migración de siempre (`null` la que aún no existe). Un JSON
 // roto lanza: la descarga falla en vez de salir sin esos datos. Se leen con una **transacción de solo lectura** y no con
@@ -133,17 +135,16 @@ function descargar(blob, nombre) {
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
-// `fuentes`: { despensa } (su hook de ui/estado/, como llega a las pantallas; los de los datos principales, los menús, Cuerpo
-// y el entreno no hacen falta: sus claves se leen del servidor; si llegan también, no se usan). Devuelve { nombre } si se ha
-// descargado. Lanza un error con `lectura: true` si no se ha podido leer algo (normalmente, sin conexión); cualquier otro
-// error, tal cual.
-export async function descargarTodosMisDatos({ despensa }, idioma) {
+// Todo se lee del servidor (desde S4b, también la despensa: ningún hook hace falta). Devuelve { nombre } si se ha descargado.
+// Lanza un error con `lectura: true` si no se ha podido leer algo (normalmente, sin conexión); cualquier otro error, tal cual.
+export async function descargarTodosMisDatos(idioma) {
   let entreno;
   let cuenta;
   let datos;
   let diario;
   let favoritos;
   let menus;
+  let despensa;
   let cambiosSinGuardar = [];
   try {
     const motor = window.motor;
@@ -153,10 +154,11 @@ export async function descargarTodosMisDatos({ despensa }, idioma) {
     let delMotor;
     [entreno, cuenta, delMotor] = await Promise.all([
       leerEntrenoDelServidor(delMotorSinGuardar), window.leerCuentaParaExportar(),
-      leerClavesDelServidor([CLAVE_DATOS, CLAVE_DIARIO, CLAVE_FAVORITOS, MENUS.completo.menu, MENUS.completo.historial, MENUS.simple.menu, MENUS.simple.historial]),
+      leerClavesDelServidor([CLAVE_DATOS, CLAVE_DIARIO, CLAVE_FAVORITOS, MENUS.completo.menu, MENUS.completo.historial, MENUS.simple.menu, MENUS.simple.historial, CLAVE_DESPENSA]),
     ]);
-    let completo, historialCompleto, simple, historialSimple;
-    [datos, diario, favoritos, completo, historialCompleto, simple, historialSimple] = delMotor;
+    let completo, historialCompleto, simple, historialSimple, guardada;
+    [datos, diario, favoritos, completo, historialCompleto, simple, historialSimple, guardada] = delMotor;
+    despensa = despensaParaExportar(guardada);
     menus = { completo: menuParaExportar(completo, historialCompleto), simple: menuParaExportar(simple, historialSimple) };
     cambiosSinGuardar = [...delMotorSinGuardar, ...copiasViejasDelEntreno(motor)];
   } catch (e) {
@@ -174,7 +176,7 @@ export async function descargarTodosMisDatos({ despensa }, idioma) {
     cuenta,
     datos,
     menus,
-    despensa: despensa.despensa,
+    despensa,
     entreno,
     cuerpo: { diario, favoritos },
     // Estricto: un período de una versión más nueva de la app (R12) hace fallar la descarga en vez de salir vacío.
