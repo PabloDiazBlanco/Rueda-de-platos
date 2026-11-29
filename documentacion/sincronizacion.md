@@ -25,13 +25,14 @@ cambian. Lo único nuevo dentro de lo guardado son campos técnicos opcionales (
 informes)**, desde la subtarea S1b (el piloto); **`data-v1` (los datos principales: perfil, peso, catálogo, comidas
 hechas y listas de la compra)**, desde S2; **y el entreno (`entreno-catalogo-v1`, `entreno-indice-v1`,
 `entreno-borrador-v1` y los meses, `entreno-AAAA-MM-v1`)**, desde S3; **y los menús (`menu-v1`, `menu-simple-v1` y sus
-historiales, `history-v1` e `history-simple-v1`)**, desde S4a. El motor lo hizo S1a. Reparto (diseño, §6): la despensa
-(S4b), las comidas por meses (S5, que sube la versión de `data-v1`). Mientras tanto **cada clave va por uno de los
-dos caminos, nunca por los dos**; una operación que toque una clave de cada camino usa el de siempre para la que aún no se
-ha pasado (marcar una comida descuenta de la despensa, y borrar un alimento la limpia, por el camino de antes hasta S4b).
+historiales, `history-v1` e `history-simple-v1`)**, desde S4a; **y la despensa (`despensa-v1`)**, desde S4b. Con S4b ya
+no queda ninguna clave de la nube fuera del motor. El motor lo hizo S1a. Queda (diseño, §6): las comidas por meses (S5, que
+sube la versión de `data-v1`). Cada clave va por un solo camino; lo que toca a la vez `data-v1` y la despensa (marcar una
+comida, borrar un alimento) son, desde S4b, operaciones de las dos claves.
 
 **S4 va en dos partes, por área** (diseño en `local/auditoria-2026-11/16-r4-s4-menus-despensa.md`, aprobado por Pablo el
-28-nov): S4a, los menús (abajo, «Los menús en el motor»); S4b, la despensa y lo que toca a la vez `data-v1` y la despensa.
+28-nov): S4a, los menús (abajo, «Los menús en el motor»); S4b, la despensa y lo que toca a la vez `data-v1` y la despensa
+(abajo, «La despensa en el motor»).
 
 **El entreno fue en dos partes, como `data-v1`** (diseño en `local/auditoria-2026-11/15-r4-s3-entreno.md`, aprobado por
 Pablo el 22-nov). **S3a** enseñó al motor lo que necesitan los meses del entreno (abajo, «Claves con plantilla, `sinCargar`,
@@ -58,10 +59,12 @@ casos (`logica/datos-operaciones.js`, abajo, «Las operaciones de data-v1»), si
 | `logica/datos-operaciones.js` | Las de `data-v1` (`CLAVES_DATOS`, `OPERACIONES_DATOS`), su migración y su poda, y lo que manda cada pantalla (`cambiosParaEditar` y las `op…`, con `cambiosEntre`, `argsPonerPesada` y `argsCerrarCiclo`) |
 | `logica/sincro-registro.js` | El registro de la app (`registroDeLaApp`): las áreas que van por el motor (`AREAS_DEL_MOTOR`: Cuerpo, `data-v1` y el entreno), juntas sin que un nombre repetido tape a otro (`juntarAreas`, lanza; también si una clave fija encaja en un patrón). Lo crea `auth-bootstrap.jsx` y lo usa `validacion/` tal cual |
 | `logica/menu-operaciones.js` | Las de los menús (`CLAVES_MENUS`, `OPERACIONES_MENUS`): generar, deshacer y las raciones de un hueco, su migración (`migrarMenu`, `migrarHistorial`), el menú actual (`entradaActual`) y lo que manda cada pantalla (`opGenerar`, `opDeshacer`, `opHueco`). Abajo, «Los menús en el motor (S4a)» |
+| `logica/despensa-operaciones.js` | Las de la despensa (`CLAVES_DESPENSA`, `OPERACIONES_DESPENSA`): recuentos y movimientos, la compra, la confirmación, la limpieza, y las tres que tocan también `data-v1` (marcar y desmarcar una comida, borrar un alimento); su migración determinista, su poda y su `selloMaximo`, y lo que manda cada pantalla. Abajo, «La despensa en el motor (S4b)» |
 | `logica/entreno-operaciones.js` | Las del entreno (`CLAVES_ENTRENO`, `PATRONES_ENTRENO`, `OPERACIONES_ENTRENO`): el catálogo, el entreno en curso, terminarlo y las directas que leen todos los meses; lo que manda cada pantalla (`opGuardarRutina`, `opEditarPropio`, `opPersonalizar`, `opAjustes`, `opAviso`, `opPonerBorrador`, `argsEditarSesion`) y el paso de las copias viejas del aparato (`opsDeLasCopiasViejas`) |
 | `ui/estado/cuerpo.js` | El primer hook que fue por el motor (`useCuerpo`) |
 | `ui/estado/entreno.js` | `useEntreno`, por el motor desde S3b (abajo, «El entreno en el motor») |
 | `ui/estado/menu.js` | `useMenu`, por el motor desde S4a (abajo, «Los menús en el motor») |
+| `ui/estado/despensa.js` | `useDespensa`, por el motor desde S4b (abajo, «La despensa en el motor»), con `marcarComida` |
 | `ui/estado/datos.js` | `useDatos` (los datos principales por el motor: `hacer` y `actual` para los hooks que los cambian) y `useEstadoMotor` (lo que dice el motor, para la cabecera y para saber si la cuenta se ha eliminado) |
 | `ui/estado/motor.js` | Lo que comparten `useCuerpo`, `useDatos`, `useEntreno` y `useMenu` (no es un hook): el motor de la sesión, arrancándolo si hace falta (`motorDeLaSesion`), y hacer una operación sin que la pantalla se rompa (`hacerConMotor`) |
 | `ui/estado/perfil.js`, `peso.js`, `catalogo.js`, `menu.js` | Mandan las operaciones de `data-v1` que deciden las `op…` (abajo, «data-v1 en el motor») |
@@ -471,6 +474,41 @@ Lo que ve la persona y las reglas del área, en `menu.md` («Con el motor de sin
   dañado como `[]`), como lo daban los hooks, en vez de hacer fallar la descarga. `datos.json` no cambia de forma.
 - **La cabecera** dice ya lo de los menús (generar sin conexión: «Se guardará al volver la conexión»).
 
+## La despensa en el motor (S4b)
+
+Lo que ve la persona y las reglas del área, en `despensa.md` («Con el motor de sincronización»). Por dentro (cada operación,
+con el porqué de sus reglas en su comentario de `logica/despensa-operaciones.js`):
+
+- **Recuentos y movimientos** (diseño de S4, §4.2): un recuento (lo escrito en el campo) sella `items.<id>.gramos` y
+  `recuento.<foodId>`; un movimiento se apunta en `_aplicadas` (`[opId, sello, itemId, gramos movidos]`, los últimos 300,
+  recortados **por número**, no por edad: un movimiento que llega con días de retraso se borraría al escribirse y su
+  repetición volvería a sumar). Un movimiento anterior al recuento no se aplica (descontar y devolver, por alimento; lo
+  demás, por entrada); un recuento que gana pone su valor más los movimientos de esa entrada posteriores a él; lo que
+  deshace algo usa la hora de lo deshecho (`_t` del consumo o de la compra) y su fila lleva esa hora; crear una entrada no
+  es un recuento. Comparaciones con el sello efectivo (tope de 24 h). `selloMaximo` mira también `_aplicadas`.
+- **Sellos**: `menuConfirmadoId`, `compras` y `compras.<fila>`, `items.<id>` (existe), `items.<id>.gramos`, `.tengo`,
+  `.zona`, `recuento.<foodId>`, `limpieza.<id>` y `limpieza.<id>.comprado`. `consumos` no lleva sello propio: lo decide la
+  marca de la comida en `data-v1`.
+
+| Operación | Qué hace |
+|---|---|
+| `anadirArticulo {foodId, zona, conCantidad, gramos \| tengo, idNuevo, fecha}` | Se suma (movimiento) a la entrada de ese alimento en esa zona si la hay al aplicarse; si no, crea `idNuevo` |
+| `editarArticulo {id, cambios: {gramos?, tengo?, zona?}, fecha}` | `gramos` es un recuento; `tengo` y `zona`, «pon». Al cambiar a una zona donde ya está ese alimento, se juntan. Entrada que no está: descartada, salvo que la quitara esta misma operación (respuesta perdida al juntar: hecha) |
+| `moverArticulo {id, gramos, fecha}` | Los botones de la ficha: un movimiento |
+| `quitarArticulo {id, fecha}` | Quita la entrada (deja su sello) y, si tenía gramos, sella el recuento del alimento |
+| `confirmarMenu {menuId, slotIds, hoy, fecha}` · `quitarConfirmacion {fecha}` | Como `confirmarMenu` y `quitarConfirmacion` de `logica/despensa.js`; confirmar el confirmado solo sella |
+| `comprar {fila, zona, confirmado, fecha}` · `desComprar {key, confirmado, fecha}` | Tachar (el stock entra siempre; la fila, solo si la lista sigue siendo esa) y destachar (con otra lista, hecha sin sellar) |
+| `anadirLimpieza`, `ponerLimpieza`, `quitarLimpieza`, `quitarLimpiezaComprada {ids}` | La lista de limpieza, por id; tachar es «pon» |
+| `ponerComidaConDespensa {fecha, tipo, registro, descuento, desde}` · `quitarComidaConDespensa {fecha, tipo}` | `data-v1` y despensa: la lógica de `ponerComida`/`quitarComida` y, solo si se aplica, descontar o devolver |
+| `quitarAlimentoConDespensa {id}` | `data-v1` y despensa: `quitarAlimento` y, si se aplica, sus entradas, su fila de la compra y sus líneas de consumos |
+
+- **`useDespensa`** carga y escucha por el motor y manda las `op…`; ya no guarda nada entero ni pone `actualizado` (lo pone
+  cada operación con su día). No enseña las entradas de un alimento que ya no está en el catálogo. `marcarComida` (que
+  llama el detalle de una comida) sustituye a las dos llamadas de antes.
+- **«Descargar mis datos»** lee la despensa del servidor con lo demás (`leerClavesDelServidor`); sin despensa, sale una
+  vacía, como antes (`despensaParaExportar`). Ya no recibe ningún hook.
+- **La cabecera** dice ya lo de todo lo que se guarda en la cuenta.
+
 ## Sellos y reloj del motor
 
 - `_sellos: { "<ruta del dato>": [creada, id] }`. La ruta la elige la operación (`dias.<fecha>.sueno`,
@@ -599,8 +637,7 @@ Lo que ve la persona y las reglas del área, en `menu.md` («Con el motor de sin
   conexión»** (D-R4-3, con el icono de la nube tachada) si el motor tiene cambios esperando y no hay conexión;
   **«Guardando…»** y **«Guardado»**. Las confirmadas ya están en el servidor y no cuentan. Desde S2b dice solo lo del motor
   (`estadoGuardado(estadoMotor)`), que ya lleva los datos principales: hasta entonces, estos decían «Guardando…» sin
-  conexión. Desde S3b dice también lo del entreno, y desde S4a lo de los menús. Lo que aún va por el camino de antes (la
-  despensa, hasta S4b) no se enseña aquí, como antes.
+  conexión. Desde S3b dice también lo del entreno, desde S4a lo de los menús y desde S4b lo de la despensa: todo.
 - **El aviso de D-R4-2** (`ui/comun/aviso-motor.jsx`): un aviso pequeño abajo, que se va solo a los 6 s, cuando se
   descarta un cambio porque lo que editaba ya no existe (lo descarte el servidor o `hacer` al momento). Llega con el
   evento `fooddraft:motor` (`tipo: "descartada"`). Una respuesta perdida que se repite no avisa (sale «hecha»). Hoy ninguna
@@ -686,9 +723,8 @@ Lo que ve la persona y las reglas del área, en `menu.md` («Con el motor de sin
   operación).
 - La **cuenta eliminada en otro aparato** solo se detecta si tenía documentos de alguna clave del motor. Desde S2b eso son
   casi todas (`data-v1` existe en cuanto se pasa el alta); solo una cuenta que no ha hecho nada todavía no la nota hasta
-  que Authentication cierra la sesión. Y hasta detectarla, lo que no va por el motor (la despensa, hasta S4b) puede
-  volver a crear documentos de la cuenta borrada mientras su token aún vale, como antes de R4. Se cierra del todo al pasar
-  la despensa al motor (S4b).
+  que Authentication cierra la sesión. Desde S4b todas las claves van por el motor, así que ya nada puede volver a crear
+  documentos de la cuenta borrada.
 - **El entreno en el motor (S3b)**: los límites de D1, D3 y D4 (`entreno.md`, «Reglas de guardado»); un mes que se suelta
   se olvida, así que una pantalla que lo vuelva a usar lo vuelve a bajar (una lectura); lo que se lee una vez (la ficha,
   Progreso) se vuelve a leer entero, en una transacción, cada vez que cambia el índice que se ve con la pantalla delante
@@ -724,6 +760,12 @@ Lo que ve la persona y las reglas del área, en `menu.md` («Con el motor de sin
 - **Los menús en el motor (S4a)**: un menú generado que pierde contra otro más nuevo (los dos aparatos generan sin verse)
   no queda en el historial (D1); y las copias de la app de antes de S4 siguen guardando el menú y el historial enteros desde
   la memoria hasta que se recargan. **Tras subir S4, hay que recargar la app en todos los aparatos.**
+- **La despensa en el motor (S4b)**: los límites de `despensa.md` («Limitaciones conocidas»): un descuento repartido entre
+  varias entradas puede quedar de menos según el orden; tachar y destachar sin red mientras el otro confirma otro menú deja
+  la compra en casa; confirmar un menú que el otro acaba de cambiar sin verlo; dos «añadir» o dos líneas de limpieza sin
+  verse; entradas de un alimento borrado en el otro aparato (no se enseñan); un recuento más viejo que los 300 movimientos
+  guardados; y una marca hecha sin red con una copia de antes de S4 (un `ponerComida` en la cola) que sale tras recargar no
+  descuenta la despensa (esa parte iba por el camino de antes y se perdió al recargar).
 
 ## Pruebas
 
@@ -766,7 +808,11 @@ en vivo y terminado en el otro, una rutina con el editor abierto en los dos, cor
 aparato de prueba sabe entregar solo las fotos de una clave (`entregarFotosDe`). La app entera con dos aparatos (iframes)
 sobre una nube falsa se probó además en un arnés que no está en el repositorio (`local/arnes/r4-s3b/`).
 
-`validacion/menus-despensa-sincro-pruebas.js` (cuatro grupos «Menús (R4, S4a)»; S4b añadirá los de la despensa): la
+`validacion/menus-despensa-sincro-pruebas.js` (cuatro grupos «Menús (R4, S4a)» y seis «Despensa (R4, S4b)»: la migración
+y las marcas, los recuentos y los movimientos en los dos órdenes de llegada —el de I1, quitar en vez de recontar, el reparto
+entre dos entradas, marcar-recontar-desmarcar, «Cambié algo» con la cola compactada o no, dos «añadir», días de retraso,
+reloj adelantado, botones, juntar—, la compra y la limpieza, lo que toca a la vez `data-v1` y la despensa, lo que manda
+cada pantalla y tres casos de dos aparatos). De los menús: la
 migración de los menús, el menú actual y las marcas; cada operación sobre documentos pequeños (también repetida, más vieja que
 el menú, deshacer lo ya deshecho, el historial recortado a 8 y la lista con un reinicio más nuevo); lo que manda cada pantalla;
 y la app con dos aparatos con el registro de verdad (generar y verlo en el otro, la confirmada de un menú ya deshecho que sale

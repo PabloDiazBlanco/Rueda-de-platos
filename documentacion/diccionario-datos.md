@@ -339,14 +339,16 @@ lado lo que se planificó (H7).
 ## 7. `despensa-v1`
 
 Qué hay en casa. **Estado** (se sobrescribe), no medidas: sirve para la lista de la compra neta, no como registro de
-consumo. Salud: —. Origen: U (y A al descontar comidas). `version: 1`, migración `migrarDespensa`.
+consumo. Salud: —. Origen: U (y A al descontar comidas). `version: 1`, migración `migrarDespensa` (en el motor de
+sincronización, desde R4 · S4b, `migrarDespensaMotor`).
 
 | Campo | Qué es | Tipo y unidad |
 |---|---|---|
 | `items[]` | `{ id, foodId, zona, gramos, actualizado }` o, para verdura y fruta, `{ id, foodId, zona, tengo, actualizado }` | `zona`: `despensa`, `nevera`, `congelador`; **g** aproximados; `tengo` sí/no; `actualizado`: día local del último cambio |
 | `menuConfirmadoId` | Menú con el que cuadran los descuentos | id o `null` |
-| `consumos.<fecha>.<mealType>` | Lo descontado al marcar una comida: `{ slotId, items: [{ itemId, foodId, zona, gramos }] }` | g; se recorta al confirmar otro menú |
-| `compras.<fila>` | Lo sumado al tachar en la lista: `{ itemId, delta, creado }` | g |
+| `consumos.<fecha>.<mealType>` | Lo descontado al marcar una comida: `{ slotId, items: [{ itemId, foodId, zona, gramos }] }` (lo descontado de verdad) | g; se recorta al confirmar otro menú |
+| `compras.<fila>` | Lo sumado al tachar en la lista: `{ itemId, delta, creado }` (lo sumado de verdad) | g |
+| `_sellos`, `_aplicadas`, y `_t` dentro de cada consumo y cada compra | Técnicos (T) del motor de sincronización (S4b): los sellos de cada dato, los últimos 300 movimientos `[opId, [ms, id], itemId, gramos]` y la hora de cada descuento o compra. No se exportan | — |
 | `limpieza[]` | Lista de la compra de lo que no es comida: `{ id, nombre, comprado }` | texto libre |
 
 Para estudios: no sale (ni la limpieza, que es texto libre).
@@ -511,7 +513,8 @@ cuenta y se borran con «Eliminar cuenta» en ese aparato.
 | `fooddraft:periodo-v1:<uid>` | Período: `{ version, regla, relaciones }`, dos listas de días locales (`migrarPeriodo`) | **S** (regla) y **VS** (`relaciones`: días con relaciones sexuales) | La regla, solo con un consentimiento propio; `relaciones`, nunca |
 | `fooddraft:entreno-borrador:<uid>` | Copia del borrador del entreno de antes de S3b. Ya no se escribe: la primera carga con S3b la pasa a la cola del motor y la borra (también al cerrar sesión) | s? | Copia |
 | `fooddraft:entreno-pendientes:<uid>` | Sesiones terminadas sin confirmar en la nube, de antes de S3b (misma forma que 8.2). Se pasan a la cola del motor y se borran, como la de arriba | s? | Copia: lo que haya aquí aún no está en la nube |
-| `fooddraft:pendientes:<uid>` (y sus variantes por pestaña e ilegible, `datos.md`) | Cola del motor de sincronización (`sincronizacion.md`): `{ version, ops, tocada }`, cada operación `{ id, op, args, creada, claves, estado, ... }` con sus datos en `args`. Desde S1b lleva el sueño, los pasos y las estrellas mientras no llegan a la cuenta, desde S2 los cambios de los datos principales (perfil, pesadas, comidas hechas, catálogo, listas) y desde S3 los del entreno (el entreno en curso, los terminados, rutinas y ajustes; los menús y la despensa, en S4) | **S** (el sueño, los pasos, las pesadas, las comidas hechas, el perfil, los entrenos) | Copia: lo pendiente aún no está en la nube; lo apartado no llegará (la exportación lo saca aparte, `soloEsteAparato.cambiosSinGuardar`) |
+| `fooddraft:pendientes:<uid>` (y sus variantes por pestaña e ilegible, `datos.md`) | Cola del motor de sincronización (`sincronizacion.md`): `{ version, ops, tocada }`, cada operación `{ id, op, args, creada, claves, estado, ... }` con sus datos en `args`. Desde S1b lleva el sueño, los pasos y las estrellas mientras no llegan a la cuenta, desde S2 los cambios de los datos principales (perfil, pesadas, comidas hechas, catálogo, listas) desde S3 los del entreno (el entreno en curso, los terminados, rutinas y ajustes), desde S4a los de los menús y desde S4b
+los de la despensa | **S** (el sueño, los pasos, las pesadas, las comidas hechas, el perfil, los entrenos) | Copia: lo pendiente aún no está en la nube; lo apartado no llegará (la exportación lo saca aparte, `soloEsteAparato.cambiosSinGuardar`) |
 | `fooddraft:buzon-avisos:<uid>` | Lo último que este aparato escribió en el buzón | — | Técnica |
 | `fooddraft:verificacion-enviada:<uid>`, `fooddraft:push-token-v1-borrado:<uid>`, `rueda-de-platos:migrated:<uid>` | Marcas técnicas | — | — |
 | `fooddraft:avisos-estrenar-token`, `fooddraft:idioma`, `fooddraft:ultima-pantalla`, vistas, avisos y juegos | Comodidades del navegador, sin cuenta (lista en `datos.md`) | — | — |

@@ -13,14 +13,18 @@ Léelo antes de tocar `ui/despensa/`, `ui/estado/despensa.js`, `logica/despensa.
   propio de los 43 alimentos base), `piezas.jsx` (`MarcaAlimento`, `emojiDe`), `tema.js` (colores).
 - `ui/estado/despensa.js`: `useDespensa`. `logica/despensa.js`, `logica/nevera.js`,
   `logica/lista-compra-neta.js`.
+- `logica/despensa-operaciones.js`: la despensa como operaciones del motor de sincronización (R4, S4b): su clave y su
+  migración, las operaciones (con los recuentos y los movimientos) y lo que manda cada pantalla. Abajo, «Con el motor de
+  sincronización».
 - Diseño: `local/ideas/diseno-nevera/` (propuestas originales), `local/ideas/esteticas/v2-07-cocina.html`
   (detalles), `local/ideas/despensa-fase-a-plan.md`.
 
 ## Reglas de esta área
 
-- **Clave propia** `rueda-de-platos:despensa-v1`, con su versión y su migración (`migrarDespensa`): **no
-  pasa por `migrateData`**. Si cambia su forma, el parche va en `migrarDespensa` y su caso en
-  `validacion/tests.js` (grupo «Despensa y lista de la compra neta»).
+- **Clave propia** `rueda-de-platos:despensa-v1`, con su versión y su migración: **no pasa por `migrateData`**. Desde
+  S4b va por el motor, con `migrarDespensaMotor` (`logica/despensa-operaciones.js`: lo de `migrarDespensa`, pero
+  determinista y sin `hoy`). Si cambia su forma, el parche va en las dos y sus casos en `validacion/` (grupos «Despensa y
+  lista de la compra neta» y «Despensa (R4, S4b)»).
 - **Qué va en cada hueco** (puerta, baldas, cajón, cesta...) **y con qué dibujo** lo decide
   `logica/nevera.js`, con sus casos (grupo «Colocación en la nevera»). La interfaz solo pinta lo que le llega
   de `useDespensa().huecos(zona)`. Si algo es una bebida (va a la puerta) se deduce del nombre: el catálogo
@@ -29,23 +33,27 @@ Léelo antes de tocar `ui/despensa/`, `ui/estado/despensa.js`, `logica/despensa.
   componentes: otro estilo sería una entrada nueva ahí. Dibujos en SVG propio, sin imágenes externas.
 - **Al añadir un alimento a `FOODS_SEED`, dibújalo** en `ui/despensa/alimentos.jsx` (con su id como clave,
   caja de 48 × 48): el caso «Dibujo propio» de `validacion/` cuenta que estén todos.
-- La fecha de cambio (`actualizado` de cada entrada) la pone **`sellarCambios` en `useDespensa`** con cada
-  cambio, nunca cada operación por su cuenta.
+- La fecha de cambio (`actualizado` de cada entrada) la pone **`sellarCambios`** (`logica/despensa.js`) con cada cambio:
+  desde S4b, cada operación del motor al aplicarse, con su día (la fecha real del aparato al hacerla).
+- **Cada cambio es una operación del motor** (desde S4b): el hook nunca escribe la despensa entera. Qué operación se
+  manda lo decide `logica/despensa-operaciones.js` («Lo que manda cada pantalla») con lo que se ve en ese momento.
 - Todo se coloca en unidades del dibujo (`ESCENA_ANCHO` × `ESCENA_ALTO`) sobre un contenedor con esa misma
   proporción: la escena se escala entera con el ancho de la pantalla.
 - **Reducir movimiento**: sin animaciones. El interior se abre al instante, la vitro navega sin esperar al
   fuego, el grifo llena la botella sin gota (si se desborda, todo aparece ya en el suelo y al recogerlo
   vuelve de golpe); la fruta no salta, la planta y la lámpara no se mueven (la luz solo parpadea) y la mosca
   aparece y desaparece sin volar; su mancha se quita sin fundido.
-- Borrar un alimento del catálogo lo quita también de la despensa: `useCatalogo` recibe el aviso
-  `alBorrarAlimento` y `app.jsx` lo conecta con `useDespensa` (los hooks no se importan entre sí).
+- Borrar un alimento del catálogo lo quita también de la despensa, **en la misma operación** (desde S4b:
+  `quitarAlimentoConDespensa`, que manda `useCatalogo`). Marcar una comida y descontarla, igual (`marcarComida` de
+  `useDespensa`, que recibe `datos` de `app.jsx`).
 
 ## Modelo de datos
 
 Lo que hay en casa, por zonas (despensa, nevera, congelador), en gramos aproximados; la verdura y la fruta
 solo como «tengo / no tengo». Dentro de la misma clave: el menú confirmado (`menuConfirmadoId`), lo comprado
 (`compras`), lo descontado por comida (`consumos`, por fecha y tipo de comida) y la lista de limpieza
-(`limpieza`). Cada entrada lleva `actualizado`.
+(`limpieza`). Cada entrada lleva `actualizado`. Desde S4b lleva también campos técnicos del motor, que la exportación no
+saca: `_sellos`, `_aplicadas` (los últimos 300 movimientos) y `_t` dentro de cada consumo y cada compra (abajo).
 
 ## Cómo funciona
 
@@ -61,6 +69,32 @@ casillas en `data.listaCompraSimple`):
   veces. Si se marca con «Cambié algo», se devuelve lo descontado antes y se descuenta lo comido de verdad
   (`necesidadesComidaReal`). Solo se descuenta con un menú confirmado.
 - Las dos listas de la compra tienen el botón Compartir (ver `menu.md`).
+
+**Con el motor de sincronización** (desde R4, S4b; `sincronizacion.md`, «La despensa en el motor»; diseño en
+`local/auditoria-2026-11/16-r4-s4-menus-despensa.md`, no está en el repositorio): lo que se hace en un aparato aparece en
+el otro sin recargar, y sin conexión se sigue pudiendo apuntar, tachar en el súper y marcar comidas (sale todo al volver,
+aunque se cierre la app). Las cantidades, con dos aparatos (decisión D2 de Pablo):
+- **recuento** («tengo 300 g»): lo que se **escribe** en el campo de la cantidad (la lista o la ficha). Absoluto;
+- **movimiento**: añadir algo que ya había, tachar y destachar la compra, descontar y devolver una comida, juntar al cambiar
+  de zona y los **botones −100/−50/+50/+100 de la ficha** (son «he gastado 50 g», no «quedan 250 g»).
+- La regla de fondo, para una sola persona: **un recuento ya incluye todo lo que pasó antes que él**. Un movimiento anterior
+  al último recuento no se aplica; uno posterior se suma, también si el recuento llega después (contar 300 g sin red y comer
+  80 g en el otro aparato da 220 g, llegue antes lo que llegue). Descontar y devolver una comida se deciden por alimento (si
+  se contó el arroz después de comer, no se vuelve a descontar de otra entrada de arroz); lo demás, por la entrada que
+  toca. Lo que deshace algo (desmarcar una comida, destachar) se compara con la hora de lo que deshace: marcar, recontar y
+  desmarcar no devuelve nada. Es exacto mientras haya existencias; como mucho puede quedar de menos (nunca se descuenta dos
+  veces).
+- **El campo de la cantidad de la lista** se comporta como el de los pasos: mientras se escribe no cambia por lo que llega
+  del otro aparato, y al salir solo guarda si se ha escrito algo (salir sin escribir no pisa un descuento que haya llegado).
+- **La ficha**: si solo se han usado los botones, guarda un movimiento (la diferencia con lo que había al abrirla); si se
+  ha escrito, un recuento. La zona y «tengo / se acabó», solo si se han cambiado.
+- **Tachar sin conexión** en una lista que el otro aparato ha cambiado (otro menú confirmado, o quitada la confirmación):
+  lo comprado entra en casa sin tachar nada en la lista nueva (D3). Destachar en una lista que ya no es la de ahora no
+  hace nada. La misma fila tachada en los dos aparatos es una sola compra.
+- **Marcar una comida** es una sola operación con la marca: si la marca no se aplica (un desmarcar más nuevo del otro
+  aparato), no se descuenta nada. «Cambié algo» descuenta lo nuevo con la hora de la comida.
+- Dos «añadir arroz» a la misma zona desde dos aparatos sin verse acaban en una entrada con la suma. La lista de limpieza ya
+  no alterna: tachar es «pon».
 
 **Queda poco** (`alertasStock`): lo acabado o con menos de una ración media (la media de los gramos con que
 sale en los platos del usuario; si ningún plato lo usa, la cantidad por defecto de su carpeta) sale en rojo,
@@ -85,6 +119,16 @@ dibujo). Los que crea el usuario: forma + pegatina, o emoji en la Lista.
 
 **Fecha de cambio**: hoy no la usa nada; es para el futuro aviso de revisar lo que lleva mucho sin tocarse
 (idea F2).
+
+**Limitaciones conocidas (con dos aparatos, S4b)**: un descuento repartido entre varias entradas puede quedar de menos si
+llega antes un recuento de una de ellas; tachar y destachar la misma fila sin conexión mientras el otro aparato confirma
+otro menú deja la compra en casa; dos «añadir» del mismo alimento sin verse se juntan, y si en el aparato que creó la suya
+se vuelve a tocar antes de que llegue la foto, ese cambio se descarta con el aviso; dos líneas de limpieza con el mismo
+nombre si se añaden a la vez sin verse; confirmar un menú que el otro aparato acaba de cambiar sin verlo deja confirmado
+uno que no es el actual (se vuelve a confirmar); las entradas de un alimento que otro aparato borró mientras este lo añadía
+sin conexión no se enseñan, pero se quedan en el documento; un recuento más viejo que los 300 movimientos guardados se
+rehace solo con esos; y una copia de la app de antes de S4b (abierta desde antes de subirla) guarda la despensa entera
+desde la memoria hasta que se recarga.
 
 **La vista Dibujo** es una cocina en tres capas: la nevera retro con su congelador y el estante de la
 despensa (lo que guarda de verdad); la pared, la encimera y los muebles (decorado); y la vitrocerámica y el

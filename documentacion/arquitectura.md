@@ -257,8 +257,13 @@ menu-operaciones.js    los menús como operaciones del motor (R4, S4a): generar,
                          (OPERACIONES_MENUS, CLAVES_MENUS con su migración, migrarMenu y migrarHistorial, y
                          `siIlegible`), el menú actual (entradaActual), HISTORY_MAX y lo que manda cada pantalla (opGenerar,
                          opDeshacer, opHueco). Lo importan sincro-registro.js, ui/estado/menu.js y ui/ajustes/exportar.js
+despensa-operaciones.js la despensa como operaciones del motor (R4, S4b): recuentos y movimientos, la compra, la
+                         confirmación, la limpieza y las tres que tocan también data-v1 (OPERACIONES_DESPENSA,
+                         CLAVES_DESPENSA con migrarDespensaMotor, podarDespensa y selloMaximoDespensa) y lo que manda cada
+                         pantalla (las op…). Lo importan sincro-registro.js, ui/estado/despensa.js, ui/estado/catalogo.js y
+                         ui/ajustes/exportar.js
 sincro-registro.js     el registro del motor de la app (registroDeLaApp): las claves y operaciones de Cuerpo, de
-                         data-v1, del entreno y de los menús (AREAS_DEL_MOTOR), juntas sin que una tape a otra (juntarAreas). Lo carga
+                         data-v1, del entreno, de los menús y de la despensa (AREAS_DEL_MOTOR), juntas sin que una tape a otra (juntarAreas). Lo carga
                          auth-bootstrap.jsx con el motor, y validacion/ prueba con él los dos aparatos
 exportacion.js         «Descargar mis datos» (etapa 4 de la auditoría, 12b): construirExportacion (datos.json, con
                          las secciones de documentacion/diccionario-datos.md), sesionesParaExportar (meses + cola),
@@ -293,7 +298,7 @@ nada:
 | `cuerpo-series` | entreno-calculo, periodo |
 | `gimnasio` | entreno-calculo (fechas) |
 | `buzon-avisos` | peso (`fechaISO`, `PESO_FRECUENCIAS`) |
-| `exportacion` | entreno-calculo, entreno-ejercicios, entreno-nombres, i18n, objetivos (`PRESETS_COMIDAS`, solo el orden de las comidas), xlsx |
+| `exportacion` | entreno-calculo, entreno-ejercicios, entreno-nombres, i18n, objetivos (`PRESETS_COMIDAS`, solo el orden de las comidas), xlsx, despensa (`despensaVacia`, para una cuenta sin despensa) |
 | `xlsx` | zip |
 | `sincro-operaciones` | sincro-sellos |
 | `cuerpo-diario` | versiones, sincro-sellos (`gana`, `conSello`), sincro-operaciones (los resultados) |
@@ -301,16 +306,17 @@ nada:
 | `sincro-motor` | sincro-sellos, sincro-operaciones, sincro-cola, versiones (`errorVersionMayor`) |
 | `datos-operaciones` | migraciones, datos-iniciales, objetivos, peso, sincro-sellos, sincro-operaciones (los resultados), grupos (`patronesAlDia` y lo que usan las operaciones de los grupos) |
 | `menu-operaciones` | sincro-sellos, sincro-operaciones (los resultados), versiones (`exigirVersionConocida`), datos-operaciones (`reiniciarListaEnDatos`: generar y deshacer reinician la lista en la misma operación) |
-| `sincro-registro` | sincro-operaciones (`crearRegistro`), cuerpo-diario, datos-operaciones, entreno-operaciones, menu-operaciones |
+| `despensa-operaciones` | sincro-sellos, sincro-operaciones (los resultados), versiones, despensa, lista-compra-neta (`necesidadesComida`), comida-real (`necesidadesComidaReal`), datos-operaciones (las de comidas y `quitarAlimento`, que aplican las de dos claves) |
+| `sincro-registro` | sincro-operaciones (`crearRegistro`), cuerpo-diario, datos-operaciones, entreno-operaciones, menu-operaciones, despensa-operaciones |
 
 No importan nada: `comun`, `macros`, `seleccion`, `objetivos`, `resumen-mensual`, `i18n`, `nevera`,
 `periodo`, `mapa-corporal`, `consentimientos`, `zip`, `entreno-ejercicios`, `entreno-nombres`,
 `entreno-calculo`, `sincro-sellos` y `grupos`. `auth-bootstrap.jsx` carga `sincro-motor` y `sincro-registro` (que trae las
-operaciones de las áreas: `cuerpo-diario`, `datos-operaciones`, `entreno-operaciones` y `menu-operaciones`) con un
-`import()` dinámico al entrar en la app; si fallaran, la carga de los datos principales, de Cuerpo, del entreno y de los
-menús falla como sin conexión y
+operaciones de las áreas: `cuerpo-diario`, `datos-operaciones`, `entreno-operaciones`, `menu-operaciones` y
+`despensa-operaciones`) con un `import()` dinámico al entrar en la app; si fallaran, la carga de todas las claves de la
+cuenta falla como sin conexión y
 «Reintentar» lo vuelve a intentar (`sincronizacion.md`). Ojo: `sincro-sellos`, `sincro-operaciones`, `sincro-cola`,
-`cuerpo-diario`, `datos-operaciones`, `entreno-operaciones` y `menu-operaciones` ya los
+`cuerpo-diario`, `datos-operaciones`, `entreno-operaciones`, `menu-operaciones` y `despensa-operaciones` ya los
 importa también la interfaz sin `import()` (los hooks de `ui/estado/`, la cabecera y cerrar sesión), así que en la práctica
 lo único que puede faltar al arrancar es `sincro-motor` (y `sincro-registro`, que no pesa nada).
 Los tres últimos del entreno reciben `ejercicioDe(id)` y `nombreDe` como funciones, para no depender de la

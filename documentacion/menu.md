@@ -92,7 +92,8 @@ más (la fecha del menú, por ejemplo) es ya la versión 2. Las comidas hechas v
 - **Con el motor de sincronización** (R4; `sincronizacion.md`):
   - **marcar y desmarcar una comida** (desde S2, `logica/datos-operaciones.js`) son `ponerComida` y `quitarComida` (con el
     día, que decide la pantalla al marcar; gana lo hecho más tarde en el mismo día y tipo; lo que ya está así no hace
-    nada). Lo que descuenta la despensa sigue por el camino de antes hasta S4b;
+    nada). Desde S4b la pantalla manda `ponerComidaConDespensa` o `quitarComidaConDespensa` (`despensa.marcarComida`), que
+    aplican esas mismas y, solo si se aplica la marca, descuentan o devuelven en la despensa (`despensa.md`);
   - **tachar una fila de la lista del Menú simple** (desde S2) es `marcarFila` («pon» o «quita», con el `generadoEn` de la
     lista que se ve: una marca hecha sin conexión sobre la lista de un menú que el otro aparato ya ha sustituido se
     descarta, con el aviso de D-R4-2);
