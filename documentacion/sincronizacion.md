@@ -587,10 +587,12 @@ S5b conecta lo de S5a. Desde entonces **`data-v1` está en la versión 2** y las
     algo de la cola y sin foto del servidor) no se guarda y cuenta como no leído. Lo escuchado tapa lo leído, y lo leído se
     olvida cuando `data-v1` cambia de versión (la mudanza, aquí o en otro aparato).
   `estadoMeses[mes]` dice si un mes está «listo» (con foto del servidor o leído entero), «cargando» o con «error»; un mes que
-  falló se vuelve a pedir al volver la conexión o la app, cuando llega algo suyo y, mientras se use, solo, con una espera
-  creciente (2, 5, 15 y 30 s, y luego cada 30 s). Esto último hace falta para un mes «provisional» (con una marca hecha sin
-  conexión): al llegar su foto del servidor no cambia de valor, así que la suscripción no avisa, y el evento `online` llega antes
-  que esa foto (revisión del código de S5b, ronda 1, M1). El legado de la visita (`juntarLegado`) vive
+  falló se vuelve a pedir al volver la conexión o la app, cuando llega algo suyo y, mientras se use y si el fallo fue por no
+  tener conexión, solo, con una espera creciente (2, 5, 15 y 30 s, y luego cada 30 s). Esto último hace falta para un mes
+  «provisional» (con una marca hecha sin conexión): al llegar su foto del servidor no cambia de valor, así que la suscripción no
+  avisa, y el evento `online` llega antes que esa foto (revisión del código de S5b, ronda 1, M1). Con un fallo de verdad de la
+  escucha (permisos, App Check, cuota…) no: el motor ya la reintenta a su ritmo, y adelantarse la reabriría antes de tiempo
+  (ronda 2, N1). El legado de la visita (`juntarLegado`) vive
   en el hook y no recoge lo que la cola aún no ha confirmado (`sellosSinConfirmar`): así no se ven un instante las comidas vacías
   durante la mudanza, cuyas fotos llegan por separado.
 - **La mudanza** se hace sola. `useDatos` lanza `pasarComidasAMeses` (directa) con los meses del legado cuando se cumple todo esto:
