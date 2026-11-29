@@ -560,10 +560,14 @@ S5b conecta lo de S5a. Desde entonces **`data-v1` está en la versión 2** y las
 
 - **La versión 2** (`VERSIONES.datos`, la primera versión que se sube de verdad; R12 lleva en producción desde el 18-nov, más
   de la semana que pide `datos.md`, «Subir una versión»). Las copias de la app de antes la ven y se bloquean («Actualiza
-  FoodDraft»): sin eso, guardarían comidas en un `data-v1` que ya no las lee nadie. **`migrateData` acepta la 1 y la 2 y nunca
-  la sube**: si la subiera, un `data-v1` con comidas en el legado diría que ya no las tiene y nadie las mudaría (la sube solo la
-  mudanza; `initialData` nace en la 2, sin `comidasCompletadas`). Con la 2 no crea `comidasCompletadas` vacío. `revisarLectura`
-  y `protegerVersiones` aceptan una `versionConocida` de fuera, para que `validacion/` haga de copia vieja.
+  FoodDraft»): sin eso seguirían escribiendo las comidas en el legado mientras las demás escriben en los meses, y no verían las
+  de los meses (§8 del diseño). **`migrateData` acepta la 1 y la 2 y nunca la sube** (la sube solo la mudanza; `initialData`
+  nace en la 2, sin `comidasCompletadas`). Es la protección de la que depende todo lo de antes de la mudanza (§3.2 del diseño): si
+  la subiera, la primera operación de `data-v1` (un perfil, una pesada) lo guardaría en la 2 con el legado aún dentro; las copias
+  sin S5 se bloquearían antes de mudar nada, y las de S5 empezarían a escribir en los meses mientras otra copia de antes escribe
+  en el legado, que es justo lo que §4.4 impide (la despensa descontada con la comida desmarcada). Con la 2 no crea
+  `comidasCompletadas` vacío. `revisarLectura` y `protegerVersiones` aceptan una `versionConocida` de fuera, para que
+  `validacion/` haga de copia vieja.
 - **En el registro** (`logica/sincro-registro.js`): el área `comidas`, sin claves fijas, con `PATRONES_COMIDAS` y
   `OPERACIONES_COMIDAS_MESES`. `ponerComida` y `quitarComida` son ya las de `comidas-meses.js` (`OPERACIONES_DATOS` no las lleva).
   Las dos de la despensa que marcan una comida (`ponerComidaConDespensa`, `quitarComidaConDespensa`) tocan tres claves
@@ -576,29 +580,42 @@ S5b conecta lo de S5a. Desde entonces **`data-v1` está en la versión 2** y las
     dura días abierta y cambia de mes). **La carga espera también su primera foto**: si no se pueden leer, falla como lo demás
     («Reintentar»);
   - los que usa una pantalla mientras está montada (`useMesesDeComidas`, `ui/comun/meses-comidas.js`, sobre
-    `usarMesDeComidas`): el Menú completo, del mes en que se generó el menú al de hoy (hasta 12, `mesesDelMenu`), y el Resumen
+    `usarMesDeComidas`): el Menú completo, del mes en que se generó el menú al de hoy (`mesesDelMenu`; **como mucho 12**, un tope
+    que no está en el diseño: son meses escuchados mientras el Menú está abierto, y `menu.md` dice lo que cuesta), y el Resumen
     mensual, el mes elegido. Se escuchan mientras tanto;
   - los **leídos una vez** (`leerMesesDeComidas`, con `motor.leer`): los informes y el constructor de Cuerpo. Uno incompleto (con
     algo de la cola y sin foto del servidor) no se guarda y cuenta como no leído. Lo escuchado tapa lo leído, y lo leído se
     olvida cuando `data-v1` cambia de versión (la mudanza, aquí o en otro aparato).
   `estadoMeses[mes]` dice si un mes está «listo» (con foto del servidor o leído entero), «cargando» o con «error»; un mes que
-  falló se vuelve a pedir al volver la conexión o la app, o cuando llega algo suyo. El legado de la visita (`juntarLegado`) vive
+  falló se vuelve a pedir al volver la conexión o la app, cuando llega algo suyo y, mientras se use, solo, con una espera
+  creciente (2, 5, 15 y 30 s, y luego cada 30 s). Esto último hace falta para un mes «provisional» (con una marca hecha sin
+  conexión): al llegar su foto del servidor no cambia de valor, así que la suscripción no avisa, y el evento `online` llega antes
+  que esa foto (revisión del código de S5b, ronda 1, M1). El legado de la visita (`juntarLegado`) vive
   en el hook y no recoge lo que la cola aún no ha confirmado (`sellosSinConfirmar`): así no se ven un instante las comidas vacías
   durante la mudanza, cuyas fotos llegan por separado.
-- **La mudanza** se hace sola: cuando `data-v1` tiene legado que mudar o sigue en la 1 (`hayLegadoQueMudar`), hay conexión y la
-  carga está hecha, `useDatos` lanza `pasarComidasAMeses` (directa) con los meses del legado; con «repetir», otra vez con los que
-  faltaban (hasta 3 veces en total). Si falla, se reintenta al volver la conexión o la app, como mucho 3 veces por visita; tras
-  una que sale bien, 10 s de pausa (para no relanzarla con la foto vieja). Mientras no se hace, todo sigue como antes, en el
-  legado. La persona no nota nada. Una cuenta nueva no la necesita.
+- **La mudanza** se hace sola. `useDatos` lanza `pasarComidasAMeses` (directa) con los meses del legado cuando se cumple todo esto:
+  - `data-v1` tiene legado que mudar o sigue en la 1 (`hayLegadoQueMudar`);
+  - hay conexión, según el navegador y según el motor;
+  - el motor no está bloqueado, cerrado ni con la cuenta eliminada (si no, la directa lanzaría y gastaría un intento).
+
+  Se mira con cada foto de `data-v1` desde que se escucha, también antes de tener los dos meses sostenidos o si su carga ha
+  fallado («Reintentar»): no los necesita, porque lee del servidor. Se mira también al volver la conexión o la app y con cada
+  cambio del estado del motor: la primera foto de una clave que llega de la caché marca un instante «sin conexión» aunque haya
+  red.
+
+  Con «repetir», otra vez con los meses que faltaban (hasta 3 veces en total); si aún pide más, cuenta como un intento fallido.
+  Si falla, se reintenta, como mucho 3 veces por visita. Tras una que sale bien, 10 s de pausa (para no relanzarla con la foto
+  vieja). Mientras no se hace, todo sigue como antes, en el legado. La persona no nota nada. Una cuenta nueva no la necesita.
 - **Las pantallas**:
   - **Menú completo**: «Completada hoy» y «Hecha» salen de `data.comidasCompletadas`, con los meses del menú en uso;
   - **Resumen mensual** (`ui/peso/resumen-mensual.jsx`): hasta tener la foto del mes elegido dice «Cargando…»; si no se puede
     leer, `cuerpo.resumen.mesSinLeer` (5 idiomas, D3) en vez de un 0 inventado. El recuadro de las comidas y la gráfica salen solo
     con el mes listo;
-  - **informes y constructor** (`useSerieCuerpo`, `ui/cuerpo/graficas.jsx`): leen una vez los meses de la ventana de la serie
-    (`mesesParaVentana`, desde `primerDiaPosible`, el mismo primer día que usa `construirSerie`: hasta 26 meses). La lectura se
-    repite al entrar y si cambia `comidasDesde`, nunca con cada foto (serían hasta 26 lecturas por foto). Si falta alguno, el
-    aviso general `cuerpo.mesesSinLeer` (D3). `comidasAntes` (`comidasAntesDe`): con comidas de antes de la ventana, la serie
+  - **informes y constructor** (`useSerieCuerpo`, `ui/cuerpo/graficas.jsx`): con premium, leen una vez los meses de la ventana de
+    la serie (`mesesParaVentana`, desde `primerDiaPosible`, el mismo primer día que usa `construirSerie`: hasta 26 meses). Sin
+    premium no leen nada: la pantalla es el aviso de premium. La lectura se repite al entrar, si llega premium y si cambia
+    `comidasDesde`, nunca con cada foto (serían hasta 26 lecturas por foto). Si falta alguno, el aviso general
+    `cuerpo.mesesSinLeer` (D3). Con un reloj fuera de 1970-2099, la ventana no tiene meses válidos y sale el mismo aviso. `comidasAntes` (`comidasAntesDe`): con comidas de antes de la ventana, la serie
     empieza en su primer día posible, como antes con todas las comidas en `data-v1`;
   - no hay más lectores en la interfaz (inventario en §1 del diseño; el panel del día, `DayStatsPanel`, va dentro del Menú
     completo). Las operaciones que marcan una comida la leen dentro del motor, con el mes de su fecha entre sus claves. **Quien
@@ -940,11 +957,21 @@ el mes (con la migración y los meses que se leen), las operaciones según la ve
 legado de la visita), la mudanza (cada caso de la tabla de §6.3 del diseño, con su red) y dos aparatos con `data-v1` en la versión
 1 (con un registro de prueba montado con `juntarAreas` y el `data-v1` fijado en la 1). Los de S5b: las piezas que usan
 `useDatos`, las pantallas y la descarga (el mes anterior, lo pendiente de la cola, los meses del menú, `datosConComidas` con el
-legado, la descarga, `primerDiaPosible`), y el registro de la app con dos aparatos sobre la nube falsa (la mudanza por el motor,
-también los dos a la vez; una marca sin conexión que llega después; una copia sin S5 que se bloquea y cuya cola va al mes al
-actualizar; la marca atrasada de una copia sin S5 antes de la mudanza, que no descuenta la despensa; marcar en un mes sin cargar
-y sin conexión; una segunda mudanza tras una reescritura a ciegas, y la cuenta eliminada vista por un mes). La app entera con dos aparatos (iframes) sobre una nube falsa
-se probó además en un arnés que no está en el repositorio (`local/arnes/r4-s5b/`).
+legado, la descarga, `primerDiaPosible`), y el registro de la app con dos aparatos sobre la nube falsa:
+- la mudanza por el motor, también los dos a la vez;
+- una marca sin conexión que llega después;
+- una copia sin S5 que se bloquea y cuya cola va al mes al actualizar;
+- la marca atrasada de una copia sin S5 antes de la mudanza, que no descuenta la despensa;
+- marcar en un mes sin cargar y sin conexión;
+- una segunda mudanza tras una reescritura a ciegas;
+- **la protección de verdad**: dos operaciones de `data-v1` sobre un `data-v1` sin versión y con legado lo dejan en la 1, con el
+  legado entero;
+- una marca con la despensa en un mes que ya existe, que no sale de la cola hasta las fotos del mes y de la despensa (sin que la
+  despensa que se ve vuelva atrás);
+- y la cuenta eliminada vista por un mes.
+
+La «copia sin S5» usa una copia congelada de las operaciones de comidas de S4b (`6f3af25`). La app entera con dos aparatos
+(iframes) sobre una nube falsa se probó además en un arnés que no está en el repositorio (`local/arnes/r4-s5b/`).
 
 `validacion/grupos-pruebas.js` (cinco grupos «Grupos del catálogo»): la regla común de `logica/grupos.js`, las operaciones
 de los grupos (sobre documentos pequeños, con el registro de la app), lo que manda cada pantalla, siete casos de dos aparatos

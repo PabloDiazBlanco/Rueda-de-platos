@@ -95,8 +95,8 @@ hacen nada. Lo que cambia con dos aparatos, por diseño:
   ejercicio, series por músculo, récords (por la fecha del índice), sueño, pasos y la fase del ciclo (**solo
   si se pasa el período**, que vive en el dispositivo: `leerPeriodoLocal`, con perfil de mujer). Como mucho
   dos años hacia atrás (`primerDiaPosible`: el inicio de la semana de hace `DIAS_MAXIMOS` días). Las comidas van por meses
-  (R4, S5b; `sincronizacion.md`): los informes y el constructor leen una vez los meses de esa ventana al entrar (y si cambia
-  `comidasDesde`), y si alguno no se puede leer lo dice el aviso `cuerpo.mesesSinLeer`. Con comidas de antes de la ventana
+  (R4, S5b; `sincronizacion.md`): con premium, los informes y el constructor leen una vez los meses de esa ventana al entrar (y
+  si cambia `comidasDesde`; sin premium no leen nada), y si alguno no se puede leer lo dice el aviso `cuerpo.mesesSinLeer`. Con comidas de antes de la ventana
   (`comidasAntes`), la serie empieza en su primer día posible.
 - **Informes cruzados** (`informes.jsx`, destino `cuerpo-informes`, premium; `INFORMES` en `informes.js`,
   grupo «Cuerpo: informes predefinidos y constructor»): 15, tres por cruce (comida × entreno, peso × comida,

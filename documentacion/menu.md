@@ -99,7 +99,9 @@ más (la fecha del menú, por ejemplo) es ya la versión 2. Las comidas hechas s
     (S5b)»): las marcas se guardan en el documento de su mes (`comidas-AAAA-MM-v1`), no en `data-v1`, y `data` las junta con lo
     que quede en `data-v1` (las de antes de la mudanza, que se hace sola al abrir). El Menú completo usa los meses del menú
     que se ve (del mes en que se generó al de hoy, `mesesDelMenu`) mientras está abierto, así que «Completada hoy» y «Hecha»
-    salen igual que antes, también con lo marcado en el otro aparato;
+    salen igual que antes, también con lo marcado en el otro aparato. **Como mucho 12 meses** (un tope que no está en el diseño:
+    son meses escuchados mientras el Menú está abierto). Con un menú que se sigue usando más de un año sin regenerarlo, una
+    comida marcada con «Cambié algo» hace más de 12 meses, y no después, enseña las kcal del menú en vez de las de verdad;
   - **tachar una fila de la lista del Menú simple** (desde S2) es `marcarFila` («pon» o «quita», con el `generadoEn` de la
     lista que se ve: una marca hecha sin conexión sobre la lista de un menú que el otro aparato ya ha sustituido se
     descarta, con el aviso de D-R4-2);

@@ -181,8 +181,10 @@ hook la reescribía (auditoría de noviembre de 2026, R12 y el primer paso de R1
 - **`data-v1`** lleva `version` (era la única clave sin ella, H11 del diccionario): `migrateData` pone la 1 si falta.
   **Desde R4 · S5b está en la 2**, la primera versión que se sube de verdad (las comidas, por meses: `sincronizacion.md`,
   «Las comidas por meses en la app (S5b)»). La pone la mudanza de las comidas, y `initialData` la trae de serie en una cuenta
-  nueva; **`migrateData` acepta la 1 y la 2 y nunca la sube**: si la subiera, un `data-v1` con comidas en el legado diría
-  que ya no las tiene. Las copias de antes de S5b se bloquean al verla.
+  nueva; **`migrateData` acepta la 1 y la 2 y nunca la sube**. Si la subiera, la primera operación de `data-v1` lo guardaría en
+  la 2 con las comidas aún dentro: las copias sin S5 se bloquearían antes de la mudanza, y las de S5 empezarían a escribir en
+  los meses mientras otra copia de antes escribe en el legado (§3.2 y §4.4 del diseño 17). Las copias de antes de S5b se
+  bloquean al verla: si no, seguirían escribiendo en el legado sin ver las comidas de los meses.
 - **Menús (R13)**: se guardan como siempre, en una lista suelta (versión 1, sin campo). La app ya lee también el
   sobre (`{ version: 1, slots }` el menú y `{ version: 1, lista }` el historial; `leerMenuGuardado` y
   `leerHistorialGuardado`), pero no lo escribe todavía: una copia anterior a esta protección no sabría abrirlo.
