@@ -7,18 +7,21 @@
 // validacion/tests.js. No forma parte de la app.
 // S5b (al final): las piezas que usan los hooks y las pantallas, y el motor con **el registro de la app** y dos aparatos, ya con
 // `VERSIONES.datos` en la 2 (la mudanza por el motor, los dos órdenes, una copia sin S5 que se bloquea…). Una «copia sin S5» se
-// monta con `versionConocida` (la 1 para data-v1) y un registro de antes: las de comidas de data-v1 (`OPERACIONES_COMIDAS`, la
-// misma lógica que usaba S4b) y una copia de las de la despensa de S4b en la que la despensa va simplificada (lo que se prueba
-// es si la toca o no).
+// monta con `versionConocida` (la 1 para data-v1) y un registro de antes: las de comidas de data-v1 de S4b, en una copia
+// congelada (`OPERACIONES_COMIDAS_S4B`, copiada de `6f3af25` tal cual), y una copia de las de la despensa de S4b en la que la
+// despensa va simplificada: sin `desde`, sin `repetidaReciente` y sin devolver al desmarcar. Lo que se prueba es si la toca o no,
+// y en el caso que la usa (M2) la marca vieja llega fuera de la hora de `repetidaReciente` y nunca se aplica, así que lo quitado
+// no cambia el resultado.
 // Los valores esperados se han calculado a mano a partir de las reglas, antes de ejecutar los casos (las cuentas, en el
 // comentario de cada uno).
 
-import { congelar } from "sincro-sellos";
-import { aplicarOperacion, crearRegistro, leerDocumento } from "sincro-operaciones";
+import { congelar, gana, conSello } from "sincro-sellos";
+import { aplicarOperacion, crearRegistro, leerDocumento, APLICADA, HECHA } from "sincro-operaciones";
+import { patronesAlDia } from "grupos";
 import { anadir } from "sincro-cola";
 import { juntarAreas, registroDeLaApp } from "sincro-registro";
 import { versionConocida } from "versiones";
-import { CLAVE_DATOS, CLAVES_DATOS, OPERACIONES_DATOS, OPERACIONES_COMIDAS, datosNuevos } from "datos-operaciones";
+import { CLAVE_DATOS, CLAVES_DATOS, OPERACIONES_DATOS, datosNuevos } from "datos-operaciones";
 import { CLAVE_DESPENSA, CLAVES_DESPENSA, OPERACIONES_DESPENSA } from "despensa-operaciones";
 import { despensaVacia } from "despensa";
 import { filasComidasHechas } from "exportacion";
@@ -798,6 +801,57 @@ function grupoS5bPiezas() {
 
 // ---------- S5b: el motor con el registro de la app y dos aparatos ----------
 
+// La copia congelada de las operaciones de comidas de data-v1 de S4b, para la «copia sin S5» (§10 del diseño: «sin cambiar ni
+// una línea»; S3 de la revisión del código de S5b, ronda 1). Copiadas de `6f3af25` (logica/datos-operaciones.js, «Comidas
+// hechas»), con los ayudantes que usan, también tal cual, dentro de esta función para que no se mezclen con los de este archivo.
+// Así, un cambio posterior en el código vivo (`OPERACIONES_COMIDAS`) no convierte la copia vieja en otra cosa. Única diferencia:
+// `datosDe`, sin data-v1, parte de los datos nuevos **en la versión 1** (en `6f3af25`, `datosNuevos()` nacía en la 1; hoy nace en
+// la 2). Los casos siempre tienen data-v1, así que no se llega a usar.
+const OPERACIONES_COMIDAS_S4B = (() => {
+  const CLAVE_DATOS = D;
+  const esObjeto = (x) => !!x && typeof x === "object" && !Array.isArray(x);
+  const esFecha = (f) => typeof f === "string" && /^\d{4}-\d{2}-\d{2}$/.test(f);
+  const esTexto = (x) => typeof x === "string" && x.length > 0;
+  function exigir(condicion, texto) {
+    if (!condicion) throw new Error(texto);
+  }
+  const dato = (ruta) => `${CLAVE_DATOS}|${ruta}`;
+  const aplicada = (doc) => ({ resultado: APLICADA, estados: { [CLAVE_DATOS]: patronesAlDia(doc) } });
+  const hecha = () => ({ resultado: HECHA });
+  const datosDe = (estados) => (esObjeto(estados[CLAVE_DATOS]) ? estados[CLAVE_DATOS] : { ...datosNuevos(), version: 1, comidasCompletadas: {} });
+  const rutaComida = (fecha, tipo) => `comidas.${fecha}.${tipo}`;
+  return {
+    ponerComida: {
+      claves: () => [CLAVE_DATOS],
+      datos: (a) => [dato(rutaComida(a.fecha, a.tipo))],
+      aplicar(estados, a, ctx) {
+        exigir(a && esFecha(a.fecha) && esTexto(a.tipo), "ponerComida: comida no válida");
+        exigir(esObjeto(a.registro), "ponerComida: registro no válido");
+        const doc = datosDe(estados);
+        const ruta = rutaComida(a.fecha, a.tipo);
+        if (!gana(ctx, doc, ruta)) return hecha();
+        const cc = esObjeto(doc.comidasCompletadas) ? doc.comidasCompletadas : {};
+        const dia = esObjeto(cc[a.fecha]) ? cc[a.fecha] : {};
+        return aplicada({ ...conSello(doc, ruta, ctx), comidasCompletadas: { ...cc, [a.fecha]: { ...dia, [a.tipo]: { ...a.registro } } } });
+      },
+    },
+    quitarComida: {
+      claves: () => [CLAVE_DATOS],
+      datos: (a) => [dato(rutaComida(a.fecha, a.tipo))],
+      aplicar(estados, a, ctx) {
+        exigir(a && esFecha(a.fecha) && esTexto(a.tipo), "quitarComida: comida no válida");
+        const doc = datosDe(estados);
+        const ruta = rutaComida(a.fecha, a.tipo);
+        if (!gana(ctx, doc, ruta)) return hecha();
+        const cc = esObjeto(doc.comidasCompletadas) ? doc.comidasCompletadas : {};
+        const dia = { ...(esObjeto(cc[a.fecha]) ? cc[a.fecha] : {}) };
+        delete dia[a.tipo];
+        return aplicada({ ...conSello(doc, ruta, ctx), comidasCompletadas: { ...cc, [a.fecha]: dia } });
+      },
+    },
+  };
+})();
+
 function grupoS5bDosAparatos() {
   const REG_APP = registroDeLaApp();
   const PK = CLAVE_DESPENSA;
@@ -809,7 +863,7 @@ function grupoS5bDosAparatos() {
     ponerComidaConDespensa: {
       claves: () => [D, PK],
       aplicar(estados, a, ctx) {
-        const r = OPERACIONES_COMIDAS.ponerComida.aplicar(estados, a, ctx);
+        const r = OPERACIONES_COMIDAS_S4B.ponerComida.aplicar(estados, a, ctx);
         if (r.resultado !== "aplicada" || !a.descuento) return r;
         const P = estados[PK] || despensaVacia();
         const n = a.descuento.necesidades[0];
@@ -817,10 +871,10 @@ function grupoS5bDosAparatos() {
         return { resultado: "aplicada", estados: { ...r.estados, [PK]: { ...P, items } } };
       },
     },
-    quitarComidaConDespensa: { claves: () => [D, PK], aplicar: (estados, a, ctx) => OPERACIONES_COMIDAS.quitarComida.aplicar(estados, a, ctx) },
+    quitarComidaConDespensa: { claves: () => [D, PK], aplicar: (estados, a, ctx) => OPERACIONES_COMIDAS_S4B.quitarComida.aplicar(estados, a, ctx) },
   };
   const REG_VIEJA = crearRegistro(juntarAreas([
-    { area: "datos", claves: CLAVES_DATOS, operaciones: { ...OPERACIONES_DATOS, ...OPERACIONES_COMIDAS } },
+    { area: "datos", claves: CLAVES_DATOS, operaciones: { ...OPERACIONES_DATOS, ...OPERACIONES_COMIDAS_S4B } },
     { area: "despensa", claves: CLAVES_DESPENSA, operaciones: { ...DESPENSA_SIN_COMIDAS, ...S4B_CON_DESPENSA } },
   ]));
   const conoceLaUno = (clave) => (clave === D ? 1 : versionConocida(clave));
@@ -999,6 +1053,73 @@ function grupoS5bDosAparatos() {
           return comparar(
             { vistaV1, r, mes: ccNube(nube, KM), version: d.version, sinComidas: d.comidasCompletadas === undefined, rango: `${d.comidasDesde}..${d.comidasHasta}` },
             { vistaV1: 1, r: "aplicada", mes: cj({ [F]: { Comida: R }, "2026-11-21": { Cena: { hecha: true } } }), version: 2, sinComidas: true, rango: "2026-11..2026-11" }
+          );
+        },
+      },
+      {
+        // La protección de verdad, por el motor (§11.1, «migrateData»; M2 de la revisión del código de S5b, ronda 1): data-v1 **sin
+        // `version`** (lo que guardaban las copias de antes de R12) con legado: la Comida del 19-nov con sello [T0−1h, x] y la Cena del
+        // 18 sin sello. A hace dos operaciones de data-v1 que no son de comidas (dos pesadas). Lo que escribe el motor (el documento
+        // migrado entero) tiene que quedarse en la **1**: `migrateData` pone la 1 si falta y nunca la sube. El legado, igual (las
+        // dos comidas y el sello de la Comida), sin `comidasDesde`/`comidasHasta`, y las dos pesadas dentro. Sin `useDatos` nadie
+        // lanza la mudanza, así que nada más toca data-v1.
+        nombre: "Dos operaciones de data-v1 sobre un data-v1 sin versión y con legado lo guardan en la 1, con el legado entero",
+        ejecutar: async () => {
+          const base = v1({ comidasCompletadas: { [F]: { Comida: R }, "2026-11-18": { Cena: { hecha: true } } }, _sellos: { [rC]: [T0 - HORA, "x"] } });
+          delete base.version;
+          const { m, nube, a } = await montar(base);
+          const r1 = a.motor.hacer("ponerPesada", { id: "p1", fecha: "2026-11-18", peso: 80.4, atipico: false, motivo: "" }).resultado;
+          const r2 = a.motor.hacer("ponerPesada", { id: "p2", fecha: F, peso: 80.1, atipico: false, motivo: "" }).resultado;
+          await m.avanzar(15000);
+          const d = nube.doc(D);
+          const pesadas = ((d.pesoTracking && d.pesoTracking.entradas) || []).map((e) => e.id).sort().join(",");
+          return comparar(
+            {
+              r1, r2, version: d.version, cc: cj(d.comidasCompletadas), sello: json(d._sellos[rC]), desde: d.comidasDesde === undefined, hasta: d.comidasHasta === undefined,
+              pesadas, colas: estadosCola(a),
+            },
+            {
+              r1: "aplicada", r2: "aplicada", version: 1, cc: cj({ [F]: { Comida: R }, "2026-11-18": { Cena: { hecha: true } } }), sello: json([T0 - HORA, "x"]),
+              desde: true, hasta: true, pesadas: "p1,p2", colas: "",
+            }
+          );
+        },
+      },
+      {
+        // La confirmada que espera a las fotos del mes y de la despensa (§11.1; M2 de la revisión del código de S5b, ronda 1). data-v1
+        // en la 2 con noviembre en sus límites, y noviembre existe (la Cena del 18). Arroz 500 en la despensa. A usa noviembre y
+        // retiene las fotos. Marca la Comida del 19 con un descuento de 80: escribe noviembre y la despensa, y data-v1 no (los
+        // límites no cambian). Tras enviarla: confirmada, y la despensa que se ve, 420. Llega solo la foto de noviembre: sigue
+        // confirmada (falta la de la despensa) y la despensa que se ve sigue en 420 (la foto vieja, 500, más la confirmada encima).
+        // Llega la de la despensa: sale de la cola y se ve 420, como en la nube. data-v1, sin tocar.
+        nombre: "Una marca con la despensa en un mes que ya existe no sale de la cola hasta las fotos del mes y de la despensa",
+        ejecutar: async () => {
+          const P = { ...despensaVacia(), items: [{ id: "x", foodId: AR, zona: "nevera", gramos: 500 }] };
+          const { m, nube, A, a } = await montar({ ...datosNuevos(), comidasDesde: "2026-11", comidasHasta: "2026-11" }, { despensa: P, claves: [D, PK] });
+          nube.escribirACiegas(KM, JSON.stringify({ version: 1, mes: "2026-11", comidasCompletadas: { "2026-11-18": { Cena: { hecha: true } } } }));
+          const soltar = a.motor.usar(KM);
+          await m.avanzar(5000);
+          const textoD = nube.texto(D);
+          const gramos = () => a.motor.valor(PK).items[0].gramos;
+          A.retenerFotos = true;
+          const descuento = { slotId: "s1", necesidades: [{ foodId: AR, gramos: 80 }] };
+          const r = a.motor.hacer("ponerComidaConDespensa", { fecha: F, tipo: "Comida", registro: { hecha: true }, descuento, desde: null }).resultado;
+          await m.avanzar(3000);
+          const enviada = `${estadosCola(a)}|${gramos()}|${nube.doc(PK).items[0].gramos}`;
+          A.entregarFotosDe(KM);
+          await m.avanzar(0);
+          const trasMes = `${estadosCola(a)}|${gramos()}`;
+          A.entregarFotosDe(PK);
+          A.soltarFotos();
+          await m.avanzar(0);
+          const trasDespensa = `${estadosCola(a)}|${gramos()}`;
+          soltar();
+          return comparar(
+            { r, enviada, trasMes, trasDespensa, mes: ccNube(nube, KM), dSinTocar: nube.texto(D) === textoD },
+            {
+              r: "aplicada", enviada: "ponerComidaConDespensa:confirmada|420|420", trasMes: "ponerComidaConDespensa:confirmada|420", trasDespensa: "|420",
+              mes: cj({ "2026-11-18": { Cena: { hecha: true } }, [F]: { Comida: { hecha: true } } }), dSinTocar: true,
+            }
           );
         },
       },

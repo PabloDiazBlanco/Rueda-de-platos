@@ -25,8 +25,10 @@
 //   «legado») y en los meses, y gana siempre el cambio **hecho** más tarde, comparado igual en las operaciones, en lo que se ve
 //   y en la mudanza (con el sello efectivo de `gana`: uno que va más de 24 h por delante cuenta como hora 0).
 //
-// **Estado en S5a**: nada de esto entra todavía en el registro del motor (logica/sincro-registro.js): la app sigue guardando
-// las comidas con las operaciones de data-v1 (logica/datos-operaciones.js) y las de la despensa. Lo conecta S5b.
+// **Conectado desde S5b**: el área `comidas` del registro del motor (logica/sincro-registro.js) lleva el patrón de los meses y
+// estas `ponerComida`/`quitarComida`; las de la despensa que marcan una comida usan `marcarEnSuSitio`/`quitarEnSuSitio`
+// (logica/despensa-operaciones.js); `useDatos` (ui/estado/datos.js) junta los dos sitios, sostiene los meses y hace la mudanza; la
+// descarga lee data-v1 con sus meses (ui/ajustes/exportar.js). `VERSIONES.datos` está en la 2.
 
 import { CLAVE_DATOS, OPERACIONES_COMIDAS, rutaComida, datosNuevos } from "datos-operaciones";
 import { VERSIONES, exigirVersionConocida, versionGuardada } from "versiones";

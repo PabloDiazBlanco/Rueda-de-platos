@@ -164,7 +164,8 @@ function montajeDe(pregunta, serie) {
 }
 
 export function ConstructorView({ data, datos, premium, entreno, cuerpo, idioma, onGoPremium, navegar, params }) {
-  const { listo, serie, objetivos, esMujer, incompleto } = useSerieCuerpo({ data, datos, entreno, cuerpo });
+  // Los meses de comidas solo se leen con premium (como en Informes).
+  const { listo, serie, objetivos, esMujer, incompleto } = useSerieCuerpo({ data, datos: premium.active ? datos : null, entreno, cuerpo });
   const temas = TEMAS.filter((x) => x !== "ciclo" || esMujer);
   const inicial = params && params.spec ? params.spec : null;
   const [tema, setTema] = useState(inicial ? (PREGUNTA_POR_ID[inicial.pregunta] && PREGUNTA_POR_ID[inicial.pregunta].tema) || (inicial.forma === "libre" ? "libre" : temas[0]) : temas[0]);

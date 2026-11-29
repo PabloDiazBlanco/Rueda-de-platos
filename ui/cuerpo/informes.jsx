@@ -190,7 +190,8 @@ function PanelFavoritos({ cuerpo, idioma, entreno, onAbrir, onAbrirMontaje }) {
 
 export function InformesView({ data, datos, premium, entreno, cuerpo, idioma, onGoPremium, navegar }) {
   const [abierto, setAbierto] = useState(null);
-  const { listo, serie, objetivos, esMujer, incompleto } = useSerieCuerpo({ data, datos, entreno, cuerpo });
+  // Los meses de comidas solo se leen con premium (S2 de la revisión del código de S5b, ronda 1): sin él, la pantalla es el aviso.
+  const { listo, serie, objetivos, esMujer, incompleto } = useSerieCuerpo({ data, datos: premium.active ? datos : null, entreno, cuerpo });
 
   if (!premium.active) {
     return (

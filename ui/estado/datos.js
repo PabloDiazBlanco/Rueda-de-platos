@@ -51,10 +51,18 @@ const datosDePartida = () => nuevos || (nuevos = congelar(datosNuevos()));
 //   los use; y los **leídos una vez** (`leerMesesDeComidas`, los informes), sin quedarse escuchando. Lo escuchado tapa lo leído.
 // - `estadoMeses[mes]`: «listo» (ya hay foto del servidor, o se leyó entero), «cargando» o «error» (no se ha podido leer; el
 //   Resumen mensual lo dice en vez de enseñar un 0 inventado). Un mes que falló se vuelve a pedir al volver la conexión o la app,
-//   o cuando llega algo suyo, y pasa a «listo» en cuanto tiene foto del servidor.
+//   o cuando llega algo suyo, y además **solo, con una espera creciente** (2, 5, 15 y 30 s, y luego cada 30 s) mientras una
+//   pantalla lo use: un mes «provisional» (con una marca hecha sin conexión, `sinCargar`) no cambia de valor al llegar su foto
+//   del servidor, así que la suscripción no avisa, y el evento `online` llega antes que esa foto (revisión del código de S5b,
+//   ronda 1, M1). Pasa a «listo» en cuanto tiene foto del servidor. Pedirla sin conexión no cuesta nada: el motor ya lo escucha
+//   y contesta al momento que aún no la tiene.
 // - **la mudanza** (`pasarComidasAMeses`, una directa): se hace sola cuando data-v1 tiene legado que mudar o sigue en la 1, hay
-//   conexión y la app no está bloqueada; con «repetir», otra vez con los meses que faltaban (hasta 2 veces más); si falla, se
-//   reintenta al volver la conexión o la app, como mucho 3 veces por visita. Mientras, todo sigue como antes (en data-v1).
+//   conexión (según el navegador y según el motor) y el motor no está bloqueado, cerrado ni con la cuenta eliminada (§6.1; si
+//   no, la directa lanzaría y gastaría un intento con su aviso en la consola). Se mira con cada foto de data-v1 desde que se
+//   escucha, sin esperar a los meses sostenidos: no los necesita (lee del servidor). Con «repetir», otra vez con los meses que
+//   faltaban (hasta 2 veces más; si aún pide más, cuenta como un intento fallido, para que un fallo del código no acabe en una
+//   transacción por foto); si falla, se reintenta al volver la conexión o la app, como mucho 3 veces por visita. Mientras, todo
+//   sigue como antes (en data-v1).
 // La carga espera también a los dos meses sostenidos: si no se pueden leer, falla como lo demás («Reintentar»).
 // Devuelve `{ data, idioma, idiomaFallback, cargar, hacer, actual, usarMesDeComidas, leerMesesDeComidas, estadoMeses }`:
 // - `hacer(nombre, args)`: hace una operación de data-v1 (logica/datos-operaciones.js) o de comidas, y devuelve su resultado
@@ -66,15 +74,18 @@ const datosDePartida = () => nuevos || (nuevos = congelar(datosNuevos()));
 //   han podido leer o han llegado incompletos; los incompletos no se guardan como leídos).
 const INTENTOS_MUDANZA = 3;
 const PAUSA_TRAS_MUDANZA_MS = 10000;
+// Esperas entre los reintentos de la foto de un mes en uso que no la tiene (M1, arriba): la última se repite.
+const ESPERAS_FOTO_MS = [2000, 5000, 15000, 30000];
 
 export function useDatos() {
   const [data, setData] = useState(null);
   const [estadoMeses, setEstadoMeses] = useState({});
   const motorRef = useRef(null);
   const quitarEscucha = useRef(null);
+  const quitarEstadoMotor = useRef(null);
   // Estado de la visita (nunca en el módulo): los meses que se usan, los leídos una vez, el legado de la visita, los dos meses
   // sostenidos, lo último pintado y la mudanza.
-  const usados = useRef(new Map()); // mes → { n, foto, error, valor, soltarMotor, quitar, reintentando }
+  const usados = useRef(new Map()); // mes → { n, foto, error, valor, soltarMotor, quitar, reintentando, temporizador, vueltas }
   const leidos = useRef({}); // mes → documento (o null: no existe), leído entero una vez
   const legado = useRef(null);
   const sostenidos = useRef({}); // "actual" | "anterior" → { mes, soltar }
@@ -147,6 +158,7 @@ export function useDatos() {
       () => {
         u.foto = true;
         u.error = false;
+        u.vueltas = 0;
         u.valor = motor.valor(clave);
         ponerEstado([mes]);
         pintar();
@@ -156,12 +168,28 @@ export function useDatos() {
         if (!u.foto) {
           u.error = true;
           ponerEstado([mes]);
+          programarReintento(mes, u);
         }
         throw e;
       }
     );
     p.catch(() => {});
     return p;
+  }
+  // El reintento solo, con espera creciente, de un mes que sigue en uso y sin foto (M1, en la cabecera). Uno a la vez por mes;
+  // se cancela al soltarlo (`soltar`, `soltarTodo`).
+  function programarReintento(mes, u) {
+    if (u.temporizador || u.foto || usados.current.get(mes) !== u) return;
+    const espera = ESPERAS_FOTO_MS[Math.min(u.vueltas || 0, ESPERAS_FOTO_MS.length - 1)];
+    u.vueltas = (u.vueltas || 0) + 1;
+    u.temporizador = setTimeout(() => {
+      u.temporizador = null;
+      if (usados.current.get(mes) === u && !u.foto) reintentarFoto(mes, u);
+    }, espera);
+  }
+  function cancelarReintento(u) {
+    if (u.temporizador) clearTimeout(u.temporizador);
+    u.temporizador = null;
   }
   // Un mes que aún no tiene foto (falló sin conexión, o llegó algo suyo de la cola) la vuelve a pedir, una vez a la vez.
   function reintentarFoto(mes, u) {
@@ -177,7 +205,7 @@ export function useDatos() {
     const clave = claveMesComidas(mes);
     let u = usados.current.get(mes);
     if (!u) {
-      u = { n: 0, foto: false, error: false, reintentando: false, valor: motor.valor(clave) };
+      u = { n: 0, foto: false, error: false, reintentando: false, temporizador: null, vueltas: 0, valor: motor.valor(clave) };
       u.soltarMotor = motor.usar(clave);
       u.quitar = motor.suscribir(clave, (v) => {
         u.valor = v;
@@ -195,6 +223,7 @@ export function useDatos() {
       u.n--;
       if (u.n > 0 || usados.current.get(mes) !== u) return;
       usados.current.delete(mes);
+      cancelarReintento(u);
       try {
         u.quitar();
         u.soltarMotor();
@@ -213,6 +242,9 @@ export function useDatos() {
   function sostener() {
     if (!motorRef.current) return Promise.resolve();
     const hoy = mesDeFechaComida(fechaISO(new Date()));
+    // Con un reloj fuera de 1970-2099 (un Android que vuelve a 1970 sin batería) no hay mes de hoy: se deja lo que se sostenía,
+    // en vez de soltarlo (revisión del código de S5b, ronda 1, S6).
+    if (!hoy) return Promise.resolve();
     const quiero = { actual: hoy, anterior: mesAnterior(hoy) };
     const viejos = [];
     for (const [tipo, mes] of Object.entries(quiero)) {
@@ -230,6 +262,7 @@ export function useDatos() {
   }
   function soltarTodo() {
     for (const [mes, u] of usados.current) {
+      cancelarReintento(u);
       try {
         u.quitar();
         u.soltarMotor();
@@ -292,16 +325,31 @@ export function useDatos() {
     const v = motor.valor(CLAVE_DATOS);
     if (!v || !hayLegadoQueMudar(v)) return;
     if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+    // Ni con el motor bloqueado («Actualiza FoodDraft»), cerrado o con la cuenta eliminada, ni cuando el propio motor sabe que no
+    // hay conexión (una wifi sin salida: `navigator.onLine` dice que sí). La directa lanzaría y gastaría un intento (S1 de la
+    // revisión del código de S5b, ronda 1). Se vuelve a mirar al volver la conexión o la app, y con cada cambio del estado del
+    // motor (`suscribirEstado`, en `cargar`): la primera foto de una clave que llega de la caché pone `sinConexion` un instante
+    // aunque haya red, y sin eso la mudanza podría esperar a la siguiente visita.
+    const est = motor.estado();
+    if (est.bloqueado || est.cerrado || est.cuentaEliminada || est.sinConexion) return;
     m.enCurso = true;
     try {
       let meses = mesesDelLegado(v);
-      for (let vez = 0; vez < 3; vez++) {
+      let terminada = false;
+      for (let vez = 0; vez < 3 && !terminada; vez++) {
         const r = await motor.directa("pasarComidasAMeses", { meses });
         if (r.resultado !== "repetir") {
           m.pausaHasta = Date.now() + PAUSA_TRAS_MUDANZA_MS;
-          break;
+          terminada = true;
+        } else {
+          meses = [...new Set([...meses, ...(r.repetir || []).map(mesDeClaveComidas)])].filter(esMesComidas).sort();
         }
-        meses = [...new Set([...meses, ...(r.repetir || []).map(mesDeClaveComidas)])].filter(esMesComidas).sort();
+      }
+      // Tres «repetir» seguidos (otro aparato marcando en un mes nuevo del legado entre cada vuelta, o un fallo del código):
+      // cuenta como un intento, con su pausa, para que no se relance sin límite con cada foto de data-v1.
+      if (!terminada) {
+        m.intentos++;
+        m.pausaHasta = Date.now() + PAUSA_TRAS_MUDANZA_MS;
       }
     } catch (e) {
       m.intentos++;
@@ -331,6 +379,8 @@ export function useDatos() {
       pintar();
       revisarMudanza();
     });
+    if (quitarEstadoMotor.current) quitarEstadoMotor.current();
+    quitarEstadoMotor.current = typeof motor.suscribirEstado === "function" ? motor.suscribirEstado(() => revisarMudanza()) : null;
     await sostener();
     pintar();
     revisarMudanza();
@@ -353,6 +403,7 @@ export function useDatos() {
       document.removeEventListener("visibilitychange", alVolver);
       window.removeEventListener("online", alConectar);
       if (quitarEscucha.current) quitarEscucha.current();
+      if (quitarEstadoMotor.current) quitarEstadoMotor.current();
       soltarTodo();
     };
   }, []);

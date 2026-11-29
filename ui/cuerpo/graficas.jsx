@@ -517,22 +517,39 @@ export function useSerieCuerpo({ data, datos, entreno, cuerpo }) {
 // (lo leído entra en `data.comidasCompletadas`, y la serie se rehace). La lectura solo se repite al entrar en la pantalla y si
 // cambia `comidasDesde` (la mudanza, o una comida de un mes anterior), nunca con cada foto (`data` cambia con cada una: serían
 // hasta 26 lecturas por foto). `antes`: hay comidas de antes de la ventana (`comidasDesde`), y la serie cuenta desde su primer
-// día. `faltan`: algún mes no se ha podido leer o ha llegado incompleto. Sin `datos` (Progreso del entreno), nada que leer.
+// día. `faltan`: algún mes no se ha podido leer o ha llegado incompleto.
+// Sin `datos`, nada que leer: Informes y el constructor solo lo pasan con premium, así que una cuenta gratuita que entra a ver
+// el aviso no lee hasta 26 meses (revisión del código de S5b, ronda 1, S2). Si llega premium con la pantalla abierta, se lee
+// entonces (`conDatos`, en las dependencias).
+// Con un reloj fuera de 1970-2099 (un Android que vuelve a 1970 sin batería), la ventana no tiene meses válidos y
+// `mesesParaVentana` lanzaría dentro del efecto, sin nada que lo recoja (la app no tiene *error boundary*): la pantalla se quedaría
+// en blanco. Se toma como «no se ha podido leer» (S6 de la misma revisión).
 function useComidasDeLaVentana(datos, data, entreno) {
-  const [estado, setEstado] = useState({ listo: !datos, faltan: false });
+  const conDatos = !!(datos && typeof datos.leerMesesDeComidas === "function");
+  const [estado, setEstado] = useState({ listo: !conDatos, faltan: false });
   const hoy = fechaISO(new Date());
   const primero = primerDiaPosible(hoy, (entreno && entreno.ajustes && entreno.ajustes.inicioSemana) ?? 1);
   const desde = (data && data.comidasDesde) || "";
   const antes = comidasAntesDe(data, primero);
   useEffect(() => {
-    if (!datos || typeof datos.leerMesesDeComidas !== "function") return undefined;
+    if (!conDatos) {
+      setEstado((e) => (e.listo && !e.faltan ? e : { listo: true, faltan: false }));
+      return undefined;
+    }
+    let meses;
+    try {
+      meses = mesesParaVentana(data, primero, hoy);
+    } catch (e) {
+      setEstado({ listo: true, faltan: true });
+      return undefined;
+    }
     let vivo = true;
-    datos.leerMesesDeComidas(mesesParaVentana(data, primero, hoy)).then(
+    datos.leerMesesDeComidas(meses).then(
       ({ faltan }) => { if (vivo) setEstado({ listo: true, faltan: faltan > 0 }); },
       () => { if (vivo) setEstado({ listo: true, faltan: true }); }
     );
     return () => { vivo = false; };
-  }, [desde, primero]);
+  }, [conDatos, desde, primero]);
   return { ...estado, antes };
 }
 
