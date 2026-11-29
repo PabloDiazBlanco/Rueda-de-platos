@@ -55,7 +55,10 @@ const datosDePartida = () => nuevos || (nuevos = congelar(datosNuevos()));
 //   pantalla lo use: un mes «provisional» (con una marca hecha sin conexión, `sinCargar`) no cambia de valor al llegar su foto
 //   del servidor, así que la suscripción no avisa, y el evento `online` llega antes que esa foto (revisión del código de S5b,
 //   ronda 1, M1). Pasa a «listo» en cuanto tiene foto del servidor. Pedirla sin conexión no cuesta nada: el motor ya lo escucha
-//   y contesta al momento que aún no la tiene.
+//   y contesta al momento que aún no la tiene. Ese reintento es **solo para el «sin conexión»** (`e.sinConexion`): si la escucha
+//   del mes ha fallado de verdad (permisos, App Check, cuota…), el motor ya la reintenta a su ritmo (5, 15, 30 y 60 s) y la
+//   suscripción avisa en cuanto llega el valor; pedirla antes la reabriría saltándose esa espera (ronda 2 de la misma revisión,
+//   N1).
 // - **la mudanza** (`pasarComidasAMeses`, una directa): se hace sola cuando data-v1 tiene legado que mudar o sigue en la 1, hay
 //   conexión (según el navegador y según el motor) y el motor no está bloqueado, cerrado ni con la cuenta eliminada (§6.1; si
 //   no, la directa lanzaría y gastaría un intento con su aviso en la consola). Se mira con cada foto de data-v1 desde que se
@@ -168,7 +171,7 @@ export function useDatos() {
         if (!u.foto) {
           u.error = true;
           ponerEstado([mes]);
-          programarReintento(mes, u);
+          if (e && e.sinConexion) programarReintento(mes, u);
         }
         throw e;
       }
@@ -176,8 +179,8 @@ export function useDatos() {
     p.catch(() => {});
     return p;
   }
-  // El reintento solo, con espera creciente, de un mes que sigue en uso y sin foto (M1, en la cabecera). Uno a la vez por mes;
-  // se cancela al soltarlo (`soltar`, `soltarTodo`).
+  // El reintento solo, con espera creciente, de un mes que sigue en uso y sin foto porque no había conexión (M1 y N1, en la
+  // cabecera). Uno a la vez por mes; se cancela al soltarlo (`soltar`, `soltarTodo`).
   function programarReintento(mes, u) {
     if (u.temporizador || u.foto || usados.current.get(mes) !== u) return;
     const espera = ESPERAS_FOTO_MS[Math.min(u.vueltas || 0, ESPERAS_FOTO_MS.length - 1)];
