@@ -47,7 +47,7 @@ import { VERSIONES, exigirVersionConocida } from "versiones";
 import { ZONAS, despensaVacia, zonaPorDefecto, usaCantidad, menuEstaConfirmado, sellarCambios } from "despensa";
 import { necesidadesComida } from "lista-compra-neta";
 import { necesidadesComidaReal } from "comida-real";
-import { CLAVE_DATOS, OPERACIONES_DATOS } from "datos-operaciones";
+import { CLAVE_DATOS, OPERACIONES_DATOS, rutaComida } from "datos-operaciones";
 
 export const CLAVE_DESPENSA = "rueda-de-platos:despensa-v1";
 export const MAX_APLICADAS = 300;
@@ -148,7 +148,14 @@ export const CLAVES_DESPENSA = Object.freeze({
 const despensaDe = (estados) => (esObjeto(estados[CLAVE_DESPENSA]) ? estados[CLAVE_DESPENSA] : despensaVacia());
 
 // ¿Un movimiento con hora `sello` es posterior a `recuento`? (Estrictamente; el recuento, efectivo.)
-const posterior = (sello, recuento, ahora) => compararSellos(sello, selloEfectivo(recuento, ahora)) > 0;
+// Sin ningún recuento (hora 0 efectiva), nada lo incluye: se aplica, también lo de antes de S4b (sin `_t`, hora 0), que se
+// devuelve o se resta como antes (regla 7, última frase). Con un recuento hecho con S4b, lo de antes se salta. Con `>` a
+// secas, hora 0 contra hora 0 no era «posterior» y lo de antes de S4b no se devolvía ni se restaba nunca (revisión del código
+// de S4b, I1).
+const posterior = (sello, recuento, ahora) => {
+  const r = selloEfectivo(recuento, ahora);
+  return r[0] === 0 || compararSellos(sello, r) > 0;
+};
 const yaAplicada = (P, opId) => lista(P._aplicadas).some((f) => Array.isArray(f) && f[0] === opId);
 const conFilas = (P, filas) => (filas.length ? { ...P, _aplicadas: [...lista(P._aplicadas), ...filas] } : P);
 
@@ -326,8 +333,9 @@ const OPERACIONES = {
           if (tieneGramos(actual)) {
             const r = moverEntrada(d, companero.id, actual.gramos, sello, ctx.id, ctx.ahora);
             d = conFilas(r.P, [r.fila]);
-          } else if (actual.tengo && !companero.tengo) {
-            d = { ...d, items: d.items.map((i) => (i.id === companero.id ? { ...i, tengo: true } : i)) };
+          } else if (actual.tengo && !companero.tengo && gana(ctx, d, rCampo(companero.id, "tengo"))) {
+            // `tengo` es un dato «pon» con su sello: solo si gana al del compañero (revisión del código de S4b, M1).
+            d = conSello({ ...d, items: d.items.map((i) => (i.id === companero.id ? { ...i, tengo: true } : i)) }, rCampo(companero.id, "tengo"), ctx);
           }
         } else if (zona !== actual.zona) {
           poner({ zona });
@@ -423,7 +431,8 @@ const OPERACIONES = {
       } else if (f.sinCantidad) {
         const apagado = d.items.find((i) => i.foodId === f.foodId && !tieneGramos(i) && !i.tengo);
         if (apagado) {
-          d = conSello({ ...d, items: d.items.map((i) => (i.id === apagado.id ? { ...i, tengo: true } : i)) }, rCampo(apagado.id, "tengo"), ctx);
+          // `tengo` es «pon» con su sello: un «se acabó» más nuevo del otro aparato no lo deshace una compra más vieja (M1).
+          if (gana(ctx, d, rCampo(apagado.id, "tengo"))) d = conSello({ ...d, items: d.items.map((i) => (i.id === apagado.id ? { ...i, tengo: true } : i)) }, rCampo(apagado.id, "tengo"), ctx);
           compra = { itemId: apagado.id, creado: false };
           fila = [ctx.id, sello, apagado.id, 0];
         } else {
@@ -479,15 +488,15 @@ const OPERACIONES = {
       if (!compra.sinStock && item) {
         const sello = compra._t ? normalizarSello(compra._t) : SELLO_CERO;
         if (!tieneGramos(item)) {
-          d = compra.creado
-            ? conSello({ ...d, items: d.items.filter((i) => i.id !== item.id) }, rItem(item.id), ctx)
-            : conSello({ ...d, items: d.items.map((i) => (i.id === item.id ? { ...i, tengo: false } : i)) }, rCampo(item.id, "tengo"), ctx);
+          // Quitar la entrada que creó la compra, o `tengo: false`, solo si gana a su sello (M1).
+          if (compra.creado && gana(ctx, d, rItem(item.id))) d = conSello({ ...d, items: d.items.filter((i) => i.id !== item.id) }, rItem(item.id), ctx);
+          else if (!compra.creado && gana(ctx, d, rCampo(item.id, "tengo"))) d = conSello({ ...d, items: d.items.map((i) => (i.id === item.id ? { ...i, tengo: false } : i)) }, rCampo(item.id, "tengo"), ctx);
           d = conFilas(d, [[ctx.id, sello, item.id, 0]]);
         } else {
           const r = moverEntrada(d, item.id, -(esNumero(compra.delta) ? compra.delta : 0), sello, ctx.id, ctx.ahora);
           d = conFilas(r.P, [r.fila]);
           const queda = d.items.find((i) => i.id === item.id);
-          if (compra.creado && queda && queda.gramos === 0) d = conSello({ ...d, items: d.items.filter((i) => i.id !== item.id) }, rItem(item.id), ctx);
+          if (compra.creado && queda && queda.gramos === 0 && gana(ctx, d, rItem(item.id))) d = conSello({ ...d, items: d.items.filter((i) => i.id !== item.id) }, rItem(item.id), ctx);
         }
       } else {
         d = conFilas(d, [[ctx.id, selloDeOperacion(ctx), null, 0]]);
@@ -557,6 +566,13 @@ const OPERACIONES = {
 // significado (§5.1, regla 7: pueden quedar en colas de antes); estas aplican su misma lógica (OPERACIONES_DATOS) y, **solo si
 // se aplica**, lo de la despensa. Van en el mismo grupo de envío que todo lo de data-v1.
 const dosClaves = () => [CLAVE_DATOS, CLAVE_DESPENSA];
+// ¿La marca de esa comida en data-v1 es de esta misma operación? (Repetida: tras una respuesta perdida en el servidor, o en lo
+// que se ve, al volver a aplicar una confirmada sobre una foto nueva.) Si lo es y la despensa aún no tiene sus movimientos
+// (`_aplicadas`), se vuelve a hacer la parte de la despensa: es la misma operación (idempotente por su id en `_aplicadas`). En
+// el servidor no pasa (las dos claves se escriben en la misma transacción); en lo que se ve, sí: las fotos de data-v1 y de la
+// despensa llegan por separado, y sin esto, con la de data-v1 ya llegada, la despensa que se ve volvería un instante a la de
+// antes (revisión del código de S4b, S1; como `terminarSesion` con el índice en S3).
+const esSuMarca = (estados, a, ctx) => compararSellos(selloDe(estados[CLAVE_DATOS], rutaComida(a.fecha, a.tipo)), selloDeOperacion(ctx)) === 0;
 const OPERACIONES_DOS_CLAVES = {
   // { fecha, tipo, registro, descuento: { slotId, necesidades } | null, desde: sello | null }: marcar una comida («Hecha» o
   // «Cambié algo»). Si la marca no se aplica (repetida, o superada por un «quitar» más nuevo), no se toca la despensa: nunca
@@ -568,12 +584,13 @@ const OPERACIONES_DOS_CLAVES = {
     datos: (a) => (a && esFecha(a.fecha) && esTexto(a.tipo) ? [`${CLAVE_DATOS}|comidas.${a.fecha}.${a.tipo}`, dato(`consumos.${a.fecha}.${a.tipo}`)] : null),
     aplicar(estados, a, ctx) {
       const r = OPERACIONES_DATOS.ponerComida.aplicar(estados, a, ctx);
-      if (r.resultado !== APLICADA || !a.descuento) return r;
-      exigir(esObjeto(a.descuento) && Array.isArray(a.descuento.necesidades), "ponerComidaConDespensa: descuento no válido");
       const P = despensaDe(estados);
+      const repetida = r.resultado === HECHA && esSuMarca(estados, a, ctx) && !yaAplicada(P, ctx.id);
+      if ((r.resultado !== APLICADA && !repetida) || !a.descuento) return r;
+      exigir(esObjeto(a.descuento) && Array.isArray(a.descuento.necesidades), "ponerComidaConDespensa: descuento no válido");
       const sello = a.desde ? normalizarSello(a.desde) : selloDeOperacion(ctx);
       const d = descontar(devolver(P, a, ctx), { fecha: a.fecha, tipo: a.tipo, slotId: a.descuento.slotId, necesidades: a.descuento.necesidades }, sello, ctx.id, ctx.ahora);
-      return resultado(P, d, a.fecha, r.estados);
+      return resultado(P, d, a.fecha, r.estados || {});
     },
   },
   // { fecha, tipo }: desmarcar. Solo si se aplica la marca, devuelve el consumo de esa comida si lo hay (regla 7). Se manda
@@ -584,10 +601,11 @@ const OPERACIONES_DOS_CLAVES = {
     datos: (a) => (a && esFecha(a.fecha) && esTexto(a.tipo) ? [`${CLAVE_DATOS}|comidas.${a.fecha}.${a.tipo}`, dato(`consumos.${a.fecha}.${a.tipo}`)] : null),
     aplicar(estados, a, ctx) {
       const r = OPERACIONES_DATOS.quitarComida.aplicar(estados, a, ctx);
-      if (r.resultado !== APLICADA) return r;
       const P = despensaDe(estados);
+      const repetida = r.resultado === HECHA && esSuMarca(estados, a, ctx) && !yaAplicada(P, ctx.id);
+      if (r.resultado !== APLICADA && !repetida) return r;
       const d = devolver(P, a, ctx);
-      return resultado(P, d, a.fecha, r.estados);
+      return resultado(P, d, a.fecha, r.estados || {});
     },
   },
   // { id }: borrar un alimento del catálogo. Solo si se aplica en data-v1, lo quita también de la despensa: sus entradas (con

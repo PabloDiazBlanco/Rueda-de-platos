@@ -193,8 +193,8 @@ export default function RuedaDePlatos() {
   // claves y ha dejado de enviar (para no volver a crearlas). No se sigue enseñando la app como si nada (§5.7 del diseño
   // de R4): sale el error de carga, y en cuanto Authentication confirma que la cuenta ya no existe se cierra la sesión
   // sola (auth-bootstrap.jsx). Va antes que el error de carga normal, que también salta entonces, y sin «Reintentar»:
-  // volver a cargar no la trae de vuelta, y los cargadores que aún no van por el motor tomarían el «no existe» por una
-  // cuenta nueva y la volverían a crear.
+  // volver a cargar no la trae de vuelta. (Antes de que todas las claves fueran por el motor, R4 · S4b, los cargadores de
+  // las que aún no iban tomaban además el «no existe» por una cuenta nueva y la volvían a crear.)
   if (estadoMotor.cuentaEliminada) {
     return (
       <Shell>

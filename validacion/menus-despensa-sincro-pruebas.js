@@ -9,7 +9,7 @@
 import { congelar } from "sincro-sellos";
 import { aplicarOperacion, leerDocumento, crearRegistro } from "sincro-operaciones";
 import { cubre } from "sincro-cola";
-import { menuParaExportar, sinCamposTecnicos } from "exportacion";
+import { menuParaExportar, sinCamposTecnicos, despensaParaExportar } from "exportacion";
 import { CLAVE_DATOS, datosNuevos } from "datos-operaciones";
 import {
   MENUS, CLAVES_MENUS, OPERACIONES_MENUS, HISTORY_MAX, migrarMenu, migrarHistorial, entradaActual, selloMaximoMenu,
@@ -21,7 +21,7 @@ import {
   CLAVE_DESPENSA, migrarDespensaMotor, podarDespensa, selloMaximoDespensa, opAnadir, opEditar, opFicha, opQuitar, opComprar,
   opDesComprar, opLimpieza, opComidaConDespensa,
 } from "despensa-operaciones";
-import { comparar, json, T0, MIN, DIA, crearMundo, crearNube, crearAparato, abrir, estadosCola, resultadoDe, canon } from "./sincro-pruebas.js";
+import { comparar, json, T0, MIN, HORA, DIA, crearMundo, crearNube, crearAparato, abrir, estadosCola, resultadoDe, canon } from "./sincro-pruebas.js";
 
 const REG = registroDeLaApp();
 const D = CLAVE_DATOS;
@@ -62,6 +62,7 @@ export function gruposMenusDespensaSincro() {
   return [
     grupoMenusMigracion(), grupoMenusOperaciones(), grupoMenusPantallas(), grupoMenusDosAparatos(),
     grupoDespensaMigracion(), grupoDespensaCantidades(), grupoDespensaCompras(), grupoDespensaDosClaves(), grupoDespensaPantallas(), grupoDespensaDosAparatos(),
+    grupoDespensaRonda1(), grupoDespensaDosAparatosRonda1(),
   ];
 }
 
@@ -1058,6 +1059,196 @@ function grupoDespensaDosAparatos() {
           A.conectar();
           await m.avanzar(10000);
           return comparar({ x: `${gn(nube.doc(PK), "x")}|${gn(a.motor.valor(PK), "x")}`, avisos: avisos(a) + "/" + avisos(b) }, { x: "—|—", avisos: "descartada:editarArticulo/" });
+        },
+      },
+    ],
+  };
+}
+
+// ---------- Arreglos de la revisión del código de S4b, ronda 1 ----------
+
+function grupoDespensaRonda1() {
+  // Una marca de comida hecha con una copia de antes de S4b: la marca va por el motor (desde S2, con su sello) y el descuento
+  // iba por el camino de antes (el consumo, sin `_t`).
+  const marcaVieja = () => ({ ...datosNuevos(), comidasCompletadas: { [F]: { Comida: COMIDA } }, _sellos: { [`comidas.${F}.Comida`]: [s(10), "o"] } });
+  const consumoViejo = (x = 420) => desp([it("x", x)], { consumos: { [F]: { Comida: { slotId: "s1", items: [{ itemId: "x", foodId: AR, zona: "nevera", gramos: 80 }] } } } });
+  const conf = { menuConfirmadoId: "m1", _sellos: { menuConfirmadoId: [s(1), "c"], compras: [s(1), "c"] } };
+  const tacha = (id, creada, fila = { key: AR, foodId: AR, sinCantidad: false, comprar: 500 }, zona = "despensa") => pdesp(id, "comprar", { fila, zona, confirmado: "m1" }, creada);
+  const destacha = (id, creada, key = AR) => pdesp(id, "desComprar", { key, confirmado: "m1" }, creada);
+  return {
+    grupo: "Despensa (R4, S4b): lo de antes de S4b, destachar, `tengo` con su sello y las repetidas",
+    casos: [
+      {
+        // I1: una comida marcada con la copia de antes (x 420, consumo de 80 g sin `_t`). Desmarcar sin ningún recuento: se
+        // devuelve, como antes (500). Con un recuento hecho con S4b en medio (300, a las 11): no (300).
+        nombre: "Desmarcar una comida marcada antes de S4b: se devuelve sin recuento (500); con un recuento de S4b, no (300) (I1)",
+        ejecutar: () => {
+          const sin = aplicar(estP(consumoViejo(), marcaVieja()), [qcom("q", s(12))]);
+          const con = aplicar(estP(consumoViejo(), marcaVieja()), [rec("r", "x", 300, s(11)), qcom("q", s(12))]);
+          return comparar({ sin: g(sin.e, "x"), con: g(con.e, "x"), consumo: json(sin.e[PK].consumos) }, { sin: 500, con: 300, consumo: "{}" });
+        },
+      },
+      {
+        // I1: «Cambié algo» (se comieron 60 g) sobre esa comida, con `desde` hora 0 (opComidaConDespensa, R3-S1): se devuelven
+        // los 80 y se descuentan los 60 (440); desmarcar después devuelve los 60 (500). Con un recuento de S4b antes (300):
+        // ni se devuelve ni se descuenta (300).
+        nombre: "«Cambié algo» sobre una comida marcada antes de S4b: 440 y, al desmarcar, 500; con un recuento de S4b, 300 (I1)",
+        ejecutar: () => {
+          const cambie = com("d2", 60, s(15), [0, ""]);
+          const sin = aplicar(estP(consumoViejo(), marcaVieja()), [cambie]);
+          const tras = aplicar(estP(sin.e[PK], sin.e[D]), [qcom("q", s(16))]);
+          const con = aplicar(estP(consumoViejo(), marcaVieja()), [rec("r", "x", 300, s(12)), cambie]);
+          return comparar({ v: `${g(sin.e, "x")},${g(tras.e, "x")},${g(con.e, "x")}` }, { v: "440,500,300" });
+        },
+      },
+      {
+        // I1: una fila tachada con la copia de antes (x 800, compra de 500 sin `_t`). Destachar sin recuento: se resta (300).
+        // Si la compra había creado la entrada (x 500, creado): se queda en 0 y se quita. Con un recuento de S4b (700, a las
+        // 4) antes de destachar: no se resta (700).
+        nombre: "Destachar una fila tachada antes de S4b: se resta sin recuento (300, o la entrada fuera si la creó); con recuento, no (I1)",
+        ejecutar: () => {
+          const fila = (creado, x) => desp([it("x", x, "despensa")], { ...conf, compras: { [AR]: { itemId: "x", delta: 500, creado } } });
+          const sin = aplicar(estP(fila(false, 800)), [destacha("d", s(5))]);
+          const creada = aplicar(estP(fila(true, 500)), [destacha("d", s(5))]);
+          const con = aplicar(estP(fila(false, 800)), [rec("r", "x", 700, s(4)), destacha("d", s(5))]);
+          return comparar({ v: `${g(sin.e, "x")},${g(creada.e, "x")},${g(con.e, "x")}`, filas: Object.keys(sin.e[PK].compras).length }, { v: "300,—,700", filas: 0 });
+        },
+      },
+      {
+        // Destachar por el camino normal (M3): x 300, tachar +500 (a las 2: 800) y destachar (a las 3: 300); repetido, hecha;
+        // un tachado más viejo (a las 2,5) que llega después del destachado, hecha (300). Tachar, recontar (700 a las 2,5) y
+        // destachar (a las 3): la compra es anterior al recuento, no se resta (700).
+        nombre: "Destachar: deshace la compra; repetido y un tachado más viejo, hechas; tachar, recontar y destachar no resta (M3)",
+        ejecutar: () => {
+          const P = desp([it("x", 300, "despensa")], conf);
+          const a = aplicar(estP(P), [tacha("t", s(2)), destacha("d", s(3)), destacha("d", s(3)), tacha("t2", s(2.5))]);
+          const b = aplicar(estP(P), [tacha("t", s(2)), rec("r", "x", 700, s(2.5)), destacha("d", s(3))]);
+          return comparar({ a: `${a.resultados}|${g(a.e, "x")}`, b: g(b.e, "x") }, { a: "aplicada,aplicada,hecha,hecha|300", b: 700 });
+        },
+      },
+      {
+        // Destachar lo que creó la compra (M3): sin arroz en casa, tachar crea `t:0` con 500 y destachar lo quita; una verdura
+        // sin entrada, igual; una verdura apagada (v, «se acabó»), tachar pone `tengo` y destachar lo quita.
+        nombre: "Destachar lo que creó la compra (gramos y verdura) y una verdura apagada (M3)",
+        ejecutar: () => {
+          const ens = { key: "f_ensalada", foodId: "f_ensalada", sinCantidad: true, comprar: 0 };
+          const gramos = aplicar(estP(desp([], conf)), [tacha("t", s(2)), destacha("d", s(3))]);
+          const verdura = aplicar(estP(desp([], conf)), [tacha("t", s(2), ens, "nevera"), destacha("d", s(3), "f_ensalada")]);
+          const apagada = aplicar(estP(desp([{ id: "v", foodId: "f_ensalada", zona: "nevera", tengo: false }], conf)), [tacha("t", s(2), ens, "nevera")]);
+          const tras = aplicar(estP(apagada.e[PK]), [destacha("d", s(3), "f_ensalada")]);
+          return comparar(
+            { gramos: gramos.e[PK].items.length, verdura: verdura.e[PK].items.length, apagada: `${apagada.e[PK].items[0].tengo},${tras.e[PK].items[0].tengo}` },
+            { gramos: 0, verdura: 0, apagada: "true,false" }
+          );
+        },
+      },
+      {
+        // M1: lechuga v «se acabó» a las 10 (sello). Un tachado de las 9, sin red, que llega después: no la pone a «tengo» (la
+        // fila sí se apunta) y el sello no va hacia atrás. Y al revés: v «tengo» a las 10 y un destachado de las 8 de una
+        // compra de las 5: la fila se quita, pero `tengo` se queda.
+        nombre: "`tengo` con su sello: una compra o un destachado más viejos no deshacen un «se acabó» o un «tengo» más nuevo (M1)",
+        ejecutar: () => {
+          const ens = { key: "f_ensalada", foodId: "f_ensalada", sinCantidad: true, comprar: 0 };
+          const acabada = desp([{ id: "v", foodId: "f_ensalada", zona: "nevera", tengo: false }], { ...conf, _sellos: { ...conf._sellos, "items.v.tengo": [s(10), "b"] } });
+          const a = aplicar(estP(acabada), [tacha("t", s(9), ens, "nevera")]).e[PK];
+          const tengo = desp([{ id: "v", foodId: "f_ensalada", zona: "nevera", tengo: true }], {
+            ...conf, compras: { f_ensalada: { itemId: "v", creado: false, _t: [s(5), "t"] } }, _sellos: { ...conf._sellos, "items.v.tengo": [s(10), "b"], "compras.f_ensalada": [s(5), "t"] },
+          });
+          const b = aplicar(estP(tengo), [destacha("d", s(8), "f_ensalada")]).e[PK];
+          return comparar(
+            { a: `${a.items[0].tengo}|${json(a._sellos["items.v.tengo"])}|${!!a.compras.f_ensalada}`, b: `${b.items[0].tengo}|${!!b.compras.f_ensalada}` },
+            { a: `false|${json([s(10), "b"])}|true`, b: "true|false" }
+          );
+        },
+      },
+      {
+        // S1: la marca ya es de esta operación (su sello en data-v1) pero la despensa que se ve aún no tiene sus movimientos
+        // (la foto de data-v1 llegó antes): se vuelve a hacer la parte de la despensa (500 → 420, aplicada). Con sus movimientos
+        // ya en `_aplicadas`: hecha. Igual al desmarcar.
+        nombre: "Marcar o desmarcar repetidas vuelven a hacer lo de la despensa si lo que se ve aún no lo tiene (S1)",
+        ejecutar: () => {
+          const conSuMarca = { ...datosNuevos(), comidasCompletadas: { [F]: { Comida: { ...COMIDA, n: 80 } } }, _sellos: { [`comidas.${F}.Comida`]: [s(10), "d"] } };
+          const vieja = aplicar(estP(desp([it("x", 500)]), conSuMarca), [com("d", 80, s(10))]);
+          const yaEsta = aplicar(estP(vieja.e[PK], conSuMarca), [com("d", 80, s(10))]);
+          const sinMarca = { ...datosNuevos(), comidasCompletadas: { [F]: {} }, _sellos: { [`comidas.${F}.Comida`]: [s(12), "q"] } };
+          const desm = aplicar(estP(vieja.e[PK], sinMarca), [qcom("q", s(12))]);
+          return comparar({ v: `${vieja.resultados}|${g(vieja.e, "x")}|${yaEsta.resultados}|${desm.resultados}|${g(desm.e, "x")}` }, { v: "aplicada|420|hecha|aplicada|500" });
+        },
+      },
+      {
+        // M2: la despensa vacía; la comida (80 g de arroz, a las 10) llega antes que la compra de arroz hecha sin red a las 5
+        // (1360 g). La comida no descuenta nada (consumo vacío) y la compra suma entera: 1360 (lo real, 1280). Límite conocido.
+        nombre: "Una comida marcada antes de que lleguen las compras sin red, con la despensa vacía, no descuenta (M2, límite)",
+        ejecutar: () => {
+          const fila = { key: AR, foodId: AR, sinCantidad: false, comprar: 1360 };
+          const { e } = aplicar(estP(desp([], conf)), [com("d", 80, s(10)), tacha("t", s(5), fila)]);
+          return comparar({ v: `${e[PK].items.map((i) => i.gramos).join(",")}|${e[PK].consumos[F].Comida.items.length}` }, { v: "1360|0" });
+        },
+      },
+      {
+        // La exportación (M3): sin despensa, una vacía (como antes); con campos técnicos (`_sellos`, `_aplicadas`, `_t` de un
+        // consumo y de una compra), sinCamposTecnicos no deja ninguno y conserva lo demás.
+        nombre: "La exportación de la despensa: vacía si no hay; sin campos técnicos (M3)",
+        ejecutar: () => {
+          const P = desp([it("x", 300)], { _sellos: { a: [1, "x"] }, _aplicadas: [["o", [1, "o"], "x", 0]], compras: { [AR]: { itemId: "x", delta: 5, _t: [1, "t"] } }, consumos: { [F]: { Comida: { slotId: "s1", items: [], _t: [1, "t"] } } } });
+          const limpia = sinCamposTecnicos(despensaParaExportar(P));
+          return comparar(
+            { vacia: json(despensaParaExportar(null)), tecnicos: /"_(sellos|aplicadas|t)"/.test(json(limpia)), compra: json(limpia.compras[AR]) },
+            { vacia: json(despensaVacia()), tecnicos: false, compra: json({ itemId: "x", delta: 5 }) }
+          );
+        },
+      },
+    ],
+  };
+}
+
+function grupoDespensaDosAparatosRonda1() {
+  return {
+    grupo: "Despensa (R4, S4b): dos aparatos, más casos (ronda 1 de la revisión)",
+    casos: [
+      {
+        // M3: A, sin red, añade arroz a la nevera (entrada nueva); B borra el arroz del catálogo. Al volver la red, la entrada
+        // de A se queda en el documento (no hay data-v1 en la operación de añadir) y el arroz ya no está en el catálogo: la
+        // pantalla no la enseña (useDespensa).
+        nombre: "Borrar un alimento mientras el otro lo añade sin red: la entrada se queda en el documento sin alimento (M3)",
+        ejecutar: async () => {
+          const m = crearMundo();
+          const nube = crearNube(m);
+          nube.escribirACiegas(D, JSON.stringify(datosNuevos()));
+          nube.escribirACiegas(PK, JSON.stringify(desp([it("z", 200, "despensa", PA)])));
+          const A = crearAparato(m, nube, { nombre: "a" });
+          const a = await abrir(m, A, { registro: REG }, [D, PK]);
+          const b = await abrir(m, crearAparato(m, nube, { nombre: "b" }), { registro: REG }, [D, PK]);
+          A.desconectar();
+          a.motor.hacer("anadirArticulo", { foodId: AR, zona: "nevera", conCantidad: true, gramos: 500, idNuevo: "n1", fecha: F });
+          b.motor.hacer("quitarAlimentoConDespensa", { id: AR });
+          await m.avanzar(10000);
+          A.conectar();
+          await m.avanzar(10000);
+          return comparar(
+            { despensa: nube.doc(PK).items.map((i) => `${i.id}:${i.foodId}`).join(","), enCatalogo: nube.doc(D).foods.some((f) => f.id === AR), colas: estadosCola(a) + estadosCola(b) },
+            { despensa: `z:${PA},n1:${AR}`, enCatalogo: false, colas: "" }
+          );
+        },
+      },
+      {
+        // M3, reloj adelantado menos de 24 h de punta a punta: A va 2 horas adelantado y suma 500 a x (500 → 1000; la fila
+        // lleva su hora, T0+2h). B ve la foto y su reloj del motor adopta esa hora (selloMaximoDespensa mira `_aplicadas`), así
+        // que su recuento de 300 es posterior al movimiento y no se lo vuelve a sumar: 300 (sin eso, 800).
+        nombre: "Reloj adelantado menos de 24 h: un recuento hecho después de ver el movimiento no se lo vuelve a sumar (M3)",
+        ejecutar: async () => {
+          const m = crearMundo();
+          const nube = crearNube(m);
+          nube.escribirACiegas(D, JSON.stringify(datosNuevos()));
+          nube.escribirACiegas(PK, JSON.stringify(desp([it("x", 500)])));
+          const a = await abrir(m, crearAparato(m, nube, { nombre: "a", desfase: 2 * HORA }), { registro: REG }, [D, PK]);
+          const b = await abrir(m, crearAparato(m, nube, { nombre: "b" }), { registro: REG }, [D, PK]);
+          a.motor.hacer("moverArticulo", { id: "x", gramos: 500, fecha: F });
+          await m.avanzar(10000);
+          const vioB = b.motor.valor(PK).items[0].gramos;
+          b.motor.hacer("editarArticulo", { id: "x", cambios: { gramos: 300 }, fecha: F });
+          await m.avanzar(10000);
+          return comparar({ vioB, nube: nube.doc(PK).items[0].gramos, a: a.motor.valor(PK).items[0].gramos }, { vioB: 1000, nube: 300, a: 300 });
         },
       },
     ],

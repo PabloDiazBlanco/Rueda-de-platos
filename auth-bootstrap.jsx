@@ -751,9 +751,10 @@ async function iniciarMotor(uid) {
       entorno: entornoDelNavegador({ window, document, navigator }),
       comprobarCuenta: () => comprobarCuentaDelMotor(uid),
       alAviso: (aviso) => {
-        // La cuenta parece eliminada en otro aparato (sus claves del motor han desaparecido): lo que aún no va por el
-        // motor (los menús y la despensa) tampoco escribe nada más, para no
-        // volver a crear documentos de una cuenta borrada mientras su token aún vale (revisión de S1b, S1). La app ya
+        // La cuenta parece eliminada en otro aparato (sus claves del motor han desaparecido): `window.storage` tampoco
+        // escribe nada más, para no volver a crear documentos de una cuenta borrada mientras su token aún vale (revisión de
+        // S1b, S1). Desde R4 · S4b todas las claves van por el motor y ninguna se guarda por `window.storage.set`: se queda
+        // como red, por si algo volviera a escribir por ese camino. La app ya
         // enseña una pantalla sin «Reintentar» y la sesión se cierra en cuanto Authentication lo confirma, así que no hace
         // falta reanudarlas.
         if (aviso && aviso.tipo === "cuentaEliminada" && esLaCuentaDeAhora(uid) && window.storage && typeof window.storage.pausarEscrituras === "function") {
@@ -833,8 +834,8 @@ window.deleteAccount = async function (password) {
   }
 
   const uid = user.uid;
-  // Mientras la función borra, la app no puede escribir nada: un guardado automático pendiente (los menús o la
-  // despensa, lo que aún no va por el motor) que llegara después del borrado volvería a crear
+  // Mientras la función borra, la app no puede escribir nada: un guardado por `window.storage.set` (desde R4 · S4b, ninguna
+  // clave va ya por ahí; se queda como red) que llegara después del borrado volvería a crear
   // documentos de una cuenta que ya no existe (el ID token sigue valiendo hasta que caduca). Las lecturas
   // siguen igual. Si la función falla no se ha borrado nada, así que se devuelve el almacén de siempre.
   // Lo mismo para el buzón de avisos, que no pasa por window.storage: la marca `cuentaBorrandose` hace que la fila
