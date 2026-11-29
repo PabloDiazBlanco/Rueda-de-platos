@@ -11,6 +11,7 @@ import { aplicarOperacion, leerDocumento, crearRegistro } from "sincro-operacion
 import { cubre } from "sincro-cola";
 import { menuParaExportar, sinCamposTecnicos, despensaParaExportar } from "exportacion";
 import { CLAVE_DATOS, datosNuevos } from "datos-operaciones";
+import { claveMesComidas } from "comidas-meses";
 import {
   MENUS, CLAVES_MENUS, OPERACIONES_MENUS, HISTORY_MAX, migrarMenu, migrarHistorial, entradaActual, selloMaximoMenu,
   opGenerar, opDeshacer, opHueco,
@@ -572,9 +573,15 @@ const AR = "f_arroz_basmati"; // carbohidratos: va a la despensa por defecto y c
 const PA = "f_pasta";
 const F = "2026-11-29";
 const s = (min) => T0 + min * MIN; // horas de las operaciones, en minutos desde T0
+// Desde R4 · S5b, marcar y desmarcar una comida tocan también el mes de su fecha (noviembre de 2026, sin documento en estos
+// casos), así que lo que se aplica lo lleva. Una cuenta nueva (`datosNuevos()`) está en la versión 2: la marca va al mes, y la
+// despensa se comporta igual (es lo que miran estos casos). Los que parten de una comida marcada antes de S5 (una marca con su
+// sello en data-v1) usan `datosV1`, como era data-v1 hasta entonces: la marca, en data-v1.
+const KMP = claveMesComidas("2026-11");
+const datosV1 = () => ({ ...datosNuevos(), version: 1, comidasCompletadas: {} });
 const it = (id, gramos, zona = "nevera", foodId = AR) => ({ id, foodId, zona, gramos });
 const desp = (items, extra = {}) => ({ ...despensaVacia(), items, ...extra });
-const estP = (P, datos = datosNuevos()) => ({ [PK]: P, [D]: datos });
+const estP = (P, datos = datosNuevos()) => ({ [PK]: P, [D]: datos, [KMP]: null });
 const g = (e, id) => {
   const i = e[PK] && e[PK].items.find((x) => x.id === id);
   return i ? i.gramos : "—";
@@ -833,7 +840,7 @@ function grupoDespensaDosClaves() {
         // hecha, y la despensa no se descuenta (x 500). Nunca queda descontada una comida no marcada.
         nombre: "Una marca atrasada que pierde contra un «quitar» más nuevo no descuenta la despensa",
         ejecutar: () => {
-          const datos = { ...datosNuevos(), _sellos: { [`comidas.${F}.Comida`]: [s(20), "q"] } };
+          const datos = { ...datosV1(), _sellos: { [`comidas.${F}.Comida`]: [s(20), "q"] } };
           const { e, resultados } = aplicar(estP(desp([it("x", 500)]), datos), [com("d", 80, s(10))]);
           return comparar({ resultados, x: g(e, "x") }, { resultados: "hecha", x: 500 });
         },
@@ -843,7 +850,7 @@ function grupoDespensaDosClaves() {
         // claves. En el servidor, con el consumo de 80 g de x (420), desmarcar lo devuelve: 500.
         nombre: "Desmarcar sin ver el consumo: se manda la de dos claves y en el servidor se devuelve",
         ejecutar: () => {
-          const conMarca = { ...datosNuevos(), comidasCompletadas: { [F]: { Comida: COMIDA } }, _sellos: { [`comidas.${F}.Comida`]: [s(10), "d"] } };
+          const conMarca = { ...datosV1(), comidasCompletadas: { [F]: { Comida: COMIDA } }, _sellos: { [`comidas.${F}.Comida`]: [s(10), "d"] } };
           const o = opComidaConDespensa(conMarca, desp([it("x", 500)]), null, { fecha: F, tipo: "Comida", registro: null });
           const servidor = desp([it("x", 420)], { consumos: { [F]: { Comida: { slotId: "s1", items: [{ itemId: "x", foodId: AR, zona: "nevera", gramos: 80 }], _t: [s(10), "d"] } } } });
           const { e } = aplicar(estP(servidor, conMarca), [entrada("q", o.nombre, o.args, s(12))]);
@@ -1070,7 +1077,7 @@ function grupoDespensaDosAparatos() {
 function grupoDespensaRonda1() {
   // Una marca de comida hecha con una copia de antes de S4b: la marca va por el motor (desde S2, con su sello) y el descuento
   // iba por el camino de antes (el consumo, sin `_t`).
-  const marcaVieja = () => ({ ...datosNuevos(), comidasCompletadas: { [F]: { Comida: COMIDA } }, _sellos: { [`comidas.${F}.Comida`]: [s(10), "o"] } });
+  const marcaVieja = () => ({ ...datosV1(), comidasCompletadas: { [F]: { Comida: COMIDA } }, _sellos: { [`comidas.${F}.Comida`]: [s(10), "o"] } });
   const consumoViejo = (x = 420) => desp([it("x", x)], { consumos: { [F]: { Comida: { slotId: "s1", items: [{ itemId: "x", foodId: AR, zona: "nevera", gramos: 80 }] } } } });
   const conf = { menuConfirmadoId: "m1", _sellos: { menuConfirmadoId: [s(1), "c"], compras: [s(1), "c"] } };
   const tacha = (id, creada, fila = { key: AR, foodId: AR, sinCantidad: false, comprar: 500 }, zona = "despensa") => pdesp(id, "comprar", { fila, zona, confirmado: "m1" }, creada);
@@ -1169,10 +1176,10 @@ function grupoDespensaRonda1() {
         // x 420): hecha, x 420 (sin la ventana de una hora, 340: descontada dos veces).
         nombre: "Marcar o desmarcar repetidas vuelven a hacer lo de la despensa si lo que se ve aún no lo tiene, solo en la hora siguiente (S1, R2-I1)",
         ejecutar: () => {
-          const conSuMarca = { ...datosNuevos(), comidasCompletadas: { [F]: { Comida: { ...COMIDA, n: 80 } } }, _sellos: { [`comidas.${F}.Comida`]: [s(10), "d"] } };
+          const conSuMarca = { ...datosV1(), comidasCompletadas: { [F]: { Comida: { ...COMIDA, n: 80 } } }, _sellos: { [`comidas.${F}.Comida`]: [s(10), "d"] } };
           const vieja = aplicar(estP(desp([it("x", 500)]), conSuMarca), [com("d", 80, s(10))], s(11));
           const yaEsta = aplicar(estP(vieja.e[PK], conSuMarca), [com("d", 80, s(10))], s(11));
-          const sinMarca = { ...datosNuevos(), comidasCompletadas: { [F]: {} }, _sellos: { [`comidas.${F}.Comida`]: [s(12), "q"] } };
+          const sinMarca = { ...datosV1(), comidasCompletadas: { [F]: {} }, _sellos: { [`comidas.${F}.Comida`]: [s(12), "q"] } };
           const desm = aplicar(estP(vieja.e[PK], sinMarca), [qcom("q", s(12))], s(13));
           const filas = Array.from({ length: 300 }, (_, i) => ["f" + i, [s(20), "f" + i], null, 0]);
           const diasDespues = aplicar(estP(desp([it("x", 420)], { _aplicadas: filas }), conSuMarca), [com("d", 80, s(10))], s(10) + 2 * DIA);

@@ -653,7 +653,9 @@ function grupoDosAparatos() {
   async function dos() {
     const m = crearMundo();
     const nube = crearNube(m);
-    nube.escribirACiegas(D, JSON.stringify(datosNuevos()));
+    // Desde S5b una cuenta nueva nace en la 2: aquí se pone la 1 a propósito (los casos de la 2, en «dos aparatos con el registro
+    // de la app», abajo).
+    nube.escribirACiegas(D, JSON.stringify({ ...datosNuevos(), version: 1, comidasCompletadas: {} }));
     const A = crearAparato(m, nube, { nombre: "a" });
     const B = crearAparato(m, nube, { nombre: "b" });
     const a = await abrir(m, A, { registro: REG }, [D]);

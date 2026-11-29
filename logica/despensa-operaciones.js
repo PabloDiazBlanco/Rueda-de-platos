@@ -47,7 +47,8 @@ import { VERSIONES, exigirVersionConocida } from "versiones";
 import { ZONAS, despensaVacia, zonaPorDefecto, usaCantidad, menuEstaConfirmado, sellarCambios } from "despensa";
 import { necesidadesComida } from "lista-compra-neta";
 import { necesidadesComidaReal } from "comida-real";
-import { CLAVE_DATOS, OPERACIONES_DATOS, rutaComida } from "datos-operaciones";
+import { CLAVE_DATOS, OPERACIONES_DATOS } from "datos-operaciones";
+import { clavesDeComida, marcarEnSuSitio, quitarEnSuSitio, esSuMarcaComida, claveMesComidas, mesDeFechaComida } from "comidas-meses";
 
 export const CLAVE_DESPENSA = "rueda-de-platos:despensa-v1";
 export const MAX_APLICADAS = 300;
@@ -563,25 +564,36 @@ const OPERACIONES = {
 
 // ---------- Lo que toca data-v1 y la despensa a la vez (diseño, §5) ----------
 // Operaciones nuevas, con otro nombre: `ponerComida`, `quitarComida` y `quitarAlimento` de data-v1 no cambian de
-// significado (§5.1, regla 7: pueden quedar en colas de antes); estas aplican su misma lógica (OPERACIONES_DATOS) y, **solo si
-// se aplica**, lo de la despensa. Van en el mismo grupo de envío que todo lo de data-v1.
+// significado (§5.1, regla 7: pueden quedar en colas de antes); estas aplican su misma lógica y, **solo si se aplica**, lo de la
+// despensa. Van en el mismo grupo de envío que todo lo de data-v1.
+// Desde R4 · S5b, marcar y desmarcar una comida tocan **data-v1, el mes de la fecha y la despensa** (diseño de S5, §4.2): la marca
+// va a data-v1 mientras esté en la versión 1 y a su mes desde la 2 (`marcarEnSuSitio`, `quitarEnSuSitio`, logica/comidas-meses.js),
+// ganando a los dos sitios, y la despensa solo se toca si la marca se aplica. `sinCargar` por el mes: el día 1 sin conexión, con la
+// app abierta desde el mes anterior, se puede marcar igualmente. Una entrada de la cola de antes de S5 (con la pista `[data-v1,
+// despensa]`) se envía con las claves de ahora (el motor las vuelve a calcular) y escribe donde toque.
+const tresClaves = (a) => [...clavesDeComida(a), CLAVE_DESPENSA];
+// Las que solo tocan data-v1 y la despensa (borrar un alimento).
 const dosClaves = () => [CLAVE_DATOS, CLAVE_DESPENSA];
-// ¿La marca de esa comida en data-v1 es de esta misma operación? (Repetida: tras una respuesta perdida en el servidor, o en lo
-// que se ve, al volver a aplicar una confirmada sobre una foto nueva.) Si lo es y la despensa aún no tiene sus movimientos
-// (`_aplicadas`), se vuelve a hacer la parte de la despensa: es la misma operación (idempotente por su id en `_aplicadas`). En
-// el servidor no pasa (las dos claves se escriben en la misma transacción); en lo que se ve, sí: las fotos de data-v1 y de la
-// despensa llegan por separado, y sin esto, con la de data-v1 ya llegada, la despensa que se ve volvería un instante a la de
-// antes (revisión del código de S4b, S1; como `terminarSesion` con el índice en S3).
-const esSuMarca = (estados, a, ctx) => compararSellos(selloDe(estados[CLAVE_DATOS], rutaComida(a.fecha, a.tipo)), selloDeOperacion(ctx)) === 0;
+// ¿La marca de esa comida es de esta misma operación? (Repetida: tras una respuesta perdida en el servidor, o en lo que se ve, al
+// volver a aplicar una confirmada sobre una foto nueva.) Si lo es y la despensa aún no tiene sus movimientos (`_aplicadas`), se
+// vuelve a hacer la parte de la despensa: es la misma operación (idempotente por su id en `_aplicadas`). En el servidor no pasa
+// (las claves se escriben en la misma transacción); en lo que se ve, sí: las fotos de cada clave llegan por separado, y sin esto,
+// con la de la marca ya llegada, la despensa que se ve volvería un instante a la de antes (revisión del código de S4b, S1; como
+// `terminarSesion` con el índice en S3). Desde S5b la marca puede estar en data-v1 o en el mes (`esSuMarcaComida` mira los dos).
 // Solo dentro de la hora siguiente a hacerla (revisión del código de S4b, R2-I1). Que la despensa «no tenga sus movimientos»
-// se mira en `_aplicadas`, que se poda a las 300 últimas filas (unos diez días de uso), mientras que la marca de data-v1 se
-// queda con su sello para siempre: una entrada que se reenvía días después (confirmada en un móvil que se congeló antes de
-// ver sus fotos) se tomaría por «repetida y sin aplicar» y, si el consumo ya no está (se confirmó otro menú), volvería a
-// descontar la comida. El caso que arregla esto (las dos fotos de una misma transacción, que llegan con milisegundos de
-// diferencia) cabe de sobra en una hora; en una hora no caben 300 movimientos de una persona.
+// se mira en `_aplicadas`, que se poda a las 300 últimas filas (unos diez días de uso), mientras que la marca se queda con su
+// sello para siempre: una entrada que se reenvía días después (confirmada en un móvil que se congeló antes de ver sus fotos) se
+// tomaría por «repetida y sin aplicar» y, si el consumo ya no está (se confirmó otro menú), volvería a descontar la comida. El
+// caso que arregla esto (las fotos de una misma transacción, que llegan con milisegundos de diferencia) cabe de sobra en una
+// hora; en una hora no caben 300 movimientos de una persona.
 export const VENTANA_REPETIDA_MS = 60 * 60 * 1000;
 const repetidaReciente = (r, estados, a, ctx, P) =>
-  r.resultado === HECHA && ctx.ahora - ctx.creada < VENTANA_REPETIDA_MS && esSuMarca(estados, a, ctx) && !yaAplicada(P, ctx.id);
+  r.resultado === HECHA && ctx.ahora - ctx.creada < VENTANA_REPETIDA_MS && esSuMarcaComida(estados, a, ctx) && !yaAplicada(P, ctx.id);
+// Lo que pone, para compactar: la marca en su mes (como `ponerComida`) y el consumo en la despensa.
+const datosDosClaves = (a) => {
+  const mes = a && typeof a.tipo === "string" && a.tipo ? mesDeFechaComida(a.fecha) : null;
+  return mes ? [`${claveMesComidas(mes)}|comidas.${a.fecha}.${a.tipo}`, dato(`consumos.${a.fecha}.${a.tipo}`)] : null;
+};
 const OPERACIONES_DOS_CLAVES = {
   // { fecha, tipo, registro, descuento: { slotId, necesidades } | null, desde: sello | null }: marcar una comida («Hecha» o
   // «Cambié algo»). Si la marca no se aplica (superada por un «quitar» más nuevo, o repetida: salvo lo de `repetidaReciente`,
@@ -590,10 +602,11 @@ const OPERACIONES_DOS_CLAVES = {
   // de antes si lo había (regla 7) y descuenta lo nuevo (regla 1) a la hora `desde` (la de la comida que corrige, el `_t` del
   // consumo que se veía; hora 0 si era de antes de S4; null → la de esta operación). Sin `descuento`, la despensa no se toca.
   ponerComidaConDespensa: {
-    claves: dosClaves,
-    datos: (a) => (a && esFecha(a.fecha) && esTexto(a.tipo) ? [`${CLAVE_DATOS}|comidas.${a.fecha}.${a.tipo}`, dato(`consumos.${a.fecha}.${a.tipo}`)] : null),
+    sinCargar: true,
+    claves: tresClaves,
+    datos: datosDosClaves,
     aplicar(estados, a, ctx) {
-      const r = OPERACIONES_DATOS.ponerComida.aplicar(estados, a, ctx);
+      const r = marcarEnSuSitio(estados, a, ctx);
       const P = despensaDe(estados);
       const repetida = repetidaReciente(r, estados, a, ctx, P);
       if ((r.resultado !== APLICADA && !repetida) || !a.descuento) return r;
@@ -605,12 +618,13 @@ const OPERACIONES_DOS_CLAVES = {
   },
   // { fecha, tipo }: desmarcar. Solo si se aplica la marca, devuelve el consumo de esa comida si lo hay (regla 7). Se manda
   // siempre esta (no `quitarComida`), aunque la pantalla no vea consumo: la foto de la despensa puede llegar después que la de
-  // data-v1, y quedaría descontada una comida desmarcada.
+  // la marca, y quedaría descontada una comida desmarcada.
   quitarComidaConDespensa: {
-    claves: dosClaves,
-    datos: (a) => (a && esFecha(a.fecha) && esTexto(a.tipo) ? [`${CLAVE_DATOS}|comidas.${a.fecha}.${a.tipo}`, dato(`consumos.${a.fecha}.${a.tipo}`)] : null),
+    sinCargar: true,
+    claves: tresClaves,
+    datos: datosDosClaves,
     aplicar(estados, a, ctx) {
-      const r = OPERACIONES_DATOS.quitarComida.aplicar(estados, a, ctx);
+      const r = quitarEnSuSitio(estados, a, ctx);
       const P = despensaDe(estados);
       const repetida = repetidaReciente(r, estados, a, ctx, P);
       if (r.resultado !== APLICADA && !repetida) return r;

@@ -10,12 +10,17 @@
 // - **dos aparatos con el registro de data-v1 sobre la nube falsa**: lo que pasa de verdad cuando los dos cambian a la
 //   vez, con y sin conexión.
 // Aquí se monta un registro solo con `data-v1` (se escribieron en S2a, antes de que entrara en el de la app); los casos con
-// el registro de la app, el que crea auth-bootstrap.jsx, están en validacion/sincro-pantallas-pruebas.js (S2b).
+// el registro de la app, el que crea auth-bootstrap.jsx, están en validacion/sincro-pantallas-pruebas.js (S2b). Desde R4 · S5b
+// `ponerComida` y `quitarComida` no son de data-v1 sino del área de las comidas por meses (logica/comidas-meses.js), que con
+// data-v1 en la versión 1 (la de todos los documentos de estos casos) escribe en él con la lógica de siempre: el registro lleva
+// también esa área, y lo que se aplica lleva el mes de las comidas de estos casos (noviembre de 2026, sin documento).
 // Los valores esperados se han calculado a mano a partir de las reglas, antes de ejecutar los casos (las cuentas, en el
 // comentario de cada uno).
 
 import { congelar, iguales } from "sincro-sellos";
 import { crearRegistro, aplicarOperacion } from "sincro-operaciones";
+import { juntarAreas } from "sincro-registro";
+import { PATRONES_COMIDAS, OPERACIONES_COMIDAS_MESES, claveMesComidas } from "comidas-meses";
 import { cubre } from "sincro-cola";
 import { migrateData } from "migraciones";
 import { FOODS_SEED } from "datos-iniciales";
@@ -28,13 +33,17 @@ import {
 } from "./sincro-pruebas.js";
 
 const D = CLAVE_DATOS;
-const REGD = crearRegistro({ claves: CLAVES_DATOS, operaciones: OPERACIONES_DATOS });
+const REGD = crearRegistro(juntarAreas([
+  { area: "datos", claves: CLAVES_DATOS, operaciones: OPERACIONES_DATOS },
+  { area: "comidas", claves: {}, patrones: PATRONES_COMIDAS, operaciones: OPERACIONES_COMIDAS_MESES },
+]));
+const KM = claveMesComidas("2026-11");
 const F = "2026-11-19";
 const F2 = "2026-11-20";
 const entradaD = (id, op, args, creada) => congelar({ id, op, args, creada, claves: REGD.clavesDe({ op, args }) || [], estado: "pendiente" });
 // Aplica unas entradas en orden sobre un documento de data-v1 (null = no existe) y devuelve lo que queda y cada resultado.
 function aplicarD(doc, entradas, ahora = T0 + HORA) {
-  let e = { [D]: congelar(doc) };
+  let e = { [D]: congelar(doc), [KM]: null };
   const res = [];
   for (const x of entradas) {
     const r = aplicarOperacion(REGD, x, e, ahora);
@@ -524,7 +533,7 @@ function grupoCatalogoComidasListas() {
           const y = aplicarD(m1, [entradaD("w1", "ponerPesada", { id: "nuevo", fecha: F, peso: 79.8 }, T0)]);
           let mayor = "no lanza";
           try {
-            migrarDatos({ version: 2, foods: [] });
+            migrarDatos({ version: 3, foods: [] });
           } catch (e) {
             mayor = e && e.versionMayor ? "versionMayor" : String(e && e.message);
           }
@@ -540,8 +549,10 @@ function grupoCatalogoComidasListas() {
       },
       {
         // Una cuenta sin data-v1 en el servidor: la operación parte de los datos con que empieza la app (la semilla, el
-        // seguimiento de peso vacío, las listas y las comidas vacías) y los crea con su cambio. Y están todas las
-        // operaciones de las 24 llamadas de hoy (más las que separan crear de editar).
+        // seguimiento de peso vacío y las listas) y los crea con su cambio. Y están todas las operaciones de las 24 llamadas de
+        // hoy (más las que separan crear de editar). Desde R4 · S5b la cuenta nueva nace en la versión 2, sin
+        // `comidasCompletadas` (las comidas van a su mes), y `ponerComida`/`quitarComida` ya no están en OPERACIONES_DATOS
+        // (son del área de las comidas por meses, con el mismo nombre).
         nombre: "Cuenta nueva: la primera operación crea data-v1 con los datos de partida; el registro tiene todas las operaciones",
         ejecutar: () => {
           const x = aplicarD(null, [entradaD("s", "saltarPerfil", {}, T0)]);
@@ -552,11 +563,11 @@ function grupoCatalogoComidasListas() {
               nuevos: iguales(n, datosNuevos()), ops: Object.keys(OPERACIONES_DATOS).sort().join(","),
             },
             {
-              r: "aplicada", doc: `1|${FOODS_SEED.length}|true|{}|true|${json({ marcados: {}, generadoEn: null })}`, nuevos: true,
+              r: "aplicada", doc: `2|${FOODS_SEED.length}|true|null|true|${json({ marcados: {}, generadoEn: null })}`, nuevos: true,
               ops: [
                 "cerrarCiclo", "configurarPeso", "crearAlimento", "crearBloque", "crearIngrediente", "crearMiembro", "crearPlatoCerrado", "crearRegla",
                 "descartarRecordatorio", "editarAlimento", "editarBloque", "editarGrupo", "editarIngrediente", "editarPerfil", "editarRegla",
-                "guardarPerfilInicial", "marcarFila", "pausarCiclo", "ponerComida", "ponerPesada", "quitarAlimento", "quitarBloque", "quitarComida",
+                "guardarPerfilInicial", "marcarFila", "pausarCiclo", "ponerPesada", "quitarAlimento", "quitarBloque",
                 "quitarIngrediente", "quitarRegla", "reanudarCiclo", "reiniciarLista", "repetirCuestionario", "saltarCatalogoAlta", "saltarPerfil",
                 "terminarAltaConCatalogo",
               ].join(","),
@@ -841,7 +852,8 @@ function grupoDatosDosAparatos() {
       {
         // Una cuenta nueva (sin data-v1) en dos aparatos a la vez en el alta: B, sin conexión, termina el asistente de
         // perfil («Otra»); A, con conexión, también («Ana»), y su operación crea el documento con los datos de partida. Al
-        // volver B, ya hay perfil: lo suyo se descarta (aviso) y todos ven el de A, con el alta aún sin terminar.
+        // volver B, ya hay perfil: lo suyo se descarta (aviso) y todos ven el de A, con el alta aún sin terminar. El documento
+        // nace en la versión 2 desde R4 · S5b (una cuenta nueva ya guarda las comidas por meses).
         nombre: "El alta en dos aparatos a la vez en una cuenta nueva: el primer perfil que llega se queda; el otro se descarta con aviso",
         ejecutar: async () => {
           const { m, nube, B, a, b } = await dosDatos(null);
@@ -859,7 +871,7 @@ function grupoDatosDosAparatos() {
           const ver = (x) => `${x.perfil.nombre}|${!!x.perfilOnboardingDone}`;
           return comparar(
             { inicial, nube: `${ver(d)}|${d.foods.length}|${d.version}`, a: ver(valor(a)), b: ver(valor(b)), avisosB: avisos(b), avisosA: avisos(a), colas: estadosCola(a) + estadosCola(b) },
-            { inicial: "null|null", nube: `Ana|false|${FOODS_SEED.length}|1`, a: "Ana|false", b: "Ana|false", avisosB: "descartada:guardarPerfilInicial", avisosA: "", colas: "" }
+            { inicial: "null|null", nube: `Ana|false|${FOODS_SEED.length}|2`, a: "Ana|false", b: "Ana|false", avisosB: "descartada:guardarPerfilInicial", avisosA: "", colas: "" }
           );
         },
       },

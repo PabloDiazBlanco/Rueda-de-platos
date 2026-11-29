@@ -10,15 +10,17 @@
 // - el entreno: el catálogo, el índice, el borrador y los meses, estos con plantilla (logica/entreno-operaciones.js, desde
 //   S3b);
 // - los menús completo y simple y sus historiales (logica/menu-operaciones.js, desde S4a);
-// - la despensa, y lo que toca a la vez data-v1 y la despensa (logica/despensa-operaciones.js, desde S4b).
-// Con S4b ya no queda ninguna clave de la nube fuera del motor. S5 (comidas por meses) traerá otro patrón. Este módulo se
-// carga con un import dinámico junto con el motor (auth-bootstrap.jsx, `cargarModulosMotor`), y con él los de las áreas.
+// - la despensa, y lo que toca a la vez data-v1 y la despensa (logica/despensa-operaciones.js, desde S4b);
+// - las comidas hechas por meses, con plantilla, y la mudanza de las de data-v1 (logica/comidas-meses.js, desde S5b).
+// Con S4b ya no queda ninguna clave de la nube fuera del motor. Este módulo se carga con un import dinámico junto con el motor
+// (auth-bootstrap.jsx, `cargarModulosMotor`), y con él los de las áreas.
 import { crearRegistro } from "sincro-operaciones";
 import { CLAVES_CUERPO, OPERACIONES_CUERPO } from "cuerpo-diario";
 import { CLAVES_DATOS, OPERACIONES_DATOS } from "datos-operaciones";
 import { CLAVES_ENTRENO, PATRONES_ENTRENO, OPERACIONES_ENTRENO } from "entreno-operaciones";
 import { CLAVES_MENUS, OPERACIONES_MENUS } from "menu-operaciones";
 import { CLAVES_DESPENSA, OPERACIONES_DESPENSA } from "despensa-operaciones";
+import { PATRONES_COMIDAS, OPERACIONES_COMIDAS_MESES } from "comidas-meses";
 
 // Las áreas que van por el motor, cada una con sus claves y sus operaciones.
 export const AREAS_DEL_MOTOR = Object.freeze([
@@ -27,6 +29,7 @@ export const AREAS_DEL_MOTOR = Object.freeze([
   { area: "entreno", claves: CLAVES_ENTRENO, patrones: PATRONES_ENTRENO, operaciones: OPERACIONES_ENTRENO },
   { area: "menus", claves: CLAVES_MENUS, operaciones: OPERACIONES_MENUS },
   { area: "despensa", claves: CLAVES_DESPENSA, operaciones: OPERACIONES_DESPENSA },
+  { area: "comidas", claves: {}, patrones: PATRONES_COMIDAS, operaciones: OPERACIONES_COMIDAS_MESES },
 ]);
 
 // Junta las áreas en un registro. Una clave o una operación con el mismo nombre en dos áreas es un fallo del código:
@@ -35,7 +38,8 @@ export const AREAS_DEL_MOTOR = Object.freeze([
 // lanza, y el motor no arranca (la carga falla como sin conexión y validacion/ lo marca en rojo).
 // Las claves con plantilla (`patrones`, los meses del entreno desde S3) también se juntan, y una clave fija de cualquier área
 // que encaje en el patrón de otra (o de la suya) también lanza: el motor la daría por fija y por plantilla a la vez, y una
-// misma clave tendría dos migraciones. S5 traerá otro patrón (las comidas por meses).
+// misma clave tendría dos migraciones. Desde S5b hay dos patrones (los meses del entreno y los de las comidas), con prefijos distintos (`entreno-`, `comidas-`): esto no
+// comprueba que dos patrones no se solapen (ganaría el primero), así que un patrón nuevo tiene que llevar su prefijo propio.
 export function juntarAreas(areas) {
   const claves = {};
   const operaciones = {};

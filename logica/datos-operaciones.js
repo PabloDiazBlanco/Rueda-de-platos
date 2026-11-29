@@ -32,7 +32,9 @@
 // Lo que descuentan de la despensa marcar una comida y borrar un alimento lo hacen, desde S4b, otras operaciones que tocan a
 // la vez data-v1 y la despensa (`ponerComidaConDespensa`, `quitarComidaConDespensa`, `quitarAlimentoConDespensa`,
 // logica/despensa-operaciones.js), que aplican la lógica de las de aquí; `ponerComida`, `quitarComida` y `quitarAlimento` se
-// quedan tal cual para las colas de antes (una operación nunca cambia de significado). Los menús van por el motor desde S4a (logica/menu-operaciones.js): generar y
+// quedan para las colas de antes (una operación nunca cambia de significado). Desde R4 · S5b, las comidas (`ponerComida`,
+// `quitarComida`) van a un documento por mes cuando data-v1 está en la versión 2: las del registro son las de
+// logica/comidas-meses.js, que con la versión 1 escriben aquí con `OPERACIONES_COMIDAS`. Los menús van por el motor desde S4a (logica/menu-operaciones.js): generar y
 // deshacer reinician la lista de la compra dentro de su propia operación (`reiniciarListaEnDatos`, abajo); la operación
 // propia de data-v1 de S2b (`reiniciarLista`) se queda para las colas de antes de S4, que aún puedan tenerla.
 //
@@ -897,7 +899,7 @@ export const rutaComida = (fecha, tipo) => `comidas.${fecha}.${tipo}`;
 
 // Se exportan para logica/comidas-meses.js (R4, S5): mientras data-v1 esté en la versión 1, las comidas se siguen guardando
 // aquí, exactamente con esta lógica (diseño de S5, §4.1, local/auditoria-2026-11/17-r4-s5-comidas-por-meses.md); desde la
-// versión 2, en su mes. Hasta que S5 se conecte (S5b), estas siguen siendo las de la app.
+// versión 2, en su mes. Desde S5b ya no están en OPERACIONES_DATOS: las del registro son las de comidas-meses.js, que las usan.
 export const OPERACIONES_COMIDAS = {
   // { fecha, tipo, registro }: marca la comida como hecha ese día (toggleComidaCompletada con registro), con lo que se
   // comió (registroComida, logica/comida-real.js). El día lo decide la pantalla (hoy, al marcarla). Desde S4b la app manda
@@ -995,11 +997,13 @@ export function reiniciarListaEnDatos(estados, lista, generadoEn, ctx) {
 
 // Todas, por nombre, para el registro del motor (logica/sincro-registro.js). Una operación nunca se quita ni cambia
 // de significado (la cola puede tener operaciones de otra versión de la app): si hay que cambiar una, se crea otra.
+// Sin las de las comidas desde R4 · S5b: `ponerComida` y `quitarComida` están en el registro con el mismo nombre, pero son las de
+// logica/comidas-meses.js (escriben aquí, con `OPERACIONES_COMIDAS`, mientras data-v1 esté en la versión 1, y en su mes desde la
+// 2). Un nombre repetido entre áreas haría lanzar a `juntarAreas`.
 export const OPERACIONES_DATOS = {
   ...OPERACIONES_PERFIL,
   ...OPERACIONES_PESO,
   ...OPERACIONES_CATALOGO,
-  ...OPERACIONES_COMIDAS,
   ...OPERACIONES_LISTAS,
 };
 

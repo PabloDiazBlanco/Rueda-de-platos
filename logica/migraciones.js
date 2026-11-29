@@ -205,9 +205,16 @@ export function migrateData(rawData) {
   }
 
   // Comidas completadas (resumen mensual): registro por fecha real, aparte del menú en sí.
+  // Desde R4 · S5 (la versión 2 de data-v1) las comidas viven en un documento por mes (logica/comidas-meses.js) y data-v1 solo
+  // guarda, si acaso, lo que no se puede mudar. Por eso el campo vacío **solo se crea en la versión 1**: en la 2 volvería a
+  // aparecer en cada foto (el motor aplica esta migración a cada una) y la mudanza no dejaría nunca un data-v1 limpio. La
+  // conversión de los `true` sí se hace en las dos (es el legado, y lo que no se pudo mudar).
+  const enVersion2 = typeof rawData.version === "number" && rawData.version >= 2;
   if (!data.comidasCompletadas) {
-    data.comidasCompletadas = {};
-    changed = true;
+    if (!enVersion2) {
+      data.comidasCompletadas = {};
+      changed = true;
+    }
   } else {
     // B1+B3 (25-oct-2026): cada comida hecha pasa de ser `true` a un registro `{ hecha: true, ... }`, que
     // al marcarla desde ahora lleva además qué comida del menú era, sus macros y lo que se cambió (ver
@@ -286,8 +293,14 @@ export function migrateData(rawData) {
   // para las copias de antes: migrateData copia el documento entero (`...rawData`), así que conservan el campo
   // aunque no lo conozcan. Un valor que no sea un número (no lo escribe la app) queda en la 1; uno mayor no llega
   // hasta aquí (arriba).
-  if (data.version !== VERSIONES.datos) {
-    data.version = VERSIONES.datos;
+  // **Desde R4 · S5 (`VERSIONES.datos` = 2) esto no sube la versión** (diseño 17, §3.2, la trampa): poner aquí
+  // `VERSIONES.datos` le pondría la 2 a un data-v1 sin mudar en cada foto, la primera operación que escribiera data-v1 lo
+  // guardaría así con las comidas dentro, y las copias sin S5 se bloquearían antes de la mudanza. La 2 la pone solo la mudanza
+  // de las comidas (`pasarComidasAMeses`, logica/comidas-meses.js) e `initialData`, en una cuenta nueva. Aquí: sin versión o con
+  // una que no es un número, la 1; la 1 y la 2 se quedan como están. El motor escribe el documento migrado entero, así que esta
+  // es la única protección (no hay otra en el motor).
+  if (!(typeof rawData.version === "number" && (rawData.version === 1 || rawData.version === 2))) {
+    data.version = 1;
     changed = true;
   }
 

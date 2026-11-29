@@ -52,9 +52,12 @@
 // anterior**: esa copia vería la versión nueva y se bloquearía sin tener a qué actualizar. Se arregla hacia
 // delante, con otra versión nueva.
 
-// La versión que conoce esta copia de la app, por clave. Todas son la 1: lo que se ha guardado siempre.
+// La versión que conoce esta copia de la app, por clave. Todas son la 1 (lo que se ha guardado siempre), salvo data-v1, que
+// es la 2 desde R4 · S5 (29-nov-2026; la primera que se sube, con la semana de R12 en producción ya pasada).
 export const VERSIONES = Object.freeze({
-  datos: 1, //             rueda-de-platos:data-v1 (migrateData, logica/migraciones.js)
+  datos: 2, //             rueda-de-platos:data-v1 (migrateData, logica/migraciones.js). La 2 (R4, S5): las comidas hechas van a
+  //                       su mes (comidas-AAAA-MM-v1, logica/comidas-meses.js); la pone solo la mudanza (pasarComidasAMeses) o una
+  //                       cuenta nueva (initialData). Una de la 1 se sigue leyendo y escribiendo en la 1 hasta la mudanza
   menu: 1, //              menu-v1 y menu-simple-v1, el menú en curso (migrarMenu, logica/menu-operaciones.js)
   historial: 1, //         history-v1 y history-simple-v1, los últimos menús generados (migrarHistorial, ídem)
   despensa: 1, //          despensa-v1 (migrarDespensa, logica/despensa.js)
@@ -136,8 +139,10 @@ export function exigirVersionConocida(guardado, conocida, clave) {
 // JSON se deja pasar tal cual: es un documento ilegible, no de otra versión, y lo decide su hook (como siempre).
 // Un texto sin `"version"` no puede llevar el campo (JSON.stringify nunca lo escribe de otra forma): no se lee dos
 // veces (el hook lo vuelve a leer), que en los datos principales, de cientos de KB, son unos milisegundos más.
-export function revisarLectura(clave, texto) {
-  const conocida = versionConocida(clave);
+// `conocidaDe` (opcional) es la versión que conoce esta copia de cada clave: por defecto, la de VERSIONES. Solo la cambian
+// las pruebas (validacion/), para montar un aparato que hace de copia de antes (R4, S5b: una que conoce la 1 de data-v1).
+export function revisarLectura(clave, texto, conocidaDe = versionConocida) {
+  const conocida = conocidaDe(clave);
   if (conocida === null || typeof texto !== "string" || !texto.includes('"version"')) return null;
   let valor;
   try {
@@ -190,7 +195,7 @@ export const EVENTO_VERSION_MAYOR = "fooddraft:version-mayor";
 // - `escuchar(clave, alFoto, alError)`: la escucha en vivo. Cada foto se mira antes de dársela al motor: una versión
 //   mayor bloquea en ese momento, antes de escribir nada (cierra el hueco de «Lo que no cubre» de documentacion/datos.md
 //   para las claves que lleve el motor).
-export function protegerVersiones(almacen, alDetectar = () => {}) {
+export function protegerVersiones(almacen, alDetectar = () => {}, { versionConocida: conocidaDe = versionConocida } = {}) {
   let bloqueo = null;
   let pausa = null;
   const leidas = new Set();
@@ -205,7 +210,7 @@ export function protegerVersiones(almacen, alDetectar = () => {}) {
   };
   async function get(clave, ...resto) {
     const res = await almacen.get(clave, ...resto);
-    const info = revisarLectura(clave, res && res.value);
+    const info = revisarLectura(clave, res && res.value, conocidaDe);
     if (info) {
       bloquear(info);
       throw errorVersionMayor(info);
@@ -232,7 +237,7 @@ export function protegerVersiones(almacen, alDetectar = () => {}) {
   };
   async function antesDeEscribir(clave) {
     comprobarQueSePuede();
-    if (versionConocida(clave) !== null && (enCurso.has(clave) || !leidas.has(clave))) {
+    if (conocidaDe(clave) !== null && (enCurso.has(clave) || !leidas.has(clave))) {
       if (!enCurso.has(clave)) enCurso.set(clave, get(clave).finally(() => enCurso.delete(clave)));
       try {
         await enCurso.get(clave);
@@ -258,7 +263,7 @@ export function protegerVersiones(almacen, alDetectar = () => {}) {
       comprobarQueSePuede();
       const r = await almacen.transaccion(claves, (leidos) => {
         for (const clave of claves) {
-          const info = revisarLectura(clave, leidos ? leidos[clave] : null);
+          const info = revisarLectura(clave, leidos ? leidos[clave] : null, conocidaDe);
           if (info) {
             bloquear(info);
             throw errorVersionMayor(info);
@@ -273,7 +278,7 @@ export function protegerVersiones(almacen, alDetectar = () => {}) {
     escuchar(clave, alFoto, alError = () => {}) {
       if (typeof almacen.escuchar !== "function") throw new Error("Este almacén no escucha");
       return almacen.escuchar(clave, (foto) => {
-        const info = revisarLectura(clave, foto && foto.texto);
+        const info = revisarLectura(clave, foto && foto.texto, conocidaDe);
         if (info) {
           bloquear(info);
           alError(errorVersionMayor(info));

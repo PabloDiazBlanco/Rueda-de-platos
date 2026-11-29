@@ -4823,13 +4823,15 @@ function grupoVersiones(carga) {
         ),
       },
       {
-        nombre: "Cada clave de la nube tiene su versión conocida (hoy, todas la 1); los meses del entreno, por su forma; una desconocida no se comprueba",
+        // data-v1 es la 2 desde R4 · S5 (las comidas, por meses); las demás, la 1. Los meses de comidas, por su forma, como los del
+        // entreno.
+        nombre: "Cada clave de la nube tiene su versión conocida (todas la 1 salvo data-v1, la 2); los meses del entreno y de comidas, por su forma; una desconocida no se comprueba",
         ejecutar: () => {
           const claves = [
             "rueda-de-platos:data-v1", "rueda-de-platos:menu-v1", "rueda-de-platos:menu-simple-v1", "rueda-de-platos:history-v1",
             "rueda-de-platos:history-simple-v1", "rueda-de-platos:despensa-v1", "rueda-de-platos:entreno-catalogo-v1",
             "rueda-de-platos:entreno-indice-v1", "rueda-de-platos:entreno-borrador-v1", "rueda-de-platos:cuerpo-diario-v1",
-            "rueda-de-platos:informes-favoritos-v1", MES_NOV, claveMes("1999-01"),
+            "rueda-de-platos:informes-favoritos-v1", MES_NOV, claveMes("1999-01"), "rueda-de-platos:comidas-2026-11-v1",
           ];
           return comparar(
             {
@@ -4837,15 +4839,17 @@ function grupoVersiones(carga) {
               retirada: versionConocida("rueda-de-platos:push-token-v1"), mesMalFormado: versionConocida("rueda-de-platos:entreno-2026-1-v1"),
               otra: versionConocida("fooddraft:idioma"), sinClave: versionConocida(undefined),
             },
-            { conocidas: "1,1,1,1,1,1,1,1,1,1,1,1,1", retirada: null, mesMalFormado: null, otra: null, sinClave: null }
+            { conocidas: "2,1,1,1,1,1,1,1,1,1,1,1,1,1", retirada: null, mesMalFormado: null, otra: null, sinClave: null }
           );
         },
       },
       {
+        // data-v1 desde R4 · S5: una cuenta nueva nace con la de la tabla (la 2), pero migrateData no la sube: un documento sin
+        // versión sigue en la 1 (la 2 la pone la mudanza de las comidas; diseño 17, §3.2).
         nombre: "Una sola tabla de versiones: cada migración y cada documento nuevo toman la suya de logica/versiones.js",
         ejecutar: () => comparar(
           {
-            datos: initialData().version === VERSIONES_DATOS.datos && migrateData({}).data.version === VERSIONES_DATOS.datos,
+            datos: initialData().version === VERSIONES_DATOS.datos && VERSIONES_DATOS.datos === 2 && migrateData({}).data.version === 1,
             despensa: DESPENSA_VERSION === VERSIONES_DATOS.despensa && despensaVacia().version === VERSIONES_DATOS.despensa,
             catalogo: migrarCatalogo(null).valor.version === VERSIONES_DATOS.entrenoCatalogo,
             indice: indiceVacio().version === VERSIONES_DATOS.entrenoIndice,
@@ -5059,14 +5063,15 @@ function grupoVersiones(carga) {
         // La segunda capa: ninguna migración rebaja una versión mayor a la suya (antes, `version !== 1` la «arreglaba» y
         // el hook la reescribía). Con la versión 1, sin versión o con un valor raro, siguen como siempre.
         // Cada error dice su clave (la de esa migración): así un nombre mal escrito en exigirVersionConocida se nota.
-        nombre: "Las migraciones se niegan a tocar un documento de la versión 2 (cada una con su clave), y con la 1, sin versión o con un valor raro siguen igual",
+        // data-v1 conoce la 2 desde R4 · S5: para él, la mayor es la 3.
+        nombre: "Las migraciones se niegan a tocar un documento de una versión mayor (cada una con su clave), y con la suya, sin versión o con un valor raro siguen igual",
         ejecutar: () => {
           const v2 = { version: 2 };
           const claveDe = (fn) => {
             try { fn(); return "no lanza"; } catch (e) { return e && e.versionMayor && e.info ? e.info.clave : "otro error: " + (e && e.message); }
           };
           const lanzan = [
-            claveDe(() => migrateData({ ...v2, foods: [] })),
+            claveDe(() => migrateData({ version: 3, foods: [] })),
             claveDe(() => migrarDespensa({ ...v2, items: [] }, "2026-11-17")),
             claveDe(() => migrarCatalogo({ ...v2 })),
             claveDe(() => migrarIndice({ ...v2, meses: {} })),
@@ -5085,6 +5090,7 @@ function grupoVersiones(carga) {
               periodoCero: migrarPeriodo({ version: 0, regla: [] }).version,
               datosTexto: migrateData({ version: "x" }).data.version,
               datosCero: migrateData({ version: 0 }).data.version,
+              datosDos: migrateData({ version: 2 }).data.version,
             },
             {
               lanzan: [
@@ -5092,7 +5098,7 @@ function grupoVersiones(carga) {
                 "rueda-de-platos:entreno-2026-11-v1", "rueda-de-platos:entreno-borrador-v1", "rueda-de-platos:cuerpo-diario-v1",
                 "rueda-de-platos:informes-favoritos-v1", "fooddraft:periodo-v1",
               ].join(","),
-              despensaSinVersion: 1, mesTexto: 1, catalogoUno: 1, periodoCero: 1, datosTexto: 1, datosCero: 1,
+              despensaSinVersion: 1, mesTexto: 1, catalogoUno: 1, periodoCero: 1, datosTexto: 1, datosCero: 1, datosDos: 2,
             }
           );
         },
@@ -5100,7 +5106,9 @@ function grupoVersiones(carga) {
       {
         // data-v1 era la única clave sin `version` (H11). Ahora la recibe una vez (changed) y después no cambia. Las copias
         // de antes la conservan porque migrateData copia el documento entero: lo prueba un campo cualquiera que no conoce.
-        nombre: "data-v1 recibe version: 1 una sola vez; una cuenta nueva ya nace con ella; migrateData conserva lo que no conoce",
+        // Desde R4 · S5 una cuenta nueva nace en la 2 (initialData toma VERSIONES.datos); un documento sin versión sigue recibiendo
+        // la 1 (la de lo guardado siempre).
+        nombre: "data-v1 recibe version: 1 una sola vez; una cuenta nueva nace en la 2; migrateData conserva lo que no conoce",
         ejecutar: () => {
           const alDia = migrateData({ perfil: { nombre: "X" }, pesoTracking: { entradas: [] } }).data;
           const sinVersion = { ...alDia };
@@ -5112,7 +5120,33 @@ function grupoVersiones(carga) {
               primeraCambia: primera.changed, version: primera.data.version, segundaCambia: segunda.changed,
               nueva: initialData().version, conserva: migrateData({ campoNuevo: { a: 1 } }).data.campoNuevo.a,
             },
-            { primeraCambia: true, version: 1, segundaCambia: false, nueva: 1, conserva: 1 }
+            { primeraCambia: true, version: 1, segundaCambia: false, nueva: 2, conserva: 1 }
+          );
+        },
+      },
+      {
+        // La trampa de R4 · S5 (diseño 17, §3.2): con VERSIONES.datos en 2, migrateData no puede subir la versión a un data-v1 sin
+        // mudar (le pondría la 2 con las comidas dentro y bloquearía las copias sin S5 antes de la mudanza). Sin versión, con "2"
+        // en texto o con la 1: la 1, y se le crea `comidasCompletadas: {}`. Con la 2: la 2, sin crearle `comidasCompletadas` (si
+        // no, volvería en cada foto); lo que traiga (lo no mudable) se queda, con los `true` pasados a `{ hecha: true }`. La 3
+        // lanza (versión mayor).
+        nombre: "migrateData con data-v1 en la versión 2 (R4, S5): no sube la versión y solo crea las comidas en la 1",
+        ejecutar: () => {
+          const v = (doc) => migrateData(doc).data;
+          let tres = "no lanza";
+          try {
+            migrateData({ version: 3 });
+          } catch (e) {
+            tres = e.versionMayor ? "versionMayor" : "otro";
+          }
+          const dos = v({ version: 2, perfil: { nombre: "X" } });
+          const dosConResto = v({ version: 2, comidasCompletadas: { "2026-13-45": { Comida: true } } });
+          return comparar(
+            {
+              sin: `${v({}).version}|${JSON.stringify(v({}).comidasCompletadas)}`, texto: v({ version: "2" }).version, uno: v({ version: 1 }).version,
+              dos: dos.version, dosSinComidas: dos.comidasCompletadas === undefined, dosResto: JSON.stringify(dosConResto.comidasCompletadas), tres,
+            },
+            { sin: "1|{}", texto: 1, uno: 1, dos: 2, dosSinComidas: true, dosResto: JSON.stringify({ "2026-13-45": { Comida: { hecha: true } } }), tres: "versionMayor" }
           );
         },
       },

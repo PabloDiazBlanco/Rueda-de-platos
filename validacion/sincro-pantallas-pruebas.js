@@ -18,6 +18,7 @@ import {
 import { CLAVE_DIARIO, CLAVE_FAVORITOS, CLAVES_CUERPO, OPERACIONES_CUERPO } from "cuerpo-diario";
 import { OPERACIONES_ENTRENO } from "entreno-operaciones";
 import { AREAS_DEL_MOTOR, juntarAreas, registroDeLaApp } from "sincro-registro";
+import { OPERACIONES_COMIDAS_MESES, claveMesComidas, mesesDelLegado } from "comidas-meses";
 import { comparar, json, T0, MIN, HORA, DIA, crearMundo, crearNube, crearAparato, abrir, estadosCola, escriturasDe, canon } from "./sincro-pruebas.js";
 
 const D = CLAVE_DATOS;
@@ -315,19 +316,23 @@ function grupoRegistro() {
       {
         // Lleva las once claves fijas (data-v1, el diario, los favoritos; desde S3b, el catálogo, el índice y el borrador del
         // entreno; desde S4a, los dos menús y sus dos historiales; y desde S4b, la despensa), el patrón de los meses del entreno
-        // y las 72 operaciones: 6 de Cuerpo (poner y quitar sueño, pasos y favorito), 31 de data-v1 (6 del perfil y el alta, 6
-        // del peso, 15 del catálogo —10 de antes y las 5 de los grupos del diseño 14—, 2 de comidas y 2 de listas), 17 del
+        // y las 73 operaciones: 6 de Cuerpo (poner y quitar sueño, pasos y favorito), 29 de data-v1 (6 del perfil y el alta, 6
+        // del peso, 15 del catálogo —10 de antes y las 5 de los grupos del diseño 14— y 2 de listas; las 2 de comidas pasaron en
+        // S5b al área de las comidas por meses, con el mismo nombre), 3 de las comidas por meses (poner y quitar una comida, y la
+        // mudanza, directa), 17 del
         // entreno (9 del catálogo, 3 del entreno en curso y terminar, y 5 directas), 3 de los menús (generar, deshacer y las
         // raciones de un hueco) y 15 de la despensa (12 suyas —añadir, editar, mover, quitar, confirmar, quitar la
         // confirmación, comprar, destachar y 4 de la limpieza— y 3 que tocan también data-v1: marcar y desmarcar una comida,
         // y borrar un alimento). Cada operación de data-v1 toca solo data-v1, y las de Cuerpo, solo la suya; un mes del entreno es de
-        // plantilla, y terminar un entreno toca el borrador, su mes y el índice. Es un caso de inventario: cuenta lo que hay en
-        // el registro, y por eso cambia cuando una subtarea pasa claves al motor (S3b, S4a, S4b), con el valor nuevo contado a mano.
+        // plantilla, y terminar un entreno toca el borrador, su mes y el índice; un mes de comidas también es de plantilla, poner una
+        // comida toca data-v1 y su mes, y marcarla con la despensa, además la despensa. Es un caso de inventario: cuenta lo que hay en
+        // el registro, y por eso cambia cuando una subtarea pasa claves al motor (S3b, S4a, S4b, S5b), con el valor nuevo contado a mano.
         nombre: "registroDeLaApp: las claves y las operaciones de Cuerpo, de data-v1, del entreno, de los menús y de la despensa",
         ejecutar: () => {
           const { claves, operaciones } = juntarAreas(AREAS_DEL_MOTOR);
           const deDatos = Object.keys(OPERACIONES_DATOS).every((n) => json(REG.clavesDe({ op: n, args: {} })) === json([D]));
           const mes = "rueda-de-platos:entreno-2026-11-v1";
+          const KM = claveMesComidas("2026-11");
           return comparar(
             {
               claves: REG.clavesFijas().sort().join(","), n: Object.keys(operaciones).length, nClaves: Object.keys(claves).length,
@@ -335,6 +340,9 @@ function grupoRegistro() {
               sueno: json(REG.clavesDe({ op: "ponerSueno", args: { fecha: F } })), migra: REG.clave(D) === CLAVES_DATOS[D],
               entreno: Object.keys(OPERACIONES_ENTRENO).length, mesDePlantilla: REG.esDePatron(mes) && !!REG.clave(mes),
               terminar: json(REG.clavesDe({ op: "terminarSesion", args: { mes: "2026-11" } })),
+              comidas: Object.keys(OPERACIONES_COMIDAS_MESES).length, mesComidas: REG.esDePatron(KM) && !!REG.clave(KM),
+              poner: json(REG.clavesDe({ op: "ponerComida", args: { fecha: F, tipo: "Comida" } })),
+              conDespensa: json(REG.clavesDe({ op: "ponerComidaConDespensa", args: { fecha: F, tipo: "Comida" } })),
             },
             {
               claves: [
@@ -342,8 +350,9 @@ function grupoRegistro() {
                 "rueda-de-platos:menu-v1", "rueda-de-platos:history-v1", "rueda-de-platos:menu-simple-v1", "rueda-de-platos:history-simple-v1",
                 "rueda-de-platos:despensa-v1",
               ].sort().join(","),
-              n: 72, nClaves: 11, cuerpo: 6, datos: 31, deDatos: true, sueno: json([CLAVE_DIARIO]), migra: true,
+              n: 73, nClaves: 11, cuerpo: 6, datos: 29, deDatos: true, sueno: json([CLAVE_DIARIO]), migra: true,
               entreno: 17, mesDePlantilla: true, terminar: json(["rueda-de-platos:entreno-borrador-v1", mes, "rueda-de-platos:entreno-indice-v1"]),
+              comidas: 3, mesComidas: true, poner: json([D, KM]), conDespensa: json([D, KM, "rueda-de-platos:despensa-v1"]),
             }
           );
         },
@@ -380,14 +389,25 @@ function grupoRegistro() {
         // comidas marcadas (un registro de 91 caracteres; con sus claves, unos 421 por día: ~153 700 al año), las pesadas
         // (~77 cada una: ~12 000), la semilla y el perfil suman unos 275 000: menos de un tercio del tope de las reglas
         // (1 048 000 / 3 = 349 333).
-        nombre: "Un año de uso con el motor: _sellos mide lo calculado y data-v1 cabe de sobra (R2-S3)",
+        // Desde R4 · S5b (diseño 17, §9): ese año se hace con data-v1 en la versión 1 (como hasta ahora: todo en data-v1) y
+        // después se muda (`pasarComidasAMeses`, directa). Queda:
+        // - data-v1 sin `comidasCompletadas` y solo con los 156 sellos de las pesadas: 156 × 49 + 155 comas + 2 llaves = 7801
+        //   caracteres; su largo es exactamente el de antes menos `"comidasCompletadas":` y su valor con su coma (21 + 1), menos lo
+        //   que adelgaza `_sellos` (94 671 − 7801) y más los dos campos nuevos (`,"comidasDesde":"2026-01"` y
+        //   `,"comidasHasta":"2026-12"`, 25 cada uno); por debajo de 40 000 (de ~275 000);
+        // - 12 meses. Enero, 31 días: sus sellos, 31 × 234 + 123 comas + 2 = 7379 caracteres y 124 sellos; sus comidas, cada día
+        //   `"2026-01-dd":` (13) + un objeto con las 4 (2 llaves + 102 + 100 + 102 + 98 + 3 comas = 407) = 420, × 31 + 30 comas + 2
+        //   = 13 052; el documento, `{"version":1,` (13) + `"mes":"2026-01",` (16) + `"comidasCompletadas":` (21) + 13 052 +
+        //   `,"_sellos":` (11) + 7379 + `}` (1) = 20 493. Febrero (28 días): sellos 28 × 234 + 111 + 2 = 6665.
+        nombre: "Un año de uso con el motor: _sellos mide lo calculado, data-v1 cabe de sobra y, tras la mudanza, adelgaza a ~35 000 (R2-S3, S5b)",
         ejecutar: () => {
           let doc = migrateData({ version: 1, perfil: ANA, perfilOnboardingDone: true }).data;
           let n = 0;
           const idOp = () => String(++n).padStart(12, "o");
           const R = { hecha: true, slotId: "abcdefgh", macros: { kcal: 650, prot: 40.5, fat: 20.5, carb: 70.5 } };
           const inicio = Date.UTC(2026, 0, 1, 12);
-          let estados = { [D]: congelar(doc) };
+          const KMES = Array.from({ length: 12 }, (_, i) => claveMesComidas(`2026-${String(i + 1).padStart(2, "0")}`));
+          let estados = { [D]: congelar(doc), ...Object.fromEntries(KMES.map((k) => [k, null])) };
           const hacer = (nombre, args, creada) => {
             const r = aplicarOperacion(REG, { id: idOp(), op: nombre, args, creada, claves: [D], estado: "pendiente" }, estados, creada);
             if (r.apartar || r.resultado !== "aplicada") throw new Error(`${nombre}: ${r.apartar || r.resultado}`);
@@ -404,9 +424,27 @@ function grupoRegistro() {
           doc = estados[D];
           const sellos = JSON.stringify(doc._sellos).length;
           const total = JSON.stringify(doc).length;
+          // La mudanza, al día siguiente del último.
+          const fin = inicio + 365 * DIA;
+          const meses = mesesDelLegado(doc);
+          const r = aplicarOperacion(REG, { id: "mudanza0001", op: "pasarComidasAMeses", args: { meses }, creada: fin, claves: [], estado: "pendiente" }, estados, fin, { directa: true });
+          const D2 = r.estados[D];
+          const ene = r.estados[claveMesComidas("2026-01")];
+          const feb = r.estados[claveMesComidas("2026-02")];
+          const total2 = JSON.stringify(D2).length;
+          const esperado2 = total - (JSON.stringify(doc.comidasCompletadas).length + 22) - (sellos - 7801) + 50;
           return comparar(
-            { nSellos: Object.keys(doc._sellos).length, sellos, cabe: total < 349333, registro: JSON.stringify(R).length },
-            { nSellos: 1616, sellos: 94671, cabe: true, registro: 91 }
+            {
+              nSellos: Object.keys(doc._sellos).length, sellos, cabe: total < 349333, registro: JSON.stringify(R).length,
+              mudanza: r.resultado, meses: meses.length, nSellos2: Object.keys(D2._sellos).length, sellos2: JSON.stringify(D2._sellos).length,
+              sinComidas: D2.comidasCompletadas === undefined, cuadra: total2 === esperado2, delgado: total2 < 40000,
+              enero: JSON.stringify(ene).length, sellosEnero: Object.keys(ene._sellos).length, sellosFebrero: JSON.stringify(feb._sellos).length,
+            },
+            {
+              nSellos: 1616, sellos: 94671, cabe: true, registro: 91,
+              mudanza: "aplicada", meses: 12, nSellos2: 156, sellos2: 7801, sinComidas: true, cuadra: true, delgado: true,
+              enero: 20493, sellosEnero: 124, sellosFebrero: 6665,
+            }
           );
         },
       },
@@ -519,7 +557,8 @@ function grupoAppDosAparatos() {
       },
       {
         // Una cuenta sin data-v1 en el servidor: abrir no escribe nada (antes, useDatos guardaba los datos de partida a los
-        // 0,5 s); A salta el alta y la operación crea el documento, ya migrado (versión 1, la semilla), que B ve.
+        // 0,5 s); A salta el alta y la operación crea el documento, ya migrado (la semilla), que B ve. Desde R4 · S5b, en la
+        // versión 2 (una cuenta nueva guarda ya las comidas por meses).
         nombre: "Una cuenta sin data-v1: abrir no escribe nada y la primera operación lo crea",
         ejecutar: async () => {
           const { m, nube, a, b } = await dos(null);
@@ -530,7 +569,7 @@ function grupoAppDosAparatos() {
           const d = nube.doc(D);
           return comparar(
             { alAbrir, nube: `${d.version}|${d.perfilOnboardingDone}|${d.foods.length}`, b: !!valor(b).perfilOnboardingDone },
-            { alAbrir: "0|null|null", nube: `1|true|${FOODS_SEED.length}`, b: true }
+            { alAbrir: "0|null|null", nube: `2|true|${FOODS_SEED.length}`, b: true }
           );
         },
       },
