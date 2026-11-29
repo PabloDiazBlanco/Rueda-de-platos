@@ -71,9 +71,10 @@ export function useTodasLasSesiones(entreno) {
   return { listo, sesiones, incompleto };
 }
 
-// Una línea discreta encima de lo que se pinta con useTodasLasSesiones cuando algún mes no se pudo leer.
-export function AvisoMesesSinLeer({ idioma }) {
-  return <TextoSuave style={{ color: "var(--rust)", marginBottom: 10 }}>{t(idioma, "entreno.mesesSinLeer")}</TextoSuave>;
+// Una línea discreta encima de lo que se pinta con useTodasLasSesiones cuando algún mes no se pudo leer. Los informes y el
+// constructor de Cuerpo, que desde R4 · S5b leen también meses de comidas, pasan el texto general (`cuerpo.mesesSinLeer`).
+export function AvisoMesesSinLeer({ idioma, clave = "entreno.mesesSinLeer" }) {
+  return <TextoSuave style={{ color: "var(--rust)", marginBottom: 10 }}>{t(idioma, clave)}</TextoSuave>;
 }
 
 export function FichaEjercicioView({ entreno, idioma, navegar, params }) {

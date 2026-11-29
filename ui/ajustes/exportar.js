@@ -16,6 +16,9 @@
 //   del servidor, como `data-v1` (abajo, `leerEntrenoDelServidor`). Los entrenos terminados que no van a salir (en
 //   `motor.sinGuardar`) van en `sesiones` y sus ids en `pendientesDeSubir`, que significa lo que significaba con la cola de
 //   antes; además salen en `cambiosSinGuardar`, como cualquier cambio apartado.
+// - **Las comidas hechas** (desde R4, subtarea S5b, van por meses): `data-v1` y los meses de comidas se leen del servidor en
+//   una sola transacción (abajo, `leerDatosDelServidor`), y las comidas de los dos sitios, juntas, salen en
+//   `datos.comidasCompletadas`, donde siempre (D4 del diseño de S5): el archivo no cambia de forma.
 // - La ficha de la cuenta, las firmas, el buzón y lo de Authentication: `window.leerCuentaParaExportar`
 //   (auth-bootstrap.jsx), leídos del servidor en el momento.
 // - El período, del aparato (`leerPeriodoLocal`, ui/cuerpo/periodo.jsx): nunca sube a la nube.
@@ -41,6 +44,7 @@ import { leerDocumento } from "sincro-operaciones";
 import { CLAVE_CATALOGO, CLAVE_INDICE, CLAVE_BORRADOR, CLAVES_ENTRENO, PATRONES_ENTRENO, copiasViejasSinPasar } from "entreno-operaciones";
 import { claveMes, mesDe, mesesDelIndice, migrarCatalogo, leerCopiasViejasEntreno } from "entreno-almacen";
 import { fechaLocal } from "entreno-calculo";
+import { PATRONES_COMIDAS, claveMesComidas, mesDeFechaComida, mesesParaExportar, datosConComidas } from "comidas-meses";
 import { leerPeriodoLocal } from "../cuerpo/periodo.jsx";
 
 // Las claves del motor que se exportan, con la migración que les aplica el motor (la de los datos principales también pone
@@ -59,6 +63,36 @@ const MIGRACIONES = { ...CLAVES_CUERPO, ...CLAVES_DATOS, ...CLAVES_MENUS, ...CLA
 async function leerClavesDelServidor(claves) {
   const { leidos } = await window.storage.transaccion(claves, (textos) => ({ escribir: {}, leidos: textos }));
   return claves.map((clave) => (leidos[clave] ? leerDocumento(MIGRACIONES[clave], clave, leidos[clave]) : null));
+}
+
+// Los datos principales con las comidas, del servidor (R4, S5b; diseño de S5, §7.2), en **una sola** transacción: data-v1 y los
+// meses de comidas que dice (`mesesParaExportar`: de `min(comidasDesde, noviembre de 2026)` al mayor de hoy y `comidasHasta`),
+// más los de las comidas que no van a salir. Qué meses hay solo lo sabe data-v1: se leen los que dice lo que se ve y, si el
+// del servidor pide otros, se repite con ellos (en la misma transacción que data-v1: una mudanza a la vez no deja nada fuera,
+// ni lo mudado sin leer ni leído dos veces). Las comidas de los dos sitios, juntas, en `comidasCompletadas` (`datosConComidas`).
+// `null` si la cuenta no tiene data-v1.
+const MIGRACION_MES_COMIDAS = PATRONES_COMIDAS[0].def;
+const unirMeses = (a, b) => [...new Set([...a, ...b])].sort();
+async function leerDatosDelServidor(cambiosSinGuardar) {
+  const hoy = fechaLocal(Date.now());
+  const extra = [...new Set((cambiosSinGuardar || []).map((e) => mesDeFechaComida(e && e.args && e.args.fecha)).filter(Boolean))];
+  const vista = window.motor && typeof window.motor.valor === "function" ? window.motor.valor(CLAVE_DATOS) : null;
+  let meses = unirMeses(mesesParaExportar(vista || null, hoy), extra);
+  for (let vez = 0; vez < 3; vez++) {
+    const claves = [CLAVE_DATOS, ...meses.map(claveMesComidas)];
+    const { leidos } = await window.storage.transaccion(claves, (textos) => ({ escribir: {}, leidos: textos }));
+    const datos = leidos[CLAVE_DATOS] ? leerDocumento(MIGRACIONES[CLAVE_DATOS], CLAVE_DATOS, leidos[CLAVE_DATOS]) : null;
+    const faltan = unirMeses(mesesParaExportar(datos, hoy), extra).filter((m) => !meses.includes(m));
+    if (!faltan.length) {
+      const docs = meses.map((m) => {
+        const clave = claveMesComidas(m);
+        return leidos[clave] ? leerDocumento(MIGRACION_MES_COMIDAS, clave, leidos[clave]) : null;
+      }).filter(Boolean);
+      return datosConComidas(datos, docs, Date.now());
+    }
+    meses = unirMeses(meses, faltan);
+  }
+  throw new Error("No se han podido leer juntos data-v1 y sus meses de comidas");
 }
 
 // El entreno, del servidor (R4, S3b; diseño de S3, §5), con la migración del motor de cada clave (a los meses hay que pasarles
@@ -151,12 +185,12 @@ export async function descargarTodosMisDatos(idioma) {
     await motor.esperarEnvio();
     const delMotorSinGuardar = motor.sinGuardar();
     let delMotor;
-    [entreno, cuenta, delMotor] = await Promise.all([
-      leerEntrenoDelServidor(delMotorSinGuardar), window.leerCuentaParaExportar(),
-      leerClavesDelServidor([CLAVE_DATOS, CLAVE_DIARIO, CLAVE_FAVORITOS, MENUS.completo.menu, MENUS.completo.historial, MENUS.simple.menu, MENUS.simple.historial, CLAVE_DESPENSA]),
+    [entreno, cuenta, datos, delMotor] = await Promise.all([
+      leerEntrenoDelServidor(delMotorSinGuardar), window.leerCuentaParaExportar(), leerDatosDelServidor(delMotorSinGuardar),
+      leerClavesDelServidor([CLAVE_DIARIO, CLAVE_FAVORITOS, MENUS.completo.menu, MENUS.completo.historial, MENUS.simple.menu, MENUS.simple.historial, CLAVE_DESPENSA]),
     ]);
     let completo, historialCompleto, simple, historialSimple, guardada;
-    [datos, diario, favoritos, completo, historialCompleto, simple, historialSimple, guardada] = delMotor;
+    [diario, favoritos, completo, historialCompleto, simple, historialSimple, guardada] = delMotor;
     despensa = despensaParaExportar(guardada);
     menus = { completo: menuParaExportar(completo, historialCompleto), simple: menuParaExportar(simple, historialSimple) };
     cambiosSinGuardar = [...delMotorSinGuardar, ...copiasViejasDelEntreno(motor)];

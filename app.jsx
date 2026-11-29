@@ -257,7 +257,8 @@ export default function RuedaDePlatos() {
 
   const area = areaDe(tab);
   const hayPastilla = !!entreno.borrador && !entreno.sesionVisible;
-  const ctx = { data, idioma, premium, setTab, navegar, params, menuCompleto, menuSimple, catalogo, perfil, peso, despensa, entreno, cuerpo };
+  // `datos` (el hook): las pantallas que leen comidas de meses que no son el actual ni el anterior los piden con él (R4, S5b).
+  const ctx = { data, datos, idioma, premium, setTab, navegar, params, menuCompleto, menuSimple, catalogo, perfil, peso, despensa, entreno, cuerpo };
 
   return (
     <Shell>

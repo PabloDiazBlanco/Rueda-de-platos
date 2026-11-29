@@ -32,6 +32,7 @@ import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
 import { nombreMes, textoPeso, duracionTexto, formatoNumero, HojaInferior, useMesesDelEntreno } from "../entreno/comun.jsx";
 import { BotonGrafica, Linea, Lectura, aDatos } from "../cuerpo/graficas.jsx";
 import { MapaCorporal } from "../comun/mapa-corporal.jsx";
+import { useMesesDeComidas } from "../comun/meses-comidas.js";
 
 function sumarMes(mes, n) {
   const [a, m] = mes.split("-").map(Number);
@@ -95,7 +96,7 @@ function HojaGrafica({ titulo, datos, unidad, dec, barras, idioma, onCerrar, min
 
 const dos = (n) => String(n).padStart(2, "0");
 
-export function ResumenMensualView({ data, premium, onGoPremium, idioma, entreno }) {
+export function ResumenMensualView({ data, datos, premium, onGoPremium, idioma, entreno }) {
   const [hoja, setHoja] = useState(null); // "comidas" | "peso"
   const hoy = new Date();
   const actual = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}`;
@@ -110,6 +111,18 @@ export function ResumenMensualView({ data, premium, onGoPremium, idioma, entreno
   // Los entrenos se guardan por meses: este mes y el anterior (para comparar) se escuchan mientras se ve el resumen (R4,
   // S3b: lo que se termina o se corrige en otro aparato aparece solo) y se sueltan al cambiar de mes o salir.
   useMesesDelEntreno(entreno, [mes, anterior]);
+  // Las comidas, también por meses (R4, S5b): el mes que se enseña se usa mientras se ve (el actual y el anterior ya los tiene
+  // useDatos). Sus cifras no se enseñan hasta tener el mes (`estadoMeses`): mientras, «Cargando…»; si no se ha podido leer (sin
+  // conexión), un aviso, nunca «0 comidas» de un mes sin leer (un hueco no es un 0: cuerpo.md). Pasa a las cifras en cuanto el
+  // mes tiene foto del servidor. Sin `datos` (pruebas de la interfaz), como antes.
+  useMesesDeComidas(datos, [mes]);
+  const estadoComidas = datos && datos.estadoMeses ? datos.estadoMeses[mes] || "cargando" : "listo";
+  const comidasListas = estadoComidas === "listo";
+  const avisoComidas = (
+    <div role="status" style={{ fontFamily: FUENTE_TEXTO, fontSize: 13, color: estadoComidas === "error" ? "var(--rust)" : "var(--ink-soft)", lineHeight: 1.5 }}>
+      {t(idioma, estadoComidas === "error" ? "cuerpo.resumen.mesSinLeer" : "loading.cargando")}
+    </div>
+  );
 
   const resumen = calcularResumenMensual(data, mes, hoy);
   const objetivosCalculados = calcularObjetivosPerfil(data.perfil);
@@ -150,12 +163,14 @@ export function ResumenMensualView({ data, premium, onGoPremium, idioma, entreno
       </div>
 
       {lado === "nutricion" && (<>
-      <Apartado titulo={t(idioma, "cuerpo.resumen.nutricion")} onGrafica={() => setHoja("comidas")} idioma={idioma}>
+      <Apartado titulo={t(idioma, "cuerpo.resumen.nutricion")} onGrafica={comidasListas ? () => setHoja("comidas") : null} idioma={idioma}>
         <SectionIntro text={t(idioma, "resumenMensual.intro")} />
+        {comidasListas ? (<>
         <div style={{ fontFamily: FUENTE_TITULOS, fontSize: 40, color: "var(--green-dark)", lineHeight: 1 }}>{resumen.porcentaje}%</div>
         <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 13, color: "var(--ink-soft)", margin: "4px 0 10px" }}>
           {t(idioma, "resumenMensual.completadas", { completadas: resumen.completadas, esperadas: resumen.esperadas })}
         </div>
+        </>) : <div style={{ margin: "4px 0 10px" }}>{avisoComidas}</div>}
         {etapa && (
           <Fila
             etiqueta={t(idioma, "resumenMensual.objetivoActual")}
@@ -168,6 +183,8 @@ export function ResumenMensualView({ data, premium, onGoPremium, idioma, entreno
       <Apartado titulo={t(idioma, "cuerpo.resumen.macrosTitulo")}>
         {!objetivosCalculados ? (
           <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 13, color: "var(--ink-soft)" }}>{t(idioma, "cuerpo.resumen.sinObjetivos")}</div>
+        ) : !comidasListas ? (
+          avisoComidas
         ) : cumplimiento.dias ? (
           <>
             <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 12.5, color: "var(--ink-soft)", marginBottom: 6, lineHeight: 1.45 }}>
@@ -180,7 +197,7 @@ export function ResumenMensualView({ data, premium, onGoPremium, idioma, entreno
         ) : (
           <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 13, color: "var(--ink-soft)", lineHeight: 1.5 }}>{t(idioma, "cuerpo.resumen.macrosSinDias")}</div>
         )}
-        {objetivosCalculados && (cumplimiento.sinDetalle > 0 || cumplimiento.incompletos > 0) && (
+        {objetivosCalculados && comidasListas && (cumplimiento.sinDetalle > 0 || cumplimiento.incompletos > 0) && (
           <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 11, color: "var(--ink-soft)", marginTop: 8, lineHeight: 1.45 }}>
             {t(idioma, "cuerpo.resumen.macrosNoCuentan", { incompletos: cumplimiento.incompletos, sinDetalle: cumplimiento.sinDetalle })}
           </div>
@@ -245,13 +262,13 @@ export function ResumenMensualView({ data, premium, onGoPremium, idioma, entreno
               <PesoLineChart entradas={pesoDelMes.entradas} tendencia={tendenciaDelMes} idioma={idioma} />
             </div>
           )}
-          <div style={{ marginTop: 14, background: "var(--green-soft)", borderRadius: 8, padding: "12px 14px", fontFamily: FUENTE_TEXTO, fontSize: 13, color: "var(--ink)", lineHeight: 1.5 }}>
+          {comidasListas && <div style={{ marginTop: 14, background: "var(--green-soft)", borderRadius: 8, padding: "12px 14px", fontFamily: FUENTE_TEXTO, fontSize: 13, color: "var(--ink)", lineHeight: 1.5 }}>
             {t(idioma, "resumenMensual.hasCompletado", { pct: resumen.porcentaje })}
             {pesoDelMes ? (
               <>{t(idioma, "resumenMensual.yTuPeso")} {pesoDelMes.delta < 0 ? t(idioma, "resumenMensual.pesoBajado") : pesoDelMes.delta > 0 ? t(idioma, "resumenMensual.pesoSubido") : t(idioma, "resumenMensual.pesoMantenido")}
               {pesoDelMes.delta !== 0 ? t(idioma, "resumenMensual.esteMesKg", { kg: fmt(Math.abs(pesoDelMes.delta)) }) : t(idioma, "resumenMensual.esteMes")}</>
             ) : t(idioma, "resumenMensual.esteMes")}
-          </div>
+          </div>}
         </Apartado>
       ) : (
         <div style={{ maxWidth: 480 }}>
@@ -264,7 +281,7 @@ export function ResumenMensualView({ data, premium, onGoPremium, idioma, entreno
         </div>
       ))}
 
-      {hoja === "comidas" && (
+      {hoja === "comidas" && comidasListas && (
         <HojaGrafica
           titulo={t(idioma, "cuerpo.resumen.nutricion")} idioma={idioma} onCerrar={() => setHoja(null)} unidad="%" dec={0} barras minimo={0} maximo={100}
           datos={aDatos(Array.from({ length: new Date(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0).getDate() }, (_, i) => {

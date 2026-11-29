@@ -97,6 +97,14 @@ export function mesDeFechaComida(fecha) {
   return dia >= 1 && dia <= ultimo ? mes : null;
 }
 
+// El mes anterior a `mes` («AAAA-MM»), o null si no es un mes o se sale del rango. `useDatos` sostiene el actual y el anterior.
+export function mesAnterior(mes) {
+  if (!esMesComidas(mes)) return null;
+  const [a, m] = mes.split("-").map(Number);
+  const antes = m === 1 ? `${a - 1}-12` : `${a}-${String(m - 1).padStart(2, "0")}`;
+  return esMesComidas(antes) ? antes : null;
+}
+
 // Los meses de `desde` a `hasta`, los dos incluidos, en orden (vacío si `desde` va después).
 export function mesesEntre(desde, hasta) {
   if (!esMesComidas(desde) || !esMesComidas(hasta) || desde > hasta) return [];
@@ -241,6 +249,19 @@ export function mesesParaVentana(D, primerDia, hoy) {
   const desdeD = esObjeto(D) && esMesComidas(D.comidasDesde) ? D.comidasDesde : hoyMes;
   const suelo = [desdeD, PRIMER_MES_CON_MESES].sort()[0];
   return mesesEntre(primero > suelo ? primero : suelo, hoyMes);
+}
+
+// Los meses que necesita el Menú completo para enseñar lo marcado de cada hueco (§7.2): un hueco solo se puede marcar después de
+// generarse su menú, así que del mes en que se generó el menú que se ve (`mesGenerado`, ya en hora local: `generatedAt` es UTC
+// y las fechas de las comidas, locales; lo pasa la pantalla) al de hoy. Sin `mesGenerado` (un menú muy viejo, sin fecha), solo
+// el de hoy (el anterior también lo sostiene useDatos). Como mucho los 12 últimos: un menú de hace más de un año no se sigue.
+export function mesesDelMenu(mesGenerado, hoy) {
+  const hoyMes = mesDeFechaComida(hoy);
+  if (!hoyMes) return [];
+  let tope = hoyMes;
+  for (let i = 0; i < 11 && mesAnterior(tope); i++) tope = mesAnterior(tope);
+  const desde = esMesComidas(mesGenerado) && mesGenerado <= hoyMes ? (mesGenerado > tope ? mesGenerado : tope) : hoyMes;
+  return mesesEntre(desde, hoyMes);
 }
 
 // ¿Hay comidas antes de una ventana que empieza el día `primerDia`? (`comidasAntes` de los informes, §7.2: entonces cuentan
@@ -400,6 +421,17 @@ export function juntarLegado(previo, D, sinConfirmar, ahora) {
   return previo && iguales(nuevo, { comidasCompletadas: comidasDe(previo), _sellos: previo._sellos || {} }) ? previo : nuevo;
 }
 
+// Los sellos («creada|id») de las entradas de la cola que aún no están en el servidor (pendientes o apartadas: todo lo que no
+// es «confirmada»), para `juntarLegado`. `entradas`: lo que da `motor.entradas()` (`{ guardadas, soloEnMemoria }`).
+export function sellosSinConfirmar(entradas) {
+  const fuera = new Set();
+  const todas = [...((entradas && entradas.guardadas) || []), ...((entradas && entradas.soloEnMemoria) || [])];
+  for (const e of todas) {
+    if (e && e.estado !== "confirmada" && typeof e.creada === "number" && typeof e.id === "string") fuera.add(`${e.creada}|${e.id}`);
+  }
+  return fuera;
+}
+
 // ---------- La mudanza: `pasarComidasAMeses {meses}` (directa, §6) ----------
 
 // Lleva el legado de data-v1 a sus meses, una vez, y deja data-v1 en la versión 2. Es una **directa** (`soloDirecta`: se hace
@@ -547,11 +579,11 @@ export const OPERACIONES_COMIDAS_MESES = Object.freeze({
 
 // ---------- Para la exportación ----------
 
-// data-v1 como sale en «Descargar mis datos» (D4 del diseño): el mismo documento, con `comidasCompletadas` = las comidas de los
-// dos sitios juntas (el legado y los meses leídos), en el mismo sitio de siempre: el archivo no cambia de forma. Ojo:
-// `version` dirá 2, pero la forma es la de siempre (las comidas dentro). Los campos técnicos los quita la exportación
-// (`sinCamposTecnicos`, logica/exportacion.js). `D` puede ser null (una cuenta sin data-v1).
-export function datosConComidas(D, meses, ahora) {
+// data-v1 con `comidasCompletadas` = las comidas de los dos sitios juntas (el legado y los meses), en el mismo sitio de siempre.
+// Es lo que sale en «Descargar mis datos» (D4 del diseño: el archivo no cambia de forma; ojo, `version` dirá 2, pero la forma
+// es la de siempre, con las comidas dentro; los campos técnicos los quita la exportación, `sinCamposTecnicos`) y lo que da
+// `useDatos` a las pantallas (con el legado de la visita, `legado`, delante: §5). `D` puede ser null (una cuenta sin data-v1).
+export function datosConComidas(D, meses, ahora, legado = null) {
   if (!esObjeto(D)) return D;
-  return { ...D, comidasCompletadas: fusionarComidas([D, ...(meses || [])], ahora) };
+  return { ...D, comidasCompletadas: fusionarComidas([legado, D, ...(meses || [])], ahora) };
 }

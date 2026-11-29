@@ -8,6 +8,9 @@ import { Shuffle, Undo2, Check } from "lucide-react";
 import { registroComida, indiceRegistros, totalesComidaReal, totalesDiaReal } from "comida-real";
 import { fechaISO } from "peso";
 import { t } from "i18n";
+import { entradaActual } from "menu-operaciones";
+import { mesDeFechaComida, mesesDelMenu } from "comidas-meses";
+import { useMesesDeComidas } from "../comun/meses-comidas.js";
 import { SectionIntro } from "../comun/tarjetas.jsx";
 import { MealDetailModal } from "./detalle-comida.jsx";
 import { DayStatsPanel, ResumenSaludPublica, ObjetivosModal } from "./estadisticas.jsx";
@@ -19,7 +22,16 @@ import { GenerandoMenu } from "./generando.jsx";
 import { SelectorDia, TarjetaDia, diaDeHoy } from "./selector-dia.jsx";
 import { FUENTE_TEXTO } from "../estilos.js";
 
-export function MenuView({ menu, onGenerate, generando, onUndo, puedeDeshacer, menuWeek, setMenuWeek, history, data, onUpdateMeal, objetivos, onUpsertRule, despensa, idioma }) {
+export function MenuView({ menu, onGenerate, generando, onUndo, puedeDeshacer, menuWeek, setMenuWeek, history, data, datos, onUpdateMeal, objetivos, onUpsertRule, despensa, idioma }) {
+  // Las comidas van por meses desde R4 · S5b: lo marcado de cada hueco del menú puede estar en cualquier mes desde que se generó
+  // (con «Deshacer» vuelve un menú más viejo). Se usan esos meses mientras se ve el menú (el actual y el anterior ya los tiene
+  // useDatos). El mes de `generatedAt` (UTC) se saca en hora local, como las fechas de las comidas: si no, un menú generado en
+  // América la última tarde de un mes empezaría un mes tarde (ronda 1 de la revisión del diseño de S5, S4).
+  const idEntrada = entradaActual(menu, history);
+  const entrada = (history || []).find((e) => e && e.id === idEntrada);
+  const generadoEn = entrada && typeof entrada.generatedAt === "string" ? new Date(entrada.generatedAt) : null;
+  const mesGenerado = generadoEn && !Number.isNaN(generadoEn.getTime()) ? mesDeFechaComida(fechaISO(generadoEn)) : null;
+  useMesesDeComidas(datos, mesesDelMenu(mesGenerado, fechaISO(new Date())));
   // El día que se enseña (uno solo a la vez); al abrir la pantalla, hoy.
   const [dia, setDia] = useState(diaDeHoy);
   const [selectedMealId, setSelectedMealId] = useState(null);

@@ -1271,6 +1271,7 @@ const TEXTOS = {
     "entreno.detalle.comoRutina": "Guardar como rutina",
     "entreno.detalle.sinConexion": "No se ha podido guardar: hace falta conexión para corregir entrenos pasados.",
     "entreno.mesesSinLeer": "Faltan entrenos de algún mes: no se han podido leer (suele ser la conexión). Lo que ves puede estar incompleto.",
+    "cuerpo.mesesSinLeer": "Faltan datos de algún mes: no se han podido leer (suele ser la conexión). Lo que ves puede estar incompleto.",
     "entreno.detalle.record": "Récord",
 
     "entreno.pastilla.enCurso": "Entreno en curso",
@@ -1575,6 +1576,7 @@ const TEXTOS = {
     "cuerpo.resumen.macrosSinDias": "Aún no hay días con todas las comidas marcadas este mes. Márcalas como hechas (o con «Cambié algo») en el detalle de cada comida y aquí verás en cuántos días llegas a tu proteína, tus carbohidratos y tu grasa.",
     "cuerpo.resumen.macrosNoCuentan": "No cuentan los días con alguna comida sin marcar ({incompletos}) ni los marcados antes de que la app guardara las macros de cada comida ({sinDetalle}).",
     "cuerpo.resumen.sinObjetivos": "Completa tu perfil para tener objetivos con los que comparar.",
+    "cuerpo.resumen.mesSinLeer": "No se han podido leer las comidas de este mes (suele ser la conexión).",
     "cuerpo.resumen.porMusculo": "Series por músculo",
     "cuerpo.resumen.porMusculoAyuda": "Cada serie suma 1 al músculo principal y 0,5 a cada secundario (sin calentamiento ni cardio).",
 
@@ -3292,6 +3294,7 @@ const TEXTOS = {
     "entreno.detalle.comoRutina": "Save as routine",
     "entreno.detalle.sinConexion": "Couldn’t save: you need a connection to edit past workouts.",
     "entreno.mesesSinLeer": "Some months’ workouts are missing: they couldn’t be read (usually the connection). What you see may be incomplete.",
+    "cuerpo.mesesSinLeer": "Some months’ data is missing: it couldn’t be read (usually the connection). What you see may be incomplete.",
     "entreno.detalle.record": "Record",
 
     "entreno.pastilla.enCurso": "Workout in progress",
@@ -3596,6 +3599,7 @@ const TEXTOS = {
     "cuerpo.resumen.macrosSinDias": "There are no days with every meal marked this month yet. Mark them as done (or with “I changed something”) in each meal’s detail and you’ll see here on how many days you reach your protein, carbs and fat.",
     "cuerpo.resumen.macrosNoCuentan": "Days with a meal left unmarked ({incompletos}) and days marked before the app saved each meal’s macros ({sinDetalle}) don’t count.",
     "cuerpo.resumen.sinObjetivos": "Complete your profile to have targets to compare with.",
+    "cuerpo.resumen.mesSinLeer": "This month’s meals couldn’t be read (usually the connection).",
     "cuerpo.resumen.porMusculo": "Sets per muscle",
     "cuerpo.resumen.porMusculoAyuda": "Each set adds 1 to the main muscle and 0.5 to each secondary one (no warm-ups or cardio).",
 
@@ -5311,6 +5315,7 @@ const TEXTOS = {
     "entreno.detalle.comoRutina": "Desar com a rutina",
     "entreno.detalle.sinConexion": "No s’ha pogut desar: cal connexió per corregir entrenaments passats.",
     "entreno.mesesSinLeer": "Falten entrenaments d’algun mes: no s’han pogut llegir (sol ser la connexió). El que veus pot estar incomplet.",
+    "cuerpo.mesesSinLeer": "Falten dades d’algun mes: no s’han pogut llegir (sol ser la connexió). El que veus pot estar incomplet.",
     "entreno.detalle.record": "Rècord",
 
     "entreno.pastilla.enCurso": "Entrenament en curs",
@@ -5615,6 +5620,7 @@ const TEXTOS = {
     "cuerpo.resumen.macrosSinDias": "Encara no hi ha dies amb tots els àpats marcats aquest mes. Marca’ls com a fets (o amb «He canviat alguna cosa») al detall de cada àpat i aquí veuràs en quants dies arribes a la teva proteïna, als carbohidrats i al greix.",
     "cuerpo.resumen.macrosNoCuentan": "No compten els dies amb algun àpat sense marcar ({incompletos}) ni els marcats abans que l’app desés els macros de cada àpat ({sinDetalle}).",
     "cuerpo.resumen.sinObjetivos": "Completa el teu perfil per tenir objectius amb què comparar.",
+    "cuerpo.resumen.mesSinLeer": "No s’han pogut llegir els àpats d’aquest mes (sol ser la connexió).",
     "cuerpo.resumen.porMusculo": "Sèries per múscul",
     "cuerpo.resumen.porMusculoAyuda": "Cada sèrie suma 1 al múscul principal i 0,5 a cada secundari (sense escalfament ni cardio).",
 
@@ -7330,6 +7336,7 @@ const TEXTOS = {
     "entreno.detalle.comoRutina": "Gardar como rutina",
     "entreno.detalle.sinConexion": "Non se puido gardar: fai falta conexión para corrixir adestramentos pasados.",
     "entreno.mesesSinLeer": "Faltan adestramentos dalgún mes: non se puideron ler (adoita ser a conexión). O que ves pode estar incompleto.",
+    "cuerpo.mesesSinLeer": "Faltan datos dalgún mes: non se puideron ler (adoita ser a conexión). O que ves pode estar incompleto.",
     "entreno.detalle.record": "Récord",
 
     "entreno.pastilla.enCurso": "Adestramento en curso",
@@ -7634,6 +7641,7 @@ const TEXTOS = {
     "cuerpo.resumen.macrosSinDias": "Aínda non hai días con todas as comidas marcadas este mes. Márcaas como feitas (ou con «Cambiei algo») no detalle de cada comida e aquí verás en cantos días chegas á túa proteína, aos hidratos e á graxa.",
     "cuerpo.resumen.macrosNoCuentan": "Non contan os días con algunha comida sen marcar ({incompletos}) nin os marcados antes de que a app gardase os macros de cada comida ({sinDetalle}).",
     "cuerpo.resumen.sinObjetivos": "Completa o teu perfil para ter obxectivos cos que comparar.",
+    "cuerpo.resumen.mesSinLeer": "Non se puideron ler as comidas deste mes (adoita ser a conexión).",
     "cuerpo.resumen.porMusculo": "Series por músculo",
     "cuerpo.resumen.porMusculoAyuda": "Cada serie suma 1 ao músculo principal e 0,5 a cada secundario (sen quecemento nin cardio).",
 
@@ -9349,6 +9357,7 @@ const TEXTOS = {
     "entreno.detalle.comoRutina": "Gorde errutina gisa",
     "entreno.detalle.sinConexion": "Ezin izan da gorde: konexioa behar da iraganeko entrenamenduak zuzentzeko.",
     "entreno.mesesSinLeer": "Hilabeteren bateko entrenamenduak falta dira: ezin izan dira irakurri (konexioa izan ohi da). Ikusten duzuna osatu gabe egon daiteke.",
+    "cuerpo.mesesSinLeer": "Hilabeteren bateko datuak falta dira: ezin izan dira irakurri (konexioa izan ohi da). Ikusten duzuna osatu gabe egon daiteke.",
     "entreno.detalle.record": "Errekorra",
 
     "entreno.pastilla.enCurso": "Entrenamendua martxan",
@@ -9653,6 +9662,7 @@ const TEXTOS = {
     "cuerpo.resumen.macrosSinDias": "Hilabete honetan oraindik ez dago otordu guztiak markatuta dituen egunik. Markatu eginda gisa (edo «Zerbait aldatu dut» erabiliz) otordu bakoitzaren xehetasunean eta hemen ikusiko duzu zenbat egunetan iristen zaren zure proteinara, karbohidratoetara eta koipera.",
     "cuerpo.resumen.macrosNoCuentan": "Ez dira zenbatzen otorduren bat markatu gabe duten egunak ({incompletos}) ezta aplikazioak otordu bakoitzaren makroak gorde aurretik markatutakoak ere ({sinDetalle}).",
     "cuerpo.resumen.sinObjetivos": "Osatu zure profila alderatzeko helburuak izateko.",
+    "cuerpo.resumen.mesSinLeer": "Ezin izan dira hilabete honetako otorduak irakurri (konexioa izan ohi da).",
     "cuerpo.resumen.porMusculo": "Serieak giharreko",
     "cuerpo.resumen.porMusculoAyuda": "Serie bakoitzak 1 gehitzen dio gihar nagusiari eta 0,5 bigarren mailako bakoitzari (berotzerik eta kardiorik gabe).",
 

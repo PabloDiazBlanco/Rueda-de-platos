@@ -21,6 +21,7 @@
   "ui/comun/idioma.jsx",
   "ui/comun/mapa-corporal.jsx",
   "ui/comun/mapa-trazados.js",
+  "ui/comun/meses-comidas.js",
   "ui/comun/modal.jsx",
   "ui/comun/reducir-foto.js",
   "ui/comun/tarjetas.jsx",

@@ -163,8 +163,8 @@ function montajeDe(pregunta, serie) {
   return { pregunta: pregunta.id, forma: pregunta.forma, huecos: completarHuecos(pregunta.huecos, serie), periodo: pregunta.periodo || "semana", vista: "a", tiempo: false };
 }
 
-export function ConstructorView({ data, premium, entreno, cuerpo, idioma, onGoPremium, navegar, params }) {
-  const { listo, serie, objetivos, esMujer, incompleto } = useSerieCuerpo({ data, entreno, cuerpo });
+export function ConstructorView({ data, datos, premium, entreno, cuerpo, idioma, onGoPremium, navegar, params }) {
+  const { listo, serie, objetivos, esMujer, incompleto } = useSerieCuerpo({ data, datos, entreno, cuerpo });
   const temas = TEMAS.filter((x) => x !== "ciclo" || esMujer);
   const inicial = params && params.spec ? params.spec : null;
   const [tema, setTema] = useState(inicial ? (PREGUNTA_POR_ID[inicial.pregunta] && PREGUNTA_POR_ID[inicial.pregunta].tema) || (inicial.forma === "libre" ? "libre" : temas[0]) : temas[0]);
@@ -226,7 +226,7 @@ export function ConstructorView({ data, premium, entreno, cuerpo, idioma, onGoPr
     <div style={{ maxWidth: 520 }}>
       {volver}
       <TextoSuave style={{ marginBottom: 10 }}>{t(idioma, "cuerpo.cons.intro")}</TextoSuave>
-      {incompleto && <AvisoMesesSinLeer idioma={idioma} />}
+      {incompleto && <AvisoMesesSinLeer idioma={idioma} clave="cuerpo.mesesSinLeer" />}
 
       {/* Temas y preguntas hechas */}
       <div role="tablist" style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 4, marginBottom: 8 }}>

@@ -12,10 +12,12 @@
 // - el botón verde «Gráfica» siempre visible abre la gráfica entera en una hoja inferior;
 // - un solo selector de rango: 1 mes · 3 meses · 1 año · Todo.
 // Las gráficas reciben los datos ya calculados (logica/cuerpo-series.js) y solo los dibujan.
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { BarChart3, Star } from "lucide-react";
 import { t } from "i18n";
-import { RANGOS, construirSerie, valores, variable, tablaXYZ } from "cuerpo-series";
+import { RANGOS, construirSerie, valores, variable, tablaXYZ, primerDiaPosible } from "cuerpo-series";
+import { mesesParaVentana, comidasAntesDe } from "comidas-meses";
+import { fechaISO } from "peso";
 import { calcularObjetivosPerfil } from "objetivos";
 import { nombreEjercicio } from "entreno-nombres";
 import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
@@ -489,19 +491,49 @@ export function SelectorRango({ semanas, onCambiar, idioma }) {
 // Junta todo lo que hace falta para los informes y el constructor: todas las sesiones (se leen todos los
 // meses al abrir, como la ficha de un ejercicio), los datos de la cuenta, el diario del cuerpo y, solo con
 // perfil de mujer, el período **de este dispositivo** (nunca sale de aquí).
-export function useSerieCuerpo({ data, entreno, cuerpo }) {
+// Las comidas van por meses desde R4 · S5b: se leen una vez los de la ventana de la serie (`useComidasDeLaVentana`, abajo).
+export function useSerieCuerpo({ data, datos, entreno, cuerpo }) {
   const { listo, sesiones, incompleto } = useTodasLasSesiones(entreno);
+  const comidas = useComidasDeLaVentana(datos, data, entreno);
   const perfil = (data && data.perfil) || {};
   const esMujer = perfil.sexo === "mujer";
   const periodo = useMemo(() => (esMujer ? leerPeriodoLocal() : null), [esMujer]);
   const diario = cuerpo && cuerpo.diario;
   const serie = useMemo(() => construirSerie({
     data, sesiones, ejercicioDe: entreno.ejercicioDe, pesoCorporal: entreno.pesoCorporal, indice: entreno.indice,
-    diario, periodo, hoy: new Date(), inicioSemana: (entreno.ajustes && entreno.ajustes.inicioSemana) ?? 1,
-  }), [data, sesiones.length, entreno.indice, diario, periodo, listo]);
+    diario, periodo, hoy: new Date(), inicioSemana: (entreno.ajustes && entreno.ajustes.inicioSemana) ?? 1, comidasAntes: comidas.antes,
+  }), [data, sesiones.length, entreno.indice, diario, periodo, listo, comidas.listo, comidas.antes]);
   const objetivos = useMemo(() => calcularObjetivosPerfil(perfil), [data && data.perfil]);
-  // `incompleto`: algún mes del entreno no se pudo leer; quien pinte enseña AvisoMesesSinLeer.
-  return { listo, serie, objetivos, esMujer, incompleto, conCiclo: esMujer && !!(periodo && periodo.regla && periodo.regla.length) };
+  // `incompleto`: algún mes del entreno o de las comidas no se pudo leer; quien pinte enseña AvisoMesesSinLeer (con el texto
+  // general, `cuerpo.mesesSinLeer`).
+  return {
+    listo: listo && comidas.listo, serie, objetivos, esMujer, incompleto: incompleto || comidas.faltan,
+    conCiclo: esMujer && !!(periodo && periodo.regla && periodo.regla.length),
+  };
+}
+
+// Los meses de comidas de la ventana de la serie (R4, S5b; diseño de S5, §7.2): del mes del primer día que puede tener la serie
+// (`primerDiaPosible`, el mismo que usa `construirSerie`: hasta 26 meses) al de hoy, leídos una vez con `datos.leerMesesDeComidas`
+// (lo leído entra en `data.comidasCompletadas`, y la serie se rehace). La lectura solo se repite al entrar en la pantalla y si
+// cambia `comidasDesde` (la mudanza, o una comida de un mes anterior), nunca con cada foto (`data` cambia con cada una: serían
+// hasta 26 lecturas por foto). `antes`: hay comidas de antes de la ventana (`comidasDesde`), y la serie cuenta desde su primer
+// día. `faltan`: algún mes no se ha podido leer o ha llegado incompleto. Sin `datos` (Progreso del entreno), nada que leer.
+function useComidasDeLaVentana(datos, data, entreno) {
+  const [estado, setEstado] = useState({ listo: !datos, faltan: false });
+  const hoy = fechaISO(new Date());
+  const primero = primerDiaPosible(hoy, (entreno && entreno.ajustes && entreno.ajustes.inicioSemana) ?? 1);
+  const desde = (data && data.comidasDesde) || "";
+  const antes = comidasAntesDe(data, primero);
+  useEffect(() => {
+    if (!datos || typeof datos.leerMesesDeComidas !== "function") return undefined;
+    let vivo = true;
+    datos.leerMesesDeComidas(mesesParaVentana(data, primero, hoy)).then(
+      ({ faltan }) => { if (vivo) setEstado({ listo: true, faltan: faltan > 0 }); },
+      () => { if (vivo) setEstado({ listo: true, faltan: true }); }
+    );
+    return () => { vivo = false; };
+  }, [desde, primero]);
+  return { ...estado, antes };
 }
 
 // ---------- Nombres de las variables ----------

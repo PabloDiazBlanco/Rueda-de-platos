@@ -188,9 +188,9 @@ function PanelFavoritos({ cuerpo, idioma, entreno, onAbrir, onAbrirMontaje }) {
   );
 }
 
-export function InformesView({ data, premium, entreno, cuerpo, idioma, onGoPremium, navegar }) {
+export function InformesView({ data, datos, premium, entreno, cuerpo, idioma, onGoPremium, navegar }) {
   const [abierto, setAbierto] = useState(null);
-  const { listo, serie, objetivos, esMujer, incompleto } = useSerieCuerpo({ data, entreno, cuerpo });
+  const { listo, serie, objetivos, esMujer, incompleto } = useSerieCuerpo({ data, datos, entreno, cuerpo });
 
   if (!premium.active) {
     return (
@@ -206,7 +206,7 @@ export function InformesView({ data, premium, entreno, cuerpo, idioma, onGoPremi
       {/* La mini gráfica de cada fila se esconde en pantallas muy estrechas, para que quepan la cifra y los botones. */}
       <style>{"@media (max-width: 400px) { .cuerpo-mini { display: none; } }"}</style>
       <TextoSuave style={{ marginBottom: 12 }}>{t(idioma, "cuerpo.inf.intro")}</TextoSuave>
-      {incompleto && <AvisoMesesSinLeer idioma={idioma} />}
+      {incompleto && <AvisoMesesSinLeer idioma={idioma} clave="cuerpo.mesesSinLeer" />}
       <PanelFavoritos cuerpo={cuerpo} idioma={idioma} entreno={entreno} onAbrir={setAbierto} onAbrirMontaje={(spec) => navegar("cuerpo-constructor", { spec })} />
 
       <button

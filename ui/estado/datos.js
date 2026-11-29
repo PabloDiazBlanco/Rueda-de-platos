@@ -7,8 +7,13 @@ import { useState, useEffect, useRef } from "react";
 import { leerIdiomaGuardado } from "i18n";
 import { EVENTO_VERSION_MAYOR } from "versiones";
 import { resumenParaCabecera } from "sincro-cola";
-import { congelar } from "sincro-sellos";
+import { congelar, iguales } from "sincro-sellos";
 import { CLAVE_DATOS, datosNuevos } from "datos-operaciones";
+import { fechaISO } from "peso";
+import {
+  claveMesComidas, mesDeClaveComidas, mesDeFechaComida, mesAnterior, esMesComidas, datosConComidas, juntarLegado, sellosSinConfirmar,
+  hayLegadoQueMudar, mesesDelLegado,
+} from "comidas-meses";
 import { motorDeLaSesion, hacerConMotor } from "./motor.js";
 
 export const STORAGE_KEY = CLAVE_DATOS;
@@ -31,16 +36,51 @@ const datosDePartida = () => nuevos || (nuevos = congelar(datosNuevos()));
 //   dentro de cada transacción (determinista), así que abrir la app ya no escribe nada;
 // - lo que se ve llega **congelado** del motor (no se puede cambiar por error en una pantalla);
 // - la cabecera dice lo que dice el motor («Guardando…», «Se guardará al volver la conexión», «Sin guardar»).
-// Devuelve `{ data, idioma, idiomaFallback, cargar, hacer, actual }`:
-// - `hacer(nombre, args)`: hace una operación de data-v1 (logica/datos-operaciones.js) y devuelve su resultado (ver
-//   hacerConMotor, ui/estado/motor.js). Sin la carga hecha, «bloqueado»;
-// - `actual()`: lo que se ve **ahora mismo** (lo último del motor), para decidir la operación en el momento de hacerla:
-//   una función que se llama tras esperar algo (el permiso de las notificaciones, la espera al generar un menú) no tiene
-//   que decidir con el `data` del pintado en que empezó.
+//
+// **Las comidas hechas, por meses (R4, S5b; diseño en local/auditoria-2026-11/17-r4-s5-comidas-por-meses.md, §5 y §7).** Desde
+// que data-v1 está en la versión 2, las comidas viven en un documento por mes (`comidas-AAAA-MM-v1`, logica/comidas-meses.js);
+// antes de la mudanza, en data-v1 (el «legado»). Para que las pantallas y la lógica que las leen (`data.comidasCompletadas`)
+// no cambien, `data` es data-v1 con las comidas **de los dos sitios juntas por sello** (`datosConComidas`):
+// - el legado que se ve, y el **legado de la visita** (`juntarLegado`): lo que se ha visto en data-v1 en esta visita, que se va
+//   juntando y nunca se vacía. Sin él, en la mudanza (que escribe data-v1 sin legado y los meses en una transacción, pero cuyas
+//   fotos llegan por separado) se verían un instante las comidas sin nada, y los meses leídos una vez antes de la mudanza se
+//   quedarían sin lo mudado. No recoge lo que la cola aún no ha confirmado (se apartaría y seguiría «hecho» aquí). Vive en el
+//   estado del hook, nunca en el módulo (al cerrar sesión la app se desmonta y se va con ella);
+// - los meses: el **actual y el anterior**, sostenidos toda la visita (se recalculan al volver a la app y al hacer algo: la PWA
+//   dura días abierta y cambia de mes); los que use una pantalla (`usarMesDeComidas`, el Menú y el Resumen mensual), mientras
+//   los use; y los **leídos una vez** (`leerMesesDeComidas`, los informes), sin quedarse escuchando. Lo escuchado tapa lo leído.
+// - `estadoMeses[mes]`: «listo» (ya hay foto del servidor, o se leyó entero), «cargando» o «error» (no se ha podido leer; el
+//   Resumen mensual lo dice en vez de enseñar un 0 inventado). Un mes que falló se vuelve a pedir al volver la conexión o la app,
+//   o cuando llega algo suyo, y pasa a «listo» en cuanto tiene foto del servidor.
+// - **la mudanza** (`pasarComidasAMeses`, una directa): se hace sola cuando data-v1 tiene legado que mudar o sigue en la 1, hay
+//   conexión y la app no está bloqueada; con «repetir», otra vez con los meses que faltaban (hasta 2 veces más); si falla, se
+//   reintenta al volver la conexión o la app, como mucho 3 veces por visita. Mientras, todo sigue como antes (en data-v1).
+// La carga espera también a los dos meses sostenidos: si no se pueden leer, falla como lo demás («Reintentar»).
+// Devuelve `{ data, idioma, idiomaFallback, cargar, hacer, actual, usarMesDeComidas, leerMesesDeComidas, estadoMeses }`:
+// - `hacer(nombre, args)`: hace una operación de data-v1 (logica/datos-operaciones.js) o de comidas, y devuelve su resultado
+//   (ver hacerConMotor, ui/estado/motor.js). Sin la carga hecha, «bloqueado»;
+// - `actual()`: lo que se ve **ahora mismo** (lo último del motor, con las comidas juntas), para decidir la operación en el
+//   momento de hacerla: una función que se llama tras esperar algo (el permiso de las notificaciones, la espera al generar un
+//   menú) no tiene que decidir con el `data` del pintado en que empezó;
+// - `usarMesDeComidas(mes)` → `{ soltar, cargado }`; `leerMesesDeComidas(lista)` → `{ docs, faltan }` (`faltan`: los que no se
+//   han podido leer o han llegado incompletos; los incompletos no se guardan como leídos).
+const INTENTOS_MUDANZA = 3;
+const PAUSA_TRAS_MUDANZA_MS = 10000;
+
 export function useDatos() {
   const [data, setData] = useState(null);
+  const [estadoMeses, setEstadoMeses] = useState({});
   const motorRef = useRef(null);
   const quitarEscucha = useRef(null);
+  // Estado de la visita (nunca en el módulo): los meses que se usan, los leídos una vez, el legado de la visita, los dos meses
+  // sostenidos, lo último pintado y la mudanza.
+  const usados = useRef(new Map()); // mes → { n, foto, error, valor, soltarMotor, quitar, reintentando }
+  const leidos = useRef({}); // mes → documento (o null: no existe), leído entero una vez
+  const legado = useRef(null);
+  const sostenidos = useRef({}); // "actual" | "anterior" → { mes, soltar }
+  const ultimo = useRef(null); // { D, cc, data }
+  const versionVista = useRef(null);
+  const mudanza = useRef({ enCurso: false, intentos: 0, pausaHasta: 0 });
 
   // Idioma de la interfaz: mientras no haya perfil cargado (o si nunca se completó el onboarding),
   // se usa el que se eligió/detectó en la pantalla de bienvenida (ver logica/i18n.js); en cuanto
@@ -49,9 +89,227 @@ export function useDatos() {
   const [idiomaFallback] = useState(() => leerIdiomaGuardado());
   const idioma = (data && data.perfil && data.perfil.idioma) || idiomaFallback;
 
-  // Hasta que el documento existe (una cuenta nueva), el motor da `null`: se ven los datos de partida. `undefined` sería
-  // la clave aún sin cargar: no se toca nada.
-  const poner = (v) => { if (v !== undefined) setData(v || datosDePartida()); };
+  // Lo que se ve ahora: data-v1 del motor (o los datos de partida, si aún no existe) con las comidas de los dos sitios juntas.
+  // null si data-v1 aún no se ha cargado. Si no ha cambiado nada (el mismo data-v1 y las mismas comidas), devuelve el mismo
+  // objeto de antes, para no volver a pintar sin motivo.
+  function calcular() {
+    const motor = motorRef.current;
+    const v = motor ? motor.valor(CLAVE_DATOS) : undefined;
+    if (v === undefined) return null;
+    const D = v || datosDePartida();
+    const ahora = Date.now();
+    // Al pasar data-v1 de la 1 a la 2 (la mudanza, aquí o en otro aparato), lo leído una vez se olvida: puede no tener lo que se
+    // acaba de mudar ni lo que cambió en el legado justo antes (una foto que Firestore se haya saltado). Se vuelve a leer cuando
+    // haga falta (los informes lo hacen al cambiar `comidasDesde`).
+    const version = typeof D.version === "number" ? D.version : 1;
+    if (versionVista.current !== null && versionVista.current !== version) leidos.current = {};
+    versionVista.current = version;
+    let sinConfirmar = new Set();
+    try {
+      sinConfirmar = sellosSinConfirmar(motor.entradas());
+    } catch (e) {
+      // el motor se está cerrando: sin cola que mirar
+    }
+    legado.current = juntarLegado(legado.current, D, sinConfirmar, ahora);
+    const porMes = { ...leidos.current };
+    for (const [mes, u] of usados.current) if (u.valor !== undefined) porMes[mes] = u.valor;
+    const meses = Object.keys(porMes).sort().map((m) => porMes[m]).filter(Boolean);
+    const compuesto = datosConComidas(D, meses, ahora, legado.current);
+    const u = ultimo.current;
+    if (u && u.D === D && iguales(u.cc, compuesto.comidasCompletadas)) return u.data;
+    const listo = congelar(compuesto);
+    ultimo.current = { D, cc: compuesto.comidasCompletadas, data: listo };
+    return listo;
+  }
+  function pintar() {
+    const d = calcular();
+    if (d) setData(d);
+  }
+
+  // ---------- Los meses de comidas ----------
+  function estadoDe(mes) {
+    const u = usados.current.get(mes);
+    if ((u && u.foto) || Object.prototype.hasOwnProperty.call(leidos.current, mes)) return "listo";
+    return u && u.error ? "error" : "cargando";
+  }
+  function ponerEstado(meses) {
+    setEstadoMeses((e) => {
+      const n = { ...e };
+      for (const m of meses) n[m] = estadoDe(m);
+      return n;
+    });
+  }
+  // Espera la foto del servidor del mes (`motor.cargar`): al llegar, «listo»; si falla (sin conexión), «error».
+  function esperarFoto(mes, u) {
+    const motor = motorRef.current;
+    const clave = claveMesComidas(mes);
+    const p = motor.cargar(clave).then(
+      () => {
+        u.foto = true;
+        u.error = false;
+        u.valor = motor.valor(clave);
+        ponerEstado([mes]);
+        pintar();
+        return u.valor ?? null;
+      },
+      (e) => {
+        if (!u.foto) {
+          u.error = true;
+          ponerEstado([mes]);
+        }
+        throw e;
+      }
+    );
+    p.catch(() => {});
+    return p;
+  }
+  // Un mes que aún no tiene foto (falló sin conexión, o llegó algo suyo de la cola) la vuelve a pedir, una vez a la vez.
+  function reintentarFoto(mes, u) {
+    if (u.foto || u.reintentando || !motorRef.current) return;
+    u.reintentando = true;
+    esperarFoto(mes, u).catch(() => {}).finally(() => { u.reintentando = false; });
+  }
+  // Usa un mes mientras una pantalla lo enseña: se escucha (lo de otro aparato aparece solo) y se suelta con `soltar`. Varias
+  // pantallas pueden usar el mismo mes a la vez. `cargado`: la promesa de su primera foto (sin conexión, falla).
+  function usarMesDeComidas(mes) {
+    const motor = motorRef.current;
+    if (!motor || !esMesComidas(mes)) return { soltar: () => {}, cargado: Promise.resolve(null) };
+    const clave = claveMesComidas(mes);
+    let u = usados.current.get(mes);
+    if (!u) {
+      u = { n: 0, foto: false, error: false, reintentando: false, valor: motor.valor(clave) };
+      u.soltarMotor = motor.usar(clave);
+      u.quitar = motor.suscribir(clave, (v) => {
+        u.valor = v;
+        reintentarFoto(mes, u);
+        pintar();
+      });
+      usados.current.set(mes, u);
+    }
+    u.n++;
+    const cargado = u.foto ? Promise.resolve(u.valor ?? null) : esperarFoto(mes, u);
+    let suelto = false;
+    const soltar = () => {
+      if (suelto) return;
+      suelto = true;
+      u.n--;
+      if (u.n > 0 || usados.current.get(mes) !== u) return;
+      usados.current.delete(mes);
+      try {
+        u.quitar();
+        u.soltarMotor();
+      } catch (e) {
+        // el motor ya estaba cerrado
+      }
+      // Lo último escuchado (con foto) es más nuevo que lo leído: si se había leído, se queda eso.
+      if (u.foto && Object.prototype.hasOwnProperty.call(leidos.current, mes)) leidos.current = { ...leidos.current, [mes]: u.valor ?? null };
+      ponerEstado([mes]);
+      pintar();
+    };
+    return { soltar, cargado };
+  }
+  // El mes actual y el anterior, sostenidos toda la visita. Primero se usan los nuevos y después se sueltan los viejos (el
+  // actual de ayer puede ser el anterior de hoy: no se deja de escuchar). Devuelve la promesa de sus fotos.
+  function sostener() {
+    if (!motorRef.current) return Promise.resolve();
+    const hoy = mesDeFechaComida(fechaISO(new Date()));
+    const quiero = { actual: hoy, anterior: mesAnterior(hoy) };
+    const viejos = [];
+    for (const [tipo, mes] of Object.entries(quiero)) {
+      const s = sostenidos.current[tipo];
+      if (s && s.mes === mes) continue;
+      sostenidos.current[tipo] = mes ? { mes, soltar: usarMesDeComidas(mes).soltar } : null;
+      if (s) viejos.push(s);
+    }
+    for (const s of viejos) s.soltar();
+    const esperas = Object.values(sostenidos.current).filter(Boolean).map((s) => {
+      const u = usados.current.get(s.mes);
+      return !u || u.foto ? Promise.resolve() : esperarFoto(s.mes, u);
+    });
+    return Promise.all(esperas);
+  }
+  function soltarTodo() {
+    for (const [mes, u] of usados.current) {
+      try {
+        u.quitar();
+        u.soltarMotor();
+      } catch (e) {
+        // el motor ya estaba cerrado
+      }
+      usados.current.delete(mes);
+    }
+    sostenidos.current = {};
+    leidos.current = {};
+    legado.current = null;
+    ultimo.current = null;
+    versionVista.current = null;
+    mudanza.current = { enCurso: false, intentos: 0, pausaHasta: 0 };
+  }
+  // Lee unos meses una vez, sin quedarse escuchando (`motor.leer`: los que ya se escuchan con foto dan lo que se ve). Lo leído
+  // entero se guarda y no se vacía si una lectura posterior falla; uno incompleto (provisional: con algo de la cola y sin foto
+  // del servidor) no se guarda y cuenta en `faltan` (revisión del código de S5a, nota 2).
+  async function leerMesesDeComidas(lista) {
+    const motor = motorRef.current;
+    if (!motor) throw new Error("Sin el motor de sincronización no se pueden leer los meses");
+    const validos = [...new Set(lista || [])].filter(esMesComidas).sort();
+    const porLeer = validos.filter((m) => {
+      const u = usados.current.get(m);
+      return !(u && u.foto);
+    });
+    let faltan = 0;
+    if (porLeer.length) {
+      try {
+        const r = await motor.leer(porLeer.map(claveMesComidas));
+        const incompletas = new Set(r.incompletas);
+        const nuevos = {};
+        for (const m of porLeer) {
+          const k = claveMesComidas(m);
+          if (incompletas.has(k)) {
+            faltan++;
+            continue;
+          }
+          nuevos[m] = r.valores[k] ?? null;
+        }
+        leidos.current = { ...leidos.current, ...nuevos };
+        ponerEstado(Object.keys(nuevos));
+        pintar();
+      } catch (e) {
+        faltan = porLeer.length;
+      }
+    }
+    const docs = validos.map((m) => {
+      const u = usados.current.get(m);
+      return u && u.foto ? u.valor ?? null : leidos.current[m] ?? null;
+    });
+    return { docs, faltan };
+  }
+
+  // ---------- La mudanza (§6.1) ----------
+  async function revisarMudanza() {
+    const motor = motorRef.current;
+    const m = mudanza.current;
+    if (!motor || m.enCurso || m.intentos >= INTENTOS_MUDANZA || Date.now() < m.pausaHasta) return;
+    const v = motor.valor(CLAVE_DATOS);
+    if (!v || !hayLegadoQueMudar(v)) return;
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+    m.enCurso = true;
+    try {
+      let meses = mesesDelLegado(v);
+      for (let vez = 0; vez < 3; vez++) {
+        const r = await motor.directa("pasarComidasAMeses", { meses });
+        if (r.resultado !== "repetir") {
+          m.pausaHasta = Date.now() + PAUSA_TRAS_MUDANZA_MS;
+          break;
+        }
+        meses = [...new Set([...meses, ...(r.repetir || []).map(mesDeClaveComidas)])].filter(esMesComidas).sort();
+      }
+    } catch (e) {
+      m.intentos++;
+      console.warn("No se han podido pasar las comidas a sus meses (se volverá a intentar):", (e && (e.code || e.message)) || e);
+    } finally {
+      m.enCurso = false;
+    }
+  }
 
   // Carga: espera la primera foto del servidor (como el getDoc de antes). Una lectura que falla NO es una cuenta nueva
   // (riesgo D1 del diagnóstico de octubre de 2026: antes se arrancaba igualmente de los datos de partida, la app enseñaba
@@ -60,30 +318,57 @@ export function useDatos() {
   // falla) o de una versión más nueva (R12), `motor.cargar` lanza: useCargaInicial lo recoge y app.jsx enseña «No se han
   // podido cargar tus datos · Reintentar» (o «Actualiza FoodDraft»), y `data` se queda en null, así que no se puede
   // hacer nada. «No existe» solo cuenta si lo dice el servidor (sincronizacion.md, «Escucha y lo que se ve»).
-  // Lo que se pone al terminar es lo que se ve justo después de suscribirse (`motor.valor`), no lo que devolvió `cargar`:
-  // entretanto puede haber llegado otra foto o la cola de otra pestaña, y la suscripción no avisa de lo pasado (como en
-  // useCuerpo, revisión de S1b, M5).
+  // Después espera a los dos meses sostenidos (S5b), con la misma regla. Lo que se pone al terminar es lo que se ve justo
+  // después de suscribirse (`calcular`, con lo último del motor), no lo que devolvió `cargar`: entretanto puede haber llegado
+  // otra foto o la cola de otra pestaña, y la suscripción no avisa de lo pasado (como en useCuerpo, revisión de S1b, M5).
   async function cargar() {
     const motor = await motorDeLaSesion();
     await motor.cargar(CLAVE_DATOS);
+    if (motorRef.current && motorRef.current !== motor) soltarTodo();
     if (quitarEscucha.current) quitarEscucha.current();
-    quitarEscucha.current = motor.suscribir(CLAVE_DATOS, poner);
     motorRef.current = motor;
-    poner(motor.valor(CLAVE_DATOS));
+    quitarEscucha.current = motor.suscribir(CLAVE_DATOS, () => {
+      pintar();
+      revisarMudanza();
+    });
+    await sostener();
+    pintar();
+    revisarMudanza();
   }
-  useEffect(() => () => { if (quitarEscucha.current) quitarEscucha.current(); }, []);
+  useEffect(() => {
+    const alVolver = () => {
+      if (document.visibilityState !== "visible" || !motorRef.current) return;
+      sostener().catch(() => {});
+      for (const [mes, u] of usados.current) reintentarFoto(mes, u);
+      revisarMudanza();
+    };
+    const alConectar = () => {
+      if (!motorRef.current) return;
+      for (const [mes, u] of usados.current) reintentarFoto(mes, u);
+      revisarMudanza();
+    };
+    document.addEventListener("visibilitychange", alVolver);
+    window.addEventListener("online", alConectar);
+    return () => {
+      document.removeEventListener("visibilitychange", alVolver);
+      window.removeEventListener("online", alConectar);
+      if (quitarEscucha.current) quitarEscucha.current();
+      soltarTodo();
+    };
+  }, []);
 
   function hacer(nombre, args) {
     if (!motorRef.current || motorRef.current.valor(CLAVE_DATOS) === undefined) return "bloqueado";
+    // Si ha cambiado el mes con la app abierta, se pasa a sostener el nuevo (marcar el día 1 lo deja hacer igualmente:
+    // `sinCargar`).
+    sostener().catch(() => {});
     return hacerConMotor(motorRef.current, nombre, args);
   }
   function actual() {
-    const motor = motorRef.current;
-    const v = motor ? motor.valor(CLAVE_DATOS) : undefined;
-    return v === undefined ? data : v || datosDePartida();
+    return calcular() || data;
   }
 
-  return { data, idioma, idiomaFallback, cargar, hacer, actual };
+  return { data, idioma, idiomaFallback, cargar, hacer, actual, usarMesDeComidas, leerMesesDeComidas, estadoMeses };
 }
 
 // El estado premium vive de verdad en Firestore (users/{uid}.premium, escrito solo por el

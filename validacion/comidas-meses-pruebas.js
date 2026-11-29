@@ -1,25 +1,35 @@
-// Casos de la subtarea S5a de R4: las comidas hechas, a un documento por mes (logica/comidas-meses.js). Diseño:
+// Casos de las subtareas S5a y S5b de R4: las comidas hechas, a un documento por mes (logica/comidas-meses.js). Diseño:
 // local/auditoria-2026-11/17-r4-s5-comidas-por-meses.md (no está en el repositorio). En S5a el módulo no está todavía en el
 // registro de la app: los casos usan uno de prueba con data-v1 (sin sus `ponerComida`/`quitarComida`, que aquí se sustituyen
 // por las del mes) y el patrón de los meses de comidas, montado con `juntarAreas` como el de la app. `VERSIONES.datos` sigue en
 // la 1, así que los casos con un data-v1 de la versión 2 le dan a `aplicar` el documento **sin pasarlo por la migración** (con
 // la 1, `migrateData` lo tomaría por una versión mayor y lanzaría); los de la mudanza por el motor van en S5b. Los importa
 // validacion/tests.js. No forma parte de la app.
+// S5b (al final): las piezas que usan los hooks y las pantallas, y el motor con **el registro de la app** y dos aparatos, ya con
+// `VERSIONES.datos` en la 2 (la mudanza por el motor, los dos órdenes, una copia sin S5 que se bloquea…). Una «copia sin S5» se
+// monta con `versionConocida` (la 1 para data-v1) y un registro de antes: las de comidas de data-v1 (`OPERACIONES_COMIDAS`, la
+// misma lógica que usaba S4b) y una copia de las de la despensa de S4b en la que la despensa va simplificada (lo que se prueba
+// es si la toca o no).
 // Los valores esperados se han calculado a mano a partir de las reglas, antes de ejecutar los casos (las cuentas, en el
 // comentario de cada uno).
 
 import { congelar } from "sincro-sellos";
 import { aplicarOperacion, crearRegistro, leerDocumento } from "sincro-operaciones";
 import { anadir } from "sincro-cola";
-import { juntarAreas } from "sincro-registro";
+import { juntarAreas, registroDeLaApp } from "sincro-registro";
 import { versionConocida } from "versiones";
-import { CLAVE_DATOS, CLAVES_DATOS, OPERACIONES_DATOS, datosNuevos } from "datos-operaciones";
+import { CLAVE_DATOS, CLAVES_DATOS, OPERACIONES_DATOS, OPERACIONES_COMIDAS, datosNuevos } from "datos-operaciones";
+import { CLAVE_DESPENSA, CLAVES_DESPENSA, OPERACIONES_DESPENSA } from "despensa-operaciones";
+import { despensaVacia } from "despensa";
+import { filasComidasHechas } from "exportacion";
+import { construirSerie, primerDiaPosible } from "cuerpo-series";
 import { PATRON_MES_ENTRENO } from "entreno-operaciones";
 import {
   ANIO_MIN_COMIDAS, ANIO_MAX_COMIDAS, PATRON_MES_COMIDAS, PATRONES_COMIDAS, OPERACIONES_COMIDAS_MESES, PRIMER_MES_CON_MESES,
   claveMesComidas, mesDeClaveComidas, mesDeFechaComida, esMesComidas, mesesEntre, migrarMesComidas, mesesDelLegado,
   hayLegadoQueMudar, mesesParaExportar, mesesParaVentana, comidasAntesDe, esSuMarcaComida, fusionarComidas,
-  fusionarComidasConSellos, juntarLegado, mismasComidasVistas, sellosLlevados, datosConComidas, comidasEnMeses,
+  fusionarComidasConSellos, juntarLegado, mismasComidasVistas, sellosLlevados, datosConComidas, comidasEnMeses, mesAnterior,
+  mesesDelMenu, sellosSinConfirmar,
 } from "comidas-meses";
 import { comparar, json, T0, MIN, HORA, DIA, crearMundo, crearNube, crearAparato, abrir, estadosCola, escriturasDe } from "./sincro-pruebas.js";
 
@@ -66,7 +76,7 @@ function aplicar(estados, entradas, { ahora = T0 + DIA, directa = false } = {}) 
 const mesVacio = (mes) => ({ version: 1, mes, comidasCompletadas: {} });
 
 export function gruposComidasMeses() {
-  return [grupoClaves(), grupoOperaciones(), grupoJuntar(), grupoMudanza(), grupoDosAparatos()];
+  return [grupoClaves(), grupoOperaciones(), grupoJuntar(), grupoMudanza(), grupoDosAparatos(), grupoS5bPiezas(), grupoS5bDosAparatos()];
 }
 
 function grupoClaves() {
@@ -704,6 +714,310 @@ function grupoDosAparatos() {
             { nube: json(nube.doc(D).comidasCompletadas[F].Comida), a: comida(a), b: comida(b), mes: json(nube.texto(KM)), colas: estadosCola(a) + estadosCola(b) },
             { nube: json(R), a: json(R), b: json(R), mes: "null", colas: "" }
           );
+        },
+      },
+    ],
+  };
+}
+
+// ---------- S5b: las piezas de los hooks y las pantallas ----------
+
+function grupoS5bPiezas() {
+  const rC = ruta(F, "Comida");
+  return {
+    grupo: "Comidas por meses (R4, S5b): lo que usan useDatos, las pantallas y la descarga",
+    casos: [
+      {
+        // El mes anterior (también cruzando el año; antes de 1970 no hay). Los meses del Menú completo: sin fecha, solo el de hoy;
+        // de octubre a noviembre; uno de hace un año y medio, los 12 últimos (de 2025-12 a 2026-11); uno «del futuro», el de hoy.
+        nombre: "mesAnterior y mesesDelMenu: el mes de antes, y los meses desde que se generó el menú (como mucho 12)",
+        ejecutar: () => {
+          const largo = mesesDelMenu("2025-05", "2026-11-29");
+          return comparar(
+            {
+              anterior: ["2026-11", "2026-01", "1970-01", "x"].map((m) => mesAnterior(m) || "-").join(","),
+              sinFecha: mesesDelMenu(null, "2026-11-29").join(","), octubre: mesesDelMenu("2026-10", "2026-11-29").join(","),
+              largo: `${largo.length}:${largo[0]}..${largo[largo.length - 1]}`, futuro: mesesDelMenu("2026-12", "2026-11-29").join(","),
+            },
+            { anterior: "2026-10,2025-12,-,-", sinFecha: "2026-11", octubre: "2026-10,2026-11", largo: "12:2025-12..2026-11", futuro: "2026-11" }
+          );
+        },
+      },
+      {
+        // Lo que la cola aún no ha confirmado (pendiente o apartada), en guardadas y en la memoria de la pestaña: a, c y d; b ya
+        // está en el servidor. Y data-v1 con las comidas de los tres sitios: el legado de la visita (la Comida), data-v1 en la 2
+        // (nada) y el mes (la Cena).
+        nombre: "sellosSinConfirmar y datosConComidas con el legado de la visita delante",
+        ejecutar: () => {
+          const cola = { guardadas: [{ id: "a", creada: 5, estado: "pendiente" }, { id: "b", creada: 6, estado: "confirmada" }, { id: "c", creada: 7, estado: "apartada" }], soloEnMemoria: [{ id: "d", creada: 8, estado: "pendiente" }] };
+          const legado = { comidasCompletadas: { [F]: { Comida: reg("a") } }, _sellos: { [rC]: [T0, "a"] } };
+          const M = { comidasCompletadas: { [F]: { Cena: reg("b") } }, _sellos: { [ruta(F, "Cena")]: [T0, "b"] } };
+          const x = datosConComidas({ version: 2, perfil: { nombre: "Ana" } }, [M], T0 + DIA, legado);
+          return comparar(
+            { sin: [...sellosSinConfirmar(cola)].sort().join(","), cc: cj(x.comidasCompletadas), version: x.version },
+            { sin: "5|a,7|c,8|d", cc: cj({ [F]: { Comida: reg("a"), Cena: reg("b") } }), version: 2 }
+          );
+        },
+      },
+      {
+        // «Descargar mis datos» (D4): las mismas filas del CSV de comidas con todo en data-v1 (como antes) que con las comidas
+        // repartidas entre el legado y un mes. Comida y Cena del 19-nov y Desayuno del 18-nov.
+        nombre: "La descarga: las mismas filas de comidas estén en data-v1 o repartidas entre data-v1 y un mes",
+        ejecutar: () => {
+          const cc = { "2026-11-18": { Desayuno: { hecha: true } }, [F]: { Comida: { ...R }, Cena: { hecha: true } } };
+          const antes = filasComidasHechas({ datos: { version: 1, comidasCompletadas: cc } });
+          const D2 = { version: 2, comidasCompletadas: { "2026-11-18": { Desayuno: { hecha: true } } } };
+          const M = { version: 1, mes: "2026-11", comidasCompletadas: { [F]: { Comida: { ...R }, Cena: { hecha: true } } }, _sellos: { [rC]: [T0, "p"] } };
+          const despues = filasComidasHechas({ datos: datosConComidas(D2, [M], T0 + DIA) });
+          return comparar({ filas: antes.length, iguales: json(antes) === json(despues) }, { filas: 3, iguales: true });
+        },
+      },
+      {
+        // N1 de la ronda 2 de la revisión del diseño: el primer día de la serie. Hoy 2-ene-2028 (domingo): −730 días = 2-ene-2026
+        // (viernes) → lunes 29-dic-2025, o domingo 28-dic-2025 si la semana empieza en domingo. Hoy 1-mar-2028: −730 = 2-mar-2026,
+        // que ya es lunes. Con las cuatro comidas del 30-dic-2025 (el primer dato) y `comidasAntes`, el 29 sale 0 % (se cuenta desde
+        // el primer día posible) y el 30, 100 %; sin `comidasAntes`, el 29 sale «sin dato» (la primera comida que ve es el 30).
+        nombre: "primerDiaPosible y comidasAntes: la serie de los informes cuenta desde la ventana si hay comidas de antes",
+        ejecutar: () => {
+          const todas = { Desayuno: { hecha: true }, Comida: { hecha: true }, Merienda: { hecha: true }, Cena: { hecha: true } };
+          const data = { perfil: {}, comidasCompletadas: { "2025-12-30": todas } };
+          const con = construirSerie({ data, hoy: "2028-01-02", inicioSemana: 1, comidasAntes: true });
+          const sin = construirSerie({ data, hoy: "2028-01-02", inicioSemana: 1 });
+          return comparar(
+            {
+              lunes: primerDiaPosible("2028-01-02", 1), domingo: primerDiaPosible("2028-01-02", 0), marzo: primerDiaPosible("2028-03-01", 1),
+              con: `${con.dias[0].fecha}:${con.dias[0].hechas},${con.dias[1].hechas}`, sin: `${sin.dias[0].fecha}:${sin.dias[0].hechas},${sin.dias[1].hechas}`,
+            },
+            { lunes: "2025-12-29", domingo: "2025-12-28", marzo: "2026-03-02", con: "2025-12-29:0,100", sin: "2025-12-29:null,100" }
+          );
+        },
+      },
+    ],
+  };
+}
+
+// ---------- S5b: el motor con el registro de la app y dos aparatos ----------
+
+function grupoS5bDosAparatos() {
+  const REG_APP = registroDeLaApp();
+  const PK = CLAVE_DESPENSA;
+  const AR = "f_arroz_basmati";
+  const rC = ruta(F, "Comida");
+  // La copia sin S5: la 1 de data-v1 y un registro de antes (ver la cabecera del archivo).
+  const { ponerComidaConDespensa: _pc, quitarComidaConDespensa: _qc, ...DESPENSA_SIN_COMIDAS } = OPERACIONES_DESPENSA;
+  const S4B_CON_DESPENSA = {
+    ponerComidaConDespensa: {
+      claves: () => [D, PK],
+      aplicar(estados, a, ctx) {
+        const r = OPERACIONES_COMIDAS.ponerComida.aplicar(estados, a, ctx);
+        if (r.resultado !== "aplicada" || !a.descuento) return r;
+        const P = estados[PK] || despensaVacia();
+        const n = a.descuento.necesidades[0];
+        const items = P.items.map((i) => (i.foodId === n.foodId ? { ...i, gramos: Math.max(0, i.gramos - n.gramos) } : i));
+        return { resultado: "aplicada", estados: { ...r.estados, [PK]: { ...P, items } } };
+      },
+    },
+    quitarComidaConDespensa: { claves: () => [D, PK], aplicar: (estados, a, ctx) => OPERACIONES_COMIDAS.quitarComida.aplicar(estados, a, ctx) },
+  };
+  const REG_VIEJA = crearRegistro(juntarAreas([
+    { area: "datos", claves: CLAVES_DATOS, operaciones: { ...OPERACIONES_DATOS, ...OPERACIONES_COMIDAS } },
+    { area: "despensa", claves: CLAVES_DESPENSA, operaciones: { ...DESPENSA_SIN_COMIDAS, ...S4B_CON_DESPENSA } },
+  ]));
+  const conoceLaUno = (clave) => (clave === D ? 1 : versionConocida(clave));
+  const v1 = (extra = {}) => ({ ...datosNuevos(), version: 1, comidasCompletadas: {}, ...extra });
+  async function montar(datos, { despensa = null, viejaB = false, claves = [D] } = {}) {
+    const m = crearMundo();
+    const nube = crearNube(m);
+    nube.escribirACiegas(D, JSON.stringify(datos));
+    if (despensa) nube.escribirACiegas(PK, JSON.stringify(despensa));
+    const A = crearAparato(m, nube, { nombre: "a" });
+    const B = crearAparato(m, nube, { nombre: "b" });
+    const a = await abrir(m, A, { registro: REG_APP }, claves);
+    const b = await abrir(m, B, viejaB ? { registro: REG_VIEJA, versionConocida: conoceLaUno } : { registro: REG_APP }, claves);
+    return { m, nube, A, B, a, b };
+  }
+  const ccNube = (nube, clave) => {
+    const d = nube.doc(clave);
+    return d ? cj(d.comidasCompletadas) : "null";
+  };
+  return {
+    grupo: "Comidas por meses (R4, S5b): el registro de la app con dos aparatos",
+    casos: [
+      {
+        // data-v1 en la 1 con la Comida del 19-nov [T0−1h, x] y la Cena del 18-nov sin sello (de antes de S2). A muda: noviembre
+        // recibe las dos (la Comida con su sello tal cual) y data-v1 queda en la 2 sin comidas; B lo ve en la 2. La mudanza de
+        // B, después, sale «hecha». Las colas, vacías.
+        nombre: "La mudanza por el motor: noviembre recibe las comidas con sus sellos, data-v1 pasa a la 2 y repetirla sale «hecha»",
+        ejecutar: async () => {
+          const { m, nube, a, b } = await montar(v1({ comidasCompletadas: { [F]: { Comida: R }, "2026-11-18": { Cena: { hecha: true } } }, _sellos: { [rC]: [T0 - HORA, "x"] } }));
+          const ra = (await a.motor.directa("pasarComidasAMeses", { meses: ["2026-11"] })).resultado;
+          await m.avanzar(5000);
+          const rb = (await b.motor.directa("pasarComidasAMeses", { meses: [] })).resultado;
+          await m.avanzar(5000);
+          const d = nube.doc(D);
+          return comparar(
+            {
+              ra, rb, version: d.version, sinComidas: d.comidasCompletadas === undefined, rango: `${d.comidasDesde}..${d.comidasHasta}`,
+              mes: ccNube(nube, KM), sello: json(nube.doc(KM)._sellos[rC]), vistaB: b.motor.valor(D).version, colas: estadosCola(a) + estadosCola(b),
+            },
+            {
+              ra: "aplicada", rb: "hecha", version: 2, sinComidas: true, rango: "2026-11..2026-11",
+              mes: cj({ [F]: { Comida: R }, "2026-11-18": { Cena: { hecha: true } } }), sello: json([T0 - HORA, "x"]), vistaB: 2, colas: "",
+            }
+          );
+        },
+      },
+      {
+        // B, sin conexión, marca la Cena (en lo que ve, data-v1 sigue en la 1: va al legado). A muda (la Comida, al mes). Al volver
+        // B, su transacción lee data-v1 en la 2 y escribe la Cena en noviembre: el mes acaba con las dos y data-v1 sin comidas.
+        nombre: "Una marca sin conexión que llega después de la mudanza va al mes",
+        ejecutar: async () => {
+          const { m, nube, B, a, b } = await montar(v1({ comidasCompletadas: { [F]: { Comida: R } }, _sellos: { [rC]: [T0 - HORA, "x"] } }));
+          B.desconectar();
+          await m.avanzar(0);
+          const rb = b.motor.hacer("ponerComida", { fecha: F, tipo: "Cena", registro: { hecha: true } }).resultado;
+          await m.avanzar(MIN);
+          await a.motor.directa("pasarComidasAMeses", { meses: ["2026-11"] });
+          await m.avanzar(5000);
+          B.conectar();
+          await m.avanzar(15000);
+          return comparar(
+            { rb, mes: ccNube(nube, KM), sinComidas: nube.doc(D).comidasCompletadas === undefined, version: nube.doc(D).version, colas: estadosCola(a) + estadosCola(b) },
+            { rb: "aplicada", mes: cj({ [F]: { Comida: R, Cena: { hecha: true } } }), sinComidas: true, version: 2, colas: "" }
+          );
+        },
+      },
+      {
+        // Los dos aparatos mudan a la vez: una aplicada y otra hecha (la segunda transacción ve data-v1 ya en la 2), sin perder
+        // nada.
+        nombre: "Los dos aparatos mudan a la vez: una sale «aplicada» y la otra «hecha»",
+        ejecutar: async () => {
+          const { m, nube, a, b } = await montar(v1({ comidasCompletadas: { [F]: { Comida: R } }, _sellos: { [rC]: [T0 - HORA, "x"] } }));
+          const [ra, rb] = await Promise.all([a.motor.directa("pasarComidasAMeses", { meses: ["2026-11"] }), b.motor.directa("pasarComidasAMeses", { meses: ["2026-11"] })]);
+          await m.avanzar(5000);
+          return comparar(
+            { resultados: [ra.resultado, rb.resultado].sort().join(","), mes: ccNube(nube, KM), version: nube.doc(D).version },
+            { resultados: "aplicada,hecha", mes: cj({ [F]: { Comida: R } }), version: 2 }
+          );
+        },
+      },
+      {
+        // B es una copia sin S5 (conoce la 1 de data-v1). Sin conexión marca la Cena (en su legado). A muda. Al volver, B ve la
+        // versión 2 y se bloquea («Actualiza FoodDraft») sin escribir nada. Al «actualizar» (otra pestaña en el mismo aparato,
+        // con S5, que comparte la cola), su marca sale con el código de S5 y va al mes.
+        nombre: "Una copia sin S5 ve la versión 2 y se bloquea; al actualizar, lo que tenía en la cola va al mes",
+        ejecutar: async () => {
+          const { m, nube, B, a, b } = await montar(v1({ comidasCompletadas: { [F]: { Comida: R } }, _sellos: { [rC]: [T0 - HORA, "x"] } }), { viejaB: true });
+          B.desconectar();
+          await m.avanzar(0);
+          b.motor.hacer("ponerComida", { fecha: F, tipo: "Cena", registro: { hecha: true } });
+          await m.avanzar(MIN);
+          await a.motor.directa("pasarComidasAMeses", { meses: ["2026-11"] });
+          await m.avanzar(5000);
+          B.conectar();
+          await m.avanzar(15000);
+          const bloqueada = `${b.bloqueos.length > 0}|${b.motor.estado().bloqueado}|${nube.doc(D).version}|${nube.doc(D).comidasCompletadas === undefined}`;
+          b.motor.cerrar();
+          const nueva = await abrir(m, B, { registro: REG_APP }, [D]);
+          await m.avanzar(15000);
+          return comparar(
+            { bloqueada, mes: ccNube(nube, KM), cola: estadosCola(nueva) },
+            { bloqueada: "true|true|2|true", mes: cj({ [F]: { Comida: R, Cena: { hecha: true } } }), cola: "" }
+          );
+        },
+      },
+      {
+        // M2 de la ronda 1 de la revisión del diseño, antes de la mudanza (data-v1 en la 1), con la despensa (arroz 500). B, copia
+        // sin S5 y sin conexión, marca la Comida a las T0 (descuento de 80). A, con S5: la marca a las T0+30 min (420) y la
+        // desmarca a las T0+60 min (500): con data-v1 en la 1 las dos van al legado. A las T0+2 h vuelve B: su marca pierde contra
+        // el «quitar» de A en data-v1 y no toca la despensa (500). La comida, desmarcada; ningún mes.
+        nombre: "Antes de la mudanza, la marca atrasada de una copia sin S5 pierde y no descuenta la despensa (M2)",
+        ejecutar: async () => {
+          const P = { ...despensaVacia(), items: [{ id: "x", foodId: AR, zona: "nevera", gramos: 500 }] };
+          const { m, nube, B, a, b } = await montar(v1(), { despensa: P, viejaB: true, claves: [D, PK] });
+          const descuento = { slotId: "s1", necesidades: [{ foodId: AR, gramos: 80 }] };
+          B.desconectar();
+          await m.avanzar(0);
+          b.motor.hacer("ponerComidaConDespensa", { fecha: F, tipo: "Comida", registro: { hecha: true }, descuento, desde: null });
+          await m.avanzar(30 * MIN);
+          a.motor.hacer("ponerComidaConDespensa", { fecha: F, tipo: "Comida", registro: { hecha: true }, descuento, desde: null });
+          await m.avanzar(30 * MIN);
+          const conMarca = nube.doc(PK).items[0].gramos;
+          a.motor.hacer("quitarComidaConDespensa", { fecha: F, tipo: "Comida" });
+          await m.avanzar(60 * MIN);
+          B.conectar();
+          await m.avanzar(20000);
+          const d = nube.doc(D);
+          return comparar(
+            {
+              conMarca, despensa: nube.doc(PK).items[0].gramos, comida: json((d.comidasCompletadas[F] || {}).Comida), quitada: !!d._sellos[rC],
+              mes: json(nube.texto(KM)), colas: estadosCola(a) + estadosCola(b),
+            },
+            { conMarca: 420, despensa: 500, comida: "null", quitada: true, mes: "null", colas: "" }
+          );
+        },
+      },
+      {
+        // data-v1 en la 2. A, sin conexión, marca una comida del 1-dic (el mes no está cargado: `sinCargar`); al volver, diciembre se
+        // crea con ella y data-v1 pasa a cubrir hasta diciembre. B, con el mes de diciembre en uso, la ve.
+        nombre: "Con data-v1 en la 2, marcar en un mes sin cargar y sin conexión: al volver, el mes se crea y comidasHasta sube",
+        ejecutar: async () => {
+          const { m, nube, A, a, b } = await montar({ ...datosNuevos(), comidasDesde: "2026-11", comidasHasta: "2026-11" });
+          const soltar = b.motor.usar(K12);
+          A.desconectar();
+          await m.avanzar(0);
+          const r = a.motor.hacer("ponerComida", { fecha: "2026-12-01", tipo: "Desayuno", registro: { hecha: true } }).resultado;
+          await m.avanzar(MIN);
+          A.conectar();
+          await m.avanzar(15000);
+          const vistoB = b.motor.valor(K12);
+          soltar();
+          return comparar(
+            {
+              r, mes: ccNube(nube, K12), hasta: nube.doc(D).comidasHasta, desde: nube.doc(D).comidasDesde, enD: nube.doc(D).comidasCompletadas === undefined,
+              b: vistoB ? cj(vistoB.comidasCompletadas) : "null", colas: estadosCola(a),
+            },
+            { r: "aplicada", mes: cj({ "2026-12-01": { Desayuno: { hecha: true } } }), hasta: "2026-12", desde: "2026-11", enD: true, b: cj({ "2026-12-01": { Desayuno: { hecha: true } } }), colas: "" }
+          );
+        },
+      },
+      {
+        // La reescritura a ciegas de una copia de antes del motor, después de la mudanza: data-v1 vuelve a la 1 con su legado viejo
+        // (la Comida sin sello y una Cena del 21-nov que solo marcó esa copia). A vuelve a mudar: el mes conserva su Comida (con
+        // sello) y recibe la Cena; data-v1, otra vez en la 2 y con su rango.
+        nombre: "Tras una reescritura a ciegas de data-v1 en la 1, la segunda mudanza no pisa el mes y trae lo nuevo",
+        ejecutar: async () => {
+          const { m, nube, a } = await montar(v1({ comidasCompletadas: { [F]: { Comida: R } }, _sellos: { [rC]: [T0 - HORA, "x"] } }));
+          await a.motor.directa("pasarComidasAMeses", { meses: ["2026-11"] });
+          await m.avanzar(5000);
+          nube.escribirACiegas(D, JSON.stringify(v1({ comidasCompletadas: { [F]: { Comida: { hecha: true } }, "2026-11-21": { Cena: { hecha: true } } } })));
+          await m.avanzar(5000);
+          const vistaV1 = a.motor.valor(D).version;
+          const r = (await a.motor.directa("pasarComidasAMeses", { meses: ["2026-11"] })).resultado;
+          await m.avanzar(5000);
+          const d = nube.doc(D);
+          return comparar(
+            { vistaV1, r, mes: ccNube(nube, KM), version: d.version, sinComidas: d.comidasCompletadas === undefined, rango: `${d.comidasDesde}..${d.comidasHasta}` },
+            { vistaV1: 1, r: "aplicada", mes: cj({ [F]: { Comida: R }, "2026-11-21": { Cena: { hecha: true } } }), version: 2, sinComidas: true, rango: "2026-11..2026-11" }
+          );
+        },
+      },
+      {
+        // Un mes de comidas que existía y desaparece (la cuenta, eliminada en otro aparato): el motor lo ve como con cualquier clave.
+        nombre: "La cuenta eliminada vista por un mes de comidas",
+        ejecutar: async () => {
+          const { m, nube, a } = await montar({ ...datosNuevos(), comidasDesde: "2026-11", comidasHasta: "2026-11" });
+          nube.escribirACiegas(KM, JSON.stringify({ version: 1, mes: "2026-11", comidasCompletadas: { [F]: { Comida: R } } }));
+          const soltar = a.motor.usar(KM);
+          // En la nube falsa las fotos llegan al avanzar el reloj virtual: sin esto, la carga del mes no terminaría nunca.
+          const cargado = a.motor.cargar(KM);
+          await m.avanzar(0);
+          await cargado;
+          nube.borrarTodo();
+          await m.avanzar(5000);
+          const eliminada = a.motor.estado().cuentaEliminada;
+          soltar();
+          return comparar({ eliminada, aviso: a.avisos.some((x) => x.tipo === "cuentaEliminada") }, { eliminada: true, aviso: true });
         },
       },
     ],

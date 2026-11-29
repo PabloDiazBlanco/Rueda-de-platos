@@ -355,7 +355,9 @@ function crearAparato(mundo, nube, { nombre = "a", desfase = 0, conCerrojos = tr
       aparato.pestanas.forEach((p) => p.volver());
     },
     // Una pestaña con su motor (sin iniciar). `ids`: prefijo de los ids de sus operaciones (deciden los empates).
-    pestana({ registro = registroDePrueba(), ids = nombre, idPestana = "t" + (aparato.pestanas.length + 1), comprobarCuenta = null } = {}) {
+    // `versionConocida` (opcional, R4 · S5b): la versión que conoce esta pestaña de cada clave, para hacer de copia de antes de una
+    // subida de versión (la de `protegerVersiones`, que por defecto es la de VERSIONES).
+    pestana({ registro = registroDePrueba(), ids = nombre, idPestana = "t" + (aparato.pestanas.length + 1), comprobarCuenta = null, versionConocida = null } = {}) {
       const volver = new Set();
       const ocultar = new Set();
       let n = 0;
@@ -385,7 +387,7 @@ function crearAparato(mundo, nube, { nombre = "a", desfase = 0, conCerrojos = tr
         idPestana,
         aleatorio: () => `${ids}${String(++n).padStart(3, "0")}`,
       };
-      const almacenNube = protegerVersiones(nube.paraAparato(aparato), (info) => bloqueos.push(info));
+      const almacenNube = protegerVersiones(nube.paraAparato(aparato), (info) => bloqueos.push(info), versionConocida ? { versionConocida } : undefined);
       const motor = crearMotor({ uid: UID, nube: almacenNube, registro, entorno, comprobarCuenta, alAviso: (a) => avisos.push(a) });
       const p = {
         motor,

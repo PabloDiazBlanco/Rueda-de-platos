@@ -51,8 +51,9 @@ const PANTALLAS = {
     />
   ),
 
-  menu: ({ data, idioma, menuCompleto, catalogo, despensa }) => (
+  menu: ({ data, datos, idioma, menuCompleto, catalogo, despensa }) => (
     <MenuView
+      datos={datos}
       menu={menuCompleto.menu}
       onGenerate={menuCompleto.generar}
       generando={menuCompleto.generando}
@@ -207,20 +208,20 @@ const PANTALLAS = {
 
   "perfil-premium": ({ idioma, premium }) => <PremiumView premium={premium} idioma={idioma} />,
 
-  "perfil-resumen": ({ data, idioma, setTab, premium, entreno }) => (
-    <ResumenMensualView data={data} premium={premium} entreno={entreno} onGoPremium={() => setTab("perfil-premium")} idioma={idioma} />
+  "perfil-resumen": ({ data, datos, idioma, setTab, premium, entreno }) => (
+    <ResumenMensualView data={data} datos={datos} premium={premium} entreno={entreno} onGoPremium={() => setTab("perfil-premium")} idioma={idioma} />
   ),
 
   "perfil-medidas": ({ idioma }) => <MedidasPlaceholderView idioma={idioma} />,
 
   // Informes cruzados del área Cuerpo (premium): los 15 predefinidos y los favoritos (26-oct-2026).
-  "cuerpo-informes": ({ data, idioma, setTab, premium, entreno, cuerpo, navegar }) => (
-    <InformesView data={data} premium={premium} entreno={entreno} cuerpo={cuerpo} idioma={idioma} navegar={navegar} onGoPremium={() => setTab("perfil-premium")} />
+  "cuerpo-informes": ({ data, datos, idioma, setTab, premium, entreno, cuerpo, navegar }) => (
+    <InformesView data={data} datos={datos} premium={premium} entreno={entreno} cuerpo={cuerpo} idioma={idioma} navegar={navegar} onGoPremium={() => setTab("perfil-premium")} />
   ),
 
   // Constructor de informes (premium): se llega desde Informes; `params.spec` abre un favorito.
-  "cuerpo-constructor": ({ data, idioma, setTab, premium, entreno, cuerpo, navegar, params }) => (
-    <ConstructorView key={params && params.spec ? JSON.stringify(params.spec) : "nuevo"} data={data} premium={premium} entreno={entreno} cuerpo={cuerpo} idioma={idioma} navegar={navegar} params={params} onGoPremium={() => setTab("perfil-premium")} />
+  "cuerpo-constructor": ({ data, datos, idioma, setTab, premium, entreno, cuerpo, navegar, params }) => (
+    <ConstructorView key={params && params.spec ? JSON.stringify(params.spec) : "nuevo"} data={data} datos={datos} premium={premium} entreno={entreno} cuerpo={cuerpo} idioma={idioma} navegar={navegar} params={params} onGoPremium={() => setTab("perfil-premium")} />
   ),
 
   // Sueño (gratis): en el menú lateral de Cuerpo, no en la barra.

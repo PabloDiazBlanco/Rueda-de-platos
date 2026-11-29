@@ -31,6 +31,14 @@ import { iniciosDeRegla } from "periodo";
 
 // Como mucho dos años hacia atrás: suficiente para «Todo» y barato de recorrer en el móvil.
 export const DIAS_MAXIMOS = 730;
+
+// El primer día que puede tener la serie: dos años atrás, llevado al primer día de su semana. Puede caer 25 meses antes del mes
+// actual (hoy 2028-01-02 → 2026-01-02 → lunes 2025-12-29). Lo usan a la vez `construirSerie` y quien lee los meses de comidas
+// para los informes (`useSerieCuerpo`, ui/cuerpo/graficas.jsx; R4, S5b): si la ventana de lectura fuera más corta que la serie,
+// los primeros días caerían en meses sin leer (ronda 2 de la revisión del diseño de S5, N1).
+export function primerDiaPosible(hoy, inicioSemana = 1) {
+  return semanaDe(sumarDias(hoy, -DIAS_MAXIMOS), inicioSemana);
+}
 export const MINIMO = { dia: 14, semana: 6 };
 // Rangos del selector único del criterio de gráficas (1 mes · 3 meses · 1 año · Todo), en semanas.
 export const RANGOS = [
@@ -69,10 +77,13 @@ export function faseDelDia(fecha, inicios, reglaSet) {
 }
 
 // ---------- La serie de días ----------
-// `ctx`: { data, sesiones, ejercicioDe, pesoCorporal, indice, diario, periodo (o null), hoy, inicioSemana }.
+// `ctx`: { data, sesiones, ejercicioDe, pesoCorporal, indice, diario, periodo (o null), hoy, inicioSemana, comidasAntes }.
+// `comidasAntes` (R4, S5b): desde que las comidas van por meses, quien llama solo lee las de la ventana (`primerDiaPosible`).
+// Si hay comidas de antes (lo sabe `comidasDesde` de data-v1), lo dice con esto: la serie empieza entonces en el primer día
+// posible y cuenta las comidas desde él (0 % un día sin marcar, no «sin dato»), como cuando se leían todas.
 // Devuelve { dias: [...], semanas: [...], inicioSemana } (el más antiguo primero; hoy, el último).
 export function construirSerie(ctx) {
-  const { data = {}, sesiones = [], ejercicioDe = () => null, pesoCorporal = null, indice = null, diario = null, periodo = null, inicioSemana = 1 } = ctx;
+  const { data = {}, sesiones = [], ejercicioDe = () => null, pesoCorporal = null, indice = null, diario = null, periodo = null, inicioSemana = 1, comidasAntes = false } = ctx;
   const hoy = typeof ctx.hoy === "string" ? ctx.hoy : fechaLocal(ctx.hoy || Date.now());
   const perfil = data.perfil || {};
   const tipos = Object.keys(perfil.repartoComidas || {}).length ? Object.keys(perfil.repartoComidas) : ["Desayuno", "Comida", "Merienda", "Cena"];
@@ -108,12 +119,12 @@ export function construirSerie(ctx) {
     Object.keys(pesos).sort()[0], diasConEntreno[0], fechasComida[0], Object.keys(dd).sort()[0], regla && regla.length ? [...regla].sort()[0] : null,
   ].filter((f) => f && f <= hoy);
   let desde = primeros.length ? primeros.sort()[0] : hoy;
-  if (diasEntre(desde, hoy) > DIAS_MAXIMOS) desde = sumarDias(hoy, -DIAS_MAXIMOS);
-  // Se empieza en el primer día de su semana, para que la primera semana no quede partida.
-  desde = semanaDe(desde, inicioSemana);
+  // Con dos años o más de datos (o comidas de antes de la ventana), el primer día posible; si no, el primer día de la semana
+  // del dato más antiguo (para que la primera semana no quede partida).
+  desde = comidasAntes || diasEntre(desde, hoy) > DIAS_MAXIMOS ? primerDiaPosible(hoy, inicioSemana) : semanaDe(desde, inicioSemana);
 
   const primerEntreno = diasConEntreno[0] || null;
-  const primeraComida = fechasComida[0] || null;
+  const primeraComida = comidasAntes ? desde : fechasComida[0] || null;
   const dias = [];
   for (let fecha = desde; fecha <= hoy; fecha = sumarDias(fecha, 1)) {
     const d = { fecha, dow: (new Date(fecha + "T12:00:00").getDay() + 6) % 7 };
