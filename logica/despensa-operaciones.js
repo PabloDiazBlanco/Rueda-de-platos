@@ -573,9 +573,19 @@ const dosClaves = () => [CLAVE_DATOS, CLAVE_DESPENSA];
 // despensa llegan por separado, y sin esto, con la de data-v1 ya llegada, la despensa que se ve volvería un instante a la de
 // antes (revisión del código de S4b, S1; como `terminarSesion` con el índice en S3).
 const esSuMarca = (estados, a, ctx) => compararSellos(selloDe(estados[CLAVE_DATOS], rutaComida(a.fecha, a.tipo)), selloDeOperacion(ctx)) === 0;
+// Solo dentro de la hora siguiente a hacerla (revisión del código de S4b, R2-I1). Que la despensa «no tenga sus movimientos»
+// se mira en `_aplicadas`, que se poda a las 300 últimas filas (unos diez días de uso), mientras que la marca de data-v1 se
+// queda con su sello para siempre: una entrada que se reenvía días después (confirmada en un móvil que se congeló antes de
+// ver sus fotos) se tomaría por «repetida y sin aplicar» y, si el consumo ya no está (se confirmó otro menú), volvería a
+// descontar la comida. El caso que arregla esto (las dos fotos de una misma transacción, que llegan con milisegundos de
+// diferencia) cabe de sobra en una hora; en una hora no caben 300 movimientos de una persona.
+export const VENTANA_REPETIDA_MS = 60 * 60 * 1000;
+const repetidaReciente = (r, estados, a, ctx, P) =>
+  r.resultado === HECHA && ctx.ahora - ctx.creada < VENTANA_REPETIDA_MS && esSuMarca(estados, a, ctx) && !yaAplicada(P, ctx.id);
 const OPERACIONES_DOS_CLAVES = {
   // { fecha, tipo, registro, descuento: { slotId, necesidades } | null, desde: sello | null }: marcar una comida («Hecha» o
-  // «Cambié algo»). Si la marca no se aplica (repetida, o superada por un «quitar» más nuevo), no se toca la despensa: nunca
+  // «Cambié algo»). Si la marca no se aplica (superada por un «quitar» más nuevo, o repetida: salvo lo de `repetidaReciente`,
+  // arriba), no se toca la despensa: nunca
   // queda descontada una comida no marcada. Con `descuento` (el menú confirmado, lo decide la pantalla): devuelve el consumo
   // de antes si lo había (regla 7) y descuenta lo nuevo (regla 1) a la hora `desde` (la de la comida que corrige, el `_t` del
   // consumo que se veía; hora 0 si era de antes de S4; null → la de esta operación). Sin `descuento`, la despensa no se toca.
@@ -585,7 +595,7 @@ const OPERACIONES_DOS_CLAVES = {
     aplicar(estados, a, ctx) {
       const r = OPERACIONES_DATOS.ponerComida.aplicar(estados, a, ctx);
       const P = despensaDe(estados);
-      const repetida = r.resultado === HECHA && esSuMarca(estados, a, ctx) && !yaAplicada(P, ctx.id);
+      const repetida = repetidaReciente(r, estados, a, ctx, P);
       if ((r.resultado !== APLICADA && !repetida) || !a.descuento) return r;
       exigir(esObjeto(a.descuento) && Array.isArray(a.descuento.necesidades), "ponerComidaConDespensa: descuento no válido");
       const sello = a.desde ? normalizarSello(a.desde) : selloDeOperacion(ctx);
@@ -602,7 +612,7 @@ const OPERACIONES_DOS_CLAVES = {
     aplicar(estados, a, ctx) {
       const r = OPERACIONES_DATOS.quitarComida.aplicar(estados, a, ctx);
       const P = despensaDe(estados);
-      const repetida = r.resultado === HECHA && esSuMarca(estados, a, ctx) && !yaAplicada(P, ctx.id);
+      const repetida = repetidaReciente(r, estados, a, ctx, P);
       if (r.resultado !== APLICADA && !repetida) return r;
       const d = devolver(P, a, ctx);
       return resultado(P, d, a.fecha, r.estados || {});

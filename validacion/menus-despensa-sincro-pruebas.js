@@ -1164,15 +1164,22 @@ function grupoDespensaRonda1() {
       {
         // S1: la marca ya es de esta operación (su sello en data-v1) pero la despensa que se ve aún no tiene sus movimientos
         // (la foto de data-v1 llegó antes): se vuelve a hacer la parte de la despensa (500 → 420, aplicada). Con sus movimientos
-        // ya en `_aplicadas`: hecha. Igual al desmarcar.
-        nombre: "Marcar o desmarcar repetidas vuelven a hacer lo de la despensa si lo que se ve aún no lo tiene (S1)",
+        // ya en `_aplicadas`: hecha. Igual al desmarcar. Todo dentro de la hora siguiente (`ahora`, un minuto después).
+        // R2-I1: la misma «d» reenviada **dos días después**, con sus filas ya podadas y sin el consumo (se confirmó otro menú;
+        // x 420): hecha, x 420 (sin la ventana de una hora, 340: descontada dos veces).
+        nombre: "Marcar o desmarcar repetidas vuelven a hacer lo de la despensa si lo que se ve aún no lo tiene, solo en la hora siguiente (S1, R2-I1)",
         ejecutar: () => {
           const conSuMarca = { ...datosNuevos(), comidasCompletadas: { [F]: { Comida: { ...COMIDA, n: 80 } } }, _sellos: { [`comidas.${F}.Comida`]: [s(10), "d"] } };
-          const vieja = aplicar(estP(desp([it("x", 500)]), conSuMarca), [com("d", 80, s(10))]);
-          const yaEsta = aplicar(estP(vieja.e[PK], conSuMarca), [com("d", 80, s(10))]);
+          const vieja = aplicar(estP(desp([it("x", 500)]), conSuMarca), [com("d", 80, s(10))], s(11));
+          const yaEsta = aplicar(estP(vieja.e[PK], conSuMarca), [com("d", 80, s(10))], s(11));
           const sinMarca = { ...datosNuevos(), comidasCompletadas: { [F]: {} }, _sellos: { [`comidas.${F}.Comida`]: [s(12), "q"] } };
-          const desm = aplicar(estP(vieja.e[PK], sinMarca), [qcom("q", s(12))]);
-          return comparar({ v: `${vieja.resultados}|${g(vieja.e, "x")}|${yaEsta.resultados}|${desm.resultados}|${g(desm.e, "x")}` }, { v: "aplicada|420|hecha|aplicada|500" });
+          const desm = aplicar(estP(vieja.e[PK], sinMarca), [qcom("q", s(12))], s(13));
+          const filas = Array.from({ length: 300 }, (_, i) => ["f" + i, [s(20), "f" + i], null, 0]);
+          const diasDespues = aplicar(estP(desp([it("x", 420)], { _aplicadas: filas }), conSuMarca), [com("d", 80, s(10))], s(10) + 2 * DIA);
+          return comparar(
+            { v: `${vieja.resultados}|${g(vieja.e, "x")}|${yaEsta.resultados}|${desm.resultados}|${g(desm.e, "x")}`, diasDespues: `${diasDespues.resultados}|${g(diasDespues.e, "x")}` },
+            { v: "aplicada|420|hecha|aplicada|500", diasDespues: "hecha|420" }
+          );
         },
       },
       {
