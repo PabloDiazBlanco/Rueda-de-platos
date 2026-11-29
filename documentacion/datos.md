@@ -55,9 +55,9 @@ mis datos» y de los estudios: **si cambias la forma de algo guardado, actualíz
   verificado** (`request.auth.token.email_verified`: verificación estricta, la misma que aplica la app con
   `VerificarCorreoScreen`, `arquitectura.md`; las de Google llegan verificadas); `users/{uid}` es de solo
   lectura; en `keys/` solo se aceptan las claves de la tabla de abajo (y los meses del entreno de 1970 a 2099,
-  el mismo rango que `ANIO_MIN_ENTRENO`/`ANIO_MAX_ENTRENO` de `entreno-calculo.js`; y, para R4 · S5, los meses de
-  comidas `comidas-AAAA-MM-v1`, con el mismo rango, el de `ANIO_MIN_COMIDAS`/`ANIO_MAX_COMIDAS` de `comidas-meses.js`:
-  hasta que se conecte S5 la app no los escribe, y hay que publicar esas reglas antes de subirlo), con un único
+  el mismo rango que `ANIO_MIN_ENTRENO`/`ANIO_MAX_ENTRENO` de `entreno-calculo.js`; y los meses de comidas
+  `comidas-AAAA-MM-v1` de R4 · S5, con el mismo rango, el de `ANIO_MIN_COMIDAS`/`ANIO_MAX_COMIDAS` de `comidas-meses.js`:
+  hay que publicar esas reglas antes de subir S5b, que los escribe), con un único
   campo `value` de texto, de hasta 1 048 000 caracteres (justo por debajo del tope de 1 MiB de Firestore, para
   no bloquear nunca a una cuenta con muchos datos). Listar la colección está
   denegado, lo que garantiza que nadie use `storage.list()`. Se puede leer y borrar una clave propia que no
@@ -109,7 +109,7 @@ mis datos» y de los estudios: **si cambias la forma de algo guardado, actualíz
 
 | Clave | Lo lleva | `version` | Migración | Casos en `validacion/` |
 |---|---|---|---|---|
-| `rueda-de-platos:data-v1` | `useDatos` (`ui/estado/datos.js`), **por el motor de sincronización** (R4, S2: operaciones de `logica/datos-operaciones.js` que mandan los hooks del perfil, el peso, el catálogo y los menús; `sincronizacion.md`); también lo leen `auth-bootstrap.jsx` (la pantalla de la primera vez y la copia única desde `localStorage`) y `sendWeighInReminders` (solo de quien tiene el recordatorio de pesaje activado y un buzón sin los datos de pesaje, `backend.md`) | 1 (sin campo = 1: la añade `migrateData`) | `migrateData` (en el motor, `migrarDatos`: también los ids que falten) | sí, grupos «migrateData», «Versiones» y «Sincronización (R4, S2a/S2b)» |
+| `rueda-de-platos:data-v1` | `useDatos` (`ui/estado/datos.js`), **por el motor de sincronización** (R4, S2: operaciones de `logica/datos-operaciones.js` que mandan los hooks del perfil, el peso, el catálogo y los menús; `sincronizacion.md`); también lo leen `auth-bootstrap.jsx` (la pantalla de la primera vez y la copia única desde `localStorage`) y `sendWeighInReminders` (solo de quien tiene el recordatorio de pesaje activado y un buzón sin los datos de pesaje, `backend.md`) | 2 desde R4 · S5b (las comidas, por meses; la pone la mudanza o `initialData`). La 1 es la de antes de la mudanza (sin campo = 1: la añade `migrateData`, que nunca la sube a la 2) | `migrateData` (en el motor, `migrarDatos`: también los ids que falten) | sí, grupos «migrateData», «Versiones», «Sincronización (R4, S2a/S2b)» y «Comidas por meses» |
 | `rueda-de-platos:menu-v1`, `history-v1` | `useMenu` (`MENU_COMPLETO`), **por el motor de sincronización** desde R4, S4a (`logica/menu-operaciones.js`; `sincronizacion.md`); también «Descargar mis datos», del servidor | 1, sin campo: lista suelta (el sobre se lee, aún no se escribe) | `migrarMenu`, `migrarHistorial` (`logica/menu-operaciones.js`; un JSON roto se ve vacío) | sí, grupos «Versiones» y «Menús (R4, S4a)» |
 | `rueda-de-platos:menu-simple-v1`, `history-simple-v1` | `useMenu` (`MENU_SIMPLE`) | ídem | ídem | ídem |
 | `rueda-de-platos:despensa-v1` | `useDespensa`, **por el motor de sincronización** desde R4, S4b (`logica/despensa-operaciones.js`; `sincronizacion.md`); también «Descargar mis datos», del servidor | 1 | `migrarDespensaMotor` (`logica/despensa-operaciones.js`: la de `migrarDespensa`, determinista y sin `hoy`) | sí, grupos «Despensa y lista de la compra neta» y «Despensa (R4, S4b)» |
@@ -117,16 +117,17 @@ mis datos» y de los estudios: **si cambias la forma de algo guardado, actualíz
 | `rueda-de-platos:entreno-indice-v1` | `useEntreno`, por el motor (lo pone al día terminar un entreno o lo rehace una operación directa; nunca la memoria de un aparato) | 1 + `calculo` (`CALCULO_INDICE`) | `migrarIndice`; en el motor, `migrarIndiceMotor` (no toca `calculo` ni crea `rutinas`) | sí |
 | `rueda-de-platos:entreno-borrador-v1` | `useEntreno`, por el motor | 1 | `migrarBorrador` | sí, «Entreno (R4, …)» |
 | `rueda-de-platos:entreno-AAAA-MM-v1` | `useEntreno` (un documento por mes), por el motor (clave con plantilla: se escucha mientras se usa) | 1 | `migrarMes` (en el motor, con la clave) | sí, «Entreno (R4, …)» |
-| `rueda-de-platos:comidas-AAAA-MM-v1` | **Todavía nadie** (R4, S5a: la lógica está en `logica/comidas-meses.js`, sin conectar; S5b lo conecta). Las comidas hechas de un mes, con la misma forma de dentro que `data-v1.comidasCompletadas` | 1 (`VERSIONES.comidasMes`; por su forma en `versionConocida`) | `migrarMesComidas` (con la clave) | sí, «Comidas por meses (R4, S5a)» |
+| `rueda-de-platos:comidas-AAAA-MM-v1` | `useDatos`, **por el motor de sincronización** (R4, S5b): las comidas hechas de un mes, con la misma forma de dentro que `data-v1.comidasCompletadas`. Las escriben `ponerComida`/`quitarComida`, las dos de la despensa que marcan una comida y la mudanza (`pasarComidasAMeses`), todas en `logica/comidas-meses.js`; también las lee «Descargar mis datos» (`sincronizacion.md`, «Las comidas por meses en la app (S5b)») | 1 (`VERSIONES.comidasMes`; por su forma en `versionConocida`) | `migrarMesComidas` (con la clave) | sí, «Comidas por meses (R4, S5a/S5b)» |
 | `rueda-de-platos:cuerpo-diario-v1` | `useCuerpo`, **por el motor de sincronización** (R4, S1b: operaciones, cola y escucha en vivo; `sincronizacion.md`) | 1 | `migrarDiario` (`logica/cuerpo-diario.js`) | sí |
 | `rueda-de-platos:informes-favoritos-v1` | `useCuerpo`, por el motor de sincronización | 1 | `migrarFavoritos` | sí |
 | `rueda-de-platos:push-token-v1` | nadie: `auth-bootstrap.jsx` solo lo borra (texto plano; retirado, R8: las reglas ya no lo aceptan) | — | — | no |
 
 `data-v1` lleva `{ version, foods, ingredients, blocks, rules, perfil, perfilOnboardingDone, objetivos, pesoTracking,
-listaCompra, listaCompraSimple, comidasCompletadas }` (los grupos del catálogo, `blocks`, y los números de cada plato de un
-grupo semanal, `vecesSemanas`, campo opcional que no sube la versión: `menu.md`, «Grupos del catálogo») y
-crece con `comidasCompletadas` (≈ 150 KB al año
-marcando todas las comidas; el límite de un documento es 1 MiB). Las cuatro claves del entreno tienen cada una su
+listaCompra, listaCompraSimple, comidasDesde, comidasHasta }` (los grupos del catálogo, `blocks`, y los números de cada plato de
+un grupo semanal, `vecesSemanas`, campo opcional que no sube la versión: `menu.md`, «Grupos del catálogo»). En la versión 1
+(antes de la mudanza) lleva también `comidasCompletadas`, que crecía ≈ 150 KB al año marcando todas las comidas (el límite de
+un documento es 1 MiB); desde la 2 (R4, S5b) las comidas van a un documento por mes, ~20 KB el mes lleno, y `data-v1` deja de
+crecer con ellas. Las cuatro claves del entreno tienen cada una su
 versión en `VERSIONES` (`entrenoCatalogo`, `entrenoIndice`, `entrenoBorrador`, `entrenoMes`), para poder subir
 una sin las otras (salvo la forma de una sesión, que va en dos de ellas: «Subir una versión», abajo).
 
@@ -177,8 +178,11 @@ hook la reescribía (auditoría de noviembre de 2026, R12 y el primer paso de R1
 - **Lo que no se conoce, se conserva**: sueño y pasos, favoritos y período ya no rehacen el documento solo con
   lo que conocen (las demás claves ya copiaban el documento entero). Así, añadir un campo opcional no obliga a
   subir la versión.
-- **`data-v1`** lleva `version: 1` (era la única clave sin ella, H11 del diccionario): `migrateData` la añade una
-  vez y `initialData` la trae de serie. Las copias de antes la conservan, porque copian el documento entero.
+- **`data-v1`** lleva `version` (era la única clave sin ella, H11 del diccionario): `migrateData` pone la 1 si falta.
+  **Desde R4 · S5b está en la 2**, la primera versión que se sube de verdad (las comidas, por meses: `sincronizacion.md`,
+  «Las comidas por meses en la app (S5b)»). La pone la mudanza de las comidas, y `initialData` la trae de serie en una cuenta
+  nueva; **`migrateData` acepta la 1 y la 2 y nunca la sube**: si la subiera, un `data-v1` con comidas en el legado diría
+  que ya no las tiene. Las copias de antes de S5b se bloquean al verla.
 - **Menús (R13)**: se guardan como siempre, en una lista suelta (versión 1, sin campo). La app ya lee también el
   sobre (`{ version: 1, slots }` el menú y `{ version: 1, lista }` el historial; `leerMenuGuardado` y
   `leerHistorialGuardado`), pero no lo escribe todavía: una copia anterior a esta protección no sabría abrirlo.

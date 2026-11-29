@@ -119,7 +119,8 @@ ui/estado/              hooks: datos.js (useDatos, usePremium, useCargaInicial, 
 ui/comun/               piezas reutilizadas: modal, tarjetas, idioma, categorias (iconos y colores),
                           cerrar-sesion, compartir (BotonCompartir), bloqueo-scroll (useBloqueoScroll), error-carga
                           (pantalla de reintento y «Actualiza FoodDraft»), aviso-motor (el aviso discreto de D-R4-2),
-                          errores (mensajeErrorFuncion),
+                          errores (mensajeErrorFuncion), meses-comidas (useMesesDeComidas: los meses de comidas que
+                          enseña una pantalla),
                           mapa-corporal.jsx y sus trazados MIT (mapa-trazados.js), avatar.jsx (el chibi
                           de FitDraft y el monitor)
 ui/marco/               Shell (variables de tema y estilos de impresión, en cabecera.jsx), cabecera, menú
@@ -195,7 +196,7 @@ informes.js            informes cruzados del área Cuerpo: los 15 predefinidos (
 cuerpo-diario.js       sueño y pasos de cada día (migrarDiario, apuntarSueno, apuntarPasos...), favoritos de los
                          informes (migrarFavoritos, ponerEnFavoritos, quitarDeFavoritos, idDeConstructor) y sus
                          operaciones del motor de sincronización (OPERACIONES_CUERPO, CLAVES_CUERPO)
-cuerpo-series.js       la serie de cada día con los datos reales (construirSerie), VARIABLES, valores por día
+cuerpo-series.js       la serie de cada día con los datos reales (construirSerie, primerDiaPosible), VARIABLES, valores por día
                          o semana, estadística honesta (pearson, pista, relacion, porCategoria, tablaXYZ) y
                          las preguntas del constructor (PREGUNTAS, FORMAS, resolverMontaje)
 mapa-corporal.js       SLUG_A_GRUPO (trazo → 14 grupos), escala de verdes, seriesDeRutina,
@@ -267,10 +268,11 @@ comidas-meses.js       las comidas hechas, a un documento por mes (R4, S5; dise�
                          las operaciones de comidas que escriben en data-v1 con la versión 1 y en el mes con la 2
                          (OPERACIONES_COMIDAS_MESES, marcarEnSuSitio, quitarEnSuSitio, esSuMarcaComida), juntar los dos
                          sitios (fusionarComidas, juntarLegado), la mudanza (pasarComidasAMeses, directa) y qué meses leer
-                         (mesesParaExportar, mesesParaVentana, comidasAntesDe). **Desde S5a, sin conectar**: no lo importa
-                         nadie de la app (lo conecta S5b); solo validacion/
+                         (mesesParaExportar, mesesParaVentana, comidasAntesDe, mesesDelMenu, datosConComidas). Conectado
+                         desde S5b: lo importan sincro-registro.js, despensa-operaciones.js, ui/estado/datos.js,
+                         ui/ajustes/exportar.js, ui/menu/menu-completo.jsx y ui/cuerpo/graficas.jsx
 sincro-registro.js     el registro del motor de la app (registroDeLaApp): las claves y operaciones de Cuerpo, de
-                         data-v1, del entreno, de los menús y de la despensa (AREAS_DEL_MOTOR), juntas sin que una tape a otra (juntarAreas). Lo carga
+                         data-v1, del entreno, de los menús, de la despensa y de las comidas por meses (AREAS_DEL_MOTOR), juntas sin que una tape a otra (juntarAreas). Lo carga
                          auth-bootstrap.jsx con el motor, y validacion/ prueba con él los dos aparatos
 exportacion.js         «Descargar mis datos» (etapa 4 de la auditoría, 12b): construirExportacion (datos.json, con
                          las secciones de documentacion/diccionario-datos.md), sesionesParaExportar (meses + cola),
@@ -313,19 +315,19 @@ nada:
 | `sincro-motor` | sincro-sellos, sincro-operaciones, sincro-cola, versiones (`errorVersionMayor`) |
 | `datos-operaciones` | migraciones, datos-iniciales, objetivos, peso, sincro-sellos, sincro-operaciones (los resultados), grupos (`patronesAlDia` y lo que usan las operaciones de los grupos) |
 | `menu-operaciones` | sincro-sellos, sincro-operaciones (los resultados), versiones (`exigirVersionConocida`), datos-operaciones (`reiniciarListaEnDatos`: generar y deshacer reinician la lista en la misma operación) |
-| `despensa-operaciones` | sincro-sellos, sincro-operaciones (los resultados), versiones, despensa, lista-compra-neta (`necesidadesComida`), comida-real (`necesidadesComidaReal`), datos-operaciones (las de comidas y `quitarAlimento`, que aplican las de dos claves) |
-| `sincro-registro` | sincro-operaciones (`crearRegistro`), cuerpo-diario, datos-operaciones, entreno-operaciones, menu-operaciones, despensa-operaciones |
+| `despensa-operaciones` | sincro-sellos, sincro-operaciones (los resultados), versiones, despensa, lista-compra-neta (`necesidadesComida`), comida-real (`necesidadesComidaReal`), datos-operaciones (`quitarAlimento`, que aplica la de dos claves), comidas-meses (marcar y desmarcar en su sitio, desde S5b) |
+| `sincro-registro` | sincro-operaciones (`crearRegistro`), cuerpo-diario, datos-operaciones, entreno-operaciones, menu-operaciones, despensa-operaciones, comidas-meses |
 | `comidas-meses` | datos-operaciones (`OPERACIONES_COMIDAS`: con data-v1 en la versión 1 se escribe con ellas; `CLAVE_DATOS`, `rutaComida`, `datosNuevos`), versiones, sincro-sellos, sincro-operaciones (los resultados), grupos (`patronesAlDia`) |
 
 No importan nada: `comun`, `macros`, `seleccion`, `objetivos`, `resumen-mensual`, `i18n`, `nevera`,
 `periodo`, `mapa-corporal`, `consentimientos`, `zip`, `entreno-ejercicios`, `entreno-nombres`,
 `entreno-calculo`, `sincro-sellos` y `grupos`. `auth-bootstrap.jsx` carga `sincro-motor` y `sincro-registro` (que trae las
-operaciones de las áreas: `cuerpo-diario`, `datos-operaciones`, `entreno-operaciones`, `menu-operaciones` y
-`despensa-operaciones`) con un `import()` dinámico al entrar en la app; si fallaran, la carga de todas las claves de la
+operaciones de las áreas: `cuerpo-diario`, `datos-operaciones`, `entreno-operaciones`, `menu-operaciones`,
+`despensa-operaciones` y `comidas-meses`) con un `import()` dinámico al entrar en la app; si fallaran, la carga de todas las claves de la
 cuenta falla como sin conexión y
 «Reintentar» lo vuelve a intentar (`sincronizacion.md`). Ojo: `sincro-sellos`, `sincro-operaciones`, `sincro-cola`,
-`cuerpo-diario`, `datos-operaciones`, `entreno-operaciones`, `menu-operaciones` y `despensa-operaciones` ya los
-importa también la interfaz sin `import()` (los hooks de `ui/estado/`, la cabecera y cerrar sesión), así que en la práctica
+`cuerpo-diario`, `datos-operaciones`, `entreno-operaciones`, `menu-operaciones`, `despensa-operaciones` y `comidas-meses` ya
+los importa también la interfaz sin `import()` (los hooks de `ui/estado/`, la cabecera y cerrar sesión), así que en la práctica
 lo único que puede faltar al arrancar es `sincro-motor` (y `sincro-registro`, que no pesa nada).
 Los tres últimos del entreno reciben `ejercicioDe(id)` y `nombreDe` como funciones, para no depender de la
 biblioteca ni de los nombres. No hay ciclos.

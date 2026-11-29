@@ -94,7 +94,10 @@ hacen nada. Lo que cambia con dos aparatos, por diseño:
   `cumplimientoMacrosMes`), % de comidas hechas, entrenos, volumen (t), esfuerzo, duración, 1RM estimado por
   ejercicio, series por músculo, récords (por la fecha del índice), sueño, pasos y la fase del ciclo (**solo
   si se pasa el período**, que vive en el dispositivo: `leerPeriodoLocal`, con perfil de mujer). Como mucho
-  dos años hacia atrás.
+  dos años hacia atrás (`primerDiaPosible`: el inicio de la semana de hace `DIAS_MAXIMOS` días). Las comidas van por meses
+  (R4, S5b; `sincronizacion.md`): los informes y el constructor leen una vez los meses de esa ventana al entrar (y si cambia
+  `comidasDesde`), y si alguno no se puede leer lo dice el aviso `cuerpo.mesesSinLeer`. Con comidas de antes de la ventana
+  (`comidasAntes`), la serie empieza en su primer día posible.
 - **Informes cruzados** (`informes.jsx`, destino `cuerpo-informes`, premium; `INFORMES` en `informes.js`,
   grupo «Cuerpo: informes predefinidos y constructor»): 15, tres por cruce (comida × entreno, peso × comida,
   peso × entreno, ciclo) y tres de más de dos cosas. Los del ciclo (cuatro) solo con perfil de mujer
@@ -128,7 +131,9 @@ hacen nada. Lo que cambia con dos aparatos, por diseño:
   `fooddraft:resumen-lado`). Nutrición: comidas hechas y objetivo, **cumplimiento de macros**
   (`cumplimientoMacrosMes`: de los días con todas las comidas marcadas y sus macros guardadas, en cuántos se
   llegó al 90 % del objetivo de proteína, carbohidratos y grasa) y Peso (premium, porque sale del
-  seguimiento de peso), con botón «Gráfica» en Nutrición y Peso y la grasa en oliva. Entreno
+  seguimiento de peso), con botón «Gráfica» en Nutrición y Peso y la grasa en oliva. Las comidas del mes elegido se
+  usan mientras está la pantalla (R4, S5b): hasta tener la foto del servidor, «Cargando…»; si no se pueden leer,
+  `cuerpo.resumen.mesSinLeer` en vez de un 0 inventado, y el recuadro de las comidas y su gráfica no salen. Entreno
   (`resumenEntrenoMes`, `entreno-calculo.js`): entrenos, días, volumen, tiempo, récords del mes, músculos más
   trabajados, comparación con el mes anterior y las series por músculo del mes en el mapa corporal.
 - **Informes cruzados de antes** (K2): ya no se enseñan, pero `informeCruzadoMes` sigue en `informes.js` con

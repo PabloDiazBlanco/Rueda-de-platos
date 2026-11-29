@@ -69,7 +69,8 @@ Ningún campo guarda la zona horaria (hueco **H2**).
 | `users/{uid}` (Firestore) | Premium y cuotas de IA | [2](#2-usersuid-la-ficha-de-la-cuenta) |
 | `users/{uid}/consentimientos/` | Firmas: edad, términos, salud | [3](#3-usersuidconsentimientos-las-firmas) |
 | `users/{uid}/avisos/push` | Buzón de las notificaciones | [4](#4-usersuidavisospush-el-buzón-de-avisos) |
-| `users/{uid}/keys/rueda-de-platos:data-v1` | Perfil, objetivos, peso, comidas hechas, catálogo de comidas, listas | [5](#5-data-v1-los-datos-principales) |
+| `users/{uid}/keys/rueda-de-platos:data-v1` | Perfil, objetivos, peso, catálogo de comidas, listas (y las comidas hechas, hasta su mudanza a los meses) | [5](#5-data-v1-los-datos-principales) |
+| `keys/…comidas-AAAA-MM-v1` | Las comidas hechas de un mes (desde R4, S5b) | [5.4](#54-comidascompletadas) |
 | `keys/…menu-v1`, `history-v1`, `menu-simple-v1`, `history-simple-v1` | Menús e historial de menús | [6](#6-menús) |
 | `keys/…despensa-v1` | Lo que hay en casa | [7](#7-despensa-v1) |
 | `keys/…entreno-catalogo-v1`, `entreno-indice-v1`, `entreno-borrador-v1`, `entreno-AAAA-MM-v1` | Todo el entreno | [8](#8-entreno) |
@@ -148,16 +149,20 @@ ella, H11); su migración, `migrateData`, completa lo que falte mirando campo a 
 `initialData()` (versión, catálogo de alimentos, seguimiento de peso vacío y listas vacías); el perfil llega al
 terminar el alta. **Desde R4 (S2) va por el motor de sincronización entre aparatos** (`sincronizacion.md`): ya no se
 reescribe entero, sino que cada cambio es una operación que toca solo sus datos, con la hora de cada uno en `_sellos`; el
-documento se crea con la primera (una cuenta que no ha hecho nada todavía no lo tiene).
+documento se crea con la primera (una cuenta que no ha hecho nada todavía no lo tiene). **Desde R4 · S5b está en la versión
+2**: las comidas hechas viven en un documento por mes (5.4) y data-v1 solo dice qué meses hay (`comidasDesde`,
+`comidasHasta`). Una cuenta pasa de la 1 a la 2 la primera vez que la app se abre con conexión (la mudanza,
+`pasarComidasAMeses`); una cuenta nueva nace en la 2.
 
 | Campo de primer nivel | Qué es | Si falta |
 |---|---|---|
-| `version` | Versión de la forma del documento (`VERSIONES.datos`, `logica/versiones.js`; `datos.md`, «Versiones y copias viejas de la app») | = 1 (lo de antes); `migrateData` la pone |
+| `version` | Versión de la forma del documento (`VERSIONES.datos`, `logica/versiones.js`; `datos.md`, «Versiones y copias viejas de la app»): la 2 desde la mudanza de las comidas (R4, S5b), la 1 antes | = 1 (lo de antes); `migrateData` la pone, y nunca sube a la 2 (lo hace la mudanza) |
 | `perfil` | Datos personales y decisiones (5.1) | Sin perfil: alta saltada o sin terminar. No se inventa nada |
 | `perfilOnboardingDone` | El alta ya se terminó o se saltó | = no (se enseña el alta) |
 | `objetivos` | Objetivos de kcal y macros (5.2) | Perfil incompleto: no hay objetivos |
 | `pesoTracking` | Seguimiento de peso (5.3) | `migrateData` lo crea vacío |
-| `comidasCompletadas` | Comidas hechas, por día (5.4) | `migrateData` lo crea vacío |
+| `comidasCompletadas` | Comidas hechas, por día (5.4), **solo en la versión 1** (antes de la mudanza); en la 2, solo lo que no se pudo mudar (una fecha mal escrita) | En la 1, `migrateData` lo crea vacío; en la 2, no está |
+| `comidasDesde`, `comidasHasta` | El primer y el último mes (`AAAA-MM`) en que se ha escrito alguna comida en un documento por mes; los ponen la mudanza y las comidas que se marcan en un mes. Nunca bajan ni suben al revés. Técnicos (T), pero salen en la descarga | `null` o falta: sin meses (quien lee los meses empieza igualmente en noviembre de 2026, `datos.md`) |
 | `foods`, `ingredients`, `blocks`, `rules` | Catálogo de comidas y reglas del menú (5.5) | `migrateData` completa |
 | `listaCompra`, `listaCompraSimple` | Lo marcado en las dos listas de la compra (5.6) | `migrateData` las crea vacías |
 | `_sellos` | **Técnico (T)**: la hora del último cambio de cada dato, `{ "<ruta>": [ms, id de la operación] }` (rutas como `perfil.peso`, `pesadas.<id>`, `comidas.<fecha>.<tipo>`, `foods.<id>.kcal`, `listaCompraSimple.marcados.<fila>`), para decidir qué cambio gana entre dos aparatos (R4, `sincronizacion.md`). Un dato quitado conserva su sello; los de más de 400 días se podan, salvo los que impiden que vuelva un alimento de serie borrado (o un campo suyo) | Sin el campo = ningún cambio por el motor todavía. No es de la persona: **no sale en la exportación** |
@@ -239,8 +244,12 @@ demás es configuración (decisión) o estado del ciclo en curso.
 
 `comidasCompletadas.<fecha>.<mealType>`: una entrada por comida marcada como hecha. `<fecha>` es el día local **en
 que se marcó** (la app solo deja marcar hoy) y `<mealType>`, el tipo de comida en español. Salud: S (ingesta real).
-Origen: U (y A para las macros). Clase: M. Crece unos 160-180 KB al año dentro de `data-v1` marcando todas las comidas,
-más su sello en `_sellos` (~85 KB al año, podado a los 400 días) mientras no se lleven a un documento por mes (R4, S5; H8).
+Origen: U (y A para las macros). Clase: M.
+**Dónde vive** (R4, S5b): en `rueda-de-platos:comidas-AAAA-MM-v1`, un documento por mes con `{ version: 1, mes,
+comidasCompletadas, _sellos }` (la misma forma de dentro que aquí; el sello de cada comida, `comidas.<fecha>.<tipo>`). Un mes
+lleno ocupa ~20 KB. Antes de la mudanza (data-v1 en la 1) vivían dentro de data-v1, donde crecían unos 160-180 KB al año
+más ~85 KB de sellos (H8, resuelto). La app junta lo que haya en los dos sitios por el sello más nuevo (`fusionarComidas`,
+`logica/comidas-meses.js`).
 
 | Campo | Qué es | Tipo y unidad | Si falta | Para estudios |
 |---|---|---|---|---|
@@ -545,7 +554,7 @@ hecho · **8** `comidasCompletadas` en `data-v1`. «Nuevo» = no estaba en esa t
 | **H5** Sin fuente de la medida | Pesadas, sueño y pasos no dicen si son a mano, de báscula o de un reloj (hoy todo es a mano). `foods[].fuente` existe, pero es texto libre. El entreno sí la tiene (`origen`). | 5 |
 | **H6** Propios sin equivalencia | Un `exp_…` no dice a qué `ex_…` se parece; los importados sin emparejar no tienen músculo. | 6 |
 | **H7** Planificado frente a hecho | **Entreno**: solo se guardan las series hechas; no se copia la plantilla de la rutina; no se sabe si un valor se tecleó o se precargó. **Nutrición**: el registro de una comida guarda lo comido pero no las macros planificadas, y no existe el «no la hice» (una comida sin marcar puede ser no comida o no apuntada). | 7 |
-| **H8** Comidas hechas en `data-v1` | Tope de 1 MiB por documento (R3). Marcando todas las comidas, y con los sellos del motor (R4), se llegaría hacia los 4,9 años de uso; R4 (S5) las lleva a un documento por mes. | 8 |
+| **H8** Comidas hechas en `data-v1` | **Resuelto** (R4, S5b): las comidas van a un documento por mes (`comidas-AAAA-MM-v1`) y data-v1 se queda en unas decenas de KB. Antes, marcando todas las comidas y con los sellos del motor, el tope de 1 MiB llegaba hacia los 4,9 años de uso. | 8 |
 | **H9** Recortes que pierden pasado | `historialCiclos` guarda 12 ciclos; el historial de menús, 8. | Nuevo (relacionado con 1 y 7) |
 | **H10** Pesadas solo de hoy y sin hora | No se puede apuntar una pesada de un día pasado ni se sabe a qué hora fue (en ayunas o no). | Nuevo (relacionado con 2) |
 | **H11** `data-v1` sin `version` | **Resuelto** (R12): lleva `version: 1`, y una copia de la app que lea una versión mayor que la suya no escribe nada (`datos.md`). | Nuevo (relacionado con 3) |
@@ -574,7 +583,7 @@ Ajustes → Privacidad descarga un ZIP con todo lo de este documento (`logica/ex
 | `cuenta.ficha` | `users/{uid}` tal cual, o `null` | 2 |
 | `cuenta.consentimientos` | Cada firma por el nombre de su documento | 3 |
 | `cuenta.avisosPush` | El buzón, o `null` | 4 |
-| `datos` | `data-v1` entero, leído del servidor con la migración del motor (sin `_sellos`); `null` si la cuenta no lo tiene | 5 |
+| `datos` | `data-v1` entero, leído del servidor con la migración del motor (sin `_sellos`), **con las comidas de sus meses dentro**: desde R4 · S5b, `comidasCompletadas` son las comidas de los meses (y lo que quede en data-v1) juntas, en el mismo sitio de siempre (data-v1 y sus meses, leídos en la misma transacción). Ojo: `version` dirá 2, pero la forma es la de siempre. `null` si la cuenta no lo tiene | 5 |
 | `menus.completo`, `menus.simple` | `{ menu, historial }` de cada uno | 6 |
 | `despensa` | `despensa-v1` | 7 |
 | `entreno.catalogo` | `entreno-catalogo-v1`, leído del servidor (como `datos`, igual que los meses y el borrador de abajo) con la migración del motor y sin `_sellos` | 8.3 |

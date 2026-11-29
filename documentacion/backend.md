@@ -187,7 +187,8 @@ que necesitan las funciones de notificaciones están en `firestore.indexes.json`
   de la cuenta**; si el buzón no los trae (lo escribió una app sin actualizar, o un dato no tiene la forma
   esperada) o dice «sin seguimiento» (`pesoVecesSemana: null`: con el recordatorio activado la app de ahora nunca
   lo escribe, así que es un buzón a medias, `pesajeDelBuzon`), abre `data-v1` como antes (día sugerido, pausa,
-  pesada de hoy) y, si el perfil dice que está
+  pesada de hoy: solo lee `pesoTracking` y el perfil, así que la versión 2 de `data-v1`, que saca las comidas a sus
+  meses desde R4 · S5b, no le cambia nada) y, si el perfil dice que está
   desactivado, manda el perfil. Los dos caminos deciden igual (`motivoParaNoAvisar`, con una prueba que lo
   compara). Por el camino del buzón, el buzón es la única fuente, como en el de descongelar: la app lo pone al
   día al cambiar el interruptor (también sin permiso, F4) y lo borra al quitar los dos avisos. Envían a todos los

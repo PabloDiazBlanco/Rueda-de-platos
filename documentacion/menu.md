@@ -55,8 +55,8 @@ marcas. Escribir el sobre es el paso 2 de R13, pendiente: va con el primer cambi
 la protección de versiones lleve su tiempo en producción (una copia de antes no sabría abrir el sobre; `datos.md`,
 «Versiones y copias viejas de la app»). El sobre de la versión 1 solo puede llevar `version` y `slots` (o `lista`):
 estas copias guardan la lista suelta y borrarían cualquier otro campo del sobre sin bloquearse, así que uno con algo
-más (la fecha del menú, por ejemplo) es ya la versión 2. Las comidas hechas viven en `data.comidasCompletadas[fecha][tipo]` (ver
-«Hecha y Cambié algo»).
+más (la fecha del menú, por ejemplo) es ya la versión 2. Las comidas hechas se ven en `data.comidasCompletadas[fecha][tipo]` (ver
+«Hecha y Cambié algo»); desde R4 · S5b se guardan por meses (abajo).
 
 ## Cómo funciona
 
@@ -85,7 +85,8 @@ más (la fecha del menú, por ejemplo) es ya la versión 2. Las comidas hechas v
 - **Hecha y «Cambié algo»** (B1+B3; solo Menú completo, el único que marca comidas): en el detalle de una
   comida, «Hecha» la da por buena y «Cambié algo» deja cambiar cada alimento por otro del catálogo propio
   (primero su carpeta, luego el resto; cantidad propuesta con las mismas kcal, redondeada sin pasar del
-  ±10 %, editable) o marcar «no lo comí». Se marca para **hoy**, en `data.comidasCompletadas[fecha][tipo]`,
+  ±10 %, editable) o marcar «no lo comí». Se marca para **hoy**, en `data.comidasCompletadas[fecha][tipo]` (desde R4 · S5b, guardado
+  en el documento de su mes, `comidas-AAAA-MM-v1`; `data` lo junta: abajo, «Las comidas, por meses»),
   con un registro `{ hecha: true, slotId, macros, cambios? }` (`registroComida`); los antiguos `true` los
   convierte `migrateData` en `{ hecha: true }`. Las kcal del día y de cada comida enseñan lo comido de verdad
   en las comidas con cambios (`totalesDiaReal`). La despensa descuenta lo comido de verdad.
@@ -94,6 +95,11 @@ más (la fecha del menú, por ejemplo) es ya la versión 2. Las comidas hechas v
     día, que decide la pantalla al marcar; gana lo hecho más tarde en el mismo día y tipo; lo que ya está así no hace
     nada). Desde S4b la pantalla manda `ponerComidaConDespensa` o `quitarComidaConDespensa` (`despensa.marcarComida`), que
     aplican esas mismas y, solo si se aplica la marca, descuentan o devuelven en la despensa (`despensa.md`);
+  - **las comidas, por meses** (desde S5b, `logica/comidas-meses.js`; `sincronizacion.md`, «Las comidas por meses en la app
+    (S5b)»): las marcas se guardan en el documento de su mes (`comidas-AAAA-MM-v1`), no en `data-v1`, y `data` las junta con lo
+    que quede en `data-v1` (las de antes de la mudanza, que se hace sola al abrir). El Menú completo usa los meses del menú
+    que se ve (del mes en que se generó al de hoy, `mesesDelMenu`) mientras está abierto, así que «Completada hoy» y «Hecha»
+    salen igual que antes, también con lo marcado en el otro aparato;
   - **tachar una fila de la lista del Menú simple** (desde S2) es `marcarFila` («pon» o «quita», con el `generadoEn` de la
     lista que se ve: una marca hecha sin conexión sobre la lista de un menú que el otro aparato ya ha sustituido se
     descarta, con el aviso de D-R4-2);
