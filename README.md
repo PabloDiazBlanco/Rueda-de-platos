@@ -151,8 +151,10 @@ mano. Las Cloud Functions no se pueden probar así: viven en `functions/` y se d
 ## Despliegue
 
 La app se sirve desde **GitHub Pages**, sin paso de build: un push a `main` llega a la app real en
-cuestión de minutos. Como no hay CI que lo frene, conviene pasar por `validacion/` antes de subir
-nada. Las Cloud Functions, en cambio, se despliegan a mano.
+cuestión de minutos, pero solo si **GitHub Actions** lo pasa todo en verde: `validacion/` en el navegador,
+las rutas con sus mayúsculas, el registro de cada archivo nuevo y las pruebas de `functions/`
+([`documentacion/pruebas-automaticas.md`](./documentacion/pruebas-automaticas.md)). Las Cloud Functions, en
+cambio, se despliegan a mano.
 
 ## Stack técnico
 
@@ -168,6 +170,7 @@ nada. Las Cloud Functions, en cambio, se despliegan a mano.
 | **Gemini (`@google/genai`)** | lee tablas nutricionales de una foto y sugiere recetas con lo que hay en casa |
 | **Firebase Cloud Messaging** | notificaciones push: recordatorio de pesaje y aviso para descongelar |
 | **GitHub Pages** | hosting de la app |
+| **GitHub Actions** | pruebas automáticas en cada push (Playwright, emulador de Firebase) y publicación en Pages |
 | **lucide-react** | iconos |
 
 ## Licencia

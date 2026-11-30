@@ -24,6 +24,8 @@ parecieran perdidos.
   `cargador-ui.js`.
 - Excepción: `functions/` (Cloud Functions, proyecto Node aparte con su `package.json`). La app nunca importa
   nada de `functions/` ni al revés.
+- Otra excepción: `ci/` (las pruebas automáticas de GitHub Actions, con su `package.json`), igual: la app nunca
+  importa nada de `ci/` ni al revés, y `ci/` no se publica.
 - Ninguna librería externa fuera de las del importmap (React, Firebase, lucide-react) y Babel.
 
 ## Dónde va cada cosa
@@ -52,8 +54,10 @@ Mapa completo de módulos e imports reales: `documentacion/arquitectura.md`.
 
 `validacion/` marca en rojo casi todos los olvidos (un módulo sin registrar hace que deje de cargar; un
 archivo de `ui/` fuera de `archivos.json`, el grupo «Carga de la interfaz»; una pantalla huérfana, el grupo
-«Navegación por áreas»). `CACHE_NAME` no lo comprueba nadie. Mover un archivo de `logica/` solo obliga a
-cambiar esas entradas: dentro, todo se importa por nombre corto.
+«Navegación por áreas»). Lo demás lo marcan las comprobaciones fijas de cada push (`node
+ci/comprobaciones-fijas.mjs`, también a mano): rutas con mayúsculas mal puestas, registros que faltan y `CACHE_NAME`
+sin subir. Mover un archivo de `logica/` solo obliga a cambiar esas entradas: dentro, todo se importa por nombre
+corto.
 
 ## Al escribir en `ui/`
 - Todo archivo con JSX: `import React from "react"`.
@@ -119,12 +123,15 @@ habitual: van de la mano de los PDF divulgativos. Mantén ese tono; no lo recort
    `await (await import("cargador-ui")).cargarApp({ base: "../" })`. O pide a Pablo que lo pruebe en la app
    real.
 6. Lógica de cálculo nueva sin casos → caso nuevo en `tests.js`, con el valor esperado calculado a mano.
+7. La rama, subida a GitHub, en verde en Actions («Calidad»): repite 2-4 en Linux y pasa las pruebas de
+   `functions/` (`documentacion/pruebas-automaticas.md`).
 
 No des un cambio de lógica por terminado sin pasar por `validacion/`.
 
 ## Despliegue
-- Un push a `main` llega a producción (GitHub Pages) en minutos, sin CI ni paso de build. Un error de
-  sintaxis o de import llega directo a todos los usuarios: nada se sube sin el paso anterior.
+- Un push a `main` llega a producción (GitHub Pages) en minutos, sin paso de build, **solo si GitHub Actions
+  lo pasa todo en verde** (`.github/workflows/calidad.yml`); si algo falla, no se publica y la app real se queda
+  como estaba. Aun así, nada se sube sin el paso anterior: las pruebas automáticas no lo ven todo.
 - `functions/` se despliega a mano (`firebase deploy --only functions`). Si cambia lo que recibe una función,
   despliégala **antes** de subir la app.
 - Las reglas, también a mano y en dos pasos: `firebase deploy --only firestore:rules --project dev`, probar la
@@ -136,6 +143,8 @@ No des un cambio de lógica por terminado sin pasar por `validacion/`.
 ## Git
 - Ningún commit sin que Pablo lo pida, y sin línea `Co-Authored-By`.
 - Código y contenido (documentación, `CLAUDE.md`, `README.md`, iconos) en commits separados.
+- Las ramas de trabajo se suben a GitHub para que pasen las pruebas automáticas (son públicas, como todo); `main`,
+  solo con el «sí» de Pablo. Las fusionadas se borran del remoto.
 - El historial público conserva los papers, PDF y traducciones que estuvieron versionados. Reescribirlo
   (reescritura + push forzado) es destructivo: solo con permiso explícito de Pablo.
 
@@ -167,6 +176,7 @@ compromiso: no cambies una sin la otra. El aviso MIT de `ui/comun/mapa-trazados.
 | Sincronización entre aparatos: el motor (`logica/sincro-*`), su cola, pasar una clave al motor | `documentacion/sincronizacion.md` |
 | `functions/`, premium, Stripe, notificaciones push | `documentacion/backend.md` |
 | Gemini: lector de etiquetas, «¿Qué cocino?» | `documentacion/ia.md` |
+| Pruebas automáticas (`ci/`, `.github/workflows/`), una ejecución en rojo, publicar en Pages | `documentacion/pruebas-automaticas.md` |
 
 Al terminar un cambio de un área, actualiza **su** documento (sin fechas ni «hasta el...»: la historia va en
 el mensaje del commit). Este archivo solo cambia si cambia una regla general; si pasa de 200 líneas, algo de

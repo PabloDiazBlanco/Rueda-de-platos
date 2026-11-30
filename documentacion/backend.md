@@ -12,7 +12,8 @@ reexporta y fija `setGlobalOptions({ maxInstances: 10 })`. `functions/node_modul
 `functions/pruebas-reglas/` no es una función: son las pruebas de `firestore.rules` (`npm run test:reglas`,
 ver `datos.md`); `functions/pruebas-funciones/` tampoco: son las de las dos funciones de notificaciones
 (`npm run test:avisos`, con el emulador) y las de la decisión del premium (`npm run test:premium`, sin emulador). Viven aquí porque es el único proyecto Node; `firebase.json` las excluye del
-despliegue y sus dependencias (`@firebase/rules-unit-testing`, `firebase`) son solo de desarrollo. Los índices
+despliegue y sus dependencias (`@firebase/rules-unit-testing`, `firebase`) son solo de desarrollo. Las tres
+se ejecutan también solas en cada push, en GitHub Actions, con el `firebase` de `ci/` (`pruebas-automaticas.md`). Los índices
 que necesitan las funciones de notificaciones están en `firestore.indexes.json`, en la raíz («Escala e
 índices», abajo).
 
