@@ -1,5 +1,6 @@
 // Configuración de Playwright para las pruebas en el navegador de FoodDraft (documentacion/pruebas-automaticas.md).
-// En 15b-1 solo hay una: validacion/ sin pantalla. Las de la app (15b-3) se añadirán junto a ella.
+// En 15b-1, dos: validacion/ sin pantalla y el arranque de las páginas que abre la gente (pruebas/). Las de la app con
+// sesión (15b-3) se añadirán junto a ellas.
 
 import { defineConfig, devices } from "@playwright/test";
 import path from "node:path";
@@ -26,6 +27,10 @@ export default defineConfig({
   // Sin reintentos: validacion/ no depende del azar, y un caso que falla «a veces» es un fallo que hay que ver, no
   // esconder. Si el que falla es un CDN, se vuelve a lanzar la ejecución a mano desde GitHub.
   retries: 0,
+  // De una en una. El servidor de Python tiene una cola de espera corta (5 conexiones), y dos páginas a la vez pidiendo
+  // cada una sus ~170 archivos lo desbordan: comprobado en Windows, donde las conexiones que no caben se rechazan
+  // (ERR_CONNECTION_REFUSED) y la prueba falla sin que la app tenga nada. Son pocas y cortas: no se pierde casi nada.
+  workers: 1,
   forbidOnly: EN_CI,
   reporter: EN_CI ? [["list"], ["html", { open: "never", outputFolder: "playwright-report" }]] : [["list"]],
   use: {
@@ -37,11 +42,13 @@ export default defineConfig({
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   // El mismo servidor que se usa a mano (CLAUDE.md, «Verificar antes de dar algo por bueno»): el de Python, sin
   // cabeceras de caché. En la máquina de GitHub corre en Linux, que distingue mayúsculas como GitHub Pages.
-  // En el ordenador, si ya hay uno en ese puerto (el de la vista previa), se usa ese.
+  // Siempre uno nuevo, también en el ordenador: si se aprovechara uno que ya estuviera en ese puerto (la vista previa
+  // de la carpeta principal, por ejemplo), se probaría otra carpeta sin que nada lo dijera. Con el puerto ocupado,
+  // Playwright para con un error claro, y se elige otro con PUERTO_PRUEBAS.
   webServer: {
     command: `${PYTHON} -m http.server ${PUERTO} --bind 127.0.0.1 --directory "${RAIZ}"`,
     url: `${ORIGEN}/validacion/index.html`,
-    reuseExistingServer: !EN_CI,
+    reuseExistingServer: false,
     timeout: 30 * 1000,
     // El servidor de Python apunta cada petición (cientos) y taparía el informe. Los 404, que son lo único que
     // interesa de ahí, ya los apunta la prueba con su dirección.

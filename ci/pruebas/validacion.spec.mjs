@@ -2,50 +2,57 @@
 // algo por bueno (CLAUDE.md, «Verificar antes de dar algo por bueno», pasos 2 y 3), en cada push.
 //
 // Falla si:
-// - validacion/ no llega a cargar (un import roto, un error de sintaxis en app.jsx o en ui/);
+// - validacion/ no llega a cargar («No se pudo cargar app.jsx: …») o se queda a medias (un error de sintaxis o un
+//   import roto en logica/ deja la página en «Cargando…», porque validacion/tests.js importa los módulos al cargarse);
 // - el contador no dice «X / X casos superados» con los dos números iguales;
-// - la consola tiene algún error o hay una excepción sin capturar. El aviso de Babel («You are using the in-browser
-//   Babel transformer…») es un aviso, no un error, así que no cuenta; ningún otro aviso cuenta tampoco.
+// - la consola tiene algún error, hay una excepción sin capturar o algún archivo da 4xx/5xx (ayudas.mjs). Los avisos,
+//   el de Babel incluido, no cuentan.
 //
 // Lo que no hace falta aquí: desregistrar el service worker y vaciar las cachés. Cada ejecución abre un navegador
 // nuevo, sin nada guardado, y validacion/ no registra el service worker.
 
-import fs from "node:fs";
 import { test, expect } from "@playwright/test";
+import { vigilarErrores, esperar, alResumen } from "./ayudas.mjs";
+
+// Lo más que se espera al contador. En la máquina de GitHub tarda unos segundos; el margen es para un CDN lento
+// (React y Babel vienen de esm.sh y unpkg), no para casos lentos. Tras una excepción sin capturar se corta a los
+// pocos segundos (ayudas.mjs, `esperar`).
+const LIMITE = 4 * 60 * 1000;
 
 test("validacion/: todos los casos en verde y la consola sin errores", async ({ page }) => {
-  const errores = [];
-  page.on("console", (mensaje) => {
-    if (mensaje.type() !== "error") return;
-    const { url, lineNumber } = mensaje.location();
-    errores.push(`consola: ${mensaje.text()}${url ? `  (${url}:${lineNumber})` : ""}`);
-  });
-  page.on("pageerror", (e) => errores.push(`excepción sin capturar: ${e.message}`));
-  // Un 404 sale en la consola como «Failed to load resource», sin decir cuál: aquí se apunta la dirección, que es lo
-  // que hace falta para arreglarlo (casi siempre, unas mayúsculas que no coinciden).
-  page.on("response", (respuesta) => {
-    if (respuesta.status() >= 400) errores.push(`respuesta ${respuesta.status()}: ${respuesta.url()}`);
-  });
-
+  const vigilancia = vigilarErrores(page);
   await page.goto("/validacion/index.html");
 
-  // Termina de dos formas: con el resumen (al acabar todos los casos) o con «No se pudo cargar app.jsx: …».
-  const final = await (
-    await page.waitForFunction(
-      () => {
-        const num = document.querySelector("#resumen .num");
-        if (num) return { tipo: "resumen", texto: num.textContent.trim() };
-        const estado = document.getElementById("estado-carga");
-        if (estado && estado.textContent.startsWith("No se pudo cargar")) return { tipo: "carga", texto: estado.textContent };
-        return null;
-      },
-      null,
-      { timeout: 4 * 60 * 1000, polling: 250 }
-    )
-  ).jsonValue();
+  // Termina de tres formas: con el resumen (al acabar todos los casos), con «No se pudo cargar app.jsx: …», o colgada
+  // (sin ninguna de las dos: un error de sintaxis en logica/ la deja en «Cargando…»). En los tres casos sale el informe.
+  const espera = await esperar(
+    page,
+    () => {
+      const num = document.querySelector("#resumen .num");
+      if (num) return { tipo: "resumen", texto: num.textContent.trim() };
+      const estado = document.getElementById("estado-carga");
+      if (estado && estado.textContent.startsWith("No se pudo cargar")) return { tipo: "carga", texto: estado.textContent };
+      return null;
+    },
+    vigilancia,
+    { limite: LIMITE }
+  );
+  let final = espera.valor;
+  if (!final) {
+    const pagina = await page.evaluate(() => ({
+      estado: document.getElementById("estado-carga")?.textContent || "",
+      casos: document.querySelectorAll(".caso").length,
+    }));
+    final = {
+      tipo: "colgada",
+      texto:
+        (espera.motivo === "excepcion" ? "se ha parado tras una excepción sin capturar" : `sin terminar en ${LIMITE / 60000} minutos`) +
+        `; la página dice «${pagina.estado}» y ha pintado ${pagina.casos} casos`,
+    };
+  }
 
   // Un momento más, por si algún caso deja algo en marcha que falla después de pintar el resumen.
-  await page.waitForTimeout(1000);
+  if (final.tipo === "resumen") await page.waitForTimeout(1000);
 
   const fallos = await page.$$eval(".caso.fail", (casos) =>
     casos.map((c) => {
@@ -63,24 +70,27 @@ test("validacion/: todos los casos en verde y la consola sin errores", async ({ 
     superados = Number(m[1]);
     total = Number(m[2]);
   }
+  const errores = vigilancia.errores;
 
   // Un informe que se lea sin abrir nada: el contador, los casos que fallan y los errores de la consola.
+  const cabecera = {
+    resumen: `validacion/: ${final.texto} casos superados`,
+    carga: `validacion/ no ha llegado a cargar: ${final.texto}`,
+    colgada: `validacion/ no ha terminado: ${final.texto}`,
+  }[final.tipo];
   const informe = [
-    final.tipo === "carga" ? `validacion/ no ha llegado a cargar: ${final.texto}` : `validacion/: ${final.texto} casos superados`,
+    cabecera,
     ...(fallos.length ? ["", `Casos que fallan (${fallos.length}):`, ...fallos.map((f) => "  - " + f)] : []),
     ...(errores.length ? ["", `Errores en la consola (${errores.length}):`, ...errores.map((e) => "  - " + e)] : []),
   ].join("\n");
   console.log(informe);
 
-  if (process.env.GITHUB_STEP_SUMMARY) {
-    const bien = final.tipo === "resumen" && superados === total && total > 0 && !errores.length;
-    fs.appendFileSync(
-      process.env.GITHUB_STEP_SUMMARY,
-      `### validacion/ en el navegador\n\n${bien ? "✅" : "❌"} ${final.tipo === "carga" ? "no ha llegado a cargar" : `**${final.texto}** casos superados`}` +
-        `${errores.length ? `, ${errores.length} error(es) en la consola` : ", consola sin errores"}\n\n` +
-        (bien ? "" : "```\n" + informe + "\n```\n")
-    );
-  }
+  const bien = final.tipo === "resumen" && superados === total && total > 0 && !errores.length;
+  alResumen(
+    `### validacion/ en el navegador\n\n${bien ? "✅" : "❌"} ${cabecera}` +
+      `${errores.length ? `, ${errores.length} error(es) en la consola` : ", consola sin errores"}\n\n` +
+      (bien ? "" : "```\n" + informe + "\n```\n")
+  );
 
   expect(final.tipo, informe).toBe("resumen");
   expect(total, informe).toBeGreaterThan(0);

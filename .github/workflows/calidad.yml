@@ -1,27 +1,31 @@
 # Calidad automática de FoodDraft (punto 15b del plan; documentacion/pruebas-automaticas.md).
 #
-# En cada push, a cualquier rama, comprueba lo mismo que se comprobaba a mano antes de subir: validacion/ en verde y
-# con la consola limpia, las rutas con sus mayúsculas, el registro de cada archivo nuevo y CACHE_NAME, y las pruebas
-# de functions/ (reglas de Firestore, avisos y premium). Solo un push a main, y solo con todo en verde, publica la web
-# en GitHub Pages: hasta ahora, cualquier push a main llegaba a todos los usuarios sin que nada lo frenara.
+# En cada push, a cualquier rama, comprueba lo mismo que se comprobaba a mano antes de subir, y algo más:
+# validacion/ en verde y con la consola limpia, que las páginas que abre la gente arrancan, las rutas con sus
+# mayúsculas, el registro de cada archivo nuevo, CACHE_NAME y CACHE_CDN, y las pruebas de functions/ (reglas de
+# Firestore, avisos y premium). Solo un push a main, y solo con todo en verde, publica la web en GitHub Pages: hasta
+# ahora, cualquier push a main llegaba a todos los usuarios sin que nada lo frenara.
 #
-# Los trabajos (jobs) van en paralelo; «Publicar» espera a todos y no corre si alguno falla. En una rama, «Construir
-# la web» también corre (sin publicar), para que un fallo de la compilación se vea antes de llegar a main.
+# Los trabajos (jobs) van en paralelo. En main, al final, «¿Sigue siendo lo último de main?» espera a todos y no corre
+# si alguno falla, y «Publicar» solo corre si este commit sigue siendo la punta de main. En una rama, «Construir la
+# web» también corre (sin publicar), para que un fallo de la compilación se vea antes de llegar a main.
 
 name: Calidad
 
 on:
   push:
     branches: ["**"]
-  # Para lanzarlo a mano desde la pestaña Actions (por ejemplo, para volver a publicar main).
+  # Para lanzarlo a mano desde la pestaña Actions. Sobre main, vuelve a publicar lo último de main (con todo en verde).
   workflow_dispatch:
 
-# Lo mínimo: leer el repositorio. «Publicar» pide aparte lo que necesita.
+# Lo mínimo: leer el repositorio. Los trabajos que necesitan algo más lo piden aparte.
 permissions:
   contents: read
 
-# Dos pushes seguidos a la misma rama: el segundo cancela el primero, que ya no interesa. En main no se cancela nada,
-# para que cada push que llegue a main se publique en orden.
+# Dos pushes seguidos a la misma rama: el segundo cancela el primero, que ya no interesa. En main, la ejecución que
+# está en marcha nunca se cancela; si mientras tanto llegan varios pushes, GitHub deja en espera solo el último y
+# cancela los de en medio sin correrlos. No se pierde nada: el último lleva dentro los anteriores, y se compara con lo
+# publicado, no con el push anterior (ci/comprobaciones-fijas.mjs, «CACHE_NAME y CACHE_CDN»).
 concurrency:
   group: calidad-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
@@ -31,22 +35,51 @@ jobs:
     name: Comprobaciones fijas
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      # Para saber qué commit está publicado ahora en Pages (solo en main).
+      deployments: read
     steps:
-      # Con toda la historia: CACHE_NAME se compara con main (o con lo que había antes del push).
+      # Con toda la historia: CACHE_NAME y CACHE_CDN se comparan con main (o, en main, con lo publicado).
+      # `persist-credentials: false` en todos los checkout: el token no se queda en .git/config, al alcance de lo que
+      # se ejecute después (los scripts de instalación de npm, por ejemplo). Nada aquí necesita escribir en git.
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - name: Rutas, registro de logica/ y ui/, CACHE_NAME
+      # En main, la base de la comparación es lo que está publicado ahora: la última publicación correcta del entorno
+      # github-pages (también salen las de «Deploy from a branch»). Salen de la más nueva a la más vieja, cada una con
+      # su último estado primero; cuando una nueva sale bien, las anteriores pasan a «inactive».
+      - name: Qué está publicado ahora (solo en main)
+        id: publicado
+        if: github.ref == 'refs/heads/main'
         env:
-          # En un push a main, la base es lo que había antes del push; en una rama, el script busca dónde sale de main.
-          BASE_COMPARACION: ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' && github.event.before || '' }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=""
+          for id in $(gh api "repos/$GITHUB_REPOSITORY/deployments?environment=github-pages&per_page=50" --jq '.[].id'); do
+            estado=$(gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses?per_page=1" --jq '.[0].state // ""')
+            if [ "$estado" = "success" ]; then
+              sha=$(gh api "repos/$GITHUB_REPOSITORY/deployments/$id" --jq '.sha')
+              break
+            fi
+          done
+          echo "Publicado ahora: ${sha:-no se sabe}"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - name: Rutas, registros, librerías, CACHE_NAME y CACHE_CDN
+        env:
+          # En main es obligatorio saber qué está publicado: si no se sabe, es un error (no se publica a ciegas). En
+          # una rama, el script busca dónde sale de main.
+          BASE_OBLIGATORIA: ${{ github.ref == 'refs/heads/main' && '1' || '' }}
+          BASE_COMPARACION: ${{ steps.publicado.outputs.sha }}
+          BASE_DESCRIPCION: lo publicado en Pages
         run: node ci/comprobaciones-fijas.mjs
 
-  validacion:
-    name: validacion/ en el navegador
+  navegador:
+    name: En el navegador (validacion/ y arranque)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -54,6 +87,8 @@ jobs:
         working-directory: ci
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -63,14 +98,14 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Instalar Chromium
         run: npx playwright install --with-deps chromium
-      - name: validacion/ sin pantalla
+      - name: validacion/ y el arranque de las páginas, sin pantalla
         run: npx playwright test
       # Si falla, el informe de Playwright (con la captura y la traza) se puede descargar desde la ejecución.
       - name: Guardar el informe
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: informe-validacion
+          name: informe-navegador
           path: ci/playwright-report/
           retention-days: 14
 
@@ -80,6 +115,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -93,9 +130,11 @@ jobs:
           distribution: temurin
           java-version: 21
       - name: Instalar ci/ (firebase-tools)
+        id: instalar-ci
         working-directory: ci
         run: npm ci --no-audit --no-fund
       - name: Instalar functions/
+        id: instalar-functions
         working-directory: functions
         run: npm ci --no-audit --no-fund
       # Los scripts de functions/ llaman a `firebase`: el de ci/, con su versión fija.
@@ -106,18 +145,19 @@ jobs:
         with:
           path: ~/.cache/firebase/emulators
           key: emuladores-firebase-${{ hashFiles('ci/package-lock.json') }}
-      # Las tres, aunque falle una, para ver todos los fallos de una vez. Con el proyecto demo-rueda-de-platos, que
-      # el emulador reserva para pruebas: no hacen falta claves y nunca se habla con la nube.
+      # Las tres, aunque falle una, para ver todos los fallos de una vez; pero solo si la instalación ha ido bien (si
+      # no, sus fallos serían de la instalación y confundirían). Con el proyecto demo-rueda-de-platos, que el emulador
+      # reserva para pruebas: no hacen falta claves y nunca se habla con la nube.
       - name: Reglas de Firestore
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.instalar-ci.outcome == 'success' && steps.instalar-functions.outcome == 'success' }}
         working-directory: functions
         run: npm run test:reglas
       - name: Avisos (recordatorio de pesaje y de descongelar)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.instalar-ci.outcome == 'success' && steps.instalar-functions.outcome == 'success' }}
         working-directory: functions
         run: npm run test:avisos
       - name: Premium
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.instalar-ci.outcome == 'success' && steps.instalar-functions.outcome == 'success' }}
         working-directory: functions
         run: npm run test:premium
 
@@ -127,6 +167,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       # ci/ y .github/ no son parte de la web (D3). .github/ ya lo dejaría fuera Jekyll (empieza por punto); ci/ no.
       - name: Quitar lo que no se publica
         run: rm -rf ci .github
@@ -137,16 +179,67 @@ jobs:
         with:
           source: ./
           destination: ./_site
+      # Las demás pruebas miran el repositorio, no la web compilada. Jekyll deja fuera lo que empieza por «_» o «.», y
+      # pasa por Liquid lo que empieza por «---»: un archivo de la app así pasaría todo y daría 404 (o llegaría
+      # cambiado) en la app real. Aquí se mira que cada archivo de la app llega a la web tal cual, byte a byte.
+      - name: Lo de la app llega tal cual a la web
+        run: |
+          fallos=0
+          total=0
+          while IFS= read -r -d '' f; do
+            total=$((total+1))
+            if ! cmp -s "$f" "_site/$f"; then
+              echo "::error file=$f::no llega igual a la web compilada (_site/$f): Jekyll lo ha dejado fuera o lo ha cambiado"
+              fallos=$((fallos+1))
+            fi
+          done < <(git ls-files -z -- '*.html' '*.js' '*.jsx' '*.json' '*.svg' '*.css' ':!:ci/**' ':!:.github/**' ':!:.claude/**' ':!:functions/**')
+          echo "$total archivos de la app comprobados en la web compilada; $fallos distintos o que faltan."
+          [ "$fallos" -eq 0 ]
       - name: Guardar lo que se publica
         uses: actions/upload-pages-artifact@v5
         with:
           path: ./_site
 
+  # Volver a lanzar una ejecución vieja de main (o una que esperaba mientras llegaba otro push) conserva su commit: sin
+  # esto, publicaría un commit anterior encima del nuevo. Eso es un «volver atrás», que CLAUDE.md no permite (una copia
+  # vieja de la app que lee una `version` mayor deja de guardar). Con «Deploy from a branch» no podía pasar: Pages
+  # compilaba siempre la punta de main. Aquí se comprueba lo mismo justo antes de publicar.
+  punta:
+    name: ¿Sigue siendo lo último de main?
+    if: github.ref == 'refs/heads/main'
+    needs: [comprobaciones, navegador, functions, pages]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      publicar: ${{ steps.mirar.outputs.publicar }}
+    steps:
+      - id: mirar
+        env:
+          ESTE: ${{ github.sha }}
+        run: |
+          # El repositorio es público: leer la punta de main no necesita token.
+          punta=$(git ls-remote "https://github.com/$GITHUB_REPOSITORY" refs/heads/main | cut -f1)
+          if [ -z "$punta" ]; then
+            echo "::error::No se ha podido leer la punta de main: no se publica. Se puede volver a lanzar este trabajo."
+            exit 1
+          fi
+          if [ "$punta" = "$ESTE" ]; then
+            echo "publicar=true" >> "$GITHUB_OUTPUT"
+          else
+            mensaje="main ya va por ${punta:0:7} y esta ejecución es de ${ESTE:0:7}: no se publica (sería volver a una versión anterior). Lo último de main se publica con su propia ejecución; para volver a publicarlo, «Run workflow» sobre main."
+            echo "::warning title=No se publica::$mensaje"
+            echo "### No se publica" >> "$GITHUB_STEP_SUMMARY"
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "$mensaje" >> "$GITHUB_STEP_SUMMARY"
+            echo "publicar=false" >> "$GITHUB_OUTPUT"
+          fi
+
   desplegar:
     name: Publicar en GitHub Pages
-    # Solo main, y solo si todo lo anterior está en verde (`needs`: si uno falla, este no corre).
-    if: github.ref == 'refs/heads/main'
-    needs: [comprobaciones, validacion, functions, pages]
+    # Solo main, solo con todo en verde (`needs` de «punta», que a su vez espera a los cuatro) y solo si este commit
+    # sigue siendo lo último de main.
+    needs: punta
+    if: needs.punta.outputs.publicar == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
