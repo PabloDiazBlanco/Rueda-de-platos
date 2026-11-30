@@ -20,6 +20,12 @@ node_modules/
 # Hasta ahora solo lo ignoraba la configuración global de git, no el repositorio.
 .claude/settings.local.json
 
+# ---------- Pruebas automáticas (ci/, también un proyecto Node aparte) ----------
+# Lo que deja Playwright al ejecutarse: resultados, capturas, trazas e informe. Se mira y se tira.
+ci/test-results/
+ci/playwright-report/
+ci/blob-report/
+
 # ---------- Firebase CLI ----------
 .firebase/
 .dataconnect

@@ -1,0 +1,17 @@
+{
+  "name": "fooddraft-ci",
+  "private": true,
+  "description": "Pruebas automáticas de FoodDraft (GitHub Actions). La app nunca importa nada de ci/ ni al revés: documentacion/pruebas-automaticas.md.",
+  "type": "module",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "comprobaciones": "node comprobaciones-fijas.mjs",
+    "validacion": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "firebase-tools": "15.36.0"
+  }
+}

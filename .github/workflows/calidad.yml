@@ -1,0 +1,164 @@
+# Calidad automática de FoodDraft (punto 15b del plan; documentacion/pruebas-automaticas.md).
+#
+# En cada push, a cualquier rama, comprueba lo mismo que se comprobaba a mano antes de subir: validacion/ en verde y
+# con la consola limpia, las rutas con sus mayúsculas, el registro de cada archivo nuevo y CACHE_NAME, y las pruebas
+# de functions/ (reglas de Firestore, avisos y premium). Solo un push a main, y solo con todo en verde, publica la web
+# en GitHub Pages: hasta ahora, cualquier push a main llegaba a todos los usuarios sin que nada lo frenara.
+#
+# Los trabajos (jobs) van en paralelo; «Publicar» espera a todos y no corre si alguno falla. En una rama, «Construir
+# la web» también corre (sin publicar), para que un fallo de la compilación se vea antes de llegar a main.
+
+name: Calidad
+
+on:
+  push:
+    branches: ["**"]
+  # Para lanzarlo a mano desde la pestaña Actions (por ejemplo, para volver a publicar main).
+  workflow_dispatch:
+
+# Lo mínimo: leer el repositorio. «Publicar» pide aparte lo que necesita.
+permissions:
+  contents: read
+
+# Dos pushes seguidos a la misma rama: el segundo cancela el primero, que ya no interesa. En main no se cancela nada,
+# para que cada push que llegue a main se publique en orden.
+concurrency:
+  group: calidad-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  comprobaciones:
+    name: Comprobaciones fijas
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Con toda la historia: CACHE_NAME se compara con main (o con lo que había antes del push).
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Rutas, registro de logica/ y ui/, CACHE_NAME
+        env:
+          # En un push a main, la base es lo que había antes del push; en una rama, el script busca dónde sale de main.
+          BASE_COMPARACION: ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' && github.event.before || '' }}
+        run: node ci/comprobaciones-fijas.mjs
+
+  validacion:
+    name: validacion/ en el navegador
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: ci
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ci/package-lock.json
+      - name: Instalar ci/
+        run: npm ci --no-audit --no-fund
+      - name: Instalar Chromium
+        run: npx playwright install --with-deps chromium
+      - name: validacion/ sin pantalla
+        run: npx playwright test
+      # Si falla, el informe de Playwright (con la captura y la traza) se puede descargar desde la ejecución.
+      - name: Guardar el informe
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: informe-validacion
+          path: ci/playwright-report/
+          retention-days: 14
+
+  functions:
+    name: Pruebas de functions/ (reglas, avisos, premium)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            ci/package-lock.json
+            functions/package-lock.json
+      # El emulador de Firestore es un programa de Java.
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Instalar ci/ (firebase-tools)
+        working-directory: ci
+        run: npm ci --no-audit --no-fund
+      - name: Instalar functions/
+        working-directory: functions
+        run: npm ci --no-audit --no-fund
+      # Los scripts de functions/ llaman a `firebase`: el de ci/, con su versión fija.
+      - name: Poner firebase-tools en el PATH
+        run: echo "$GITHUB_WORKSPACE/ci/node_modules/.bin" >> "$GITHUB_PATH"
+      # El emulador se descarga la primera vez (~decenas de MB); se guarda entre ejecuciones.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/firebase/emulators
+          key: emuladores-firebase-${{ hashFiles('ci/package-lock.json') }}
+      # Las tres, aunque falle una, para ver todos los fallos de una vez. Con el proyecto demo-rueda-de-platos, que
+      # el emulador reserva para pruebas: no hacen falta claves y nunca se habla con la nube.
+      - name: Reglas de Firestore
+        if: ${{ !cancelled() }}
+        working-directory: functions
+        run: npm run test:reglas
+      - name: Avisos (recordatorio de pesaje y de descongelar)
+        if: ${{ !cancelled() }}
+        working-directory: functions
+        run: npm run test:avisos
+      - name: Premium
+        if: ${{ !cancelled() }}
+        working-directory: functions
+        run: npm run test:premium
+
+  pages:
+    name: Construir la web
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      # ci/ y .github/ no son parte de la web (D3). .github/ ya lo dejaría fuera Jekyll (empieza por punto); ci/ no.
+      - name: Quitar lo que no se publica
+        run: rm -rf ci .github
+      # La misma compilación que hacía GitHub con «Deploy from a branch» (Jekyll, con los mismos complementos de
+      # GitHub Pages): así se publica exactamente lo mismo que hasta ahora, también los .md convertidos a .html.
+      - name: Compilar con Jekyll, como hasta ahora
+        uses: actions/jekyll-build-pages@v1
+        with:
+          source: ./
+          destination: ./_site
+      - name: Guardar lo que se publica
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: ./_site
+
+  desplegar:
+    name: Publicar en GitHub Pages
+    # Solo main, y solo si todo lo anterior está en verde (`needs`: si uno falla, este no corre).
+    if: github.ref == 'refs/heads/main'
+    needs: [comprobaciones, validacion, functions, pages]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.despliegue.outputs.page_url }}
+    # Una publicación cada vez, sin cancelar la que esté en marcha.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - id: despliegue
+        uses: actions/deploy-pages@v5
