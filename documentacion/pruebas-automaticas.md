@@ -55,7 +55,9 @@ Cuatro trabajos en paralelo (se ven en la pestaña **Actions** de GitHub, en la 
    - **`sw.js` es JavaScript válido** (`node --check`). Nada más lo carga en las pruebas, y la página que lo registra
      se traga el fallo: con un error así, la app deja de actualizarse sola para quien la tiene instalada.
    - **`CACHE_NAME` sube si se añade un archivo que guarda el service worker** (de `FILES_TO_CACHE` o de
-     `ui/archivos.json`), y **`CACHE_CDN`, si cambia alguna dirección de los CDN**. Se compara con una base:
+     `ui/archivos.json`), y **`CACHE_CDN`, si deja de usarse alguna dirección de los CDN** (otra versión de una
+     librería: si no, las copias viejas se quedan en cada aparato; añadir una librería sin quitar nada no lo pide,
+     porque no hay nada que podar y subirlo vacía la caché). Se compara con una base:
      - en una rama, el punto donde sale de `main`;
      - en `main`, **lo que está publicado ahora** en Pages (la última publicación correcta del entorno
        `github-pages`), no el push anterior: si un push se quedó en rojo y otro lo tapa, el archivo nuevo sigue
@@ -65,8 +67,9 @@ Cuatro trabajos en paralelo (se ven en la pestaña **Actions** de GitHub, en la 
    repositorio con `python3 -m http.server` en Linux (que distingue mayúsculas, como Pages).
    - **`validacion/`**: espera al contador. Falla si no carga, si no dice «X / X» con los dos números iguales, o si la
      consola tiene algún error, una excepción sin capturar o un archivo con 4xx/5xx. Los avisos (el de Babel
-     incluido) no cuentan. Si hay una excepción y el contador no sale en 5 segundos (un error de sintaxis en
-     `logica/` deja la página en «Cargando…»), corta ahí, con la excepción en el informe.
+     incluido) no cuentan. Si hay una excepción y la página lleva 5 segundos sin pintar casos nuevos (un error de
+     sintaxis en `logica/` la deja en «Cargando…»), corta ahí, con la excepción en el informe; si la excepción no
+     la para, espera al contador.
    - **El arranque**: abre `index.html` como alguien sin sesión y espera a que la pantalla de bienvenida sustituya al
      marcador de arranque; abre `privacidad.html` y `terminos.html` y espera a sus textos. Las tres, con la consola
      sin errores. Sin sesión, la app no lee ni escribe nada en Firebase. Así sale un error de sintaxis en
@@ -88,6 +91,8 @@ Después, solo en `main`:
   esperaba mientras llegaba otro push), no se publica, y lo dice con un aviso: publicar un commit anterior encima
   del nuevo sería un «volver atrás», que `CLAUDE.md` no permite.
 - **Publicar en GitHub Pages**, solo si lo anterior dice que sí. Si algo falla, la app real se queda como estaba.
+  Al volver a lanzar solo este trabajo, GitHub no repite el anterior (reutiliza su «sí»), así que en un segundo
+  intento lo vuelve a comprobar su primer paso, y si `main` ya va por otro commit, falla en vez de publicar.
 
 Dos pushes seguidos a una rama: el segundo cancela el primero. En `main` nunca se cancela la ejecución en marcha; si
 mientras tanto llegan varios pushes, GitHub deja en espera solo el último y cancela los de en medio sin correrlos (el
@@ -104,7 +109,13 @@ mientras tanto llegan varios pushes, GitHub deja en espera solo el último y can
   `main`, carpeta `/`) y Pages vuelve a publicar cada push como antes, sin pruebas. Cuando Actions vuelva, se
   deja otra vez en «GitHub Actions».
 - **Volver a publicar sin push**: Actions → Calidad → **«Run workflow» sobre `main`**, que siempre coge lo último de
-  `main`. No sirve volver a lanzar una ejecución vieja: conserva su commit, y si `main` ya va por otro, no publica.
+  `main`. Volver a lanzar una ejecución vieja de `main` no publica nada si `main` ya va por otro commit (conserva su
+  commit; lo comprueban «¿Sigue siendo lo último de main?» y, si se vuelve a lanzar solo «Publicar», su primer paso,
+  que entonces falla con el motivo).
+- **Tras un push forzado a `main`** (solo con permiso expreso de Pablo), lo publicado ya no está en ninguna rama: el
+  flujo lo trae por su identificador para poder comparar. Si ni así se pudiera, cada push a `main` saldría en rojo
+  («no está en este clon»); la salida es la de emergencia: «Deploy from a branch» una vez (crea una publicación
+  nueva) y otra vez «GitHub Actions».
 - El entorno `github-pages` de GitHub solo admite publicar desde `main` (Settings → Environments).
 
 ## Ramas en GitHub
@@ -134,7 +145,8 @@ remoto (`git push origin --delete <rama>`).
    `trace.playwright.dev`), que deja ver la página paso a paso.
 5. Un fallo de un CDN (esm.sh, unpkg) o de una descarga sale como error de red y no tiene que ver con el cambio:
    se vuelve a lanzar con «Re-run failed jobs». En `main` también se puede: si mientras tanto llegó otro push, no
-   publica (y lo dice). Si el fallo se repite, ya no es casualidad.
+   publica (y lo dice; si lo que se vuelve a lanzar es «Publicar», falla con el motivo). Si el fallo se repite, ya
+   no es casualidad.
 
 Como siempre (`CLAUDE.md`): si un caso de `validacion/` falla, se arregla el código, nunca el valor esperado.
 

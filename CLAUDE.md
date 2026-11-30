@@ -54,10 +54,10 @@ Mapa completo de módulos e imports reales: `documentacion/arquitectura.md`.
 
 `validacion/` marca en rojo casi todos los olvidos (un módulo sin registrar hace que deje de cargar; un
 archivo de `ui/` fuera de `archivos.json`, el grupo «Carga de la interfaz»; una pantalla huérfana, el grupo
-«Navegación por áreas»). Lo demás lo marcan las comprobaciones fijas de cada push (`node
-ci/comprobaciones-fijas.mjs`, también a mano): rutas con mayúsculas mal puestas, registros que faltan, librerías
-distintas entre páginas y `CACHE_NAME` o `CACHE_CDN` sin subir. Mover un archivo de `logica/` solo obliga a cambiar esas entradas: dentro, todo se importa por nombre
-corto.
+«Navegación por áreas»). Lo demás lo marcan las comprobaciones fijas de cada push
+(`node ci/comprobaciones-fijas.mjs`, también a mano): rutas con mayúsculas mal puestas, registros que faltan,
+librerías distintas entre páginas y `CACHE_NAME` o `CACHE_CDN` sin subir. Mover un archivo de `logica/` solo obliga
+a cambiar esas entradas: dentro, todo se importa por nombre corto.
 
 ## Al escribir en `ui/`
 - Todo archivo con JSX: `import React from "react"`.
