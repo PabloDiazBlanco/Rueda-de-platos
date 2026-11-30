@@ -35,7 +35,8 @@ test("validacion/: todos los casos en verde y la consola sin errores", async ({ 
       return null;
     },
     vigilancia,
-    { limite: LIMITE }
+    // El progreso son los casos pintados: validacion/ pinta cada grupo al acabarlo.
+    { limite: LIMITE, progreso: () => document.querySelectorAll(".caso").length }
   );
   let final = espera.valor;
   if (!final) {
@@ -46,7 +47,7 @@ test("validacion/: todos los casos en verde y la consola sin errores", async ({ 
     final = {
       tipo: "colgada",
       texto:
-        (espera.motivo === "excepcion" ? "se ha parado tras una excepción sin capturar" : `sin terminar en ${LIMITE / 60000} minutos`) +
+        (espera.motivo === "excepcion" ? "se ha parado tras una excepción sin capturar (y ya no avanza)" : `sin terminar en ${LIMITE / 60000} minutos`) +
         `; la página dice «${pagina.estado}» y ha pintado ${pagina.casos} casos`,
     };
   }

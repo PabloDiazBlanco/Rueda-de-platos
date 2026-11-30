@@ -29,17 +29,30 @@ export function vigilarErrores(page) {
 
 // Espera a que `comprobar` (una función que se ejecuta en la página) devuelva algo, y lo devuelve como `{ valor }`.
 // Si no llega, devuelve `{ motivo }` en vez de lanzar un error, para que la prueba pueda escribir su informe igual:
-// - «excepcion»: hubo una excepción sin capturar y, `trasExcepcion` ms después, sigue sin llegar. Una página que ha
+// - «excepcion»: hubo una excepción sin capturar y la página lleva `trasExcepcion` ms sin avanzar. Una página que ha
 //   fallado así ya no va a terminar (un error de sintaxis o un import roto paran la carga entera), y se corta para que
-//   el fallo salga en segundos y con su causa, en vez de esperar el límite entero;
+//   el fallo salga en segundos y con su causa, en vez de esperar el límite entero. «Sin avanzar» lo dice `progreso`
+//   (otra función de la página, que devuelve un número: en validacion/, los casos pintados). Así, una excepción que no
+//   para la página (una promesa rechazada en un caso, por ejemplo) no corta la espera, y el informe sale con el
+//   contador y los casos que fallan. Sin `progreso`, se corta `trasExcepcion` ms después de la excepción;
 // - «limite»: se ha pasado `limite` ms sin llegar.
-export async function esperar(page, comprobar, vigilancia, { limite, trasExcepcion = 5000 }) {
+export async function esperar(page, comprobar, vigilancia, { limite, trasExcepcion = 5000, progreso = null }) {
   const inicio = Date.now();
+  let ultimoProgreso = null;
+  let desdeProgreso = Date.now();
   for (;;) {
     const valor = await page.evaluate(comprobar);
     if (valor) return { valor };
-    if (vigilancia.primeraExcepcion !== null && Date.now() - vigilancia.primeraExcepcion > trasExcepcion) {
-      return { motivo: "excepcion" };
+    if (progreso) {
+      const ahora = await page.evaluate(progreso);
+      if (ahora !== ultimoProgreso) {
+        ultimoProgreso = ahora;
+        desdeProgreso = Date.now();
+      }
+    }
+    if (vigilancia.primeraExcepcion !== null) {
+      const quieta = Date.now() - Math.max(vigilancia.primeraExcepcion, progreso ? desdeProgreso : 0);
+      if (quieta > trasExcepcion) return { motivo: "excepcion" };
     }
     if (Date.now() - inicio > limite) return { motivo: "limite" };
     await page.waitForTimeout(250);

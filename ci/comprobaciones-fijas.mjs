@@ -603,16 +603,19 @@ if (baseValida) {
   for (const pagina of PAGINAS) paginasAntes[pagina] = enBase(pagina);
   const antes = direccionesCdn(paginasAntes, swAntes);
   const ahora = direccionesCdn(htmls, SW);
-  const cambian = [...[...ahora].filter((d) => !antes.has(d)).map((d) => "+ " + d), ...[...antes].filter((d) => !ahora.has(d)).map((d) => "− " + d)];
-  if (cambian.length) {
+  // Solo cuenta lo que desaparece: es lo que deja copias viejas en cada aparato, y un cambio de versión siempre quita la
+  // dirección vieja. Añadir una librería sin quitar nada no deja nada que podar, y subir CACHE_CDN tiene su coste: vacía
+  // la caché de los CDN, y la primera apertura sin conexión tras la actualización falla (comentario de sw.js).
+  const quitadas = [...antes].filter((d) => !ahora.has(d));
+  if (quitadas.length) {
     const cdnAntes = cacheCdnDe(swAntes);
     if (cdnAntes === CACHE_CDN) {
-      const muestra = cambian.slice(0, 6).join(", ") + (cambian.length > 6 ? `… (${cambian.length} en total)` : "");
-      error("sw.js", `cambian direcciones de los CDN (${muestra}) y CACHE_CDN sigue en «${CACHE_CDN}», como en ${comparacion.como}: súbelo en uno`);
+      const muestra = quitadas.slice(0, 6).join(", ") + (quitadas.length > 6 ? `… (${quitadas.length} en total)` : "");
+      error("sw.js", `dejan de usarse direcciones de los CDN (${muestra}), seguramente por otra versión de una librería, y CACHE_CDN sigue en «${CACHE_CDN}», como en ${comparacion.como}: súbelo en uno para que cada aparato borre las copias viejas`);
     }
-    hechas.push(`CACHE_CDN: cambian ${cambian.length} dirección(es) de los CDN, y CACHE_CDN ${cdnAntes === CACHE_CDN ? "sin subir" : `pasa de «${cdnAntes}» a «${CACHE_CDN}»`}`);
+    hechas.push(`CACHE_CDN: dejan de usarse ${quitadas.length} dirección(es) de los CDN, y CACHE_CDN ${cdnAntes === CACHE_CDN ? "sin subir" : `pasa de «${cdnAntes}» a «${CACHE_CDN}»`}`);
   } else {
-    hechas.push(`CACHE_CDN: no cambia ninguna dirección de los CDN (comparado con ${comparacion.como})`);
+    hechas.push(`CACHE_CDN: no deja de usarse ninguna dirección de los CDN (comparado con ${comparacion.como})`);
   }
 }
 

@@ -68,6 +68,13 @@ jobs:
             fi
           done
           echo "Publicado ahora: ${sha:-no se sabe}"
+          # Tras un push forzado a main, lo publicado ya no está en ninguna rama y el checkout no lo trae: sin esto, cada
+          # push a main saldría en rojo («no está en este clon») hasta publicar otra cosa. GitHub sirve un commit por su
+          # identificador aunque ninguna rama llegue a él (en un repositorio público, sin token). Si ni así, el script
+          # dará el error, y no se publica a ciegas.
+          if [ -n "$sha" ] && ! git cat-file -e "$sha^{commit}" 2>/dev/null; then
+            git fetch --no-tags --quiet origin "$sha" || echo "::warning::No se ha podido traer el commit publicado ($sha)."
+          fi
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
       - name: Rutas, registros, librerías, CACHE_NAME y CACHE_CDN
         env:
@@ -237,7 +244,7 @@ jobs:
   desplegar:
     name: Publicar en GitHub Pages
     # Solo main, solo con todo en verde (`needs` de «punta», que a su vez espera a los cuatro) y solo si este commit
-    # sigue siendo lo último de main.
+    # sigue siendo lo último de main (lo dice «punta» y, al volver a lanzar, lo vuelve a mirar el primer paso).
     needs: punta
     if: needs.punta.outputs.publicar == 'true'
     runs-on: ubuntu-latest
@@ -253,5 +260,21 @@ jobs:
       group: pages
       cancel-in-progress: false
     steps:
+      # Al volver a lanzar solo este trabajo (o con «Re-run failed jobs» si el que falló es este), GitHub no vuelve a
+      # correr «punta»: reutiliza su «sí» de la primera vez. Por eso, en un segundo intento o más, se vuelve a mirar aquí
+      # la punta de main, y si ya va por otro commit, falla. Fallar (y no saltarse la publicación) es lo que hace falta
+      # aquí: este trabajo ya ha creado su publicación al empezar, y así queda en «failure», que «Qué está publicado
+      # ahora» no cuenta. En el primer intento basta con «punta»: si en los segundos entre uno y otro llega un push, este
+      # commit se publica y el siguiente lo sustituye en cuanto termine su ejecución (van en orden, «concurrency»).
+      - name: ¿Sigue siendo lo último de main? (al volver a lanzar)
+        if: fromJSON(github.run_attempt) > 1
+        env:
+          ESTE: ${{ github.sha }}
+        run: |
+          punta=$(git ls-remote "https://github.com/$GITHUB_REPOSITORY" refs/heads/main | cut -f1)
+          if [ "$punta" != "$ESTE" ]; then
+            echo "::error title=No se publica::main va por ${punta:0:7} y esta ejecución es de ${ESTE:0:7}: no se publica (sería volver a una versión anterior). Para volver a publicar lo último, «Run workflow» sobre main."
+            exit 1
+          fi
       - id: despliegue
         uses: actions/deploy-pages@v5
