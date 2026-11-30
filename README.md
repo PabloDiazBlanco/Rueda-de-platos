@@ -152,7 +152,8 @@ mano. Las Cloud Functions no se pueden probar así: viven en `functions/` y se d
 
 La app se sirve desde **GitHub Pages**, sin paso de build: un push a `main` llega a la app real en
 cuestión de minutos, pero solo si **GitHub Actions** lo pasa todo en verde: `validacion/` en el navegador,
-las rutas con sus mayúsculas, el registro de cada archivo nuevo y las pruebas de `functions/`
+el arranque de las páginas, las rutas con sus mayúsculas, el registro de cada archivo nuevo y las pruebas de
+`functions/`
 ([`documentacion/pruebas-automaticas.md`](./documentacion/pruebas-automaticas.md)). Las Cloud Functions, en
 cambio, se despliegan a mano.
 

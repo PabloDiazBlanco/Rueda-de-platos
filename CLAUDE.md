@@ -55,8 +55,8 @@ Mapa completo de módulos e imports reales: `documentacion/arquitectura.md`.
 `validacion/` marca en rojo casi todos los olvidos (un módulo sin registrar hace que deje de cargar; un
 archivo de `ui/` fuera de `archivos.json`, el grupo «Carga de la interfaz»; una pantalla huérfana, el grupo
 «Navegación por áreas»). Lo demás lo marcan las comprobaciones fijas de cada push (`node
-ci/comprobaciones-fijas.mjs`, también a mano): rutas con mayúsculas mal puestas, registros que faltan y `CACHE_NAME`
-sin subir. Mover un archivo de `logica/` solo obliga a cambiar esas entradas: dentro, todo se importa por nombre
+ci/comprobaciones-fijas.mjs`, también a mano): rutas con mayúsculas mal puestas, registros que faltan, librerías
+distintas entre páginas y `CACHE_NAME` o `CACHE_CDN` sin subir. Mover un archivo de `logica/` solo obliga a cambiar esas entradas: dentro, todo se importa por nombre
 corto.
 
 ## Al escribir en `ui/`
@@ -123,8 +123,8 @@ habitual: van de la mano de los PDF divulgativos. Mantén ese tono; no lo recort
    `await (await import("cargador-ui")).cargarApp({ base: "../" })`. O pide a Pablo que lo pruebe en la app
    real.
 6. Lógica de cálculo nueva sin casos → caso nuevo en `tests.js`, con el valor esperado calculado a mano.
-7. La rama, subida a GitHub, en verde en Actions («Calidad»): repite 2-4 en Linux y pasa las pruebas de
-   `functions/` (`documentacion/pruebas-automaticas.md`).
+7. La rama, subida a GitHub, en verde en Actions («Calidad»): repite 2-4 en Linux, abre las páginas sin sesión y
+   pasa las pruebas de `functions/` (`documentacion/pruebas-automaticas.md`).
 
 No des un cambio de lógica por terminado sin pasar por `validacion/`.
 
