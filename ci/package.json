@@ -8,10 +8,16 @@
   },
   "scripts": {
     "comprobaciones": "node comprobaciones-fijas.mjs",
-    "validacion": "playwright test"
+    "validacion": "playwright test",
+    "lint": "cd .. && eslint --config ci/eslint.config.mjs --format ./ci/eslint-informe.mjs .",
+    "test:eslint": "node --test reglas-eslint.test.mjs"
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
     "@playwright/test": "1.65.1",
-    "firebase-tools": "15.36.0"
+    "eslint": "10.15.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "firebase-tools": "15.36.0",
+    "globals": "17.14.0"
   }
 }

@@ -2,9 +2,10 @@
 #
 # En cada push, a cualquier rama, comprueba lo mismo que se comprobaba a mano antes de subir, y algo más:
 # validacion/ en verde y con la consola limpia, que las páginas que abre la gente arrancan, las rutas con sus
-# mayúsculas, el registro de cada archivo nuevo, CACHE_NAME y CACHE_CDN, y las pruebas de functions/ (reglas de
-# Firestore, avisos y premium). Solo un push a main, y solo con todo en verde, publica la web en GitHub Pages: hasta
-# ahora, cualquier push a main llegaba a todos los usuarios sin que nada lo frenara.
+# mayúsculas, el registro de cada archivo nuevo, CACHE_NAME y CACHE_CDN, las pruebas de functions/ (reglas de
+# Firestore, avisos y premium) y ESLint (el código leído sin ejecutarlo, con las reglas de CLAUDE.md que se pueden
+# mirar así). Solo un push a main, y solo con todo en verde, publica la web en GitHub Pages: hasta ahora, cualquier
+# push a main llegaba a todos los usuarios sin que nada lo frenara.
 #
 # Los trabajos (jobs) van en paralelo. En main, al final, «¿Sigue siendo lo último de main?» espera a todos y no corre
 # si alguno falla, y «Publicar» solo corre si este commit sigue siendo la punta de main. En una rama, «Construir la
@@ -84,6 +85,35 @@ jobs:
           BASE_COMPARACION: ${{ steps.publicado.outputs.sha }}
           BASE_DESCRIPCION: lo publicado en Pages
         run: node ci/comprobaciones-fijas.mjs
+
+  # ESLint (punto 15b-2; documentacion/pruebas-automaticas.md, «ESLint»): primero las pruebas de las reglas propias
+  # (que marcan lo que deben y nada más), y después ESLint sobre todo el repositorio. Los errores lo ponen en rojo; los
+  # avisos solo salen en el resumen. Las dos cosas corren aunque falle la primera, para verlo todo de una vez.
+  eslint:
+    name: ESLint (el código y las reglas de CLAUDE.md)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: ci
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ci/package-lock.json
+      - name: Instalar ci/
+        id: instalar
+        run: npm ci --no-audit --no-fund
+      - name: Las reglas propias, con sus casos
+        if: ${{ !cancelled() && steps.instalar.outcome == 'success' }}
+        run: npm run test:eslint
+      - name: ESLint sobre el repositorio
+        if: ${{ !cancelled() && steps.instalar.outcome == 'success' }}
+        run: npm run lint
 
   navegador:
     name: En el navegador (validacion/ y arranque)
@@ -214,7 +244,7 @@ jobs:
   punta:
     name: ¿Sigue siendo lo último de main?
     if: github.ref == 'refs/heads/main'
-    needs: [comprobaciones, navegador, functions, pages]
+    needs: [comprobaciones, eslint, navegador, functions, pages]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -243,7 +273,7 @@ jobs:
 
   desplegar:
     name: Publicar en GitHub Pages
-    # Solo main, solo con todo en verde (`needs` de «punta», que a su vez espera a los cuatro) y solo si este commit
+    # Solo main, solo con todo en verde (`needs` de «punta», que a su vez espera a los cinco) y solo si este commit
     # sigue siendo lo último de main (lo dice «punta» y, al volver a lanzar, lo vuelve a mirar el primer paso).
     needs: punta
     if: needs.punta.outputs.publicar == 'true'
