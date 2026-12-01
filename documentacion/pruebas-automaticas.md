@@ -135,8 +135,8 @@ quedan `local/`, `.claude/` y lo que generan las herramientas.
 
 | Regla | Qué mira | Dónde |
 |---|---|---|
-| `clave-i18n` | Cada `t(idioma, "clave")` existe en los cinco diccionarios de `logica/i18n.js`. Con una plantilla o una suma (`` `feedback.${k}.asunto` ``), que alguna clave encaje (lo variable puede ir vacío) y que las que encajan estén en los cinco. También las claves que se escriben en datos para pasarlas a `t()` más tarde, en las propiedades `labelKey`, `textoKey` y `tituloKey`. Y `t("clave")` sin el idioma es un error | la app |
-| `texto-en-jsx` | Nunca texto suelto en el JSX, ni en los atributos que lee una persona (`title`, `placeholder`, `aria-label`, `alt`): saldría igual en los cinco idiomas. Las palabras que no se traducen (unidades, marcas, las letras P, G y C de los macros) están en `TEXTOS_QUE_NO_SE_TRADUCEN` de `eslint.config.mjs` | la app |
+| `clave-i18n` | Cada `t(idioma, "clave")` existe en los cinco diccionarios de `logica/i18n.js`. Con una plantilla o una suma (`` `feedback.${k}.asunto` ``), que alguna clave encaje (lo variable puede ir vacío) y que las que encajan estén en los cinco. También las claves que se escriben para pasarlas a `t()` más tarde en `labelKey`, `textoKey` y `tituloKey`, como propiedad de un objeto o como prop de un componente. Y `t("clave")` sin el idioma es un error | la app |
+| `texto-en-jsx` | Nunca texto suelto en el JSX (entre etiquetas o entre llaves: `{"Guardar"}`, las dos ramas de un `? :`, lo de detrás de un `&&`, los trozos fijos de una plantilla), ni en los atributos que lee una persona (`title`, `placeholder`, `aria-label`, `alt`): saldría igual en los cinco idiomas. El CSS de un `<style>` no cuenta. Las palabras que no se traducen (unidades, marcas, las letras P, G y C de los macros) están en `TEXTOS_QUE_NO_SE_TRADUCEN` de `eslint.config.mjs` | la app |
 | `color-del-tema` | Un color que el tema de Shell ya tiene, escrito a mano: se escribe `var(--…)` (también vale en un `fill` de SVG, dentro de la app) | `ui/` |
 | `color-a-mano` (aviso) | Un color que el tema no tiene: o va al tema, o es justo lo que toca (un color calculado) y lleva su excepción con el porqué | `ui/` |
 | `fuente-a-mano` | Un nombre de fuente de `ui/estilos.js` («Georgia», «IBM Plex Mono»...) escrito a mano | `ui/` |
@@ -247,6 +247,9 @@ Que todo esté en verde no quiere decir que la app funcione. Hoy no se prueba:
   todas;
 - **un uso al cargar escondido**: una función que se llama al cargar el módulo (`const X = crear()`) y usa lo importado
   de un archivo en ciclo, o un campo `static` de una clase. ESLint solo ve el uso directo;
+- **el texto de un prop de un componente propio** (`<BackLink label="Volver" />`, `clave="…"`): los nombres de esos
+  props son demasiado corrientes para mirarlos todos (los textos que de verdad se traducen van en `labelKey`,
+  `textoKey` o `tituloKey`, que sí se miran);
 - **cobertura y mutación**: 15b-4.
 
 Por eso `CLAUDE.md` mantiene que nada se sube sin verificarlo antes.
