@@ -110,8 +110,8 @@ export function VistaGimnasio({ entreno, idioma, navegar, empezar, onVista }) {
     const porZona = {};
     Object.entries(porMusculo).forEach(([m, n]) => { const z = zonaDeMusculo(m); if (z) porZona[z] = (porZona[z] || 0) + n; });
     return { grupos: ["pecho", "espalda", "pierna", "hombros", "brazos"].map((zona) => ({ zona, n: porZona[zona] || 0 })), entrenos: sesionesSemana.length };
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- ejercicioDe sale del catálogo, que casi nunca cambia con el dibujo abierto; se rehace con la semana
-  }, [sesionesSemana, lunes]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- ejercicioDe es nueva en cada pintada y lee el catálogo, que ya está
+  }, [sesionesSemana, lunes, entreno.catalogo]);
 
   const rutinas = (entreno.catalogo && entreno.catalogo.rutinas) || [];
   const deHoy = rutinaDeHoy(rutinas, entreno.indice);
