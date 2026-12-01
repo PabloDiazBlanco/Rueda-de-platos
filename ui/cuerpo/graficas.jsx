@@ -499,10 +499,16 @@ export function useSerieCuerpo({ data, datos, entreno, cuerpo }) {
   const esMujer = perfil.sexo === "mujer";
   const periodo = useMemo(() => (esMujer ? leerPeriodoLocal() : null), [esMujer]);
   const diario = cuerpo && cuerpo.diario;
+  // `sesiones` es una lista nueva en cada pintada (useTodasLasSesiones la junta de los meses y de la cola), así que no puede
+  // ir en las dependencias: van los meses y la cola de los que sale. Hasta 15b-2 iba su longitud, y una corrección hecha en
+  // otro aparato (el mismo número de sesiones, releídas después de llegar el índice) no se veía hasta salir y volver a
+  // entrar (lo vio la revisión de 15b-2). El catálogo trae ejercicioDe y los ajustes (el inicio de la semana); data, el peso.
   const serie = useMemo(() => construirSerie({
     data, sesiones, ejercicioDe: entreno.ejercicioDe, pesoCorporal: entreno.pesoCorporal, indice: entreno.indice,
     diario, periodo, hoy: new Date(), inicioSemana: (entreno.ajustes && entreno.ajustes.inicioSemana) ?? 1, comidasAntes: comidas.antes,
-  }), [data, sesiones.length, entreno.indice, diario, periodo, listo, comidas.listo, comidas.antes]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sesiones sale de entreno.meses y entreno.cola; ejercicioDe y ajustes, del catálogo; pesoCorporal, de data
+  }), [data, entreno.meses, entreno.cola, entreno.indice, entreno.catalogo, diario, periodo, listo, comidas.listo, comidas.antes]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- perfil es data.perfil (o un {} nuevo en cada pintada si no hay)
   const objetivos = useMemo(() => calcularObjetivosPerfil(perfil), [data && data.perfil]);
   // `incompleto`: algún mes del entreno o de las comidas no se pudo leer; quien pinte enseña AvisoMesesSinLeer (con el texto
   // general, `cuerpo.mesesSinLeer`).
