@@ -26,7 +26,7 @@ import {
 import {
   leerCola, anadir, marcar, grupos, esperaEntreEnvios, ritmoAnormal, debeRepender, cabeEnPresupuesto, pestanaDeClave,
   claveCola, claveColaPestana, claveColaIlegible, reanudarApartadas, esErrorPermanente, PRESUPUESTO_COLA,
-  VENTANA_CONFIRMADA_MS, cubre, resumenParaCabecera,
+  VENTANA_CONFIRMADA_MS, cubre, resumenParaCabecera, esperaAntesDeReintentarCarga, ESPERAS_CARGA_MS,
 } from "sincro-cola";
 import { crearMotor } from "sincro-motor";
 import { protegerVersiones, VERSIONES, exigirVersionConocida } from "versiones";
@@ -976,6 +976,44 @@ function grupoCola() {
           }
         ),
       },
+      {
+        // esperaAntesDeReintentarCarga (logica/sincro-cola.js): la carga inicial se vuelve a pedir sola al cabo de 1, 2 y 4 s
+        // (intentos 0, 1 y 2) solo si **todo** lo que ha fallado es de conexión y el navegador dice que hay red. De conexión:
+        // `unavailable`, con o sin el prefijo `firestore/`, o `sinConexion` del motor aunque no traiga código. A la cuarta vuelta
+        // (intentos 3), ya no: «Reintentar». Un solo fallo que no lo sea basta para no esperar, aunque los demás sí lo sean:
+        // ilegible (aunque traiga `unavailable`), versión mayor, cuenta eliminada, `permission-denied`, la sesión cerrada (sin
+        // código) o un `null`. Sin errores, sin lista, o con `intentos` que no es un entero de 0 a 2, tampoco.
+        // Valores, por orden: 1000, 2000, 4000, null (intentos 3), null (sin red), null (con un ilegible), null (ilegible con
+        // unavailable), null (versión mayor), null (cuenta eliminada), null (permiso), null (sesión cerrada), null ([]),
+        // null (null), null (-1), null (1,5), 1000 (solo sinConexion), null ([null]).
+        nombre: "Carga inicial: se reintenta sola (1, 2 y 4 s) solo si todo lo que falla es de conexión y hay red; luego «Reintentar»",
+        ejecutar: () => {
+          const red = { code: "unavailable", sinConexion: true };
+          const r = [
+            esperaAntesDeReintentarCarga([red], 0),
+            esperaAntesDeReintentarCarga([red, { code: "unavailable" }], 1),
+            esperaAntesDeReintentarCarga([{ code: "firestore/unavailable" }], 2),
+            esperaAntesDeReintentarCarga([red], 3),
+            esperaAntesDeReintentarCarga([red], 0, { enLinea: false }),
+            esperaAntesDeReintentarCarga([red, { ilegible: true }], 0),
+            esperaAntesDeReintentarCarga([{ code: "unavailable", ilegible: true }], 0),
+            esperaAntesDeReintentarCarga([{ code: "unavailable", versionMayor: true }], 0),
+            esperaAntesDeReintentarCarga([{ sinConexion: true, cuentaEliminada: true }], 0),
+            esperaAntesDeReintentarCarga([red, { code: "permission-denied" }], 0),
+            esperaAntesDeReintentarCarga([new Error("Sesión cerrada")], 0),
+            esperaAntesDeReintentarCarga([], 0),
+            esperaAntesDeReintentarCarga(null, 0),
+            esperaAntesDeReintentarCarga([red], -1),
+            esperaAntesDeReintentarCarga([red], 1.5),
+            esperaAntesDeReintentarCarga([{ sinConexion: true }], 0),
+            esperaAntesDeReintentarCarga([null], 0),
+          ].map(String).join(",");
+          return comparar(
+            { r, esperas: ESPERAS_CARGA_MS.join(",") },
+            { r: "1000,2000,4000,null,null,null,null,null,null,null,null,null,null,null,null,1000,null", esperas: "1000,2000,4000" }
+          );
+        },
+      },
     ],
   };
 }
@@ -1119,6 +1157,41 @@ function grupoMotorUnAparato() {
           await m.avanzar(0);
           const tras = await a.motor.cargar(DIARIO);
           return comparar({ primera, visto, otraVez, tras: json(tras.dias) }, { primera: "sinConexion", visto: undefined, otraVez: "sinConexion", tras: json({ [D]: 70 }) });
+        },
+      },
+      {
+        // La regla de la carga inicial (esperaAntesDeReintentarCarga) con los errores que da de verdad el motor. Abrir sin
+        // red da `sinConexion`: se reintenta sola, la primera vez al cabo de 1 s (1000), salvo que el navegador diga que no
+        // hay red (null). Un documento ilegible da `ilegible`: no se espera (null), y con los dos a la vez tampoco (null). Y el
+        // reintento sirve: al volver la red, la misma carga trae lo del servidor ({ D: 70 }), que es lo que hace
+        // useCargaInicial al cabo de la espera.
+        nombre: "Carga inicial con los errores del motor: sin conexión se reintenta sola y luego carga; un documento ilegible no espera",
+        ejecutar: async () => {
+          const m = crearMundo();
+          const nube = crearNube(m);
+          nube.escribirACiegas(DIARIO, JSON.stringify({ version: 1, dias: { [D]: 70 } }));
+          nube.escribirACiegas(LISTA, "{roto");
+          const A = crearAparato(m, nube);
+          A.enLinea = false;
+          const a = A.pestana();
+          a.motor.iniciar();
+          const sinRed = a.motor.cargar(DIARIO).then(() => null, (e) => e);
+          await m.avanzar(0);
+          const eRed = await sinRed;
+          A.conectar();
+          await m.avanzar(0);
+          const eRoto = await a.motor.cargar(LISTA).then(() => null, (e) => e);
+          const tras = await a.motor.cargar(DIARIO);
+          return comparar(
+            {
+              red: esperaAntesDeReintentarCarga([eRed], 0),
+              sinRedNavegador: esperaAntesDeReintentarCarga([eRed], 0, { enLinea: false }),
+              roto: esperaAntesDeReintentarCarga([eRoto], 0),
+              juntos: esperaAntesDeReintentarCarga([eRed, eRoto], 0),
+              tras: json(tras.dias),
+            },
+            { red: 1000, sinRedNavegador: null, roto: null, juntos: null, tras: json({ [D]: 70 }) }
+          );
         },
       },
       {

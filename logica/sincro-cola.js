@@ -307,3 +307,36 @@ const PERMANENTES = ["permission-denied", "invalid-argument", "out-of-range", "u
 export function esErrorPermanente(err) {
   return !!err && typeof err.code === "string" && PERMANENTES.includes(err.code.replace(/^firestore\//, ""));
 }
+
+// ---------- La carga inicial: reintentarla sola si ha fallado por la conexión ----------
+// `motor.cargar` falla si la primera foto de una clave llega de la caché (sincro-motor.js, `errorSinConexion`): nunca se toma
+// un «no existe» de la caché por una cuenta vacía (riesgo D1). Pero esa foto no siempre quiere decir «sin conexión» de verdad.
+// El SDK de Firestore se declara fuera de línea («Offline») en cuanto falla **un solo intento** de abrir su conexión de escucha
+// mientras aún no la tiene establecida (al arrancar, o al reabrirla tras un cambio del token de la sesión o de App Check), o si
+// el servidor tarda más de 10 s en contestar; y entonces da a cada escucha que espera su primera foto una de la caché, vacía.
+// Un segundo después reconecta solo y llegan las del servidor (comprobado con el SDK 12.17.1: `OnlineStateTracker`, y en un
+// arnés con los emuladores, cortando la red 1,5 s al cargar). Pasó al iniciar sesión el 1-dic-2026: la app enseñaba
+// «No se han podido cargar tus datos · Reintentar» y, al pulsarlo, todo cargaba bien. Era la primera impresión de una cuenta.
+//
+// Por eso `useCargaInicial` (ui/estado/datos.js) no enseña «Reintentar» al primer fallo de conexión: vuelve a pedir **solo
+// lo que ha fallado** al cabo de 1, 2 y 4 s (unos 7 s en total, lo que tarda el SDK en reconectar dos o tres veces con su
+// espera creciente, de 1 s ×1,5) y, si sigue fallando, entonces sí. Lo que protege la pantalla no cambia: nada se da por
+// cargado sin la foto del servidor; solo se espera un poco más antes de rendirse.
+// No se reintenta sola (devuelve null y sale «Reintentar», o la pantalla que toque, al momento):
+// - si el navegador dice que no hay red (`enLinea` falso): esperar no lo arreglaría, y sin red se dice ya, como siempre;
+// - si algún fallo no es de conexión: un documento ilegible, una versión más nueva (R12), la cuenta eliminada, la sesión
+//   cerrada o un fallo del código no se arreglan esperando, y su pantalla tiene que salir ya;
+// - después del tercer reintento (`intentos`: los que ya se han hecho en esta tanda, 0 en la primera vuelta).
+// «De conexión» es el `unavailable` de Firestore: el del motor (`errorSinConexion`, con `sinConexion`), el de una escucha o una
+// transacción que falla sin red, y el de `motorDeLaSesion` cuando no se ha podido arrancar el motor (ui/estado/motor.js: lo
+// suele arreglar volver a pedir sus archivos).
+export const ESPERAS_CARGA_MS = [1000, 2000, 4000];
+export function esFalloDeConexion(err) {
+  if (!err || typeof err !== "object" || err.ilegible || err.versionMayor || err.cuentaEliminada) return false;
+  return err.sinConexion === true || (typeof err.code === "string" && err.code.replace(/^firestore\//, "") === "unavailable");
+}
+export function esperaAntesDeReintentarCarga(errores, intentos, { enLinea = true } = {}) {
+  if (!enLinea || !Array.isArray(errores) || !errores.length) return null;
+  if (!Number.isInteger(intentos) || intentos < 0 || intentos >= ESPERAS_CARGA_MS.length) return null;
+  return errores.every(esFalloDeConexion) ? ESPERAS_CARGA_MS[intentos] : null;
+}

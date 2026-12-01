@@ -6,7 +6,7 @@
 import { useState, useEffect, useRef } from "react";
 import { leerIdiomaGuardado } from "i18n";
 import { EVENTO_VERSION_MAYOR } from "versiones";
-import { resumenParaCabecera } from "sincro-cola";
+import { resumenParaCabecera, esperaAntesDeReintentarCarga } from "sincro-cola";
 import { congelar, iguales } from "sincro-sellos";
 import { CLAVE_DATOS, datosNuevos } from "datos-operaciones";
 import { fechaISO } from "peso";
@@ -451,35 +451,90 @@ export function usePremium() {
 // `alTerminar(fallos, { ilegible })`: `ilegible` si alguno de los fallos no es de conexión sino un documento
 // que se leyó pero no se puede usar (el cargador lo marca con `error.ilegible = true`): la pantalla de
 // reintento no debe decir entonces que «suele ser la conexión».
+// **Un fallo de conexión pasajero no llega a la pantalla.** Si todo lo que ha fallado es «sin conexión» y el navegador
+// dice que hay red, se vuelve a pedir solo lo que falló al cabo de 1, 2 y 4 s, sin llamar a `alTerminar` (sigue
+// «Cargando…»), y solo si aún falla sale «Reintentar». Es lo que pasaba al iniciar sesión: Firestore se declara un
+// instante fuera de línea si falla un intento de abrir su conexión, el motor no da por buena la foto de la caché que
+// llega entonces (bien hecho: podría ser un «no existe» falso), y la cuenta veía «Reintentar» aunque un segundo
+// después todo estaba ya ahí. La regla, con el porqué, en logica/sincro-cola.js (`esperaAntesDeReintentarCarga`).
+// «Reintentar» (esta misma función) vuelve a tener sus tres reintentos solos. Cada tanda tiene su número: una espera que
+// termina cuando ya ha empezado otra, o con la app desmontada (cerrar sesión), no sigue ni llama a `alTerminar`.
 export function useCargaInicial(cargadores, alTerminar) {
   const actuales = useRef(cargadores);
   actuales.current = cargadores;
   const fin = useRef(alTerminar);
   fin.current = alTerminar;
   const pendientes = useRef(null);
+  const tanda = useRef(0);
+  const espera = useRef(null); // { temporizador, resolver } de la espera en curso
 
-  async function ejecutar() {
-    const indices = pendientes.current || actuales.current.map((_, i) => i);
-    const resultados = await Promise.allSettled(indices.map((i) => actuales.current[i]()));
-    const fallos = [];
-    let ilegible = false;
-    resultados.forEach((r, n) => {
-      if (r.status === "fulfilled") return;
-      console.warn("No se ha podido cargar una parte de los datos:", (r.reason && (r.reason.code || r.reason.message)) || r.reason);
-      fallos.push(indices[n]);
-      if (r.reason && r.reason.ilegible) ilegible = true;
-      // Una migración que se niega a tocar datos de una versión más nueva (R12, capa 2 de logica/versiones.js) sin que
-      // window.storage lo haya visto antes: también se bloquea todo y sale «Actualiza FoodDraft», no «Reintentar»
-      // (que no lo arreglaría). Hoy no pasa (la capa 1 corta antes); es por si algo se lee por otro camino.
-      if (r.reason && r.reason.versionMayor && window.storage && typeof window.storage.bloquearPorVersion === "function") {
-        window.storage.bloquearPorVersion(r.reason.info);
-      }
+  function cancelarEspera() {
+    const e = espera.current;
+    espera.current = null;
+    if (!e) return;
+    clearTimeout(e.temporizador);
+    e.resolver(false);
+  }
+  // Resuelve con true al cabo de `ms`, o con false si se cancela antes (otra tanda, la app desmontada).
+  function esperar(ms) {
+    cancelarEspera();
+    return new Promise((resolver) => {
+      const e = { resolver, temporizador: setTimeout(() => {
+        if (espera.current === e) espera.current = null;
+        resolver(true);
+      }, ms) };
+      espera.current = e;
     });
-    pendientes.current = fallos.length ? fallos : null;
-    fin.current(fallos, { ilegible });
   }
 
-  useEffect(() => { ejecutar(); }, []);
+  async function ejecutar() {
+    cancelarEspera();
+    const mia = ++tanda.current;
+    for (let intentos = 0; ; intentos++) {
+      const indices = pendientes.current || actuales.current.map((_, i) => i);
+      const resultados = await Promise.allSettled(indices.map((i) => actuales.current[i]()));
+      if (tanda.current !== mia) return;
+      const fallos = [];
+      const errores = [];
+      let ilegible = false;
+      resultados.forEach((r, n) => {
+        if (r.status === "fulfilled") return;
+        fallos.push(indices[n]);
+        errores.push(r.reason);
+        if (r.reason && r.reason.ilegible) ilegible = true;
+        // Una migración que se niega a tocar datos de una versión más nueva (R12, capa 2 de logica/versiones.js) sin que
+        // window.storage lo haya visto antes: también se bloquea todo y sale «Actualiza FoodDraft», no «Reintentar»
+        // (que no lo arreglaría). Hoy no pasa (la capa 1 corta antes); es por si algo se lee por otro camino.
+        if (r.reason && r.reason.versionMayor && window.storage && typeof window.storage.bloquearPorVersion === "function") {
+          window.storage.bloquearPorVersion(r.reason.info);
+        }
+      });
+      pendientes.current = fallos.length ? fallos : null;
+      const enLinea = typeof navigator === "undefined" || navigator.onLine !== false;
+      const ms = esperaAntesDeReintentarCarga(errores, intentos, { enLinea });
+      if (ms !== null) {
+        // Informativo, no un aviso: si a la vuelta carga, no ha pasado nada que haya que arreglar.
+        console.info(`No se ha podido cargar ${fallos.length} de ${indices.length} partes de los datos por la conexión: se vuelve a intentar sola en ${ms / 1000} s.`);
+        if (!(await esperar(ms)) || tanda.current !== mia) return;
+        continue;
+      }
+      for (const e of errores) console.warn("No se ha podido cargar una parte de los datos:", (e && (e.code || e.message)) || e);
+      fin.current(fallos, { ilegible });
+      return;
+    }
+  }
+
+  // Al desmontar (cerrar sesión): la tanda en marcha ya no sigue, ni espera, ni llama a `alTerminar`.
+  function parar() {
+    tanda.current++;
+    cancelarEspera();
+  }
+
+  useEffect(() => {
+    ejecutar();
+    return parar;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- una vez, al montar: ejecutar y parar leen lo de ahora de sus refs
+  }, []);
   return ejecutar;
 }
 
