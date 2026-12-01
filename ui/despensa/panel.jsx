@@ -215,7 +215,7 @@ function InteriorDespensa({ huecos, aviso, tema, idioma, onTocar, alertaDe }) {
   return (
     <div
       style={{
-        flex: 1, minWidth: 0, overflowY: "auto", boxSizing: "border-box", background: "#fbf4e6", padding: "8px 8px 4px",
+        flex: 1, minWidth: 0, overflowY: "auto", boxSizing: "border-box", background: tema.fondoEstanteAbierto, padding: "8px 8px 4px",
         borderLeft: `10px solid ${tema.madera}`, borderRight: `10px solid ${tema.madera}`, borderTop: `10px solid ${tema.madera}`, borderRadius: 8,
       }}
     >

@@ -25,6 +25,7 @@ export const TEMA_GIMNASIO = {
   // corcho y pizarra
   corcho: "#d4a46a", corchoMarco: "#a87a45", corchoPunto: "#b98a52",
   pizarra: "#2c4a3e", tiza: "#f4f1e8", tizaVerde: "#b6e3bf", tizaAmarilla: "#f6e59d", tizaNaranja: "#f6c29d",
+  cartelBorde: "#ddd6bf", // el borde del cartel del horario (estaba escrito a mano en el dibujo; lo vio ESLint, 15b-2)
   mostrador: "#b38b55", plataforma: "#4a4d47", agua: "#8fc9e8", luzTorno: "#7ff0a6", hojaLibro: "#cfc8b6", cafe: "#6b4423",
   espejo: "#dfeceb", espejoMarco: "#b9c2bb", cuerda: "#8a7a5c", banco: "#c7ccc0",
   puerta: "rgba(170,215,200,0.6)", puertaLuz: "#fff4c2", alfeizar: "#d9c9a6",

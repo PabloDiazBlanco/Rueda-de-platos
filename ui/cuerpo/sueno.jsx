@@ -161,7 +161,7 @@ export function SuenoView({ cuerpo, idioma, navegar }) {
                 aria-label={`${fechaDia(d.fecha + "T12:00:00", idioma)}: ${h === null ? t(idioma, "cuerpo.sueno.sinApuntar") : horasTexto(h, idioma)}. ${t(idioma, "cuerpo.sueno.tocaCorregir")}`}
                 style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", gap: 3, height: "100%", background: activa ? "var(--green-soft)" : "none", border: "none", borderRadius: 8, padding: "2px 0", fontFamily: FUENTE_TEXTO, fontSize: 10, color: "var(--ink-soft)" }}>
                 <div style={{ width: "70%", maxWidth: 26, height: h ? (h / SUENO_MAX) * 70 : 4, borderRadius: "6px 6px 3px 3px", background: h ? "var(--green)" : "#e6e2d6", position: "relative" }}>
-                  {d.sueno && d.sueno.calidad && <i style={{ position: "absolute", left: "50%", top: -9, width: 8, height: 8, marginLeft: -4, borderRadius: "50%", border: "1.5px solid #fffdf7", background: tonoCalidad(d.sueno.calidad) }} />}
+                  {d.sueno && d.sueno.calidad && <i style={{ position: "absolute", left: "50%", top: -9, width: 8, height: 8, marginLeft: -4, borderRadius: "50%", border: "1.5px solid var(--card)", background: tonoCalidad(d.sueno.calidad) }} />}
                 </div>
                 <span>{dias[dow]}</span>
                 <b style={{ fontSize: 10, color: "var(--ink)" }}>{h === null ? "—" : num(h, idioma, 2)}</b>

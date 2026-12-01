@@ -62,7 +62,7 @@ export function Shell({ children }) {
       <style>{`
         * { box-sizing: border-box; }
         button { font-family: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-        input, select { font-family: 'Helvetica Neue', Arial, sans-serif; font-size: 16px; }
+        input, select { font-family: ${FUENTE_TEXTO}; font-size: 16px; }
         ::selection { background: var(--mustard); color: white; }
         @media (max-width: 480px) {
           main { padding-left: 14px !important; padding-right: 14px !important; }

@@ -25,6 +25,7 @@ export const TEMAS_NEVERA = {
     madera: "#e2bf8c",          // estante de la despensa
     maderaOscura: "#c99d62",
     fondoEstante: "#f3e6d0",
+    fondoEstanteAbierto: "#fbf4e6", // lo de dentro del estante abierto (panel.jsx; estaba escrito a mano, lo vio ESLint en 15b-2)
     texto: "#1f4d38",           // títulos y etiquetas dentro del dibujo
     textoSuave: "#4f7f73",
     radio: 34,                  // esquinas de la nevera (en unidades del dibujo, 200 de ancho)
@@ -59,6 +60,7 @@ export const TEMAS_NEVERA = {
     mimbre: "#d9b06a",
     mimbreOscuro: "#b38b55",
     hoja: "#6fbb6f",
+    tierra: "#6b4423",          // la tierra de la maceta (estaba escrita a mano en el dibujo; lo vio ESLint, 15b-2)
     mosca: "#2b2b26",
     alaMosca: "#dfe9ef",
     ojoMosca: "#c2452d",

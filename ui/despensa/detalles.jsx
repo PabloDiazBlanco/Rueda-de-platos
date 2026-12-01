@@ -257,7 +257,7 @@ export function DetallesCocina({ tema, reducido, frutas, bloqueado, idioma }) {
           <ellipse cx="267" cy="65" rx="6" ry="3.5" fill={tema.hoja} />
         </g>
         <path d={`M222,80 L258,80 L253,${TECHO_NEVERA} L227,${TECHO_NEVERA} Z`} fill={tema.maceta} />
-        <ellipse cx="240" cy="80.5" rx="18" ry="2.5" fill="#6b4423" />
+        <ellipse cx="240" cy="80.5" rx="18" ry="2.5" fill={tema.tierra} />
 
         {/* las manchas de las moscas aplastadas */}
         {manchas.map((m) => (

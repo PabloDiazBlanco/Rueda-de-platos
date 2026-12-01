@@ -14,10 +14,13 @@
 import React, { useState, useEffect, useRef } from "react";
 import { t } from "i18n";
 import { prefiereMenosMovimiento } from "../entreno/comun.jsx";
+import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
 
 const KG_MIN = 40, KG_MAX = 140;
-const SERIF = "Georgia, serif";
-const SANS = "Helvetica Neue, Arial, sans-serif";
+// Las fuentes de siempre (hasta 15b-2 estaban escritas aquí a mano, casi iguales). Se usan al cargar el módulo (las
+// rayas de la cinta): vale porque ui/estilos.js no importa nada, así que nunca forma un ciclo con este archivo.
+const SERIF = FUENTE_TITULOS;
+const SANS = FUENTE_TEXTO;
 // La ventana (unidades del dibujo de 300 × 360): 112 de ancho frente a los 156 de la maqueta.
 const V = { x: 94, y: 48, w: 112, h: 40, cx: 150, ancho: 140, PX: 10 };
 // La lupa donde se escribe: un poco más grande que en la maqueta para que quepa un texto de 16 px (con

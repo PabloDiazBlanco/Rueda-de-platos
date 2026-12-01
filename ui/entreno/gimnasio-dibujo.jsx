@@ -357,7 +357,7 @@ export function PlanoGimnasio({ pre, estados = {}, tinte = true, idioma, pizarra
     ...CARAS.map((c) => F(r(c.x, c.y, c.w, c.h, 0, C.paredCara), r(c.x, c.y + c.h - 5, c.w, 5, 0, C.menta))),
     espejo(C, 36, 110), espejo(C, 158, 110), espejo(C, 372, 96),
     r(486, 17, 34, 20, 2, C.mostaza), tx(503, 30, t(idioma, "fitdraft.cartel.animo"), { s: 5, c: C.cojinOsc, w: 700 }),
-    r(530, 17, 46, 20, 2, C.crema, { stroke: "#ddd6bf" }), tx(553, 29.5, t(idioma, "fitdraft.cartel.horario"), { s: 5.5, c: C.marcoOsc }),
+    r(530, 17, 46, 20, 2, C.crema, { stroke: C.cartelBorde }), tx(553, 29.5, t(idioma, "fitdraft.cartel.horario"), { s: 5.5, c: C.marcoOsc }),
     r(0, 940, ANCHO, 30, 0, C.fachada), r(0, 964, ANCHO, 6, 0, C.fachadaLinea),
     ...[30, 160, 500].map((vx) => r(vx, 946, 70, 14, 2, C.ventanaFachada, { stroke: C.ventanaMarco, strokeWidth: 2 })),
     ...PAREDES.map((p) => r(p.x, p.y, p.w, p.h, 0, C.paredTop)),
