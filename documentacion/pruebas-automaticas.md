@@ -250,6 +250,9 @@ Que todo esté en verde no quiere decir que la app funcione. Hoy no se prueba:
 - **el texto de un prop de un componente propio** (`<BackLink label="Volver" />`, `clave="…"`): los nombres de esos
   props son demasiado corrientes para mirarlos todos (los textos que de verdad se traducen van en `labelKey`,
   `textoKey` o `tituloKey`, que sí se miran);
+- **el texto que se suma o se construye entre llaves** (`{n + " veces"}`, `{["Uno", "Dos"].join(", ")}`, un `.map` que
+  devuelve texto): `texto-en-jsx` solo ve cadenas, plantillas y las ramas de `? :`, `&&` y `||`. Hoy la app no tiene
+  ninguno;
 - **cobertura y mutación**: 15b-4.
 
 Por eso `CLAUDE.md` mantiene que nada se sube sin verificarlo antes.
