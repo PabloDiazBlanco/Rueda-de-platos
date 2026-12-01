@@ -45,7 +45,7 @@ function Figuras({ genero, valores, seleccionado, onTocar, alto, conRotulos, idi
             key={slug + i}
             d={p}
             fill={colorSeries(valores[g] || 0)}
-            stroke={seleccionado === g ? "#1f4d38" : "none"}
+            stroke={seleccionado === g ? "var(--green-dark)" : "none"}
             strokeWidth={seleccionado === g ? 5 : 0}
             onClick={onTocar ? () => onTocar(g) : undefined}
             style={onTocar ? { cursor: "pointer" } : undefined}
@@ -63,8 +63,8 @@ function Figuras({ genero, valores, seleccionado, onTocar, alto, conRotulos, idi
       <g transform={`translate(${f.w - e.x0},${-e.y0})`}>{pinta(e)}</g>
       {conRotulos && (
         <>
-          <text x={f.w / 2} y={H + 50} fontSize={46} textAnchor="middle" fill="#6b6a5e" fontFamily={FUENTE_TEXTO}>{t(idioma, "cuerpo.mapa.frente")}</text>
-          <text x={f.w + e.w / 2} y={H + 50} fontSize={46} textAnchor="middle" fill="#6b6a5e" fontFamily={FUENTE_TEXTO}>{t(idioma, "cuerpo.mapa.espalda")}</text>
+          <text x={f.w / 2} y={H + 50} fontSize={46} textAnchor="middle" fill="var(--ink-soft)" fontFamily={FUENTE_TEXTO}>{t(idioma, "cuerpo.mapa.frente")}</text>
+          <text x={f.w + e.w / 2} y={H + 50} fontSize={46} textAnchor="middle" fill="var(--ink-soft)" fontFamily={FUENTE_TEXTO}>{t(idioma, "cuerpo.mapa.espalda")}</text>
         </>
       )}
     </svg>

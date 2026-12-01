@@ -178,6 +178,7 @@ export function useEntreno(data) {
   useEffect(() => () => {
     quitarEscuchas.current.forEach((q) => q());
     soltarTodosLosMeses();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al desmontar
   }, []);
 
   // ---------- Meses ----------
@@ -426,6 +427,7 @@ export function useEntreno(data) {
         // se reintentará la próxima vez que se abra la app
       }
     })();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- una vez, en cuanto hay catálogo y datos (comprobado); las funciones usan el motor de su ref
   }, [catalogo, data]);
 
   // El paso de las copias viejas del aparato (diseño §5.1; opsDeLasCopiasViejas y hacerLasCopiasViejas,
@@ -485,6 +487,7 @@ export function useEntreno(data) {
     }
     document.addEventListener("visibilitychange", alVolver);
     return () => document.removeEventListener("visibilitychange", alVolver);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- el escuchador se pone una vez; sostener usa el motor de su ref
   }, []);
 
   // ---------- El entreno en curso ----------
@@ -499,6 +502,7 @@ export function useEntreno(data) {
   const idBorrador = borrador ? borrador.id : null;
   useEffect(() => {
     sostenerMesDeLaSesion();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- solo cuando cambia la sesión en curso (su id o su inicio)
   }, [sesionDelBorrador && sesionDelBorrador.id, sesionDelBorrador && sesionDelBorrador.inicio]);
   // M2 (D2): si el entreno en curso pasa a ser **otro** por un cambio de otro aparato, la capa se cierra sola (queda la
   // pastilla con el del otro aparato). Si es la misma sesión que se pone al día, sigue abierta. También se cierra (por

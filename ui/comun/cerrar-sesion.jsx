@@ -138,6 +138,7 @@ function ConfirmarCerrarSesion({ onCancel, idioma, fueraDeLaApp = false }) {
     if (!esperando || saliendo) return;
     if (pend.porEnviar === 0 && pend.noSaldran === 0) salir();
     else if (!pend.puedeEsperar) setEsperando(false);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- solo reacciona a lo pendiente; salir y saliendo son los de la pintada en curso
   }, [esperando, pend.porEnviar, pend.noSaldran, pend.puedeEsperar]);
 
   const texto = { fontFamily: FUENTE_TEXTO, fontSize: 13.5, color: "var(--ink)", margin: 0, lineHeight: 1.45 };

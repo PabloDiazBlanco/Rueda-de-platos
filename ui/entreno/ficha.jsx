@@ -60,6 +60,7 @@ export function useTodasLasSesiones(entreno) {
       vivo = false;
       document.removeEventListener("visibilitychange", alVolver);
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- se prepara una vez; la lectura la pide el efecto de abajo cuando cambia el índice
   }, []);
   useEffect(() => {
     if (document.visibilityState === "visible") leer.current();

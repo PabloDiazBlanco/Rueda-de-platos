@@ -13,5 +13,6 @@ export function useMesesDeComidas(datos, lista) {
   useEffect(() => {
     const usos = clave ? clave.split(",").map((m) => datos.usarMesDeComidas(m)) : [];
     return () => usos.forEach((u) => u.soltar());
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- la clave resume datos y la lista: solo se vuelve a pedir si cambian los meses
   }, [clave]);
 }

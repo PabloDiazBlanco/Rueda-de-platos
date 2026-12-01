@@ -36,10 +36,10 @@ function Pierna({ cx, lado }) {
   const f = (x) => cx + x * lado;
   return (
     <>
-      <path d={`M${f(-13)},256 Q${f(-19)},232 ${f(-19)},210 Q${f(-19)},188 ${f(-9)},180 Q${f(2)},173 ${f(12)},176 Q${f(20)},180 ${f(20)},196 Q${f(21)},218 ${f(15)},240 Q${f(12)},254 ${f(10)},258 Z`} fill="#fffdf7" stroke="#d9d3c3" strokeWidth={1.5} />
+      <path d={`M${f(-13)},256 Q${f(-19)},232 ${f(-19)},210 Q${f(-19)},188 ${f(-9)},180 Q${f(2)},173 ${f(12)},176 Q${f(20)},180 ${f(20)},196 Q${f(21)},218 ${f(15)},240 Q${f(12)},254 ${f(10)},258 Z`} fill="var(--card)" stroke="#d9d3c3" strokeWidth={1.5} />
       <path d={`M${f(-11)},186 Q${f(-7)},180 ${f(-2)},180 M${f(1)},179 Q${f(6)},176 ${f(10)},178 M${f(12)},179 Q${f(16)},180 ${f(18)},185`} stroke="#d9d3c3" strokeWidth={1.1} fill="none" />
-      <path d={`M${f(-15)},232 L${f(15)},232 L${f(16)},244 L${f(-16)},244 Z`} fill="#fffdf7" stroke="#d9d3c3" strokeWidth={1} />
-      <rect x={cx - 16} y={236} width={32} height={4} fill="#d9a441" />
+      <path d={`M${f(-15)},232 L${f(15)},232 L${f(16)},244 L${f(-16)},244 Z`} fill="var(--card)" stroke="#d9d3c3" strokeWidth={1} />
+      <rect x={cx - 16} y={236} width={32} height={4} fill="var(--mustard)" />
       <path d={`M${f(-18)},242 L${f(18)},242 L${f(34)},362 L${f(-36)},362 Z`} fill="#2c4a3e" />
       <path d={`M${f(10)},242 L${f(18)},242 L${f(34)},362 L${f(20)},362 Z`} fill="#24403a" />
       <path d={`M${f(-18)},242 L${f(18)},242 L${f(19)},250 L${f(-19)},250 Z`} fill="#24403a" />
@@ -52,8 +52,8 @@ function Pierna({ cx, lado }) {
 const RAYAS = [];
 for (let k = KG_MIN * 2; k <= KG_MAX * 2; k++) {
   const kg = k / 2, x = (kg - KG_MIN) * V.PX, entero = k % 2 === 0, cinco = kg % 5 === 0;
-  RAYAS.push(<line key={"r" + k} x1={x} y1={V.y + V.h} x2={x} y2={V.y + V.h - (cinco ? 14 : entero ? 9 : 5)} stroke="#2b2b26" strokeWidth={cinco ? 1.4 : 0.8} />);
-  if (cinco) RAYAS.push(<text key={"t" + k} x={x} y={V.y + 15} fontSize={10} textAnchor="middle" fill="#2b2b26" fontFamily={SANS} fontWeight={700}>{kg}</text>);
+  RAYAS.push(<line key={"r" + k} x1={x} y1={V.y + V.h} x2={x} y2={V.y + V.h - (cinco ? 14 : entero ? 9 : 5)} stroke="var(--ink)" strokeWidth={cinco ? 1.4 : 0.8} />);
+  if (cinco) RAYAS.push(<text key={"t" + k} x={x} y={V.y + 15} fontSize={10} textAnchor="middle" fill="var(--ink)" fontFamily={SANS} fontWeight={700}>{kg}</text>);
 }
 
 // `valor`: el texto del campo; `onCambiar(texto)`; `pesoPerfil`: donde descansa la cinta sin nada escrito.
@@ -65,6 +65,7 @@ export function Bascula({ valor, onCambiar, onEnter, pesoPerfil, idioma, etiquet
     if (quieto) return;
     temporizador.current = setTimeout(() => setFase("subido"), 1300);
     return () => clearTimeout(temporizador.current);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al montar: la animación de subirse a la báscula
   }, []);
   const saltar = () => { if (fase === "sube") { clearTimeout(temporizador.current); setFase("subido"); } };
 
@@ -114,7 +115,7 @@ export function Bascula({ valor, onCambiar, onEnter, pesoPerfil, idioma, etiquet
           <rect x={V.cx - V.ancho / 2} y={V.y - 12} width={V.ancho} height={V.h + 24} rx="14" fill="#6fb5a6" />
           <rect x={V.cx - V.ancho / 2} y={V.y - 14} width={V.ancho} height={V.h + 22} rx="14" fill="#86c4b6" />
           <rect x={V.x - 4} y={V.y - 4} width={V.w + 8} height={V.h + 8} rx="7" fill="#5c9e8f" />
-          <rect x={V.x} y={V.y} width={V.w} height={V.h} rx="5" fill="#fffdf7" />
+          <rect x={V.x} y={V.y} width={V.w} height={V.h} rx="5" fill="var(--card)" />
           <g clipPath="url(#bascula-cristal)">
             <g className="cinta" style={{ transform: `translateX(${desplazamiento}px)` }}>{RAYAS}</g>
           </g>
@@ -122,10 +123,10 @@ export function Bascula({ valor, onCambiar, onEnter, pesoPerfil, idioma, etiquet
           <path d={`M${V.x + 8},${V.y + 4} L${V.x + 22},${V.y + 4}`} stroke="#fff" strokeWidth="2.5" strokeLinecap="round" opacity="0.7" pointerEvents="none" />
           {/* La línea roja fija y la lupa */}
           <line x1={V.cx} y1={V.y - 2} x2={V.cx} y2={V.y + V.h + 2} stroke="#c2452d" strokeWidth="2" />
-          <circle cx={V.cx} cy={LUPA.cy} r={LUPA.r} fill="#fffdf7" stroke="#5c9e8f" strokeWidth="4" />
+          <circle cx={V.cx} cy={LUPA.cy} r={LUPA.r} fill="var(--card)" stroke="#5c9e8f" strokeWidth="4" />
           <circle cx={V.cx} cy={LUPA.cy} r={LUPA.r} fill="none" stroke="#fff" strokeWidth="1" opacity="0.8" />
           <path d={`M${V.cx - 13},${LUPA.cy - 12} Q${V.cx - 5},${LUPA.cy - 19} ${V.cx + 4},${LUPA.cy - 18}`} stroke="#fff" strokeWidth="2.5" fill="none" strokeLinecap="round" opacity="0.9" />
-          <text x={V.cx} y={LUPA.cy + LUPA.r - 6} fontSize="5.5" textAnchor="middle" fill="#6b6a5e" fontFamily={SANS} fontWeight="700">kg</text>
+          <text x={V.cx} y={LUPA.cy + LUPA.r - 6} fontSize="5.5" textAnchor="middle" fill="var(--ink-soft)" fontFamily={SANS} fontWeight="700">kg</text>
         </g>
         <g className="pierna pierna-izq"><Pierna cx={104} lado={1} /></g>
         <g className="pierna pierna-der"><Pierna cx={196} lado={-1} /></g>
@@ -143,7 +144,7 @@ export function Bascula({ valor, onCambiar, onEnter, pesoPerfil, idioma, etiquet
           position: "absolute", left: `${((V.cx - 20) / 300) * 100}%`, top: `${((LUPA.cy - 12) / 360) * 100}%`,
           width: `${(40 / 300) * 100}%`, height: `${(20 / 360) * 100}%`, border: "none", background: "transparent",
           textAlign: "center", padding: 0, outline: "none", fontFamily: SERIF, fontSize: 16, letterSpacing: -0.4,
-          color: "#2b2b26", WebkitAppearance: "none", appearance: "none",
+          color: "var(--ink)", WebkitAppearance: "none", appearance: "none",
         }}
       />
     </div>

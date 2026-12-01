@@ -89,6 +89,7 @@ function CampoNumero({ id, valor, campo, tipo, ajustes, idioma, onCambio, etique
     // Si el valor cambia desde fuera (copiar «anterior», precarga, otra unidad), se actualiza el texto,
     // salvo que lo tecleado ya signifique lo mismo.
     if (deTexto(campo, texto, tipo, ajustes) !== (valor ?? null)) setTexto(aTexto(campo, valor, tipo, ajustes, idioma));
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- a propósito: el texto solo se rehace si el valor o las unidades cambian desde fuera
   }, [valor, ajustes.unidadPeso, ajustes.unidadDistancia]);
   return (
     <input

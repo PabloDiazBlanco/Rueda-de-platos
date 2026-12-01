@@ -53,7 +53,7 @@ export const MUSCULOS_SERIES = [
   "gluteos", "cuadriceps", "isquios", "gemelos", "aductores",
 ];
 
-const red =(x, d = 1) => (x === null || x === undefined ? null : Math.round(x * 10 ** d) / 10 ** d);
+const red = (x, d = 1) => (x === null || x === undefined ? null : Math.round(x * 10 ** d) / 10 ** d);
 const media = (xs) => { const ys = xs.filter((v) => v !== null && v !== undefined && Number.isFinite(v)); return ys.length ? ys.reduce((a, b) => a + b, 0) / ys.length : null; };
 function diasEntre(a, b) {
   const utc = (d) => Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10)));

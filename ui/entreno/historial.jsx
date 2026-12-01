@@ -50,6 +50,7 @@ export function HistorialView({ entreno, idioma, navegar }) {
       vivo = false;
       uso.soltar();
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al cambiar de mes: usarMes es del hook del entreno
   }, [mes]);
 
   const todasDelMes = entreno.sesionesDeMes(mes);
@@ -178,6 +179,7 @@ export function DetalleSesionView({ entreno, idioma, navegar, params, onAbrirEje
       vivo = false;
       uso.soltar();
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al cambiar de mes: usarMes es del hook del entreno
   }, [mes]);
 
   const sesion = entreno.sesionesDeMes(mes).find((s) => s.id === id);

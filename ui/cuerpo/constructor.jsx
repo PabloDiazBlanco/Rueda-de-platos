@@ -173,6 +173,7 @@ export function ConstructorView({ data, datos, premium, entreno, cuerpo, idioma,
   const [semanas, setSemanas] = useState(13);
   const [lectura, setLectura] = useState(null);
   const montaje = spec || (listo ? montajeDe(PREGUNTAS.find((p) => p.tema === tema) || PREGUNTAS[0], serie) : null);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- objetivos y lo que usa de entreno cambian con serie, que ya está; entreno es un objeto nuevo en cada pintada
   const resultado = useMemo(() => (montaje && listo ? calcularResultado(montaje, serie, objetivos, semanas, idioma, entreno) : null), [montaje, serie, semanas, idioma, listo]);
 
   const volver = <BackLink label={t(idioma, "barra.informes")} onClick={() => navegar("cuerpo-informes")} />;

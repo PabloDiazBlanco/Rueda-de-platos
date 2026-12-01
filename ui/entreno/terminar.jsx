@@ -124,6 +124,7 @@ export function TerminarEntreno({ entreno, idioma, onVolver, onGuardado }) {
     if (inicio === aLocal(s.inicio)) return s.inicio;
     const d = new Date(inicio);
     return Number.isNaN(d.getTime()) || !anioEntrenoValido(d.getTime()) ? s.inicio : d.toISOString();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- s.inicio es el de la sesión que se termina, fijo desde que empezó
   }, [inicio]);
   // Cómo quedaría guardada: sin las series sin hacer ni los ejercicios vacíos.
   const final = terminarSesion(s, Date.now(), { nombre, esfuerzo, nota, inicio: inicioISO, gimnasio });

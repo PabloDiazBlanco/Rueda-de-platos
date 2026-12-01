@@ -28,8 +28,8 @@ import { leerPeriodoLocal } from "./periodo.jsx";
 export const COLORES_SERIE = ["var(--green)", "var(--citrus)", "var(--berry)", "var(--coffee)"];
 const TINTA = "var(--ink)";
 const SUAVE = "var(--ink-soft)";
-const FONDO = "#e6e2d6";
-const PAPEL = "#f1ede0";
+export const FONDO = "#e6e2d6"; // el gris de «sin dato»; también el de las barras vacías de Pasos y Sueño
+const PAPEL = "var(--paper)";
 
 // ---------- Formatos ----------
 export const num = (v, idioma, dec = 0) => (v === null || v === undefined || Number.isNaN(v) ? "—" : formatoNumero(v, idioma, dec));
@@ -126,7 +126,7 @@ export function Linea({ datos, color = "var(--green)", referencia = null, refTxt
       {referencia !== null && (
         <>
           <line x1={x0} y1={Y(referencia)} x2={x1} y2={Y(referencia)} stroke="var(--mustard)" strokeWidth={1.5} strokeDasharray="5 4" />
-          <Txt x={x0 + 4} y={Y(referencia) - 4} c="var(--mustard-dark)" w={700} s={7.5} paintOrder="stroke" stroke="#fffdf7" strokeWidth={3}>{refTxt}</Txt>
+          <Txt x={x0 + 4} y={Y(referencia) - 4} c="var(--mustard-dark)" w={700} s={7.5} paintOrder="stroke" stroke="var(--card)" strokeWidth={3}>{refTxt}</Txt>
         </>
       )}
       <EjeX etiquetas={datos.map((q) => q.etiqueta)} X={X} y={alto - 4} />
@@ -191,7 +191,7 @@ export function Dispersion({ p, ejeX, ejeY, decX = 0, decY = 0, uX = "", uY = ""
       <line x1={x0} y1={y0} x2={x0} y2={y1} stroke={FONDO} />
       {n >= 3 && <line x1={X(ax)} y1={Y(aa + bb * ax)} x2={X(bx)} y2={Y(aa + bb * bx)} stroke="var(--mustard)" strokeWidth={1.5} strokeDasharray="4 4" />}
       {p.map((q, i) => (
-        <circle key={i} cx={X(q[0])} cy={Y(q[1])} r={n > 40 ? 3.4 : 4.6} fill={colorDe ? tono(colorDe(q)) : "var(--green)"} fillOpacity={colorDe ? 1 : 0.75} stroke="#fffdf7"
+        <circle key={i} cx={X(q[0])} cy={Y(q[1])} r={n > 40 ? 3.4 : 4.6} fill={colorDe ? tono(colorDe(q)) : "var(--green)"} fillOpacity={colorDe ? 1 : 0.75} stroke="var(--card)"
           {...tocable(onLeer, `${q[2] || ""}: ${conUnidad(q[0], uX, idioma, decX)} · ${conUnidad(q[1], uY, idioma, decY)}${colorDe ? ` · ${colorTxt} ${num(colorDe(q), idioma, 1)}` : ""}`)} />
       ))}
       <Txt x={x1} y={y1 + 14} a="end" s={8}>{ejeX}</Txt>
@@ -201,7 +201,7 @@ export function Dispersion({ p, ejeX, ejeY, decX = 0, decY = 0, uX = "", uY = ""
       <Txt x={x0 - 4} y={y1} a="end" s={7.5}>{num(ay, idioma, decY)}</Txt>
       {colorDe && (
         <>
-          <defs><linearGradient id="cuerpo-grad-color" x1="0" x2="1"><stop offset="0" stopColor="rgb(214,230,216)" /><stop offset="1" stopColor="#1f4d38" /></linearGradient></defs>
+          <defs><linearGradient id="cuerpo-grad-color" x1="0" x2="1"><stop offset="0" stopColor="rgb(214,230,216)" /><stop offset="1" stopColor="var(--green-dark)" /></linearGradient></defs>
           <rect x={x1 - 80} y={134} width={50} height={7} rx={3.5} fill="url(#cuerpo-grad-color)" />
           <Txt x={x1 - 84} y={141} a="end" s={7.5}>{`${colorTxt}: ${num(ac, idioma, 1)}`}</Txt>
           <Txt x={x1 - 26} y={141} s={7.5}>{num(bc, idioma, 1)}</Txt>
@@ -282,7 +282,7 @@ export function Normalizadas({ filas, onLeer, idioma }) {
         return (
           <g key={k}>
             <path d={trazo(vals.map((v) => (v === null ? null : norm(v))), X, Y)} fill="none" stroke={color} strokeWidth={2.2} strokeLinejoin="round" opacity={0.9} />
-            {vals.map((v, i) => (v === null ? null : <circle key={i} cx={X(i)} cy={Y(norm(v))} r={n > 40 ? 1.8 : 2.8} fill="#fffdf7" stroke={color} strokeWidth={1.4} {...tocable(onLeer, `${f.datos[i].larga} · ${f.nombre}: ${conUnidad(v, f.unidad, idioma, f.dec)}`)} />))}
+            {vals.map((v, i) => (v === null ? null : <circle key={i} cx={X(i)} cy={Y(norm(v))} r={n > 40 ? 1.8 : 2.8} fill="var(--card)" stroke={color} strokeWidth={1.4} {...tocable(onLeer, `${f.datos[i].larga} · ${f.nombre}: ${conUnidad(v, f.unidad, idioma, f.dec)}`)} />))}
             <circle cx={8 + k * 74} cy={8} r={3.5} fill={color} />
             <Txt x={14 + k * 74} y={11} s={7.5}>{f.nombre}</Txt>
           </g>
@@ -335,6 +335,9 @@ export function TablaXYZ({ tabla, nombres, unidadZ, decZ, decX, decY, onLeer, id
 // (e) Tiras de calor: una fila por variable, de claro (bajo) a oscuro (alto), cada fila con su escala.
 export function Tiras({ filas, onLeer, idioma }) {
   if (!filas.length) return null;
+  // Los colores de las cuatro variables (--green, --citrus, --berry, --coffee) en número: `mezcla` los aclara con cuentas,
+  // y con var() no podría. Si el tema cambia, se cambian aquí también.
+  // eslint-disable-next-line fooddraft/color-del-tema -- se mezclan con números (abajo)
   const COLOR_HEX = ["#2f6b4f", "#c2662d", "#8a3b5e", "#6b4423"];
   const n = filas[0].datos.length, x0 = 70, x1 = 296, w = (x1 - x0) / Math.max(1, n), alto = 22;
   const mezcla = (hex, k) => {
@@ -555,6 +558,7 @@ function useComidasDeLaVentana(datos, data, entreno) {
       () => { if (vivo) setEstado({ listo: true, faltan: true }); }
     );
     return () => { vivo = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a propósito: no con cada foto de data (comentario de arriba)
   }, [conDatos, desde, primero]);
   return { ...estado, antes };
 }

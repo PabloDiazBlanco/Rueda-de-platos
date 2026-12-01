@@ -42,8 +42,8 @@ const C = {
   tomate: "#e4573d", tomateDentro: "#f08a70", pepita: "#f6e3a0", hoja: "#4f9a4f",
   pasta: "#efc75e", filete: "#c07a48", fileteRaya: "#9a5a30", fileteTostado: "#8f4f28", fileteTostadoRaya: "#5e2f17",
   sarten: "#3b3b38", sartenDentro: "#4a4a45", mango: "#2f2f2c", vitroAro: "#55554f", vitroPunto: "#77756c",
-  manga: "#fffdf7", mangaBorde: "#e2dccb", puno: "#2f6b4f", munon: "#f3dcc0", munonBorde: "#d9b994", mangoCuchillo: "#3a3a3a",
-  estante: "#f3e6d0", lata: "#e4573d", tarro: "#d9a441", bote: "#f4efe2", botella: "#7fae4f", caja: "#c99d62", lampara: "#8a7a5c",
+  manga: "var(--card)", mangaBorde: "#e2dccb", puno: "var(--green)", munon: "#f3dcc0", munonBorde: "#d9b994", mangoCuchillo: "#3a3a3a",
+  estante: "#f3e6d0", lata: "#e4573d", tarro: "var(--mustard)", bote: "#f4efe2", botella: "#7fae4f", caja: "#c99d62", lampara: "#8a7a5c",
 };
 
 export function reducirMovimiento() {
@@ -274,6 +274,7 @@ export function PensandoCocina({ idioma }) {
     const cambio = setInterval(() => setFrase((f) => (f + 1) % N_FRASES), CAMBIO_FRASE_MS);
     timers.push(setTimeout(() => { clearInterval(cambio); setTarda(true); }, AVISO_TARDA_MS));
     return () => { timers.forEach(clearTimeout); clearInterval(cambio); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al montar: la animación de la espera
   }, []);
 
   const texto = tarda ? t(idioma, "queCocino.pensando.tarda") : t(idioma, "queCocino.pensando.frase" + (frase + 1));

@@ -23,6 +23,7 @@ export function AvisoActividad({ entreno, data, idioma, navegar, enActividad = f
   // Se leen una vez (R4, S3b): el actual ya lo escucha el hook, y el anterior solo cambia con una corrección o una importación.
   useEffect(() => {
     entreno.leerMeses([mesHoy, mesAntes]).catch(() => {});
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- a propósito: se leen una vez al montar (comentario de arriba)
   }, []);
 
   if (!entreno.catalogo) return null;

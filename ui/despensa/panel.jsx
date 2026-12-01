@@ -41,6 +41,7 @@ export function MarcoPanel({ titulo, fondo, tema, reducido, onCerrar, escapeActi
     if (reducido) return undefined;
     const id = requestAnimationFrame(() => setVisible(true));
     return () => cancelAnimationFrame(id);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al montar: la entrada suave
   }, []);
 
   // Mientras está abierto, la pantalla de debajo no se desplaza.
@@ -60,6 +61,7 @@ export function MarcoPanel({ titulo, fondo, tema, reducido, onCerrar, escapeActi
     }
     window.addEventListener("keydown", alPulsar);
     return () => window.removeEventListener("keydown", alPulsar);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- el escuchador cambia con escapeActivo; cerrar es la de esta misma capa
   }, [escapeActivo]);
 
   return (

@@ -25,6 +25,7 @@ export function SelectorEjercicio({ entreno, idioma, titulo, multiple = true, on
   const nombre = (e) => nombreEjercicio(e, idioma);
   const resultados = useMemo(
     () => buscarEjercicios(entreno.lista, texto, nombre, { musculo, equipo, soloFavoritos, soloPropios }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- nombre solo depende de idioma, que ya está
     [entreno.lista, texto, musculo, equipo, soloFavoritos, soloPropios, idioma]
   );
 

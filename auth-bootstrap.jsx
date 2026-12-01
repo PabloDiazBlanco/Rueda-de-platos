@@ -1543,6 +1543,7 @@ function VerificarCorreoScreen({ user, onVerificado }) {
   React.useEffect(() => {
     const creada = Date.parse(user.metadata && user.metadata.creationTime) || 0;
     if (!leerEnvioVerificacion(user.uid) && Date.now() - creada < 10 * 60 * 1000) enviar();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al montar: el primer correo de una cuenta recién creada sale una vez
   }, []);
 
   // Quien abre el enlace en el mismo móvil vuelve a esta pestaña: se comprueba solo, sin tener que pulsar nada.
@@ -1556,6 +1557,7 @@ function VerificarCorreoScreen({ user, onVerificado }) {
       document.removeEventListener("visibilitychange", alVolver);
       window.removeEventListener("focus", alVolver);
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- los escuchadores se ponen una vez; comprobar es de esta misma pantalla y mira sus refs
   }, []);
 
   // Cuenta atrás del reenvío, segundo a segundo mientras dura.
@@ -1564,6 +1566,7 @@ function VerificarCorreoScreen({ user, onVerificado }) {
     if (restante <= 0) return undefined;
     const id = setTimeout(() => setAhora(Date.now()), 1000);
     return () => clearTimeout(id);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- restante sale de ahora y enviadoEn, que ya están
   }, [ahora, enviadoEn]);
 
   const ocupado = estado !== "";

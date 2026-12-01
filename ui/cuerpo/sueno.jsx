@@ -13,7 +13,7 @@ import { t } from "i18n";
 import { SUENO_MIN, SUENO_MAX, CALIDADES, calidadDeCara, caraDeCalidad, redondearCuarto, mediaSinHuecos } from "cuerpo-diario";
 import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
 import { TextoSuave, fechaDia, DIAS_CORTOS } from "../entreno/comun.jsx";
-import { Linea, Lectura, num, aDatos } from "./graficas.jsx";
+import { Linea, Lectura, num, aDatos, FONDO } from "./graficas.jsx";
 
 // Recomendación de consenso para adultos: 7 horas o más por noche (Academia Americana de Medicina del
 // Sueño y Sociedad de Investigación del Sueño, Watson et al., 2015, J Clin Sleep Med 11:591). Es la raya
@@ -40,6 +40,7 @@ function Cara({ k, size = 24 }) {
   );
 }
 // Tono de la calidad (de 1 a 10) para el punto de cada barra: más verde cuanto mejor.
+// eslint-disable-next-line fooddraft/color-a-mano -- un color calculado, uno por cada calidad
 const tonoCalidad = (c) => `hsl(${142 - (10 - c) * 9}, ${35 + c * 3}%, ${58 - c * 2.6}%)`;
 
 function Tarjeta({ titulo, sub, children }) {
@@ -80,6 +81,7 @@ export function SuenoView({ cuerpo, idioma, navegar }) {
     const b = deEsaNoche || cuerpo.ultimoSueno(fecha) || { horas: 7, calidad: 6 };
     setHoras(b.horas);
     setCara(caraDeCalidad(b.calidad) ?? 2);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- a propósito: el formulario se pone al día con la noche y lo guardado, no mientras se toca
   }, [fecha, !!cuerpo.diario, claveNoche]);
   useEffect(() => {
     if (!aviso) return;
@@ -160,7 +162,7 @@ export function SuenoView({ cuerpo, idioma, navegar }) {
               <button key={d.fecha} onClick={() => setFecha(d.fecha)} aria-pressed={activa}
                 aria-label={`${fechaDia(d.fecha + "T12:00:00", idioma)}: ${h === null ? t(idioma, "cuerpo.sueno.sinApuntar") : horasTexto(h, idioma)}. ${t(idioma, "cuerpo.sueno.tocaCorregir")}`}
                 style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", gap: 3, height: "100%", background: activa ? "var(--green-soft)" : "none", border: "none", borderRadius: 8, padding: "2px 0", fontFamily: FUENTE_TEXTO, fontSize: 10, color: "var(--ink-soft)" }}>
-                <div style={{ width: "70%", maxWidth: 26, height: h ? (h / SUENO_MAX) * 70 : 4, borderRadius: "6px 6px 3px 3px", background: h ? "var(--green)" : "#e6e2d6", position: "relative" }}>
+                <div style={{ width: "70%", maxWidth: 26, height: h ? (h / SUENO_MAX) * 70 : 4, borderRadius: "6px 6px 3px 3px", background: h ? "var(--green)" : FONDO, position: "relative" }}>
                   {d.sueno && d.sueno.calidad && <i style={{ position: "absolute", left: "50%", top: -9, width: 8, height: 8, marginLeft: -4, borderRadius: "50%", border: "1.5px solid var(--card)", background: tonoCalidad(d.sueno.calidad) }} />}
                 </div>
                 <span>{dias[dow]}</span>

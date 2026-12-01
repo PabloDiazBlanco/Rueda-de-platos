@@ -21,6 +21,7 @@ export function useMesesDelEntreno(entreno, lista) {
   useEffect(() => {
     const usos = clave ? clave.split(",").map((m) => entreno.usarMes(m)) : [];
     return () => usos.forEach((u) => u.soltar());
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- la clave resume la lista: solo se vuelve a pedir si cambian los meses
   }, [clave]);
 }
 

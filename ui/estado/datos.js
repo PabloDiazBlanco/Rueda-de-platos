@@ -409,6 +409,7 @@ export function useDatos() {
       if (quitarEstadoMotor.current) quitarEstadoMotor.current();
       soltarTodo();
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- una vez: el motor se monta al cargar y se suelta al salir
   }, []);
 
   function hacer(nombre, args) {

@@ -11,6 +11,7 @@ import { t } from "i18n";
 import { PASOS_MAX } from "cuerpo-diario";
 import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
 import { fechaDia, DIAS_CORTOS, formatoNumero } from "../entreno/comun.jsx";
+import { FONDO } from "./graficas.jsx";
 
 const ESCALA_BARRAS = 14000; // una barra llena = 14.000 pasos (los días con más se cortan arriba)
 
@@ -25,6 +26,7 @@ export function PasosHoy({ cuerpo, idioma, navegar }) {
   const escribiendo = useRef(false);
   const editado = useRef(false);
   const textoGuardado = (g) => (g === null ? "" : formatoNumero(g, idioma, 0));
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- textoGuardado solo depende de idioma, que ya está
   useEffect(() => { if (!escribiendo.current) setTexto(textoGuardado(guardados)); }, [guardados, idioma]);
   if (!cuerpo.diario) return null;
 
@@ -72,7 +74,7 @@ export function PasosHoy({ cuerpo, idioma, navegar }) {
           const dow = (new Date(d.fecha + "T12:00:00").getDay() + 6) % 7;
           return (
             <div key={d.fecha} style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", gap: 3, height: "100%", fontFamily: FUENTE_TEXTO, fontSize: 10, color: d.fecha === hoy ? "var(--ink)" : "var(--ink-soft)", fontWeight: d.fecha === hoy ? 700 : 400 }}>
-              <div style={{ width: "70%", maxWidth: 26, height: d.pasos !== null ? Math.max(3, (Math.min(d.pasos, ESCALA_BARRAS) / ESCALA_BARRAS) * 56) : 4, borderRadius: "6px 6px 3px 3px", background: d.pasos !== null ? "var(--green)" : "#e6e2d6" }} />
+              <div style={{ width: "70%", maxWidth: 26, height: d.pasos !== null ? Math.max(3, (Math.min(d.pasos, ESCALA_BARRAS) / ESCALA_BARRAS) * 56) : 4, borderRadius: "6px 6px 3px 3px", background: d.pasos !== null ? "var(--green)" : FONDO }} />
               <span>{dias[dow]}</span>
             </div>
           );

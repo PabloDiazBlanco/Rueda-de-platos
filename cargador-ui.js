@@ -203,7 +203,7 @@ export async function cargarApp({ base = "./", entrada = "app.jsx", cacheTransfo
     const modulo = { exports: {} };
     ejecutados.set(ruta, modulo);
     cargados.push(ruta);
-    // eslint-disable-next-line no-new-func
+    // eslint-disable-next-line no-new-func -- ejecuta el código de la app que Babel acaba de transformar (nada de fuera)
     new Function("require", "module", "exports", fuente)((e) => requerir(ruta, e), modulo, modulo.exports);
     return modulo.exports;
   }

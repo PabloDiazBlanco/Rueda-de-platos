@@ -95,11 +95,13 @@ export function VistaGimnasio({ entreno, idioma, navegar, empezar, onVista }) {
 
   // El índice que se ve ya cuenta los entrenos terminados que aún no han llegado a la cuenta (R4, S3b): la cola no se suma
   // aparte.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- ejercicioDe sale del catálogo, que ya está
   const ultimaVez = useMemo(() => ultimaVezPorZona(entreno.indice, ejercicioDe), [entreno.indice, entreno.catalogo]);
   const estados = useMemo(() => estadoZonas({ ultimaVez, hoy, inicioSemana }), [ultimaVez, hoy, inicioSemana]);
   const sesionesSemana = useMemo(() => {
     const meses = [...new Set([mesLunes, entreno.mesActual()])];
     return meses.flatMap((mes) => entreno.sesionesDeMes(mes)).filter((s) => fechaLocal(s.inicio) >= lunes);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- sesionesDeMes lee entreno.meses y entreno.cola, que ya están; mesLunes sale de lunes
   }, [entreno.meses, entreno.cola, lunes]);
   const semana = useMemo(() => diasEntrenadosSemana(sesionesSemana, hoy, inicioSemana), [sesionesSemana, hoy, inicioSemana]);
   // La pizarra: series de esta semana de los cinco grupos de los avisos (pecho, espalda, pierna, hombros, brazos).
@@ -108,6 +110,7 @@ export function VistaGimnasio({ entreno, idioma, navegar, empezar, onVista }) {
     const porZona = {};
     Object.entries(porMusculo).forEach(([m, n]) => { const z = zonaDeMusculo(m); if (z) porZona[z] = (porZona[z] || 0) + n; });
     return { grupos: ["pecho", "espalda", "pierna", "hombros", "brazos"].map((zona) => ({ zona, n: porZona[zona] || 0 })), entrenos: sesionesSemana.length };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- ejercicioDe sale del catálogo, que casi nunca cambia con el dibujo abierto; se rehace con la semana
   }, [sesionesSemana, lunes]);
 
   const rutinas = (entreno.catalogo && entreno.catalogo.rutinas) || [];
@@ -126,6 +129,7 @@ export function VistaGimnasio({ entreno, idioma, navegar, empezar, onVista }) {
     window.addEventListener("resize", medir);
     return () => {
       window.removeEventListener("resize", medir);
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- a propósito: al desmontar se paran todos los temporizadores que haya en ese momento
       tiempos.current.forEach(clearTimeout);
     };
   }, []);
@@ -161,6 +165,7 @@ export function VistaGimnasio({ entreno, idioma, navegar, empezar, onVista }) {
       setPista(t(idioma, "fitdraft.pista.saltar"));
       mapa.current.entrada();
     } else alEntrar();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- una vez, cuando se sabe dónde empieza el dibujo (yaEntro)
   }, [arriba]);
   function alEntrar() {
     setEntrando(false);

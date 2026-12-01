@@ -403,6 +403,7 @@ export const MapaGimnasio = forwardRef(function MapaGimnasio(props, ref) {
     }
     el.addEventListener("wheel", rueda, { passive: false });
     return () => el.removeEventListener("wheel", rueda);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- el escuchador de la rueda se pone una vez; aplicar mueve el mapa por sus refs
   }, []);
 
   // ---------- la puerta: entrar andando (solo la primera vez al día, lo decide la vista) ----------
@@ -468,6 +469,7 @@ export const MapaGimnasio = forwardRef(function MapaGimnasio(props, ref) {
       st.tiempos.forEach(clearTimeout);
       if (st.animCam) st.animCam.parar();
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al montar: el mapa se mueve por refs, sin repintar
   }, []);
 
   // Pasear o dejar de pasear: la cámara va al avatar o vuelve a ver el edificio entero.
@@ -479,6 +481,7 @@ export const MapaGimnasio = forwardRef(function MapaGimnasio(props, ref) {
     if (joyRef.current) joyRef.current.style.display = "none";
     if (pasear) { moverCamara({ x: st.av.x, y: st.av.y - 20, s: 1.15 }, 450); comprobarCerca(); }
     else { st.cerca = null; setCerca(null); moverCamara(vistaInicial(), 450); }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al cambiar entre explorar y pasear; las funciones mueven el mapa por sus refs
   }, [pasear]);
 
   useImperativeHandle(ref, () => ({
@@ -536,6 +539,7 @@ export const MapaGimnasio = forwardRef(function MapaGimnasio(props, ref) {
         })}
       </g>
     );
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- C es TEMA_GIMNASIO, que no cambia
   }, [paradas, siguiente, modo]);
 
   const caminoDibujo = camino && modo !== "mini" ? (() => {
@@ -560,6 +564,7 @@ export const MapaGimnasio = forwardRef(function MapaGimnasio(props, ref) {
       avatar={<g ref={avatarRef} pointerEvents="none"><AvatarChibi genero={genero} /></g>}
       refLejos={lejosRef} refCerca={cercaRef} puertaRef={puertaRef}
     />
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- caminoDibujo sale de camino (y del modo, fijo en cada mapa)
   ), [pre, estados, tinte, idioma, pizarra, semana, resaltadaVista, siguienteEst, saluda, ruta, camino, genero]);
 
   // Tras cada pintado, la cámara y el avatar vuelven a su sitio (React no toca esos atributos, pero un

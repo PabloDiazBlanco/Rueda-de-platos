@@ -37,6 +37,7 @@ export function MiniMapaPaseo({ entreno, idioma, sesion, paso, onSaltar }) {
     api.camara({ ...api.centroDe(desde), s: 1 });
     const id = setTimeout(() => api.caminarA(hacia, { duracion: 2400, sinCamino: true }), 350);
     return () => clearTimeout(id);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al montar: el paseo de una máquina a la otra se anima una vez
   }, []);
 
   if (!hacia) return null;

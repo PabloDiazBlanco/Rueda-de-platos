@@ -40,6 +40,7 @@ export function DrawerMenu({ open, onClose, tab, area, setTab, onIrAArea, idioma
     <>
       <div
         onClick={onClose}
+        // eslint-disable-next-line fooddraft/color-a-mano -- el velo casi negro de detrás del menú lateral, solo aquí
         style={{ position: "fixed", inset: 0, background: "rgba(20,20,19,0.4)", zIndex: 40 }}
       />
       <div
