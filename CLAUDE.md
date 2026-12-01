@@ -67,8 +67,8 @@ de `logica/`...): `documentacion/pruebas-automaticas.md`, «ESLint».
 - Entre archivos de la interfaz, ruta relativa **con extensión** (`"../comun/modal.jsx"`); `logica/`, React y
   lucide, por nombre corto.
 - Nada importado de otro archivo de `ui/` se usa al cargarse el módulo (fuera de funciones): así los ciclos
-  entre archivos no dan problemas. Un archivo que no importa nada (`ui/estilos.js`) nunca está en un ciclo y sí se
-  puede; ESLint marca el uso al cargar de uno que forma ciclo con el que lo usa.
+  entre archivos no dan problemas. Lo de un archivo que no forma ciclo de imports con el que lo usa (como
+  `ui/estilos.js`, que no importa nada) sí se puede; ESLint marca el uso al cargar de uno que forma ciclo.
 - Estilos en línea; colores **siempre** como variables de tema (`Shell` en `ui/marco/cabecera.jsx`; dibujos:
   `ui/despensa/tema.js`, `ui/entreno/gimnasio-tema.js`); macros con `--macro-prot`, `--macro-grasa` (oliva) y
   `--macro-carb`; tipografías con `FUENTE_TEXTO`, `FUENTE_TITULOS` y `FUENTE_MONO` de `ui/estilos.js` (nunca

@@ -124,8 +124,9 @@ quedan `local/`, `.claude/` y lo que generan las herramientas.
 - además, `no-self-compare`, `array-callback-return` (un `.map` que no devuelve nada), `no-template-curly-in-string`
   (`"${x}"` con comillas normales), `no-unmodified-loop-condition`, `no-unreachable-loop`, `no-constructor-return` y
   las de ejecutar texto como código (`no-eval`, `no-implied-eval`, `no-new-func`);
-- en el navegador, las globales con nombre corriente (`name`, `event`, `status`, `top`...) no se pueden usar sueltas:
-  una variable mal escrita leería la del navegador en vez de dar error;
+- en el navegador, las globales con nombre corriente (`name`, `event`, `status`, `history`, `self`, `top`...) no se
+  pueden usar sueltas: una variable mal escrita, o un prop que se olvidó sacar, leería la del navegador en vez de dar
+  error. Solo `location` se puede, porque `auth-bootstrap.jsx` la usa suelta a propósito;
 - **hooks de React**: uno dentro de un `if`, de un bucle o después de un `return` es un **error** (`rules-of-hooks`:
   React los cuenta por orden y la pantalla se rompe); un efecto que usa un dato que no está en su lista es un **aviso**
   (`exhaustive-deps`, D4 del plan: tiene falsos avisos, a veces se deja fuera a propósito).
@@ -134,36 +135,41 @@ quedan `local/`, `.claude/` y lo que generan las herramientas.
 
 | Regla | Qué mira | Dónde |
 |---|---|---|
-| `clave-i18n` | Cada `t(idioma, "clave")` existe en los cinco diccionarios de `logica/i18n.js`. Con una plantilla o una suma (`` `feedback.${k}.asunto` ``), que alguna clave encaje y que las que encajan estén en los cinco. Una variable sola no se puede mirar (la cubren los prefijos de `validacion/`) | la app |
-| `color-del-tema` | Un color que el tema de Shell ya tiene, escrito a mano: se escribe `var(--…)` (también vale en un `fill` de SVG) | `ui/` |
-| `color-a-mano` (aviso) | Un color que el tema no tiene: o va al tema, o es justo lo que toca (un gris de gráfica, uno calculado) | `ui/` |
+| `clave-i18n` | Cada `t(idioma, "clave")` existe en los cinco diccionarios de `logica/i18n.js`. Con una plantilla o una suma (`` `feedback.${k}.asunto` ``), que alguna clave encaje (lo variable puede ir vacío) y que las que encajan estén en los cinco. También las claves que se escriben en datos para pasarlas a `t()` más tarde, en las propiedades `labelKey`, `textoKey` y `tituloKey`. Y `t("clave")` sin el idioma es un error | la app |
+| `texto-en-jsx` | Nunca texto suelto en el JSX, ni en los atributos que lee una persona (`title`, `placeholder`, `aria-label`, `alt`): saldría igual en los cinco idiomas. Las palabras que no se traducen (unidades, marcas, las letras P, G y C de los macros) están en `TEXTOS_QUE_NO_SE_TRADUCEN` de `eslint.config.mjs` | la app |
+| `color-del-tema` | Un color que el tema de Shell ya tiene, escrito a mano: se escribe `var(--…)` (también vale en un `fill` de SVG, dentro de la app) | `ui/` |
+| `color-a-mano` (aviso) | Un color que el tema no tiene: o va al tema, o es justo lo que toca (un color calculado) y lleva su excepción con el porqué | `ui/` |
 | `fuente-a-mano` | Un nombre de fuente de `ui/estilos.js` («Georgia», «IBM Plex Mono»...) escrito a mano | `ui/` |
-| `localstorage-con-try` | `localStorage` solo dentro de un `try` (también desde un `.forEach` dentro de él; no desde un `setTimeout` o un evento, que se ejecutan después). Sin él, el modo privado de algunos navegadores rompe la pantalla | la app |
-| `sin-storage-list` | Nunca `storage.list()`: lee la colección entera en Firestore | la app |
-| `sin-overflow-a-mano` | Nunca `document.body.style.overflow` a mano (salvo en `ui/comun/bloqueo-scroll.js`): `useBloqueoScroll` | la app |
+| `localstorage-con-try` | `localStorage` y `sessionStorage` solo dentro de un `try`: cualquier uso de la global (también `Object.keys(localStorage)` o guardarla en otra variable), porque con las cookies bloqueadas el navegador lanza ya al leerla; `typeof localStorage` sí se puede. Vale el `try` de fuera desde un `.forEach`, un `.sort`… (se ejecutan en el momento), no desde un `setTimeout` o un evento (después) | la app |
+| `sin-storage-list` | Nunca `storage.list()` (ni `const { list } = window.storage`): lee la colección entera en Firestore | la app |
+| `sin-overflow-a-mano` | Nunca el `overflow` de `document.body` o `document.documentElement` a mano (también `overflowX`/`Y` y `setProperty`), salvo en `ui/comun/bloqueo-scroll.js`: `useBloqueoScroll` | la app |
 | `react-importado` | Un archivo con JSX importa `React` (Babel lo convierte en `React.createElement`) | la app |
-| `ui-sin-uso-al-cargar` | Lo importado de un archivo **que forma un ciclo de imports con este** no se usa al cargarse el módulo (fuera de una función): según el orden de carga valdría `undefined`. Un archivo sin imports (`ui/estilos.js`) nunca está en un ciclo, así que se puede usar al cargar; si mañana alguien crea un ciclo, el error sale entonces | `ui/` |
+| `ui-sin-uso-al-cargar` | Lo importado de un archivo **que forma un ciclo de imports con este** no se usa al cargarse el módulo (fuera de una función): según el orden de carga valdría `undefined`. Lo de un archivo que no forma ciclo con este (como `ui/estilos.js`, que no importa nada) sí se puede usar al cargar: `cargador-ui.js` lo ejecuta entero antes. Si mañana alguien crea el ciclo, el error sale entonces | `ui/` |
 | `no-restricted-imports` | `logica/` solo importa módulos de `logica/`, por su nombre corto del importmap de `index.html` (ni `ui/`, ni React, ni rutas relativas) | `logica/` |
 
 Lo que no se considera color a mano: el blanco y el negro (con o sin transparencia: la letra de un botón, una
 sombra) y las **transparencias de un color del tema** (`rgba(31,77,56,0.35)` es `--green-dark` al 35 %: con `var()`
-no se puede escribir sin `color-mix()`, que los iPhone anteriores a iOS 16.2 no entienden). Y no se miran los colores
-de los archivos que dibujan con su paleta fija a propósito: la comida y la cocina, la báscula, la animación de «¿Qué
-cocino?», los tuppers de «Generar», el cuerpo del mapa corporal, las banderas, las gráficas de Cuerpo y la imagen de
-«Compartir» (un `<canvas>`, que no entiende variables). La lista y el porqué de cada uno, en `eslint.config.mjs`.
-`ui/despensa/tema.js` y `ui/entreno/gimnasio-tema.js` son de colores, como Shell: los dibujos leen de ellos.
+no se puede escribir sin `color-mix()`, que los iPhone anteriores a iOS 16.2 no entienden). En los archivos que
+dibujan con su paleta propia (la báscula, la animación de «¿Qué cocino?», los tuppers de «Generar», el cuerpo del mapa
+corporal y las gráficas de Cuerpo) no se avisa de sus colores propios, pero **los del tema sí se marcan**: van con
+`var(--…)`. Solo en tres no se mira nada: la comida y la cocina (un marrón de pan que coincide con `--coffee` es
+casualidad, no «el café de la app»), las banderas y la imagen de «Compartir» (un `<canvas>`, que no entiende
+variables). La lista y el porqué de cada uno, en `eslint.config.mjs`. `ui/despensa/tema.js` y
+`ui/entreno/gimnasio-tema.js` son de colores, como Shell: los dibujos leen de ellos.
 
 **Excepciones en el código**: una línea que hace a propósito lo que una regla prohíbe lleva
 `// eslint-disable-next-line <regla> -- <por qué>`, siempre con el porqué. Si la regla deja de marcar esa línea, el
-comentario sobra y ESLint lo marca como error, para que no se acumulen excepciones viejas. Hoy hay tres:
-`new Function` en `cargador-ui.js` (ejecuta lo que Babel acaba de transformar), la expresión regular de caracteres de
-control de `logica/xlsx.js` (quitarlos es lo que busca) y el bucle de `sesionDeEnvio` de `logica/sincro-motor.js`
-(`vivo` lo cambia `cerrar()` durante el `await`, y ESLint no lo ve).
+comentario sobra y ESLint lo marca como error, para que no se acumulen excepciones viejas. Las que hay:
+- `exhaustive-deps`, en cada efecto o `useMemo` que deja algo fuera a propósito (casi siempre: «solo al montar», o lo que
+  falta sale de otra cosa que ya está en la lista, o se lee de un `ref`);
+- `new Function` en `cargador-ui.js` (ejecuta lo que Babel acaba de transformar), la expresión regular de caracteres de
+  control de `logica/xlsx.js` (quitarlos es lo que busca) y el bucle de `sesionDeEnvio` de `logica/sincro-motor.js`
+  (`vivo` lo cambia `cerrar()` durante el `await`, y ESLint no lo ve);
+- tres colores: `COLOR_HEX` de las gráficas (se mezclan con números), el tono calculado de la calidad del sueño y el velo
+  del menú lateral.
 
-**Los avisos que hay**: los de `exhaustive-deps`, que se repasan uno a uno cuando se toca cada pantalla (casi todos
-dejan algo fuera a propósito y lo explican en un comentario), y unos pocos colores que el tema no tiene (el gris de
-fondo de las barras de Pasos y Sueño, el color calculado de la calidad del sueño y el velo del menú lateral). Si uno
-resulta ser un fallo, se arregla; si no, se queda.
+**Hoy no hay ningún aviso**, así que cualquiera que salga es nuevo. Se mira cada uno: si es un fallo, se arregla; si
+es a propósito, se deja con su excepción y su porqué.
 
 ## Publicar
 
@@ -208,9 +214,12 @@ remoto (`git push origin --delete <rama>`).
    - **`functions/`**: la salida de `node --test` de la prueba que falla.
    - **Construir la web**: qué archivo de la app no llega igual a la web compilada.
    - **ESLint**: `archivo:línea:columna  error  mensaje  (regla)`, agrupado por archivo. Cada mensaje de las reglas
-     propias dice qué hacer. En GitHub, cada hallazgo sale además junto a su línea en la pestaña de cambios, y el
-     resumen trae los errores uno a uno y los avisos contados por regla. Si falla «Las reglas propias, con sus
-     casos», lo que está mal es una regla (o su prueba), no la app.
+     propias dice qué hacer. En GitHub, cada error sale además como anotación en la página de la ejecución (GitHub
+     enseña las 10 primeras de cada paso), y el resumen trae los errores uno a uno y los avisos contados por regla,
+     con la lista entera desplegable. Si falla «Las reglas propias, con sus casos», lo que está mal es una regla (o su
+     prueba), no la app. Si sale «ci/eslint.config.mjs no ha podido cargar…», es que `logica/i18n.js` o
+     `ui/estilos.js` ya no se pueden cargar en Node (un import por nombre corto, algo del navegador al cargarse): la
+     configuración los necesita así, para leer los diccionarios y las fuentes.
 4. Para ver qué pasó en el navegador: el artefacto **informe-navegador** de la ejecución (14 días) trae el informe
    de Playwright con una captura y la **traza** (`npx playwright show-trace trace.zip`, o arrastrarla a
    `trace.playwright.dev`), que deja ver la página paso a paso.
@@ -233,6 +242,11 @@ Que todo esté en verde no quiere decir que la app funcione. Hoy no se prueba:
   los ve (la app no escribe así, y el arranque y `validacion/` cubren lo que cargan);
 - **que un import por nombre corto exista**: ESLint no conoce el importmap (lo cubren las comprobaciones fijas y
   `validacion/`);
+- **una clave de texto que llega en una variable** desde fuera de `labelKey`, `textoKey` y `tituloKey` (la etiqueta de
+  una pestaña, `a.etiqueta`…): solo la miran los prefijos de `validacion/` (la navegación y los bloques nuevos), no
+  todas;
+- **un uso al cargar escondido**: una función que se llama al cargar el módulo (`const X = crear()`) y usa lo importado
+  de un archivo en ciclo, o un campo `static` de una clase. ESLint solo ve el uso directo;
 - **cobertura y mutación**: 15b-4.
 
 Por eso `CLAUDE.md` mantiene que nada se sube sin verificarlo antes.
