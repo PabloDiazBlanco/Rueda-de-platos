@@ -57,14 +57,18 @@ archivo de `ui/` fuera de `archivos.json`, el grupo «Carga de la interfaz»; un
 «Navegación por áreas»). Lo demás lo marcan las comprobaciones fijas de cada push
 (`node ci/comprobaciones-fijas.mjs`, también a mano): rutas con mayúsculas mal puestas, registros que faltan,
 librerías distintas entre páginas y `CACHE_NAME` o `CACHE_CDN` sin subir. Mover un archivo de `logica/` solo obliga
-a cambiar esas entradas: dentro, todo se importa por nombre corto.
+a cambiar esas entradas: dentro, todo se importa por nombre corto. Y ESLint, en cada push, lee el código: lo que casi
+seguro es un fallo (un nombre sin declarar, un hook en un `if`...) y las reglas de esta página que se ven en el código
+(claves de texto en los cinco idiomas, colores y fuentes a mano, `localStorage` sin `try`, `storage.list()`, imports
+de `logica/`...): `documentacion/pruebas-automaticas.md`, «ESLint».
 
 ## Al escribir en `ui/`
 - Todo archivo con JSX: `import React from "react"`.
 - Entre archivos de la interfaz, ruta relativa **con extensión** (`"../comun/modal.jsx"`); `logica/`, React y
   lucide, por nombre corto.
 - Nada importado de otro archivo de `ui/` se usa al cargarse el módulo (fuera de funciones): así los ciclos
-  entre archivos no dan problemas.
+  entre archivos no dan problemas. Un archivo que no importa nada (`ui/estilos.js`) nunca está en un ciclo y sí se
+  puede; ESLint marca el uso al cargar de uno que forma ciclo con el que lo usa.
 - Estilos en línea; colores **siempre** como variables de tema (`Shell` en `ui/marco/cabecera.jsx`; dibujos:
   `ui/despensa/tema.js`, `ui/entreno/gimnasio-tema.js`); macros con `--macro-prot`, `--macro-grasa` (oliva) y
   `--macro-carb`; tipografías con `FUENTE_TEXTO`, `FUENTE_TITULOS` y `FUENTE_MONO` de `ui/estilos.js` (nunca
@@ -123,8 +127,8 @@ habitual: van de la mano de los PDF divulgativos. Mantén ese tono; no lo recort
    `await (await import("cargador-ui")).cargarApp({ base: "../" })`. O pide a Pablo que lo pruebe en la app
    real.
 6. Lógica de cálculo nueva sin casos → caso nuevo en `tests.js`, con el valor esperado calculado a mano.
-7. La rama, subida a GitHub, en verde en Actions («Calidad»): repite 2-4 en Linux, abre las páginas sin sesión y
-   pasa las pruebas de `functions/` (`documentacion/pruebas-automaticas.md`).
+7. La rama, subida a GitHub, en verde en Actions («Calidad»): repite 2-4 en Linux, abre las páginas sin sesión,
+   pasa las pruebas de `functions/` y ESLint (`documentacion/pruebas-automaticas.md`).
 
 No des un cambio de lógica por terminado sin pasar por `validacion/`.
 
