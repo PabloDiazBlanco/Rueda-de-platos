@@ -59,6 +59,8 @@ tester.run("clave-i18n", rules["clave-i18n"], {
     { code: conT(`t("a.uno");`), errors: [{ message: /t\(\) necesita el idioma y la clave/ }] },
     { code: `const META = { proteina: { labelKey: "a.tres" } };`, errors: [{ message: /«a\.tres» no está/ }] },
     { code: `const V = [{ textoKey: "a.dos" }];`, errors: [{ message: /Falta el texto en eu: «a\.dos»/ }] },
+    { code: `const a = <Paso tituloKey="a.tres" />;`, errors: [{ message: /«a\.tres» no está/ }] }, // también como prop
+    { code: `const a = <Paso labelKey={"a.dos"} />;`, errors: [{ message: /Falta el texto en eu/ }] },
     { code: conT(`t(idioma, "no.existe");`), errors: [{ message: /«no\.existe» no está en el diccionario español/ }] },
     { code: conT(`t(idioma, "a.dos");`), errors: [{ message: /Falta el texto en eu: «a\.dos»/ }] },
     { code: conT(`t(idioma, cond ? "a.uno" : "a.tres");`), errors: [{ message: /«a\.tres» no está/ }] },
@@ -193,9 +195,16 @@ tester.run("texto-en-jsx", rules["texto-en-jsx"], {
     `const a = <h1>FoodDraft</h1>;`,
     `const a = <i title={nombre} aria-label={t(idioma, "a.uno")} />;`,
     `const a = <div className="caja" data-x="hola" />;`, // atributos que no lee nadie
+    "const a = <span>{`${n} kg`}</span>;", // el trozo fijo de la plantilla es una unidad
+    `const a = <style>{"body { color: red; font-size: 16px }"}</style>;`, // el CSS de un <style> no es texto
+    `const a = <span>{abierto ? t(idioma, "a.uno") : "·"}</span>;`,
   ],
   invalid: [
     { code: `const a = <button>Guardar</button>;`, errors: [{ message: /Texto suelto en la interfaz \(«Guardar»\)/ }] },
+    { code: `const a = <b>{"Guardar"}</b>;`, errors: 1 }, // entre llaves
+    { code: `const a = <b>{ok ? "Sí" : "No"}</b>;`, errors: 2 }, // las dos ramas
+    { code: `const a = <b>{hecho && "Listo"}</b>;`, errors: 1 },
+    { code: "const a = <b>{`${n} veces`}</b>;", errors: 1 },
     { code: `const a = <span>{n} kg al día</span>;`, errors: 1 },
     { code: `const a = <input placeholder="Buscar" />;`, errors: 1 },
     { code: `const a = <img alt={"Foto del plato"} />;`, errors: 1 },

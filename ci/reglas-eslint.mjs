@@ -178,6 +178,12 @@ function reglaClaveI18n(diccionarios) {
           if (!PROPIEDADES_CON_CLAVE.has(nombre)) return;
           comprobar(prop.value, patronesDeClave(prop.value));
         },
+        // Y como prop de un componente: <Paso tituloKey="cuestionario.….titulo" />
+        JSXAttribute(a) {
+          if (a.name.type !== "JSXIdentifier" || !PROPIEDADES_CON_CLAVE.has(a.name.name) || !a.value) return;
+          const v = a.value.type === "JSXExpressionContainer" ? a.value.expression : a.value;
+          comprobar(v, patronesDeClave(v));
+        },
       };
     },
   };
@@ -497,9 +503,27 @@ function reglaTextoEnJsx(permitidos) {
           : n?.type === "TemplateLiteral" && n.expressions.length === 0
             ? n.quasis[0].value.cooked
             : null;
+      // Los textos fijos de lo que va entre llaves como hijo: una cadena, los trozos fijos de una plantilla
+      // (`${n} kg` → «kg»), las dos ramas de un `? :` y lo de detrás de un `&&` o un `||`.
+      function textosFijos(n, salida) {
+        if (!n) return salida;
+        if (n.type === "Literal" && typeof n.value === "string") salida.push([n, n.value]);
+        else if (n.type === "TemplateLiteral") salida.push([n, n.quasis.map((q) => q.value.cooked).join(" ")]);
+        else if (n.type === "ConditionalExpression") {
+          textosFijos(n.consequent, salida);
+          textosFijos(n.alternate, salida);
+        } else if (n.type === "LogicalExpression") textosFijos(n.right, salida);
+        return salida;
+      }
+      const esStyle = (el) => el?.type === "JSXElement" && el.openingElement.name.type === "JSXIdentifier" && el.openingElement.name.name === "style";
       return {
         JSXText(n) {
           mirar(n, n.value);
+        },
+        // {"Guardar"}, {cond ? "Sí" : "No"}... como hijo de una etiqueta (no el CSS de un <style>, ni un atributo)
+        JSXExpressionContainer(c) {
+          if (c.parent?.type === "JSXAttribute" || esStyle(c.parent)) return;
+          for (const [nodo, texto] of textosFijos(c.expression, [])) mirar(nodo, texto);
         },
         JSXAttribute(a) {
           if (a.name.type !== "JSXIdentifier" || !ATRIBUTOS_QUE_SE_LEEN.has(a.name.name)) return;
