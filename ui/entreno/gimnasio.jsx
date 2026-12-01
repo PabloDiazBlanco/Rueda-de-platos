@@ -41,9 +41,11 @@ const INICIO_RUTA = [ENTRADA_DENTRO.x, ENTRADA_DENTRO.y - 150];
 const cosaDe = (tipo, id) => (tipo === "est" ? ESTACION[id] : tipo === "sitio" ? SITIO[id] : ZONA[id]);
 
 export const MapaGimnasio = forwardRef(function MapaGimnasio(props, ref) {
+  // Los avisos hacia fuera (onZona, onSitio, onTocar, onCamara y alEntrar) no se sacan aquí: se leen de `p.current`
+  // (abajo), que siempre tiene los últimos, porque los llaman manejadores que se crean una sola vez.
   const {
     pre, idioma, genero = "mujer", estados, tinte = true, pizarra, semana, paradas = [], siguiente = null, resaltada = null,
-    modo = "explorar", pasear = false, onZona, onSitio, onTocar, onCamara, alEntrar, saluda = false,
+    modo = "explorar", pasear = false, saluda = false,
     margenArriba = 40, margenAbajo = 90, estilo,
   } = props;
   const lienzoRef = useRef(null);

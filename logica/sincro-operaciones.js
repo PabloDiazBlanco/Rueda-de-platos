@@ -56,7 +56,6 @@ export const MOTIVOS = Object.freeze({
   MAL_FORMADA: "malFormada", //  la entrada de la cola no tiene nombre o `creada` (no debería pasar nunca)
 });
 
-const esObjeto = (x) => !!x && typeof x === "object" && !Array.isArray(x);
 const textoError = (e) => String((e && (e.message || e.code)) || e).slice(0, 300);
 
 // ---------- El registro ----------

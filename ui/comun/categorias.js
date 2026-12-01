@@ -15,15 +15,9 @@ export const CATEGORY_META = {
   especial: { labelKey: "categoria.especial", icon: Sparkles, color: "var(--mustard-dark)", bg: "var(--mustard-soft)" },
 };
 
-// Qué categorías "hoja" pertenecen a cada grupo de la pantalla de Configuración.
-// Un único origen de datos: sirve tanto para saber a qué grupo pertenece una categoría
-// (para el botón "volver") como para pintar las tarjetas de cada grupo.
+// Qué categorías "hoja" pertenecen a cada grupo de la pantalla de Configuración: un único origen de
+// datos para pintar las tarjetas de cada grupo. (Hasta 15b-2 había aquí también `groupOfCat`, para el
+// botón "volver"; ya no la usaba nadie y la quitó ESLint.)
 export const MACRO_CATS = ["proteina", "carbo", "verdura", "grasa"];
 
 export const ESPECIALES_CATS = ["desayuno", "media_manana", "merienda", "cerrado", "especial"];
-
-function groupOfCat(cat) {
-  if (MACRO_CATS.includes(cat)) return "macros-root";
-  if (ESPECIALES_CATS.includes(cat)) return "especiales-root";
-  return "config-root";
-}

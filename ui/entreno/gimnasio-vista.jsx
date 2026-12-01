@@ -143,7 +143,7 @@ export function VistaGimnasio({ entreno, idioma, navegar, empezar, onVista }) {
     tiempos.current.push(setTimeout(() => setFrase(null), 6500));
   }
   function fraseDeHoy() {
-    let guardada = null;
+    let guardada;
     try { guardada = JSON.parse(leer(CLAVE_MONITOR) || "null"); } catch (e) { guardada = null; }
     const f = fraseMonitor({ estados, ultimaSesion: ultimaVez.ultima, hoy, guardada });
     if (f.nueva) escribir(CLAVE_MONITOR, JSON.stringify({ fecha: f.fecha, situacion: f.situacion, indice: f.indice, grupo: f.grupo }));

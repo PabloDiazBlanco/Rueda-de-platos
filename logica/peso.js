@@ -69,7 +69,7 @@ const MESES_CORTOS = {
   eu: ["urt.", "ots.", "mar.", "api.", "mai.", "eka.", "uzt.", "abu.", "ira.", "urr.", "aza.", "abe."],
 };
 export function formatFechaCorta(fechaStr, idioma = "es") {
-  const [y, m, d] = fechaStr.split("-").map(Number);
+  const [, m, d] = fechaStr.split("-").map(Number);
   const meses = MESES_CORTOS[idioma] || MESES_CORTOS.es;
   return idioma === "eu" ? `${meses[m - 1]} ${d}` : `${d} ${meses[m - 1]}`;
 }

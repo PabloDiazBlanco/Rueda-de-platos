@@ -53,8 +53,7 @@ export const MUSCULOS_SERIES = [
   "gluteos", "cuadriceps", "isquios", "gemelos", "aductores",
 ];
 
-const ms = (f) => (typeof f === "number" ? f : new Date(f).getTime());
-const red = (x, d = 1) => (x === null || x === undefined ? null : Math.round(x * 10 ** d) / 10 ** d);
+const red =(x, d = 1) => (x === null || x === undefined ? null : Math.round(x * 10 ** d) / 10 ** d);
 const media = (xs) => { const ys = xs.filter((v) => v !== null && v !== undefined && Number.isFinite(v)); return ys.length ? ys.reduce((a, b) => a + b, 0) / ys.length : null; };
 function diasEntre(a, b) {
   const utc = (d) => Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10)));
@@ -247,7 +246,7 @@ export function valores(serie, id, periodo = "semana", semanas = Infinity) {
   }
   const todas = serie.semanas.map((s) => {
     const xs = s.dias.map(v.dia).filter((x) => x !== null && x !== undefined);
-    let valor = null;
+    let valor;
     if (v.agg === "suma") valor = xs.length ? xs.reduce((a, b) => a + b, 0) : null;
     else if (v.agg === "max") valor = xs.length ? Math.max(...xs) : null;
     else valor = xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null;

@@ -178,7 +178,7 @@ export async function descargarTodosMisDatos(idioma) {
   let favoritos;
   let menus;
   let despensa;
-  let cambiosSinGuardar = [];
+  let cambiosSinGuardar;
   try {
     const motor = window.motor;
     if (!motor) throw new Error("Sin el motor de sincronización no se sabe qué hay sin guardar");

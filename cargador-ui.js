@@ -156,7 +156,7 @@ export async function cargarApp({ base = "./", entrada = "app.jsx", cacheTransfo
       try {
         js = Babel.transform(fuente, { ...OPCIONES_BABEL, filename: ruta }).code;
       } catch (e) {
-        throw new Error(`Error de sintaxis en ${ruta}: ${e.message}`);
+        throw new Error(`Error de sintaxis en ${ruta}: ${e.message}`, { cause: e });
       }
       if (clave) nuevos.push({ ruta, clave, js });
     }

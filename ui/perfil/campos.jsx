@@ -205,7 +205,6 @@ export function ObjetivoFields({ objetivo, setObjetivo, sexo, anioNacimiento, al
       <Field label={t(idioma, "campo.objetivoActual")}>
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           {Object.keys(OBJETIVO_ETAPAS).map((key) => {
-            const etapa = OBJETIVO_ETAPAS[key];
             return (
               <button
                 key={key}

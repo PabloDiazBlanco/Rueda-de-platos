@@ -50,7 +50,7 @@ function leer(rel) {
 const listados = new Map();
 function nombresEn(dirRel) {
   if (!listados.has(dirRel)) {
-    let nombres = null;
+    let nombres;
     try {
       nombres = fs.readdirSync(path.join(RAIZ, dirRel));
     } catch {

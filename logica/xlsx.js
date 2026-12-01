@@ -52,6 +52,7 @@ export function textoXml(valor) {
   let s = String(valor);
   if (typeof s.toWellFormed === "function") s = s.toWellFormed();
   return s
+    // eslint-disable-next-line no-control-regex -- quitar los caracteres de control es justo lo que se busca (XML no los admite)
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]/g, "")
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
 }

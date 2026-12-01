@@ -139,7 +139,7 @@ function perfilBase(overrides = {}) {
 export function crearGrupos(mod, carga) {
   const {
     calcularObjetivosPerfil, calcularTendenciaPeso, evaluarTendencia, esCambioRadical,
-    esDiaSugeridoPeso, calcularListaCompra, fechaISO, resumenNutrientesSemana, calcularResumenMensual,
+    esDiaSugeridoPeso, calcularListaCompra, resumenNutrientesSemana, calcularResumenMensual,
   } = mod;
 
   return [

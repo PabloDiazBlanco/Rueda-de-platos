@@ -309,9 +309,9 @@ export function useEntreno(data) {
   function refrescarCola() {
     const motor = motorRef.current;
     if (!motor) return;
-    let entradas = [];
-    let enMemoria = [];
-    let est = {};
+    let entradas;
+    let enMemoria;
+    let est;
     try {
       const e = motor.entradas();
       entradas = [...e.guardadas, ...e.soloEnMemoria];

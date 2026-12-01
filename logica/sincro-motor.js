@@ -277,7 +277,7 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
       if (!vivo || !ent.almacenLocal || typeof ent.almacenLocal.claves !== "function") return;
       const actual = leerGuardada({ arreglar: true });
       if (!actual) return;
-      let nombres = [];
+      let nombres;
       try {
         nombres = ent.almacenLocal.claves();
       } catch (e) {
@@ -861,6 +861,7 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
       }
     };
     lanzar();
+    // eslint-disable-next-line no-unmodified-loop-condition -- `vivo` lo cambia cerrar() durante el await de dentro
     while (enMarcha.size && vivo) {
       await Promise.race(enMarcha);
       if (puedeEnviar()) lanzar();

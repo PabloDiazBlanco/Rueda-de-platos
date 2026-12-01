@@ -1788,7 +1788,7 @@ function grupoMotorPestanas() {
           const propia = p1.almacenLocal.getItem(claveColaPestana("t1", UID)) !== null && p1.almacenLocal.getItem(claveCola(UID)) === null;
           p1.motor.cerrar();
           A.conectar();
-          const p2 = await abrir(m, A, { ids: "y", idPestana: "t2" });
+          await abrir(m, A, { ids: "y", idPestana: "t2" });
           await m.avanzar(5 * MIN);
           const a5 = diasNube(nube);
           await m.avanzar(7 * MIN);

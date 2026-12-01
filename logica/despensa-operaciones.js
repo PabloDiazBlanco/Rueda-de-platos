@@ -273,7 +273,7 @@ const OPERACIONES = {
       if (yaAplicada(P, ctx.id) || P.items.some((i) => i.id === a.idNuevo) || selloDe(P, rItem(a.idNuevo)) !== SELLO_CERO) return hecha();
       const sello = selloDeOperacion(ctx);
       const existente = P.items.find((i) => i.foodId === a.foodId && i.zona === a.zona && tieneGramos(i) === !!a.conCantidad);
-      let d = P;
+      let d;
       if (existente && a.conCantidad) {
         const r = moverEntrada(P, existente.id, redondear(a.gramos), sello, ctx.id, ctx.ahora);
         d = conFilas(r.P, [r.fila]);

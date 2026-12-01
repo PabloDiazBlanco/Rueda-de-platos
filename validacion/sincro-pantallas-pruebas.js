@@ -19,7 +19,7 @@ import { CLAVE_DIARIO, CLAVE_FAVORITOS, CLAVES_CUERPO, OPERACIONES_CUERPO } from
 import { OPERACIONES_ENTRENO } from "entreno-operaciones";
 import { AREAS_DEL_MOTOR, juntarAreas, registroDeLaApp } from "sincro-registro";
 import { OPERACIONES_COMIDAS_MESES, claveMesComidas, mesesDelLegado } from "comidas-meses";
-import { comparar, json, T0, MIN, HORA, DIA, crearMundo, crearNube, crearAparato, abrir, estadosCola, escriturasDe, canon } from "./sincro-pruebas.js";
+import { comparar, json, T0, MIN, HORA, DIA, crearMundo, crearNube, crearAparato, abrir, estadosCola, escriturasDe } from "./sincro-pruebas.js";
 
 const D = CLAVE_DATOS;
 const REG = registroDeLaApp();
