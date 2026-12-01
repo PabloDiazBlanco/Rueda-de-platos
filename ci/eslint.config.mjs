@@ -25,10 +25,25 @@ const RAIZ = process.env.RAIZ_APP
   : path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const leer = (ruta) => readFileSync(path.join(RAIZ, ruta), "utf8");
 
+// Un módulo de la app cargado en Node. Funciona con los que no importan nada y no tocan el navegador al cargarse; si un
+// día no es así, el error dice qué pasa (si no, ESLint diría «Oops! Something went wrong!» sin más).
+async function cargarDeLaApp(ruta, para) {
+  try {
+    return await import(pathToFileURL(path.join(RAIZ, ruta)).href);
+  } catch (e) {
+    throw new Error(
+      `ci/eslint.config.mjs no ha podido cargar ${ruta} (lo necesita para ${para}): ${e.message}. ` +
+        "La configuración lo carga en Node, así que tiene que poder cargarse sin imports por nombre corto y sin usar el " +
+        "navegador al cargarse (documentacion/pruebas-automaticas.md, «Cómo leer un fallo»).",
+      { cause: e },
+    );
+  }
+}
+
 // ---------- Datos de la app que necesitan las reglas ----------
 
-// Los cinco diccionarios, del mismo logica/i18n.js que usa la app (no tiene imports, así que Node lo carga tal cual).
-const i18n = await import(pathToFileURL(path.join(RAIZ, "logica/i18n.js")).href);
+// Los cinco diccionarios, del mismo logica/i18n.js que usa la app.
+const i18n = await cargarDeLaApp("logica/i18n.js", "mirar las claves de texto");
 const diccionarios = Object.fromEntries(
   i18n.IDIOMAS_DISPONIBLES.map(({ key }) => [key, new Set(i18n.clavesDeIdioma(key))]),
 );
@@ -42,7 +57,7 @@ for (const m of leer("ui/marco/cabecera.jsx").matchAll(/"(--[\w-]+)":\s*"(#[0-9a
 
 // Los nombres de fuente de ui/estilos.js, sin las familias genéricas (serif, sans-serif, monospace), que solas no
 // dicen nada: lo que no debe aparecer a mano en ui/ es «Georgia», «IBM Plex Mono»...
-const estilos = await import(pathToFileURL(path.join(RAIZ, "ui/estilos.js")).href);
+const estilos = await cargarDeLaApp("ui/estilos.js", "saber qué nombres de fuente no van a mano");
 const GENERICAS = new Set(["serif", "sans-serif", "monospace", "cursive", "fantasy", "system-ui"]);
 const fuentes = [
   ...new Set(
@@ -60,7 +75,13 @@ const modulosLogica = Object.entries(importmap)
   .map(([nombre]) => nombre);
 if (modulosLogica.length === 0) throw new Error("eslint.config.mjs: no encuentro los módulos de logica/ en el importmap de index.html");
 
-const fooddraft = crearPlugin({ diccionarios, coloresTema, fuentes });
+// Las palabras que se escriben tal cual en el JSX porque no se traducen (fooddraft/texto-en-jsx): las unidades, las
+// marcas (CLAUDE.md, «Nombre») y dos convenciones de la app que hoy son iguales en los cinco idiomas: las letras de los
+// macros (P, G y C: proteína, grasa y carbohidratos; en inglés la grasa es «Fat», pero la app pone «G» en todos) y la
+// «x» de «3x» (veces).
+const TEXTOS_QUE_NO_SE_TRADUCEN = ["g", "kg", "cm", "km", "kcal", "RIR", "FoodDraft", "FitDraft", "P", "G", "C", "x"];
+
+const fooddraft = crearPlugin({ diccionarios, coloresTema, fuentes, textosQueNoSeTraducen: TEXTOS_QUE_NO_SE_TRADUCEN });
 
 // ---------- Qué archivos son qué ----------
 
@@ -70,17 +91,17 @@ const SW = ["sw.js"];
 const FUNCTIONS = ["functions/**/*.js"];
 const CI = ["ci/**/*.mjs"];
 
-// Globales del navegador que tienen nombres corrientes (`name`, `event`, `status`...): un nombre mal escrito o una
-// variable que se olvidó declarar no da error, sino que lee la del navegador. La lista es la de
-// confusing-browser-globals (Create React App), sin `self`, `location` y `history`, que la app usa a propósito a
-// través de `window.`, y que no confunden.
+// Globales del navegador que tienen nombres corrientes (`name`, `event`, `status`, `history`...): un nombre mal escrito
+// o una variable que se olvidó declarar no da error, sino que lee la del navegador (un prop `history` que no se sacó de
+// los props leería `window.history`, que también tiene `length`). La lista es la de confusing-browser-globals (Create
+// React App) menos `location`, que auth-bootstrap.jsx usa suelta a propósito (`location.reload()`...).
 const GLOBALES_CONFUSOS = [
   "addEventListener", "blur", "close", "closed", "confirm", "defaultStatus", "defaultstatus", "event", "external",
-  "find", "focus", "frameElement", "frames", "innerHeight", "innerWidth", "length", "locationbar", "menubar",
-  "moveBy", "moveTo", "name", "onblur", "onerror", "onfocus", "onload", "onresize", "onunload", "open", "opener",
-  "opera", "outerHeight", "outerWidth", "pageXOffset", "pageYOffset", "parent", "print", "removeEventListener",
-  "resizeBy", "resizeTo", "screen", "screenLeft", "screenTop", "screenX", "screenY", "scroll", "scrollbars",
-  "scrollBy", "scrollTo", "scrollX", "scrollY", "status", "statusbar", "stop", "toolbar", "top",
+  "find", "focus", "frameElement", "frames", "history", "innerHeight", "innerWidth", "length", "locationbar",
+  "menubar", "moveBy", "moveTo", "name", "onblur", "onerror", "onfocus", "onload", "onresize", "onunload", "open",
+  "opener", "opera", "outerHeight", "outerWidth", "pageXOffset", "pageYOffset", "parent", "print",
+  "removeEventListener", "resizeBy", "resizeTo", "screen", "screenLeft", "screenTop", "screenX", "screenY", "scroll",
+  "scrollbars", "scrollBy", "scrollTo", "scrollX", "scrollY", "self", "status", "statusbar", "stop", "toolbar", "top",
 ].map((nombre) => ({ name: nombre, message: `«${nombre}» suelto es una global del navegador: usa window.${nombre} si es lo que quieres, o declara la variable.` }));
 
 export default [
@@ -165,6 +186,7 @@ export default [
       "fooddraft/sin-storage-list": "error",
       "fooddraft/sin-overflow-a-mano": "error",
       "fooddraft/react-importado": "error",
+      "fooddraft/texto-en-jsx": "error",
     },
   },
   {
@@ -208,22 +230,32 @@ export default [
   },
   {
     // Donde viven los colores (CLAUDE.md): el tema de Shell y los de los dibujos de la despensa y del gimnasio.
-    // Y los archivos que dibujan con colores fijos a propósito, que ESLint no puede distinguir de un despiste:
+    files: ["ui/marco/cabecera.jsx", "ui/despensa/tema.js", "ui/entreno/gimnasio-tema.js"],
+    rules: { "fooddraft/color-del-tema": "off", "fooddraft/color-a-mano": "off" },
+  },
+  {
+    // Los archivos que dibujan con una paleta propia a propósito: sus colores que el tema no tiene no son un despiste,
+    // así que no se avisa de ellos. Los que el tema sí tiene se siguen marcando (van con var(--…), que en un SVG
+    // dentro de la app funciona igual), salvo en los tres archivos del bloque siguiente.
+    // - la báscula, la animación de «¿Qué cocino?», la cadena de tuppers de «Generar» y el cuerpo del mapa corporal:
+    //   dibujos con su paleta, de sus maquetas (cabecera de cada archivo);
+    // - las gráficas de Cuerpo, con su criterio de colores (cabecera de ui/cuerpo/graficas.jsx) y colores que se
+    //   mezclan con números (degradados, el tono de cada variable).
+    files: [
+      "ui/peso/bascula.jsx", "ui/premium/cocinando.jsx", "ui/menu/generando.jsx", "ui/comun/mapa-corporal.jsx",
+      "ui/cuerpo/graficas.jsx",
+    ],
+    rules: { "fooddraft/color-a-mano": "off" },
+  },
+  {
+    // Y donde tampoco se marca el color del tema, porque coincide por casualidad o no se puede escribir con var():
     // - la comida, la nevera por dentro y la cocina: «una manzana es roja en cualquier estilo» (cabecera de
-    //   ui/despensa/dibujos.jsx); los colores de la nevera ya vienen de ui/despensa/tema.js;
-    // - la báscula, la animación de «¿Qué cocino?», la cadena de tuppers de «Generar» y el cuerpo del mapa
-    //   corporal: dibujos con su paleta propia, de sus maquetas (cabecera de cada archivo);
+    //   ui/despensa/dibujos.jsx); un marrón de pan que es igual que --coffee no es «el café de la app». Los colores de
+    //   la nevera vienen de ui/despensa/tema.js;
     // - las banderas del selector de idioma, con sus colores oficiales;
-    // - las gráficas de Cuerpo, con su criterio de colores (cabecera de ui/cuerpo/graficas.jsx) y degradados que se
-    //   calculan con los números de cada color;
     // - la imagen de «Compartir», que se pinta en un <canvas>: el canvas no entiende var(--…), así que copia los
     //   colores del tema en su tabla COLORES (si el tema cambia, esa tabla se cambia a mano).
-    files: [
-      "ui/marco/cabecera.jsx", "ui/despensa/tema.js", "ui/entreno/gimnasio-tema.js",
-      "ui/despensa/alimentos.jsx", "ui/despensa/dibujos.jsx", "ui/peso/bascula.jsx", "ui/premium/cocinando.jsx",
-      "ui/menu/generando.jsx", "ui/comun/mapa-corporal.jsx", "ui/comun/idioma.jsx", "ui/cuerpo/graficas.jsx",
-      "ui/comun/compartir.jsx",
-    ],
+    files: ["ui/despensa/alimentos.jsx", "ui/despensa/dibujos.jsx", "ui/comun/idioma.jsx", "ui/comun/compartir.jsx"],
     rules: { "fooddraft/color-del-tema": "off", "fooddraft/color-a-mano": "off" },
   },
   {

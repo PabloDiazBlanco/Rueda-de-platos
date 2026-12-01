@@ -54,7 +54,8 @@ function patronesDeClave(nodo) {
   const piezas = trozos(nodo);
   if (!piezas || !piezas.some((p) => typeof p === "string" && p !== "")) return [];
   const texto = piezas.map((p) => (typeof p === "string" ? p : "…")).join("");
-  const regex = new RegExp("^" + piezas.map((p) => (typeof p === "string" ? escaparRegex(p) : ".+")).join("") + "$");
+  // Lo variable puede ir vacío ("x" + sufijo, con sufijo a veces ""): `.*`, para no marcar de más la clave base.
+  const regex = new RegExp("^" + piezas.map((p) => (typeof p === "string" ? escaparRegex(p) : ".*")).join("") + "$");
   return [{ regex, texto }];
 }
 
@@ -109,6 +110,11 @@ function esTDeI18n(context, llamada) {
   );
 }
 
+// Las propiedades que llevan una clave de texto para que otro la pase a t() más tarde (CATEGORY_META[cat].labelKey, las
+// ventajas de premium...): en la llamada solo se ve una variable, así que se mira donde se escribe. Solo estos nombres:
+// otras que acaban en «Key» no son textos (slotKey, palBaseKey, el apiKey de Firebase).
+const PROPIEDADES_CON_CLAVE = new Set(["labelKey", "textoKey", "tituloKey"]);
+
 function reglaClaveI18n(diccionarios) {
   const idiomas = Object.keys(diccionarios);
   return {
@@ -118,43 +124,59 @@ function reglaClaveI18n(diccionarios) {
       schema: [],
     },
     create(context) {
+      function comprobar(nodoClave, patrones) {
+        for (const patron of patrones) {
+          const enEspanol =
+            patron.exacta !== undefined
+              ? diccionarios.es.has(patron.exacta) ? [patron.exacta] : []
+              : [...diccionarios.es].filter((k) => patron.regex.test(k));
+          if (enEspanol.length === 0) {
+            context.report({
+              node: nodoClave,
+              message:
+                patron.exacta !== undefined
+                  ? "La clave «{{clave}}» no está en el diccionario español de logica/i18n.js: en pantalla saldría el nombre de la clave. Añádela en los cinco idiomas (es, en, ca, gl, eu)."
+                  : "Ninguna clave del diccionario español encaja con «{{clave}}» (lo variable, «…»): ¿está bien escrito el trozo fijo? Las claves van en los cinco idiomas de logica/i18n.js.",
+              data: { clave: patron.texto },
+            });
+            continue;
+          }
+          const faltan = [];
+          for (const idioma of idiomas) {
+            if (idioma === "es") continue;
+            const sinTexto = enEspanol.filter((k) => !diccionarios[idioma].has(k));
+            if (sinTexto.length) faltan.push({ idioma, sinTexto });
+          }
+          if (faltan.length) {
+            context.report({
+              node: nodoClave,
+              message:
+                "Falta el texto en {{donde}}: {{claves}}. En ese idioma saldría en español; todo texto nuevo va en los cinco diccionarios de logica/i18n.js (CLAUDE.md).",
+              data: {
+                donde: faltan.map((f) => f.idioma).join(", "),
+                claves: [...new Set(faltan.flatMap((f) => f.sinTexto))].slice(0, 4).map((k) => `«${k}»`).join(", "),
+              },
+            });
+          }
+        }
+      }
       return {
         CallExpression(llamada) {
-          if (llamada.arguments.length < 2 || !esTDeI18n(context, llamada)) return;
-          for (const patron of patronesDeClave(llamada.arguments[1])) {
-            const enEspanol =
-              patron.exacta !== undefined
-                ? diccionarios.es.has(patron.exacta) ? [patron.exacta] : []
-                : [...diccionarios.es].filter((k) => patron.regex.test(k));
-            if (enEspanol.length === 0) {
-              context.report({
-                node: llamada.arguments[1],
-                message:
-                  patron.exacta !== undefined
-                    ? "La clave «{{clave}}» no está en el diccionario español de logica/i18n.js: en pantalla saldría el nombre de la clave. Añádela en los cinco idiomas (es, en, ca, gl, eu)."
-                    : "Ninguna clave del diccionario español encaja con «{{clave}}» (lo variable, «…»): ¿está bien escrito el trozo fijo? Las claves van en los cinco idiomas de logica/i18n.js.",
-                data: { clave: patron.texto },
-              });
-              continue;
-            }
-            const faltan = [];
-            for (const idioma of idiomas) {
-              if (idioma === "es") continue;
-              const sinTexto = enEspanol.filter((k) => !diccionarios[idioma].has(k));
-              if (sinTexto.length) faltan.push({ idioma, sinTexto });
-            }
-            if (faltan.length) {
-              context.report({
-                node: llamada.arguments[1],
-                message:
-                  "Falta el texto en {{donde}}: {{claves}}. En ese idioma saldría en español; todo texto nuevo va en los cinco diccionarios de logica/i18n.js (CLAUDE.md).",
-                data: {
-                  donde: faltan.map((f) => f.idioma).join(", "),
-                  claves: [...new Set(faltan.flatMap((f) => f.sinTexto))].slice(0, 4).map((k) => `«${k}»`).join(", "),
-                },
-              });
-            }
+          if (!esTDeI18n(context, llamada)) return;
+          if (llamada.arguments.length < 2) {
+            // t("clave") sin el idioma: el texto que se busca sería el idioma, y sale la propia clave.
+            context.report({
+              node: llamada,
+              message: "t() necesita el idioma y la clave: t(idioma, \"clave\", { variables }).",
+            });
+            return;
           }
+          comprobar(llamada.arguments[1], patronesDeClave(llamada.arguments[1]));
+        },
+        Property(prop) {
+          const nombre = !prop.computed && (prop.key.type === "Identifier" ? prop.key.name : prop.key.value);
+          if (!PROPIEDADES_CON_CLAVE.has(nombre)) return;
+          comprobar(prop.value, patronesDeClave(prop.value));
         },
       };
     },
@@ -288,52 +310,90 @@ function reglaFuenteAMano(fuentes) {
 
 // ---------- localStorage, siempre con try/catch ----------
 
-// Métodos de array que llaman a su función en el momento: un `try` de fuera sigue protegiendo lo de dentro
+// Lo que lanza no es solo `localStorage.getItem(…)`: con las cookies bloqueadas, Chrome lanza ya al **leer la global**
+// (`SecurityError: Failed to read the 'localStorage' property from 'Window'`). Así que se mira cualquier uso de la global
+// (también `Object.keys(localStorage)` o guardarla en otra variable, `const ls = window.localStorage`), salvo
+// `typeof localStorage`, que nunca lanza. Lo mismo con sessionStorage.
+const ALMACENES = new Set(["localStorage", "sessionStorage"]);
+
+// Métodos que llaman a su función en el momento: un `try` de fuera sigue protegiendo lo de dentro
 // (`try { claves.forEach((k) => localStorage.removeItem(k)) } catch …`). Un callback que se ejecuta más tarde
 // (un setTimeout, un evento) ya no está dentro del try, así que ahí se para.
-const LLAMAN_AL_MOMENTO = new Set(["forEach", "map", "filter", "some", "every", "find", "findIndex", "reduce", "flatMap"]);
+const LLAMAN_AL_MOMENTO = new Set([
+  "forEach", "map", "filter", "some", "every", "find", "findIndex", "findLast", "findLastIndex", "reduce", "reduceRight",
+  "flatMap", "sort", "toSorted", "from",
+]);
 
-const esLocalStorage = (n) =>
-  (n.type === "Identifier" && n.name === "localStorage") ||
-  (n.type === "MemberExpression" &&
-    n.object.type === "Identifier" &&
-    (n.object.name === "window" || n.object.name === "globalThis") &&
-    nombrePropiedad(n) === "localStorage");
+// ¿Está dentro del bloque de un try (no del catch ni del finally), sin pasar por una función que se ejecute más tarde?
+function dentroDeUnTry(nodo) {
+  let hijo = nodo;
+  for (let padre = nodo.parent; padre; hijo = padre, padre = padre.parent) {
+    if (padre.type === "TryStatement" && padre.block === hijo) return true;
+    if (esFuncion(padre)) {
+      const llamada = padre.parent;
+      const alMomento =
+        llamada?.type === "CallExpression" &&
+        llamada.arguments.includes(padre) &&
+        llamada.callee.type === "MemberExpression" &&
+        LLAMAN_AL_MOMENTO.has(nombrePropiedad(llamada.callee));
+      if (!alMomento) return false;
+    }
+  }
+  return false;
+}
 
 const reglaLocalStorageConTry = {
   meta: {
     type: "problem",
-    docs: { description: "localStorage solo dentro de un try (CLAUDE.md)" },
+    docs: { description: "localStorage y sessionStorage solo dentro de un try (CLAUDE.md)" },
     schema: [],
   },
   create(context) {
+    const vistos = new Set();
+    function mirar(nodo, nombre) {
+      if (vistos.has(nodo) || dentroDeUnTry(nodo)) return;
+      vistos.add(nodo);
+      context.report({
+        node: nodo,
+        message:
+          "{{nombre}} fuera de un try: en el modo privado de algunos navegadores, con las cookies bloqueadas o con el almacenamiento lleno, lanza un error y rompe la pantalla. Envuélvelo en try/catch (CLAUDE.md).",
+        data: { nombre },
+      });
+    }
     return {
+      // window.localStorage, globalThis.localStorage, self.localStorage
       MemberExpression(nodo) {
-        if (!esLocalStorage(nodo.object)) return;
-        let hijo = nodo;
-        for (let padre = nodo.parent; padre; hijo = padre, padre = padre.parent) {
-          if (padre.type === "TryStatement" && padre.block === hijo) return;
-          if (esFuncion(padre)) {
-            const llamada = padre.parent;
-            const alMomento =
-              llamada?.type === "CallExpression" &&
-              llamada.arguments.includes(padre) &&
-              llamada.callee.type === "MemberExpression" &&
-              LLAMAN_AL_MOMENTO.has(nombrePropiedad(llamada.callee));
-            if (!alMomento) break;
-          }
+        const nombre = nombrePropiedad(nodo);
+        if (
+          ALMACENES.has(nombre) &&
+          nodo.object.type === "Identifier" &&
+          ["window", "globalThis", "self"].includes(nodo.object.name)
+        ) {
+          mirar(nodo, nombre);
         }
-        context.report({
-          node: nodo,
-          message:
-            "localStorage fuera de un try: en el modo privado de algunos navegadores, o con el almacenamiento lleno o bloqueado, lanza un error y rompe la pantalla. Envuélvelo en try/catch (CLAUDE.md).",
-        });
+      },
+      // localStorage suelto: las referencias a la global (una variable local que se llame igual no cuenta).
+      "Program:exit"() {
+        const global = context.sourceCode.scopeManager.globalScope;
+        const refs = global.through.filter((r) => ALMACENES.has(r.identifier.name));
+        for (const nombre of ALMACENES) refs.push(...(global.set.get(nombre)?.references ?? []));
+        for (const ref of refs) {
+          const id = ref.identifier;
+          if (id.parent?.type === "UnaryExpression" && id.parent.operator === "typeof") continue;
+          mirar(id, id.name);
+        }
       },
     };
   },
 };
 
 // ---------- window.storage.list() y el scroll del body ----------
+
+const esStorage = (n) =>
+  !!n && ((n.type === "Identifier" && n.name === "storage") || (n.type === "MemberExpression" && nombrePropiedad(n) === "storage"));
+
+const MENSAJE_LIST =
+  "storage.list() lee en Firestore la colección entera del usuario, con su contenido (CLAUDE.md). Usa las claves conocidas o un índice (logica/versiones.js, documentacion/datos.md).";
 
 const reglaSinStorageList = {
   meta: {
@@ -344,47 +404,113 @@ const reglaSinStorageList = {
   create(context) {
     return {
       MemberExpression(nodo) {
-        if (nombrePropiedad(nodo) !== "list") return;
-        const obj = nodo.object;
-        const esStorage =
-          (obj.type === "Identifier" && obj.name === "storage") ||
-          (obj.type === "MemberExpression" && nombrePropiedad(obj) === "storage");
-        if (esStorage) {
-          context.report({
-            node: nodo,
-            message:
-              "storage.list() lee en Firestore la colección entera del usuario, con su contenido (CLAUDE.md). Usa las claves conocidas o un índice (logica/versiones.js, documentacion/datos.md).",
-          });
+        if (nombrePropiedad(nodo) === "list" && esStorage(nodo.object)) context.report({ node: nodo, message: MENSAJE_LIST });
+      },
+      // const { list } = window.storage
+      VariableDeclarator(decl) {
+        if (decl.id.type !== "ObjectPattern" || !esStorage(decl.init)) return;
+        for (const p of decl.id.properties) {
+          if (p.type === "Property" && !p.computed && (p.key.name ?? p.key.value) === "list") {
+            context.report({ node: p, message: MENSAJE_LIST });
+          }
         }
       },
     };
   },
 };
 
+// document.body.style y document.documentElement.style: el scroll de la página.
+const esEstiloDeLaPagina = (n) =>
+  n.type === "MemberExpression" &&
+  nombrePropiedad(n) === "style" &&
+  n.object.type === "MemberExpression" &&
+  ["body", "documentElement"].includes(nombrePropiedad(n.object));
+
+const MENSAJE_OVERFLOW =
+  "El overflow de la página a mano: si dos capas se cierran en otro orden, la página se queda sin scroll. Usa useBloqueoScroll (ui/comun/bloqueo-scroll.js), que lleva la cuenta (CLAUDE.md).";
+
 const reglaSinOverflowAMano = {
   meta: {
     type: "problem",
-    docs: { description: "El scroll del body solo con useBloqueoScroll (CLAUDE.md)" },
+    docs: { description: "El scroll de la página solo con useBloqueoScroll (CLAUDE.md)" },
     schema: [],
   },
   create(context) {
     return {
+      // document.body.style.overflow (o overflowY, overflowX, ["overflow"]), y lo mismo de documentElement
       MemberExpression(nodo) {
-        // document.body.style.overflow (o ["overflow"])
-        if (nombrePropiedad(nodo) !== "overflow") return;
-        const estilo = nodo.object;
-        if (estilo.type !== "MemberExpression" || nombrePropiedad(estilo) !== "style") return;
-        const body = estilo.object;
-        if (body.type !== "MemberExpression" || nombrePropiedad(body) !== "body") return;
-        context.report({
-          node: nodo,
-          message:
-            "document.body.style.overflow a mano: si dos capas se cierran en otro orden, la página se queda sin scroll. Usa useBloqueoScroll (ui/comun/bloqueo-scroll.js), que lleva la cuenta (CLAUDE.md).",
-        });
+        if (["overflow", "overflowX", "overflowY"].includes(nombrePropiedad(nodo)) && esEstiloDeLaPagina(nodo.object)) {
+          context.report({ node: nodo, message: MENSAJE_OVERFLOW });
+        }
+      },
+      // document.body.style.setProperty("overflow", …)
+      CallExpression(llamada) {
+        const c = llamada.callee;
+        const prop = llamada.arguments[0];
+        if (
+          c.type === "MemberExpression" &&
+          nombrePropiedad(c) === "setProperty" &&
+          esEstiloDeLaPagina(c.object) &&
+          prop?.type === "Literal" &&
+          typeof prop.value === "string" &&
+          prop.value.startsWith("overflow")
+        ) {
+          context.report({ node: llamada, message: MENSAJE_OVERFLOW });
+        }
       },
     };
   },
 };
+
+// ---------- Nunca texto suelto en el JSX ----------
+
+// Todo texto de la interfaz va como clave en los cinco diccionarios (CLAUDE.md): un texto escrito en el JSX sale igual en
+// los cinco idiomas. Se mira el texto entre etiquetas y los atributos que lee una persona (title, placeholder,
+// aria-label, alt) escritos tal cual. Solo cuentan las palabras: «·», «→» o «✓» no se traducen. Las palabras que no se
+// traducen (unidades como «kg», las marcas) van en la lista de eslint.config.mjs, con su porqué; un texto pasa si todas
+// sus palabras están en ella («kcal · P», «kg)»).
+const PALABRA = /\p{L}+/gu;
+const ATRIBUTOS_QUE_SE_LEEN = new Set(["title", "placeholder", "aria-label", "alt"]);
+
+function reglaTextoEnJsx(permitidos) {
+  return {
+    meta: {
+      type: "problem",
+      docs: { description: "Nunca texto suelto en el JSX: va con t(idioma, \"clave\") (CLAUDE.md)" },
+      schema: [],
+    },
+    create(context) {
+      function mirar(nodo, texto) {
+        const limpio = texto.replace(/\s+/g, " ").trim();
+        const palabras = limpio.match(PALABRA) ?? [];
+        if (palabras.every((p) => permitidos.has(p))) return;
+        context.report({
+          node: nodo,
+          message:
+            "Texto suelto en la interfaz («{{texto}}»): saldría igual en los cinco idiomas. Va como clave en los diccionarios de logica/i18n.js y se pinta con t(idioma, \"clave\") (CLAUDE.md). Si es una unidad o una marca, que no se traduce, añádela a TEXTOS_QUE_NO_SE_TRADUCEN de ci/eslint.config.mjs.",
+          data: { texto: limpio.length > 60 ? limpio.slice(0, 57) + "…" : limpio },
+        });
+      }
+      const literal = (n) =>
+        n?.type === "Literal" && typeof n.value === "string"
+          ? n.value
+          : n?.type === "TemplateLiteral" && n.expressions.length === 0
+            ? n.quasis[0].value.cooked
+            : null;
+      return {
+        JSXText(n) {
+          mirar(n, n.value);
+        },
+        JSXAttribute(a) {
+          if (a.name.type !== "JSXIdentifier" || !ATRIBUTOS_QUE_SE_LEEN.has(a.name.name)) return;
+          const v = a.value?.type === "JSXExpressionContainer" ? a.value.expression : a.value;
+          const texto = literal(v);
+          if (texto !== null) mirar(v, texto);
+        },
+      };
+    },
+  };
+}
 
 // ---------- JSX con React importado ----------
 
@@ -519,7 +645,7 @@ const reglaUiSinUsoAlCargar = {
 
 // ---------- El plugin ----------
 
-export function crearPlugin({ diccionarios, coloresTema, fuentes }) {
+export function crearPlugin({ diccionarios, coloresTema, fuentes, textosQueNoSeTraducen = [] }) {
   return {
     meta: { name: "fooddraft" },
     rules: {
@@ -531,6 +657,7 @@ export function crearPlugin({ diccionarios, coloresTema, fuentes }) {
       "sin-storage-list": reglaSinStorageList,
       "sin-overflow-a-mano": reglaSinOverflowAMano,
       "react-importado": reglaReactImportado,
+      "texto-en-jsx": reglaTextoEnJsx(new Set(textosQueNoSeTraducen)),
       "ui-sin-uso-al-cargar": reglaUiSinUsoAlCargar,
     },
   };

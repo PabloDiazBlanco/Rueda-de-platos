@@ -32,7 +32,7 @@ const diccionarios = {
 };
 const coloresTema = { "--green": "#2f6b4f", "--card": "#fffdf7", "--cristal": "rgba(255,253,247,0.60)" };
 const fuentes = ["Helvetica Neue", "Arial", "Georgia", "Times New Roman", "IBM Plex Mono"];
-const { rules } = crearPlugin({ diccionarios, coloresTema, fuentes });
+const { rules } = crearPlugin({ diccionarios, coloresTema, fuentes, textosQueNoSeTraducen: ["kg", "kcal", "P", "FoodDraft"] });
 
 const tester = new RuleTester({
   languageOptions: { ecmaVersion: "latest", sourceType: "module", parserOptions: { ecmaFeatures: { jsx: true } } },
@@ -51,8 +51,14 @@ tester.run("clave-i18n", rules["clave-i18n"], {
     `const t = (a, b) => b; t(idioma, "no.existe");`, // un t que no es el de i18n
     `import { t as traducir } from "i18n"; function t(a, b) {} t(idioma, "no.existe");`,
     conT(`function f(t) { return t(1, "no.existe"); }`), // un parámetro que tapa al import
+    conT(`t(idioma, "a.uno" + sufijo);`), // lo variable puede ir vacío: encaja con la clave base
+    `const META = { proteina: { labelKey: "a.uno" } }; const V = [{ textoKey: "feedback.x.asunto" }];`,
+    `const c = { slotKey: "protein", apiKey: "AIza-no-es-una-clave-de-texto" };`, // otras «…Key» no son textos
   ],
   invalid: [
+    { code: conT(`t("a.uno");`), errors: [{ message: /t\(\) necesita el idioma y la clave/ }] },
+    { code: `const META = { proteina: { labelKey: "a.tres" } };`, errors: [{ message: /«a\.tres» no está/ }] },
+    { code: `const V = [{ textoKey: "a.dos" }];`, errors: [{ message: /Falta el texto en eu: «a\.dos»/ }] },
     { code: conT(`t(idioma, "no.existe");`), errors: [{ message: /«no\.existe» no está en el diccionario español/ }] },
     { code: conT(`t(idioma, "a.dos");`), errors: [{ message: /Falta el texto en eu: «a\.dos»/ }] },
     { code: conT(`t(idioma, cond ? "a.uno" : "a.tres");`), errors: [{ message: /«a\.tres» no está/ }] },
@@ -73,6 +79,7 @@ describe("patronesDeClave: una suma de números es una sola cosa variable", () =
     const [p] = patronesDeClave(n);
     assert.equal(p.texto, "menu.frase…");
     assert.ok(p.regex.test("menu.frase3"));
+    assert.ok(p.regex.test("menu.frase")); // lo variable puede ir vacío
   });
 });
 
@@ -135,32 +142,64 @@ tester.run("localstorage-con-try", rules["localstorage-con-try"], {
   valid: [
     `try { localStorage.getItem("fooddraft:x"); } catch (e) {}`,
     `try { claves.forEach((k) => localStorage.removeItem(k)); } catch {}`,
+    `try { claves.sort((a, b) => localStorage.getItem(a) - localStorage.getItem(b)); } catch {}`, // sort, en el momento
+    `try { const todas = Object.keys(localStorage); } catch {}`,
     `function leer() { try { return window.localStorage.getItem("k"); } catch { return null; } }`,
     `const hay = typeof localStorage !== "undefined";`,
+    `function f(localStorage) { return localStorage.getItem("k"); }`, // una variable local que se llama igual
   ],
   invalid: [
     { code: `localStorage.getItem("k");`, errors: [{ message: /localStorage fuera de un try/ }] },
     { code: `window.localStorage.setItem("k", "v");`, errors: 1 },
+    { code: `const todas = Object.keys(localStorage);`, errors: 1 }, // leer la global ya lanza
+    { code: `const ls = window.localStorage;`, errors: 1 },
+    { code: `sessionStorage.setItem("k", "v");`, errors: [{ message: /sessionStorage fuera de un try/ }] },
     { code: `try { setTimeout(() => localStorage.setItem("k", "v")); } catch {}`, errors: 1 }, // se ejecuta después
     { code: `try { x(); } catch { localStorage.removeItem("k"); }`, errors: 1 }, // dentro del catch no protege
+    { code: `const hay = typeof localStorage !== "undefined" && localStorage.getItem("k");`, errors: 1 },
   ],
 });
 
 // ---------- storage.list y el scroll ----------
 
 tester.run("sin-storage-list", rules["sin-storage-list"], {
-  valid: [`window.storage.get("k");`, `lista.list();`, `storage.listar();`],
+  valid: [`window.storage.get("k");`, `lista.list();`, `storage.listar();`, `const { get } = window.storage;`],
   invalid: [
     { code: `window.storage.list();`, errors: [{ message: /colección entera/ }] },
     { code: `await storage.list("rueda-de-platos:");`, errors: 1 },
+    { code: `const { list, get } = window.storage;`, errors: 1 },
   ],
 });
 
 tester.run("sin-overflow-a-mano", rules["sin-overflow-a-mano"], {
-  valid: [`el.style.overflow = "hidden";`, `const o = estilo.overflow;`],
+  valid: [`el.style.overflow = "hidden";`, `const o = estilo.overflow;`, `el.style.setProperty("overflow", "auto");`],
   invalid: [
     { code: `document.body.style.overflow = "hidden";`, errors: [{ message: /useBloqueoScroll/ }] },
     { code: `const p = document.body.style["overflow"];`, errors: 1 },
+    { code: `document.body.style.overflowY = "hidden";`, errors: 1 },
+    { code: `document.documentElement.style.overflow = "";`, errors: 1 },
+    { code: `document.body.style.setProperty("overflow", "hidden");`, errors: 1 },
+  ],
+});
+
+// ---------- Texto suelto en el JSX ----------
+
+tester.run("texto-en-jsx", rules["texto-en-jsx"], {
+  valid: [
+    `const a = <span>{t(idioma, "a.uno")}</span>;`,
+    `const a = <span>{peso} kg</span>;`, // unidad de la lista
+    `const a = <b>kcal · P</b>;`, // todas sus palabras, de la lista
+    `const a = <span> · → ✓ 12 </span>;`, // sin palabras
+    `const a = <h1>FoodDraft</h1>;`,
+    `const a = <i title={nombre} aria-label={t(idioma, "a.uno")} />;`,
+    `const a = <div className="caja" data-x="hola" />;`, // atributos que no lee nadie
+  ],
+  invalid: [
+    { code: `const a = <button>Guardar</button>;`, errors: [{ message: /Texto suelto en la interfaz \(«Guardar»\)/ }] },
+    { code: `const a = <span>{n} kg al día</span>;`, errors: 1 },
+    { code: `const a = <input placeholder="Buscar" />;`, errors: 1 },
+    { code: `const a = <img alt={"Foto del plato"} />;`, errors: 1 },
+    { code: "const a = <div aria-label={`Cerrar`} />;", errors: 1 },
   ],
 });
 
@@ -237,8 +276,21 @@ describe("eslint.config.mjs", () => {
     assert.deepEqual(await reglasDe(codigo, "ui/menu/prueba-eslint.js"), ["E fooddraft/clave-i18n"]);
   });
 
-  it("un nombre sin declarar es un error, y `name` suelto también", async () => {
+  it("un nombre sin declarar es un error, y `name` o `history` sueltos también", async () => {
     assert.deepEqual(await reglasDe(`export const y = nombreQueNoExiste + 1;\n`, "ui/menu/prueba-eslint.js"), ["E no-undef"]);
     assert.deepEqual(await reglasDe(`export const y = () => name;\n`, "ui/menu/prueba-eslint.js"), ["E no-restricted-globals"]);
+    assert.deepEqual(await reglasDe(`export const y = () => history.length;\n`, "ui/menu/prueba-eslint.js"), ["E no-restricted-globals"]);
+  });
+
+  it("texto suelto en el JSX de la app es un error; una unidad, no", async () => {
+    assert.deepEqual(await reglasDe(`import React from "react";\nexport const A = () => <p>Hola</p>;\n`, "ui/menu/prueba-eslint.jsx"), ["E fooddraft/texto-en-jsx"]);
+    assert.deepEqual(await reglasDe(`import React from "react";\nexport const A = ({ n }) => <p>{n} kcal</p>;\n`, "ui/menu/prueba-eslint.jsx"), []);
+  });
+
+  it("en un dibujo, un color propio no se marca, y uno del tema sí", async () => {
+    const codigo = (color) => `import React from "react";\nexport const A = () => <rect fill="${color}" />;\n`;
+    assert.deepEqual(await reglasDe(codigo("#c9773b"), "ui/peso/bascula.jsx"), []);
+    assert.deepEqual(await reglasDe(codigo("#2f6b4f"), "ui/peso/bascula.jsx"), ["E fooddraft/color-del-tema"]);
+    assert.deepEqual(await reglasDe(codigo("#2f6b4f"), "ui/despensa/alimentos.jsx"), []); // la comida: coincidencia
   });
 });

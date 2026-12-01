@@ -3,9 +3,10 @@
 //
 // - En la consola (en el ordenador y en el registro de GitHub): una línea por hallazgo, `archivo:línea:columna`,
 //   error o aviso, el mensaje y la regla, agrupadas por archivo.
-// - En GitHub, además, cada hallazgo como anotación (sale junto a la línea en la pestaña de cambios) y un resumen
-//   en la página de la ejecución: los errores uno a uno y los avisos contados por regla, con la lista desplegable.
-//   Así no hace falta abrir el registro para saber qué pasa.
+// - En GitHub, además, cada error como anotación (en la página de la ejecución; GitHub enseña las 10 primeras de cada
+//   paso) y un resumen: los errores uno a uno y los avisos contados por regla, con la lista desplegable. Los avisos no
+//   se anotan: con el tope de 10, taparían a los errores, y el resumen ya los trae todos. Así no hace falta abrir el
+//   registro para saber qué pasa.
 //
 // ESLint decide la salida del proceso (con algún error, 1): esto solo escribe.
 
@@ -54,9 +55,9 @@ export default function informe(resultados) {
 
   // ---------- GitHub ----------
   if (process.env.GITHUB_ACTIONS) {
-    for (const h of hallazgos) {
+    for (const h of errores) {
       const props = `file=${escaparPropiedad(h.archivo)},line=${h.linea},col=${h.columna},title=${escaparPropiedad(h.regla)}`;
-      lineas.push(`::${h.error ? "error" : "warning"} ${props}::${escaparDato(h.mensaje)}`);
+      lineas.push(`::error ${props}::${escaparDato(h.mensaje)}`);
     }
     if (process.env.GITHUB_STEP_SUMMARY) {
       const r = [`### ESLint: ${errores.length} ${errores.length === 1 ? "error" : "errores"}, ${avisos.length} ${avisos.length === 1 ? "aviso" : "avisos"}`, ""];

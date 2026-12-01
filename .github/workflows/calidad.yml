@@ -108,6 +108,12 @@ jobs:
       - name: Instalar ci/
         id: instalar
         run: npm ci --no-audit --no-fund
+      # actions/setup-node registra dos «problem matchers» de ESLint que leen el registro y crearían una segunda
+      # anotación, sin título, de cada error: las anotaciones ya las escribe ci/eslint-informe.mjs.
+      - name: Quitar los lectores de ESLint de setup-node
+        run: |
+          echo "::remove-matcher owner=eslint-stylish::"
+          echo "::remove-matcher owner=eslint-compact::"
       - name: Las reglas propias, con sus casos
         if: ${{ !cancelled() && steps.instalar.outcome == 'success' }}
         run: npm run test:eslint
