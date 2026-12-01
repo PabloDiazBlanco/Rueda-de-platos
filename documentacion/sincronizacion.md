@@ -712,6 +712,15 @@ S5b conecta lo de S5a. Desde entonces **`data-v1` está en la versión 2** y las
 - `cargar` espera la primera foto del servidor. Si la primera es de la caché, falla como el `getDoc` de hoy sin red
   (`useCargaInicial` enseña «Reintentar»): nunca se toma por una cuenta vacía (abrir sin conexión sigue como hoy, D-R4-8).
   Un documento ilegible falla como ilegible.
+- **Una foto de la caché no siempre es «sin conexión» de verdad.** Con caché en memoria, el SDK de Firestore (12.17.1) solo
+  da a una escucha nueva una foto de la caché si ya tiene el documento o si se ha declarado fuera de línea («Offline»). Y
+  se declara así en cuanto falla **un** intento de abrir su conexión de escucha mientras aún no la tiene establecida (al
+  arrancar, o al reabrirla tras un cambio del token de la sesión o de App Check: los dos la reinician), o si el servidor
+  tarda más de 10 s en contestar; entonces todas las escuchas que esperan su primera foto reciben una vacía de la caché, y
+  un segundo después reconecta solo. Al iniciar sesión, eso enseñaba «Reintentar» aunque todo llegaba enseguida. El motor
+  no cambia (no da la carga por buena sin la foto del servidor): `useCargaInicial` reintenta sola lo que falló, al cabo de
+  1, 2 y 4 s, si todo es «sin conexión» y el navegador dice que hay red (`esperaAntesDeReintentarCarga`,
+  `logica/sincro-cola.js`).
 - **Lo que se ve = base + confirmadas aún no vistas + pendientes**, aplicadas en orden. Una confirmada sale cuando
   aplicarla sobre la última foto ya no cambia nada (la foto la contiene, algo más nuevo la ha superado o lo que tocaba ya
   no existe); se miran acumuladas, en orden, para que la pantalla no vaya nunca hacia atrás. Si al cabo de 3 minutos, con

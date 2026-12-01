@@ -80,7 +80,12 @@ mis datos» y de los estudios: **si cambias la forma de algo guardado, actualíz
   (`motor.cargar`: sin conexión, la primera foto llega de la caché y no cuenta como «no existe»); `useCargaInicial` (`ui/estado/datos.js`), que lanza todos los cargadores
   a la vez (no dependen entre sí), lo
   recoge y `app.jsx` enseña «No se han podido cargar tus datos · Reintentar» (`ui/comun/error-carga.jsx`),
-  que reintenta solo lo que falló. Mientras tanto no se guarda nada. Un hook nuevo que lea de la nube tiene
+  que reintenta solo lo que falló. Mientras tanto no se guarda nada. Antes de enseñarla, si todo lo que ha fallado es
+  «sin conexión» (`unavailable`) y el navegador dice que hay red, `useCargaInicial` vuelve a pedir sola lo que falló al
+  cabo de 1, 2 y 4 s (sigue «Cargando…»): Firestore se declara un instante fuera de línea si falla un intento de abrir su
+  conexión (pasaba al iniciar sesión) y reconecta solo enseguida. Sin red según el navegador, o con un fallo que no es de
+  conexión (ilegible, versión mayor, cuenta eliminada), la pantalla sale al momento. La regla, en `logica/sincro-cola.js`
+  (`esperaAntesDeReintentarCarga`). Un hook nuevo que lea de la nube tiene
   que seguir el mismo patrón: lanzar en el cargador y no autoguardar sin haber leído bien. El entreno va también
   por el motor (desde R4, S3b): su cargador lanza si no ha podido leer el catálogo, el índice o el borrador, para que
   «Reintentar» los vuelva a leer; los meses no frenan la carga (`entreno.md`, «Reglas de guardado»).
