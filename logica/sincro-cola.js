@@ -311,14 +311,21 @@ export function esErrorPermanente(err) {
 // ---------- La carga inicial: reintentarla sola si ha fallado por la conexión ----------
 // `motor.cargar` falla si la primera foto de una clave llega de la caché (sincro-motor.js, `errorSinConexion`): nunca se toma
 // un «no existe» de la caché por una cuenta vacía (riesgo D1). Pero esa foto no siempre quiere decir «sin conexión» de verdad.
-// El SDK de Firestore se declara fuera de línea («Offline») en cuanto falla **un solo intento** de abrir su conexión de escucha
-// mientras aún no la tiene establecida (al arrancar, o al reabrirla tras un cambio del token de la sesión o de App Check), o si
-// el servidor tarda más de 10 s en contestar; y entonces da a cada escucha que espera su primera foto una de la caché, vacía.
-// Después vuelve a intentar conectar solo: el primer intento, enseguida, y si falla, al cabo de ~1, 1,5, 2,25 s… (cada uno
-// con ±50 % al azar); en cuanto conecta, llegan las fotos del servidor (comprobado con el SDK 12.17.1: `OnlineStateTracker` y
-// `ExponentialBackoff`, y en un arnés con los emuladores, cortando la red 1,5 s al cargar). Pasó al iniciar sesión el
-// 1-dic-2026: la app enseñaba «No se han podido cargar tus datos · Reintentar» y, al pulsarlo, todo cargaba bien. Era la
-// primera impresión de una cuenta.
+// Con el SDK de Firestore 12.17.1 y caché en memoria, una escucha nueva recibe primero la foto de la caché en dos casos:
+// - **Al volver a entrar en la misma página** (cerrar sesión y entrar otra vez sin recargar), aunque haya red y el SDK no
+//   esté fuera de línea: la caché en memoria aún tiene lo de la sesión anterior, y una escucha nueva da enseguida lo que
+//   tenga ahí. Pasa **siempre**: la primera vuelta de la carga falla entera y la siguiente ya tiene las fotos del servidor (los
+//   meses de comidas, que se piden cuando ha cargado data-v1, necesitan una vuelta más). Comprobado en un arnés con los
+//   emuladores (revisión del arreglo de la carga inicial, ronda 2, M3).
+// - **Si el SDK se declara fuera de línea** («Offline»), cosa que hace en cuanto falla **un solo intento** de abrir su
+//   conexión de escucha mientras aún no la tiene establecida (al arrancar, o al reabrirla tras un cambio del token de la sesión
+//   o de App Check), o si el servidor tarda más de 10 s en contestar. Entonces da a cada escucha que espera su primera foto una
+//   de la caché, vacía, y vuelve a intentar conectar solo: el primer intento, enseguida, y si falla, al cabo de ~1, 1,5,
+//   2,25 s… (cada uno con ±50 % al azar); en cuanto conecta, llegan las del servidor (`OnlineStateTracker` y
+//   `ExponentialBackoff` del SDK; en el arnés, cortando la red 1,5 s al cargar).
+// El 1-dic-2026, al iniciar sesión, la app enseñaba «No se han podido cargar tus datos · Reintentar» y, al pulsarlo, todo
+// cargaba bien; al recargar, no volvía a pasar. Encaja con los dos casos (con el primero, si en esa ventana ya se había entrado
+// antes). Es la primera impresión de una cuenta, o de quien cambia de cuenta.
 //
 // Por eso la carga inicial (`useCargaInicial`, ui/estado/datos.js, y la lectura de las firmas de «Antes de empezar»,
 // auth-bootstrap.jsx) no enseña «Reintentar» al primer fallo de conexión: vuelve a pedir **solo lo que ha fallado** al cabo

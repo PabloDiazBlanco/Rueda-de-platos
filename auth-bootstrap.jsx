@@ -1749,14 +1749,21 @@ function asegurarConsentimientos(user, mod) {
   const sesion = sesionArranque;
   const vigente = () => sesion === sesionArranque && esLaCuentaDeAhora(user.uid);
   const idioma = leerIdiomaGuardado();
-  const pintar = (props) => root.render(React.createElement(mod.PantallaAntesDeEmpezar, { idioma, onReintentar: comprobar, ...props }));
+  // Si la pantalla de error ya está a la vista, sus reintentos la dejan ahí (su botón dice «Cargando…» y sigue «Cerrar
+  // sesión»), como la de la carga de los datos; si no, enseñan «Cargando…» (revisión del arreglo de la carga inicial, S5).
+  let errorALaVista = false;
+  const pintar = (props) => {
+    errorALaVista = !!props.error;
+    root.render(React.createElement(mod.PantallaAntesDeEmpezar, { idioma, onReintentar: comprobar, ...props }));
+  };
   let terminar;
   const listo = new Promise((resolver) => { terminar = resolver; });
 
   // Es la primera lectura tras iniciar sesión, justo cuando Firestore acaba de reabrir su conexión con el token nuevo: un fallo
   // de conexión pasajero se reintenta solo al cabo de 1, 2 y 4 s, como la carga de los datos (`cargarConReintentos`,
   // logica/sincro-cola.js, que dice el porqué; revisión del arreglo de la carga inicial, M2), y solo si sigue fallando sale
-  // «Reintentar». Mientras se espera, «Cargando…» (si no, tras iniciar sesión se seguiría viendo el formulario de entrar).
+  // «Reintentar». Mientras se espera, «Cargando…» (si no, tras iniciar sesión se seguiría viendo el formulario de entrar),
+  // salvo que ya esté a la vista la pantalla de error (`errorALaVista`, arriba).
   // Devuelve `{ registro }`, `{ error }` o null si la sesión ha cambiado. El módulo de la regla se pide aquí (normalmente ya
   // está: lo trae cargarModulosMotor, con el motor); si no se puede cargar, una sola lectura, como antes.
   async function leerConReintentos() {
@@ -1775,7 +1782,7 @@ function asegurarConsentimientos(user, mod) {
       sigue: vigente,
       alReintentar: ({ ms }) => {
         console.info(`No se han podido leer los consentimientos por la conexión: se vuelve a intentar sola en ${ms / 1000} s.`);
-        root.render(React.createElement(LoadingScreen));
+        if (!errorALaVista) root.render(React.createElement(LoadingScreen));
       },
     });
     if (!r) return null;
