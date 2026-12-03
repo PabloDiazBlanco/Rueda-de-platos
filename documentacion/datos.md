@@ -82,8 +82,10 @@ mis datos» y de los estudios: **si cambias la forma de algo guardado, actualíz
   recoge y `app.jsx` enseña «No se han podido cargar tus datos · Reintentar» (`ui/comun/error-carga.jsx`),
   que reintenta solo lo que falló. Mientras tanto no se guarda nada. Antes de enseñarla, si todo lo que ha fallado es
   «sin conexión» (`unavailable`) y el navegador dice que hay red, `useCargaInicial` vuelve a pedir sola lo que falló al
-  cabo de 1, 2 y 4 s (sigue «Cargando…»): Firestore se declara un instante fuera de línea si falla un intento de abrir su
-  conexión (pasaba al iniciar sesión) y reconecta solo enseguida. Sin red según el navegador, o con un fallo que no es de
+  cabo de 1, 2 y 4 s (sigue «Cargando…»): la primera foto llega de la caché, sin que falte la red, al volver a entrar en la
+  misma página (la caché en memoria aún tiene lo de la sesión anterior) y cuando Firestore se declara un instante fuera de
+  línea porque ha fallado un intento de abrir su conexión; las dos cosas pasaban al iniciar sesión (`sincronizacion.md`,
+  «Escucha y lo que se ve»). Sin red según el navegador, o con un fallo que no es de
   conexión (ilegible, versión mayor, cuenta eliminada), la pantalla sale al momento. La lectura de las firmas de «Antes de
   empezar», que es la primera tras iniciar sesión, hace lo mismo antes de enseñar su «Reintentar». La regla y el bucle, en
   `logica/sincro-cola.js` (`esperaAntesDeReintentarCarga` y `cargarConReintentos`). Un hook nuevo que lea de la nube tiene

@@ -65,7 +65,8 @@ del navegador (`migrateLocalDataIfNeeded`) y monta la app. Así
 ningún dato de la cuenta se lee ni se guarda antes del consentimiento (`datos.md`, «Consentimientos»). La
 pantalla vive en `ui/onboarding/antes-de-empezar.jsx` y `app.jsx` la exporta (`PantallaAntesDeEmpezar`) para que
 `auth-bootstrap.jsx` la pinte con el mismo módulo de la interfaz, con su propio `Shell`. Si las firmas no se pueden
-leer, sale la pantalla de «Reintentar» de la carga de datos (`ErrorCarga`), no la de firma. Lo firmado queda en
+leer, sale la pantalla de «Reintentar» de la carga de datos (`ErrorCarga`), no la de firma; si es por la conexión, antes
+se vuelven a leer solas al cabo de 1, 2 y 4 s, con «Cargando…» (`datos.md`). Lo firmado queda en
 `window.consentimientos` (el año declarado lo usan el asistente de perfil y Perfil); se vacía al cambiar de cuenta.
 `window.authProvider` se pone antes de las firmas, porque «Antes de empezar» ofrece «Eliminar cuenta» a quien no
 llega a la edad mínima.
