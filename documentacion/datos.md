@@ -84,8 +84,9 @@ mis datos» y de los estudios: **si cambias la forma de algo guardado, actualíz
   «sin conexión» (`unavailable`) y el navegador dice que hay red, `useCargaInicial` vuelve a pedir sola lo que falló al
   cabo de 1, 2 y 4 s (sigue «Cargando…»): Firestore se declara un instante fuera de línea si falla un intento de abrir su
   conexión (pasaba al iniciar sesión) y reconecta solo enseguida. Sin red según el navegador, o con un fallo que no es de
-  conexión (ilegible, versión mayor, cuenta eliminada), la pantalla sale al momento. La regla, en `logica/sincro-cola.js`
-  (`esperaAntesDeReintentarCarga`). Un hook nuevo que lea de la nube tiene
+  conexión (ilegible, versión mayor, cuenta eliminada), la pantalla sale al momento. La lectura de las firmas de «Antes de
+  empezar», que es la primera tras iniciar sesión, hace lo mismo antes de enseñar su «Reintentar». La regla y el bucle, en
+  `logica/sincro-cola.js` (`esperaAntesDeReintentarCarga` y `cargarConReintentos`). Un hook nuevo que lea de la nube tiene
   que seguir el mismo patrón: lanzar en el cargador y no autoguardar sin haber leído bien. El entreno va también
   por el motor (desde R4, S3b): su cargador lanza si no ha podido leer el catálogo, el índice o el borrador, para que
   «Reintentar» los vuelva a leer; los meses no frenan la carga (`entreno.md`, «Reglas de guardado»).

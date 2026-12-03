@@ -716,11 +716,12 @@ S5b conecta lo de S5a. Desde entonces **`data-v1` está en la versión 2** y las
   da a una escucha nueva una foto de la caché si ya tiene el documento o si se ha declarado fuera de línea («Offline»). Y
   se declara así en cuanto falla **un** intento de abrir su conexión de escucha mientras aún no la tiene establecida (al
   arrancar, o al reabrirla tras un cambio del token de la sesión o de App Check: los dos la reinician), o si el servidor
-  tarda más de 10 s en contestar; entonces todas las escuchas que esperan su primera foto reciben una vacía de la caché, y
-  un segundo después reconecta solo. Al iniciar sesión, eso enseñaba «Reintentar» aunque todo llegaba enseguida. El motor
-  no cambia (no da la carga por buena sin la foto del servidor): `useCargaInicial` reintenta sola lo que falló, al cabo de
-  1, 2 y 4 s, si todo es «sin conexión» y el navegador dice que hay red (`esperaAntesDeReintentarCarga`,
-  `logica/sincro-cola.js`).
+  tarda más de 10 s en contestar; entonces todas las escuchas que esperan su primera foto reciben una vacía de la caché.
+  Después vuelve a intentar conectar solo: enseguida y, si falla, al cabo de ~1, 1,5, 2,25 s… (±50 % al azar). Al iniciar
+  sesión, eso enseñaba «Reintentar» aunque todo llegaba enseguida. El motor no cambia (no da la carga por buena sin la foto
+  del servidor): `useCargaInicial` reintenta sola lo que falló, al cabo de 1, 2 y 4 s, si todo es «sin conexión» y el
+  navegador dice que hay red, y lo mismo la lectura de las firmas de «Antes de empezar» (`esperaAntesDeReintentarCarga` y
+  `cargarConReintentos`, `logica/sincro-cola.js`).
 - **Lo que se ve = base + confirmadas aún no vistas + pendientes**, aplicadas en orden. Una confirmada sale cuando
   aplicarla sobre la última foto ya no cambia nada (la foto la contiene, algo más nuevo la ha superado o lo que tocaba ya
   no existe); se miran acumuladas, en orden, para que la pantalla no vaya nunca hacia atrás. Si al cabo de 3 minutos, con
@@ -766,7 +767,10 @@ S5b conecta lo de S5a. Desde entonces **`data-v1` está en la versión 2** y las
 - **Cerrar sesión** (`signOutUser`): lo primero, el motor se cierra (escucha y envío parados; lo que llegue tarde de esa
   sesión no toca nada) y su cola se borra del aparato (D-R4-4, «cerrar igualmente»: en un aparato compartido no se quedan
   datos de salud de esa cuenta). Antes, la confirmación avisa si hay cambios sin enviar y deja esperar (abajo, «Lo que ve
-  la persona»); desde aquí tiene que poder cerrarse siempre, también desde «Actualiza FoodDraft».
+  la persona»); desde aquí tiene que poder cerrarse siempre, también desde «Actualiza FoodDraft». Desde que empieza hasta
+  que la sesión se cierra de verdad (hasta 3 s, por el buzón de avisos), `window.arrancarMotor` no arranca ningún motor
+  (`cerrandoSesion`): un reintento de la carga, solo o pulsado, ya no vuelve a abrir la cuenta que sale ni deja una cola
+  suya sin borrar.
 - Si Firebase cierra la sesión por su cuenta sin que el motor haya visto desaparecer los datos (sesión revocada), la cola
   se queda para cuando esa cuenta vuelva a entrar.
 
