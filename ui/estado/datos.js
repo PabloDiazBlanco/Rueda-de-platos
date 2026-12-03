@@ -6,7 +6,7 @@
 import { useState, useEffect, useRef } from "react";
 import { leerIdiomaGuardado } from "i18n";
 import { EVENTO_VERSION_MAYOR } from "versiones";
-import { resumenParaCabecera, esperaAntesDeReintentarCarga } from "sincro-cola";
+import { resumenParaCabecera, cargarConReintentos } from "sincro-cola";
 import { congelar, iguales } from "sincro-sellos";
 import { CLAVE_DATOS, datosNuevos } from "datos-operaciones";
 import { fechaISO } from "peso";
@@ -456,7 +456,8 @@ export function usePremium() {
 // «Cargando…»), y solo si aún falla sale «Reintentar». Es lo que pasaba al iniciar sesión: Firestore se declara un
 // instante fuera de línea si falla un intento de abrir su conexión, el motor no da por buena la foto de la caché que
 // llega entonces (bien hecho: podría ser un «no existe» falso), y la cuenta veía «Reintentar» aunque un segundo
-// después todo estaba ya ahí. La regla, con el porqué, en logica/sincro-cola.js (`esperaAntesDeReintentarCarga`).
+// después todo estaba ya ahí. La regla y el bucle, con el porqué, en logica/sincro-cola.js (`esperaAntesDeReintentarCarga`
+// y `cargarConReintentos`, probados en validacion/); aquí solo se les da el temporizador, el navegador y React.
 // «Reintentar» (esta misma función) vuelve a tener sus tres reintentos solos. Cada tanda tiene su número: una espera que
 // termina cuando ya ha empezado otra, o con la app desmontada (cerrar sesión), no sigue ni llama a `alTerminar`.
 export function useCargaInicial(cargadores, alTerminar) {
@@ -490,38 +491,31 @@ export function useCargaInicial(cargadores, alTerminar) {
   async function ejecutar() {
     cancelarEspera();
     const mia = ++tanda.current;
-    for (let intentos = 0; ; intentos++) {
-      const indices = pendientes.current || actuales.current.map((_, i) => i);
-      const resultados = await Promise.allSettled(indices.map((i) => actuales.current[i]()));
-      if (tanda.current !== mia) return;
-      const fallos = [];
-      const errores = [];
-      let ilegible = false;
-      resultados.forEach((r, n) => {
-        if (r.status === "fulfilled") return;
-        fallos.push(indices[n]);
-        errores.push(r.reason);
-        if (r.reason && r.reason.ilegible) ilegible = true;
+    const r = await cargarConReintentos({
+      indices: pendientes.current || actuales.current.map((_, i) => i),
+      cargar: (indices) => Promise.allSettled(indices.map((i) => actuales.current[i]())),
+      esperar,
+      enLinea: () => typeof navigator === "undefined" || navigator.onLine !== false,
+      sigue: () => tanda.current === mia,
+      alVuelta: ({ fallos, errores }) => {
+        pendientes.current = fallos.length ? fallos : null;
         // Una migración que se niega a tocar datos de una versión más nueva (R12, capa 2 de logica/versiones.js) sin que
         // window.storage lo haya visto antes: también se bloquea todo y sale «Actualiza FoodDraft», no «Reintentar»
         // (que no lo arreglaría). Hoy no pasa (la capa 1 corta antes); es por si algo se lee por otro camino.
-        if (r.reason && r.reason.versionMayor && window.storage && typeof window.storage.bloquearPorVersion === "function") {
-          window.storage.bloquearPorVersion(r.reason.info);
+        for (const e of errores) {
+          if (e && e.versionMayor && window.storage && typeof window.storage.bloquearPorVersion === "function") {
+            window.storage.bloquearPorVersion(e.info);
+          }
         }
-      });
-      pendientes.current = fallos.length ? fallos : null;
-      const enLinea = typeof navigator === "undefined" || navigator.onLine !== false;
-      const ms = esperaAntesDeReintentarCarga(errores, intentos, { enLinea });
-      if (ms !== null) {
-        // Informativo, no un aviso: si a la vuelta carga, no ha pasado nada que haya que arreglar.
-        console.info(`No se ha podido cargar ${fallos.length} de ${indices.length} partes de los datos por la conexión: se vuelve a intentar sola en ${ms / 1000} s.`);
-        if (!(await esperar(ms)) || tanda.current !== mia) return;
-        continue;
-      }
-      for (const e of errores) console.warn("No se ha podido cargar una parte de los datos:", (e && (e.code || e.message)) || e);
-      fin.current(fallos, { ilegible });
-      return;
-    }
+      },
+      // Informativo, no un aviso: si a la vuelta carga, no ha pasado nada que haya que arreglar.
+      alReintentar: ({ fallos, total, ms }) => {
+        console.info(`No se ha podido cargar ${fallos} de ${total} partes de los datos por la conexión: se vuelve a intentar sola en ${ms / 1000} s.`);
+      },
+    });
+    if (!r) return;
+    for (const e of r.errores) console.warn("No se ha podido cargar una parte de los datos:", (e && (e.code || e.message)) || e);
+    fin.current(r.fallos, { ilegible: r.ilegible });
   }
 
   // Al desmontar (cerrar sesión): la tanda en marcha ya no sigue, ni espera, ni llama a `alTerminar`.

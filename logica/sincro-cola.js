@@ -314,14 +314,16 @@ export function esErrorPermanente(err) {
 // El SDK de Firestore se declara fuera de línea («Offline») en cuanto falla **un solo intento** de abrir su conexión de escucha
 // mientras aún no la tiene establecida (al arrancar, o al reabrirla tras un cambio del token de la sesión o de App Check), o si
 // el servidor tarda más de 10 s en contestar; y entonces da a cada escucha que espera su primera foto una de la caché, vacía.
-// Un segundo después reconecta solo y llegan las del servidor (comprobado con el SDK 12.17.1: `OnlineStateTracker`, y en un
-// arnés con los emuladores, cortando la red 1,5 s al cargar). Pasó al iniciar sesión el 1-dic-2026: la app enseñaba
-// «No se han podido cargar tus datos · Reintentar» y, al pulsarlo, todo cargaba bien. Era la primera impresión de una cuenta.
+// Después vuelve a intentar conectar solo: el primer intento, enseguida, y si falla, al cabo de ~1, 1,5, 2,25 s… (cada uno
+// con ±50 % al azar); en cuanto conecta, llegan las fotos del servidor (comprobado con el SDK 12.17.1: `OnlineStateTracker` y
+// `ExponentialBackoff`, y en un arnés con los emuladores, cortando la red 1,5 s al cargar). Pasó al iniciar sesión el
+// 1-dic-2026: la app enseñaba «No se han podido cargar tus datos · Reintentar» y, al pulsarlo, todo cargaba bien. Era la
+// primera impresión de una cuenta.
 //
-// Por eso `useCargaInicial` (ui/estado/datos.js) no enseña «Reintentar» al primer fallo de conexión: vuelve a pedir **solo
-// lo que ha fallado** al cabo de 1, 2 y 4 s (unos 7 s en total, lo que tarda el SDK en reconectar dos o tres veces con su
-// espera creciente, de 1 s ×1,5) y, si sigue fallando, entonces sí. Lo que protege la pantalla no cambia: nada se da por
-// cargado sin la foto del servidor; solo se espera un poco más antes de rendirse.
+// Por eso la carga inicial (`useCargaInicial`, ui/estado/datos.js, y la lectura de las firmas de «Antes de empezar»,
+// auth-bootstrap.jsx) no enseña «Reintentar» al primer fallo de conexión: vuelve a pedir **solo lo que ha fallado** al cabo
+// de 1, 2 y 4 s (unos 7 s en total, en los que caben unos cuatro intentos del SDK) y, si sigue fallando, entonces sí. Lo que
+// protege la pantalla no cambia: nada se da por cargado sin la foto del servidor; solo se espera un poco más antes de rendirse.
 // No se reintenta sola (devuelve null y sale «Reintentar», o la pantalla que toque, al momento):
 // - si el navegador dice que no hay red (`enLinea` falso): esperar no lo arreglaría, y sin red se dice ya, como siempre;
 // - si algún fallo no es de conexión: un documento ilegible, una versión más nueva (R12), la cuenta eliminada, la sesión
@@ -339,4 +341,40 @@ export function esperaAntesDeReintentarCarga(errores, intentos, { enLinea = true
   if (!enLinea || !Array.isArray(errores) || !errores.length) return null;
   if (!Number.isInteger(intentos) || intentos < 0 || intentos >= ESPERAS_CARGA_MS.length) return null;
   return errores.every(esFalloDeConexion) ? ESPERAS_CARGA_MS[intentos] : null;
+}
+
+// El bucle de una carga con sus reintentos solos (la regla de arriba), sin React ni navegador: todo le llega de fuera, como al
+// motor su `entorno`, para que validacion/ lo pruebe con un reloj falso. Lo usan `useCargaInicial` y la lectura de las firmas.
+// - `indices`: los cargadores de la primera vuelta; las siguientes piden solo los que han fallado en la anterior;
+// - `cargar(indices)`: promesa con lo que da `Promise.allSettled` de esos cargadores, en el mismo orden;
+// - `esperar(ms)`: promesa de true al cabo de `ms`, o de false si la espera se cancela;
+// - `enLinea()`: lo que dice el navegador **en ese momento** (se pregunta en cada vuelta);
+// - `sigue()`: false si esta tanda ya no vale (ha empezado otra, la app se ha desmontado, se ha cerrado la sesión). Se mira
+//   tras cada carga y tras cada espera: entonces se para sin más, sin resultado y sin llamar a nada;
+// - `alVuelta({ fallos, errores })`: tras cada vuelta que sigue valiendo (lo que ha fallado, para que «Reintentar» pida solo
+//   eso, y sus errores);
+// - `alReintentar({ fallos, total, ms })`: antes de cada espera (para el aviso informativo de la consola).
+// Devuelve la última vuelta, `{ fallos, errores, ilegible }` (sin fallos: todo cargado), o null si se ha parado.
+export async function cargarConReintentos({
+  indices, cargar, esperar, enLinea = () => true, sigue = () => true, alVuelta = () => {}, alReintentar = () => {},
+}) {
+  let pendientes = [...indices];
+  for (let intentos = 0; ; intentos++) {
+    const resultados = await cargar(pendientes);
+    if (!sigue()) return null;
+    const fallos = [];
+    const errores = [];
+    pendientes.forEach((i, n) => {
+      const r = resultados && resultados[n];
+      if (r && r.status === "fulfilled") return;
+      fallos.push(i);
+      errores.push(r ? r.reason : new Error("Sin resultado del cargador"));
+    });
+    alVuelta({ fallos, errores });
+    const ms = esperaAntesDeReintentarCarga(errores, intentos, { enLinea: enLinea() });
+    if (ms === null) return { fallos, errores, ilegible: errores.some((e) => !!(e && e.ilegible)) };
+    alReintentar({ fallos: fallos.length, total: pendientes.length, ms });
+    if (!(await esperar(ms)) || !sigue()) return null;
+    pendientes = fallos;
+  }
 }

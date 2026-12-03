@@ -740,10 +740,19 @@ function pedirAlmacenPersistente() {
   }
 }
 
+// Con el cierre de sesión ya en marcha no se arranca ningún motor (revisión del arreglo de la carga inicial, M1). `signOutUser`
+// cierra el motor enseguida, pero tarda hasta 3 s en cerrar la sesión de verdad (el buzón de avisos): en ese rato
+// `auth.currentUser` y `window.storage` siguen puestos, y un reintento de la carga (los solos de useCargaInicial, o
+// «Reintentar» pulsado a la vez) arrancaba otro motor para la cuenta que sale. La app enseñaba un instante su contenido, y ese
+// motor se cerraba después sin borrar su cola: lo tocado en esos segundos se quedaba en el aparato (D-R4-4). Lo pone
+// `signOutUser` y lo quita `onAuthStateChanged` (o el propio `signOutUser`, si no se ha podido cerrar la sesión). Mientras
+// está puesto, `arrancarMotor` da null y la carga falla como sin conexión, hasta que la app se desmonta.
+let cerrandoSesion = false;
+
 async function iniciarMotor(uid) {
   try {
     const [{ crearMotor, entornoDelNavegador }, { registroDeLaApp }] = await cargarModulosMotor();
-    if (!esLaCuentaDeAhora(uid)) return;
+    if (!esLaCuentaDeAhora(uid) || cerrandoSesion) return;
     const motor = crearMotor({
       uid,
       nube: () => window.storage,
@@ -785,7 +794,7 @@ let arrancandoMotor = null;
 window.arrancarMotor = function () {
   if (window.motor) return Promise.resolve(window.motor);
   const user = auth.currentUser;
-  if (!user || !window.storage) return Promise.resolve(null);
+  if (!user || !window.storage || cerrandoSesion) return Promise.resolve(null);
   if (!arrancandoMotor) {
     arrancandoMotor = iniciarMotor(user.uid).then(() => window.motor || null).finally(() => {
       arrancandoMotor = null;
@@ -1017,8 +1026,11 @@ async function migrateLocalDataIfNeeded(uid) {
 //   sesión en la fila, también la propia salida si no llegó a empezar, ya no toca nada aunque se resuelva más
 //   tarde. Sube aquí y no solo en onAuthStateChanged para que no quede ningún hueco entre el final del turno y el
 //   aviso de Firebase de que la sesión se ha cerrado.
+// Desde que empieza, ningún reintento de la carga vuelve a arrancar el motor de la cuenta que sale (`cerrandoSesion`, junto
+// a iniciarMotor). Si al final no se puede cerrar la sesión, se quita, para que «Reintentar» pueda volver a arrancarlo.
 window.signOutUser = async function () {
   const uid = auth.currentUser && auth.currentUser.uid;
+  cerrandoSesion = true;
   cerrarMotor({ borrarCola: true });
   borrarColaSinMotor(uid);
   borrarCopiasViejasDelEntreno(uid);
@@ -1026,7 +1038,12 @@ window.signOutUser = async function () {
   const sesion = sesionBuzon;
   if (uid) await enColaBuzon(() => quitarEsteAparatoDelBuzon(uid, sesion), { limiteMs: 3000 }).catch(() => {});
   sesionBuzon++;
-  return signOut(auth);
+  try {
+    return await signOut(auth);
+  } catch (e) {
+    cerrandoSesion = false;
+    throw e;
+  }
 };
 
 // ---------- Bandera de un idioma, dibujada a mano en SVG ----------
@@ -1736,16 +1753,45 @@ function asegurarConsentimientos(user, mod) {
   let terminar;
   const listo = new Promise((resolver) => { terminar = resolver; });
 
+  // Es la primera lectura tras iniciar sesión, justo cuando Firestore acaba de reabrir su conexión con el token nuevo: un fallo
+  // de conexión pasajero se reintenta solo al cabo de 1, 2 y 4 s, como la carga de los datos (`cargarConReintentos`,
+  // logica/sincro-cola.js, que dice el porqué; revisión del arreglo de la carga inicial, M2), y solo si sigue fallando sale
+  // «Reintentar». Mientras se espera, «Cargando…» (si no, tras iniciar sesión se seguiría viendo el formulario de entrar).
+  // Devuelve `{ registro }`, `{ error }` o null si la sesión ha cambiado. El módulo de la regla se pide aquí (normalmente ya
+  // está: lo trae cargarModulosMotor, con el motor); si no se puede cargar, una sola lectura, como antes.
+  async function leerConReintentos() {
+    let registro = null;
+    const cargar = () => Promise.allSettled([leerConsentimientos(user.uid).then((r) => { registro = r; })]);
+    const regla = await import("sincro-cola").catch(() => null);
+    if (!regla) {
+      const [r] = await cargar();
+      return r.status === "fulfilled" ? { registro } : { error: r.reason };
+    }
+    const r = await regla.cargarConReintentos({
+      indices: [0],
+      cargar,
+      esperar: (ms) => new Promise((resolver) => setTimeout(() => resolver(true), ms)),
+      enLinea: () => navigator.onLine !== false,
+      sigue: vigente,
+      alReintentar: ({ ms }) => {
+        console.info(`No se han podido leer los consentimientos por la conexión: se vuelve a intentar sola en ${ms / 1000} s.`);
+        root.render(React.createElement(LoadingScreen));
+      },
+    });
+    if (!r) return null;
+    return r.fallos.length ? { error: r.errores[0] } : { registro };
+  }
+
   async function comprobar() {
-    let registro;
-    try {
-      registro = await leerConsentimientos(user.uid);
-    } catch (e) {
+    const leido = await leerConReintentos();
+    if (!leido || !vigente()) return;
+    if (leido.error) {
+      const e = leido.error;
       console.warn("No se han podido leer los consentimientos:", (e && (e.code || e.message)) || e);
-      if (vigente()) pintar({ error: "lectura" });
+      pintar({ error: "lectura" });
       return;
     }
-    if (!vigente()) return;
+    const registro = leido.registro;
     const pendientes = consentimientosPendientes(registro);
     if (!pendientes.length) {
       terminar(registro);
@@ -1815,6 +1861,9 @@ onAuthStateChanged(auth, async (user) => {
   // cuenta: entonces que Firebase cierre la sesión por su cuenta es la confirmación de que se ha eliminado (§5.8).
   // (Al cerrar sesión desde la app, signOutUser ya lo ha cerrado borrando la cola.)
   cerrarMotor({ borrarCola: !!(window.motor && window.motor.estado().cuentaEliminada) });
+  // El cierre de sesión que hubiera en marcha ya ha terminado: la cuenta que entre (o la misma, otra vez) puede arrancar su
+  // motor (`cerrandoSesion`, junto a iniciarMotor).
+  cerrandoSesion = false;
   // Las firmas eran de la cuenta que había: la siguiente lee las suyas en «Antes de empezar».
   window.consentimientos = null;
   if (!user) {

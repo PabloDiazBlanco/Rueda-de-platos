@@ -26,7 +26,7 @@ import {
 import {
   leerCola, anadir, marcar, grupos, esperaEntreEnvios, ritmoAnormal, debeRepender, cabeEnPresupuesto, pestanaDeClave,
   claveCola, claveColaPestana, claveColaIlegible, reanudarApartadas, esErrorPermanente, PRESUPUESTO_COLA,
-  VENTANA_CONFIRMADA_MS, cubre, resumenParaCabecera, esperaAntesDeReintentarCarga, ESPERAS_CARGA_MS,
+  VENTANA_CONFIRMADA_MS, cubre, resumenParaCabecera, esperaAntesDeReintentarCarga, ESPERAS_CARGA_MS, cargarConReintentos,
 } from "sincro-cola";
 import { crearMotor } from "sincro-motor";
 import { protegerVersiones, VERSIONES, exigirVersionConocida } from "versiones";
@@ -1011,6 +1011,72 @@ function grupoCola() {
           return comparar(
             { r, esperas: ESPERAS_CARGA_MS.join(",") },
             { r: "1000,2000,4000,null,null,null,null,null,null,null,null,null,null,null,null,1000,null", esperas: "1000,2000,4000" }
+          );
+        },
+      },
+      {
+        // cargarConReintentos (logica/sincro-cola.js), el bucle de useCargaInicial y de las firmas, con un reloj falso:
+        // `esperar` apunta los ms y resuelve al momento. Cada cargador sigue un guion («ok», «red» = sin conexión, «roto» =
+        // ilegible; el último se repite). Lo que sale: resultado | cargadores pedidos en cada vuelta | esperas | fallos que
+        // ve alVuelta en cada vuelta («-» = ninguno) | avisos de alReintentar (fallos/total@ms).
+        // A) 0 carga; 1 falla dos veces sin conexión y luego carga: vueltas 01·1·1 (solo lo que falló), esperas 1000,2000,
+        //    alVuelta 1·1·-, avisos 1/2@1000 y 1/1@2000, y termina sin fallos.
+        // B) siempre sin conexión: cuatro vueltas, esperas 1000,2000,4000 y termina con el fallo (después, «Reintentar»).
+        // C) sin conexión + ilegible: una vuelta y sin esperas; termina con los dos fallos e ilegible.
+        // D) sin red según el navegador: una vuelta y sin esperas.
+        // E) la tanda deja de valer tras la primera carga: null, sin alVuelta ni esperas.
+        // F) la espera se cancela: null tras una vuelta y una espera.
+        // G) la tanda deja de valer durante la espera: null tras una vuelta y una espera.
+        nombre: "Carga inicial: el bucle pide solo lo que falló, espera 1, 2 y 4 s, se rinde a tiempo y se para si la tanda deja de valer",
+        ejecutar: async () => {
+          const error = (x) => Object.assign(new Error(x), x === "red" ? { code: "unavailable", sinConexion: true } : { ilegible: true });
+          async function probar(guion, { enLinea = true, cancelar = false, sigue = () => true } = {}) {
+            const llamadas = guion.map(() => 0);
+            const vueltas = [];
+            const esperas = [];
+            const alVueltas = [];
+            const avisos = [];
+            let n = 0;
+            const r = await cargarConReintentos({
+              indices: guion.map((_, i) => i),
+              cargar: (indices) => {
+                vueltas.push(indices.join(""));
+                return Promise.allSettled(indices.map((i) => {
+                  const x = guion[i][Math.min(llamadas[i]++, guion[i].length - 1)];
+                  return x === "ok" ? Promise.resolve(i) : Promise.reject(error(x));
+                }));
+              },
+              esperar: async (ms) => {
+                esperas.push(ms);
+                return !cancelar;
+              },
+              enLinea: () => enLinea,
+              sigue: () => sigue(++n),
+              alVuelta: ({ fallos }) => alVueltas.push(fallos.join("") || "-"),
+              alReintentar: ({ fallos, total, ms }) => avisos.push(`${fallos}/${total}@${ms}`),
+            });
+            const fin = r ? `fallos:${r.fallos.join("")} ilegible:${r.ilegible}` : "null";
+            return `${fin} | ${vueltas.join("·")} | ${esperas.join(",")} | ${alVueltas.join("·")} | ${avisos.join(",")}`;
+          }
+          return comparar(
+            {
+              a: await probar([["ok"], ["red", "red", "ok"]]),
+              b: await probar([["red"]]),
+              c: await probar([["red"], ["roto"]]),
+              d: await probar([["red"]], { enLinea: false }),
+              e: await probar([["red"]], { sigue: () => false }),
+              f: await probar([["red"]], { cancelar: true }),
+              g: await probar([["red"]], { sigue: (n) => n < 2 }),
+            },
+            {
+              a: "fallos: ilegible:false | 01·1·1 | 1000,2000 | 1·1·- | 1/2@1000,1/1@2000",
+              b: "fallos:0 ilegible:false | 0·0·0·0 | 1000,2000,4000 | 0·0·0·0 | 1/1@1000,1/1@2000,1/1@4000",
+              c: "fallos:01 ilegible:true | 01 |  | 01 | ",
+              d: "fallos:0 ilegible:false | 0 |  | 0 | ",
+              e: "null | 0 |  |  | ",
+              f: "null | 0 | 1000 | 0 | 1/1@1000",
+              g: "null | 0 | 1000 | 0 | 1/1@1000",
+            }
           );
         },
       },
