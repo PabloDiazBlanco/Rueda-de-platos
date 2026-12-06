@@ -1,6 +1,10 @@
 // Configuración de Playwright para las pruebas en el navegador de FoodDraft (documentacion/pruebas-automaticas.md).
-// En 15b-1, dos: validacion/ sin pantalla y el arranque de las páginas que abre la gente (pruebas/). Las de la app con
-// sesión (15b-3) se añadirán junto a ellas.
+// Dos grupos («proyectos» de Playwright), que se lanzan por separado:
+// - «navegador» (15b-1): validacion/ sin pantalla y el arranque de las páginas que abre la gente (pruebas/). Sin sesión y
+//   sin Firebase: `npx playwright test --project navegador`.
+// - «app» (15b-3): la app con sesión, contra los emuladores de Firebase (pruebas-app/): dos ventanas, sin conexión,
+//   recargar... lo que Pablo hacía a mano. Necesita los emuladores en marcha, así que se lanza dentro de
+//   `firebase emulators:exec` (`npm run app`, o el trabajo «Pruebas de la app» de GitHub).
 
 import { defineConfig, devices } from "@playwright/test";
 import path from "node:path";
@@ -10,43 +14,75 @@ const AQUI = path.dirname(fileURLToPath(import.meta.url));
 // La raíz del repositorio (lo que se sirve) es la carpeta de encima de ci/. RAIZ_APP la cambia: así ci/ se puede
 // instalar fuera de OneDrive, donde `npm ci` choca con los `.bin` de solo lectura, y probar igualmente el repositorio.
 const RAIZ = process.env.RAIZ_APP ? path.resolve(process.env.RAIZ_APP) : path.resolve(AQUI, "..");
-// El mismo puerto que .claude/launch.json. PUERTO_PRUEBAS lo cambia para no chocar con otro servidor en el 8420.
+// El mismo puerto que .claude/launch.json. PUERTO_PRUEBAS lo cambia para no chocar con otro servidor en el 8420. Las
+// pruebas de la app no necesitan el 8420 (la clave web del proyecto de pruebas solo admite ese puerto, pero con los
+// emuladores no se usa ninguna clave de verdad).
 const PUERTO = Number(process.env.PUERTO_PRUEBAS || 8420);
 // 127.0.0.1 y no «localhost»: según la máquina, «localhost» puede ir primero a la dirección IPv6 y el servidor de
-// Python no contestar ahí. Para la app (15b-3) da igual: auth-bootstrap.jsx trata las dos como entorno local.
+// Python no contestar ahí. Para la app da igual: logica/entorno-firebase.js trata las dos como entorno local.
 const ORIGEN = `http://127.0.0.1:${PUERTO}`;
 const PYTHON = process.platform === "win32" ? "py -3" : "python3";
 const EN_CI = !!process.env.CI;
 
+// El servidor de Python, como el de .claude/launch.json (`python -m http.server`), con una sola diferencia: una cola de
+// espera de conexiones más larga. La de serie es de 5, y una página pide sus ~170 archivos por varias conexiones a la vez
+// (6 por perfil en Chromium): con dos ventanas de la app abiertas, o una página y su service worker guardando la caché,
+// las conexiones que no caben se rechazan (ERR_CONNECTION_REFUSED; comprobado en Windows) y la prueba falla sin que la app
+// tenga nada. Sirve igual (los mismos archivos, sin cabeceras de caché) y en Linux distingue mayúsculas, como Pages.
+const SERVIDOR = [
+  "import functools, http.server as s, sys",
+  "s.ThreadingHTTPServer.request_queue_size = 128",
+  "s.test(HandlerClass=functools.partial(s.SimpleHTTPRequestHandler, directory=sys.argv[2]), ServerClass=s.ThreadingHTTPServer, port=int(sys.argv[1]), bind='127.0.0.1')",
+].join("; ");
+
 export default defineConfig({
-  testDir: "pruebas",
   outputDir: "test-results",
   // validacion/ pasa ~600 casos, algunos asíncronos; en la máquina de GitHub tarda menos de un minuto. El margen es
-  // para un CDN lento (React y Babel vienen de esm.sh y unpkg), no para casos lentos.
+  // para un CDN lento (React y Babel vienen de esm.sh y unpkg), no para casos lentos. Una prueba de la app (alta por la
+  // interfaz, dos ventanas, quitar y devolver la red) tarda alrededor de un minuto.
   timeout: 5 * 60 * 1000,
   // Sin reintentos: validacion/ no depende del azar, y un caso que falla «a veces» es un fallo que hay que ver, no
-  // esconder. Si el que falla es un CDN, se vuelve a lanzar la ejecución a mano desde GitHub.
+  // esconder. Si el que falla es un CDN, se vuelve a lanzar la ejecución a mano desde GitHub. Las pruebas de la app
+  // tampoco: si una falla a veces, hay que saber por qué (el punto de decisión de 15b-3a es justo eso).
   retries: 0,
-  // De una en una. El servidor de Python tiene una cola de espera corta (5 conexiones), y dos páginas a la vez pidiendo
-  // cada una sus ~170 archivos lo desbordan: comprobado en Windows, donde las conexiones que no caben se rechazan
-  // (ERR_CONNECTION_REFUSED) y la prueba falla sin que la app tenga nada. Son pocas y cortas: no se pierde casi nada.
+  // De una en una: el servidor de Python es pequeño, y dos pruebas de la app a la vez serían cuatro ventanas. Son pocas:
+  // no se pierde casi nada.
   workers: 1,
   forbidOnly: EN_CI,
-  reporter: EN_CI ? [["list"], ["html", { open: "never", outputFolder: "playwright-report" }]] : [["list"]],
+  // El informe HTML también en el ordenador: es donde se ven los vídeos de las pruebas de la app
+  // (`npx playwright show-report`).
+  reporter: [["list"], ["html", { open: "never", outputFolder: "playwright-report" }]],
   use: {
     baseURL: ORIGEN,
     // Si algo falla, la traza (lo que pasó, paso a paso) y una captura de pantalla van al informe.
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
-  // El mismo servidor que se usa a mano (CLAUDE.md, «Verificar antes de dar algo por bueno»): el de Python, sin
-  // cabeceras de caché. En la máquina de GitHub corre en Linux, que distingue mayúsculas como GitHub Pages.
-  // Siempre uno nuevo, también en el ordenador: si se aprovechara uno que ya estuviera en ese puerto (la vista previa
-  // de la carpeta principal, por ejemplo), se probaría otra carpeta sin que nada lo dijera. Con el puerto ocupado,
+  projects: [
+    { name: "navegador", testDir: "pruebas", use: { ...devices["Desktop Chrome"] } },
+    {
+      name: "app",
+      testDir: "pruebas-app",
+      // Las ventanas de la app las abre la prueba (ayudas-app.mjs, `aparatos`), cada una con su vídeo y su traza
+      // **siempre**, salga bien o mal, y con su nombre (A, B...): para que Pablo vea lo que hace (punto de decisión de
+      // 15b-3a). Por eso aquí la traza de Playwright va apagada: la suya no deja poner nombre y choca con la de cada
+      // aparato. En español, con la hora de España (la app marca las comidas en el día de hoy, el de aquí) y con
+      // «reducir movimiento», que la app respeta: «Generar» sale al momento en vez de tras la animación de 3-6 s, y el
+      // resto es igual.
+      use: {
+        ...devices["Desktop Chrome"],
+        locale: "es-ES",
+        timezoneId: "Europe/Madrid",
+        reducedMotion: "reduce",
+        trace: "off",
+      },
+    },
+  ],
+  // Siempre un servidor nuevo, también en el ordenador: si se aprovechara uno que ya estuviera en ese puerto (la vista
+  // previa de la carpeta principal, por ejemplo), se probaría otra carpeta sin que nada lo dijera. Con el puerto ocupado,
   // Playwright para con un error claro, y se elige otro con PUERTO_PRUEBAS.
   webServer: {
-    command: `${PYTHON} -m http.server ${PUERTO} --bind 127.0.0.1 --directory "${RAIZ}"`,
+    command: `${PYTHON} -c "${SERVIDOR}" ${PUERTO} "${RAIZ}"`,
     url: `${ORIGEN}/validacion/index.html`,
     reuseExistingServer: false,
     timeout: 30 * 1000,

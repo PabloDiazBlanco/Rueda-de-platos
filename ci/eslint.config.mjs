@@ -303,7 +303,7 @@ export default [
   },
   {
     // Lo que Playwright ejecuta dentro de la página (page.evaluate, waitForFunction) corre en el navegador.
-    files: ["ci/pruebas/**/*.mjs"],
+    files: ["ci/pruebas/**/*.mjs", "ci/pruebas-app/**/*.mjs"],
     languageOptions: { globals: { ...globals.browser } },
   },
   {

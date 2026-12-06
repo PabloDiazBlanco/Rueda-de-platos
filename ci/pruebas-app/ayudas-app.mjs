@@ -1,0 +1,409 @@
+// Ayudas de las pruebas de la app con los emuladores de Firebase (punto 15b-3a; documentacion/pruebas-automaticas.md,
+// «Las pruebas de la app»). No es una prueba: Playwright solo ejecuta los archivos `*.spec.mjs`.
+//
+// La idea (de Pablo): lo que él hacía a mano con dos ventanas, quitando la conexión y comparando, lo hace el código en
+// cada push. Para eso, cada prueba:
+// - crea su propia cuenta en el emulador de cuentas, con el correo ya verificado (las reglas de Firestore exigen
+//   `email_verified`, y aquí no llega ningún correo);
+// - abre uno o varios «aparatos»: cada uno es un contexto del navegador, con su almacenamiento propio, como la ventana
+//   normal y la InPrivate de las pruebas a mano. Cada aparato graba su vídeo y su traza (lo que pasó, paso a paso),
+//   salga bien o mal, para que se pueda ver lo que ha hecho;
+// - usa la app como una persona: pulsa botones por su texto en español y mira lo que se ve;
+// - y además mira el documento guardado en el emulador, que a mano solo se miraba en la consola de Firebase.
+//
+// La app habla con los emuladores porque se abre con `?emulador=1` en un host local (logica/entorno-firebase.js). Como red
+// de seguridad, cada aparato corta cualquier petición a los servidores de Firebase de verdad y la apunta como «fuga»: si
+// algún día la app (o una prueba que olvide el parámetro) intentara hablar con la nube, la prueba falla en vez de tocar
+// el proyecto de pruebas o el real.
+
+import { test as base, expect } from "@playwright/test";
+import fs from "node:fs";
+import path from "node:path";
+import zlib from "node:zlib";
+import { fileURLToPath } from "node:url";
+import { vigilarErrores, alResumen } from "../pruebas/ayudas.mjs";
+
+const AQUI = path.dirname(fileURLToPath(import.meta.url));
+const RAIZ = process.env.RAIZ_APP ? path.resolve(process.env.RAIZ_APP) : path.resolve(AQUI, "..", "..");
+
+// Los puertos, de firebase.json (los mismos que lee la app en logica/entorno-firebase.js; un caso de validacion/ comprueba
+// que coinciden). El proyecto es el que reservan los emuladores, el mismo que las pruebas de functions/.
+const FIREBASE = JSON.parse(fs.readFileSync(path.join(RAIZ, "firebase.json"), "utf8"));
+export const PROYECTO = "demo-rueda-de-platos";
+const AUTH = `http://127.0.0.1:${FIREBASE.emulators.auth.port}`;
+const FIRESTORE = `http://127.0.0.1:${FIREBASE.emulators.firestore.port}`;
+const DOCUMENTOS = `${FIRESTORE}/v1/projects/${PROYECTO}/databases/(default)/documents`;
+// Los emuladores dan acceso de administrador con este token: lo que se escribe así se salta las reglas, como lo que
+// escriben las Cloud Functions (el premium, por ejemplo). Solo existe en los emuladores.
+const COMO_ADMINISTRADOR = { Authorization: "Bearer owner", "Content-Type": "application/json" };
+
+// La app, con los emuladores. Toda página de una prueba se abre aquí (una pestaña nueva también): sin el parámetro, la
+// app iría al proyecto de pruebas de verdad (y la red de seguridad de abajo la pararía).
+export const APP = "/index.html?emulador=1";
+
+// Los servidores de Firebase de verdad. Una petición a cualquiera de ellos que no vaya a 127.0.0.1 es una fuga. Las
+// librerías (www.gstatic.com/firebasejs) no cuentan: son código, no datos, y la app las necesita.
+const NUBE_DE_FIREBASE = /googleapis\.com|firebaseio\.com|cloudfunctions\.net|firebaseapp\.com|web\.app|recaptcha/;
+
+// Lo que en la consola no es un fallo **cuando un aparato está sin conexión a propósito**: las peticiones que el navegador
+// corta por no tener red, y los avisos de Firestore de que no llega al servidor. Solo se admiten si la prueba lo dice
+// (`comprobarAlFinal({ admitidos })`), y aun así salen en el resumen.
+export const ERRORES_SIN_CONEXION = [/ERR_INTERNET_DISCONNECTED/, /Could not reach Cloud Firestore backend/];
+
+// ---------- Los emuladores ----------
+
+async function pedir(url, opciones = {}) {
+  let respuesta;
+  try {
+    respuesta = await fetch(url, opciones);
+  } catch (e) {
+    throw new Error(
+      `No se ha podido hablar con los emuladores (${new URL(url).origin}): ¿están en marcha? Las pruebas de la app se lanzan ` +
+      `con \`npm run app\` en ci/, que los arranca (documentacion/pruebas-automaticas.md). (${e.message})`
+    );
+  }
+  return respuesta;
+}
+
+async function json(respuesta, que) {
+  const texto = await respuesta.text();
+  if (!respuesta.ok) throw new Error(`${que}: ${respuesta.status} ${texto.slice(0, 300)}`);
+  return texto ? JSON.parse(texto) : {};
+}
+
+// Una cuenta nueva de correo y contraseña, ya verificada (como si se hubiera abierto el enlace del correo). Correo y
+// contraseña inventados en cada prueba: `.test` es un dominio reservado, que no existe. Devuelve `{ email, clave, uid }`.
+let cuentasCreadas = 0;
+export async function crearCuentaVerificada() {
+  cuentasCreadas++;
+  const email = `prueba-${Date.now()}-${cuentasCreadas}@fooddraft.test`;
+  const clave = `clave-${Math.random().toString(36).slice(2)}-${cuentasCreadas}`;
+  const alta = await json(
+    await pedir(`${AUTH}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=clave-de-los-emuladores`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password: clave, returnSecureToken: true }),
+    }),
+    "Crear la cuenta en el emulador"
+  );
+  await json(
+    await pedir(`${AUTH}/identitytoolkit.googleapis.com/v1/projects/${PROYECTO}/accounts:update`, {
+      method: "POST",
+      headers: COMO_ADMINISTRADOR,
+      body: JSON.stringify({ localId: alta.localId, emailVerified: true }),
+    }),
+    "Verificar el correo en el emulador"
+  );
+  return { email, clave, uid: alta.localId };
+}
+
+// Premium, como lo deja el webhook de Stripe: `users/<uid>` → `premium.active: true` (solo lo escriben las funciones; aquí,
+// el administrador del emulador). La app lo escucha en vivo (`window.subscribePremiumStatus`): no hace falta recargar.
+export async function darPremium(uid) {
+  await json(
+    await pedir(`${DOCUMENTOS}/users/${uid}?updateMask.fieldPaths=premium`, {
+      method: "PATCH",
+      headers: COMO_ADMINISTRADOR,
+      body: JSON.stringify({ fields: { premium: { mapValue: { fields: { active: { booleanValue: true } } } } } }),
+    }),
+    "Dar premium en el emulador"
+  );
+}
+
+// Lo guardado en una clave de la cuenta (`users/<uid>/keys/<clave>`, con su `value` en texto JSON, como lo escribe
+// window.storage), ya leído: el objeto, o null si el documento no existe. Es lo que a mano se miraba en la consola de
+// Firebase (Firestore → users → keys).
+export async function leerClave(uid, clave) {
+  const respuesta = await pedir(`${DOCUMENTOS}/users/${uid}/keys/${encodeURIComponent(clave)}`, { headers: COMO_ADMINISTRADOR });
+  if (respuesta.status === 404) return null;
+  const documento = await json(respuesta, `Leer ${clave} del emulador`);
+  const valor = documento.fields && documento.fields.value && documento.fields.value.stringValue;
+  return valor === undefined ? null : JSON.parse(valor);
+}
+
+// Los nombres de los documentos de una subcolección de la cuenta (las firmas, por ejemplo). Solo los nombres.
+export async function documentosDe(uid, subcoleccion) {
+  const documento = await json(
+    await pedir(`${DOCUMENTOS}/users/${uid}/${subcoleccion}?pageSize=100`, { headers: COMO_ADMINISTRADOR }),
+    `Listar ${subcoleccion} del emulador`
+  );
+  return (documento.documents || []).map((d) => d.name.split("/").pop()).sort();
+}
+
+// ---------- Fechas ----------
+
+// Hoy en España (la zona de los aparatos de la prueba, playwright.config.mjs), como lo escribe la app: «AAAA-MM-DD». La
+// app marca las comidas en el día de hoy del aparato, no en el de la máquina que ejecuta la prueba.
+export function hoyEnEspana(ahora = new Date()) {
+  const partes = Object.fromEntries(
+    new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" })
+      .formatToParts(ahora)
+      .map((p) => [p.type, p.value])
+  );
+  return `${partes.year}-${partes.month}-${partes.day}`;
+}
+
+// La clave del documento del mes de una fecha: `rueda-de-platos:comidas-AAAA-MM-v1` (R4, S5).
+export const claveMesComidas = (fecha) => `rueda-de-platos:comidas-${fecha.slice(0, 7)}-v1`;
+
+// ---------- Los aparatos ----------
+
+// `aparatos` (en vez de la `page` de siempre): `await aparatos.abrir("A")` abre un aparato nuevo, con su vídeo, su traza,
+// su consola vigilada y la red de seguridad. Al acabar la prueba, todo se cierra y los vídeos y las trazas se añaden al
+// informe de la prueba (salga bien o mal).
+export const test = base.extend({
+  aparatos: async ({ browser, baseURL, locale, timezoneId, reducedMotion, viewport, userAgent }, use, testInfo) => {
+    const abiertos = [];
+    const fugas = [];
+
+    async function abrir(nombre) {
+      const contexto = await browser.newContext({
+        baseURL, locale, timezoneId, reducedMotion, viewport, userAgent,
+        recordVideo: { dir: testInfo.outputPath(`videos-${nombre}`), size: viewport },
+      });
+      await contexto.tracing.start({ screenshots: true, snapshots: true, title: `Aparato ${nombre}` });
+      await contexto.route(NUBE_DE_FIREBASE, (ruta) => {
+        const url = new URL(ruta.request().url());
+        if (url.hostname === "127.0.0.1" || url.hostname === "localhost") return ruta.fallback();
+        fugas.push(`${nombre}: ${url.origin}${url.pathname}`);
+        return ruta.abort("blockedbyclient");
+      });
+      const aparato = {
+        nombre,
+        contexto,
+        paginas: [],
+        // Una pestaña nueva en este aparato (comparte la sesión y lo guardado en el navegador con las demás del aparato).
+        async pestana() {
+          const pagina = await contexto.newPage();
+          const etiqueta = `${nombre}${aparato.paginas.length ? aparato.paginas.length + 1 : ""}`;
+          aparato.paginas.push({ pagina, etiqueta, vigilancia: vigilarErrores(pagina) });
+          return pagina;
+        },
+        // Quitar o devolver la conexión a todo el aparato. En Chromium es el mismo mecanismo que F12 → Red → «Sin
+        // conexión» (la página recibe `offline`/`online` y las peticiones fallan como sin red).
+        async conConexion(si) {
+          await contexto.setOffline(!si);
+        },
+      };
+      abiertos.push(aparato);
+      return aparato;
+    }
+
+    // Al final de cada prueba: ninguna fuga a la nube y ninguna consola con errores, en ninguna pestaña de ningún aparato.
+    // `admitidos`: { [etiqueta de la pestaña]: [expresiones] } con lo que esa pestaña puede tener (sin conexión a
+    // propósito). Lo admitido sale igualmente en el resumen.
+    async function comprobarAlFinal({ admitidos = {} } = {}) {
+      const lineas = [];
+      const errores = [];
+      for (const aparato of abiertos) {
+        for (const { etiqueta, vigilancia } of aparato.paginas) {
+          const permitidos = admitidos[etiqueta] || [];
+          for (const error of vigilancia.errores) {
+            if (permitidos.some((patron) => patron.test(error))) lineas.push(`- ${etiqueta} (admitido, sin conexión): ${error}`);
+            else errores.push(`${etiqueta}: ${error}`);
+          }
+        }
+      }
+      if (lineas.length) alResumen(`\n**${testInfo.title}**: errores de consola admitidos\n\n${lineas.join("\n")}\n`);
+      expect(fugas, "peticiones a la nube de Firebase (tenían que ir a los emuladores)").toEqual([]);
+      expect(errores, "errores en la consola de alguna pestaña").toEqual([]);
+    }
+
+    await use({ abrir, comprobarAlFinal, fugas });
+
+    // Cerrar y guardar: la traza de cada aparato y el vídeo de cada pestaña (el vídeo se escribe al cerrarse la pestaña).
+    // `attach` hace su propia copia en la carpeta de la prueba, así que el original se borra al momento: un vídeo pesa
+    // varios MB, y con el original, la copia y la del informe HTML serían tres (en el ordenador llegó a llenar el disco).
+    const adjuntar = async (nombre, ruta, contentType) => {
+      if (!ruta || !fs.existsSync(ruta)) return;
+      await testInfo.attach(nombre, { path: ruta, contentType });
+      fs.rmSync(ruta, { force: true });
+    };
+    for (const aparato of abiertos) {
+      const traza = testInfo.outputPath(`traza-${aparato.nombre}.zip`);
+      await aparato.contexto.tracing.stop({ path: traza }).catch(() => {});
+      await aparato.contexto.close().catch(() => {});
+      await adjuntar(`traza ${aparato.nombre}`, traza, "application/zip");
+      for (const { pagina, etiqueta } of aparato.paginas) {
+        const video = pagina.video();
+        await adjuntar(`vídeo ${etiqueta}`, video && (await video.path().catch(() => null)), "video/webm");
+      }
+      fs.rmSync(testInfo.outputPath(`videos-${aparato.nombre}`), { recursive: true, force: true });
+    }
+  },
+});
+
+export { expect };
+
+// ---------- La app, como la usa una persona ----------
+
+// Un botón por su texto exacto, como lo lee una persona.
+export const boton = (pagina, nombre) => pagina.getByRole("button", { name: nombre, exact: true });
+
+// Abre la app con los emuladores e inicia sesión con correo y contraseña, desde la pantalla de bienvenida.
+export async function entrar(pagina, cuenta) {
+  await pagina.goto(APP);
+  await boton(pagina, "Iniciar sesión").click();
+  await pagina.getByPlaceholder("Email").fill(cuenta.email);
+  await pagina.getByPlaceholder("Contraseña").fill(cuenta.clave);
+  await boton(pagina, "Iniciar sesión").click();
+}
+
+// Espera al texto «Paso N de M» del asistente o del cuestionario, para no pulsar «Siguiente» dos veces en el mismo paso.
+const enElPaso = (pagina, n) => expect(pagina.getByText(new RegExp(`Paso ${n} de \\d+`))).toBeVisible();
+
+// El alta entera por la interfaz, como una cuenta nueva: «Antes de empezar», el asistente de perfil y el cuestionario
+// del catálogo, con lo justo para que el menú tenga de todo (dos proteínas, un carbohidrato, una verdura, una grasa y
+// tostadas en el desayuno y la merienda), y la bienvenida de la primera vez («Vamos allá»). Acaba en la app.
+export async function hacerAlta(pagina) {
+  await expect(pagina.getByText("Antes de empezar")).toBeVisible();
+  await pagina.getByPlaceholder("Ej: 1995").fill("1990");
+  await pagina.getByRole("checkbox", { name: /acepto los términos de uso/ }).check();
+  await pagina.getByRole("checkbox", { name: /datos de salud/ }).check();
+  await boton(pagina, "Continuar").click();
+
+  // Asistente de perfil: altura y peso; lo demás, lo que viene puesto (actividad, objetivo, reparto de comidas).
+  await enElPaso(pagina, 1);
+  await pagina.getByPlaceholder("cm").fill("175");
+  await pagina.getByPlaceholder("kg").fill("75");
+  for (let paso = 2; paso <= 5; paso++) {
+    await boton(pagina, "Siguiente").click();
+    await enElPaso(pagina, paso);
+  }
+  await boton(pagina, "Guardar y continuar").click();
+
+  // Cuestionario del catálogo.
+  await boton(pagina, "Empezar").click();
+  await enElPaso(pagina, 1); // lo que no se come: nada
+  const elegir = async (...nombres) => {
+    for (const nombre of nombres) await pagina.getByRole("button", { name: nombre }).first().click();
+  };
+  const siguiente = async (paso) => {
+    await boton(pagina, "Siguiente").click();
+    await enElPaso(pagina, paso);
+  };
+  await siguiente(2);
+  await elegir(/^Pollo/, /^Huevo$/);
+  await siguiente(3);
+  await elegir(/^Arroz$/);
+  await siguiente(4);
+  await elegir(/^Ensalada$/);
+  await siguiente(5);
+  await elegir(/^Aceite de oliva$/);
+  await siguiente(6); // desayuno
+  await elegir(/Tostadas$/, /Pan de molde natural/, /Pechuga de pavo/);
+  await siguiente(7); // merienda
+  await elegir(/Tostadas$/, /Pan de molde natural/, /Pechuga de pavo/);
+  await boton(pagina, "Terminar").click();
+  await boton(pagina, "Entrar en FoodDraft").click();
+
+  // La bienvenida de la primera vez sale cuando el servidor confirma el alta (uno o dos segundos).
+  await boton(pagina, "Vamos allá").click();
+  await expect(boton(pagina, "Vamos allá")).toBeHidden();
+}
+
+// Una pantalla del menú lateral (☰), por su nombre: «Menú completo», «Ajustes»... El menú lateral solo trae desplegado el
+// grupo del área en la que se está (ui/marco/menu-lateral.jsx): desde Ajustes, «Menú completo» está dentro de «FoodDraft»,
+// plegado. Si la pantalla no se ve, se despliegan los grupos plegados («Mostrar opciones») de uno en uno hasta que salga,
+// como haría una persona, sin abrir más de los necesarios (con todos abiertos, un nombre podría salir dos veces).
+export async function irA(pagina, pantalla) {
+  await pagina.getByRole("button", { name: "Abrir menú" }).click();
+  const destino = pagina.getByRole("button", { name: pantalla, exact: true });
+  const plegados = pagina.getByRole("button", { name: "Mostrar opciones", exact: true });
+  // El menú está abierto cuando se ven las flechas de sus grupos (abiertas o plegadas).
+  await expect(pagina.getByRole("button", { name: /^(Mostrar|Ocultar) opciones$/ }).first()).toBeVisible();
+  while (!(await destino.isVisible()) && (await plegados.count()) > 0) await plegados.first().click();
+  await destino.click();
+}
+
+// El indicador de guardado de la cabecera («Guardado», «Guardando…», «Se guardará al volver la conexión»...).
+export const indicadorGuardado = (pagina) => pagina.getByRole("status");
+
+// La fila de una comida de hoy en el Menú completo (el día de hoy es el que sale al abrirlo), por su tipo: «Desayuno»,
+// «Comida», «Merienda» o «Cena». Al pulsarla se abre su detalle, con «Marcar como completada hoy».
+export const filaComida = (pagina, tipo) => pagina.getByText(tipo, { exact: true }).first();
+
+// El botón de marcar del detalle de una comida: dice «Marcar como completada hoy» o «Completada hoy».
+export const botonMarcar = (pagina) => pagina.getByRole("button", { name: /^(Marcar como completada hoy|Completada hoy|Completada hoy con cambios)$/ });
+
+// Cierra el detalle de una comida (o cualquier ventana de la app) como una persona: pulsando en el fondo oscuro, fuera de
+// la caja (ModalShell, ui/comun/modal.jsx; la esquina de arriba a la izquierda siempre es fondo).
+export async function cerrarVentana(pagina) {
+  await pagina.mouse.click(4, 4);
+  await expect(botonMarcar(pagina)).toBeHidden();
+}
+
+// ---------- «Descargar mis datos» ----------
+
+// Ajustes → Privacidad → «Descargar una copia de mis datos»: espera a la descarga y devuelve los archivos del ZIP
+// (`{ nombre: Buffer }`).
+export async function descargarMisDatos(pagina) {
+  await irA(pagina, "Ajustes");
+  const descarga = pagina.waitForEvent("download");
+  await boton(pagina, "Descargar una copia de mis datos").click();
+  const archivo = await (await descarga).path();
+  return leerZip(fs.readFileSync(archivo));
+}
+
+// Un lector de ZIP mínimo, a propósito sin usar logica/zip.js: la prueba no se fía del código que prueba. Lee el
+// directorio central y cada archivo, sin comprimir (método 0, el que escribe la app) o comprimido (8, por si acaso).
+export function leerZip(buffer) {
+  let fin = buffer.length - 22;
+  while (fin >= 0 && buffer.readUInt32LE(fin) !== 0x06054b50) fin--;
+  if (fin < 0) throw new Error("No es un ZIP: no tiene directorio central");
+  const total = buffer.readUInt16LE(fin + 10);
+  let p = buffer.readUInt32LE(fin + 16);
+  const archivos = {};
+  for (let i = 0; i < total; i++) {
+    if (buffer.readUInt32LE(p) !== 0x02014b50) throw new Error("ZIP mal formado (directorio central)");
+    const metodo = buffer.readUInt16LE(p + 10);
+    const tamano = buffer.readUInt32LE(p + 20);
+    const largoNombre = buffer.readUInt16LE(p + 28);
+    const largoExtra = buffer.readUInt16LE(p + 30);
+    const largoComentario = buffer.readUInt16LE(p + 32);
+    const local = buffer.readUInt32LE(p + 42);
+    const nombre = buffer.toString("utf8", p + 46, p + 46 + largoNombre);
+    const inicio = local + 30 + buffer.readUInt16LE(local + 26) + buffer.readUInt16LE(local + 28);
+    const datos = buffer.subarray(inicio, inicio + tamano);
+    if (metodo === 0) archivos[nombre] = datos;
+    else if (metodo === 8) archivos[nombre] = zlib.inflateRawSync(datos);
+    else throw new Error(`ZIP con un método que no se sabe leer (${metodo}): ${nombre}`);
+    p += 46 + largoNombre + largoExtra + largoComentario;
+  }
+  return archivos;
+}
+
+// Un CSV de «Descargar mis datos» (formato internacional: «,», comillas dobladas, CRLF y BOM) como lista de objetos por
+// su cabecera.
+export function leerCSV(buffer) {
+  const texto = buffer.toString("utf8").replace(/^﻿/, "");
+  const filas = [];
+  let fila = [];
+  let campo = "";
+  let entreComillas = false;
+  for (let i = 0; i < texto.length; i++) {
+    const c = texto[i];
+    if (entreComillas) {
+      if (c === '"' && texto[i + 1] === '"') { campo += '"'; i++; }
+      else if (c === '"') entreComillas = false;
+      else campo += c;
+    } else if (c === '"') entreComillas = true;
+    else if (c === ",") { fila.push(campo); campo = ""; }
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && texto[i + 1] === "\n") i++;
+      fila.push(campo); campo = "";
+      if (fila.some((v) => v !== "")) filas.push(fila);
+      fila = [];
+    } else campo += c;
+  }
+  if (campo !== "" || fila.length) { fila.push(campo); filas.push(fila); }
+  const [cabecera, ...resto] = filas;
+  return resto.map((valores) => Object.fromEntries(cabecera.map((c, i) => [c, valores[i]])));
+}
+
+// El archivo del ZIP que acaba en `final` (los CSV van en una carpeta).
+export function archivoDelZip(archivos, final) {
+  const nombre = Object.keys(archivos).find((n) => n.endsWith(final));
+  if (!nombre) throw new Error(`El ZIP no tiene ningún archivo que acabe en «${final}»: ${Object.keys(archivos).join(", ")}`);
+  return archivos[nombre];
+}

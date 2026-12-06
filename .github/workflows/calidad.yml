@@ -3,9 +3,10 @@
 # En cada push, a cualquier rama, comprueba lo mismo que se comprobaba a mano antes de subir, y algo más:
 # validacion/ en verde y con la consola limpia, que las páginas que abre la gente arrancan, las rutas con sus
 # mayúsculas, el registro de cada archivo nuevo, CACHE_NAME y CACHE_CDN, las pruebas de functions/ (reglas de
-# Firestore, avisos y premium) y ESLint (el código leído sin ejecutarlo, con las reglas de CLAUDE.md que se pueden
-# mirar así). Solo un push a main, y solo con todo en verde, publica la web en GitHub Pages: hasta ahora, cualquier
-# push a main llegaba a todos los usuarios sin que nada lo frenara.
+# Firestore, avisos y premium), ESLint (el código leído sin ejecutarlo, con las reglas de CLAUDE.md que se pueden
+# mirar así) y la app con sesión contra los emuladores de Firebase (dos aparatos, sin conexión...). Solo un push a
+# main, y solo con todo en verde, publica la web en GitHub Pages: hasta ahora, cualquier push a main llegaba a todos
+# los usuarios sin que nada lo frenara.
 #
 # Los trabajos (jobs) van en paralelo. En main, al final, «¿Sigue siendo lo último de main?» espera a todos y no corre
 # si alguno falla, y «Publicar» solo corre si este commit sigue siendo la punta de main. En una rama, «Construir la
@@ -141,14 +142,62 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Instalar Chromium
         run: npx playwright install --with-deps chromium
+      # Solo el grupo «navegador»: el de la app necesita los emuladores y tiene su trabajo («app», abajo).
       - name: validacion/ y el arranque de las páginas, sin pantalla
-        run: npx playwright test
+        run: npm run validacion
       # Si falla, el informe de Playwright (con la captura y la traza) se puede descargar desde la ejecución.
       - name: Guardar el informe
         if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: informe-navegador
+          path: ci/playwright-report/
+          retention-days: 14
+
+  # La app con sesión, contra los emuladores de Auth y Firestore (punto 15b-3a; documentacion/pruebas-automaticas.md,
+  # «Las pruebas de la app»): lo que Pablo hacía a mano con dos ventanas, sin conexión, recargando... Con el proyecto
+  # demo-rueda-de-platos y la dirección con `?emulador=1` (logica/entorno-firebase.js): ni claves ni nube de verdad, y
+  # una petición que saliera a Firebase de verdad haría fallar la prueba.
+  app:
+    name: Pruebas de la app (emuladores)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: ci
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ci/package-lock.json
+      # Los emuladores son programas de Java.
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Instalar ci/
+        run: npm ci --no-audit --no-fund
+      - name: Instalar Chromium
+        run: npx playwright install --with-deps chromium
+      # Los emuladores se descargan la primera vez; se guardan entre ejecuciones (la misma caché que «functions»).
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/firebase/emulators
+          key: emuladores-firebase-${{ hashFiles('ci/package-lock.json') }}
+      # `npm run app`: arranca los emuladores, lanza el grupo «app» de Playwright y los para al acabar.
+      - name: La app contra los emuladores
+        run: npm run app
+      # Siempre, salga bien o mal: el informe lleva el vídeo de cada ventana y la traza de cada aparato (punto de
+      # decisión de 15b-3a). Se descarga desde la ejecución y se abre con `npx playwright show-report <carpeta>`.
+      - name: Guardar el informe (vídeos y trazas)
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: informe-app
           path: ci/playwright-report/
           retention-days: 14
 
@@ -250,7 +299,7 @@ jobs:
   punta:
     name: ¿Sigue siendo lo último de main?
     if: github.ref == 'refs/heads/main'
-    needs: [comprobaciones, eslint, navegador, functions, pages]
+    needs: [comprobaciones, eslint, navegador, app, functions, pages]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -279,7 +328,7 @@ jobs:
 
   desplegar:
     name: Publicar en GitHub Pages
-    # Solo main, solo con todo en verde (`needs` de «punta», que a su vez espera a los cinco) y solo si este commit
+    # Solo main, solo con todo en verde (`needs` de «punta», que a su vez espera a los seis) y solo si este commit
     # sigue siendo lo último de main (lo dice «punta» y, al volver a lanzar, lo vuelve a mirar el primer paso).
     needs: punta
     if: needs.punta.outputs.publicar == 'true'

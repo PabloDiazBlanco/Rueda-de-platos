@@ -8,7 +8,8 @@
   },
   "scripts": {
     "comprobaciones": "node comprobaciones-fijas.mjs",
-    "validacion": "playwright test",
+    "validacion": "playwright test --project navegador",
+    "app": "firebase emulators:exec --only auth,firestore --project demo-rueda-de-platos \"playwright test --project app\"",
     "lint": "cd .. && eslint --config ci/eslint.config.mjs --format ./ci/eslint-informe.mjs .",
     "test:eslint": "node --test reglas-eslint.test.mjs"
   },
