@@ -82,6 +82,10 @@ más (la fecha del menú, por ejemplo) es ya la versión 2. Las comidas hechas s
   objetivo (raya mostaza en el 100 %, escala hasta el 130 %, óxido por encima del 110 %). Sin objetivos, las
   pastillas P/G/C. La tarjeta del día acaba con el total de kcal. Sal, azúcares y fibra son de la semana,
   debajo (`resumenNutrientesSemana`).
+- **Iniciales de los macros** (pastillas, total de la comida, «Comido», objetivos por comida, imagen del
+  catálogo): se traducen con `macro.letra.prot`, `.grasa` y `.carb`. P/G/C en español, catalán y gallego;
+  P/F/C en inglés (*fat*) y P/G/K en euskera (*karbohidratoa*), las mismas que «Comido de verdad»
+  (`mealDetail.comidoReal`). En el documento, «P/G/C» quiere decir esas tres, en el idioma que toque.
 - **Hecha y «Cambié algo»** (B1+B3; solo Menú completo, el único que marca comidas): en el detalle de una
   comida, «Hecha» la da por buena y «Cambié algo» deja cambiar cada alimento por otro del catálogo propio
   (primero su carpeta, luego el resto; cantidad propuesta con las mismas kcal, redondeada sin pasar del
