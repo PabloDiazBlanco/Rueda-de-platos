@@ -255,6 +255,10 @@ const datosDeEdicion = (a, rutaDe, ignorar = []) => {
 // ---------- Perfil y alta ----------
 
 const RUTA_PERFIL = "perfil";
+// El sello de esta ruta lo lee también la bienvenida de la primera vez (watchForFirstProfileCompletion, auth-bootstrap.jsx)
+// como «el alta ya se hizo alguna vez»: ponlo solo en operaciones que terminen, salten o repitan el alta. Si otra lo
+// pusiera sin terminarla, las cuentas nuevas dejarían de ver la bienvenida sin que nada avisara (lo fija un caso de
+// validacion/sincro-datos-pruebas.js).
 const RUTA_ALTA = "perfilOnboardingDone";
 const RUTA_INGREDIENTES = "ingredients";
 const rutaPerfil = (campo) => `perfil.${campo}`;

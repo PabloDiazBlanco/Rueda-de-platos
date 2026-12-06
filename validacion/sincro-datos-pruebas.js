@@ -186,6 +186,30 @@ function grupoPerfilYPeso() {
         },
       },
       {
+        // La bienvenida de la primera vez (watchForFirstProfileCompletion, auth-bootstrap.jsx) toma el sello del alta como
+        // «el alta ya se hizo alguna vez» (revisión de arreglo-escucha-alta, M2 y S2): si otra operación lo pusiera sin
+        // terminarla, las cuentas nuevas dejarían de verla sin que nada avisara. Una cuenta nueva que guarda su perfil
+        // inicial (g1) y lo edita (e1), con el alta aún en marcha, no lo tiene: g1 sella `perfil` y e1 `perfil.nombre`.
+        // Saltar el cuestionario (c1) termina el alta y sí lo pone.
+        nombre: "El sello del alta solo lo ponen las operaciones que la terminan, la saltan o la repiten (la bienvenida de la primera vez depende de eso)",
+        ejecutar: () => {
+          const PA = { nombre: "Ana", sexo: "mujer", anioNacimiento: 1990, altura: 165, peso: 60, palBase: "escritorio", entrenamientos: [], objetivo: "mantenimiento", idioma: "es" };
+          const conSelloDelAlta = (d) => !!d._sellos && Object.prototype.hasOwnProperty.call(d._sellos, "perfilOnboardingDone");
+          const x = aplicarD({ version: 1, perfilOnboardingDone: false }, [
+            entradaD("g1", "guardarPerfilInicial", { perfil: PA, anio: 2026 }, T0),
+            entradaD("e1", "editarPerfil", { cambios: { nombre: "Bea" }, anio: 2026 }, T0 + 1),
+          ]);
+          const y = aplicarD(x.doc, [entradaD("c1", "saltarCatalogoAlta", {}, T0 + 2)]);
+          return comparar(
+            {
+              enMarcha: `${x.resultados}|${x.doc.perfilOnboardingDone}|${conSelloDelAlta(x.doc)}`,
+              terminada: `${y.resultados}|${y.doc.perfilOnboardingDone}|${conSelloDelAlta(y.doc)}`,
+            },
+            { enMarcha: "aplicada,aplicada|false|false", terminada: "aplicada|true|true" }
+          );
+        },
+      },
+      {
         // §5.3 y R3-M1: el portátil, sin conexión, apunta 80,2 a las 7:00 (id pA); el móvil, 80,5 a las 8:00 (id pB), del
         // mismo día. Si llega antes el móvil: pB entra (paso 4) y lo del portátil, por fecha (paso 2), se compara con el
         // sello de pB (8:00): pierde. Si llega antes el portátil: pA entra, y lo del móvil, por fecha, gana al sello de pA
