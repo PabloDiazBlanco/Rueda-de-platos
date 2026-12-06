@@ -59,7 +59,8 @@ async function pedir(url, opciones = {}) {
   } catch (e) {
     throw new Error(
       `No se ha podido hablar con los emuladores (${new URL(url).origin}): ¿están en marcha? Las pruebas de la app se lanzan ` +
-      `con \`npm run app\` en ci/, que los arranca (documentacion/pruebas-automaticas.md). (${e.message})`
+      `con \`npm run app\` en ci/, que los arranca (documentacion/pruebas-automaticas.md). (${e.message})`,
+      { cause: e }
     );
   }
   return respuesta;
@@ -376,7 +377,10 @@ export function leerZip(buffer) {
 // Un CSV de «Descargar mis datos» (formato internacional: «,», comillas dobladas, CRLF y BOM) como lista de objetos por
 // su cabecera.
 export function leerCSV(buffer) {
-  const texto = buffer.toString("utf8").replace(/^﻿/, "");
+  // Sin el BOM del principio (el carácter 0xFEFF, que escribe exportacion.js para Excel). Se mira por su código: el
+  // carácter tal cual, dentro de una expresión regular, es invisible (y ESLint lo marca, con razón).
+  let texto = buffer.toString("utf8");
+  if (texto.charCodeAt(0) === 0xfeff) texto = texto.slice(1);
   const filas = [];
   let fila = [];
   let campo = "";
