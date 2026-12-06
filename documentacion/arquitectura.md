@@ -98,14 +98,20 @@ llega a la edad mínima.
   `app.jsx` copia ahí `perfil.idioma` cada vez que lo lee, así que tras la primera apertura salen en el idioma del
   perfil; antes solo se guardaba al elegirlo en la bienvenida o en Ajustes.
 - **La bienvenida de la primera vez** (`HistoriaScreen`, «Por qué existe esta app»): `entrarEnLaApp` llama a
-  `watchForFirstProfileCompletion`, que, si el alta aún no está hecha, escucha `data-v1` y la enseña cuando la foto del
-  servidor trae el alta terminada o saltada (`sincronizacion.md`). La escucha es de una sola sesión, como la comprobación
-  de las firmas (`sesionArranque`):
+  `watchForFirstProfileCompletion`, que, si la cuenta es nueva, escucha `data-v1` y la enseña cuando la foto del servidor
+  trae el alta terminada o saltada (`sincronizacion.md`). Es nueva si el alta no está terminada **ni lo ha estado
+  nunca**: el sello del alta (`_sellos.perfilOnboardingDone`) solo lo ponen terminarla, saltarla y «Repetir el
+  cuestionario», así que quien vuelve a abrir la app con el cuestionario repetido a medias no la ve otra vez. Solo la
+  vería otra vez con un cuestionario repetido antes de R4 (sin sellos) o hace más de 400 días (la poda de los sellos), y
+  aún sin terminar. La escucha es de una sola sesión, como la comprobación de las firmas (`sesionArranque`):
   - se quita cuando la cuenta sale (`onAuthStateChanged`), antes de que Firestore rechace el documento por falta de
     sesión. Sin eso, al cerrar sesión con el alta a medias la consola daba «Uncaught Error in snapshot listener:
     permission-denied»;
   - lo que llegue tarde de una sesión que ya ha terminado no hace nada, y mientras se cierra la sesión
     (`cerrandoSesion`) no se enseña la bienvenida, que quedaría encima de la pantalla de entrar;
+  - si la cuenta sale con la bienvenida abierta (desde otra pestaña, o con la sesión cerrada por Firebase en otro
+    aparato), se quita también (`cerrarBienvenida`), para que no quede encima de la pantalla de entrar ni de la app de
+    la cuenta siguiente;
   - si falla con la sesión abierta, lo apunta en la consola y no se reintenta: solo se pierde la bienvenida, como al
     abrir la app sin conexión.
 - Los errores de Firebase se traducen en `traducirError` (`error.*`); uno sin traducir sale con su código
