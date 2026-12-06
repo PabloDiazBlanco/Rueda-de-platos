@@ -97,6 +97,17 @@ llega a la edad mínima.
   guardado en el navegador (`fooddraft:idioma`, `leerIdiomaGuardado`), porque se pintan antes de leer el perfil.
   `app.jsx` copia ahí `perfil.idioma` cada vez que lo lee, así que tras la primera apertura salen en el idioma del
   perfil; antes solo se guardaba al elegirlo en la bienvenida o en Ajustes.
+- **La bienvenida de la primera vez** (`HistoriaScreen`, «Por qué existe esta app»): `entrarEnLaApp` llama a
+  `watchForFirstProfileCompletion`, que, si el alta aún no está hecha, escucha `data-v1` y la enseña cuando la foto del
+  servidor trae el alta terminada o saltada (`sincronizacion.md`). La escucha es de una sola sesión, como la comprobación
+  de las firmas (`sesionArranque`):
+  - se quita cuando la cuenta sale (`onAuthStateChanged`), antes de que Firestore rechace el documento por falta de
+    sesión. Sin eso, al cerrar sesión con el alta a medias la consola daba «Uncaught Error in snapshot listener:
+    permission-denied»;
+  - lo que llegue tarde de una sesión que ya ha terminado no hace nada, y mientras se cierra la sesión
+    (`cerrandoSesion`) no se enseña la bienvenida, que quedaría encima de la pantalla de entrar;
+  - si falla con la sesión abierta, lo apunta en la consola y no se reintenta: solo se pierde la bienvenida, como al
+    abrir la app sin conexión.
 - Los errores de Firebase se traducen en `traducirError` (`error.*`); uno sin traducir sale con su código
   (`error.generico`).
 - Los colores de estas pantallas van escritos a mano, no con las variables de tema: se pintan antes de que
