@@ -128,7 +128,8 @@ habitual: van de la mano de los PDF divulgativos. Mantén ese tono; no lo recort
    real.
 6. Lógica de cálculo nueva sin casos → caso nuevo en `tests.js`, con el valor esperado calculado a mano.
 7. La rama, subida a GitHub, en verde en Actions («Calidad»): repite 2-4 en Linux, abre las páginas sin sesión,
-   pasa las pruebas de `functions/` y ESLint (`documentacion/pruebas-automaticas.md`).
+   pasa las pruebas de `functions/`, ESLint y las de la app con sesión contra los emuladores
+   (`documentacion/pruebas-automaticas.md`).
 
 No des un cambio de lógica por terminado sin pasar por `validacion/`.
 

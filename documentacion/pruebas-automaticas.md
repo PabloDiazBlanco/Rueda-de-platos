@@ -20,10 +20,14 @@ ci/package.json                 proyecto Node aparte (como functions/), con vers
                                 y ESLint (con @eslint/js, eslint-plugin-react-hooks y globals)
 ci/package-lock.json
 ci/comprobaciones-fijas.mjs     las comprobaciones sin navegador (solo Node y git, sin dependencias)
-ci/playwright.config.mjs        Playwright: Chromium, el servidor de Python, de una prueba en una, informe y trazas
+ci/playwright.config.mjs        Playwright: sus dos grupos («navegador» y «app»), Chromium, el servidor de Python, de
+                                una prueba en una, informe y trazas
 ci/pruebas/validacion.spec.mjs  validacion/ sin pantalla
 ci/pruebas/arranque.spec.mjs    index.html, privacidad.html y terminos.html arrancan sin errores
 ci/pruebas/ayudas.mjs           lo común: vigilar la consola, esperar sin colgarse, escribir en el resumen
+ci/pruebas-app/*.spec.mjs       las pruebas de la app con sesión, contra los emuladores de Firebase
+ci/pruebas-app/ayudas-app.mjs   lo común de esas pruebas: cuentas, aparatos (con su vídeo y su traza), leer el
+                                emulador, «Descargar mis datos»
 ci/eslint.config.mjs            ESLint: qué reglas van con qué archivos, y las excepciones con su porqué
 ci/reglas-eslint.mjs            las reglas propias: las de CLAUDE.md que se pueden mirar leyendo el código
 ci/reglas-eslint.test.mjs       sus pruebas (lo que tienen que marcar y lo que no) y las de la configuración
@@ -35,8 +39,9 @@ ci/eslint-informe.mjs           cómo enseña ESLint lo que encuentra: consola, 
 
 ## Qué se comprueba en cada push
 
-Cinco trabajos en paralelo (se ven en la pestaña **Actions** de GitHub, en la ejecución «Calidad» de cada push).
-Los cuatro primeros son de 15b-1; ESLint, el quinto, de 15b-2 y tiene su apartado propio («ESLint», abajo):
+Seis trabajos en paralelo (se ven en la pestaña **Actions** de GitHub, en la ejecución «Calidad» de cada push).
+Los cuatro primeros son de 15b-1; ESLint, el quinto, de 15b-2, y las pruebas de la app, el sexto, de 15b-3. Los dos
+últimos tienen su apartado propio («ESLint» y «Las pruebas de la app», abajo):
 
 1. **Comprobaciones fijas** (`node ci/comprobaciones-fijas.mjs`, unos segundos):
    - **Rutas con sus mayúsculas exactas**, letra a letra contra lo que hay en disco y contra lo que guarda git: las de
@@ -69,8 +74,10 @@ Los cuatro primeros son de 15b-1; ESLint, el quinto, de 15b-2 y tiene su apartad
        `github-pages`), no el push anterior: si un push se quedó en rojo y otro lo tapa, el archivo nuevo sigue
        contando como nuevo. Si en `main` no se sabe qué está publicado, es un error: no se publica a ciegas.
      Basta con que sea distinto: «una vez por push que añada archivos».
-2. **En el navegador** (Playwright con Chromium, sin pantalla, de una prueba en una, menos de un minuto): sirve el
-   repositorio con `python3 -m http.server` en Linux (que distingue mayúsculas, como Pages).
+2. **En el navegador** (`npm run validacion`: el grupo «navegador» de Playwright, con Chromium, sin pantalla, de una
+   prueba en una, menos de un minuto): sirve el repositorio con el servidor de Python en Linux (que distingue
+   mayúsculas, como Pages). Es el mismo `http.server` que `.claude/launch.json`, con la cola de conexiones más larga
+   (la de serie, de 5, rechaza conexiones cuando dos ventanas de la app cargan a la vez).
    - **`validacion/`**: espera al contador. Falla si no carga, si no dice «X / X» con los dos números iguales, o si la
      consola tiene algún error, una excepción sin capturar o un archivo con 4xx/5xx. Los avisos (el de Babel
      incluido) no cuentan. Si hay una excepción y la página lleva 5 segundos sin pintar casos nuevos (un error de
@@ -92,9 +99,11 @@ Los cuatro primeros son de 15b-1; ESLint, el quinto, de 15b-2 y tiene su apartad
    (sin publicar), para que un fallo se vea antes de llegar a `main`.
 5. **ESLint** (unos segundos): primero las pruebas de las reglas propias (`npm run test:eslint`) y después ESLint
    sobre todo el repositorio (`npm run lint`). Corren las dos aunque falle la primera. Lo que mira, abajo.
+6. **Pruebas de la app** (`npm run app`, unos minutos): la app con sesión contra los emuladores de Auth y Firestore,
+   con dos aparatos y sin conexión. Guarda siempre su informe, con un vídeo de cada ventana. Lo que mira, abajo.
 
 Después, solo en `main`:
-- **¿Sigue siendo lo último de main?** Espera a los cinco y no corre si alguno falla. Comprueba que el commit de
+- **¿Sigue siendo lo último de main?** Espera a los seis y no corre si alguno falla. Comprueba que el commit de
   esta ejecución sigue siendo la punta de `main`. Si no lo es (una ejecución vieja que se vuelve a lanzar, o una que
   esperaba mientras llegaba otro push), no se publica, y lo dice con un aviso: publicar un commit anterior encima
   del nuevo sería un «volver atrás», que `CLAUDE.md` no permite.
@@ -171,6 +180,52 @@ comentario sobra y ESLint lo marca como error, para que no se acumulen excepcion
 **Hoy no hay ningún aviso**, así que cualquiera que salga es nuevo. Se mira cada uno: si es un fallo, se arregla; si
 es a propósito, se deja con su excepción y su porqué.
 
+## Las pruebas de la app
+
+Lo que Pablo hacía a mano en `localhost:8420` (una ventana normal y otra InPrivate con la misma cuenta, quitar la
+conexión con F12, mirar la consola de Firebase), pasado a código y en cada push. Van contra los **emuladores de
+Firebase** (Auth y Firestore, en los puertos de `firebase.json`) con el proyecto `demo-rueda-de-platos`: no hacen falta
+claves, no se toca ni el proyecto de pruebas ni el real, y cada prueba crea su propia cuenta, así que no dependen unas
+de otras ni de lo que dejó la anterior.
+
+- **La app, en modo emulador**: se abre con `index.html?emulador=1` en un host local, y `logica/entorno-firebase.js`
+  la conecta a los emuladores (`arquitectura.md`, «Dos proyectos de Firebase»). Las funciones (Gemini, Stripe, borrar
+  la cuenta) no se arrancan: una prueba que las necesite las responderá ella, con `page.route` (15b-3b).
+- **Cada prueba, como una persona**: pulsa los botones por su texto en español (`es-ES`), con la hora de España y con
+  «reducir movimiento», que la app respeta («Generar» sale al momento, sin la animación de 3-6 s). Y además mira lo
+  guardado en el emulador con el acceso de administrador (`Bearer owner`, que solo existe en los emuladores): lo que a
+  mano se miraba en la consola de Firebase.
+- **Los aparatos** (`aparatos.abrir("A")`, de `ayudas-app.mjs`): cada uno es un contexto del navegador, con su
+  almacenamiento propio, como una ventana normal y otra InPrivate. `pestana()` abre otra pestaña en el mismo aparato
+  (la misma sesión y la misma cola de cambios pendientes); `conConexion(false)` le quita la red, como F12 → Red → «Sin
+  conexión».
+- **Las cuentas**: `crearCuentaVerificada()` la crea por la API del emulador con el correo ya verificado (las reglas
+  exigen `email_verified`, y aquí no llega ningún correo); `hacerAlta()` recorre por la interfaz «Antes de empezar», el
+  asistente, el cuestionario y la bienvenida; `darPremium(uid)` escribe `premium.active` como el webhook de Stripe.
+- **Red de seguridad**: cada aparato corta cualquier petición a los servidores de Firebase de verdad y la apunta como
+  «fuga». Al final, `aparatos.comprobarAlFinal()` falla si hay alguna, o si alguna pestaña tiene un error en la consola.
+  Una pestaña sin conexión a propósito puede tener los de no tener red, si la prueba lo dice (`admitidos`), y aun así
+  salen en el resumen.
+- **El ZIP de «Descargar mis datos»** se abre con un lector propio (`leerZip`), no con `logica/zip.js`: si el que lo
+  escribe tuviera un fallo, leerlo con el mismo código podría esconderlo.
+
+Las de hoy (15b-3a):
+- `cuenta-nueva.spec.mjs`: el alta por la interfaz deja en el emulador las tres firmas (`edad`, `salud-…` y
+  `terminos-…`) y `data-v1` con el perfil del asistente, el catálogo del cuestionario y el alta terminada; y el premium
+  que escribe el administrador le llega a la app sin recargar.
+- `comidas-dos-aparatos.spec.mjs`: las pruebas 2 y 3 de la guía de S5. La 2: marcar en A y verlo en B sin recargar (y en
+  el emulador, y en el CSV de «Descargar mis datos» de B); desmarcar en B y que se quite en A. La 3: marcar en A sin
+  conexión («Se guardará al volver la conexión»), que B no la vea, cerrar la pestaña, abrir otra con conexión y que la
+  marca salga sola y llegue a B.
+
+**Vídeos y trazas, siempre**: cada pestaña graba su vídeo y cada aparato su traza (lo que pasó, paso a paso), salga
+bien o mal. En GitHub van en el artefacto **informe-app** de la ejecución (14 días): se descarga, se descomprime y se
+abre con `npx playwright show-report <carpeta>`. Cada prueba lleva «vídeo A», «vídeo B»… y «traza A»…: es lo que deja
+ver si la prueba hace lo mismo que la prueba a mano (el punto de decisión de 15b-3a).
+
+**Los tiempos**: sin reintentos (un fallo «a veces» hay que entenderlo, no esconderlo). Lo que tiene que llegar de un
+aparato al otro tiene 20 s (a mano, «unos segundos»); cada prueba, 5 minutos como mucho.
+
 ## Publicar
 
 - **En GitHub, Settings → Pages → Source está en «GitHub Actions»**: Pages publica lo que manda este flujo y ya no
@@ -213,6 +268,10 @@ remoto (`git push origin --delete <rama>`).
    - **Arranque**: qué página no se pinta y la excepción o los errores de consola.
    - **`functions/`**: la salida de `node --test` de la prueba que falla.
    - **Construir la web**: qué archivo de la app no llega igual a la web compilada.
+   - **Pruebas de la app**: la prueba y la línea del paso que falla, con lo esperado y lo que había (el texto de un
+     botón, por ejemplo), y una captura de cada pestaña abierta. «No se ha podido hablar con los emuladores» es que no
+     estaban en marcha; «peticiones a la nube de Firebase», la red de seguridad: algo ha intentado hablar con el
+     Firebase de verdad.
    - **ESLint**: `archivo:línea:columna  error  mensaje  (regla)`, agrupado por archivo. Cada mensaje de las reglas
      propias dice qué hacer. En GitHub, cada error sale además como anotación en la página de la ejecución (GitHub
      enseña las 10 primeras de cada paso), y el resumen trae los errores uno a uno y los avisos contados por regla,
@@ -220,8 +279,8 @@ remoto (`git push origin --delete <rama>`).
      prueba), no la app. Si sale «ci/eslint.config.mjs no ha podido cargar…», es que `logica/i18n.js` o
      `ui/estilos.js` ya no se pueden cargar en Node (un import por nombre corto, algo del navegador al cargarse): la
      configuración los necesita así, para leer los diccionarios y las fuentes.
-4. Para ver qué pasó en el navegador: el artefacto **informe-navegador** de la ejecución (14 días) trae el informe
-   de Playwright con una captura y la **traza** (`npx playwright show-trace trace.zip`, o arrastrarla a
+4. Para ver qué pasó en el navegador: el artefacto **informe-navegador** (solo si falla) o **informe-app** (siempre,
+   con los vídeos) de la ejecución (14 días) trae el informe de Playwright con una captura y la **traza** (`npx playwright show-trace trace.zip`, o arrastrarla a
    `trace.playwright.dev`), que deja ver la página paso a paso.
 5. Un fallo de un CDN (esm.sh, unpkg) o de una descarga sale como error de red y no tiene que ver con el cambio:
    se vuelve a lanzar con «Re-run failed jobs». En `main` también se puede: si mientras tanto llegó otro push, no
@@ -233,10 +292,10 @@ Como siempre (`CLAUDE.md`): si un caso de `validacion/` falla, se arregla el có
 ## Lo que no se comprueba
 
 Que todo esté en verde no quiere decir que la app funcione. Hoy no se prueba:
-- **la app con sesión**: entrar, las pantallas, guardar y leer de Firebase, dos aparatos, sin conexión. Lo que
-  `validacion/` no cubre de la interfaz sigue siendo la prueba de Pablo; las pruebas con los emuladores llegan con
-  15b-3;
-- **el Firebase real y el móvil** (App Check, latencia, iPhone, la app instalada);
+- **la app con sesión, salvo lo que ya cubren las pruebas de la app** (el alta, el premium y las comidas en dos
+  aparatos y sin conexión): el resto de pantallas sigue siendo la prueba de Pablo hasta 15b-3b;
+- **el Firebase real y el móvil** (App Check, latencia, los índices, que el emulador no exige, las funciones, iPhone,
+  la app instalada);
 - **el service worker funcionando** (instalar, abrir sin conexión): solo su sintaxis y sus listas;
 - **un `import` que no empieza la línea** o uno dinámico con una variable: el lector de las comprobaciones fijas no
   los ve (la app no escribe así, y el arranque y `validacion/` cubren lo que cargan);
@@ -268,7 +327,7 @@ Por eso `CLAUDE.md` mantiene que nada se sube sin verificarlo antes.
   # una carpeta fuera de OneDrive, con una copia de ci/
   npm ci
   npx playwright install chromium
-  RAIZ_APP=<ruta del repositorio> PUERTO_PRUEBAS=8431 npx playwright test
+  RAIZ_APP=<ruta del repositorio> PUERTO_PRUEBAS=8431 npx playwright test --project navegador
   ```
   `RAIZ_APP` dice qué carpeta servir y `PUERTO_PRUEBAS` qué puerto usar. Playwright arranca siempre su propio
   servidor: si el puerto está ocupado (por ejemplo, la vista previa en el 8420), para con un error en vez de probar
@@ -285,6 +344,20 @@ Por eso `CLAUDE.md` mantiene que nada se sube sin verificarlo antes.
   ```
   Con `ci/` instalado en su sitio (en GitHub, o fuera de OneDrive), basta `npm run lint` y `npm run test:eslint`
   en `ci/`. Para que salga de la copia lo de la rama, copia antes los cuatro archivos de ESLint de `ci/`.
+- **Las pruebas de la app**: con la misma copia de `ci/`, Java 21 y los emuladores en marcha en otra terminal (con el
+  `firebase` de la copia o el del ordenador):
+  ```
+  # terminal 1: los emuladores de Auth y Firestore, con el firebase.json del repositorio
+  firebase emulators:start --only auth,firestore --project demo-rueda-de-platos --config <ruta del repositorio>/firebase.json
+  # terminal 2: desde la copia
+  RAIZ_APP=<ruta del repositorio> PUERTO_PRUEBAS=8431 npx playwright test --project app
+  ```
+  Con `--headed` se ven las ventanas, y con `-g "prueba 3"` se lanza solo una. Con `ci/` instalado en su sitio,
+  `npm run app` lo hace todo (arranca los emuladores, lanza las pruebas y los para). Cada prueba deja unos 5-10 MB de
+  vídeo y traza en `test-results/`, y otro tanto en el informe: se borran después de mirarlos.
+- **La app con los emuladores, a mano**: con los emuladores en marcha, `localhost:8420/index.html?emulador=1`. La
+  cuenta se crea como siempre; el enlace para verificar el correo sale en la terminal de los emuladores (no llega ningún
+  correo).
 - **`functions/`**: como siempre (`npm run test:reglas` y las demás, en `functions/`, con el `firebase` instalado
   en el ordenador). `backend.md`.
 
@@ -300,6 +373,10 @@ Por eso `CLAUDE.md` mantiene que nada se sube sin verificarlo antes.
   salir en rojo con un mensaje claro.
 - **Una prueba en el navegador**: un `*.spec.mjs` en `ci/pruebas/`, con `vigilarErrores` y `esperar` de
   `ayudas.mjs`. Playwright los encuentra solos.
+- **Una prueba de la app**: un `*.spec.mjs` en `ci/pruebas-app/`, que importa `test` y `expect` de `ayudas-app.mjs` (no
+  de `@playwright/test`: el de las ayudas trae `aparatos`). Crea su cuenta con `crearCuentaVerificada()`, abre la app
+  siempre con `APP` (o con `entrar`, que ya lo hace) y termina con `await aparatos.comprobarAlFinal()`. Busca las cosas
+  como las ve una persona (por su papel y su texto en español), no por cómo está hecho el código.
 
 ## Versiones
 
@@ -310,5 +387,5 @@ mayor no cambian nada que se use aquí.
 
 ## Lo que viene
 
-Este documento lo amplía cada subfase del punto 15b del plan: las pruebas de la app con dos ventanas y sin conexión
-contra los emuladores (15b-3), y la cobertura y la mutación sobre lo nuevo (15b-4).
+Este documento lo amplía cada subfase del punto 15b del plan: el resto de las guías de prueba de R4, pasadas a código
+con las mismas ayudas (15b-3b), y la cobertura y la mutación sobre lo nuevo (15b-4).

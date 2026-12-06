@@ -28,9 +28,18 @@ manifest.json, icon.svg, privacidad.html, terminos.html
 | Dónde se abre la app | Proyecto | App Check |
 |---|---|---|
 | `localhost`, `127.0.0.1` o `[::1]` (desarrollo, `validacion/`) | `rueda-de-platos-dev`: cuentas y datos inventados | No (el proyecto no lo exige) |
+| Esos mismos hosts **con `?emulador=1`** (las pruebas de la app) | `demo-rueda-de-platos`, en los emuladores de este ordenador: nada sale a la nube | No |
 | Cualquier otro host (GitHub Pages) | `rueda-de-platos`: las cuentas reales | Sí (reCAPTCHA v3) |
 
 - Cualquier host desconocido cae en producción, nunca al revés: ningún usuario real puede acabar en pruebas.
+- La decisión la toma `logica/entorno-firebase.js` (`entornoFirebase(location)`): primero el host y, solo en un host
+  local, el parámetro. **Los emuladores** (Auth en el 9099 y Firestore en el 8080, los de `firebase.json`) son para las
+  pruebas automáticas (`pruebas-automaticas.md`, «Las pruebas de la app»): con `?emulador=1` exacto, `auth-bootstrap.jsx`
+  conecta Auth, Firestore y las funciones a `127.0.0.1` con el proyecto `demo-…`, que los emuladores reservan para
+  pruebas (no necesita claves y nunca habla con la nube). Sin notificaciones push (no hay clave VAPID) ni funciones
+  (no se arrancan: una prueba que las necesite las responde ella). En producción no puede pasar: el host decide antes
+  que el parámetro, y el grupo «Entorno de Firebase» de `validacion/` lo comprueba (también que las tres conexiones
+  solo están dentro de `if (EN_EMULADOR)`).
 - **Nunca se copian datos reales al proyecto de pruebas**: son datos de salud y deben quedarse en su sitio.
 - El proyecto de pruebas está en el plan Spark (sin Cloud Functions desplegadas ni copias de seguridad) y su
   Firestore en `eur3`, igual que producción. Sus reglas son las mismas que las de producción: las dos se
@@ -183,6 +192,8 @@ versiones.js           versiones de lo guardado (R12): VERSIONES (la tabla de to
                          window.storage), EVENTO_VERSION_MAYOR y las dos formas de los menús (leerMenuGuardado,
                          leerHistorialGuardado). Sin imports, para que auth-bootstrap.jsx no arrastre nada más al
                          arrancar
+entorno-firebase.js    qué Firebase usa la app (producción, pruebas o los emuladores) según el host y `?emulador=1`, y
+                         los puertos de los emuladores. Sin imports, por lo mismo que versiones.js
 despensa.js            stock de la despensa: zonas, menú confirmado, descontar y devolver comidas, tachar y
                          destachar compras, queda poco (alertasStock), limpieza, fecha de cambio
                          (sellarCambios), migrarDespensa, lo que se manda a «¿Qué cocino?»
@@ -339,7 +350,7 @@ nada:
 
 No importan nada: `comun`, `macros`, `seleccion`, `objetivos`, `resumen-mensual`, `i18n`, `nevera`,
 `periodo`, `mapa-corporal`, `consentimientos`, `zip`, `entreno-ejercicios`, `entreno-nombres`,
-`entreno-calculo`, `sincro-sellos` y `grupos`. `auth-bootstrap.jsx` carga `sincro-motor` y `sincro-registro` (que trae las
+`entreno-calculo`, `sincro-sellos`, `grupos` y `entorno-firebase`. `auth-bootstrap.jsx` carga `sincro-motor` y `sincro-registro` (que trae las
 operaciones de las áreas: `cuerpo-diario`, `datos-operaciones`, `entreno-operaciones`, `menu-operaciones`,
 `despensa-operaciones` y `comidas-meses`) con un `import()` dinámico al entrar en la app; si fallaran, la carga de todas las claves de la
 cuenta falla como sin conexión y
