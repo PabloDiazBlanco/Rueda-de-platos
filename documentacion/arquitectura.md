@@ -37,9 +37,10 @@ manifest.json, icon.svg, privacidad.html, terminos.html
   pruebas automáticas (`pruebas-automaticas.md`, «Las pruebas de la app»): con `?emulador=1` exacto, `auth-bootstrap.jsx`
   conecta Auth, Firestore y las funciones a `127.0.0.1` con el proyecto `demo-…`, que los emuladores reservan para
   pruebas (no necesita claves y nunca habla con la nube). Sin notificaciones push (no hay clave VAPID) ni funciones
-  (no se arrancan: una prueba que las necesite las responde ella). En producción no puede pasar: el host decide antes
-  que el parámetro, y el grupo «Entorno de Firebase» de `validacion/` lo comprueba (también que las tres conexiones
-  solo están dentro de `if (EN_EMULADOR)`).
+  (no se arrancan: una prueba que las necesite las responde ella). Los enlaces de los correos vuelven con el parámetro,
+  y la consola lo dice con un `info` («FoodDraft con los emuladores de Firebase…»). En producción no puede pasar: el
+  host decide antes que el parámetro, y el grupo «Entorno de Firebase» de `validacion/` lo comprueba (también que las
+  tres conexiones solo están dentro de `if (EN_EMULADOR)`).
 - **Nunca se copian datos reales al proyecto de pruebas**: son datos de salud y deben quedarse en su sitio.
 - El proyecto de pruebas está en el plan Spark (sin Cloud Functions desplegadas ni copias de seguridad) y su
   Firestore en `eur3`, igual que producción. Sus reglas son las mismas que las de producción: las dos se

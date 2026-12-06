@@ -205,18 +205,30 @@ de otras ni de lo que dejó la anterior.
 - **Red de seguridad**: cada aparato corta cualquier petición a los servidores de Firebase de verdad y la apunta como
   «fuga». Al final, `aparatos.comprobarAlFinal()` falla si hay alguna, o si alguna pestaña tiene un error en la consola.
   Una pestaña sin conexión a propósito puede tener los de no tener red, si la prueba lo dice (`admitidos`), y aun así
-  salen en el resumen.
+  salen en el resumen. Las fugas se miran **siempre** al cerrar la prueba: si ha fallado antes por otra cosa, el informe
+  dice también la fuga (una prueba sin `?emulador=1` fallaría en «Iniciar sesión», por tiempo, y la causa sería esa), y
+  los errores de la consola van al informe y al resumen. Una prueba que acaba bien sin llamar a `comprobarAlFinal` la
+  tiene igual al cerrarse, sin nada admitido.
+- **Los avisos de la app** (`console.warn`, menos el de Babel) no hacen fallar nada, pero se apuntan con los segundos
+  desde el principio de la prueba: dicen qué esperaba el motor («No se puede escuchar… se reintenta en 5 s», un envío
+  que falla y se reintenta). Van al informe de cada prueba («avisos de la consola») y, si falla, al resumen. Son lo que
+  deja entender un fallo de tiempo: lo normal es que un cambio llegue al otro aparato en 2-4 s, así que uno que no llega
+  en 20 s es algo que se ha quedado esperando, no una máquina lenta.
 - **El ZIP de «Descargar mis datos»** se abre con un lector propio (`leerZip`), no con `logica/zip.js`: si el que lo
   escribe tuviera un fallo, leerlo con el mismo código podría esconderlo.
 
 Las de hoy (15b-3a):
 - `cuenta-nueva.spec.mjs`: el alta por la interfaz deja en el emulador las tres firmas (`edad`, `salud-…` y
   `terminos-…`) y `data-v1` con el perfil del asistente, el catálogo del cuestionario y el alta terminada; y el premium
-  que escribe el administrador le llega a la app sin recargar.
+  que escribe el administrador le llega a la app sin recargar: la pantalla Premium pasa de «Hazte premium» a «Ya eres
+  premium», y el menú lateral deja de ofrecerlo. Se mira lo que se ve, que sale del estado de la app (`usePremium`):
+  una escucha abierta desde la prueba solo diría que el emulador lo tiene, y seguiría en verde con la de la app rota.
 - `comidas-dos-aparatos.spec.mjs`: las pruebas 2 y 3 de la guía de S5. La 2: marcar en A y verlo en B sin recargar (y en
   el emulador, y en el CSV de «Descargar mis datos» de B); desmarcar en B y que se quite en A. La 3: marcar en A sin
   conexión («Se guardará al volver la conexión»), que B no la vea, cerrar la pestaña, abrir otra con conexión y que la
-  marca salga sola y llegue a B.
+  marca salga sola y llegue a B. Ahí mira primero el emulador (que la pestaña nueva la ha enviado) y después B (que la ha
+  recibido), para que un fallo diga qué mitad se paró, y que ningún aparato diga «Los datos de esta cuenta ya no están
+  en el servidor» (el fallo del motor que encontró esta prueba).
 
 **Vídeos y trazas, siempre**: cada pestaña graba su vídeo y cada aparato su traza (lo que pasó, paso a paso), salga
 bien o mal. En GitHub van en el artefacto **informe-app** de la ejecución (14 días): se descarga, se descomprime y se
@@ -224,7 +236,9 @@ abre con `npx playwright show-report <carpeta>`. Cada prueba lleva «vídeo A»,
 ver si la prueba hace lo mismo que la prueba a mano (el punto de decisión de 15b-3a).
 
 **Los tiempos**: sin reintentos (un fallo «a veces» hay que entenderlo, no esconderlo). Lo que tiene que llegar de un
-aparato al otro tiene 20 s (a mano, «unos segundos»); cada prueba, 5 minutos como mucho.
+aparato al otro tiene 20 s (a mano, «unos segundos»); cada prueba, 5 minutos como mucho. Las de las comidas marcan algo
+«de hoy» y lo buscan después: si faltan menos de 3 minutos para la medianoche de España, esperan a que pase
+(`noCruzarMedianoche`), para no marcar un día y buscar en el siguiente.
 
 ## Publicar
 
@@ -354,10 +368,14 @@ Por eso `CLAUDE.md` mantiene que nada se sube sin verificarlo antes.
   ```
   Con `--headed` se ven las ventanas, y con `-g "prueba 3"` se lanza solo una. Con `ci/` instalado en su sitio,
   `npm run app` lo hace todo (arranca los emuladores, lanza las pruebas y los para). Cada prueba deja unos 5-10 MB de
-  vídeo y traza en `test-results/`, y otro tanto en el informe: se borran después de mirarlos.
+  vídeo y traza en `test-results/`, y otro tanto en el informe: se borran después de mirarlos. Para repetirlas varias
+  veces, cada ejecución con su carpeta (`--output resultados-1`, `resultados-2`...): Playwright vacía la suya al
+  empezar, y una ejecución que falla perdería su detalle con la siguiente.
 - **La app con los emuladores, a mano**: con los emuladores en marcha, `localhost:8420/index.html?emulador=1`. La
-  cuenta se crea como siempre; el enlace para verificar el correo sale en la terminal de los emuladores (no llega ningún
-  correo).
+  consola lo dice («FoodDraft con los emuladores de Firebase…», un `info`). La cuenta se crea como siempre; el enlace
+  para verificar el correo (o recuperar la contraseña) sale en la terminal de los emuladores (no llega ningún correo) y
+  vuelve a la app con `?emulador=1`. «Volver a FoodDraft» de `privacidad.html` y `terminos.html` vuelve sin él, al
+  proyecto de pruebas: desde ahí, se vuelve a la pestaña de antes.
 - **`functions/`**: como siempre (`npm run test:reglas` y las demás, en `functions/`, con el `firebase` instalado
   en el ordenador). `backend.md`.
 
