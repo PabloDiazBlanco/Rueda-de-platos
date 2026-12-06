@@ -738,6 +738,16 @@ S5b conecta lo de S5a. Desde entonces **`data-v1` está en la versión 2** y las
 - **Una clave que existía y deja de existir** (en una foto o al leerla en una transacción) es una cuenta eliminada:
   ninguna parte de la app borra claves. Se para el envío (no se vuelven a crear documentos), se conserva la cola, falla la
   carga y se avisa a la app (`cuentaEliminada`).
+  - **En una foto, «existía» es lo que ha enseñado otra foto** (`existioEnFoto`), no lo que sabe una transacción. Las
+    fotos de una escucha llegan en orden, pero la primera la toma el servidor al abrir la escucha, y la escucha y las
+    transacciones van por conexiones distintas: al abrir una pestaña con un cambio pendiente de una clave que aún no
+    existe (marcar la primera comida del mes sin conexión, cerrar la pestaña y abrir otra), el envío de la apertura crea
+    la clave y esa primera foto, de antes, puede llegar después con «no existe». Antes se tomaba por una cuenta eliminada
+    («Los datos de esta cuenta ya no están en el servidor» hasta recargar); lo encontró la prueba automática de la prueba
+    3 de S5 (`pruebas-automaticas.md`, «Las pruebas de la app»). Ahora la base queda vacía, lo confirmado se sigue viendo
+    encima y la foto siguiente lo trae.
+  - **En una transacción, cuenta todo** (`existio`: fotos, transacciones y lecturas): lee lo de ahora, así que si no
+    encuentra una clave que esta pestaña ya sabía que existía, es que se ha borrado.
 
 ## Versiones (R12)
 
@@ -873,6 +883,10 @@ S5b conecta lo de S5a. Desde entonces **`data-v1` está en la versión 2** y las
   última vez» y los récords del índice guardan el día en la hora del aparato que aplica la operación: si un aparato cambia de
   zona horaria con un entreno terminado en la cola, esa entrada puede tardar en salir (el mes ya no depende de eso: va en la
   operación).
+- Si la cuenta se elimina en otro aparato **justo después** de que este cree una clave, antes de que ninguna foto la
+  enseñe existiendo, la foto que dice «no existe» no basta para darla por eliminada (podría ser la vieja de arriba, «Escucha
+  y lo que se ve»): lo ve la transacción siguiente de esa clave, sin volver a crearla, o la foto de cualquier otra clave que
+  ya se hubiera visto (`data-v1`, casi siempre). Mientras, lo confirmado de esa clave se sigue viendo.
 - La **cuenta eliminada en otro aparato** solo se detecta si tenía documentos de alguna clave del motor. Desde S2b eso son
   casi todas (`data-v1` existe en cuanto se pasa el alta); solo una cuenta que no ha hecho nada todavía no la nota hasta
   que Authentication cierra la sesión. Desde S4b todas las claves van por el motor, así que ya nada puede volver a crear
@@ -929,8 +943,9 @@ operaciones de verdad de Cuerpo, la cabecera, `porEnviar`, `sinGuardar` y `esper
 - lógica pura de sellos, reloj, operaciones y cola, con los valores calculados a mano;
 - el motor entero contra una **nube falsa** que imita lo que hace Firestore: transacciones que chocan y se repiten,
   respuesta perdida (que el SDK repite o que llega como error), fotos de la caché sin conexión, fotos que llegan antes de
-  que se resuelva la transacción (y, retenidas, solo la última, como hace Firestore), rechazos de las reglas, escrituras
-  a ciegas de una copia anterior, versión mayor y cuenta eliminada;
+  que se resuelva la transacción (y, retenidas, solo la última, como hace Firestore), la primera foto de una escucha que
+  llega después de una transacción de la misma pestaña, con lo de antes (`apartarPrimeras`), rechazos de las reglas,
+  escrituras a ciegas de una copia anterior, versión mayor y cuenta eliminada;
 - **aparatos** con su `localStorage` (con cuota y el evento `storage` entre pestañas), sus cerrojos y su reloj (que
   puede ir adelantado), y **pestañas** con su motor. El tiempo es virtual (`mundo.avanzar(ms)`), así que los casos son
   deterministas. La nube va envuelta en el `protegerVersiones` de verdad.
