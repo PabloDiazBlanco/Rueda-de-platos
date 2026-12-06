@@ -1,4 +1,4 @@
-const CACHE_NAME = "fooddraft-v46";
+const CACHE_NAME = "fooddraft-v47";
 // Las páginas legales van también: se enlazan desde la app (Ajustes, alta) y tienen que abrirse sin conexión
 // (solo usan logica/i18n.js, que ya está en la lista).
 const FILES_TO_CACHE = [
@@ -15,7 +15,7 @@ const FILES_TO_CACHE = [
   "./logica/buzon-avisos.js", "./logica/consentimientos.js", "./logica/zip.js", "./logica/xlsx.js",
   "./logica/exportacion.js", "./logica/versiones.js", "./logica/sincro-sellos.js", "./logica/sincro-operaciones.js",
   "./logica/sincro-cola.js", "./logica/sincro-motor.js", "./logica/datos-operaciones.js", "./logica/sincro-registro.js", "./logica/comidas-meses.js",
-  "./logica/grupos.js",
+  "./logica/grupos.js", "./logica/entorno-firebase.js",
 ];
 
 // ---------- Notificaciones push en segundo plano (Fase 6) ----------

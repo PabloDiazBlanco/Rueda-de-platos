@@ -88,6 +88,7 @@ import {
   VERSIONES_ANTERIORES, idsFirmasGuardadas,
 } from "consentimientos";
 import { crc32, crearZip, leerZip, fechaDos } from "zip";
+import { entornoFirebase, HOSTS_LOCALES, PROYECTO_EMULADOR, EMULADORES } from "entorno-firebase";
 import {
   FORMATO_EXPORTACION, VERSION_EXPORTACION, construirExportacion, archivosExportacion, sesionesParaExportar, marcasATexto,
   isoDeTexto, valorNumero, campoCSV, textoCSV, CABECERAS, horaLocal as horaLocalExportacion, nombreArchivoExportacion,
@@ -1595,6 +1596,7 @@ export function crearGrupos(mod, carga) {
     grupoGimnasio(),
     grupoBuzonAvisos(),
     grupoConsentimientos(),
+    grupoEntornoFirebase(),
     grupoFotosIA(),
     grupoZip(),
     grupoExportacion(),
@@ -4092,6 +4094,127 @@ function grupoBuzonAvisos() {
               apagadoSePesa: "nada", apagadoDatos: "|false|", enciende: "escribir", enciendeDatos: "3|false|2026-11-04",
               vieja: "escribir", despuesDeVieja: "nada", sinPermiso: "actualizarSinToken", sinPermisoFecha: "2026-11-06",
             }
+          );
+        },
+      },
+    ],
+  };
+}
+
+// ---------- Qué Firebase usa la app: el real, el de pruebas o los emuladores (punto 15b-3a, D6) ----------
+// logica/entorno-firebase.js decide, con la dirección, si la app habla con las cuentas reales, con el proyecto de pruebas o
+// con los emuladores de las pruebas con código (ci/pruebas-app/). Es la única barrera entre las cuentas reales y lo que se
+// prueba: aquí se comprueba que **en producción el modo emulador no puede activarse** (ni escribiendo `?emulador=1`), que
+// en local solo lo activa `?emulador=1` exacto, que los puertos y el proyecto coinciden con firebase.json y functions/, y
+// que auth-bootstrap.jsx solo conecta los emuladores dentro de ese caso. Lo esperado sale de leer la regla: host fuera de
+// la lista → «produccion»; host de la lista → «emulador» solo si `emulador` vale "1" (el primero, si se repite), si no
+// «pruebas».
+function grupoEntornoFirebase() {
+  const entorno = (hostname, search) => entornoFirebase({ hostname, search });
+  return {
+    grupo: "Entorno de Firebase (producción, pruebas, emuladores)",
+    casos: [
+      {
+        nombre: "Un host que no es local es producción, también con ?emulador=1 (GitHub Pages, un dominio que lo imita, otra IP)",
+        ejecutar: () => comparar(
+          {
+            pages: entorno("pablodiazblanco.github.io", ""),
+            pagesConEmulador: entorno("pablodiazblanco.github.io", "?emulador=1"),
+            webApp: entorno("rueda-de-platos.web.app", "?emulador=1"),
+            // Empieza por «localhost» pero no lo es: la lista se compara entera, no por el principio.
+            imitaLocal: entorno("localhost.ejemplo.com", "?emulador=1"),
+            otraIp: entorno("127.0.0.2", "?emulador=1"),
+            redLocal: entorno("192.168.1.20", "?emulador=1"),
+            vacio: entorno("", "?emulador=1"),
+            sinNada: entornoFirebase(),
+          },
+          {
+            pages: "produccion", pagesConEmulador: "produccion", webApp: "produccion", imitaLocal: "produccion",
+            otraIp: "produccion", redLocal: "produccion", vacio: "produccion", sinNada: "produccion",
+          }
+        ),
+      },
+      {
+        nombre: "En local: sin el parámetro, el proyecto de pruebas; con ?emulador=1 exacto, los emuladores (en los tres hosts)",
+        ejecutar: () => comparar(
+          {
+            hosts: HOSTS_LOCALES.join(","),
+            localhost: entorno("localhost", ""),
+            ip: entorno("127.0.0.1", ""),
+            ipv6: entorno("[::1]", ""),
+            localhostEmulador: entorno("localhost", "?emulador=1"),
+            ipEmulador: entorno("127.0.0.1", "?emulador=1"),
+            ipv6Emulador: entorno("[::1]", "?emulador=1"),
+            // Junto a otros parámetros, también cuenta.
+            conOtros: entorno("localhost", "?idioma=en&emulador=1"),
+            // Cualquier otro valor no: «0», vacío, «true», con mayúsculas en el nombre, o solo en el ancla (#).
+            cero: entorno("localhost", "?emulador=0"),
+            sinValor: entorno("localhost", "?emulador"),
+            verdadero: entorno("localhost", "?emulador=true"),
+            mayusculas: entorno("localhost", "?EMULADOR=1"),
+            otroNombre: entorno("localhost", "?emuladores=1"),
+            sinSearch: entorno("localhost", undefined),
+          },
+          {
+            hosts: "localhost,127.0.0.1,[::1]",
+            localhost: "pruebas", ip: "pruebas", ipv6: "pruebas",
+            localhostEmulador: "emulador", ipEmulador: "emulador", ipv6Emulador: "emulador", conOtros: "emulador",
+            cero: "pruebas", sinValor: "pruebas", verdadero: "pruebas", mayusculas: "pruebas", otroNombre: "pruebas",
+            sinSearch: "pruebas",
+          }
+        ),
+      },
+      {
+        // Si un puerto cambiara en firebase.json y no aquí (o al revés), la app buscaría los emuladores donde no están y
+        // las pruebas fallarían sin decir por qué. El proyecto, el mismo que usan las pruebas de functions/, y con el
+        // prefijo `demo-` que Firebase reserva para los emuladores (no existe en la nube).
+        nombre: "Los puertos de los emuladores y el proyecto demo-… coinciden con firebase.json y functions/package.json",
+        ejecutar: async () => {
+          const firebase = await fetch("../firebase.json", { cache: "no-store" }).then((r) => r.json());
+          const functions = await fetch("../functions/package.json", { cache: "no-store" }).then((r) => r.json());
+          const scripts = Object.values(functions.scripts || {}).filter((s) => s.includes("--project "));
+          const proyectos = [...new Set(scripts.map((s) => s.match(/--project (\S+)/)[1]))];
+          return comparar(
+            {
+              auth: EMULADORES.auth.puerto, firestore: EMULADORES.firestore.puerto,
+              authJson: firebase.emulators.auth && firebase.emulators.auth.port,
+              firestoreJson: firebase.emulators.firestore && firebase.emulators.firestore.port,
+              hosts: [EMULADORES.auth.host, EMULADORES.firestore.host, EMULADORES.funciones.host].join(","),
+              proyecto: PROYECTO_EMULADOR, prefijoDemo: PROYECTO_EMULADOR.startsWith("demo-"),
+              proyectosFunctions: proyectos.join(","),
+            },
+            {
+              auth: 9099, firestore: 8080, authJson: 9099, firestoreJson: 8080,
+              hosts: "127.0.0.1,127.0.0.1,127.0.0.1",
+              proyecto: "demo-rueda-de-platos", prefijoDemo: true, proyectosFunctions: "demo-rueda-de-platos",
+            }
+          );
+        },
+      },
+      {
+        // La regla de arriba solo protege si auth-bootstrap.jsx la usa y conecta los emuladores únicamente cuando dice
+        // «emulador». Se lee su código: el entorno sale de entornoFirebase(location), la configuración del emulador solo se
+        // elige con EN_EMULADOR, y las tres llamadas connect…Emulator están todas dentro de `if (EN_EMULADOR) { … }`
+        // (fuera de él, solo en los imports).
+        nombre: "auth-bootstrap.jsx solo conecta los emuladores dentro de if (EN_EMULADOR), con el entorno de entornoFirebase(location)",
+        ejecutar: async () => {
+          const codigo = await fetch("../auth-bootstrap.jsx", { cache: "no-store" }).then((r) => r.text());
+          const inicio = codigo.indexOf("if (EN_EMULADOR) {");
+          const fin = inicio >= 0 ? codigo.indexOf("\n}", inicio) : -1;
+          const dentro = inicio >= 0 && fin > inicio ? codigo.slice(inicio, fin) : "";
+          const sinImports = codigo.replace(/^import[\s\S]*?from "[^"]+";$/gm, "");
+          const llamadas = (texto) => (texto.match(/connect(Auth|Firestore|Functions)Emulator\(/g) || []).length;
+          return comparar(
+            {
+              bloques: codigo.split("if (EN_EMULADOR) {").length - 1,
+              dentro: llamadas(dentro),
+              fuera: llamadas(sinImports) - llamadas(dentro),
+              entorno: /const ENTORNO_FIREBASE = entornoFirebase\(location\);/.test(codigo),
+              enEmulador: /const EN_EMULADOR = ENTORNO_FIREBASE === "emulador";/.test(codigo),
+              config: /const firebaseConfig = EN_EMULADOR \? FIREBASE_EMULADOR : ES_ENTORNO_LOCAL \? FIREBASE_PRUEBAS : FIREBASE_PRODUCCION;/.test(codigo),
+              usosConfigEmulador: (codigo.match(/FIREBASE_EMULADOR\b/g) || []).length,
+            },
+            { bloques: 1, dentro: 3, fuera: 0, entorno: true, enEmulador: true, config: true, usosConfigEmulador: 2 }
           );
         },
       },

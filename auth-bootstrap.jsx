@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 import { initializeApp } from "firebase/app";
 import {
   getAuth,
+  connectAuthEmulator,
   onAuthStateChanged,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
@@ -17,6 +18,7 @@ import {
 } from "firebase/auth";
 import {
   getFirestore,
+  connectFirestoreEmulator,
   doc,
   getDoc,
   setDoc,
@@ -29,7 +31,7 @@ import {
   writeBatch,
   runTransaction,
 } from "firebase/firestore";
-import { getFunctions, httpsCallable } from "firebase/functions";
+import { getFunctions, httpsCallable, connectFunctionsEmulator } from "firebase/functions";
 import { initializeAppCheck, ReCaptchaV3Provider } from "firebase/app-check";
 import { getMessaging, getToken, deleteToken } from "firebase/messaging";
 import { t, IDIOMAS_DISPONIBLES, leerIdiomaGuardado, guardarIdiomaLocal } from "i18n";
@@ -39,6 +41,7 @@ import {
 } from "buzon-avisos";
 import { TIPOS, idsConsentimientos, idsFirmasGuardadas, consentimientosPendientes, documentosAFirmar } from "consentimientos";
 import { protegerVersiones, EVENTO_VERSION_MAYOR } from "versiones";
+import { entornoFirebase, PROYECTO_EMULADOR, EMULADORES } from "entorno-firebase";
 import { cargarApp } from "cargador-ui";
 
 // Identificadores públicos de los proyectos de Firebase (no son claves secretas, es normal que
@@ -66,8 +69,22 @@ const FIREBASE_PRUEBAS = {
   messagingSenderId: "233926898265",
   appId: "1:233926898265:web:9e2ba470d45eaca0f7b748",
 };
-const ES_ENTORNO_LOCAL = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
-const firebaseConfig = ES_ENTORNO_LOCAL ? FIREBASE_PRUEBAS : FIREBASE_PRODUCCION;
+// El tercero, solo para las pruebas de la app con código (punto 15b-3a del plan; documentacion/pruebas-automaticas.md):
+// los emuladores de Firebase, que corren en el mismo ordenador o en la máquina de GitHub. Solo con un host local **y**
+// `?emulador=1` en la dirección (logica/entorno-firebase.js, donde está el porqué; validacion/ prueba que en
+// producción no puede pasar). El proyecto no existe en la nube (`demo-…`) y la clave no es de ningún sitio: los
+// emuladores aceptan cualquiera.
+const FIREBASE_EMULADOR = {
+  apiKey: "clave-de-los-emuladores",
+  authDomain: `${PROYECTO_EMULADOR}.firebaseapp.com`,
+  projectId: PROYECTO_EMULADOR,
+};
+const ENTORNO_FIREBASE = entornoFirebase(location);
+const EN_EMULADOR = ENTORNO_FIREBASE === "emulador";
+// Local es también el emulador: todo lo que en local se hace distinto (sin App Check, el proyecto de pruebas para las
+// notificaciones) vale también para él, salvo lo que se dice al lado.
+const ES_ENTORNO_LOCAL = ENTORNO_FIREBASE !== "produccion";
+const firebaseConfig = EN_EMULADOR ? FIREBASE_EMULADOR : ES_ENTORNO_LOCAL ? FIREBASE_PRUEBAS : FIREBASE_PRODUCCION;
 
 const firebaseApp = initializeApp(firebaseConfig);
 
@@ -91,6 +108,18 @@ const db = getFirestore(firebaseApp);
 // otra (si no, todas las llamadas darían «not-found»).
 const REGION_FUNCIONES = "europe-west1";
 const functions = getFunctions(firebaseApp, REGION_FUNCIONES);
+
+// Con `?emulador=1` (arriba): las cuentas, la base de datos y las funciones, a los emuladores. Tiene que ser aquí, justo
+// después de crear cada servicio y antes de usarlo (leer la sesión guardada, la primera lectura): luego Firebase ya no
+// deja cambiarlo. `disableWarnings` quita el cartel que el emulador de cuentas pinta dentro de la página («Running in
+// emulator mode»): taparía botones en las pruebas y en sus vídeos. El aviso de la consola se queda (es informativo, no
+// un error). Las funciones no tienen emulador en marcha: la llamada se queda en el ordenador y la prueba que la necesite
+// contesta por ella (EMULADORES, en logica/entorno-firebase.js).
+if (EN_EMULADOR) {
+  connectAuthEmulator(auth, `http://${EMULADORES.auth.host}:${EMULADORES.auth.puerto}`, { disableWarnings: true });
+  connectFirestoreEmulator(db, EMULADORES.firestore.host, EMULADORES.firestore.puerto);
+  connectFunctionsEmulator(functions, EMULADORES.funciones.host, EMULADORES.funciones.puerto);
+}
 
 // ---------- Lectura de etiquetas nutricionales por foto ----------
 // La llamada a Gemini en sí ya no vive aquí: vive en functions/analyzeFoodPhoto.js, detrás de una
@@ -173,7 +202,9 @@ const VAPID_PRODUCCION = "BOVHvRG5q0ac0_Cg8w4WzbPUfvifxWw72x5wnb_YLDFNIx_lDUdmZa
 // notificaciones se prueban en localhost con cuentas inventadas. Cada clave solo vale para su proyecto. Vacía,
 // en localhost no se ofrecen (como hasta noviembre de 2026).
 const VAPID_PRUEBAS = "BIaup8keLN2dx49yMI-hT5HrVG2LeHFsBKpC0HTwt_TRqiH5mg6L3fv0ch2FGD7Nugdxk6cGfDjMGxfE1IORqxI";
-const VAPID_PUBLIC_KEY = ES_ENTORNO_LOCAL ? VAPID_PRUEBAS : VAPID_PRODUCCION;
+// Con los emuladores, vacía: no se ofrecen. Cloud Messaging no tiene emulador, y pedir un token iría a los servidores
+// de Google con un proyecto que no existe.
+const VAPID_PUBLIC_KEY = EN_EMULADOR ? "" : ES_ENTORNO_LOCAL ? VAPID_PRUEBAS : VAPID_PRODUCCION;
 
 // Token de antes del buzón de avisos (R8, abajo): un único token por cuenta, en la misma colección `keys` que
 // el resto de datos. Lo buscaban las funciones de antes leyendo todos los documentos de todas las cuentas; las
