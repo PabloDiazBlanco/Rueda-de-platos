@@ -1254,12 +1254,21 @@ function HistoriaScreen({ onClose, idioma }) {
   );
 }
 
-// La vigilancia de la cuenta que ha entrado, para pararla cuando sale (onAuthStateChanged, al final de este archivo).
+// La vigilancia de la cuenta que ha entrado y la bienvenida abierta, para quitarlas cuando la cuenta sale
+// (onAuthStateChanged, al final de este archivo).
 let dejarDeVigilarAlta = () => {};
+let cerrarBienvenida = () => {};
 
 // Vigila (desde fuera, sin tocar app.jsx) el momento en que se completa o se salta el perfil por primera
 // vez, y muestra HistoriaScreen justo entonces. Si el perfil ya estaba resuelto de antes (usuario ya
 // conocido), no se muestra nunca — es solo para la primera vez.
+// «Ya conocido» es quien tiene el alta terminada **o la terminó alguna vez**: el sello del alta
+// (`_sellos.perfilOnboardingDone`, logica/sincro-sellos.js) solo lo ponen las operaciones que la terminan o la saltan y la
+// de «Repetir el cuestionario» (logica/datos-operaciones.js), así que, si está, el alta ya se hizo. Sin mirarlo, quien
+// volvía a abrir la app con el cuestionario repetido a medias se tomaba por nuevo y, al terminarlo, veía otra vez la
+// bienvenida «de la primera vez» (revisión de arreglo-escucha-alta, M2). Quedan dos huecos, los dos raros y sin más daño
+// que ver la bienvenida otra vez: un cuestionario repetido antes de R4 (los datos de entonces no tienen sellos) o hace más
+// de 400 días (la poda de los sellos) y aún sin terminar.
 // La escucha es de una sola sesión, como la comprobación de las firmas (`sesionArranque`, junto a asegurarConsentimientos):
 // - se para cuando la cuenta sale. Hasta diciembre de 2026 se quedaba puesta: al cerrar sesión con el alta a medias,
 //   Firestore volvía a pedir el documento ya sin sesión, las reglas lo rechazaban y, como la escucha no tenía función de
@@ -1269,6 +1278,10 @@ let dejarDeVigilarAlta = () => {};
 //   a escuchar, ni enseña la bienvenida a quien ya no está, ni avisa en la consola de un rechazo que es lo esperado.
 //   Tampoco la enseña mientras se cierra la sesión (`cerrandoSesion`, junto a iniciarMotor): quedaría encima de la
 //   pantalla de entrar;
+// - si la sesión se cierra con la bienvenida a la vista, se quita (`cerrarBienvenida`). Desde la app no se puede (la
+//   bienvenida lo tapa todo), pero sí desde fuera: otra pestaña, la sesión revocada al cambiar la contraseña en otro
+//   aparato, la cuenta eliminada en otro. Antes se quedaba encima de la pantalla de entrar y, si entraba otra cuenta en esa
+//   pestaña, encima de su app (revisión de arreglo-escucha-alta, M1);
 // - si la escucha falla con la sesión aún abierta (Firestore la da por terminada y no vuelve a avisar), se apunta en la
 //   consola y no se reintenta: lo único que se pierde es esta pantalla de bienvenida, como al abrir sin conexión (abajo).
 function watchForFirstProfileCompletion(uid) {
@@ -1289,15 +1302,17 @@ function watchForFirstProfileCompletion(uid) {
     const container = document.createElement("div");
     document.body.appendChild(container);
     const overlayRoot = ReactDOM.createRoot(container);
-    overlayRoot.render(
-      <HistoriaScreen
-        idioma={idioma}
-        onClose={() => {
-          overlayRoot.unmount();
-          container.remove();
-        }}
-      />
-    );
+    // Se cierra con sus botones o al salir la cuenta, lo que llegue antes; la segunda vez no hace nada.
+    let cerrada = false;
+    const cerrar = () => {
+      if (cerrada) return;
+      cerrada = true;
+      if (cerrarBienvenida === cerrar) cerrarBienvenida = () => {};
+      overlayRoot.unmount();
+      container.remove();
+    };
+    cerrarBienvenida = cerrar;
+    overlayRoot.render(<HistoriaScreen idioma={idioma} onClose={cerrar} />);
   }
 
   // Si la lectura falla (sin conexión al abrir), no se sabe si el usuario es nuevo: no se vigila nada. Antes
@@ -1311,10 +1326,13 @@ function watchForFirstProfileCompletion(uid) {
       let yaResuelto = false;
       if (snap && snap.exists()) {
         try {
-          yaResuelto = !!JSON.parse(snap.data().value).perfilOnboardingDone;
+          const guardado = JSON.parse(snap.data().value);
+          const sellos = guardado && guardado._sellos;
+          yaResuelto = !!guardado.perfilOnboardingDone
+            || (!!sellos && typeof sellos === "object" && Object.prototype.hasOwnProperty.call(sellos, "perfilOnboardingDone"));
         } catch (e) {}
       }
-      if (yaResuelto) return; // usuario ya conocido: no volver a mostrarla
+      if (yaResuelto) return; // usuario ya conocido (arriba): no volver a mostrarla
 
       unsub = onSnapshot(
         dataDocRef,
@@ -1902,8 +1920,9 @@ onAuthStateChanged(auth, async (user) => {
   // (Al cerrar sesión desde la app, signOutUser ya lo ha cerrado borrando la cola.)
   cerrarMotor({ borrarCola: !!(window.motor && window.motor.estado().cuentaEliminada) });
   // La vigilancia de la bienvenida también era de esa sesión (watchForFirstProfileCompletion): se quita antes de que
-  // Firestore rechace su documento por falta de sesión.
+  // Firestore rechace su documento por falta de sesión, y con ella la bienvenida, si estaba abierta.
   dejarDeVigilarAlta();
+  cerrarBienvenida();
   // El cierre de sesión que hubiera en marcha ya ha terminado: la cuenta que entre (o la misma, otra vez) puede arrancar su
   // motor (`cerrandoSesion`, junto a iniciarMotor).
   cerrandoSesion = false;
