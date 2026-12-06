@@ -2053,7 +2053,10 @@ function grupoMotorCuenta() {
         // Lo mismo, pero la cuenta se elimina en otro aparato antes de que llegue ninguna foto con la clave. Esta pestaña
         // solo sabe que existía por su propia transacción, y con eso una foto que dice «no existe» no basta (podría ser la
         // vieja del caso de arriba). Lo ve la transacción siguiente, que lee lo de ahora: es una cuenta eliminada y no
-        // vuelve a crear nada.
+        // vuelve a crear nada. Es el precio del arreglo de arriba, no el fallo: antes, esta foto ya bastaba (sin el arreglo,
+        // este caso falla en `conLaFoto`, que sale true). Lo que fija es que lo que se pierde es poco: entre la foto y la
+        // transacción siguiente, la pestaña sigue enseñando su cambio confirmado (encima de la base vacía, como arriba), y
+        // la transacción siguiente lo recupera sin escribir nada.
         nombre: "Una clave que solo se sabe creada por una transacción de aquí: la cuenta eliminada la ve la transacción siguiente, sin volver a crearla",
         ejecutar: async () => {
           const m = crearMundo();
@@ -2073,11 +2076,12 @@ function grupoMotorCuenta() {
           A.soltarFotos();
           await m.avanzar(0);
           const conLaFoto = a.motor.estado().cuentaEliminada;
+          const vistoTrasLaFoto = dias(a);
           a.motor.hacer("ponerDia", { fecha: "d2", valor: 2 });
           await m.avanzar(1500);
           return comparar(
-            { conLaFoto, eliminada: a.motor.estado().cuentaEliminada, avisos: a.avisos.map((x) => x.tipo).join(","), nube: nube.texto(DIARIO) },
-            { conLaFoto: false, eliminada: true, avisos: "cuentaEliminada", nube: null }
+            { conLaFoto, vistoTrasLaFoto, eliminada: a.motor.estado().cuentaEliminada, avisos: a.avisos.map((x) => x.tipo).join(","), nube: nube.texto(DIARIO) },
+            { conLaFoto: false, vistoTrasLaFoto: json({ [D]: 5 }), eliminada: true, avisos: "cuentaEliminada", nube: null }
           );
         },
       },

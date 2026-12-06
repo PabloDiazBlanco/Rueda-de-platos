@@ -14,7 +14,8 @@
 // La app habla con los emuladores porque se abre con `?emulador=1` en un host local (logica/entorno-firebase.js). Como red
 // de seguridad, cada aparato corta cualquier petición a los servidores de Firebase de verdad y la apunta como «fuga»: si
 // algún día la app (o una prueba que olvide el parámetro) intentara hablar con la nube, la prueba falla en vez de tocar
-// el proyecto de pruebas o el real.
+// el proyecto de pruebas o el real. Se mira siempre al cerrar la prueba, también si ha fallado antes por otra cosa: así
+// el informe dice la causa (una prueba sin el parámetro fallaría antes en «Iniciar sesión», por tiempo).
 
 import { test as base, expect } from "@playwright/test";
 import fs from "node:fs";
@@ -49,6 +50,9 @@ const NUBE_DE_FIREBASE = /googleapis\.com|firebaseio\.com|cloudfunctions\.net|fi
 // corta por no tener red, y los avisos de Firestore de que no llega al servidor. Solo se admiten si la prueba lo dice
 // (`comprobarAlFinal({ admitidos })`), y aun así salen en el resumen.
 export const ERRORES_SIN_CONEXION = [/ERR_INTERNET_DISCONNECTED/, /Could not reach Cloud Firestore backend/];
+
+// El único aviso de la consola que no dice nada: el de Babel en el navegador (CLAUDE.md lo admite).
+const AVISO_DE_BABEL = /in-browser Babel transformer/;
 
 // ---------- Los emuladores ----------
 
@@ -147,6 +151,32 @@ export function hoyEnEspana(ahora = new Date()) {
 // La clave del documento del mes de una fecha: `rueda-de-platos:comidas-AAAA-MM-v1` (R4, S5).
 export const claveMesComidas = (fecha) => `rueda-de-platos:comidas-${fecha.slice(0, 7)}-v1`;
 
+// Los milisegundos que faltan para la medianoche de España. Los cambios de hora son a las 2-3 de la madrugada, nunca
+// entre ahora y la medianoche siguiente si falta poco, que es lo único que importa aquí.
+export function hastaMedianocheEnEspana(ahora = new Date()) {
+  const partes = Object.fromEntries(
+    new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Madrid", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" })
+      .formatToParts(ahora)
+      .map((p) => [p.type, Number(p.value)])
+  );
+  const pasados = ((partes.hour * 60 + partes.minute) * 60 + partes.second) * 1000 + ahora.getMilliseconds();
+  return 24 * 60 * 60 * 1000 - pasados;
+}
+
+// Una prueba que marca una comida «de hoy» y luego la busca en otro aparato, en el emulador o en el CSV no puede cruzar
+// la medianoche de España: marcaría un día y buscaría en el siguiente (o en otro mes, el día 1), y fallaría sin que la app
+// tenga nada (revisión de 15b-3a, S4). Si falta menos de `margen`, se espera a que pase (con unos segundos de más) y se
+// alarga el límite de la prueba lo mismo. Pasa poco (un push de noche), y así no sale un «falla a veces» sin motivo.
+export async function noCruzarMedianoche(margen = 3 * 60 * 1000) {
+  const falta = hastaMedianocheEnEspana();
+  if (falta > margen) return;
+  const espera = falta + 5000;
+  const info = test.info();
+  info.setTimeout(info.timeout + espera);
+  info.annotations.push({ type: "medianoche", description: `Se ha esperado ${Math.round(espera / 1000)} s a que pasara la medianoche de España` });
+  await new Promise((listo) => setTimeout(listo, espera));
+}
+
 // ---------- Los aparatos ----------
 
 // `aparatos` (en vez de la `page` de siempre): `await aparatos.abrir("A")` abre un aparato nuevo, con su vídeo, su traza,
@@ -156,6 +186,8 @@ export const test = base.extend({
   aparatos: async ({ browser, baseURL, locale, timezoneId, reducedMotion, viewport, userAgent }, use, testInfo) => {
     const abiertos = [];
     const fugas = [];
+    const inicio = Date.now();
+    let comprobado = false;
 
     async function abrir(nombre) {
       const contexto = await browser.newContext({
@@ -174,10 +206,19 @@ export const test = base.extend({
         contexto,
         paginas: [],
         // Una pestaña nueva en este aparato (comparte la sesión y lo guardado en el navegador con las demás del aparato).
+        // Además de sus errores, apunta los avisos de la app (`console.warn`, menos el de Babel), con los segundos desde
+        // el principio de la prueba: no hacen fallar nada, pero dicen qué esperaba el motor («No se puede escuchar… se
+        // reintenta en 5 s», un envío que falla y se reintenta...). Van al informe de cada prueba y, si falla, al resumen
+        // (revisión de 15b-3a, S2: un fallo de la prueba 3 se paró ~18 s, y sin ellos no se sabía por qué).
         async pestana() {
           const pagina = await contexto.newPage();
           const etiqueta = `${nombre}${aparato.paginas.length ? aparato.paginas.length + 1 : ""}`;
-          aparato.paginas.push({ pagina, etiqueta, vigilancia: vigilarErrores(pagina) });
+          const avisos = [];
+          pagina.on("console", (mensaje) => {
+            if (mensaje.type() !== "warning" || AVISO_DE_BABEL.test(mensaje.text())) return;
+            avisos.push(`${((Date.now() - inicio) / 1000).toFixed(1)} s · ${mensaje.text()}`);
+          });
+          aparato.paginas.push({ pagina, etiqueta, vigilancia: vigilarErrores(pagina), avisos });
           return pagina;
         },
         // Quitar o devolver la conexión a todo el aparato. En Chromium es el mismo mecanismo que F12 → Red → «Sin
@@ -192,8 +233,10 @@ export const test = base.extend({
 
     // Al final de cada prueba: ninguna fuga a la nube y ninguna consola con errores, en ninguna pestaña de ningún aparato.
     // `admitidos`: { [etiqueta de la pestaña]: [expresiones] } con lo que esa pestaña puede tener (sin conexión a
-    // propósito). Lo admitido sale igualmente en el resumen.
+    // propósito). Lo admitido sale igualmente en el resumen. Una prueba que acaba bien sin llamarla la tiene igual, sin
+    // nada admitido, al cerrarse (abajo).
     async function comprobarAlFinal({ admitidos = {} } = {}) {
+      comprobado = true;
       const lineas = [];
       const errores = [];
       for (const aparato of abiertos) {
@@ -211,6 +254,33 @@ export const test = base.extend({
     }
 
     await use({ abrir, comprobarAlFinal, fugas });
+
+    // Lo que se mira siempre, llegue o no la prueba al final (revisión de 15b-3a, S2 y S3). El error, si lo hay, se lanza
+    // después de guardar los vídeos y las trazas, que es cuando más falta hacen.
+    let errorAlCerrar = null;
+    const falla = testInfo.status !== "passed" && testInfo.status !== "skipped";
+    const todas = abiertos.flatMap((aparato) => aparato.paginas);
+    const avisos = todas.flatMap(({ etiqueta, avisos: suyos }) => suyos.map((aviso) => `- ${etiqueta}, ${aviso}`));
+    if (avisos.length) {
+      await testInfo.attach("avisos de la consola", { body: avisos.join("\n"), contentType: "text/plain" });
+      if (falla) alResumen(`\n**${testInfo.title}** (falló): avisos de la consola de la app\n\n${avisos.join("\n")}\n`);
+    }
+    if (!comprobado && testInfo.status === "passed") {
+      // Acabó bien sin `comprobarAlFinal`: se comprueba ahora, sin nada admitido.
+      try {
+        await comprobarAlFinal();
+      } catch (e) {
+        errorAlCerrar = e;
+      }
+    } else if (!comprobado && falla) {
+      // Falló antes de llegar: las fugas hacen fallar (pueden ser la causa); los errores de consola, solo se cuentan.
+      const errores = todas.flatMap(({ etiqueta, vigilancia }) => vigilancia.errores.map((error) => `- ${etiqueta}: ${error}`));
+      if (errores.length) {
+        await testInfo.attach("errores de la consola", { body: errores.join("\n"), contentType: "text/plain" });
+        alResumen(`\n**${testInfo.title}** (falló): errores de la consola\n\n${errores.join("\n")}\n`);
+      }
+      if (fugas.length) errorAlCerrar = new Error(`Peticiones a la nube de Firebase (tenían que ir a los emuladores):\n${fugas.join("\n")}`);
+    }
 
     // Cerrar y guardar: la traza de cada aparato y el vídeo de cada pestaña (el vídeo se escribe al cerrarse la pestaña).
     // `attach` hace su propia copia en la carpeta de la prueba, así que el original se borra al momento: un vídeo pesa
@@ -231,6 +301,7 @@ export const test = base.extend({
       }
       fs.rmSync(testInfo.outputPath(`videos-${aparato.nombre}`), { recursive: true, force: true });
     }
+    if (errorAlCerrar) throw errorAlCerrar;
   },
 });
 

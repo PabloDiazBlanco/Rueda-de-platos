@@ -112,13 +112,16 @@ const functions = getFunctions(firebaseApp, REGION_FUNCIONES);
 // Con `?emulador=1` (arriba): las cuentas, la base de datos y las funciones, a los emuladores. Tiene que ser aquí, justo
 // después de crear cada servicio y antes de usarlo (leer la sesión guardada, la primera lectura): luego Firebase ya no
 // deja cambiarlo. `disableWarnings` quita el cartel que el emulador de cuentas pinta dentro de la página («Running in
-// emulator mode»): taparía botones en las pruebas y en sus vídeos. El aviso de la consola se queda (es informativo, no
-// un error). Las funciones no tienen emulador en marcha: la llamada se queda en el ordenador y la prueba que la necesite
-// contesta por ella (EMULADORES, en logica/entorno-firebase.js).
+// emulator mode»): taparía botones en las pruebas y en sus vídeos. Quita también su aviso de la consola (en el SDK, los
+// dos salen de la misma función), así que la pista de que la app está en los emuladores la deja aquí un `console.info`
+// propio: quien abra `?emulador=1` a mano, o mire la traza de una prueba, lo ve. Es `info` y no `warn`: no es un fallo, y
+// las pruebas no lo cuentan. Las funciones no tienen emulador en marcha: la llamada se queda en el ordenador y la prueba
+// que la necesite contesta por ella (EMULADORES, en logica/entorno-firebase.js).
 if (EN_EMULADOR) {
   connectAuthEmulator(auth, `http://${EMULADORES.auth.host}:${EMULADORES.auth.puerto}`, { disableWarnings: true });
   connectFirestoreEmulator(db, EMULADORES.firestore.host, EMULADORES.firestore.puerto);
   connectFunctionsEmulator(functions, EMULADORES.funciones.host, EMULADORES.funciones.puerto);
+  console.info(`FoodDraft con los emuladores de Firebase (proyecto ${PROYECTO_EMULADOR}, en ${EMULADORES.auth.host}): nada va a la nube.`);
 }
 
 // ---------- Lectura de etiquetas nutricionales por foto ----------
@@ -1389,8 +1392,15 @@ function watchForFirstProfileCompletion(uid) {
 
 // Adónde vuelve quien abre el enlace de un correo de Firebase y pulsa «Continuar»: la propia app, en la
 // dirección donde esté (GitHub Pages en producción, localhost en desarrollo). Las dos son dominios autorizados
-// de su proyecto; si no lo fueran, Firebase rechazaría el envío.
-const urlVueltaCorreos = () => new URL("./", location.href).href;
+// de su proyecto; si no lo fueran, Firebase rechazaría el envío. Con los emuladores, la vuelta conserva
+// `?emulador=1`: sin él, el enlace (que sale en la terminal de los emuladores) llevaría a la app con el proyecto
+// de pruebas de la nube, donde esa cuenta no existe (revisión de 15b-3a, M1). Solo puede pasar en un host local:
+// en producción EN_EMULADOR es siempre falso.
+const urlVueltaCorreos = () => {
+  const vuelta = new URL("./", location.href);
+  if (EN_EMULADOR) vuelta.search = "?emulador=1";
+  return vuelta.href;
+};
 
 // Los errores de Firebase Authentication, en el idioma de la pantalla (los usan LoginScreen y
 // VerificarCorreoScreen). Uno sin traducir sale con su código.

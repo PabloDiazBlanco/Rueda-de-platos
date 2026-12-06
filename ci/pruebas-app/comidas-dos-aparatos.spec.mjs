@@ -9,7 +9,7 @@
 
 import {
   test, expect, crearCuentaVerificada, entrar, hacerAlta, irA, boton, filaComida, botonMarcar, cerrarVentana, indicadorGuardado,
-  leerClave, hoyEnEspana, claveMesComidas, descargarMisDatos, archivoDelZip, leerCSV, APP, ERRORES_SIN_CONEXION,
+  leerClave, hoyEnEspana, claveMesComidas, descargarMisDatos, archivoDelZip, leerCSV, noCruzarMedianoche, APP, ERRORES_SIN_CONEXION,
 } from "./ayudas-app.mjs";
 
 // Lo que tarda como mucho en llegar un cambio de un aparato al otro. A mano, «en unos segundos»: el motor envía ~1 s
@@ -18,6 +18,9 @@ const LLEGA_EN = 20 * 1000;
 
 const SIN_MARCAR = "Marcar como completada hoy";
 const MARCADA = "Completada hoy";
+// Lo que dice la app si cree que la cuenta se ha eliminado (`carga.error.textoEliminada`): el fallo que encontró la
+// prueba 3 (una primera foto vieja tomada por una cuenta eliminada) salía así.
+const CUENTA_ELIMINADA = /Los datos de esta cuenta ya no están en el servidor/;
 
 // La marca de una comida de hoy en el documento de su mes del emulador: el registro (`{ hecha: true, ... }`) o undefined.
 async function marcaEnElEmulador(uid, tipo) {
@@ -27,8 +30,10 @@ async function marcaEnElEmulador(uid, tipo) {
 }
 
 // Lo común a las dos: una cuenta nueva con el alta hecha y un menú generado en A, y B con la misma cuenta en el Menú
-// completo (sin generar nada: el menú le llega de A, como desde S4).
+// completo (sin generar nada: el menú le llega de A, como desde S4). Las dos marcan una comida «de hoy» y la buscan
+// después: no pueden cruzar la medianoche (noCruzarMedianoche, en ayudas-app.mjs).
 async function preparar(aparatos) {
+  await noCruzarMedianoche();
   const cuenta = await crearCuentaVerificada();
   const A = await aparatos.abrir("A");
   const a = await A.pestana();
@@ -103,12 +108,19 @@ test("S5, prueba 3: marcar sin conexión, cerrar la pestaña y que la marca lleg
   await a.close();
   await A.conConexion(true);
 
-  // 4. Una pestaña nueva en A (la misma sesión y lo que esperaba en el aparato): la marca sale sola y B la ve.
+  // 4. Una pestaña nueva en A (la misma sesión y lo que esperaba en el aparato): la marca sale sola y B la ve. Primero se
+  //    mira el emulador (que a2 la ha enviado) y después B (que la ha recibido): si algún día se para, el mensaje dice
+  //    qué mitad fue (revisión de 15b-3a, S2). Y ningún aparato puede creer que la cuenta se ha eliminado.
   const a2 = await A.pestana();
   await a2.goto(APP);
-  await expect(botonMarcar(b)).toHaveText(MARCADA, { timeout: LLEGA_EN });
-  await expect.poll(async () => (await marcaEnElEmulador(cuenta.uid, "Comida"))?.hecha, { timeout: LLEGA_EN }).toBe(true);
+  await expect.poll(async () => (await marcaEnElEmulador(cuenta.uid, "Comida"))?.hecha, {
+    timeout: LLEGA_EN,
+    message: "a2 no ha enviado la marca: no está en el emulador",
+  }).toBe(true);
+  await expect(botonMarcar(b), "B no ha recibido la marca (a2 sí la ha enviado: está en el emulador)").toHaveText(MARCADA, { timeout: LLEGA_EN });
   await expect(indicadorGuardado(a2)).toHaveText("Guardado", { timeout: LLEGA_EN });
+  await expect(a2.getByText(CUENTA_ELIMINADA)).toHaveCount(0);
+  await expect(b.getByText(CUENTA_ELIMINADA)).toHaveCount(0);
 
   // La pestaña sin conexión puede tener en la consola las peticiones cortadas por no tener red; las demás, nada.
   await aparatos.comprobarAlFinal({ admitidos: { A: ERRORES_SIN_CONEXION } });
