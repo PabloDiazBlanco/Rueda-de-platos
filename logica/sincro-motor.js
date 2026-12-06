@@ -127,7 +127,8 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
   let locales = []; //           creadas aquí que aún esperan el cerrojo para guardarse (milisegundos)
   let visto = 0; //              el reloj del motor: lo más alto visto (sincro-sellos.js)
   const base = new Map(); //     clave → { valor } de la última foto del servidor (o { error, valor })
-  const existio = new Set(); //  claves que el servidor ha dicho que existen en esta sesión
+  const existio = new Set(); //  claves que el servidor ha dicho que existen en esta sesión (fotos, transacciones, lecturas)
+  const existioEnFoto = new Set(); // las que ha enseñado existiendo una foto del servidor: las que cuentan en una foto (alFoto)
   const fotoEn = new Map(); //   clave → hora de la última foto del servidor
   const enCache = new Set(); //  claves cuya última foto ha sido de la caché (sin conexión)
   const escuchas = new Map(); // clave → { quitar }
@@ -675,7 +676,14 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
     if (!foto.existe || foto.texto === null || foto.texto === undefined) {
       // «No existe» solo cuenta si lo dice el servidor, y una clave que existía y deja de existir es una cuenta
       // eliminada (ninguna parte de la app borra claves): se para en vez de empezar de cero.
-      if (existio.has(clave)) {
+      // Aquí, «existía» es **lo que ha enseñado una foto** (`existioEnFoto`), no lo que sabe una transacción: las fotos
+      // de una escucha llegan en orden, pero la primera la toma el servidor al abrir la escucha, y la escucha y las
+      // transacciones van por conexiones distintas. Al abrir una pestaña con un cambio pendiente de una clave que aún no
+      // existe, el envío de la apertura la crea y esa primera foto, de antes, puede llegar después diciendo «no existe»
+      // (lo encontró la prueba automática de 15b-3a, la prueba 3 de S5). No es una cuenta eliminada: la base queda vacía,
+      // lo confirmado se sigue viendo encima y la foto siguiente lo trae. Si la cuenta sí se ha eliminado, lo ve la
+      // transacción siguiente de esa clave, que lee lo de ahora con `existio` entero (enviarGrupo), y no crea nada.
+      if (existioEnFoto.has(clave)) {
         marcarCuentaEliminada(clave);
         return;
       }
@@ -699,6 +707,7 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
         return;
       }
       existio.add(clave);
+      existioEnFoto.add(clave);
       base.set(clave, { valor });
       visto = observar(visto, maxSelloDe(def, valor, t), t);
     }

@@ -312,15 +312,28 @@ function crearAparato(mundo, nube, { nombre = "a", desfase = 0, conCerrojos = tr
   const almacen = crearAlmacenLocal(mundo, { cuota });
   const cerrojos = conCerrojos ? crearCerrojos() : null;
   const pendientes = new Map(); // oyente → foto (solo la última: Firestore entrega el estado más reciente)
+  const primeras = new Map(); //   oyente → su primera foto, apartada (`apartarPrimeras`)
   const aparato = {
     nombre,
     desfase,
     enLinea: true,
     retenerFotos: false,
+    // Con `apartarPrimeras`, la primera foto de cada escucha nueva se aparta, tal como era al abrirla, hasta
+    // `entregarPrimeras()`. Es lo que puede hacer Firestore: el servidor toma esa foto al abrir la escucha, y la escucha y
+    // las transacciones van por conexiones distintas, así que una transacción de esta misma pestaña puede escribir y
+    // resolverse antes de que llegue la foto, que dice lo de antes de escribir («no existe»). Lo que llega después a esa
+    // escucha va detrás, como siempre (con `retenerFotos`, se retiene).
+    apartarPrimeras: false,
     almacen,
     cerrojos,
     pestanas: [],
     encolarFoto(o, foto, yaMismo) {
+      if (aparato.apartarPrimeras && !o.primeraVista) {
+        o.primeraVista = true;
+        primeras.set(o, foto);
+        return;
+      }
+      o.primeraVista = true;
       if (yaMismo && !aparato.retenerFotos) {
         if (o.vivo) o.alFoto(foto);
         return;
@@ -344,6 +357,13 @@ function crearAparato(mundo, nube, { nombre = "a", desfase = 0, conCerrojos = tr
     soltarFotos() {
       aparato.retenerFotos = false;
       aparato.entregarFotos();
+    },
+    // Las primeras fotos apartadas, viejas (las de cuando se abrió cada escucha), antes que lo retenido.
+    entregarPrimeras() {
+      aparato.apartarPrimeras = false;
+      const lista = [...primeras];
+      primeras.clear();
+      for (const [o, foto] of lista) if (o.vivo) o.alFoto(foto);
     },
     desconectar() {
       aparato.enLinea = false;
@@ -1988,6 +2008,76 @@ function grupoMotorCuenta() {
           return comparar(
             { ...durante, avisos: a.avisos.map((x) => x.tipo).join(","), colaFinal: a.almacenLocal.getItem(claveCola(UID)), cerrado: a.motor.estado().cerrado, nubeFinal: nube.texto(DIARIO) },
             { nube: null, cola: "ponerDia:pendiente", eliminada: true, hacer: "bloqueado", avisos: "cuentaEliminada,cuentaNoExiste", colaFinal: null, cerrado: true, nubeFinal: null }
+          );
+        },
+      },
+      {
+        // Una pestaña se abre con un cambio pendiente de una clave que aún no existe (la prueba 3 de S5: marcar sin
+        // conexión, cerrar la pestaña y abrir otra con conexión). El motor lo envía al abrir y la transacción crea la clave;
+        // la primera foto de la escucha, tomada antes, llega después y dice «no existe» (Firestore lleva la escucha y las
+        // transacciones por conexiones distintas: lo encontró la prueba automática con los emuladores, 15b-3a). No es una
+        // cuenta eliminada: solo cuenta lo que una foto había enseñado existiendo. Mientras, se sigue viendo el cambio (la
+        // confirmada va encima de la base vacía), y la foto siguiente lo trae y lo saca de la cola.
+        nombre: "La primera foto de una clave que esta pestaña acaba de crear llega después, de antes de crearla: no es una cuenta eliminada",
+        ejecutar: async () => {
+          const m = crearMundo();
+          const nube = crearNube(m);
+          const A = crearAparato(m, nube);
+          A.almacen.vista("x").setItem(claveCola(UID), JSON.stringify({ version: 1, ops: [
+            { id: "v1", op: "ponerDia", args: { fecha: D, valor: 5 }, creada: T0 - 1, claves: [DIARIO], estado: "pendiente" },
+          ] }));
+          A.retenerFotos = true;
+          A.apartarPrimeras = true;
+          const a = A.pestana();
+          a.motor.iniciar();
+          await m.avanzar(1000);
+          const trasEnviar = { creada: diasNube(nube), cola: estadosCola(a) };
+          A.entregarPrimeras();
+          await m.avanzar(0);
+          const conLaVieja = { eliminada: a.motor.estado().cuentaEliminada, visto: dias(a) };
+          A.soltarFotos();
+          await m.avanzar(0);
+          return comparar(
+            {
+              creada: trasEnviar.creada, trasEnviar: trasEnviar.cola, eliminada: conLaVieja.eliminada, visto: conLaVieja.visto,
+              avisos: a.avisos.map((x) => x.tipo).join(","), alFinal: estadosCola(a), vistoAlFinal: dias(a), eliminadaAlFinal: a.motor.estado().cuentaEliminada,
+            },
+            {
+              creada: json({ [D]: 5 }), trasEnviar: "ponerDia:confirmada", eliminada: false, visto: json({ [D]: 5 }),
+              avisos: "", alFinal: "", vistoAlFinal: json({ [D]: 5 }), eliminadaAlFinal: false,
+            }
+          );
+        },
+      },
+      {
+        // Lo mismo, pero la cuenta se elimina en otro aparato antes de que llegue ninguna foto con la clave. Esta pestaña
+        // solo sabe que existía por su propia transacción, y con eso una foto que dice «no existe» no basta (podría ser la
+        // vieja del caso de arriba). Lo ve la transacción siguiente, que lee lo de ahora: es una cuenta eliminada y no
+        // vuelve a crear nada.
+        nombre: "Una clave que solo se sabe creada por una transacción de aquí: la cuenta eliminada la ve la transacción siguiente, sin volver a crearla",
+        ejecutar: async () => {
+          const m = crearMundo();
+          const nube = crearNube(m);
+          const A = crearAparato(m, nube);
+          A.almacen.vista("x").setItem(claveCola(UID), JSON.stringify({ version: 1, ops: [
+            { id: "v1", op: "ponerDia", args: { fecha: D, valor: 5 }, creada: T0 - 1, claves: [DIARIO], estado: "pendiente" },
+          ] }));
+          A.retenerFotos = true;
+          A.apartarPrimeras = true;
+          const a = A.pestana();
+          a.motor.iniciar();
+          await m.avanzar(1000);
+          A.entregarPrimeras();
+          await m.avanzar(0);
+          nube.borrarTodo();
+          A.soltarFotos();
+          await m.avanzar(0);
+          const conLaFoto = a.motor.estado().cuentaEliminada;
+          a.motor.hacer("ponerDia", { fecha: "d2", valor: 2 });
+          await m.avanzar(1500);
+          return comparar(
+            { conLaFoto, eliminada: a.motor.estado().cuentaEliminada, avisos: a.avisos.map((x) => x.tipo).join(","), nube: nube.texto(DIARIO) },
+            { conLaFoto: false, eliminada: true, avisos: "cuentaEliminada", nube: null }
           );
         },
       },
