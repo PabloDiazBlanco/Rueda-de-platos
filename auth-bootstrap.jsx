@@ -1254,12 +1254,36 @@ function HistoriaScreen({ onClose, idioma }) {
   );
 }
 
+// La vigilancia de la cuenta que ha entrado, para pararla cuando sale (onAuthStateChanged, al final de este archivo).
+let dejarDeVigilarAlta = () => {};
+
 // Vigila (desde fuera, sin tocar app.jsx) el momento en que se completa o se salta el perfil por primera
 // vez, y muestra HistoriaScreen justo entonces. Si el perfil ya estaba resuelto de antes (usuario ya
 // conocido), no se muestra nunca — es solo para la primera vez.
+// La escucha es de una sola sesión, como la comprobación de las firmas (`sesionArranque`, junto a asegurarConsentimientos):
+// - se para cuando la cuenta sale. Hasta diciembre de 2026 se quedaba puesta: al cerrar sesión con el alta a medias,
+//   Firestore volvía a pedir el documento ya sin sesión, las reglas lo rechazaban y, como la escucha no tenía función de
+//   error, el SDK lo sacaba en la consola como «Uncaught Error in snapshot listener: permission-denied» (revisión del
+//   arreglo de la carga inicial, ronda 3). No rompía nada, pero ensuciaba la consola, que tiene que quedar limpia;
+// - lo que llegue tarde de una sesión que ya ha terminado (la primera lectura, una foto, un error) no hace nada: ni empieza
+//   a escuchar, ni enseña la bienvenida a quien ya no está, ni avisa en la consola de un rechazo que es lo esperado.
+//   Tampoco la enseña mientras se cierra la sesión (`cerrandoSesion`, junto a iniciarMotor): quedaría encima de la
+//   pantalla de entrar;
+// - si la escucha falla con la sesión aún abierta (Firestore la da por terminada y no vuelve a avisar), se apunta en la
+//   consola y no se reintenta: lo único que se pierde es esta pantalla de bienvenida, como al abrir sin conexión (abajo).
 function watchForFirstProfileCompletion(uid) {
+  dejarDeVigilarAlta();
+  const sesion = sesionArranque;
+  const vigente = () => sesion === sesionArranque && esLaCuentaDeAhora(uid);
   const dataDocRef = doc(db, "users", uid, "keys", "rueda-de-platos:data-v1");
   let unsub = null;
+  let parada = false;
+  const parar = () => {
+    parada = true;
+    if (unsub) unsub();
+    unsub = null;
+  };
+  dejarDeVigilarAlta = parar;
 
   function showOverlay(idioma) {
     const container = document.createElement("div");
@@ -1283,7 +1307,7 @@ function watchForFirstProfileCompletion(uid) {
   getDoc(dataDocRef)
     .catch(() => "error")
     .then((snap) => {
-      if (snap === "error") return;
+      if (snap === "error" || parada || !vigente()) return;
       let yaResuelto = false;
       if (snap && snap.exists()) {
         try {
@@ -1292,16 +1316,25 @@ function watchForFirstProfileCompletion(uid) {
       }
       if (yaResuelto) return; // usuario ya conocido: no volver a mostrarla
 
-      unsub = onSnapshot(dataDocRef, (s) => {
-        if (!s.exists()) return;
-        try {
-          const guardado = JSON.parse(s.data().value);
-          if (guardado.perfilOnboardingDone) {
-            showOverlay((guardado.perfil && guardado.perfil.idioma) || leerIdiomaGuardado());
-            if (unsub) unsub();
-          }
-        } catch (e) {}
-      });
+      unsub = onSnapshot(
+        dataDocRef,
+        (s) => {
+          if (parada || cerrandoSesion || !vigente() || !s.exists()) return;
+          try {
+            const guardado = JSON.parse(s.data().value);
+            if (guardado.perfilOnboardingDone) {
+              parar();
+              showOverlay((guardado.perfil && guardado.perfil.idioma) || leerIdiomaGuardado());
+            }
+          } catch (e) {}
+        },
+        (err) => {
+          // Firestore ya ha terminado la escucha: no hay nada que quitar.
+          unsub = null;
+          if (parada || !vigente()) return;
+          console.warn("No se puede vigilar el alta para la pantalla de bienvenida:", (err && (err.code || err.message)) || err);
+        }
+      );
     });
 }
 
@@ -1868,6 +1901,9 @@ onAuthStateChanged(auth, async (user) => {
   // cuenta: entonces que Firebase cierre la sesión por su cuenta es la confirmación de que se ha eliminado (§5.8).
   // (Al cerrar sesión desde la app, signOutUser ya lo ha cerrado borrando la cola.)
   cerrarMotor({ borrarCola: !!(window.motor && window.motor.estado().cuentaEliminada) });
+  // La vigilancia de la bienvenida también era de esa sesión (watchForFirstProfileCompletion): se quita antes de que
+  // Firestore rechace su documento por falta de sesión.
+  dejarDeVigilarAlta();
   // El cierre de sesión que hubiera en marcha ya ha terminado: la cuenta que entre (o la misma, otra vez) puede arrancar su
   // motor (`cerrandoSesion`, junto a iniciarMotor).
   cerrandoSesion = false;
