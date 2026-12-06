@@ -161,7 +161,7 @@ export function CambieAlgo({ data, meal, cambiosIniciales, onGuardar, onCancelar
       <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", marginTop: 12, padding: "10px 12px", borderRadius: 10, background: "var(--paper)", fontFamily: FUENTE_TEXTO, fontSize: 12.5 }}>
         <span style={{ color: "var(--ink-soft)" }}>{t(idioma, "cambieAlgo.menu", { kcal: Math.round(real.planificadas.kcal) })}</span>
         <span style={{ fontWeight: 700, color: "var(--green-dark)" }}>
-          {t(idioma, "cambieAlgo.comido", { kcal: Math.round(real.macros.kcal) })} · P {fmt(real.macros.prot)} · G {fmt(real.macros.fat)} · C {fmt(real.macros.carb)}
+          {t(idioma, "cambieAlgo.comido", { kcal: Math.round(real.macros.kcal) })} · {t(idioma, "macro.letra.prot")} {fmt(real.macros.prot)} · {t(idioma, "macro.letra.grasa")} {fmt(real.macros.fat)} · {t(idioma, "macro.letra.carb")} {fmt(real.macros.carb)}
         </span>
       </div>
       <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 10.5, color: "var(--ink-soft)", marginTop: 6, lineHeight: 1.4 }}>{t(idioma, "cambieAlgo.sinReajustes")}</div>

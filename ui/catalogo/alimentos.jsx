@@ -191,9 +191,9 @@ export function FoodsView({ foods, ingredients, onEdit, onNew, onDelete, onNewFr
                         </div>
                         <div style={{ display: "flex", gap: 6, marginTop: 9, flexWrap: "wrap" }}>
                           <MacroPill label="kcal" value={f.kcal} color="var(--rust)" bg="var(--rust-soft)" />
-                          <MacroPill label="P" value={`${f.prot} g`} color="var(--macro-prot-texto)" bg="var(--macro-prot-suave)" />
-                          <MacroPill label="G" value={`${f.fat} g`} color="var(--macro-grasa-texto)" bg="var(--macro-grasa-suave)" />
-                          <MacroPill label="C" value={`${f.carb} g`} color="var(--macro-carb-texto)" bg="var(--macro-carb-suave)" />
+                          <MacroPill label={t(idioma, "macro.letra.prot")} value={`${f.prot} g`} color="var(--macro-prot-texto)" bg="var(--macro-prot-suave)" />
+                          <MacroPill label={t(idioma, "macro.letra.grasa")} value={`${f.fat} g`} color="var(--macro-grasa-texto)" bg="var(--macro-grasa-suave)" />
+                          <MacroPill label={t(idioma, "macro.letra.carb")} value={`${f.carb} g`} color="var(--macro-carb-texto)" bg="var(--macro-carb-suave)" />
                           <span style={{ fontFamily: FUENTE_TEXTO, fontSize: 10, color: "var(--ink-soft)", alignSelf: "center" }}>
                             {t(idioma, "foodsView.por100g")}
                           </span>
@@ -237,7 +237,8 @@ export function FoodsView({ foods, ingredients, onEdit, onNew, onDelete, onNewFr
 // por orden alfabético dentro de cada una, como iba el PDF.
 // - Texto: todos los valores por 100 g que llevaba el PDF (kcal, proteína, grasa, carbohidratos, sal, azúcares,
 //   fibra y saturadas) y el origen, para pegarlo donde se quiera.
-// - Imagen: las kcal y los tres macros, con las mismas letras P, G y C que las pastillas de la lista: con los
+// - Imagen: las kcal y los tres macros, con las mismas iniciales que las pastillas de la lista (macro.letra.*, en el
+//   idioma de la cuenta: P, G y C en español; F de «fat» en inglés, K de «karbohidratoa» en euskera): con los
 //   ocho valores la línea no cabría en el ancho de un móvil y el nombre del alimento se quedaría sin sitio.
 function documentoCatalogo(foods, categorias, bucketKeyFor, idioma, formato) {
   const valoresTexto = (f) => [
@@ -251,7 +252,7 @@ function documentoCatalogo(foods, categorias, bucketKeyFor, idioma, formato) {
     `${t(idioma, "printFoods.sat")} ${fmt(f.grasaSaturada)}`,
     f.fuente ? `${t(idioma, "printFoods.origen")} ${f.fuente}` : null,
   ].filter(Boolean).join(" · ");
-  const valoresImagen = (f) => `${fmt(f.kcal)} kcal · P ${fmt(f.prot)} · G ${fmt(f.fat)} · C ${fmt(f.carb)}`;
+  const valoresImagen = (f) => `${fmt(f.kcal)} kcal · ${t(idioma, "macro.letra.prot")} ${fmt(f.prot)} · ${t(idioma, "macro.letra.grasa")} ${fmt(f.fat)} · ${t(idioma, "macro.letra.carb")} ${fmt(f.carb)}`;
   return {
     titulo: t(idioma, "printFoods.titulo"),
     subtitulo: t(idioma, "printFoods.resumen", { n: foods.length, fecha: formatFechaCorta(fechaISO(new Date()), idioma) }),

@@ -76,10 +76,10 @@ const modulosLogica = Object.entries(importmap)
 if (modulosLogica.length === 0) throw new Error("eslint.config.mjs: no encuentro los módulos de logica/ en el importmap de index.html");
 
 // Las palabras que se escriben tal cual en el JSX porque no se traducen (fooddraft/texto-en-jsx): las unidades, las
-// marcas (CLAUDE.md, «Nombre») y dos convenciones de la app que hoy son iguales en los cinco idiomas: las letras de los
-// macros (P, G y C: proteína, grasa y carbohidratos; en inglés la grasa es «Fat», pero la app pone «G» en todos) y la
-// «x» de «3x» (veces).
-const TEXTOS_QUE_NO_SE_TRADUCEN = ["g", "kg", "cm", "km", "kcal", "RIR", "FoodDraft", "FitDraft", "P", "G", "C", "x"];
+// marcas (CLAUDE.md, «Nombre») y la «x» de «3x» (veces), que es igual en los cinco idiomas. Las iniciales de los macros
+// ya no están: se traducen (macro.letra.*: F de «fat» en inglés, K de «karbohidratoa» en euskera), y así una «P», «G» o
+// «C» escrita a mano vuelve a dar aviso.
+const TEXTOS_QUE_NO_SE_TRADUCEN = ["g", "kg", "cm", "km", "kcal", "RIR", "FoodDraft", "FitDraft", "x"];
 
 const fooddraft = crearPlugin({ diccionarios, coloresTema, fuentes, textosQueNoSeTraducen: TEXTOS_QUE_NO_SE_TRADUCEN });
 

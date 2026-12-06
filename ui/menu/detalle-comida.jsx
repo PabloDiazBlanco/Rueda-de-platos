@@ -191,9 +191,9 @@ export function MealDetailModal({ meal, data, onUpdateMeal, onUpsertRule, onClos
             {c.macros && (
               <div style={{ display: "flex", gap: 4, flexWrap: "wrap", marginTop: 8 }}>
                 <MacroPill label="kcal" value={fmt(c.macros.kcal)} color="var(--rust)" bg="var(--rust-soft)" />
-                <MacroPill label="P" value={fmt(c.macros.prot)} color="var(--macro-prot-texto)" bg="var(--macro-prot-suave)" />
-                <MacroPill label="G" value={fmt(c.macros.fat)} color="var(--macro-grasa-texto)" bg="var(--macro-grasa-suave)" />
-                <MacroPill label="C" value={fmt(c.macros.carb)} color="var(--macro-carb-texto)" bg="var(--macro-carb-suave)" />
+                <MacroPill label={t(idioma, "macro.letra.prot")} value={fmt(c.macros.prot)} color="var(--macro-prot-texto)" bg="var(--macro-prot-suave)" />
+                <MacroPill label={t(idioma, "macro.letra.grasa")} value={fmt(c.macros.fat)} color="var(--macro-grasa-texto)" bg="var(--macro-grasa-suave)" />
+                <MacroPill label={t(idioma, "macro.letra.carb")} value={fmt(c.macros.carb)} color="var(--macro-carb-texto)" bg="var(--macro-carb-suave)" />
               </div>
             )}
           </div>
@@ -217,7 +217,7 @@ export function MealDetailModal({ meal, data, onUpdateMeal, onUpsertRule, onClos
           <span style={{ fontSize: 24, fontWeight: 700 }}>{fmt(totals.kcal)}</span>
           <span style={{ fontSize: 12, opacity: 0.8 }}>kcal</span>
           <span style={{ fontSize: 12, opacity: 0.9, marginLeft: "auto" }}>
-            P {fmt(totals.prot)} · G {fmt(totals.fat)} · C {fmt(totals.carb)}
+            {t(idioma, "macro.letra.prot")} {fmt(totals.prot)} · {t(idioma, "macro.letra.grasa")} {fmt(totals.fat)} · {t(idioma, "macro.letra.carb")} {fmt(totals.carb)}
           </span>
         </div>
         {/* Si se comió con cambios, lo de verdad (sin tocar el menú: las cifras de arriba siguen siendo

@@ -75,9 +75,9 @@ export function IngredientCard({ ingredient, data, onEdit, onDelete, extraNote, 
           </div>
           <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
             <MacroPill label="kcal" value={fmt(m.kcal)} color="var(--rust)" bg="var(--rust-soft)" />
-            <MacroPill label="P" value={fmt(m.prot)} color="var(--macro-prot-texto)" bg="var(--macro-prot-suave)" />
-            <MacroPill label="G" value={fmt(m.fat)} color="var(--macro-grasa-texto)" bg="var(--macro-grasa-suave)" />
-            <MacroPill label="C" value={fmt(m.carb)} color="var(--macro-carb-texto)" bg="var(--macro-carb-suave)" />
+            <MacroPill label={t(idioma, "macro.letra.prot")} value={fmt(m.prot)} color="var(--macro-prot-texto)" bg="var(--macro-prot-suave)" />
+            <MacroPill label={t(idioma, "macro.letra.grasa")} value={fmt(m.fat)} color="var(--macro-grasa-texto)" bg="var(--macro-grasa-suave)" />
+            <MacroPill label={t(idioma, "macro.letra.carb")} value={fmt(m.carb)} color="var(--macro-carb-texto)" bg="var(--macro-carb-suave)" />
           </div>
         </div>
       ) : (
@@ -447,9 +447,9 @@ export function EditModal({ state, foods = [], blocks = [], ingredients = [], on
                 {t(idioma, "editModal.totalDelPlato")}
               </span>
               <MacroPill label="kcal" value={fmt(composTotal.kcal)} color="var(--rust)" bg="var(--rust-soft)" />
-              <MacroPill label="P" value={`${fmt(composTotal.prot)} g`} color="var(--macro-prot-texto)" bg="var(--macro-prot-suave)" />
-              <MacroPill label="G" value={`${fmt(composTotal.fat)} g`} color="var(--macro-grasa-texto)" bg="var(--macro-grasa-suave)" />
-              <MacroPill label="C" value={`${fmt(composTotal.carb)} g`} color="var(--macro-carb-texto)" bg="var(--macro-carb-suave)" />
+              <MacroPill label={t(idioma, "macro.letra.prot")} value={`${fmt(composTotal.prot)} g`} color="var(--macro-prot-texto)" bg="var(--macro-prot-suave)" />
+              <MacroPill label={t(idioma, "macro.letra.grasa")} value={`${fmt(composTotal.fat)} g`} color="var(--macro-grasa-texto)" bg="var(--macro-grasa-suave)" />
+              <MacroPill label={t(idioma, "macro.letra.carb")} value={`${fmt(composTotal.carb)} g`} color="var(--macro-carb-texto)" bg="var(--macro-carb-suave)" />
             </div>
           ) : (
             <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 11, color: "var(--ink-soft)" }}>
@@ -495,9 +495,9 @@ export function EditModal({ state, foods = [], blocks = [], ingredients = [], on
           {preview ? (
             <div style={{ display: "flex", gap: 5, flexWrap: "wrap", marginTop: 2 }}>
               <MacroPill label="kcal" value={fmt(preview.kcal)} color="var(--rust)" bg="var(--rust-soft)" />
-              <MacroPill label="P" value={`${fmt(preview.prot)} g`} color="var(--macro-prot-texto)" bg="var(--macro-prot-suave)" />
-              <MacroPill label="G" value={`${fmt(preview.fat)} g`} color="var(--macro-grasa-texto)" bg="var(--macro-grasa-suave)" />
-              <MacroPill label="C" value={`${fmt(preview.carb)} g`} color="var(--macro-carb-texto)" bg="var(--macro-carb-suave)" />
+              <MacroPill label={t(idioma, "macro.letra.prot")} value={`${fmt(preview.prot)} g`} color="var(--macro-prot-texto)" bg="var(--macro-prot-suave)" />
+              <MacroPill label={t(idioma, "macro.letra.grasa")} value={`${fmt(preview.fat)} g`} color="var(--macro-grasa-texto)" bg="var(--macro-grasa-suave)" />
+              <MacroPill label={t(idioma, "macro.letra.carb")} value={`${fmt(preview.carb)} g`} color="var(--macro-carb-texto)" bg="var(--macro-carb-suave)" />
             </div>
           ) : (
             <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 11, color: "var(--ink-soft)" }}>

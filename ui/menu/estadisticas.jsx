@@ -115,9 +115,9 @@ export function DayStatsPanel({ data, menu, week, day, objetivos, idioma }) {
           </div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 6 }}>
-            <MacroPill label="P" value={`${fmt(totals.prot)}g`} color="var(--macro-prot-texto)" bg="var(--macro-prot-suave)" />
-            <MacroPill label="G" value={`${fmt(totals.fat)}g`} color="var(--macro-grasa-texto)" bg="var(--macro-grasa-suave)" />
-            <MacroPill label="C" value={`${fmt(totals.carb)}g`} color="var(--macro-carb-texto)" bg="var(--macro-carb-suave)" />
+            <MacroPill label={t(idioma, "macro.letra.prot")} value={`${fmt(totals.prot)}g`} color="var(--macro-prot-texto)" bg="var(--macro-prot-suave)" />
+            <MacroPill label={t(idioma, "macro.letra.grasa")} value={`${fmt(totals.fat)}g`} color="var(--macro-grasa-texto)" bg="var(--macro-grasa-suave)" />
+            <MacroPill label={t(idioma, "macro.letra.carb")} value={`${fmt(totals.carb)}g`} color="var(--macro-carb-texto)" bg="var(--macro-carb-suave)" />
           </div>
         )}
       </div>
@@ -265,7 +265,7 @@ export function ObjetivosModal({ objetivos, perfil, onClose, idioma }) {
                 >
                   <span>{t(idioma, "mealType." + mealType)} <span style={{ color: "var(--ink-soft)", fontSize: 10.5 }}>({Math.round(perfil.repartoComidas[mealType] * 100)}%)</span></span>
                   <span style={{ color: "var(--ink-soft)" }}>
-                    {sub.kcal} kcal · P{sub.prot} · G{sub.fat} · C{sub.carb}
+                    {sub.kcal} kcal · {t(idioma, "macro.letra.prot")}{sub.prot} · {t(idioma, "macro.letra.grasa")}{sub.fat} · {t(idioma, "macro.letra.carb")}{sub.carb}
                   </span>
                 </div>
               );
