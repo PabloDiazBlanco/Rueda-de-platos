@@ -211,6 +211,10 @@ de otras ni de lo que dejó la anterior.
   sustituye como administrador, para dejar la cuenta como la habría dejado otra copia de la app (una de antes de la
   mudanza de S5, una con una `version` mayor). Lo que se mira en el emulador sigue `diccionario-datos.md`: el catálogo
   son los `foods`, los platos `ingredients` (con su `blockId` si van en un grupo), los grupos `blocks`...
+  `pendientesEnLaCola(pagina)` cuenta los cambios que esperan en la cola del aparato (su `localStorage`): «Se guardará al
+  volver la conexión» sale en cuanto el motor tiene el cambio, y la cola se escribe unos milisegundos después, al
+  conseguir su cerrojo. Antes de recargar o cerrar una pestaña con un cambio sin enviar, se espera a verlo ahí: en
+  Actions, una recarga 2 ms después del indicador lo perdió una vez.
 - **Moverse por la app**: `irA(pagina, "Ajustes")` usa el menú lateral (solo dentro de él: la barra de abajo repite
   nombres como «Alimentos» o «Rutinas») y despliega los grupos plegados hasta encontrar la pantalla. Muchos formularios
   escriben la etiqueta como un texto suelto encima del campo, sin `<label>`: `campo(pagina, "Peso dentro del grupo")`
