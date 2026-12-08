@@ -26,8 +26,9 @@ ci/pruebas/validacion.spec.mjs  validacion/ sin pantalla
 ci/pruebas/arranque.spec.mjs    index.html, privacidad.html y terminos.html arrancan sin errores
 ci/pruebas/ayudas.mjs           lo común: vigilar la consola, esperar sin colgarse, escribir en el resumen
 ci/pruebas-app/*.spec.mjs       las pruebas de la app con sesión, contra los emuladores de Firebase
-ci/pruebas-app/ayudas-app.mjs   lo común de esas pruebas: cuentas, aparatos (con su vídeo y su traza), leer el
-                                emulador, «Descargar mis datos»
+ci/pruebas-app/ayudas-app.mjs   lo común de esas pruebas: cuentas, aparatos (con su vídeo y su traza), leer y
+                                escribir el emulador, moverse por la app y encontrar campos y botones, «Descargar
+                                mis datos»
 ci/eslint.config.mjs            ESLint: qué reglas van con qué archivos, y las excepciones con su porqué
 ci/reglas-eslint.mjs            las reglas propias: las de CLAUDE.md que se pueden mirar leyendo el código
 ci/reglas-eslint.test.mjs       sus pruebas (lo que tienen que marcar y lo que no) y las de la configuración
@@ -190,7 +191,10 @@ de otras ni de lo que dejó la anterior.
 
 - **La app, en modo emulador**: se abre con `index.html?emulador=1` en un host local, y `logica/entorno-firebase.js`
   la conecta a los emuladores (`arquitectura.md`, «Dos proyectos de Firebase»). Las funciones (Gemini, Stripe, borrar
-  la cuenta) no se arrancan: una prueba que las necesite las responderá ella, con `page.route` (15b-3b).
+  la cuenta) no se arrancan: la prueba que necesita una la contesta ella con `page.route`, con una respuesta fija y la
+  forma que devuelve la función de verdad. Una función «callable» es un POST a `127.0.0.1:5001/<proyecto>/<región>/
+  <nombre>` con `{ data }` que responde `{ result }`, y el navegador pregunta antes por CORS (un `OPTIONS`): así lo hace
+  `premium.spec.mjs` con «¿Qué cocino?» (`suggestRecipes`), sin Gemini (cuesta dinero y no contesta siempre lo mismo).
 - **Cada prueba, como una persona**: pulsa los botones por su texto en español (`es-ES`), con la hora de España y con
   «reducir movimiento», que la app respeta («Generar» sale al momento, sin la animación de 3-6 s). Y además mira lo
   guardado en el emulador con el acceso de administrador (`Bearer owner`, que solo existe en los emuladores): lo que a
@@ -202,6 +206,22 @@ de otras ni de lo que dejó la anterior.
 - **Las cuentas**: `crearCuentaVerificada()` la crea por la API del emulador con el correo ya verificado (las reglas
   exigen `email_verified`, y aquí no llega ningún correo); `hacerAlta()` recorre por la interfaz «Antes de empezar», el
   asistente, el cuestionario y la bienvenida; `darPremium(uid)` escribe `premium.active` como el webhook de Stripe.
+  `cuentaEnDosAparatos()` hace lo de casi todas: una cuenta con el alta hecha en A y abierta también en B.
+- **Lo guardado**: `leerClave(uid, clave)` lee una clave de la cuenta ya convertida en objeto; `escribirClave` la
+  sustituye como administrador, para dejar la cuenta como la habría dejado otra copia de la app (una de antes de la
+  mudanza de S5, una con una `version` mayor). Lo que se mira en el emulador sigue `diccionario-datos.md`: el catálogo
+  son los `foods`, los platos `ingredients` (con su `blockId` si van en un grupo), los grupos `blocks`...
+- **Moverse por la app**: `irA(pagina, "Ajustes")` usa el menú lateral (solo dentro de él: la barra de abajo repite
+  nombres como «Alimentos» o «Rutinas») y despliega los grupos plegados hasta encontrar la pantalla. Muchos formularios
+  escriben la etiqueta como un texto suelto encima del campo, sin `<label>`: `campo(pagina, "Peso dentro del grupo")`
+  busca el campo que va con ese texto, como lo lee una persona. Los botones que solo son un icono se encuentran por su
+  dibujo dentro de su fila: `botonIcono(filaCon(pagina, "Plato 1", "pencil"), "pencil")` (los nombres de lucide-react).
+- **Abrir la app tarda más la primera vez**: con los emuladores recién arrancados, la primera petición tarda (Java en
+  frío). Entrar y llegar a la app tiene 30 s (`ABRE_EN`); lo demás, los 20 s de siempre.
+- **Recargar sin conexión** (`dejarListaSinConexion`): el service worker guarda cada archivo al pedirlo, pero la primera
+  carga de una pestaña nueva no pasa por él (se registra al terminar de cargar). Antes de recargar sin conexión, la
+  pestaña se recarga una vez con conexión, ya controlada por él; si no, sale «no se puede abrir la página», cosa que a
+  mano no pasa porque la app ya se había abierto muchas veces en ese navegador.
 - **Red de seguridad**: cada aparato corta cualquier petición a los servidores de Firebase de verdad y la apunta como
   «fuga». Al final, `aparatos.comprobarAlFinal()` falla si hay alguna, o si alguna pestaña tiene un error en la consola.
   Una pestaña sin conexión a propósito puede tener los de no tener red, si la prueba lo dice (`admitidos`), y aun así
@@ -217,7 +237,8 @@ de otras ni de lo que dejó la anterior.
 - **El ZIP de «Descargar mis datos»** se abre con un lector propio (`leerZip`), no con `logica/zip.js`: si el que lo
   escribe tuviera un fallo, leerlo con el mismo código podría esconderlo.
 
-Las de hoy (15b-3a):
+Las de hoy. Cada archivo dice en su cabecera de qué guía viene cada prueba (las de las ramas de R4, que Pablo hacía a
+mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
 - `cuenta-nueva.spec.mjs`: el alta por la interfaz deja en el emulador las tres firmas (`edad`, `salud-…` y
   `terminos-…`) y `data-v1` con el perfil del asistente, el catálogo del cuestionario y el alta terminada; y el premium
   que escribe el administrador le llega a la app sin recargar: la pantalla Premium pasa de «Hazte premium» a «Ya eres
@@ -229,6 +250,39 @@ Las de hoy (15b-3a):
   marca salga sola y llegue a B. Ahí mira primero el emulador (que la pestaña nueva la ha enviado) y después B (que la ha
   recibido), para que un fallo diga qué mitad se paró, y que ningún aparato diga «Los datos de esta cuenta ya no están
   en el servidor» (el fallo del motor que encontró esta prueba).
+- `datos-dos-aparatos.spec.mjs` (S2b, pruebas 1, 3, 6, 7, 8 y 10): el perfil cambiado desde los dos con un formulario
+  abierto en el otro (no se pisan) y el idioma, que pasa al otro sin recargar; el catálogo: lo nuevo llega al otro, editar
+  lo que el otro acaba de borrar (el aviso, y no vuelve), dos campos del mismo alimento (se quedan los dos), un alimento
+  de serie borrado que no vuelve al recargar; abrir sin conexión con un cambio pendiente («Reintentar», y el cambio sale
+  al volver la red); cerrar sesión con cambios sin enviar («Esperar a que se guarden»); «Descargar mis datos» con lo
+  último, sin los campos del motor, y sin conexión sin descargar nada; y «Repetir cuestionario» en uno, que lleva a los
+  dos al cuestionario.
+- `menus-despensa.spec.mjs` (la guía de S4, y la prueba 5 de S2b): generar y confirmar el menú en uno y verlo en el otro;
+  la lista de la compra tachada sin conexión que entra en la despensa del otro; «Hecha» en uno que descuenta de la
+  despensa del otro y desmarcarla que lo devuelve; un recuento sin conexión y un descuento posterior en el otro (acaban en
+  el recuento menos el descuento, el caso I1); la lista de limpieza. Y la lista del Menú simple tachada desde los dos, con
+  lo tachado sin conexión en la lista de un menú que el otro ha cambiado (el aviso, y la lista nueva vacía en los dos).
+- `grupos-catalogo.spec.mjs` (grupos del catálogo, pruebas 11-13): el primer plato cerrado crea el grupo; un grupo de
+  proteína con sus pesos, «Distinto cada semana» con su tabla, sus totales y el tope de 14, cambiar de frecuencia sin
+  perder nada, y **el menú generado de punta a punta** (cuántas veces sale cada plato en cada semana, contado en los huecos
+  de `menu-v1`); borrar un grupo mientras el otro, sin conexión, le añade un plato; un editor abierto que no se pone al
+  día solo; guardar el editor de un grupo que el otro acaba de borrar.
+- `premium.spec.mjs` (lo premium, que a mano nunca se pudo probar en localhost): las pesadas desde los dos, una sin
+  conexión (gana la apuntada más tarde), y la pausa del ciclo (S2b, prueba 2); «¿Qué cocino?» → «Guardar como plato
+  cerrado» con la respuesta fija, en una cuenta sin grupo de cerrados, con el editor cambiando y quitando una sola fila
+  (S2b, prueba 9, y la 11 de los grupos); las estrellas de los informes, de uno al otro y sin conexión (S1b, prueba 5).
+- `entreno-dos-aparatos.spec.mjs` (la guía de S3): un entreno visto avanzar en el otro con la sesión abierta en los dos,
+  terminado sin conexión y cerrar sesión con él sin enviar; terminado en uno mientras el otro lo sigue tocando sin
+  conexión (no vuelve a estar en curso, D3); la misma rutina cambiada en los dos (se quedan los dos campos); importar un
+  CSV de Hevy en uno mientras el otro termina un entreno; corregir y borrar un entreno pasado desde aparatos distintos, y
+  «Descargar mis datos» con él.
+- `cuerpo-dos-aparatos.spec.mjs` (S1b): la noche apuntada en uno llega al otro, también a su formulario, pero un
+  formulario que se está tocando no se pisa; los pasos apuntados sin conexión en uno y la noche corregida en el otro se
+  quedan los dos.
+- `versiones.spec.mjs`: la mudanza de S5 (una cuenta con `data-v1` en la versión 1 y las comidas dentro; al abrir la
+  app, cada comida va a su mes y no se pierde ninguna), y «Actualiza FoodDraft» (con una versión mayor en la cuenta, los
+  aparatos abiertos se paran al momento, no escriben nada, tampoco al recargar, y vuelven cuando la cuenta vuelve a una
+  versión que conocen).
 
 **Vídeos y trazas, siempre**: cada pestaña graba su vídeo y cada aparato su traza (lo que pasó, paso a paso), salga
 bien o mal. En GitHub van en el artefacto **informe-app** de la ejecución (14 días): se descarga, se descomprime y se
@@ -236,9 +290,10 @@ abre con `npx playwright show-report <carpeta>`. Cada prueba lleva «vídeo A»,
 ver si la prueba hace lo mismo que la prueba a mano (el punto de decisión de 15b-3a).
 
 **Los tiempos**: sin reintentos (un fallo «a veces» hay que entenderlo, no esconderlo). Lo que tiene que llegar de un
-aparato al otro tiene 20 s (a mano, «unos segundos»); cada prueba, 5 minutos como mucho. Las de las comidas marcan algo
-«de hoy» y lo buscan después: si faltan menos de 3 minutos para la medianoche de España, esperan a que pase
-(`noCruzarMedianoche`), para no marcar un día y buscar en el siguiente.
+aparato al otro tiene 20 s (a mano, «unos segundos»), y abrir la app, 30 s; cada prueba, 5 minutos como mucho. Las que
+apuntan algo «de hoy» (una comida, una pesada, un entreno, una noche) y lo buscan después: si faltan menos de 3 minutos
+para la medianoche de España, esperan a que pase (`noCruzarMedianoche`), para no apuntar un día y buscar en el siguiente.
+Toda la tanda tarda unos 8-10 minutos en el ordenador.
 
 ## Publicar
 
@@ -306,11 +361,19 @@ Como siempre (`CLAUDE.md`): si un caso de `validacion/` falla, se arregla el có
 ## Lo que no se comprueba
 
 Que todo esté en verde no quiere decir que la app funcione. Hoy no se prueba:
-- **la app con sesión, salvo lo que ya cubren las pruebas de la app** (el alta, el premium y las comidas en dos
-  aparatos y sin conexión): el resto de pantallas sigue siendo la prueba de Pablo hasta 15b-3b;
-- **el Firebase real y el móvil** (App Check, latencia, los índices, que el emulador no exige, las funciones, iPhone,
-  la app instalada);
-- **el service worker funcionando** (instalar, abrir sin conexión): solo su sintaxis y sus listas;
+- **lo de las pantallas que no está en ninguna guía**: las pruebas de la app repiten las guías de R4 y el alta, no cada
+  pantalla. Lo que se ve (colores, dibujos, que algo quede tapado) tampoco: una prueba encuentra un botón aunque esté
+  debajo de otra cosa;
+- **lo de las guías que no se ha pasado a código**, cada cosa con su porqué en la cabecera de su archivo: cerrar un
+  ciclo de peso (pide semanas), los grupos de las cuentas de antes del cuestionario del alta (una cuenta nueva no los
+  tiene), dos entrenos distintos en curso a la vez (D1) y el cambio de mes con la app abierta: los cubre `validacion/`,
+  con la nube falsa y dos aparatos;
+- **el Firebase real y el móvil** (App Check, latencia, los índices, que el emulador no exige, las funciones de verdad,
+  Gemini, Stripe y los avisos, iPhone, la app instalada): para eso queda la prueba de humo de Pablo;
+- **otros navegadores**: solo Chromium. WebKit (parecido a Safari, no es un iPhone) queda como opción si da pocos falsos
+  fallos;
+- **el service worker** más allá de recargar una pestaña sin conexión (la prueba 6 de S2b): ni instalarlo, ni
+  actualizarlo, ni la app instalada;
 - **un `import` que no empieza la línea** o uno dinámico con una variable: el lector de las comprobaciones fijas no
   los ve (la app no escribe así, y el arranque y `validacion/` cubren lo que cargan);
 - **que un import por nombre corto exista**: ESLint no conoce el importmap (lo cubren las comprobaciones fijas y
@@ -392,9 +455,21 @@ Por eso `CLAUDE.md` mantiene que nada se sube sin verificarlo antes.
 - **Una prueba en el navegador**: un `*.spec.mjs` en `ci/pruebas/`, con `vigilarErrores` y `esperar` de
   `ayudas.mjs`. Playwright los encuentra solos.
 - **Una prueba de la app**: un `*.spec.mjs` en `ci/pruebas-app/`, que importa `test` y `expect` de `ayudas-app.mjs` (no
-  de `@playwright/test`: el de las ayudas trae `aparatos`). Crea su cuenta con `crearCuentaVerificada()`, abre la app
-  siempre con `APP` (o con `entrar`, que ya lo hace) y termina con `await aparatos.comprobarAlFinal()`. Busca las cosas
-  como las ve una persona (por su papel y su texto en español), no por cómo está hecho el código.
+  de `@playwright/test`: el de las ayudas trae `aparatos`). Crea su cuenta con `crearCuentaVerificada()` (o
+  `cuentaEnDosAparatos`), abre la app siempre con `APP` (o con `entrar`, que ya lo hace) y termina con `await
+  aparatos.comprobarAlFinal()`. Busca las cosas como las ve una persona (por su papel y su texto en español), no por
+  cómo está hecho el código. Antes de escribirla, se mira la pantalla de verdad con los emuladores
+  (`localhost:8420/index.html?emulador=1`): una cuenta nueva no es la de Pablo (Entrenar se abre en el dibujo, un
+  ejercicio sin historial trae 3 series...).
+- **Con dos aparatos, el orden en que llegan las cosas a la nube decide lo que sale**, y la prueba va mucho más deprisa
+  que una persona: entre un cambio y el siguiente pasan milisegundos, no segundos. Si lo que se prueba es que algo de B
+  llegue antes que lo que A hizo sin conexión (un menú nuevo, un borrado), se espera a verlo en el emulador
+  (`leerClave`) antes de devolverle la conexión a A. Si no, lo de A puede llegar primero, y la prueba mira otro caso,
+  que también está bien pero no es el suyo (la prueba 5 de S2b daba así lo tachado por aplicado, sin el aviso).
+- **Desde 15b-3b, cada subtarea que cambie la app trae sus pruebas** en la misma rama, y la revisión independiente las
+  revisa con el código. Lo que no se pueda pasar a código se sigue escribiendo en la guía de Pablo, con su porqué; su
+  prueba a mano se queda en una prueba de humo de unos 10 minutos con el Firebase de pruebas (que abre, que se ve bien,
+  una acción con dos ventanas) y una vuelta por el móvil cuando cambie algo que se ve.
 
 ## Versiones
 
@@ -405,5 +480,6 @@ mayor no cambian nada que se use aquí.
 
 ## Lo que viene
 
-Este documento lo amplía cada subfase del punto 15b del plan: el resto de las guías de prueba de R4, pasadas a código
-con las mismas ayudas (15b-3b), y la cobertura y la mutación sobre lo nuevo (15b-4).
+Este documento lo amplía la última subfase del punto 15b del plan: la cobertura y la mutación sobre lo nuevo (15b-4).
+Las guías de R4 ya están pasadas a código (15b-3b); las pruebas nuevas llegan con cada subtarea («Cómo se añade una
+prueba»).

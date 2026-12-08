@@ -49,8 +49,10 @@ cálculo puramente local.
   estuviera en lo enviado) y gramos aproximados, y solo con esos se ofrece «Guardar como plato cerrado».
   Ese botón abre el editor de platos para crear uno nuevo (`EditModal`, `ui/catalogo/platos.jsx`) con el nombre y la
   composición ya puestos: el editor le da al plato su id y a cada fila el suyo, que no traen (sin id, desde R4 no se
-  puede crear, y las filas se cambiaban y se quitaban todas a la vez). Necesita un bloque de platos cerrados en el
-  catálogo: sin él, el botón no hace nada.
+  puede crear, y las filas se cambiaban y se quitaban todas a la vez). El plato va al grupo de platos cerrados de la
+  cuenta, y si aún no tiene ninguno (una cuenta nueva sale del cuestionario sin él), lo crea la operación al guardarse
+  (`crearPlatoCerrado`, `logica/datos-operaciones.js`). Lo prueba `ci/pruebas-app/premium.spec.mjs`, con una respuesta
+  fija en vez de Gemini (`pruebas-automaticas.md`).
 - **Mientras piensa** (`PensandoCocina`): debajo del formulario, la cámara entra desde la cocina entera hasta
   la vitro (1 s) y se queda en la encimera vista en primera persona, con un muñón que corta un tomate a
   rodajas y otro que saltea un filete, en bucle hasta la respuesta; frases que cambian
