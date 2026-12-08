@@ -54,6 +54,23 @@ export const ERRORES_SIN_CONEXION = [/ERR_INTERNET_DISCONNECTED/, /Could not rea
 // El único aviso de la consola que no dice nada: el de Babel en el navegador (CLAUDE.md lo admite).
 const AVISO_DE_BABEL = /in-browser Babel transformer/;
 
+// Lo que tarda como mucho en llegar un cambio de un aparato al otro (o al emulador). A mano, «en unos segundos»: el motor
+// envía ~1 s después del cambio y la escucha del otro aparato lo recibe al momento; el margen es para una máquina lenta.
+// Un cambio que no llega en 20 s se ha quedado esperando algo (los avisos de la consola dicen qué), no es lentitud.
+export const LLEGA_EN = 20 * 1000;
+
+// Lo que tarda como mucho la app en abrirse con sesión (cargar ~170 archivos, Babel y la primera foto de los datos). Con
+// los emuladores recién arrancados, la primera petición de cada uno tarda más (Java en frío): en el ordenador, la primera
+// prueba de una tanda llegó a pasar de 5 s entre «Iniciar sesión» y la pantalla siguiente (15b-3b).
+export const ABRE_EN = 30 * 1000;
+
+// La clave de los datos principales (perfil, catálogo, reglas, pesadas...), como la guarda window.storage.
+export const DATOS = "rueda-de-platos:data-v1";
+
+// Lo que dice la app cuando un cambio hecho aquí no se puede aplicar porque lo que editaba se borró en otro aparato
+// (`avisoMotor.descartada`, D-R4-2). Sale abajo unos segundos.
+export const AVISO_DESCARTADA = "Un cambio no se ha guardado: lo que editabas se había borrado en otro dispositivo.";
+
 // ---------- Los emuladores ----------
 
 async function pedir(url, opciones = {}) {
@@ -124,6 +141,20 @@ export async function leerClave(uid, clave) {
   const documento = await json(respuesta, `Leer ${clave} del emulador`);
   const valor = documento.fields && documento.fields.value && documento.fields.value.stringValue;
   return valor === undefined ? null : JSON.parse(valor);
+}
+
+// Escribe una clave de la cuenta como administrador (se salta las reglas), con su `value` en texto JSON, como lo deja
+// window.storage. Sirve para poner la cuenta como la habría dejado otra copia de la app: una de antes de un cambio de forma
+// (la mudanza de S5) o una más nueva (una `version` mayor). Sustituye el documento entero (15b-3b).
+export async function escribirClave(uid, clave, valor) {
+  await json(
+    await pedir(`${DOCUMENTOS}/users/${uid}/keys/${encodeURIComponent(clave)}`, {
+      method: "PATCH",
+      headers: COMO_ADMINISTRADOR,
+      body: JSON.stringify({ fields: { value: { stringValue: JSON.stringify(valor) } } }),
+    }),
+    `Escribir ${clave} en el emulador`
+  );
 }
 
 // Los nombres de los documentos de una subcolección de la cuenta (las firmas, por ejemplo). Solo los nombres.
@@ -315,11 +346,72 @@ export const boton = (pagina, nombre) => pagina.getByRole("button", { name: nomb
 // Abre la app con los emuladores e inicia sesión con correo y contraseña, desde la pantalla de bienvenida.
 export async function entrar(pagina, cuenta) {
   await pagina.goto(APP);
+  await expect(boton(pagina, "Iniciar sesión")).toBeVisible({ timeout: ABRE_EN });
   await boton(pagina, "Iniciar sesión").click();
   await pagina.getByPlaceholder("Email").fill(cuenta.email);
   await pagina.getByPlaceholder("Contraseña").fill(cuenta.clave);
   await boton(pagina, "Iniciar sesión").click();
 }
+
+// La app abierta y cargada (con sesión y el alta hecha): el botón del menú lateral de la cabecera.
+export const enLaApp = (pagina) => expect(pagina.getByRole("button", { name: "Abrir menú" })).toBeVisible({ timeout: ABRE_EN });
+
+// Deja una pestaña como la de un aparato donde la app ya se ha abierto antes, para poder recargarla sin conexión: la
+// recarga una vez con conexión cuando el service worker ya la controla. El service worker (sw.js) guarda cada archivo al
+// pedirlo (primero la red, y la copia si no hay red), pero la primera carga de una pestaña nueva no pasa por él: se
+// registra al terminar de cargar. Sin esto, recargar sin conexión da «no se puede abrir la página» (ERR_FAILED), cosa
+// que a mano no pasa porque la app ya se había abierto muchas veces en ese navegador (15b-3b).
+export async function dejarListaSinConexion(pagina) {
+  await pagina.waitForFunction(() => navigator.serviceWorker.ready.then(() => true), null, { timeout: ABRE_EN });
+  await pagina.reload();
+  await enLaApp(pagina);
+  await pagina.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: ABRE_EN });
+}
+
+// Lo de casi todas las pruebas de dos aparatos: una cuenta nueva con el alta hecha en A y la misma cuenta abierta en B,
+// como la ventana normal y la InPrivate de las pruebas a mano. Devuelve `{ cuenta, A, a, B, b }` (el aparato y su
+// primera pestaña).
+export async function cuentaEnDosAparatos(aparatos) {
+  const cuenta = await crearCuentaVerificada();
+  const A = await aparatos.abrir("A");
+  const a = await A.pestana();
+  await entrar(a, cuenta);
+  await hacerAlta(a);
+  const B = await aparatos.abrir("B");
+  const b = await B.pestana();
+  await entrar(b, cuenta);
+  await enLaApp(b);
+  return { cuenta, A, a, B, b };
+}
+
+// El campo de un formulario por la etiqueta que lleva encima. Muchos formularios de la app escriben la etiqueta como un
+// texto suelto junto al campo, sin `<label>` (el editor de alimentos, el de platos...): una persona los lee juntos, y aquí
+// se busca igual, el campo que va con ese texto en el mismo bloque. `etiqueta` es el texto tal cual está escrito (las
+// mayúsculas que se ven son del estilo) o una expresión regular.
+export function campo(contenedor, etiqueta) {
+  return contenedor
+    .getByText(etiqueta, { exact: true })
+    .locator("xpath=..")
+    .locator("input, select, textarea")
+    .first();
+}
+
+// La fila de una lista que lleva un texto y un botón con un icono (el lápiz de editar, la papelera...): la caja más
+// pequeña que tiene los dos. Para los botones que solo son un icono, sin texto, que una persona reconoce por el dibujo:
+// `botonIcono(fila, "pencil")`, `botonIcono(fila, "trash2")` (los nombres de lucide-react).
+export function filaCon(contenedor, texto, icono) {
+  const pagina = paginaDe(contenedor);
+  return contenedor
+    .locator("div")
+    .filter({ has: pagina.getByText(texto, { exact: typeof texto === "string" }) })
+    .filter({ has: pagina.locator(`svg.lucide-${icono}`) })
+    .last();
+}
+export const botonIcono = (contenedor, icono) =>
+  contenedor.locator("button").filter({ has: paginaDe(contenedor).locator(`svg.lucide-${icono}`) }).first();
+// La página de un contenedor, sea la página misma o una parte de ella (lo de dentro de `has` se busca desde la página y
+// Playwright lo mira dentro de cada candidato).
+const paginaDe = (contenedor) => (typeof contenedor.page === "function" ? contenedor.page() : contenedor);
 
 // Espera al texto «Paso N de M» del asistente o del cuestionario, para no pulsar «Siguiente» dos veces en el mismo paso.
 const enElPaso = (pagina, n) => expect(pagina.getByText(new RegExp(`Paso ${n} de \\d+`))).toBeVisible();
@@ -328,7 +420,7 @@ const enElPaso = (pagina, n) => expect(pagina.getByText(new RegExp(`Paso ${n} de
 // del catálogo, con lo justo para que el menú tenga de todo (dos proteínas, un carbohidrato, una verdura, una grasa y
 // tostadas en el desayuno y la merienda), y la bienvenida de la primera vez («Vamos allá»). Acaba en la app.
 export async function hacerAlta(pagina) {
-  await expect(pagina.getByText("Antes de empezar")).toBeVisible();
+  await expect(pagina.getByText("Antes de empezar")).toBeVisible({ timeout: ABRE_EN });
   await pagina.getByPlaceholder("Ej: 1995").fill("1990");
   await pagina.getByRole("checkbox", { name: /acepto los términos de uso/ }).check();
   await pagina.getByRole("checkbox", { name: /datos de salud/ }).check();
@@ -377,13 +469,16 @@ export async function hacerAlta(pagina) {
 // Una pantalla del menú lateral (☰), por su nombre: «Menú completo», «Ajustes»... El menú lateral solo trae desplegado el
 // grupo del área en la que se está (ui/marco/menu-lateral.jsx): desde Ajustes, «Menú completo» está dentro de «FoodDraft»,
 // plegado. Si la pantalla no se ve, se despliegan los grupos plegados («Mostrar opciones») de uno en uno hasta que salga,
-// como haría una persona, sin abrir más de los necesarios (con todos abiertos, un nombre podría salir dos veces).
+// como haría una persona, sin abrir más de los necesarios (con todos abiertos, un nombre podría salir dos veces). Se busca
+// solo dentro del menú (la caja de su botón «Cerrar menú»): la barra de abajo tiene pestañas con los mismos nombres
+// («Alimentos», «Rutinas»...), detrás del velo del menú (15b-3b).
 export async function irA(pagina, pantalla) {
   await pagina.getByRole("button", { name: "Abrir menú" }).click();
-  const destino = pagina.getByRole("button", { name: pantalla, exact: true });
-  const plegados = pagina.getByRole("button", { name: "Mostrar opciones", exact: true });
+  const menu = pagina.getByRole("button", { name: "Cerrar menú", exact: true }).locator("xpath=..");
+  const destino = menu.getByRole("button", { name: pantalla, exact: true });
+  const plegados = menu.getByRole("button", { name: "Mostrar opciones", exact: true });
   // El menú está abierto cuando se ven las flechas de sus grupos (abiertas o plegadas).
-  await expect(pagina.getByRole("button", { name: /^(Mostrar|Ocultar) opciones$/ }).first()).toBeVisible();
+  await expect(menu.getByRole("button", { name: /^(Mostrar|Ocultar) opciones$/ }).first()).toBeVisible();
   while (!(await destino.isVisible()) && (await plegados.count()) > 0) await plegados.first().click();
   await destino.click();
 }

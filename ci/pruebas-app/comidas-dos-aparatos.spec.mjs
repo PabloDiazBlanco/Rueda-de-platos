@@ -10,11 +10,8 @@
 import {
   test, expect, crearCuentaVerificada, entrar, hacerAlta, irA, boton, filaComida, botonMarcar, cerrarVentana, indicadorGuardado,
   leerClave, hoyEnEspana, claveMesComidas, descargarMisDatos, archivoDelZip, leerCSV, noCruzarMedianoche, APP, ERRORES_SIN_CONEXION,
+  LLEGA_EN, enLaApp,
 } from "./ayudas-app.mjs";
-
-// Lo que tarda como mucho en llegar un cambio de un aparato al otro. A mano, «en unos segundos»: el motor envía ~1 s
-// después del cambio y la escucha del otro aparato lo recibe al momento; el margen es para una máquina lenta.
-const LLEGA_EN = 20 * 1000;
 
 const SIN_MARCAR = "Marcar como completada hoy";
 const MARCADA = "Completada hoy";
@@ -46,6 +43,7 @@ async function preparar(aparatos) {
   const B = await aparatos.abrir("B");
   const b = await B.pestana();
   await entrar(b, cuenta);
+  await enLaApp(b);
   await irA(b, "Menú completo");
   await expect(filaComida(b, "Desayuno")).toBeVisible();
   return { cuenta, A, a, B, b };
