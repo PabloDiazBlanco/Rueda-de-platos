@@ -10,7 +10,7 @@
 import {
   test, expect, crearCuentaVerificada, entrar, hacerAlta, irA, boton, filaComida, botonMarcar, cerrarVentana, indicadorGuardado,
   leerClave, hoyEnEspana, claveMesComidas, descargarMisDatos, archivoDelZip, leerCSV, noCruzarMedianoche, APP, ERRORES_SIN_CONEXION,
-  LLEGA_EN, enLaApp,
+  LLEGA_EN, enLaApp, pendientesEnLaCola,
 } from "./ayudas-app.mjs";
 
 const SIN_MARCAR = "Marcar como completada hoy";
@@ -102,7 +102,9 @@ test("S5, prueba 3: marcar sin conexión, cerrar la pestaña y que la marca lleg
   expect(await marcaEnElEmulador(cuenta.uid, "Comida")).toBeUndefined();
 
   // 3. Se cierra la pestaña de A sin haber vuelto la conexión. A mano, el modo sin conexión de F12 se va con la pestaña;
-  //    aquí es del aparato, así que se devuelve después de cerrarla, antes de abrir la otra.
+  //    aquí es del aparato, así que se devuelve después de cerrarla, antes de abrir la otra. La marca ya está en la cola
+  //    del aparato (con los 5 s de arriba, siempre; se mira igualmente: pendientesEnLaCola).
+  expect(await pendientesEnLaCola(a)).toBeGreaterThan(0);
   await a.close();
   await A.conConexion(true);
 

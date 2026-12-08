@@ -486,6 +486,27 @@ export async function irA(pagina, pantalla) {
 // El indicador de guardado de la cabecera («Guardado», «Guardando…», «Se guardará al volver la conexión»...).
 export const indicadorGuardado = (pagina) => pagina.getByRole("status");
 
+// Cuántos cambios esperan en la cola del aparato (`fooddraft:pendientes:<uid>` en su localStorage; documentacion/
+// sincronizacion.md, «La cola del aparato»). «Se guardará al volver la conexión» sale en cuanto el motor tiene el cambio,
+// y la cola se escribe un instante después, cuando consigue su cerrojo (de 1 a 7 ms medidos en local). Una persona nunca
+// recarga ni cierra la pestaña en ese rato; una prueba sí, y en Actions una recarga 2 ms después del indicador perdió el
+// cambio. Antes de recargar o cerrar con un cambio sin enviar, se espera a verlo aquí:
+//   await expect.poll(() => pendientesEnLaCola(a), { timeout: LLEGA_EN }).toBeGreaterThan(0);
+export function pendientesEnLaCola(pagina) {
+  return pagina.evaluate(() => {
+    let n = 0;
+    for (const clave of Object.keys(localStorage)) {
+      if (!clave.startsWith("fooddraft:pendientes:")) continue;
+      try {
+        n += (JSON.parse(localStorage.getItem(clave)).ops || []).filter((e) => e && e.estado === "pendiente").length;
+      } catch {
+        // una cola que no se puede leer no cuenta
+      }
+    }
+    return n;
+  });
+}
+
 // La fila de una comida de hoy en el Menú completo (el día de hoy es el que sale al abrirlo), por su tipo: «Desayuno»,
 // «Comida», «Merienda» o «Cena». Al pulsarla se abre su detalle, con «Marcar como completada hoy».
 export const filaComida = (pagina, tipo) => pagina.getByText(tipo, { exact: true }).first();

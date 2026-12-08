@@ -13,7 +13,7 @@
 
 import {
   test, expect, cuentaEnDosAparatos, irA, boton, campo, filaCon, botonIcono, indicadorGuardado, enLaApp, dejarListaSinConexion, leerClave,
-  descargarMisDatos, archivoDelZip, DATOS, LLEGA_EN, AVISO_DESCARTADA, ERRORES_SIN_CONEXION,
+  descargarMisDatos, archivoDelZip, pendientesEnLaCola, DATOS, LLEGA_EN, AVISO_DESCARTADA, ERRORES_SIN_CONEXION,
 } from "./ayudas-app.mjs";
 
 const NOMBRE = "¿Cómo te llamas?";
@@ -155,7 +155,9 @@ test("S2b, pruebas 6 y 7: abrir sin conexión con un cambio pendiente, y cerrar 
   await expect(indicadorGuardado(a)).toHaveText(SE_GUARDARA, { timeout: LLEGA_EN });
 
   // 2. A se recarga, todavía sin conexión: la app no puede leer los datos del servidor y lo dice, con «Reintentar», como
-  //    siempre (D-R4-8: sin la foto del servidor no se da nada por cargado).
+  //    siempre (D-R4-8: sin la foto del servidor no se da nada por cargado). Antes, el cambio tiene que estar ya en la cola
+  //    del aparato: recargar en el mismo instante en que sale el indicador lo perdió una vez en Actions (pendientesEnLaCola).
+  await expect.poll(() => pendientesEnLaCola(a), { timeout: LLEGA_EN }).toBeGreaterThan(0);
   await a.reload();
   await expect(a.getByText("No se han podido cargar tus datos")).toBeVisible({ timeout: LLEGA_EN });
 
