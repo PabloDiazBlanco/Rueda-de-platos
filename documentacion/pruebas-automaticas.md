@@ -306,7 +306,7 @@ ver si la prueba hace lo mismo que la prueba a mano (el punto de decisión de 15
 aparato al otro tiene 20 s (a mano, «unos segundos»), y abrir la app, 30 s; cada prueba, 5 minutos como mucho. Las que
 apuntan algo «de hoy» (una comida, una pesada, un entreno, una noche) y lo buscan después: si faltan menos de 3 minutos
 para la medianoche de España, esperan a que pase (`noCruzarMedianoche`), para no apuntar un día y buscar en el siguiente.
-Toda la tanda tarda unos 7-8 minutos, en el ordenador y en GitHub.
+Toda la tanda tarda unos 7-9 minutos, en el ordenador y en GitHub.
 
 ## Publicar
 
