@@ -4,12 +4,13 @@
 // la cuenta se pone como la habría dejado otra copia, escribiendo en el emulador como administrador:
 // - la mudanza: `data-v1` en la versión 1, con las comidas hechas dentro (como antes de S5), y la app abierta después las
 //   lleva a sus meses sin perder ninguna (S5, prueba 1);
-// - «Actualiza FoodDraft»: `data-v1` con una versión mayor que la que conoce la app; los aparatos abiertos se paran y no
-//   guardan nada (datos.md, «Versiones y copias viejas de la app»).
+// - «Actualiza FoodDraft»: `data-v1` con una versión mayor que la que conoce la app (y un campo que esta copia no
+//   conoce); los aparatos abiertos se paran, también uno que vuelve con un cambio sin enviar, y ninguno escribe nada: el
+//   documento se queda entero como lo dejó la otra copia (datos.md, «Versiones y copias viejas de la app»).
 
 import {
-  test, expect, crearCuentaVerificada, entrar, hacerAlta, enLaApp, cuentaEnDosAparatos, boton, leerClave, escribirClave,
-  hoyEnEspana, noCruzarMedianoche, claveMesComidas, DATOS, LLEGA_EN,
+  test, expect, crearCuentaVerificada, entrar, hacerAlta, enLaApp, cuentaEnDosAparatos, irA, boton, indicadorGuardado, leerClave,
+  escribirClave, hoyEnEspana, noCruzarMedianoche, claveMesComidas, DATOS, LLEGA_EN, ERRORES_SIN_CONEXION,
 } from "./ayudas-app.mjs";
 
 // El primer día del mes anterior al de una fecha («AAAA-MM-DD»).
@@ -70,29 +71,43 @@ test("S5, prueba 1: la mudanza lleva las comidas de una cuenta de antes a sus me
   await aparatos.comprobarAlFinal();
 });
 
-test("R12: con una versión mayor en la cuenta, los aparatos abiertos piden actualizar y no guardan nada", async ({ aparatos }) => {
-  const { cuenta, a, b } = await cuentaEnDosAparatos(aparatos);
+test("R12: con una versión mayor en la cuenta, los aparatos piden actualizar y no escriben nada, tampoco con un cambio sin enviar", async ({ aparatos }) => {
+  const { cuenta, A, a, b } = await cuentaEnDosAparatos(aparatos);
 
-  // 1. Otra copia de la app, más nueva, deja data-v1 en la versión 3 (esta conoce la 2). Los dos aparatos abiertos lo
-  //    reciben y se paran con «Actualiza FoodDraft», sin recargar.
+  // 1. A, sin conexión, cambia su nombre en Perfil: el cambio espera en el aparato. Es el riesgo de verdad de R12: un
+  //    aparato (sin conexión, o una pestaña vieja) que vuelve con algo que escribir cuando otra copia ya ha subido la
+  //    versión (revisión de 15b-3b, M2).
+  await irA(a, "Perfil");
+  await A.conConexion(false);
+  await a.getByPlaceholder("¿Cómo te llamas?").fill("Copia vieja");
+  await boton(a, "Guardar cambios").click();
+  await expect(indicadorGuardado(a)).toHaveText("Se guardará al volver la conexión", { timeout: LLEGA_EN });
+
+  // 2. Otra copia de la app, más nueva, deja data-v1 en la versión 3 (esta conoce la 2), con un campo que esta no conoce.
+  //    B, abierto y con conexión, lo recibe y se para con «Actualiza FoodDraft», sin recargar.
   const datos = await leerClave(cuenta.uid, DATOS);
-  await escribirClave(cuenta.uid, DATOS, { ...datos, version: 3 });
-  for (const pagina of [a, b]) {
-    await expect(pagina.getByText("Actualiza FoodDraft", { exact: true })).toBeVisible({ timeout: LLEGA_EN });
-    await expect(boton(pagina, "Actualizar")).toBeVisible();
-  }
+  const deLaOtraCopia = { ...datos, version: 3, campoNuevo: { de: "la versión 3" } };
+  await escribirClave(cuenta.uid, DATOS, deLaOtraCopia);
+  await expect(b.getByText("Actualiza FoodDraft", { exact: true })).toBeVisible({ timeout: LLEGA_EN });
+  await expect(boton(b, "Actualizar")).toBeVisible();
 
-  // 2. Ninguno escribe encima: unos segundos después, data-v1 sigue en la 3 tal cual. Al recargar, lo mismo.
+  // 3. A recupera la conexión con su cambio sin enviar: también se para, y su cambio no sale. Unos segundos después,
+  //    data-v1 sigue **entero** como lo dejó la otra copia (no solo la versión: una escritura que conservara la versión y
+  //    cambiara otra cosa también sería pisarla). Al recargar, lo mismo.
+  await A.conConexion(true);
+  await expect(a.getByText("Actualiza FoodDraft", { exact: true })).toBeVisible({ timeout: LLEGA_EN });
   await a.waitForTimeout(3000);
-  expect((await leerClave(cuenta.uid, DATOS)).version).toBe(3);
+  expect(await leerClave(cuenta.uid, DATOS)).toEqual(deLaOtraCopia);
   await a.reload();
   await expect(a.getByText("Actualiza FoodDraft", { exact: true })).toBeVisible({ timeout: LLEGA_EN });
-  expect((await leerClave(cuenta.uid, DATOS)).version).toBe(3);
+  await b.waitForTimeout(3000);
+  expect(await leerClave(cuenta.uid, DATOS)).toEqual(deLaOtraCopia);
 
-  // 3. Si la cuenta vuelve a una versión que la app conoce (aquí, a mano), «Actualizar» la abre otra vez.
+  // 4. Si la cuenta vuelve a una versión que la app conoce (aquí, a mano), «Actualizar» la abre otra vez.
   await escribirClave(cuenta.uid, DATOS, { ...datos, version: 2 });
   await boton(a, "Actualizar").click();
   await enLaApp(a);
 
-  await aparatos.comprobarAlFinal();
+  // A estuvo sin conexión a propósito.
+  await aparatos.comprobarAlFinal({ admitidos: { A: ERRORES_SIN_CONEXION } });
 });

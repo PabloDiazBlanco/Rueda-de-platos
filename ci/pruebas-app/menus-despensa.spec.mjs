@@ -9,7 +9,13 @@
 // - un recuento hecho en A sin conexión y un descuento posterior en B: al volver la conexión, los dos aparatos acaban con
 //   el recuento menos el descuento (el recuento no se come el descuento que vino después, ni lo cuenta dos veces: S4,
 //   §4.2 del diseño, el caso I1);
-// - la lista de limpieza («Bajo el fregadero»), de un aparato al otro.
+// - la lista de limpieza («Bajo el fregadero»), de un aparato al otro;
+// - «Descargar mis datos» con el menú y la despensa.
+// Lo demás que pedía el diseño de S4 para la prueba a mano (deshacer, cambiar raciones en los dos, «Cambié algo», borrar un
+// alimento con la despensa abierta en el otro, tachar la compra sin conexión mientras el otro marca una comida) no está aquí:
+// cada caso tiene el suyo con dos aparatos y la nube falsa en validacion/ (menus-despensa-sincro-pruebas.js), con los
+// gramos calculados a mano, que con un menú al azar aquí no se pueden fijar. Esta historia se queda con el camino de cada
+// día y con el caso que el diseño señaló como el de más riesgo (I1).
 // Y, aparte, la prueba 5 de la guía de S2b: la lista de la compra del Menú simple tachada desde los dos, y lo tachado sin
 // conexión en una lista que otro aparato ha cambiado por la de un menú nuevo.
 // Los menús salen al azar, pero el cuestionario de la cuenta (hacerAlta) solo elige un carbohidrato, el arroz: la comida
@@ -17,11 +23,12 @@
 
 import {
   test, expect, cuentaEnDosAparatos, irA, boton, filaComida, botonMarcar, cerrarVentana, indicadorGuardado, noCruzarMedianoche,
-  leerClave, DATOS, LLEGA_EN, AVISO_DESCARTADA, ERRORES_SIN_CONEXION,
+  leerClave, hoyEnEspana, descargarMisDatos, archivoDelZip, DATOS, LLEGA_EN, AVISO_DESCARTADA, ERRORES_SIN_CONEXION,
 } from "./ayudas-app.mjs";
 
 const ARROZ = "Arroz basmati (crudo, Hacendado)";
 const CANTIDAD = "Cantidad aproximada en gramos";
+const DESPENSA = "rueda-de-platos:despensa-v1";
 
 // «¿Qué tengo?» en su vista de lista (la del dibujo no enseña las cantidades escritas).
 async function abrirDespensa(pagina) {
@@ -51,7 +58,13 @@ async function alternarComida(pagina, tipo, esperado) {
 
 test("S4: menús y despensa en dos aparatos, con la compra, las comidas hechas y un recuento sin conexión", async ({ aparatos }) => {
   await noCruzarMedianoche();
-  const { A, a, b } = await cuentaEnDosAparatos(aparatos);
+  const { cuenta, A, a, b } = await cuentaEnDosAparatos(aparatos);
+  // Los gramos del arroz en la despensa del emulador (null si no está). Su id es el del catálogo de la cuenta.
+  const arrozEnLaNube = async () => {
+    const id = ((await leerClave(cuenta.uid, DATOS))?.foods || []).find((f) => f.name === ARROZ)?.id;
+    const items = (await leerClave(cuenta.uid, DESPENSA))?.items || [];
+    return items.find((i) => i.foodId === id)?.gramos ?? null;
+  };
 
   // 1. El menú, generado en A, llega a B sin recargar (desde S4 los menús se escuchan).
   await irA(a, "Menú completo");
@@ -107,16 +120,41 @@ test("S4: menús y despensa en dos aparatos, con la compra, las comidas hechas y
   const cena = comprado - (await gramos(b, ARROZ));
   expect(cena).toBeGreaterThan(0);
   expect(cena).toBeLessThan(300);
+  //    El caso I1 es que el recuento llegue a la nube **después** del descuento: entonces el recuento tiene que sumarle lo
+  //    descontado más tarde. B envía su descuento ~1 s después de marcar (junta los cambios), así que, si A recuperara la
+  //    conexión ya, lo normal sería que su recuento llegara antes, y la prueba pasaría sin pasar por ese caso (pasaba igual
+  //    con la suma quitada: revisión de 15b-3b, I2). Se espera a ver el descuento de B en el emulador.
+  await expect.poll(arrozEnLaNube, { timeout: LLEGA_EN, message: "el descuento de B no ha llegado a la nube" }).toBeCloseTo(comprado - cena, 0);
 
-  // 7. Con la conexión de vuelta en A: en los dos, el recuento menos el descuento que vino después.
+  // 7. Con la conexión de vuelta en A, su recuento llega después del descuento: en los dos, el recuento menos el descuento
+  //    que vino después (no 300, que sería comerse el descuento). En el emulador, lo mismo.
   await A.conConexion(true);
   for (const pagina of [a, b]) {
     await expect.poll(() => gramos(pagina, ARROZ), { timeout: LLEGA_EN, message: `arroz en ${pagina === a ? "A" : "B"}` }).toBeCloseTo(300 - cena, 0);
   }
+  await expect.poll(arrozEnLaNube, { timeout: LLEGA_EN }).toBeCloseTo(300 - cena, 0);
 
   // 8. La lista de limpieza: lo que A apunta bajo el fregadero lo ve B.
   await boton(a, "+ Lavavajillas").click();
   await expect(b.getByText("Lavavajillas", { exact: true })).toBeVisible({ timeout: LLEGA_EN });
+
+  // 9. «Descargar mis datos» en B lleva el menú confirmado y la despensa como están: el arroz del recuento menos la cena, la
+  //    cena de hoy entre lo descontado y el lavavajillas. Sin los campos técnicos del motor (`_g`, `_t`, `_sellos`,
+  //    `_aplicadas`).
+  const exportado = JSON.parse(archivoDelZip(await descargarMisDatos(b), "datos.json").toString("utf8"));
+  //    El menú es una lista de huecos (documentacion/diccionario-datos.md, «Menús»): los mismos que en el emulador.
+  const huecos = (menu) => (Array.isArray(menu) ? menu : menu?.slots || []).map((h) => h.id).sort();
+  const menuExportado = exportado.menus.completo.menu;
+  expect(huecos(menuExportado).length).toBeGreaterThan(0);
+  expect(huecos(menuExportado)).toEqual(huecos(await leerClave(cuenta.uid, "rueda-de-platos:menu-v1")));
+  expect(JSON.stringify(menuExportado)).not.toMatch(/"_g"|"_t"/);
+  expect(exportado.despensa.menuConfirmadoId).toBeTruthy();
+  const alimentos = (await leerClave(cuenta.uid, DATOS)).foods;
+  const arrozExportado = exportado.despensa.items.find((i) => i.foodId === alimentos.find((f) => f.name === ARROZ).id);
+  expect(arrozExportado.gramos).toBeCloseTo(300 - cena, 0);
+  expect(Object.keys(exportado.despensa.consumos[hoyEnEspana()] || {})).toContain("Cena");
+  expect(exportado.despensa.limpieza.map((c) => c.nombre)).toContain("Lavavajillas");
+  expect(JSON.stringify(exportado.despensa)).not.toMatch(/_sellos|_aplicadas|"_t"/);
 
   // A estuvo sin conexión a propósito.
   await aparatos.comprobarAlFinal({ admitidos: { A: ERRORES_SIN_CONEXION } });

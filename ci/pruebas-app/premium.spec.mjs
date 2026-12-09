@@ -2,8 +2,9 @@
 // (punto 15b-3b del plan; documentacion/pruebas-automaticas.md, «Las pruebas de la app»). Aquí cada prueba da premium a
 // su cuenta nueva en el emulador (`darPremium`, como lo deja el webhook de Stripe), y la app lo recibe en vivo:
 // - S2b, prueba 2: las pesadas de dos aparatos (también una corregida sin conexión) y la pausa del ciclo;
-// - S2b, prueba 9, con el paso 3 de la 11 de los grupos: «¿Qué cocino?» → «Guardar como plato cerrado», con una respuesta
-//   fija en vez de Gemini (el emulador de funciones no arranca aquí y la IA cuesta dinero y no contesta siempre lo mismo);
+// - S2b, prueba 9, con el paso 3 de la 11 de los grupos: «¿Qué cocino?» → «Guardar como plato cerrado» en una cuenta sin
+//   grupo de cerrados (el plato lo crea) y otra vez con él (va al mismo), con una respuesta fija en vez de Gemini (el
+//   emulador de funciones no arranca aquí y la IA cuesta dinero y no contesta siempre lo mismo);
 // - S1b, prueba 5 (la que nunca se hizo): las estrellas de los informes, de un aparato al otro y sin conexión.
 
 import {
@@ -20,6 +21,23 @@ test("S2b, prueba 2 (premium): las pesadas desde dos aparatos, una sin conexión
   await darPremium(cuenta.uid);
   for (const pagina of [a, b]) await irA(pagina, "Registro de peso");
   const pesoDeHoy = (pagina) => pagina.getByLabel(/peso de hoy/i);
+
+  // Una cuenta nueva se pesa 3 veces por semana, los lunes, miércoles y viernes (DIAS_SUGERIDOS_PESO, logica/peso.js), y
+  // esos días «Registro de peso» se abre con el aviso «Hoy toca pesarte» encima de toda la pantalla: tapa «Guardar». Se
+  // cierra con «Vale» en los dos, como haría una persona; los demás días no sale. Los dos aparatos lo abren antes de que
+  // ninguno lo cierre: cerrarlo es un cambio de la cuenta (`recordatorioDescartadoFecha`), y un aparato que abriera la
+  // pantalla después ya no lo enseñaría. Sin esto, la prueba se quedaba parada 5 minutos tres días de cada siete
+  // (revisión de 15b-3b, I1: todo se había ejecutado un martes).
+  const diaDePesarse = [1, 3, 5].includes(new Date(`${hoyEnEspana()}T12:00:00Z`).getUTCDay());
+  for (const pagina of [a, b]) {
+    await expect(pesoDeHoy(pagina)).toBeVisible({ timeout: LLEGA_EN });
+    const aviso = pagina.getByText("Hoy toca pesarte", { exact: true });
+    if (diaDePesarse) {
+      await expect(aviso).toBeVisible();
+      await boton(pagina, "Vale").click();
+    }
+    await expect(aviso).toHaveCount(0);
+  }
   const pesadasDeHoy = async () =>
     ((await leerClave(cuenta.uid, DATOS))?.pesoTracking?.entradas || []).filter((e) => e.fecha === hoyEnEspana()).map((e) => e.peso);
   const apuntar = async (pagina, kg) => {
@@ -31,7 +49,6 @@ test("S2b, prueba 2 (premium): las pesadas desde dos aparatos, una sin conexión
 
   // 1. A apunta el peso de hoy: B, sin recargar, pasa a «Corregir el peso de hoy» y cuenta esa pesada. En el emulador, una
   //    sola pesada de hoy, con ese peso.
-  await expect(pesoDeHoy(a)).toBeVisible({ timeout: LLEGA_EN });
   await apuntar(a, 74);
   await expect(b.getByLabel("Corregir el peso de hoy")).toBeVisible({ timeout: LLEGA_EN });
   await expect(enCurso(b)).toHaveText(/^Ciclo en curso — 1 de/, { timeout: LLEGA_EN });
@@ -116,7 +133,7 @@ async function contestarQueCocino(pagina) {
   return pedidos;
 }
 
-test("S2b, prueba 9 (premium): «¿Qué cocino?» → «Guardar como plato cerrado», en una cuenta sin grupo de cerrados", async ({ aparatos }) => {
+test("S2b, prueba 9 (premium): «¿Qué cocino?» → «Guardar como plato cerrado», sin grupo de cerrados y con él", async ({ aparatos }) => {
   const { cuenta, a, b } = await cuentaEnDosAparatos(aparatos);
   await darPremium(cuenta.uid);
   const pedidos = await contestarQueCocino(a);
@@ -159,6 +176,38 @@ test("S2b, prueba 9 (premium): «¿Qué cocino?» → «Guardar como plato cerra
     const plato = (datos.ingredients || []).find((i) => i.name === "Huevos con arroz y tomate");
     return plato && { grupo: plato.blockId, gramos: (plato.composicion || []).map((c) => c.gramos) };
   }, { timeout: LLEGA_EN }).toEqual({ grupo: "b_cerrados", gramos: [150, 100] });
+
+  // 4. El paso 3 de la prueba 11 de los grupos: con el grupo ya creado, otro plato desde «¿Qué cocino?» va a ese mismo
+  //    grupo («nunca dos grupos de cerrados»). En A y en B, una sola tarjeta con los dos platos; en el emulador, un solo
+  //    grupo de cerrados y los dos platos en él. (Sin esto, crear otro grupo cada vez pasaba en verde: revisión de 15b-3b,
+  //    M1.)
+  await irA(a, "¿Qué cocino?");
+  await a.getByPlaceholder("Ej: arroz en la despensa, huevos").fill("huevos y arroz otra vez");
+  await boton(a, "¿Qué puedo cocinar?").click();
+  await expect.poll(() => pedidos.length, { timeout: LLEGA_EN }).toBe(2);
+  await boton(a, "Guardar como plato cerrado").click();
+  await a.getByPlaceholder("Ej: Salmón").fill("Segundo plato cerrado");
+  await boton(a, "Guardar").click();
+  await expect(a.getByPlaceholder("Ej: Salmón")).toBeHidden();
+  for (const pagina of [a, b]) {
+    await irA(pagina, "Comidas especiales");
+    await boton(pagina, "Platos cerrados").click();
+    // Con dos grupos, cada plato saldría dos veces (una por tarjeta): primero se espera a que llegue, y después se cuenta.
+    await expect(pagina.getByText("Segundo plato cerrado", { exact: true }).first()).toBeVisible({ timeout: LLEGA_EN });
+    await expect(pagina.getByText("Grupo · 1× cada 2 semanas", { exact: true }), "un solo grupo de platos cerrados").toHaveCount(1);
+    for (const plato of ["Huevos con arroz y tomate", "Segundo plato cerrado"]) {
+      await expect(pagina.getByText(plato, { exact: true }), `«${plato}», una vez`).toHaveCount(1);
+    }
+  }
+  await expect.poll(async () => {
+    const datos = (await leerClave(cuenta.uid, DATOS)) || {};
+    const cerrados = (datos.blocks || []).filter((g) => g.category === "cerrado").map((g) => g.id);
+    const platos = (datos.ingredients || []).filter((i) => i.category === "cerrado").map((i) => [i.name, i.blockId]).sort();
+    return { cerrados, platos };
+  }, { timeout: LLEGA_EN }).toEqual({
+    cerrados: ["b_cerrados"],
+    platos: [["Huevos con arroz y tomate", "b_cerrados"], ["Segundo plato cerrado", "b_cerrados"]],
+  });
 
   await aparatos.comprobarAlFinal();
 });

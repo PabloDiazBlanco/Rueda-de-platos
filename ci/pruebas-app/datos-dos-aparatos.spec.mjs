@@ -10,6 +10,10 @@
 // - prueba 8: «Descargar mis datos» lleva lo último y no lleva los campos técnicos del motor; sin conexión no descarga nada;
 // - prueba 10: «Repetir cuestionario» en uno lleva a los dos al cuestionario (es la misma cuenta), y saltarlo, a la app.
 // Además de lo que se ve, cada una mira `data-v1` en el emulador, que a mano se miraba en la consola de Firebase.
+// Las demás de S2b están en otros archivos: la 2 y la 9 (premium) en premium.spec.mjs, la 4 en comidas-dos-aparatos.spec.mjs
+// (sus pasos 1-3 son la prueba 2 de S5) y la 5 en menus-despensa.spec.mjs. De la 3 no se ha pasado la segunda mitad del paso 6 (un plato sin alimento que se
+// llama como uno de los básicos, «Arroz», sigue sin alimento al recargar): lo decide la migración de cada foto, y
+// validacion/ prueba justo ese caso («AUTO_LINK no se aplica a un documento que ya va por el motor»).
 
 import {
   test, expect, cuentaEnDosAparatos, irA, boton, campo, filaCon, botonIcono, indicadorGuardado, enLaApp, dejarListaSinConexion, leerClave,
@@ -157,7 +161,10 @@ test("S2b, pruebas 6 y 7: abrir sin conexión con un cambio pendiente, y cerrar 
   // 2. A se recarga, todavía sin conexión: la app no puede leer los datos del servidor y lo dice, con «Reintentar», como
   //    siempre (D-R4-8: sin la foto del servidor no se da nada por cargado). Antes, el cambio tiene que estar ya en la cola
   //    del aparato: recargar en el mismo instante en que sale el indicador lo perdió una vez en Actions (pendientesEnLaCola).
-  await expect.poll(() => pendientesEnLaCola(a), { timeout: LLEGA_EN }).toBeGreaterThan(0);
+  await expect.poll(async () => (await pendientesEnLaCola(a)).some((c) => c.op === "editarPerfil" && c.args?.cambios?.nombre === "Sin red"), {
+    timeout: LLEGA_EN,
+    message: "el nombre nuevo no ha llegado a la cola del aparato",
+  }).toBe(true);
   await a.reload();
   await expect(a.getByText("No se han podido cargar tus datos")).toBeVisible({ timeout: LLEGA_EN });
 

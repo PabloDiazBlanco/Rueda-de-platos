@@ -1,13 +1,20 @@
 // El entreno (FitDraft) con dos aparatos y sin conexión: la prueba de Pablo de S3 (R4, el entreno en el motor), pasada a
 // código (punto 15b-3b del plan; documentacion/pruebas-automaticas.md, «Las pruebas de la app»). A mano se hacía en
 // localhost:8420 con una ventana normal (A) y una InPrivate (B) con la misma cuenta:
-// - un entreno en uno, visto avanzar en el otro con la sesión abierta en los dos; terminarlo sin conexión y verlo llegar;
-//   cerrar sesión con ese entreno aún sin enviar;
+// - un entreno en uno, visto avanzar en el otro con la sesión abierta en los dos, con un descanso corto que acaba sin que
+//   ninguno escriba nada; terminarlo sin conexión y verlo llegar; cerrar sesión con ese entreno aún sin enviar;
 // - terminarlo en uno mientras el otro lo tiene abierto y lo sigue tocando sin conexión: no vuelve a estar en curso (D3);
 // - la misma rutina cambiada en los dos a la vez (campos distintos: se quedan los dos); importar en uno mientras el otro
 //   termina un entreno (no se pierde ninguno);
 // - corregir y borrar un entreno pasado desde aparatos distintos, y «Descargar mis datos» con el entreno.
 // Además de lo que se ve, cada una mira lo guardado en el emulador (los meses del entreno, el borrador y el catálogo).
+// No está aquí, y por qué:
+// - dos entrenos distintos en curso a la vez, uno en cada aparato (D1 del diseño de S3): se queda el último tocado y el
+//   otro se pierde entero, por decisión. Lo fija validacion/ con la nube falsa y dos aparatos, con la hora de cada cambio
+//   puesta a mano; aquí sería el mismo caso con relojes de verdad, y lo único que vigilaría es esa pérdida;
+// - el cambio de mes con la app abierta (terminar el día 1 un entreno empezado el mes anterior): pide que el reloj pase la
+//   medianoche del último día del mes; las pruebas, al revés, esperan a que pase (noCruzarMedianoche). Lo cubre
+//   validacion/, con el mes que el aparato no tenía cargado.
 
 import {
   test, expect, cuentaEnDosAparatos, irA, boton, indicadorGuardado, leerClave, hoyEnEspana, noCruzarMedianoche,
@@ -94,16 +101,34 @@ test("S3: un entreno visto avanzar en el otro aparato, terminado sin conexión, 
   const { cuenta, A, a, b } = await cuentaEnDosAparatos(aparatos);
   for (const pagina of [a, b]) await abrirEntrenar(pagina);
 
-  // 1. A empieza un entreno y marca la primera serie. B ve la pastilla del entreno en curso sin recargar, la abre, y ve
-  //    la misma sesión, con una serie hecha.
+  // 1. A empieza un entreno, le pone al press el descanso más corto (30 s) y marca la primera serie, que lo arranca. B ve la
+  //    pastilla del entreno en curso sin recargar, la abre, y ve la misma sesión, con una serie hecha.
   const total = await empezarEntreno(a);
+  await a.getByRole("button", { name: /^Descanso: \d\d:\d\d\. Toca para cambiarlo$/ }).click();
+  await a.getByRole("button", { name: "00:30", exact: true }).click();
+  await expect(a.getByRole("button", { name: "Descanso: 00:30. Toca para cambiarlo", exact: true })).toBeVisible();
   await marcarSeries(a);
   await expect(progreso(a, 1, total)).toBeVisible();
   await expect(pastilla(b)).toBeVisible({ timeout: LLEGA_EN });
   await pastilla(b).click();
   await expect(progreso(b, 1, total)).toBeVisible({ timeout: LLEGA_EN });
 
-  // 2. Con la sesión abierta en los dos, A marca las demás: B la ve avanzar sin tocar nada.
+  //    Con la sesión abierta en los dos, el descanso acaba, y ninguno escribe nada por eso (el final de un descanso no se
+  //    guarda: documentacion/entreno.md, «Reglas de guardado»; si se guardara, el que solo mira escribiría su copia, quizá
+  //    atrasada, encima de lo último del que entrena). El diseño de S3 lo pedía con «descansos cortos». En el emulador, el
+  //    borrador con la serie hecha y su descanso; unos segundos después de acabar, el mismo, tal cual.
+  const conDescanso = async () => {
+    const guardado = await borrador(cuenta.uid);
+    const hechas = (guardado?.sesion?.ejercicios || []).flatMap((e) => e.series).filter((r) => r.hecha).length;
+    return hechas === 1 && guardado.sesion.descanso?.hasta ? guardado : null;
+  };
+  await expect.poll(conDescanso, { timeout: LLEGA_EN, message: "la serie hecha y su descanso no han llegado a la nube" }).not.toBeNull();
+  const alEmpezar = await conDescanso();
+  await a.waitForTimeout(Math.max(0, alEmpezar.sesion.descanso.hasta - Date.now()) + 4000);
+  expect(await borrador(cuenta.uid)).toEqual(alEmpezar);
+  await expect(progreso(b, 1, total)).toBeVisible();
+
+  // 2. A marca las demás: B la ve avanzar sin tocar nada.
   await marcarSeries(a, total - 1);
   await expect(progreso(b, total, total)).toBeVisible({ timeout: LLEGA_EN });
 
