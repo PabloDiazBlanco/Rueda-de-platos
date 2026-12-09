@@ -211,10 +211,11 @@ de otras ni de lo que dejó la anterior.
   sustituye como administrador, para dejar la cuenta como la habría dejado otra copia de la app (una de antes de la
   mudanza de S5, una con una `version` mayor). Lo que se mira en el emulador sigue `diccionario-datos.md`: el catálogo
   son los `foods`, los platos `ingredients` (con su `blockId` si van en un grupo), los grupos `blocks`...
-  `pendientesEnLaCola(pagina)` cuenta los cambios que esperan en la cola del aparato (su `localStorage`): «Se guardará al
-  volver la conexión» sale en cuanto el motor tiene el cambio, y la cola se escribe unos milisegundos después, al
-  conseguir su cerrojo. Antes de recargar o cerrar una pestaña con un cambio sin enviar, se espera a verlo ahí: en
-  Actions, una recarga 2 ms después del indicador lo perdió una vez.
+  `pendientesEnLaCola(pagina)` devuelve los cambios que esperan en la cola del aparato (su `localStorage`), como
+  `{ op, args }`: «Se guardará al volver la conexión» sale en cuanto el motor tiene el cambio, y la cola se escribe unos
+  milisegundos después, al conseguir su cerrojo. Antes de recargar o cerrar una pestaña con un cambio sin enviar, se
+  espera a ver **ese** cambio ahí, por el nombre de su operación y lo que lleva (no uno cualquiera, que dejaría pasar la
+  espera sin él): en Actions, una recarga 2 ms después del indicador lo perdió una vez.
 - **Moverse por la app**: `irA(pagina, "Ajustes")` usa el menú lateral (solo dentro de él: la barra de abajo repite
   nombres como «Alimentos» o «Rutinas») y despliega los grupos plegados hasta encontrar la pantalla. Muchos formularios
   escriben la etiqueta como un texto suelto encima del campo, sin `<label>`: `campo(pagina, "Peso dentro del grupo")`
@@ -248,12 +249,16 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
   que escribe el administrador le llega a la app sin recargar: la pantalla Premium pasa de «Hazte premium» a «Ya eres
   premium», y el menú lateral deja de ofrecerlo. Se mira lo que se ve, que sale del estado de la app (`usePremium`):
   una escucha abierta desde la prueba solo diría que el emulador lo tiene, y seguiría en verde con la de la app rota.
-- `comidas-dos-aparatos.spec.mjs`: las pruebas 2 y 3 de la guía de S5. La 2: marcar en A y verlo en B sin recargar (y en
-  el emulador, y en el CSV de «Descargar mis datos» de B); desmarcar en B y que se quite en A. La 3: marcar en A sin
-  conexión («Se guardará al volver la conexión»), que B no la vea, cerrar la pestaña, abrir otra con conexión y que la
-  marca salga sola y llegue a B. Ahí mira primero el emulador (que la pestaña nueva la ha enviado) y después B (que la ha
-  recibido), para que un fallo diga qué mitad se paró, y que ningún aparato diga «Los datos de esta cuenta ya no están
-  en el servidor» (el fallo del motor que encontró esta prueba).
+- `comidas-dos-aparatos.spec.mjs`: las pruebas 2, 3 y 4 de la guía de S5, y el último paso de la 4 de S2b. La 2: marcar
+  en A y verlo en B sin recargar (y en el emulador, y en el CSV de «Descargar mis datos» de B); desmarcar en B y que se
+  quite en A. La 3: marcar en A sin conexión («Se guardará al volver la conexión»), que B no la vea, cerrar la pestaña,
+  abrir otra con conexión y que la marca salga sola y llegue a B. Ahí mira primero el emulador (que la pestaña nueva la
+  ha enviado) y después B (que la ha recibido), para que un fallo diga qué mitad se paró, y que ningún aparato diga «Los
+  datos de esta cuenta ya no están en el servidor» (el fallo del motor que encontró esta prueba). La 4: en Resúmenes, un
+  mes que no es ni el actual ni el anterior, con sus cifras leídas del servidor; otro sin conexión, con el aviso «No se
+  han podido leer las comidas de este mes» en vez de un 0, y sus cifras solas al volver la red; y «Descargar mis datos»
+  con `comidasDesde`, `comidasHasta` y las comidas de todos los meses. Y la Cena marcada sin conexión en A y la Comida en
+  B, el mismo día: se quedan las dos.
 - `datos-dos-aparatos.spec.mjs` (S2b, pruebas 1, 3, 6, 7, 8 y 10): el perfil cambiado desde los dos con un formulario
   abierto en el otro (no se pisan) y el idioma, que pasa al otro sin recargar; el catálogo: lo nuevo llega al otro, editar
   lo que el otro acaba de borrar (el aviso, y no vuelve), dos campos del mismo alimento (se quedan los dos), un alimento
@@ -263,9 +268,10 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
   dos al cuestionario.
 - `menus-despensa.spec.mjs` (la guía de S4, y la prueba 5 de S2b): generar y confirmar el menú en uno y verlo en el otro;
   la lista de la compra tachada sin conexión que entra en la despensa del otro; «Hecha» en uno que descuenta de la
-  despensa del otro y desmarcarla que lo devuelve; un recuento sin conexión y un descuento posterior en el otro (acaban en
-  el recuento menos el descuento, el caso I1); la lista de limpieza. Y la lista del Menú simple tachada desde los dos, con
-  lo tachado sin conexión en la lista de un menú que el otro ha cambiado (el aviso, y la lista nueva vacía en los dos).
+  despensa del otro y desmarcarla que lo devuelve; un recuento sin conexión que llega a la nube después de un descuento
+  en el otro (acaban en el recuento menos el descuento, el caso I1); la lista de limpieza; «Descargar mis datos» con el
+  menú y la despensa. Y la lista del Menú simple tachada desde los dos, con lo tachado sin conexión en la lista de un menú
+  que el otro ha cambiado (el aviso, y la lista nueva vacía en los dos).
 - `grupos-catalogo.spec.mjs` (grupos del catálogo, pruebas 11-13): el primer plato cerrado crea el grupo; un grupo de
   proteína con sus pesos, «Distinto cada semana» con su tabla, sus totales y el tope de 14, cambiar de frecuencia sin
   perder nada, y **el menú generado de punta a punta** (cuántas veces sale cada plato en cada semana, contado en los huecos
@@ -273,10 +279,12 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
   día solo; guardar el editor de un grupo que el otro acaba de borrar.
 - `premium.spec.mjs` (lo premium, que a mano nunca se pudo probar en localhost): las pesadas desde los dos, una sin
   conexión (gana la apuntada más tarde), y la pausa del ciclo (S2b, prueba 2); «¿Qué cocino?» → «Guardar como plato
-  cerrado» con la respuesta fija, en una cuenta sin grupo de cerrados, con el editor cambiando y quitando una sola fila
-  (S2b, prueba 9, y la 11 de los grupos); las estrellas de los informes, de uno al otro y sin conexión (S1b, prueba 5).
+  cerrado» con la respuesta fija, en una cuenta sin grupo de cerrados (el plato lo crea, con el editor cambiando y
+  quitando una sola fila) y otra vez con él (va al mismo: nunca dos grupos de cerrados) (S2b, prueba 9, y el paso 3 de
+  la 11 de los grupos); las estrellas de los informes, de uno al otro y sin conexión (S1b, prueba 5).
 - `entreno-dos-aparatos.spec.mjs` (la guía de S3): un entreno visto avanzar en el otro con la sesión abierta en los dos,
-  terminado sin conexión y cerrar sesión con él sin enviar; terminado en uno mientras el otro lo sigue tocando sin
+  con un descanso corto que acaba sin que ninguno escriba nada (el final de un descanso no se guarda), terminado sin
+  conexión y cerrar sesión con él sin enviar; terminado en uno mientras el otro lo sigue tocando sin
   conexión (no vuelve a estar en curso, D3); la misma rutina cambiada en los dos (se quedan los dos campos); importar un
   CSV de Hevy en uno mientras el otro termina un entreno; corregir y borrar un entreno pasado desde aparatos distintos, y
   «Descargar mis datos» con él.
@@ -284,9 +292,10 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
   formulario que se está tocando no se pisa; los pasos apuntados sin conexión en uno y la noche corregida en el otro se
   quedan los dos.
 - `versiones.spec.mjs`: la mudanza de S5 (una cuenta con `data-v1` en la versión 1 y las comidas dentro; al abrir la
-  app, cada comida va a su mes y no se pierde ninguna), y «Actualiza FoodDraft» (con una versión mayor en la cuenta, los
-  aparatos abiertos se paran al momento, no escriben nada, tampoco al recargar, y vuelven cuando la cuenta vuelve a una
-  versión que conocen).
+  app, cada comida va a su mes y no se pierde ninguna), y «Actualiza FoodDraft»: con una versión mayor en la cuenta (y un
+  campo que esta copia no conoce), los aparatos abiertos se paran al momento, también uno que vuelve con un cambio sin
+  enviar; `data-v1` se queda entero como lo dejó la otra copia (se compara el documento, no solo la versión), también al
+  recargar, y la app vuelve cuando la cuenta vuelve a una versión que conoce.
 
 **Vídeos y trazas, siempre**: cada pestaña graba su vídeo y cada aparato su traza (lo que pasó, paso a paso), salga
 bien o mal. En GitHub van en el artefacto **informe-app** de la ejecución (14 días): se descarga, se descomprime y se
@@ -297,7 +306,7 @@ ver si la prueba hace lo mismo que la prueba a mano (el punto de decisión de 15
 aparato al otro tiene 20 s (a mano, «unos segundos»), y abrir la app, 30 s; cada prueba, 5 minutos como mucho. Las que
 apuntan algo «de hoy» (una comida, una pesada, un entreno, una noche) y lo buscan después: si faltan menos de 3 minutos
 para la medianoche de España, esperan a que pase (`noCruzarMedianoche`), para no apuntar un día y buscar en el siguiente.
-Toda la tanda tarda unos 8-10 minutos en el ordenador.
+Toda la tanda tarda unos 7-8 minutos, en el ordenador y en GitHub.
 
 ## Publicar
 
@@ -368,10 +377,20 @@ Que todo esté en verde no quiere decir que la app funcione. Hoy no se prueba:
 - **lo de las pantallas que no está en ninguna guía**: las pruebas de la app repiten las guías de R4 y el alta, no cada
   pantalla. Lo que se ve (colores, dibujos, que algo quede tapado) tampoco: una prueba encuentra un botón aunque esté
   debajo de otra cosa;
-- **lo de las guías que no se ha pasado a código**, cada cosa con su porqué en la cabecera de su archivo: cerrar un
-  ciclo de peso (pide semanas), los grupos de las cuentas de antes del cuestionario del alta (una cuenta nueva no los
-  tiene), dos entrenos distintos en curso a la vez (D1) y el cambio de mes con la app abierta: los cubre `validacion/`,
-  con la nube falsa y dos aparatos;
+- **lo de las guías que no se ha pasado a código**, cada cosa con su porqué en la cabecera de su archivo:
+  - cerrar un ciclo de peso (pide semanas) y los grupos de las cuentas de antes del cuestionario del alta (una cuenta
+    nueva no los tiene): los cubre `validacion/`;
+  - dos entrenos distintos en curso a la vez (D1 de S3: se queda el último tocado y el otro se pierde entero, por
+    decisión; `validacion/` lo fija con la hora de cada cambio puesta a mano, y aquí sería el mismo caso con relojes de
+    verdad) y el cambio de mes con la app abierta (pide pasar la medianoche del último día del mes, justo lo que las
+    pruebas evitan): los cubre `validacion/`, con la nube falsa y dos aparatos;
+  - lo que el diseño de S4 pedía además para la prueba a mano (deshacer, cambiar raciones en los dos, «Cambié algo»,
+    borrar un alimento con la despensa abierta en el otro, tachar la compra sin conexión mientras el otro marca una
+    comida): cada uno tiene su caso con dos aparatos en `validacion/menus-despensa-sincro-pruebas.js`, con los gramos
+    calculados a mano, que con un menú al azar no se pueden fijar aquí;
+  - un plato sin alimento que se llama como uno de los básicos («Arroz») y sigue sin alimento al recargar (S2b, prueba
+    3): lo decide la migración de cada foto, y `validacion/` prueba justo ese caso («AUTO_LINK no se aplica a un
+    documento que ya va por el motor»);
 - **el Firebase real y el móvil** (App Check, latencia, los índices, que el emulador no exige, las funciones de verdad,
   Gemini, Stripe y los avisos, iPhone, la app instalada): para eso queda la prueba de humo de Pablo;
 - **otros navegadores**: solo Chromium. WebKit (parecido a Safari, no es un iPhone) queda como opción si da pocos falsos
@@ -469,7 +488,14 @@ Por eso `CLAUDE.md` mantiene que nada se sube sin verificarlo antes.
   que una persona: entre un cambio y el siguiente pasan milisegundos, no segundos. Si lo que se prueba es que algo de B
   llegue antes que lo que A hizo sin conexión (un menú nuevo, un borrado), se espera a verlo en el emulador
   (`leerClave`) antes de devolverle la conexión a A. Si no, lo de A puede llegar primero, y la prueba mira otro caso,
-  que también está bien pero no es el suyo (la prueba 5 de S2b daba así lo tachado por aplicado, sin el aviso).
+  que también está bien pero no es el suyo (la prueba 5 de S2b daba así lo tachado por aplicado, sin el aviso, y la del
+  recuento de S4 pasaba aunque el recuento se comiera el descuento).
+- **Lo que depende del día también se cuida, no solo la medianoche**: una cuenta nueva tiene días de pesarse (lunes,
+  miércoles y viernes), y esos días «Registro de peso» se abre con el aviso «Hoy toca pesarte» encima de todo; el menú
+  enseña el día de hoy, y las cuentas de la semana del entreno empiezan el día que dicen sus ajustes. Una prueba que solo
+  se ha visto pasar un martes puede quedarse parada otro día (la de las pesadas, 5 minutos, tres días de cada siete): si
+  la pantalla cambia según el día, la prueba hace lo que haría una persona ese día (cerrar el aviso) y lo dice en un
+  comentario.
 - **Desde 15b-3b, cada subtarea que cambie la app trae sus pruebas** en la misma rama, y la revisión independiente las
   revisa con el código. Lo que no se pueda pasar a código se sigue escribiendo en la guía de Pablo, con su porqué; su
   prueba a mano se queda en una prueba de humo de unos 10 minutos con el Firebase de pruebas (que abre, que se ve bien,
@@ -485,5 +511,5 @@ mayor no cambian nada que se use aquí.
 ## Lo que viene
 
 Este documento lo amplía la última subfase del punto 15b del plan: la cobertura y la mutación sobre lo nuevo (15b-4).
-Las guías de R4 ya están pasadas a código (15b-3b); las pruebas nuevas llegan con cada subtarea («Cómo se añade una
-prueba»).
+Las guías de R4 ya están pasadas a código (15b-3b), salvo lo que dice «Lo que no se comprueba», con su porqué; las
+pruebas nuevas llegan con cada subtarea («Cómo se añade una prueba»).
