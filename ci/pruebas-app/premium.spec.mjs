@@ -26,11 +26,13 @@ test("S2b, prueba 2 (premium): las pesadas desde dos aparatos, una sin conexión
   // esos días «Registro de peso» se abre con el aviso «Hoy toca pesarte» encima de toda la pantalla: tapa «Guardar». Se
   // cierra con «Vale» en los dos, como haría una persona; los demás días no sale. Los dos aparatos lo abren antes de que
   // ninguno lo cierre: cerrarlo es un cambio de la cuenta (`recordatorioDescartadoFecha`), y un aparato que abriera la
-  // pantalla después ya no lo enseñaría. Sin esto, la prueba se quedaba parada 5 minutos tres días de cada siete
-  // (revisión de 15b-3b, I1: todo se había ejecutado un martes).
+  // pantalla después ya no lo enseñaría. Por eso se espera la pantalla en los dos antes de cerrar nada: la de B se monta
+  // cuando le llega el premium, y no puede ser después del «Vale» de A (revisión de 15b-3b, ronda 2, S3). Sin todo
+  // esto, la prueba se quedaba parada 5 minutos tres días de cada siete (revisión de 15b-3b, I1: todo se había
+  // ejecutado un martes).
   const diaDePesarse = [1, 3, 5].includes(new Date(`${hoyEnEspana()}T12:00:00Z`).getUTCDay());
+  for (const pagina of [a, b]) await expect(pesoDeHoy(pagina)).toBeVisible({ timeout: LLEGA_EN });
   for (const pagina of [a, b]) {
-    await expect(pesoDeHoy(pagina)).toBeVisible({ timeout: LLEGA_EN });
     const aviso = pagina.getByText("Hoy toca pesarte", { exact: true });
     if (diaDePesarse) {
       await expect(aviso).toBeVisible();
