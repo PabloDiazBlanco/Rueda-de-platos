@@ -16,8 +16,8 @@ que se le pide mirar («Lo que no se comprueba», abajo).
 
 ```
 .github/workflows/calidad.yml   el flujo: qué se ejecuta en cada push y la publicación en Pages
-ci/package.json                 proyecto Node aparte (como functions/), con versiones fijas: Playwright, firebase-tools
-                                y ESLint (con @eslint/js, eslint-plugin-react-hooks y globals)
+ci/package.json                 proyecto Node aparte (como functions/), con versiones fijas: Playwright, firebase-tools,
+                                ESLint (con @eslint/js, eslint-plugin-react-hooks y globals) y Stryker (core y api)
 ci/package-lock.json
 ci/comprobaciones-fijas.mjs     las comprobaciones sin navegador (solo Node y git, sin dependencias)
 ci/playwright.config.mjs        Playwright: sus dos grupos («navegador» y «app»), Chromium, el servidor de Python, de
@@ -33,16 +33,22 @@ ci/eslint.config.mjs            ESLint: qué reglas van con qué archivos, y las
 ci/reglas-eslint.mjs            las reglas propias: las de CLAUDE.md que se pueden mirar leyendo el código
 ci/reglas-eslint.test.mjs       sus pruebas (lo que tienen que marcar y lo que no) y las de la configuración
 ci/eslint-informe.mjs           cómo enseña ESLint lo que encuentra: consola, anotaciones y resumen de GitHub
+ci/lineas-nuevas.mjs            qué líneas de logica/ trae la rama (lo común a la cobertura y a la mutación)
+ci/cobertura.mjs                la cobertura de Chromium convertida en «líneas nuevas que no ejecuta ningún caso»
+ci/mutacion/mutar.mjs           la mutación de lo nuevo: qué mutar, Stryker y su informe
+ci/mutacion/corredor-validacion.mjs  el corredor de Stryker para validacion/ (y qué no se muta)
 ```
 
 - **La app nunca importa nada de `ci/` ni al revés**, como con `functions/`. `ci/` y `.github/` no se publican.
-- Lo que deja Playwright al ejecutarse (`ci/test-results/`, `ci/playwright-report/`) está en `.gitignore`.
+- Lo que deja Playwright al ejecutarse (`ci/test-results/`, `ci/playwright-report/`) y el informe de la mutación
+  (`ci/informe-mutacion/`) están en `.gitignore`.
 
 ## Qué se comprueba en cada push
 
-Seis trabajos en paralelo (se ven en la pestaña **Actions** de GitHub, en la ejecución «Calidad» de cada push).
-Los cuatro primeros son de 15b-1; ESLint, el quinto, de 15b-2, y las pruebas de la app, el sexto, de 15b-3. Los dos
-últimos tienen su apartado propio («ESLint» y «Las pruebas de la app», abajo):
+Siete trabajos en paralelo (se ven en la pestaña **Actions** de GitHub, en la ejecución «Calidad» de cada push).
+Los cuatro primeros son de 15b-1; ESLint, el quinto, de 15b-2; las pruebas de la app, el sexto, de 15b-3, y la
+mutación, el séptimo (solo en las ramas), de 15b-4. Los tres últimos tienen su apartado propio («ESLint», «Las pruebas
+de la app» y «Cobertura y mutación», abajo):
 
 1. **Comprobaciones fijas** (`node ci/comprobaciones-fijas.mjs`, unos segundos):
    - **Rutas con sus mayúsculas exactas**, letra a letra contra lo que hay en disco y contra lo que guarda git: las de
@@ -88,6 +94,8 @@ Los cuatro primeros son de 15b-1; ESLint, el quinto, de 15b-2, y las pruebas de 
      marcador de arranque; abre `privacidad.html` y `terminos.html` y espera a sus textos. Las tres, con la consola
      sin errores. Sin sesión, la app no lee ni escribe nada en Firebase. Así sale un error de sintaxis en
      `auth-bootstrap.jsx` o un import de algo que no existe, que dejarían la app en blanco para todos.
+   - **La cobertura de lo nuevo**: en la misma pasada, qué líneas nuevas o cambiadas de `logica/` no ejecuta ningún
+     caso. Informa y no bloquea («Cobertura y mutación», abajo).
    - No hace falta desregistrar el service worker: cada prueba abre un navegador nuevo, sin nada guardado.
 3. **Pruebas de `functions/`**: `npm run test:reglas`, `test:avisos` y `test:premium`, con el emulador de Firestore
    y el proyecto `demo-rueda-de-platos` (sin claves y sin hablar nunca con la nube). Se ejecutan las tres aunque
@@ -102,9 +110,13 @@ Los cuatro primeros son de 15b-1; ESLint, el quinto, de 15b-2, y las pruebas de 
    sobre todo el repositorio (`npm run lint`). Corren las dos aunque falle la primera. Lo que mira, abajo.
 6. **Pruebas de la app** (`npm run app`, unos minutos): la app con sesión contra los emuladores de Auth y Firestore,
    con dos aparatos y sin conexión. Guarda siempre su informe, con un vídeo de cada ventana. Lo que mira, abajo.
+7. **Mutación de lo nuevo** (`npm run mutacion`, solo en las ramas; de segundos a unos minutos, según lo que cambie la
+   rama en `logica/`): Stryker cambia a propósito las líneas nuevas y pasa `validacion/` con cada cambio. Informa y no
+   bloquea; solo sale en rojo si no ha podido medir. Lo que mira, abajo.
 
 Después, solo en `main`:
-- **¿Sigue siendo lo último de main?** Espera a los seis y no corre si alguno falla. Comprueba que el commit de
+- **¿Sigue siendo lo último de main?** Espera a los seis primeros y no corre si alguno falla (la mutación no corre en
+  `main`, y aunque se lance a mano allí, no la espera: informa, no decide si se publica). Comprueba que el commit de
   esta ejecución sigue siendo la punta de `main`. Si no lo es (una ejecución vieja que se vuelve a lanzar, o una que
   esperaba mientras llegaba otro push), no se publica, y lo dice con un aviso: publicar un commit anterior encima
   del nuevo sería un «volver atrás», que `CLAUDE.md` no permite.
@@ -308,6 +320,86 @@ apuntan algo «de hoy» (una comida, una pesada, un entreno, una noche) y lo bus
 para la medianoche de España, esperan a que pase (`noCruzarMedianoche`), para no apuntar un día y buscar en el siguiente.
 Toda la tanda tarda unos 7-9 minutos, en el ordenador y en GitHub.
 
+## Cobertura y mutación
+
+`validacion/` en verde dice que los casos que hay pasan, no que protejan lo nuevo: una línea que ningún caso recorre, o
+una condición que ningún caso pone en su límite, puede estar mal sin que nada se ponga en rojo. Estas dos medidas lo
+dicen, **solo de lo que cambia la rama** en `logica/` (la idea de Pablo: cada subtarea responde de lo suyo, y medir
+toda la app en cada push serían horas). Lo de `ui/` lo cubren las pruebas de la app.
+
+**Lo nuevo de la rama** (`ci/lineas-nuevas.mjs`): las líneas que se añaden o cambian en `logica/*.js` desde el punto
+donde la rama sale de `main` (`git diff`), con la carpeta tal como está (también lo que aún no está en un commit) y un
+módulo nuevo entero. Mover un archivo sin cambiarlo no trae nada (git ve el renombrado). Fuera queda `logica/i18n.js`:
+son los diccionarios, solo texto, y cada clave nueva saldría como «sin caso» sin decir nada (que existan en los cinco
+idiomas ya lo mira ESLint). En `main` no hay nada nuevo que medir: lo de `main` se midió en su rama.
+
+**Cobertura** (en «En el navegador», sin pasada extra): mientras corre `validacion/`, Chromium cuenta cuántas veces se
+ejecuta cada trozo de cada módulo (la cobertura «precisa» de V8, por bloques: un `if` que no se cumple sale con 0
+aunque su función se ejecute). `ci/cobertura.mjs` lo pasa a líneas y lo cruza con lo nuevo:
+- el resumen de la ejecución trae una tabla por archivo con las líneas nuevas que ningún caso ejecuta, y cada tramo
+  sale como aviso en su línea (en la página de la ejecución y en los cambios de la rama);
+- no cuentan las líneas en blanco, las de solo comentario ni las de solo un cierre (`}`, `});`): no dicen nada. La que
+  declara una función cuenta como ejecutada aunque nadie la llame (el módulo la crea al cargar): lo que avisa es que su
+  cuerpo no se ejecuta;
+- un módulo que `validacion/` no carga sale con todas sus líneas nuevas sin caso, y lo dice.
+
+**Mutación** (trabajo propio, `ci/mutacion/`): Stryker cambia a propósito, una a una, las líneas nuevas (un `>=` por
+`>`, un `&&` por `||`, un `return x` por nada, una condición por `true`...) y pasa `validacion/` con cada cambio. Cada
+cambio es un «mutante»:
+- **muere** si algún caso falla con él (o la página no carga, o hay un error en la consola: lo mismo que pone en rojo
+  «En el navegador»). Los casos lo notan;
+- **muere por tiempo** si se queda en un bucle sin fin (Stryker cuenta las veces que pasa por el cambio y corta);
+- **sobrevive** si todo sigue en verde. Ese cambio en el código pasaría sin que nada lo notara, y casi siempre falta un
+  caso. El ejemplo: con casos de 30 y 10 años, `edad >= 18` y `edad > 18` dan lo mismo; falta el de 18 justos;
+- **sin caso que lo recorra** si ningún caso pasa por esa línea (lo mismo que dice la cobertura, por otro lado).
+
+El resumen trae la puntuación (los que mueren entre los que mueren y los que no), cuántos hay de cada clase y una tabla
+con cada superviviente: dónde, qué cambio y por qué. Cada uno sale también como aviso en su línea. El informe completo
+(cada mutante sobre su línea, con los casos que lo matan) va en el artefacto **informe-mutacion** de la ejecución (14
+días): se descomprime y se abre `index.html`; `mutantes.json` trae lo mismo para mirarlo con un script.
+
+Cómo se hace, por si hay que tocarlo:
+- Stryker trabaja en una copia de la app, fuera del repositorio (la crea y la borra en cada ejecución), con todos los
+  mutantes escritos a la vez, cada uno detrás de un interruptor. El corredor (`corredor-validacion.mjs`) sirve esa copia
+  con un servidor propio en un puerto libre, abre `validacion/` en Chromium sin pantalla y **enciende el interruptor
+  antes de que cargue nada**: así vale también para lo que se ejecuta al cargar un módulo.
+- Cada mutante, en una página recién abierta, sin nada guardado: un mutante puede dejar datos o temporizadores rotos.
+  React, lucide-react y Babel se piden a los CDN una vez y se sirven de memoria después (cargar la página cuesta ~2 s, y
+  un CDN lento no debe parecer un mutante colgado).
+- **Cobertura por caso**: `validacion/index.html` tiene un gancho opcional (`window.ganchoValidacion`) que el corredor
+  pone antes de cargarla. Dice qué caso está corriendo (su grupo y su nombre), deja pasar solo los casos pedidos y
+  apunta su resultado. Con eso Stryker sabe qué casos pasan por cada mutante y lo prueba solo con esos; uno que no
+  recorre ninguno sale «sin caso» sin gastar una pasada. Sin el gancho (a mano, en «En el navegador») la página hace lo
+  de siempre. **Si se cambia cómo pinta los casos, el gancho tiene que seguir llamándose alrededor de cada uno.**
+- **Lo que no se muta**: la clave de `t(idioma, "clave")`. Cambiarla por `""` deja una clave que no existe, y eso ya lo
+  marca ESLint (`clave-i18n`) en el mismo push; aquí sería un superviviente por cada mensaje (en `logica/peso.js`, casi la
+  mitad). Lo que se pasa a la frase (las variables) sí se muta.
+- **Cuánto tarda**: cada mutante, ~4-5 s (cargar la app y los casos que lo recorren), con dos navegadores a la vez. Una
+  rama corriente da decenas de mutantes: un par de minutos. `logica/peso.js` entero son ~300 (unos 7 minutos con tres
+  navegadores). El trabajo tiene 45 minutos: una rama que cambie mucho de `logica/` se mide a mano por partes.
+- **A mano** («Run workflow» en Actions, sobre una rama o sobre `main`), el campo **mutar** cambia lo nuevo de la rama
+  por lo que se pida, con el formato de Stryker: `logica/peso.js`, `logica/peso.js:10-40`, varios separados por comas.
+  Sirve para conocer el nivel de un módulo entero.
+
+**Qué se hace con lo que sale** (D5 del punto 15b: informa, no bloquea). Cada línea sin caso y cada superviviente de la
+rama va a la revisión independiente de la subtarea, y se decide uno a uno:
+- falta un caso: se añade a `validacion/tests.js` **con el valor esperado calculado a mano**, como siempre, y en la
+  siguiente ejecución el mutante muere;
+- el mutante es **equivalente** (el cambio no cambia nada de lo que importa: un `>=` por `>` donde los dos valores nunca
+  pueden ser iguales, un texto de un `console.warn`) o no merece un caso: se dice en la revisión, con el porqué.
+
+Sobrevivir no es un fallo de la rama, y no tiene que salir todo al 100 %: los casos de `logica/` miden lo que importa
+(los números, lo que se guarda), no cada texto. Cuando se conozca el nivel normal, se pondrá un mínimo (D5).
+
+Medido el día que se montó, para tener una referencia (con `validacion/` de entonces, 592 casos):
+- **cobertura de todo `logica/`** (como si todo fuera nuevo, comparando con el árbol vacío de git): ~95 % de las líneas
+  de código (8274 de 8675). Lo que menos: `menu-generador.js` (~50 %: `generateMenu` es aleatorio y `validacion/` no lo
+  pasa, `CLAUDE.md`), `seleccion.js` (~46 %) y `comida-calculo.js` (~72 %);
+- **mutación de `logica/peso.js` entero**: 141 de 292 mutantes mueren (~48 %; aparte, 10 claves de `t()` sin mutar).
+  De los 113 que sobreviven, 76 son textos que ningún caso compara letra a letra (los nombres cortos de los meses y de
+  los días, los motivos de una pesada rara). 38 salen sin caso, casi todos en las ramas de `evaluarTendencia` que
+  ningún caso recorre (líneas 139-173).
+
 ## Publicar
 
 - **En GitHub, Settings → Pages → Source está en «GitHub Actions»**: Pages publica lo que manda este flujo y ya no
@@ -354,6 +446,10 @@ remoto (`git push origin --delete <rama>`).
      botón, por ejemplo), y una captura de cada pestaña abierta. «No se ha podido hablar con los emuladores» es que no
      estaban en marcha; «peticiones a la nube de Firebase», la red de seguridad: algo ha intentado hablar con el
      Firebase de verdad.
+   - **Mutación de lo nuevo**: en rojo solo si Stryker no ha podido medir. Lo normal es que `validacion/` no esté en verde
+     sin mutar («Initial test run failed»: se mira primero «En el navegador», que lo dice mejor) o que no haya
+     terminado en 45 minutos (demasiado que mutar: se mide a mano por partes, con «mutar»). Con supervivientes sigue en
+     verde: no es un fallo, es el informe.
    - **ESLint**: `archivo:línea:columna  error  mensaje  (regla)`, agrupado por archivo. Cada mensaje de las reglas
      propias dice qué hacer. En GitHub, cada error sale además como anotación en la página de la ejecución (GitHub
      enseña las 10 primeras de cada paso), y el resumen trae los errores uno a uno y los avisos contados por regla,
@@ -412,7 +508,10 @@ Que todo esté en verde no quiere decir que la app funcione. Hoy no se prueba:
 - **el texto que se suma o se construye entre llaves** (`{n + " veces"}`, `{["Uno", "Dos"].join(", ")}`, un `.map` que
   devuelve texto): `texto-en-jsx` solo ve cadenas, plantillas y las ramas de `? :`, `&&` y `||`. Hoy la app no tiene
   ninguno;
-- **cobertura y mutación**: 15b-4.
+- **lo que no es nuevo en la rama**: la cobertura y la mutación miden solo lo que cambia la rama en `logica/`. Lo de
+  antes, a mano, con «mutar»; `ui/` y el resto, nunca (lo cubren las pruebas de la app, y el resto no tiene lógica);
+- **que un caso compruebe lo correcto**: un mutante que muere dice que algún caso nota el cambio, no que el valor
+  esperado esté bien calculado. Eso sigue siendo cosa de calcularlo a mano y de la revisión.
 
 Por eso `CLAUDE.md` mantiene que nada se sube sin verificarlo antes.
 
@@ -462,13 +561,26 @@ Por eso `CLAUDE.md` mantiene que nada se sube sin verificarlo antes.
   para verificar el correo (o recuperar la contraseña) sale en la terminal de los emuladores (no llega ningún correo) y
   vuelve a la app con `?emulador=1`. «Volver a FoodDraft» de `privacidad.html` y `terminos.html` vuelve sin él, al
   proyecto de pruebas: desde ahí, se vuelve a la pestaña de antes.
+- **La cobertura de lo nuevo** sale sola al pasar «En el navegador» con la copia (arriba). Para medirla contra otra
+  base, `BASE_COMPARACION=<commit>` (con el árbol vacío de git, `4b825dc642cb6eb9a060e54bf8d69288fbee4904`, todo
+  `logica/` cuenta como nuevo).
+- **La mutación**, con la misma copia de `ci/` (y sin nada en el 8420 que estorbe: usa un puerto libre):
+  ```
+  # desde la copia
+  RAIZ_APP=<ruta del repositorio> node mutacion/mutar.mjs
+  # lo que se pida en vez de lo nuevo, y con más navegadores a la vez
+  RAIZ_APP=<ruta del repositorio> MUTAR=logica/peso.js:54-74 CONCURRENCIA=3 node mutacion/mutar.mjs
+  ```
+  El informe queda en `informe-mutacion/` de la copia. Para que salga de la copia lo de la rama, copia antes los
+  archivos de `ci/` que hayan cambiado.
 - **`functions/`**: como siempre (`npm run test:reglas` y las demás, en `functions/`, con el `firebase` instalado
   en el ordenador). `backend.md`.
 
 ## Cómo se añade una prueba
 
 - **Un caso de cálculo o de migración**: en `validacion/tests.js`, como siempre, con el valor esperado calculado a
-  mano. Lo ejecuta este flujo sin tocar nada más.
+  mano. Lo ejecuta este flujo sin tocar nada más. Si viene de un superviviente de la mutación o de una línea sin caso,
+  el siguiente push lo confirma: el mutante muere y la línea sale con caso.
 - **Una regla de `CLAUDE.md` que se pueda mirar en los archivos**: si es de la estructura (rutas, registros,
   listas, versiones de caché), en `ci/comprobaciones-fijas.mjs`; si se ve leyendo el código (una llamada, un
   import, un texto), como regla de ESLint en `ci/reglas-eslint.mjs`, con sus casos en `ci/reglas-eslint.test.mjs`:
@@ -510,6 +622,7 @@ mayor no cambian nada que se use aquí.
 
 ## Lo que viene
 
-Este documento lo amplía la última subfase del punto 15b del plan: la cobertura y la mutación sobre lo nuevo (15b-4).
-Las guías de R4 ya están pasadas a código (15b-3b), salvo lo que dice «Lo que no se comprueba», con su porqué; las
-pruebas nuevas llegan con cada subtarea («Cómo se añade una prueba»).
+Con la cobertura y la mutación de lo nuevo (15b-4) está todo el punto 15b del plan. Las guías de R4 están pasadas a
+código (15b-3b), salvo lo que dice «Lo que no se comprueba», con su porqué; las pruebas nuevas llegan con cada subtarea
+(«Cómo se añade una prueba»), y lo que la cobertura y la mutación digan de ellas lo mira su revisión. Pendiente: poner
+un mínimo a la mutación cuando se conozca el nivel normal (D5).
