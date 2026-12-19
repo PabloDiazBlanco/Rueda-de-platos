@@ -57,11 +57,15 @@ export function baseDeLaRama() {
   return null;
 }
 
-// Lee la salida de `git diff -U0` y devuelve, por archivo, los números de línea (del archivo tal como está ahora) que
-// se añaden o cambian. Con -U0, cada trozo dice «@@ -a,b +c,d @@»: d líneas nuevas desde la c (sin «,d», una sola; con
-// d = 0, el trozo solo quita líneas y no deja ninguna nueva que medir).
+// Lee la salida de `git diff -U0` y devuelve, por archivo:
+// - `nuevas`: los números de línea (del archivo tal como está ahora) que se añaden o cambian. Con -U0, cada trozo dice
+//   «@@ -a,b +c,d @@»: d líneas nuevas desde la c (sin «,d», una sola);
+// - `huecos`: dónde la rama solo quita líneas (d = 0): la c es la línea de ahora que queda justo antes del hueco. Quitar
+//   una línea también cambia lo que hace el código (una guarda `if (…) return;`, un sumando), pero ya no hay línea que
+//   medir ni que mutar: se dice en el informe, para que no parezca que la rama no toca logica/.
 export function leerDiff(texto) {
-  const lineas = new Map();
+  const nuevas = new Map();
+  const huecos = new Map();
   let archivo = null;
   for (const linea of texto.split("\n")) {
     if (linea.startsWith("+++ ")) {
@@ -73,29 +77,59 @@ export function leerDiff(texto) {
     if (!trozo) continue;
     const desde = Number(trozo[1]);
     const cuantas = trozo[2] === undefined ? 1 : Number(trozo[2]);
-    if (!lineas.has(archivo)) lineas.set(archivo, new Set());
-    for (let n = desde; n < desde + cuantas; n++) lineas.get(archivo).add(n);
+    if (cuantas === 0) {
+      if (!huecos.has(archivo)) huecos.set(archivo, []);
+      huecos.get(archivo).push(desde);
+      continue;
+    }
+    if (!nuevas.has(archivo)) nuevas.set(archivo, new Set());
+    for (let n = desde; n < desde + cuantas; n++) nuevas.get(archivo).add(n);
   }
-  return lineas;
+  return { nuevas, huecos };
 }
 
-// Las líneas nuevas o cambiadas de logica/ respecto a la base: Map «logica/x.js» → números de línea ordenados.
-// - Se compara con la carpeta tal como está (también lo que aún no está en un commit), como comprobaciones-fijas.mjs: a
-//   mano, avisa antes del commit; en GitHub, la carpeta es el commit.
-// - Un módulo nuevo que git aún no conoce cuenta entero.
-// - Con la detección de renombrados de git (la de serie): mover un archivo sin cambiarlo no trae líneas nuevas (mover
-//   un módulo de logica/ solo cambia sus registros, CLAUDE.md), y si se cambia algo al moverlo, solo cuenta lo cambiado.
-export function lineasNuevas(base) {
-  const mapa = leerDiff(git("diff", "-U0", "--no-color", "--no-ext-diff", base, "--", "logica/"));
+// Lo que cambia la rama en logica/ respecto a la base:
+// - `nuevas`: Map «logica/x.js» → números de línea nuevos o cambiados, ordenados;
+// - `huecos`: Map «logica/x.js» → líneas tras las que la rama solo quita (ver `leerDiff`).
+// Cómo se compara:
+// - con la carpeta tal como está (también lo que aún no está en un commit), como comprobaciones-fijas.mjs: a mano,
+//   avisa antes del commit; en GitHub, la carpeta es el commit;
+// - un módulo nuevo que git aún no conoce cuenta entero. También uno movido con `mv` sin `git add`: git aún no sabe que
+//   es el mismo (en GitHub, con todo en un commit, sí lo sabe);
+// - con la detección de renombrados (`-M`, puesta aquí y no dejada a la configuración del ordenador): mover un archivo
+//   sin cambiarlo no trae líneas nuevas (mover un módulo de logica/ solo cambia sus registros, CLAUDE.md), y si se cambia
+//   algo al moverlo, solo cuenta lo cambiado. Los prefijos `a/` y `b/` también van fijos: con `diff.noprefix` o
+//   `diff.mnemonicPrefix` en la configuración de git, las rutas saldrían de otra forma y no se leería ninguna línea.
+export function cambiosDeLaRama(base) {
+  const salida = git(
+    "diff", "-U0", "-M", "--no-color", "--no-ext-diff", "--src-prefix=a/", "--dst-prefix=b/", base, "--", "logica/"
+  );
+  const { nuevas, huecos } = leerDiff(salida);
   for (const rel of git("ls-files", "--others", "--exclude-standard", "--", "logica/").split("\n").filter(Boolean)) {
     const texto = fs.readFileSync(path.join(RAIZ_APP, rel), "utf8");
-    mapa.set(rel, new Set(texto.split("\n").map((_, i) => i + 1)));
+    nuevas.set(rel, new Set(texto.split("\n").map((_, i) => i + 1)));
   }
-  const resultado = new Map();
-  for (const [rel, numeros] of [...mapa].sort(([a], [b]) => a.localeCompare(b))) {
-    if (seMira(rel) && numeros.size) resultado.set(rel, [...numeros].sort((a, b) => a - b));
-  }
-  return resultado;
+  const ordenado = (mapa, convertir) =>
+    new Map(
+      [...mapa]
+        .filter(([rel]) => seMira(rel))
+        .map(([rel, valor]) => [rel, convertir(valor)])
+        .filter(([, lista]) => lista.length)
+        .sort(([a], [b]) => a.localeCompare(b))
+    );
+  return {
+    nuevas: ordenado(nuevas, (numeros) => [...numeros].sort((a, b) => a - b)),
+    huecos: ordenado(huecos, (lista) => [...lista].sort((a, b) => a - b)),
+  };
+}
+
+// Lo que se dice cuando la rama no añade ni cambia líneas de logica/: si solo quita alguna, dónde.
+export function sinLineasNuevas(huecos, como) {
+  const donde = [...huecos].map(([rel, lista]) => `${rel} (tras la línea ${lista.join(", ")})`);
+  return donde.length
+    ? `la rama no añade ni cambia líneas de logica/, solo quita en ${donde.join("; ")}: no queda línea que medir ` +
+        `(comparado con ${como}). Lo quitado lo mira la revisión`
+    : `la rama no añade ni cambia líneas de logica/ (comparado con ${como})`;
 }
 
 // Agrupa números de línea seguidos en tramos [desde, hasta]: 3,4,5,9 → [3,5],[9,9].

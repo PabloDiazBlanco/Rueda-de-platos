@@ -23,8 +23,9 @@ on:
     inputs:
       mutar:
         description: >-
-          Mutación: qué mutar en vez de lo nuevo de la rama, con el formato de Stryker (logica/peso.js o
-          logica/peso.js:10-40, varias separadas por comas). Vacío: lo nuevo de la rama. También sobre main.
+          Mutación: qué mutar en vez de lo nuevo de la rama (logica/peso.js, logica/peso.js:10-40 o
+          logica/peso.js:74; varias separadas por comas). Vacío: lo nuevo de la rama. Solo sobre una rama, nunca main
+          (vale una rama que apunte a main).
         required: false
         default: ""
 
@@ -214,14 +215,15 @@ jobs:
   # La mutación de lo nuevo (punto 15b-4; documentacion/pruebas-automaticas.md, «Cobertura y mutación»): Stryker cambia a
   # propósito las líneas de logica/ que trae la rama y pasa validacion/ con cada cambio; el que no hace fallar ningún caso
   # «sobrevive» y sale en el resumen y como aviso en su línea. Informa y no bloquea (D5): con supervivientes sigue en
-  # verde, y solo sale en rojo si Stryker no ha podido medir (validacion/ en rojo sin mutar, por ejemplo). Solo en las
+  # verde, y solo sale en rojo si no ha podido medir (validacion/ en rojo sin mutar, o `mutar` mal escrito). Solo en las
   # ramas: lo de main ya se mutó en su rama, y «punta» no lo espera. A mano («Run workflow»), con `mutar`, lo que se
-  # pida, también en main.
+  # pida, también sobre una rama: en main, la ejecución a mano comparte cola con los pushes a main (no se cancela), y
+  # una mutación larga dejaría un arreglo urgente esperando hasta 45 minutos para publicarse.
   mutacion:
     name: Mutación de lo nuevo (logica/)
-    if: github.ref != 'refs/heads/main' || inputs.mutar != ''
+    if: github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
-    # Cada mutante es una pasada de validacion/ (~2-5 s con dos navegadores a la vez): una rama corriente son minutos. Si
+    # Cada mutante es una pasada de validacion/ (~4-5 s; dos navegadores a la vez): una rama corriente son minutos. Si
     # una rama cambia mucho de logica/, este tope la corta; entonces se mide a mano por partes, con `mutar`.
     timeout-minutes: 45
     defaults:
@@ -238,11 +240,21 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: ci/package-lock.json
+      # Primero, sin instalar nada (solo Node y git), si hay algo que mutar: en una rama que no toca logica/ se ahorra
+      # instalar ci/ y Chromium (~1 minuto) para decir «nada que mutar». Con `mutar` mal escrito, sale en rojo aquí.
+      - name: ¿Hay algo que mutar?
+        id: plan
+        env:
+          MUTAR: ${{ inputs.mutar }}
+        run: node mutacion/hay-que-mutar.mjs
       - name: Instalar ci/
+        if: steps.plan.outputs.hay == 'true'
         run: npm ci --no-audit --no-fund
       - name: Instalar Chromium
+        if: steps.plan.outputs.hay == 'true'
         run: npx playwright install --with-deps chromium
       - name: Mutar lo nuevo y pasar validacion/ con cada cambio
+        if: steps.plan.outputs.hay == 'true'
         env:
           MUTAR: ${{ inputs.mutar }}
         run: npm run mutacion

@@ -11,7 +11,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { RAIZ_APP, baseDeLaRama, lineasNuevas, esLineaDeCodigo, tramos, tramosEnTexto } from "./lineas-nuevas.mjs";
+import { RAIZ_APP, baseDeLaRama, cambiosDeLaRama, sinLineasNuevas, esLineaDeCodigo, tramos, tramosEnTexto } from "./lineas-nuevas.mjs";
 
 // Chromium da la cobertura «precisa» de V8 (Playwright la pide con el detalle por bloques): por cada función, una lista
 // de tramos del código fuente (desde y hasta, en caracteres) con las veces que se ha ejecutado. Los tramos van unos
@@ -42,7 +42,7 @@ export function lineasEjecutadas(entrada) {
 
 // Junta lo de la rama con lo medido. `entradas` es lo que devuelve `page.coverage.stopJSCoverage()`; `origen`, la
 // dirección donde se sirve la raíz del repositorio (http://127.0.0.1:8420). Devuelve:
-// { estado: "sin-base" | "sin-cambios" | "medido", como, archivos: [{ rel, nuevas, sinCaso, cargado }] }
+// { estado: "sin-base" | "sin-cambios" | "medido", como, huecos, archivos: [{ rel, nuevas, sinCaso, cargado }] }
 // - `nuevas`: las líneas de código nuevas o cambiadas (sin las vacías, los comentarios y los cierres);
 // - `sinCaso`: las de `nuevas` que ningún caso ha ejecutado;
 // - `cargado`: si validacion/ ha llegado a cargar el módulo. Si no, todas sus líneas nuevas están sin caso, y el informe
@@ -50,8 +50,8 @@ export function lineasEjecutadas(entrada) {
 export function coberturaDeLaRama(entradas, origen) {
   const comparacion = baseDeLaRama();
   if (!comparacion) return { estado: "sin-base", archivos: [] };
-  const nuevas = lineasNuevas(comparacion.base);
-  if (!nuevas.size) return { estado: "sin-cambios", como: comparacion.como, archivos: [] };
+  const { nuevas, huecos } = cambiosDeLaRama(comparacion.base);
+  if (!nuevas.size) return { estado: "sin-cambios", como: comparacion.como, huecos, archivos: [] };
 
   const porArchivo = new Map();
   for (const entrada of entradas) {
@@ -77,7 +77,7 @@ export function coberturaDeLaRama(entradas, origen) {
       cargado: !!ejecutadas,
     });
   }
-  return { estado: "medido", como: comparacion.como, archivos };
+  return { estado: "medido", como: comparacion.como, huecos, archivos };
 }
 
 // El informe, para la consola y para el resumen de GitHub (Markdown), y las anotaciones de GitHub: un aviso en cada
@@ -89,14 +89,19 @@ export function informeDeCobertura(resultado) {
     return { consola: texto, resumen: `### Cobertura de lo nuevo en logica/\n\n⚠️ ${texto}\n\n`, anotaciones: [] };
   }
   if (resultado.estado === "sin-cambios" || !resultado.archivos.length) {
-    const texto = `Cobertura de lo nuevo: la rama no cambia código de logica/ (comparado con ${resultado.como}).`;
+    // Sin líneas nuevas, o con líneas nuevas que solo son comentarios, líneas en blanco o cierres de bloque.
+    const texto =
+      resultado.estado === "sin-cambios"
+        ? `Cobertura de lo nuevo: ${sinLineasNuevas(resultado.huecos, resultado.como)}.`
+        : `Cobertura de lo nuevo: lo que cambia la rama en logica/ son solo comentarios, líneas en blanco o cierres de ` +
+          `bloque (comparado con ${resultado.como}).${notaDeHuecos(resultado.huecos)}`;
     return { consola: texto, resumen: `### Cobertura de lo nuevo en logica/\n\n${texto}\n\n`, anotaciones: [] };
   }
   const total = resultado.archivos.reduce((s, a) => s + a.nuevas.length, 0);
   const sinCaso = resultado.archivos.reduce((s, a) => s + a.sinCaso.length, 0);
   const cabecera =
     `Cobertura de lo nuevo: ${total - sinCaso} de ${total} líneas nuevas o cambiadas de logica/ las ejecuta algún caso ` +
-    `de validacion/ (comparado con ${resultado.como}).`;
+    `de validacion/ (comparado con ${resultado.como}).${notaDeHuecos(resultado.huecos)}`;
   const filas = resultado.archivos.map((a) => {
     const sin = a.sinCaso.length ? tramosEnTexto(a.sinCaso) : "—";
     const nota = a.cargado ? "" : " (validacion/ no carga este módulo)";
@@ -130,6 +135,13 @@ export function informeDeCobertura(resultado) {
     }
   }
   return { consola, resumen, anotaciones };
+}
+
+// Donde la rama, además, solo quita líneas: no hay línea que medir, y se dice para que lo mire la revisión.
+export function notaDeHuecos(huecos) {
+  if (!huecos || !huecos.size) return "";
+  const donde = [...huecos].map(([rel, lista]) => `${rel} (tras la línea ${lista.join(", ")})`);
+  return ` Además, la rama solo quita líneas en ${donde.join("; ")}: ahí no queda línea que medir.`;
 }
 
 // En GitHub Actions, una anotación es una línea con un formato fijo en la salida del paso. Los saltos de línea y los

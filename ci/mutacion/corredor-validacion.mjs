@@ -137,16 +137,34 @@ class CorredorValidacion {
   // React, lucide-react y Babel vienen de esm.sh y unpkg. La primera vez se piden de verdad y se guardan; después se
   // sirven de memoria, con su estado y sus cabeceras (las de CORS hacen falta: Babel lleva `integrity` y `crossorigin`).
   // Una redirección también se guarda tal cual: el navegador la sigue y la siguiente dirección pasa otra vez por aquí.
-  async servirCdnDeMemoria(contexto) {
+  // Si el CDN falla (no contesta, o contesta con un error), se reintenta dos veces más, y si sigue fallando se apunta en
+  // `estado.cdnFallido`: esa pasada no dice nada del mutante (la página se quedaría colgada o con un error en la consola,
+  // y se contaría como muerto sin serlo), así que sale como «error al ejecutar», que no cuenta en la puntuación.
+  async servirCdnDeMemoria(contexto, estado) {
     await contexto.route(/^https:\/\/(esm\.sh|unpkg\.com)\//, async (ruta) => {
       const url = ruta.request().url();
       let guardada = this.cdn.get(url);
-      if (!guardada) {
-        const respuesta = await ruta.fetch({ maxRedirects: 0 });
-        guardada = { status: respuesta.status(), headers: respuesta.headers(), body: await respuesta.body() };
-        if (guardada.status < 400) this.cdn.set(url, guardada);
+      let motivo = "";
+      for (let intento = 1; !guardada && intento <= 3; intento++) {
+        try {
+          const respuesta = await ruta.fetch({ maxRedirects: 0, timeout: 30000 });
+          const datos = { status: respuesta.status(), headers: respuesta.headers(), body: await respuesta.body() };
+          if (datos.status < 400) {
+            guardada = datos;
+            this.cdn.set(url, guardada);
+          } else {
+            motivo = `respuesta ${datos.status}`;
+          }
+        } catch (e) {
+          motivo = e.message.split("\n")[0];
+        }
       }
-      await ruta.fulfill(guardada);
+      if (!guardada) {
+        estado.cdnFallido = estado.cdnFallido || `${url} (${motivo})`;
+        await ruta.abort().catch(() => {});
+        return;
+      }
+      await ruta.fulfill(guardada).catch(() => {});
     });
   }
 
@@ -154,11 +172,15 @@ class CorredorValidacion {
   async pasar({ activo, topeEjecuciones, filtro, limite }) {
     const contexto = await this.navegador.newContext();
     const errores = [];
+    const estado = { cdnFallido: null, primeraExcepcion: null };
     try {
-      await this.servirCdnDeMemoria(contexto);
+      await this.servirCdnDeMemoria(contexto, estado);
       await contexto.addInitScript(prepararPagina, { activo, topeEjecuciones, filtro });
       const pagina = await contexto.newPage();
-      pagina.on("pageerror", (e) => errores.push(`excepción sin capturar: ${e.message}`));
+      pagina.on("pageerror", (e) => {
+        errores.push(`excepción sin capturar: ${e.message}`);
+        if (estado.primeraExcepcion === null) estado.primeraExcepcion = Date.now();
+      });
       pagina.on("console", (m) => {
         if (m.type() === "error") errores.push(`consola: ${m.text()}`);
       });
@@ -167,16 +189,32 @@ class CorredorValidacion {
       });
 
       const inicio = Date.now();
+      // Termina al pintar el resumen o «No se pudo cargar…». Si hay una excepción sin capturar y la página lleva 5 s sin
+      // apuntar casos nuevos, se corta ahí, como en pruebas/ayudas.mjs (`esperar`): un mutante que rompe la carga de un
+      // módulo de logica/ deja la página en «Cargando…» para siempre, y esperar el tiempo entero lo daría por «tiempo
+      // agotado», que no es el motivo.
       const espera = (async () => {
         await pagina.goto(`${this.origen}/validacion/index.html`, { timeout: limite });
-        await pagina.waitForFunction(
-          () =>
-            (window.ganchoValidacion && window.ganchoValidacion.terminado) ||
-            /^No se pudo cargar/.test(document.getElementById("estado-carga")?.textContent || ""),
-          null,
-          { timeout: 0, polling: 100 }
-        );
-        return "fin";
+        let casos = -1;
+        let desdeProgreso = Date.now();
+        for (;;) {
+          const ahora = await pagina.evaluate(() => ({
+            fin:
+              !!(window.ganchoValidacion && window.ganchoValidacion.terminado) ||
+              /^No se pudo cargar/.test(document.getElementById("estado-carga")?.textContent || ""),
+            casos: window.ganchoValidacion ? window.ganchoValidacion.resultados.length : 0,
+          }));
+          if (ahora.fin) return "fin";
+          if (ahora.casos !== casos) {
+            casos = ahora.casos;
+            desdeProgreso = Date.now();
+          }
+          if (estado.primeraExcepcion !== null && Date.now() - Math.max(estado.primeraExcepcion, desdeProgreso) > 5000) {
+            return "excepcion";
+          }
+          if (estado.cdnFallido) return "cdn";
+          await new Promise((resolver) => setTimeout(resolver, 200));
+        }
       })();
       // Si la página se cuelga (un bucle infinito deja el navegador sin responder), esta espera la corta desde fuera.
       let temporizador;
@@ -185,6 +223,7 @@ class CorredorValidacion {
         new Promise((resolver) => (temporizador = setTimeout(() => resolver("tiempo"), limite))),
       ]);
       clearTimeout(temporizador);
+      if (estado.cdnFallido) return { cdnFallido: estado.cdnFallido, ms: Date.now() - inicio };
       if (final === "tiempo") return { tiempo: true, ms: Date.now() - inicio };
       if (final && final.fallo) return { cargaFallida: `la página no ha llegado a abrirse: ${final.fallo.message}`, errores, ms: Date.now() - inicio };
 
@@ -194,11 +233,18 @@ class CorredorValidacion {
         resultados: window.ganchoValidacion ? window.ganchoValidacion.resultados : [],
         terminado: !!(window.ganchoValidacion && window.ganchoValidacion.terminado),
         estado: document.getElementById("estado-carga")?.textContent || "",
+        casosPintados: document.querySelectorAll(".caso").length,
         cobertura: window.__stryker__ ? window.__stryker__.mutantCoverage : undefined,
       }));
+      if (estado.cdnFallido) return { cdnFallido: estado.cdnFallido, ms: Date.now() - inicio };
       return {
         resultados: datos.resultados,
-        cargaFallida: datos.terminado ? null : datos.estado || "validacion/ no ha terminado",
+        casosPintados: datos.casosPintados,
+        cargaFallida: datos.terminado
+          ? null
+          : final === "excepcion"
+            ? `se ha parado tras una excepción sin capturar (la página dice «${datos.estado}»)`
+            : datos.estado || "validacion/ no ha terminado",
         cobertura: datos.cobertura,
         errores,
         ms: Date.now() - inicio,
@@ -219,8 +265,19 @@ class CorredorValidacion {
 
   async dryRun(opciones) {
     const pasada = await this.pasar({ limite: opciones.timeout });
+    if (pasada.cdnFallido) return { status: DryRunStatus.Error, errorMessage: `un CDN no ha respondido: ${pasada.cdnFallido}` };
     if (pasada.tiempo) return { status: DryRunStatus.Timeout, reason: `validacion/ no ha terminado en ${Math.round(opciones.timeout / 1000)} s` };
     if (pasada.cargaFallida) return { status: DryRunStatus.Error, errorMessage: `validacion/ no ha llegado a terminar: ${pasada.cargaFallida}` };
+    // Sin el gancho alrededor de cada caso (un cambio en cómo pinta validacion/index.html), la pasada saldría «sin casos»:
+    // todo pasaría por estático y casi todo «sobreviviría» sin que nada dijera por qué. Mejor no medir, con el motivo.
+    if (!pasada.resultados.length || pasada.resultados.length !== pasada.casosPintados) {
+      return {
+        status: DryRunStatus.Error,
+        errorMessage:
+          `validacion/ ha pintado ${pasada.casosPintados} casos y el gancho (window.ganchoValidacion) ha apuntado ` +
+          `${pasada.resultados.length}: validacion/index.html tiene que llamar a antes() y despues() alrededor de cada caso`,
+      };
+    }
     const tests = pasada.resultados.map((r) =>
       r.ok
         ? { id: r.id, name: r.id, status: TestStatus.Success, timeSpentMs: Math.round(r.ms) }
@@ -245,6 +302,9 @@ class CorredorValidacion {
       filtro: opciones.testFilter,
       limite: opciones.timeout,
     });
+    if (pasada.cdnFallido) {
+      return { status: MutantRunStatus.Error, errorMessage: `un CDN no ha respondido, y este mutante no se ha podido probar: ${pasada.cdnFallido}` };
+    }
     if (pasada.tiempo) return { status: MutantRunStatus.Timeout, reason: `validacion/ no ha terminado en ${Math.round(opciones.timeout / 1000)} s`, duration: pasada.ms };
 
     const mensajes = [
@@ -276,8 +336,8 @@ class CorredorValidacion {
 
 // Lo que no se muta: la clave de texto de `t(idioma, "clave")`. Cambiarla por "" (lo que hace Stryker con un texto)
 // deja una clave que no existe, y eso ya lo marca ESLint (`clave-i18n`: cada clave escrita tal cual existe en los cinco
-// diccionarios) en el mismo push. Contarlo aquí sería un «sobrevive» por cada mensaje, sin decir nada nuevo: en
-// logica/peso.js eran casi la mitad de los supervivientes. Lo que se pasa a la frase (las variables) sí se muta.
+// diccionarios) en el mismo push. Contarlo aquí sería un «sobrevive» por cada mensaje, sin decir nada nuevo (en
+// logica/peso.js, 10). Lo que se pasa a la frase (las variables) sí se muta.
 const claveDeTexto = {
   shouldIgnore(ruta) {
     if (!ruta.isStringLiteral() || ruta.listKey !== "arguments" || ruta.key !== 1) return undefined;
