@@ -335,8 +335,9 @@ diccionarios, solo texto, y cada clave nueva saldría como «sin caso» sin deci
 lo mira ESLint). En `main` no hay nada nuevo que medir: lo de `main` se midió en su rama.
 
 **Lo que la rama solo quita** no se puede medir: ya no hay línea que ejecutar ni que mutar, y quitar una línea también
-cambia lo que hace el código (una guarda `if (…) return;`, un sumando). El informe lo dice («solo quita líneas en
-`logica/x.js`, tras la línea N»), para que no parezca que la rama no toca `logica/`, y lo mira la revisión.
+cambia lo que hace el código (una guarda `if (…) return;`, un sumando). El informe lo dice («solo quita: en
+`logica/x.js` (tras la línea N)», «al principio» o «borra `logica/x.js`»), para que no parezca que la rama no toca
+`logica/`, y lo mira la revisión.
 
 **Cobertura** (en «En el navegador», sin pasada extra): mientras corre `validacion/`, Chromium cuenta cuántas veces se
 ejecuta cada trozo de cada módulo (la cobertura «precisa» de V8, por bloques: un `if` que no se cumple sale con 0
@@ -357,8 +358,10 @@ cambio es un «mutante»:
 - **sobrevive** si todo sigue en verde. Ese cambio en el código pasaría sin que nada lo notara, y casi siempre falta un
   caso. El ejemplo: con casos de 30 y 10 años, `edad >= 18` y `edad > 18` dan lo mismo; falta el de 18 justos;
 - **sin caso que lo recorra** si ningún caso pasa por esa línea (lo mismo que dice la cobertura, por otro lado);
-- **error al ejecutar** si no se ha podido probar (un CDN no ha respondido tras tres intentos): no cuenta en la
-  puntuación, y el resumen lo dice. Si son muchos, se vuelve a lanzar.
+- **error al ejecutar** si no se ha podido probar (un CDN no ha respondido tras tres intentos de 9 s): no cuenta en la
+  puntuación, y el resumen lo dice. Si son más que los probados (un navegador con el CDN caído se lleva enseguida un
+  mutante tras otro), la puntuación no mediría casi nada: la ejecución sale en rojo, «no se ha podido medir», y se
+  vuelve a lanzar.
 
 El resumen trae la puntuación (los que mueren entre los que mueren y los que no), cuántos hay de cada clase y una tabla
 con cada superviviente: dónde, qué cambio y por qué. Cada uno sale también como aviso en su línea. El informe completo
@@ -383,7 +386,7 @@ Cómo se hace, por si hay que tocarlo:
   recorre ninguno sale «sin caso» sin gastar una pasada. Sin el gancho (a mano, en «En el navegador») la página hace lo
   de siempre. **Si se cambia cómo pinta los casos, el gancho tiene que seguir llamándose alrededor de cada uno**: si no,
   la pasada de prueba lo nota (los casos pintados no cuadran con los apuntados) y la mutación sale en rojo con ese
-  motivo, en vez de dar a casi todos por supervivientes.
+  motivo en el resumen, en vez de dar a casi todos por supervivientes.
 - **Lo que no se muta**: la clave de `t(idioma, "clave")`. Cambiarla por `""` deja una clave que no existe, y eso ya lo
   marca ESLint (`clave-i18n`) en el mismo push; aquí sería un superviviente por cada mensaje (en `logica/peso.js`, 10).
   Lo que se pasa a la frase (las variables) sí se muta.
@@ -395,8 +398,9 @@ Cómo se hace, por si hay que tocarlo:
   almacén» se colgaron una vez, sin poderse repetir; con dos o tres, no se ha visto.
 - **A mano** («Run workflow» en Actions, **sobre una rama**), el campo **mutar** cambia lo nuevo de la rama por lo que
   se pida: `logica/peso.js`, `logica/peso.js:10-40` o `logica/peso.js:74`, varios separados por comas. Sirve para conocer
-  el nivel de un módulo entero. Se comprueba antes de empezar: una ruta que no existe (con sus mayúsculas) o algo que no
-  tiene esa forma sale en rojo con el motivo, en vez de «no da ningún mutante». En `main` no corre: allí la ejecución a
+  el nivel de un módulo entero. Se comprueba antes de empezar: una ruta que no existe (con sus mayúsculas), un tramo que
+  empieza después del final del archivo, solo comas o algo que no tiene esa forma sale en rojo con el motivo, en vez de
+  «no da ningún mutante». En `main` no corre: allí la ejecución a
   mano comparte cola con los pushes y no se cancela, y una mutación larga dejaría un arreglo urgente esperando hasta 45
   minutos para publicarse. Para medir lo que hay en `main`, vale una rama que apunte a `main`, sin cambios.
 
@@ -471,9 +475,10 @@ remoto (`git push origin --delete <rama>`).
      estaban en marcha; «peticiones a la nube de Firebase», la red de seguridad: algo ha intentado hablar con el
      Firebase de verdad.
    - **Mutación de lo nuevo**: en rojo solo si no ha podido medir. Lo normal es que `validacion/` no esté en verde
-     sin mutar («Initial test run failed»: se mira primero «En el navegador», que lo dice mejor), que un CDN no responda
-     en la pasada de prueba, que el gancho de `validacion/index.html` ya no se llame alrededor de cada caso, que
-     **mutar** esté mal escrito (lo dice el paso «¿Hay algo que mutar?») o que no haya terminado en 45 minutos
+     sin mutar (se mira primero «En el navegador», que lo dice mejor), que un CDN no responda en la pasada de prueba o
+     en casi todos los mutantes, o que el gancho de `validacion/index.html` ya no se llame alrededor de cada caso (el
+     resumen da el motivo de la pasada sin mutar; el registro, en la línea `ERROR DryRunExecutor`), que **mutar** esté
+     mal escrito (lo dice el paso «¿Hay algo que mutar?») o que no haya terminado en 45 minutos
      (demasiado que mutar: se mide a mano por partes, con «mutar»). Con supervivientes sigue en
      verde: no es un fallo, es el informe.
    - **ESLint**: `archivo:línea:columna  error  mensaje  (regla)`, agrupado por archivo. Cada mensaje de las reglas
