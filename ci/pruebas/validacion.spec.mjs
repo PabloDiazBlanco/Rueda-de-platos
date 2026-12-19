@@ -10,17 +10,24 @@
 //
 // Lo que no hace falta aquí: desregistrar el service worker y vaciar las cachés. Cada ejecución abre un navegador
 // nuevo, sin nada guardado, y validacion/ no registra el service worker.
+//
+// De paso, la cobertura de lo nuevo (15b-4, ../cobertura.mjs): qué líneas nuevas o cambiadas de logica/ en esta rama no
+// ejecuta ningún caso. Va al registro, al resumen y como avisos en las líneas; informa y no hace fallar la prueba (D5).
 
 import { test, expect } from "@playwright/test";
 import { vigilarErrores, esperar, alResumen } from "./ayudas.mjs";
+import { coberturaDeLaRama, informeDeCobertura, anotacionDeGitHub } from "../cobertura.mjs";
 
 // Lo más que se espera al contador. En la máquina de GitHub tarda unos segundos; el margen es para un CDN lento
 // (React y Babel vienen de esm.sh y unpkg), no para casos lentos. Tras una excepción sin capturar se corta a los
 // pocos segundos (ayudas.mjs, `esperar`).
 const LIMITE = 4 * 60 * 1000;
 
-test("validacion/: todos los casos en verde y la consola sin errores", async ({ page }) => {
+test("validacion/: todos los casos en verde y la consola sin errores", async ({ page, baseURL }) => {
   const vigilancia = vigilarErrores(page);
+  // Antes de abrir la página, para contar también lo que se ejecuta al cargar cada módulo. `resetOnNavigation: false`
+  // por si algo recarga la página: se suma todo.
+  await page.coverage.startJSCoverage({ resetOnNavigation: false });
   await page.goto("/validacion/index.html");
 
   // Termina de tres formas: con el resumen (al acabar todos los casos), con «No se pudo cargar app.jsx: …», o colgada
@@ -72,6 +79,19 @@ test("validacion/: todos los casos en verde y la consola sin errores", async ({ 
     total = Number(m[2]);
   }
   const errores = vigilancia.errores;
+
+  // La cobertura, antes de las comprobaciones (que paran la prueba al primer fallo): también sirve con algún caso en
+  // rojo. Si algo falla al medirla, se dice y se sigue: es un informe, no una prueba.
+  try {
+    const entradas = await page.coverage.stopJSCoverage();
+    const cobertura = informeDeCobertura(coberturaDeLaRama(entradas, new URL(baseURL).origin));
+    console.log("\n" + cobertura.consola);
+    if (process.env.GITHUB_ACTIONS) for (const a of cobertura.anotaciones) console.log(anotacionDeGitHub("warning", a));
+    alResumen(cobertura.resumen);
+  } catch (e) {
+    console.log(`\nCobertura de lo nuevo: no se ha podido medir (${e.message}).`);
+    alResumen(`### Cobertura de lo nuevo en logica/\n\n⚠️ No se ha podido medir: ${e.message}\n\n`);
+  }
 
   // Un informe que se lea sin abrir nada: el contador, los casos que fallan y los errores de la consola.
   const cabecera = {

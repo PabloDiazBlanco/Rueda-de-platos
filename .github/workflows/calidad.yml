@@ -4,7 +4,8 @@
 # validacion/ en verde y con la consola limpia, que las páginas que abre la gente arrancan, las rutas con sus
 # mayúsculas, el registro de cada archivo nuevo, CACHE_NAME y CACHE_CDN, las pruebas de functions/ (reglas de
 # Firestore, avisos y premium), ESLint (el código leído sin ejecutarlo, con las reglas de CLAUDE.md que se pueden
-# mirar así) y la app con sesión contra los emuladores de Firebase (dos aparatos, sin conexión...). Solo un push a
+# mirar así), la app con sesión contra los emuladores de Firebase (dos aparatos, sin conexión...) y, en las ramas, la
+# cobertura y la mutación de lo nuevo de logica/ (que informan y no bloquean). Solo un push a
 # main, y solo con todo en verde, publica la web en GitHub Pages: hasta ahora, cualquier push a main llegaba a todos
 # los usuarios sin que nada lo frenara.
 #
@@ -19,6 +20,13 @@ on:
     branches: ["**"]
   # Para lanzarlo a mano desde la pestaña Actions. Sobre main, vuelve a publicar lo último de main (con todo en verde).
   workflow_dispatch:
+    inputs:
+      mutar:
+        description: >-
+          Mutación: qué mutar en vez de lo nuevo de la rama, con el formato de Stryker (logica/peso.js o
+          logica/peso.js:10-40, varias separadas por comas). Vacío: lo nuevo de la rama. También sobre main.
+        required: false
+        default: ""
 
 # Lo mínimo: leer el repositorio. Los trabajos que necesitan algo más lo piden aparte.
 permissions:
@@ -130,8 +138,10 @@ jobs:
       run:
         working-directory: ci
     steps:
+      # Con toda la historia: la cobertura de lo nuevo (15b-4) compara con el punto donde la rama sale de main.
       - uses: actions/checkout@v7
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
@@ -200,6 +210,52 @@ jobs:
           name: informe-app
           path: ci/playwright-report/
           retention-days: 14
+
+  # La mutación de lo nuevo (punto 15b-4; documentacion/pruebas-automaticas.md, «Cobertura y mutación»): Stryker cambia a
+  # propósito las líneas de logica/ que trae la rama y pasa validacion/ con cada cambio; el que no hace fallar ningún caso
+  # «sobrevive» y sale en el resumen y como aviso en su línea. Informa y no bloquea (D5): con supervivientes sigue en
+  # verde, y solo sale en rojo si Stryker no ha podido medir (validacion/ en rojo sin mutar, por ejemplo). Solo en las
+  # ramas: lo de main ya se mutó en su rama, y «punta» no lo espera. A mano («Run workflow»), con `mutar`, lo que se
+  # pida, también en main.
+  mutacion:
+    name: Mutación de lo nuevo (logica/)
+    if: github.ref != 'refs/heads/main' || inputs.mutar != ''
+    runs-on: ubuntu-latest
+    # Cada mutante es una pasada de validacion/ (~2-5 s con dos navegadores a la vez): una rama corriente son minutos. Si
+    # una rama cambia mucho de logica/, este tope la corta; entonces se mide a mano por partes, con `mutar`.
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: ci
+    steps:
+      # Con toda la historia: compara con el punto donde la rama sale de main.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ci/package-lock.json
+      - name: Instalar ci/
+        run: npm ci --no-audit --no-fund
+      - name: Instalar Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Mutar lo nuevo y pasar validacion/ con cada cambio
+        env:
+          MUTAR: ${{ inputs.mutar }}
+        run: npm run mutacion
+      # El informe de Stryker (cada mutante sobre su línea, con los casos que lo matan), si ha llegado a escribirlo. Se
+      # descarga desde la ejecución y se abre index.html en el navegador.
+      - name: Guardar el informe
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: informe-mutacion
+          path: ci/informe-mutacion/
+          retention-days: 14
+          if-no-files-found: ignore
 
   functions:
     name: Pruebas de functions/ (reglas, avisos, premium)

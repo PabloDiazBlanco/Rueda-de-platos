@@ -110,6 +110,7 @@ export default [
     // lo generan las herramientas.
     ignores: [
       "local/**", ".claude/**", "**/node_modules/**", "_site/**", "ci/test-results/**", "ci/playwright-report/**",
+      "ci/informe-mutacion/**",
     ],
   },
   {
@@ -302,8 +303,9 @@ export default [
     },
   },
   {
-    // Lo que Playwright ejecuta dentro de la página (page.evaluate, waitForFunction) corre en el navegador.
-    files: ["ci/pruebas/**/*.mjs", "ci/pruebas-app/**/*.mjs"],
+    // Lo que Playwright ejecuta dentro de la página (page.evaluate, waitForFunction, addInitScript) corre en el
+    // navegador. El corredor de la mutación (15b-4) también abre validacion/ con Playwright.
+    files: ["ci/pruebas/**/*.mjs", "ci/pruebas-app/**/*.mjs", "ci/mutacion/corredor-validacion.mjs"],
     languageOptions: { globals: { ...globals.browser } },
   },
   {

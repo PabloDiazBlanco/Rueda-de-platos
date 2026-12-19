@@ -162,28 +162,56 @@
     return cargarApp({ base: "../", cacheTransformado: false });
   }
 
+  // Gancho para la mutación de ci/ (15b-4; documentacion/pruebas-automaticas.md, «Cobertura y mutación»). La prueba
+  // sin pantalla de ci/mutacion/ lo pone antes de cargar la página: así sabe qué caso se está ejecutando (Stryker apunta
+  // qué cambios recorre cada uno), puede pasar solo los casos que recorren un cambio y recoge el resultado de cada uno.
+  // Sin él, a mano o en «En el navegador», la página hace lo de siempre: todos los casos, sin avisar a nadie.
+  // - incluir(id): si devuelve false, el caso no se ejecuta ni se cuenta;
+  // - antes(id) y despues(id, resultado): alrededor de cada caso;
+  // - fin(): al acabar todos, después de pintar el resumen.
+  const gancho = window.ganchoValidacion || null;
+
+  // El identificador de un caso: su grupo y su nombre, como se leen en la página. Si dos casos de un grupo se llamaran
+  // igual, el segundo llevaría « (2)»: la mutación los distingue por aquí, y tiene que ser el mismo en cada carga.
+  function idsDeCasos(grupos) {
+    const vistos = new Map();
+    return grupos.map((g) =>
+      g.casos.map((c) => {
+        const base = `${g.grupo} › ${c.nombre}`;
+        const n = (vistos.get(base) || 0) + 1;
+        vistos.set(base, n);
+        return n === 1 ? base : `${base} (${n})`;
+      })
+    );
+  }
+
   // Un caso puede ser asíncrono (devolver una promesa): se espera a que termine. Desde noviembre de 2026 (R12), para
   // probar window.storage protegido (logica/versiones.js), que trabaja con promesas, y para leer el código fuente.
   async function renderResultados(grupos) {
     const cont = document.getElementById("resultados");
     let total = 0, ok = 0;
     cont.innerHTML = "";
+    const ids = idsDeCasos(grupos);
 
-    for (const g of grupos) {
+    for (const [gi, g] of grupos.entries()) {
       const div = document.createElement("div");
       div.className = "grupo";
       const h2 = document.createElement("h2");
       h2.textContent = g.grupo;
       div.appendChild(h2);
 
-      for (const c of g.casos) {
+      for (const [ci, c] of g.casos.entries()) {
+        const id = ids[gi][ci];
+        if (gancho && gancho.incluir && !gancho.incluir(id)) continue;
         total++;
+        if (gancho && gancho.antes) gancho.antes(id);
         let resultado;
         try {
           resultado = await c.ejecutar();
         } catch (err) {
           resultado = { ok: false, diffs: [], error: err.message };
         }
+        if (gancho && gancho.despues) gancho.despues(id, resultado);
         if (resultado.ok) ok++;
 
         const casoDiv = document.createElement("div");
@@ -230,6 +258,7 @@
     btn.textContent = "Volver a ejecutar";
     btn.onclick = () => location.reload();
     resumen.appendChild(btn);
+    if (gancho && gancho.fin) gancho.fin();
   }
 
   (async () => {

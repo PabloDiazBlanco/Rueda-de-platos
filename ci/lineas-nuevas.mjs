@@ -1,0 +1,128 @@
+// Qué líneas de logica/ trae una rama (15b-4; documentacion/pruebas-automaticas.md, «Cobertura y mutación»). Lo usan
+// la cobertura (pruebas/validacion.spec.mjs: qué líneas nuevas no ejecuta ningún caso) y la mutación (mutacion/mutar.mjs:
+// qué líneas se mutan). Las dos miran solo lo que cambia la rama, no toda la app: la idea de Pablo para el punto 15b es
+// que cada subtarea responda de lo suyo, y mutar toda logica/ en cada push serían horas.
+//
+// Solo Node y git, sin dependencias, como comprobaciones-fijas.mjs.
+
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const AQUI = path.dirname(fileURLToPath(import.meta.url));
+// La raíz del repositorio, como en playwright.config.mjs: la carpeta de encima de ci/, o RAIZ_APP si ci/ está instalado
+// fuera de OneDrive (donde `npm ci` choca con los `.bin` de solo lectura).
+export const RAIZ_APP = process.env.RAIZ_APP ? path.resolve(process.env.RAIZ_APP) : path.resolve(AQUI, "..");
+
+// Lo que se mira: los módulos de cálculo de logica/ (solo .js: no hay otra cosa ahí). Fuera, logica/i18n.js: son los
+// diccionarios de los cinco idiomas, solo texto. Cada texto nuevo sería una línea «sin caso» y un mutante que sobrevive
+// (ningún caso compara la traducción de una frase), y el informe se llenaría de ruido en cada rama que añade una clave.
+// Que las claves existan en los cinco ya lo mira ESLint (`clave-i18n`).
+export const FUERA = new Set(["logica/i18n.js"]);
+export function seMira(rel) {
+  return rel.startsWith("logica/") && rel.endsWith(".js") && !rel.slice("logica/".length).includes("/") && !FUERA.has(rel);
+}
+
+function git(...args) {
+  return execFileSync("git", args, { cwd: RAIZ_APP, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 });
+}
+
+// La base con la que se compara:
+// - BASE_COMPARACION, si se da (a mano, o desde el flujo de GitHub);
+// - si no, el punto donde la rama sale de main (origin/main en GitHub, main en el ordenador). En main, ese punto es el
+//   propio main: no hay nada nuevo que medir. Lo de main ya se midió en su rama antes de fusionarla (Pablo fusiona
+//   avanzando main, sin commit de fusión), y la mutación ni siquiera corre allí.
+// Devuelve null si no hay con qué comparar (un clon sin historia, sin main): quien llama lo dice y no mide nada.
+export function baseDeLaRama() {
+  const dada = (process.env.BASE_COMPARACION || "").trim();
+  if (dada && !/^0+$/.test(dada)) {
+    // Por su identificador completo: a mano se puede dar «main~3» o una etiqueta, y el informe dice qué commit era.
+    let base = dada;
+    try {
+      base = git("rev-parse", "--verify", `${dada}^{commit}`).trim();
+    } catch {
+      // No está en este clon: git dará el error al comparar, con su motivo.
+    }
+    return { base, como: `la base dada (${base.slice(0, 7)})` };
+  }
+  for (const rama of ["origin/main", "main"]) {
+    try {
+      const base = git("merge-base", "HEAD", rama).trim();
+      return { base, como: `donde la rama sale de ${rama} (${base.slice(0, 7)})` };
+    } catch {
+      // Esa rama no está en este clon: se prueba la siguiente.
+    }
+  }
+  return null;
+}
+
+// Lee la salida de `git diff -U0` y devuelve, por archivo, los números de línea (del archivo tal como está ahora) que
+// se añaden o cambian. Con -U0, cada trozo dice «@@ -a,b +c,d @@»: d líneas nuevas desde la c (sin «,d», una sola; con
+// d = 0, el trozo solo quita líneas y no deja ninguna nueva que medir).
+export function leerDiff(texto) {
+  const lineas = new Map();
+  let archivo = null;
+  for (const linea of texto.split("\n")) {
+    if (linea.startsWith("+++ ")) {
+      const destino = linea.slice(4).trim();
+      archivo = destino === "/dev/null" ? null : destino.replace(/^b\//, "");
+      continue;
+    }
+    const trozo = archivo && linea.match(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/);
+    if (!trozo) continue;
+    const desde = Number(trozo[1]);
+    const cuantas = trozo[2] === undefined ? 1 : Number(trozo[2]);
+    if (!lineas.has(archivo)) lineas.set(archivo, new Set());
+    for (let n = desde; n < desde + cuantas; n++) lineas.get(archivo).add(n);
+  }
+  return lineas;
+}
+
+// Las líneas nuevas o cambiadas de logica/ respecto a la base: Map «logica/x.js» → números de línea ordenados.
+// - Se compara con la carpeta tal como está (también lo que aún no está en un commit), como comprobaciones-fijas.mjs: a
+//   mano, avisa antes del commit; en GitHub, la carpeta es el commit.
+// - Un módulo nuevo que git aún no conoce cuenta entero.
+// - Con la detección de renombrados de git (la de serie): mover un archivo sin cambiarlo no trae líneas nuevas (mover
+//   un módulo de logica/ solo cambia sus registros, CLAUDE.md), y si se cambia algo al moverlo, solo cuenta lo cambiado.
+export function lineasNuevas(base) {
+  const mapa = leerDiff(git("diff", "-U0", "--no-color", "--no-ext-diff", base, "--", "logica/"));
+  for (const rel of git("ls-files", "--others", "--exclude-standard", "--", "logica/").split("\n").filter(Boolean)) {
+    const texto = fs.readFileSync(path.join(RAIZ_APP, rel), "utf8");
+    mapa.set(rel, new Set(texto.split("\n").map((_, i) => i + 1)));
+  }
+  const resultado = new Map();
+  for (const [rel, numeros] of [...mapa].sort(([a], [b]) => a.localeCompare(b))) {
+    if (seMira(rel) && numeros.size) resultado.set(rel, [...numeros].sort((a, b) => a - b));
+  }
+  return resultado;
+}
+
+// Agrupa números de línea seguidos en tramos [desde, hasta]: 3,4,5,9 → [3,5],[9,9].
+export function tramos(numeros) {
+  const lista = [];
+  for (const n of numeros) {
+    const ultimo = lista[lista.length - 1];
+    if (ultimo && n === ultimo[1] + 1) ultimo[1] = n;
+    else lista.push([n, n]);
+  }
+  return lista;
+}
+
+// Escribe los tramos como se leen: «12-15, 40, 52-53».
+export function tramosEnTexto(numeros) {
+  return tramos(numeros)
+    .map(([a, b]) => (a === b ? `${a}` : `${a}-${b}`))
+    .join(", ");
+}
+
+// ¿La línea tiene código que se ejecuta? Las que no (en blanco, solo un comentario, o solo el cierre de un bloque: «}»,
+// «});», «]») no se cuentan: no dicen nada de si un caso pasa por ahí, y un cierre sin ejecutar ya sale con la línea que
+// abre su bloque. Es una lectura por líneas, no un analizador: una línea de en medio de un comentario /* … */ que no
+// empieza por «*» contaría como código. La app escribe los comentarios con «//», así que no pasa.
+export function esLineaDeCodigo(texto) {
+  const t = texto.trim();
+  if (!t) return false;
+  if (t.startsWith("//") || t.startsWith("/*") || t.startsWith("*")) return false;
+  return !/^[\s})\];,]*$/.test(t);
+}

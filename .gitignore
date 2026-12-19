@@ -25,6 +25,9 @@ node_modules/
 ci/test-results/
 ci/playwright-report/
 ci/blob-report/
+# El informe de la mutación (Stryker, 15b-4): HTML y JSON de cada ejecución. La copia en la que trabaja va fuera del
+# repositorio (ci/mutacion/mutar.mjs, `tempDirName`).
+ci/informe-mutacion/
 
 # ---------- Firebase CLI ----------
 .firebase/
