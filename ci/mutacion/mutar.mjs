@@ -55,13 +55,17 @@ function queMutar() {
   return { patrones, como: `las líneas nuevas o cambiadas de logica/ (comparado con ${comparacion.como})`, base: comparacion.como };
 }
 
-// El texto original que cambia el mutante, para el informe: las líneas que ocupa, recortadas.
+// El texto original que cambia el mutante, para el informe: las líneas que ocupa, recortadas. En lo que devuelve
+// Stryker (el formato común de sus informes), las líneas y las columnas empiezan en 1, y la del final es la primera que
+// ya no cuenta: con columnas desde 0 se comía la primera letra («dioma» por «idioma»).
 function textoOriginal(rel, ubicacion) {
   try {
     const lineas = fs.readFileSync(path.join(RAIZ_APP, rel), "utf8").split("\n");
     const { start, end } = ubicacion;
-    if (start.line === end.line) return lineas[start.line - 1].slice(start.column, end.column);
-    const trozo = [lineas[start.line - 1].slice(start.column), ...lineas.slice(start.line, end.line - 1), lineas[end.line - 1].slice(0, end.column)];
+    const desde = start.column - 1;
+    const hasta = end.column - 1;
+    if (start.line === end.line) return lineas[start.line - 1].slice(desde, hasta);
+    const trozo = [lineas[start.line - 1].slice(desde), ...lineas.slice(start.line, end.line - 1), lineas[end.line - 1].slice(0, hasta)];
     return trozo.join("\n");
   } catch {
     return "";
