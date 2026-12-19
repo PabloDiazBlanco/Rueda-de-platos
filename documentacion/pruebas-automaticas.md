@@ -329,9 +329,14 @@ toda la app en cada push serían horas). Lo de `ui/` lo cubren las pruebas de la
 
 **Lo nuevo de la rama** (`ci/lineas-nuevas.mjs`): las líneas que se añaden o cambian en `logica/*.js` desde el punto
 donde la rama sale de `main` (`git diff`), con la carpeta tal como está (también lo que aún no está en un commit) y un
-módulo nuevo entero. Mover un archivo sin cambiarlo no trae nada (git ve el renombrado). Fuera queda `logica/i18n.js`:
-son los diccionarios, solo texto, y cada clave nueva saldría como «sin caso» sin decir nada (que existan en los cinco
-idiomas ya lo mira ESLint). En `main` no hay nada nuevo que medir: lo de `main` se midió en su rama.
+módulo nuevo entero. Mover un archivo sin cambiarlo no trae nada (git ve el renombrado; en el ordenador, solo después de
+`git add`: un `mv` sin más lo ve como un archivo nuevo y cuenta entero). Fuera queda `logica/i18n.js`: son los
+diccionarios, solo texto, y cada clave nueva saldría como «sin caso» sin decir nada (que existan en los cinco idiomas ya
+lo mira ESLint). En `main` no hay nada nuevo que medir: lo de `main` se midió en su rama.
+
+**Lo que la rama solo quita** no se puede medir: ya no hay línea que ejecutar ni que mutar, y quitar una línea también
+cambia lo que hace el código (una guarda `if (…) return;`, un sumando). El informe lo dice («solo quita líneas en
+`logica/x.js`, tras la línea N»), para que no parezca que la rama no toca `logica/`, y lo mira la revisión.
 
 **Cobertura** (en «En el navegador», sin pasada extra): mientras corre `validacion/`, Chromium cuenta cuántas veces se
 ejecuta cada trozo de cada módulo (la cobertura «precisa» de V8, por bloques: un `if` que no se cumple sale con 0
@@ -344,14 +349,16 @@ aunque su función se ejecute). `ci/cobertura.mjs` lo pasa a líneas y lo cruza 
 - un módulo que `validacion/` no carga sale con todas sus líneas nuevas sin caso, y lo dice.
 
 **Mutación** (trabajo propio, `ci/mutacion/`): Stryker cambia a propósito, una a una, las líneas nuevas (un `>=` por
-`>`, un `&&` por `||`, un `return x` por nada, una condición por `true`...) y pasa `validacion/` con cada cambio. Cada
+`>`, un `&&` por `||`, una condición por `true`, el cuerpo de un bloque por uno vacío...) y pasa `validacion/` con cada cambio. Cada
 cambio es un «mutante»:
 - **muere** si algún caso falla con él (o la página no carga, o hay un error en la consola: lo mismo que pone en rojo
   «En el navegador»). Los casos lo notan;
 - **muere por tiempo** si se queda en un bucle sin fin (Stryker cuenta las veces que pasa por el cambio y corta);
 - **sobrevive** si todo sigue en verde. Ese cambio en el código pasaría sin que nada lo notara, y casi siempre falta un
   caso. El ejemplo: con casos de 30 y 10 años, `edad >= 18` y `edad > 18` dan lo mismo; falta el de 18 justos;
-- **sin caso que lo recorra** si ningún caso pasa por esa línea (lo mismo que dice la cobertura, por otro lado).
+- **sin caso que lo recorra** si ningún caso pasa por esa línea (lo mismo que dice la cobertura, por otro lado);
+- **error al ejecutar** si no se ha podido probar (un CDN no ha respondido tras tres intentos): no cuenta en la
+  puntuación, y el resumen lo dice. Si son muchos, se vuelve a lanzar.
 
 El resumen trae la puntuación (los que mueren entre los que mueren y los que no), cuántos hay de cada clase y una tabla
 con cada superviviente: dónde, qué cambio y por qué. Cada uno sale también como aviso en su línea. El informe completo
@@ -365,21 +372,33 @@ Cómo se hace, por si hay que tocarlo:
   antes de que cargue nada**: así vale también para lo que se ejecuta al cargar un módulo.
 - Cada mutante, en una página recién abierta, sin nada guardado: un mutante puede dejar datos o temporizadores rotos.
   React, lucide-react y Babel se piden a los CDN una vez y se sirven de memoria después (cargar la página cuesta ~2 s, y
-  un CDN lento no debe parecer un mutante colgado).
+  un CDN lento no debe parecer un mutante colgado). Si el CDN falla, esa pasada sale como «error al ejecutar», no como
+  un muerto.
+- Si un mutante rompe la carga de un módulo (lanza al evaluarlo), `validacion/` se queda en «Cargando…»: tras una
+  excepción sin capturar, la pasada se corta a los 5 s sin casos nuevos (como «En el navegador») y el mutante muere por
+  «la página carga», sin esperar el tiempo entero.
 - **Cobertura por caso**: `validacion/index.html` tiene un gancho opcional (`window.ganchoValidacion`) que el corredor
   pone antes de cargarla. Dice qué caso está corriendo (su grupo y su nombre), deja pasar solo los casos pedidos y
   apunta su resultado. Con eso Stryker sabe qué casos pasan por cada mutante y lo prueba solo con esos; uno que no
   recorre ninguno sale «sin caso» sin gastar una pasada. Sin el gancho (a mano, en «En el navegador») la página hace lo
-  de siempre. **Si se cambia cómo pinta los casos, el gancho tiene que seguir llamándose alrededor de cada uno.**
+  de siempre. **Si se cambia cómo pinta los casos, el gancho tiene que seguir llamándose alrededor de cada uno**: si no,
+  la pasada de prueba lo nota (los casos pintados no cuadran con los apuntados) y la mutación sale en rojo con ese
+  motivo, en vez de dar a casi todos por supervivientes.
 - **Lo que no se muta**: la clave de `t(idioma, "clave")`. Cambiarla por `""` deja una clave que no existe, y eso ya lo
-  marca ESLint (`clave-i18n`) en el mismo push; aquí sería un superviviente por cada mensaje (en `logica/peso.js`, casi la
-  mitad). Lo que se pasa a la frase (las variables) sí se muta.
+  marca ESLint (`clave-i18n`) en el mismo push; aquí sería un superviviente por cada mensaje (en `logica/peso.js`, 10).
+  Lo que se pasa a la frase (las variables) sí se muta.
 - **Cuánto tarda**: cada mutante, ~4-5 s (cargar la app y los casos que lo recorren), con dos navegadores a la vez. Una
   rama corriente da decenas de mutantes: un par de minutos. `logica/peso.js` entero son ~300 (unos 7 minutos con tres
-  navegadores). El trabajo tiene 45 minutos: una rama que cambie mucho de `logica/` se mide a mano por partes.
-- **A mano** («Run workflow» en Actions, sobre una rama o sobre `main`), el campo **mutar** cambia lo nuevo de la rama
-  por lo que se pida, con el formato de Stryker: `logica/peso.js`, `logica/peso.js:10-40`, varios separados por comas.
-  Sirve para conocer el nivel de un módulo entero.
+  navegadores). El trabajo tiene 45 minutos: una rama que cambie mucho de `logica/` se mide a mano por partes. Una rama
+  que no toca `logica/` no instala nada: un primer paso sin dependencias (`mutacion/hay-que-mutar.mjs`) dice «nada que
+  mutar» en segundos. Con muchos navegadores a la vez (seis, en el ordenador de la revisión) unos casos de «Entreno:
+  almacén» se colgaron una vez, sin poderse repetir; con dos o tres, no se ha visto.
+- **A mano** («Run workflow» en Actions, **sobre una rama**), el campo **mutar** cambia lo nuevo de la rama por lo que
+  se pida: `logica/peso.js`, `logica/peso.js:10-40` o `logica/peso.js:74`, varios separados por comas. Sirve para conocer
+  el nivel de un módulo entero. Se comprueba antes de empezar: una ruta que no existe (con sus mayúsculas) o algo que no
+  tiene esa forma sale en rojo con el motivo, en vez de «no da ningún mutante». En `main` no corre: allí la ejecución a
+  mano comparte cola con los pushes y no se cancela, y una mutación larga dejaría un arreglo urgente esperando hasta 45
+  minutos para publicarse. Para medir lo que hay en `main`, vale una rama que apunte a `main`, sin cambios.
 
 **Qué se hace con lo que sale** (D5 del punto 15b: informa, no bloquea). Cada línea sin caso y cada superviviente de la
 rama va a la revisión independiente de la subtarea, y se decide uno a uno:
@@ -396,9 +415,14 @@ Medido el día que se montó, para tener una referencia (con `validacion/` de en
   de código (8274 de 8675). Lo que menos: `menu-generador.js` (~50 %: `generateMenu` es aleatorio y `validacion/` no lo
   pasa, `CLAUDE.md`), `seleccion.js` (~46 %) y `comida-calculo.js` (~72 %);
 - **mutación de `logica/peso.js` entero**: 141 de 292 mutantes mueren (~48 %; aparte, 10 claves de `t()` sin mutar).
-  De los 113 que sobreviven, 76 son textos que ningún caso compara letra a letra (los nombres cortos de los meses y de
-  los días, los motivos de una pesada rara). 38 salen sin caso, casi todos en las ramas de `evaluarTendencia` que
-  ningún caso recorre (líneas 139-173).
+  Sobreviven 113, y 76 de ellos son textos que ningún caso compara letra a letra (los nombres cortos de los meses y de
+  los días, los motivos de una pesada rara). Aparte, 38 salen sin caso, casi todos en las ramas de `evaluarTendencia`
+  que ningún caso recorre (líneas 139-173).
+
+**La prueba de la subfase** (rama `15b-4-prueba-mutacion`, que no se fusiona): una línea de `formatFechaCorta`
+(`logica/peso.js`, el mes delante en euskera) reescrita sin cambiar lo que hace. Con su caso, sus 8 mutantes mueren. Con el
+caso reducido al español (sin los otros cuatro idiomas), los que lo matan solo con el euskera (`idioma === "eu"` → `false`,
+`"eu"` → `""`) pasan a **sobrevivir**, probados con ese caso, y la rama del euskera sale sin caso.
 
 ## Publicar
 
@@ -446,9 +470,11 @@ remoto (`git push origin --delete <rama>`).
      botón, por ejemplo), y una captura de cada pestaña abierta. «No se ha podido hablar con los emuladores» es que no
      estaban en marcha; «peticiones a la nube de Firebase», la red de seguridad: algo ha intentado hablar con el
      Firebase de verdad.
-   - **Mutación de lo nuevo**: en rojo solo si Stryker no ha podido medir. Lo normal es que `validacion/` no esté en verde
-     sin mutar («Initial test run failed»: se mira primero «En el navegador», que lo dice mejor) o que no haya
-     terminado en 45 minutos (demasiado que mutar: se mide a mano por partes, con «mutar»). Con supervivientes sigue en
+   - **Mutación de lo nuevo**: en rojo solo si no ha podido medir. Lo normal es que `validacion/` no esté en verde
+     sin mutar («Initial test run failed»: se mira primero «En el navegador», que lo dice mejor), que un CDN no responda
+     en la pasada de prueba, que el gancho de `validacion/index.html` ya no se llame alrededor de cada caso, que
+     **mutar** esté mal escrito (lo dice el paso «¿Hay algo que mutar?») o que no haya terminado en 45 minutos
+     (demasiado que mutar: se mide a mano por partes, con «mutar»). Con supervivientes sigue en
      verde: no es un fallo, es el informe.
    - **ESLint**: `archivo:línea:columna  error  mensaje  (regla)`, agrupado por archivo. Cada mensaje de las reglas
      propias dice qué hacer. En GitHub, cada error sale además como anotación en la página de la ejecución (GitHub
@@ -619,6 +645,11 @@ Por eso `CLAUDE.md` mantiene que nada se sube sin verificarlo antes.
 no cambie el resultado de un día para otro. Se suben a mano, de una en una, con su ejecución en verde en una rama.
 Las acciones de GitHub (`actions/checkout`…) van por su versión mayor (`@v7`): son de GitHub y dentro de una
 mayor no cambian nada que se use aquí.
+
+`npm audit` sobre `ci/` da avisos moderados de dependencias de las herramientas (con Stryker, 15b-4, se sumaron tres:
+`qs` por `typed-rest-client`, y `minimatch` por `@stryker-mutator/core`). Se dejan a propósito: todo `ci/` corre solo en
+la máquina de GitHub o en el ordenador, con entradas propias (ni datos de usuarios ni nada que llegue de fuera), y
+nada de `ci/` se publica. Se revisan al subir de versión cada herramienta.
 
 ## Lo que viene
 
