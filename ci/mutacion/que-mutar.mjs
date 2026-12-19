@@ -15,7 +15,10 @@ export function leerMutar(dado) {
   const patrones = [];
   const errores = [];
   const enLogica = new Set(fs.readdirSync(path.join(RAIZ_APP, "logica")));
-  for (const trozo of dado.split(",").map((p) => p.trim()).filter(Boolean)) {
+  const trozos = dado.split(",").map((p) => p.trim()).filter(Boolean);
+  // Solo comas y espacios: no pide nada. Mejor decirlo que medir lo de la rama sin que quien lo lanzó lo sepa.
+  if (!trozos.length) errores.push(`«${dado}»: no pide ningún archivo`);
+  for (const trozo of trozos) {
     const m = trozo.match(/^logica\/([^/:]+\.js)(?::(\d+)(?:-(\d+))?)?$/);
     if (!m) {
       errores.push(`«${trozo}»: no es «logica/archivo.js», «logica/archivo.js:desde-hasta» ni «logica/archivo.js:línea»`);
@@ -35,6 +38,12 @@ export function leerMutar(dado) {
     const b = hasta === undefined ? a : Number(hasta);
     if (a < 1 || b < a) {
       errores.push(`«${trozo}»: el tramo tiene que ir de una línea a otra igual o mayor, desde la 1`);
+      continue;
+    }
+    // Un tramo que empieza después del final no da ningún mutante, y el resumen preguntaría si son comentarios.
+    const total = fs.readFileSync(path.join(RAIZ_APP, "logica", nombre), "utf8").replace(/\n$/, "").split("\n").length;
+    if (a > total) {
+      errores.push(`«${trozo}»: logica/${nombre} tiene ${total} líneas`);
       continue;
     }
     patrones.push(`logica/${nombre}:${a}-${b}`);

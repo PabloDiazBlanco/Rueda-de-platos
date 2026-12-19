@@ -67,10 +67,17 @@ export function leerDiff(texto) {
   const nuevas = new Map();
   const huecos = new Map();
   let archivo = null;
+  let origen = null;
   for (const linea of texto.split("\n")) {
+    if (linea.startsWith("--- ")) {
+      origen = linea.slice(4).trim().replace(/^a\//, "");
+      continue;
+    }
     if (linea.startsWith("+++ ")) {
       const destino = linea.slice(4).trim();
       archivo = destino === "/dev/null" ? null : destino.replace(/^b\//, "");
+      // Un módulo borrado entero (`+++ /dev/null`): un hueco «0» del archivo de antes, que el informe dice como «borra».
+      if (!archivo && origen && origen !== "/dev/null") huecos.set(origen, [0]);
       continue;
     }
     const trozo = archivo && linea.match(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/);
@@ -124,10 +131,18 @@ export function cambiosDeLaRama(base) {
 }
 
 // Lo que se dice cuando la rama no añade ni cambia líneas de logica/: si solo quita alguna, dónde.
+// «en logica/x.js (al principio, tras la línea 40)», o «borra logica/x.js» si el archivo ya no existe (un módulo quitado
+// entero no deja líneas en el diff del lado nuevo).
+export function dondeSeQuita(rel, lista) {
+  if (!fs.existsSync(path.join(RAIZ_APP, rel))) return `borra ${rel}`;
+  const sitios = lista.map((n) => (n === 0 ? "al principio" : `tras la línea ${n}`));
+  return `en ${rel} (${sitios.join(", ")})`;
+}
+
 export function sinLineasNuevas(huecos, como) {
-  const donde = [...huecos].map(([rel, lista]) => `${rel} (tras la línea ${lista.join(", ")})`);
+  const donde = [...huecos].map(([rel, lista]) => dondeSeQuita(rel, lista));
   return donde.length
-    ? `la rama no añade ni cambia líneas de logica/, solo quita en ${donde.join("; ")}: no queda línea que medir ` +
+    ? `la rama no añade ni cambia líneas de logica/, solo quita: ${donde.join("; ")}. No queda línea que medir ` +
         `(comparado con ${como}). Lo quitado lo mira la revisión`
     : `la rama no añade ni cambia líneas de logica/ (comparado con ${como})`;
 }

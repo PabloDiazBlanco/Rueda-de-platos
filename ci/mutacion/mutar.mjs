@@ -36,6 +36,7 @@ import { queMutar } from "./que-mutar.mjs";
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const INFORME = path.join(AQUI, "..", "informe-mutacion");
+const MOTIVO = path.join(os.tmpdir(), `motivo-pasada-de-prueba-${process.pid}.txt`);
 
 function alResumen(texto) {
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, texto);
@@ -95,6 +96,7 @@ async function principal() {
   // functions/package.json). Lo demás no hace falta y solo hace la copia lenta.
   process.chdir(RAIZ_APP);
   fs.rmSync(INFORME, { recursive: true, force: true });
+  process.env.MOTIVO_PASADA_DE_PRUEBA = MOTIVO;
   const stryker = new Stryker({
     plugins: [path.join(AQUI, "corredor-validacion.mjs")],
     testRunner: "validacion",
@@ -139,6 +141,18 @@ async function principal() {
 
   const mutantes = await stryker.runMutationTest();
   console.log(informe(mutantes, plan));
+  // Si los que no se han podido probar (un CDN caído en un navegador, que se lleva enseguida un mutante tras otro) son
+  // más que los probados, la puntuación de arriba casi no mide nada: es el «no se ha podido medir» de D5, en rojo.
+  const sinProbar = mutantes.filter((m) => m.status === "RuntimeError").length;
+  const probados = mutantes.filter((m) => ["Killed", "Timeout", "Survived"].includes(m.status)).length;
+  if (sinProbar > probados) {
+    const texto =
+      `Mutación de lo nuevo: no se ha podido medir: ${sinProbar} mutantes no se han podido probar y solo ${probados} sí ` +
+      "(casi siempre, un CDN que no responde). Se vuelve a lanzar.";
+    console.error(texto);
+    alResumen(`❌ ${texto}\n\n`);
+    return 1;
+  }
   return 0;
 }
 
@@ -216,8 +230,16 @@ function informe(mutantes, { como, pedido, huecos }) {
 principal().then(
   (codigo) => process.exit(codigo),
   (e) => {
+    let motivo = "";
+    try {
+      motivo = fs.readFileSync(MOTIVO, "utf8").trim();
+      fs.rmSync(MOTIVO, { force: true });
+    } catch {
+      // Sin archivo: no ha fallado la pasada de prueba, sino otra cosa (el error de Stryker lo dice).
+    }
     console.error(`Mutación de lo nuevo: Stryker no ha podido terminar: ${e && e.stack ? e.stack : e}`);
-    alResumen(`### Mutación de lo nuevo en logica/\n\n❌ Stryker no ha podido terminar: ${String(e && e.message ? e.message : e).split("\n")[0]}\n\n`);
+    const porque = motivo ? `la pasada sin mutar no ha salido bien: ${motivo}` : String(e && e.message ? e.message : e).split("\n")[0];
+    alResumen(`### Mutación de lo nuevo en logica/\n\n❌ Stryker no ha podido terminar: ${porque}\n\n`);
     process.exit(1);
   }
 );

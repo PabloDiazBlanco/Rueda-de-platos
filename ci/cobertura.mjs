@@ -11,7 +11,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { RAIZ_APP, baseDeLaRama, cambiosDeLaRama, sinLineasNuevas, esLineaDeCodigo, tramos, tramosEnTexto } from "./lineas-nuevas.mjs";
+import { RAIZ_APP, baseDeLaRama, cambiosDeLaRama, dondeSeQuita, sinLineasNuevas, esLineaDeCodigo, tramos, tramosEnTexto } from "./lineas-nuevas.mjs";
 
 // Chromium da la cobertura «precisa» de V8 (Playwright la pide con el detalle por bloques): por cada función, una lista
 // de tramos del código fuente (desde y hasta, en caracteres) con las veces que se ha ejecutado. Los tramos van unos
@@ -140,8 +140,8 @@ export function informeDeCobertura(resultado) {
 // Donde la rama, además, solo quita líneas: no hay línea que medir, y se dice para que lo mire la revisión.
 export function notaDeHuecos(huecos) {
   if (!huecos || !huecos.size) return "";
-  const donde = [...huecos].map(([rel, lista]) => `${rel} (tras la línea ${lista.join(", ")})`);
-  return ` Además, la rama solo quita líneas en ${donde.join("; ")}: ahí no queda línea que medir.`;
+  const donde = [...huecos].map(([rel, lista]) => dondeSeQuita(rel, lista));
+  return ` Además, la rama solo quita: ${donde.join("; ")}. Ahí no queda línea que medir.`;
 }
 
 // En GitHub Actions, una anotación es una línea con un formato fijo en la salida del paso. Los saltos de línea y los

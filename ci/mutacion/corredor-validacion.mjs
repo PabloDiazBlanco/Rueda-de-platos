@@ -137,7 +137,7 @@ class CorredorValidacion {
   // React, lucide-react y Babel vienen de esm.sh y unpkg. La primera vez se piden de verdad y se guardan; después se
   // sirven de memoria, con su estado y sus cabeceras (las de CORS hacen falta: Babel lleva `integrity` y `crossorigin`).
   // Una redirección también se guarda tal cual: el navegador la sigue y la siguiente dirección pasa otra vez por aquí.
-  // Si el CDN falla (no contesta, o contesta con un error), se reintenta dos veces más, y si sigue fallando se apunta en
+  // Si el CDN falla (no contesta en 9 s, o contesta con un error), se reintenta dos veces más, y si sigue fallando se apunta en
   // `estado.cdnFallido`: esa pasada no dice nada del mutante (la página se quedaría colgada o con un error en la consola,
   // y se contaría como muerto sin serlo), así que sale como «error al ejecutar», que no cuenta en la puntuación.
   async servirCdnDeMemoria(contexto, estado) {
@@ -147,7 +147,9 @@ class CorredorValidacion {
       let motivo = "";
       for (let intento = 1; !guardada && intento <= 3; intento++) {
         try {
-          const respuesta = await ruta.fetch({ maxRedirects: 0, timeout: 30000 });
+          // 9 s por intento: los tres caben en el tiempo de un mutante (30 s más lo de sus casos). Con 30 s cada uno, un CDN
+          // que no contesta acababa antes en «tiempo agotado» que aquí, y contaba como muerto.
+          const respuesta = await ruta.fetch({ maxRedirects: 0, timeout: 9000 });
           const datos = { status: respuesta.status(), headers: respuesta.headers(), body: await respuesta.body() };
           if (datos.status < 400) {
             guardada = datos;
@@ -263,7 +265,22 @@ class CorredorValidacion {
     }
   }
 
+  // Si la pasada de prueba falla, Stryker lo dice en su registro («ERROR DryRunExecutor») y luego lanza un error genérico
+  // («Something went wrong in the initial test run»). Para que el resumen de GitHub diga el motivo de verdad, se deja
+  // también en el archivo que nombra MOTIVO_PASADA_DE_PRUEBA (lo pone mutar.mjs; el corredor corre en otro proceso).
   async dryRun(opciones) {
+    const resultado = await this.pasadaDePrueba(opciones);
+    if (resultado.status !== DryRunStatus.Complete && process.env.MOTIVO_PASADA_DE_PRUEBA) {
+      try {
+        fs.writeFileSync(process.env.MOTIVO_PASADA_DE_PRUEBA, resultado.errorMessage || resultado.reason || "");
+      } catch {
+        // Solo es para el resumen: el registro ya lo trae.
+      }
+    }
+    return resultado;
+  }
+
+  async pasadaDePrueba(opciones) {
     const pasada = await this.pasar({ limite: opciones.timeout });
     if (pasada.cdnFallido) return { status: DryRunStatus.Error, errorMessage: `un CDN no ha respondido: ${pasada.cdnFallido}` };
     if (pasada.tiempo) return { status: DryRunStatus.Timeout, reason: `validacion/ no ha terminado en ${Math.round(opciones.timeout / 1000)} s` };
