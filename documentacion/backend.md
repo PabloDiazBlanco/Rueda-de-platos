@@ -186,7 +186,8 @@ repositorio: es un documento interno. Aquí, solo cómo funciona el script.
 - **`borrar`** hace lo mismo que «Eliminar cuenta» (`borrarCuenta.js`): cancela en Stripe lo vivo (si falla, o si la
   cuenta guarda datos de Stripe y no hay clave, **no borra nada**), borra `users/{uid}` entero, la cuenta de Auth y otra
   vez los datos. Con datos de Stripe, antes de preguntar **lee** las suscripciones del cliente con la clave dada y las
-  enseña (también con `--simular`). **Una diferencia con la función, a propósito**: si Stripe dice que el cliente o la
+  enseña (también con `--simular`); si la ficha dice premium activo y no ve ninguna viva, avisa de que se compruebe la
+  clave. **Una diferencia con la función, a propósito**: si Stripe dice que el cliente o la
   suscripción no existen, el script **para sin borrar**. Es lo que contesta Stripe con una clave del otro modo (test o
   live) o de otra cuenta, y la suscripción seguiría cobrando. Solo si de verdad se borró en el panel de Stripe, se vuelve
   a lanzar con `--stripe-no-existe`, y la línea del registro lo apunta. Después **comprueba que no queda nada** (ficha, subcolecciones, cuenta) y lo dice; si queda algo, sale
@@ -232,9 +233,9 @@ repositorio: es un documento interno. Aquí, solo cómo funciona el script.
   un uid con barras no se acepta, que la exportación lleva todo y nada de otra cuenta (también de una sin ficha), dónde se
   puede escribir (repositorios y OneDrive), el orden con Stripe (solo lo vivo; un «no existe», un fallo o la falta de
   clave no borran nada; la lectura de `--simular` no cancela), que no se toca otra cuenta, que «queda algo» se dice, la
-  confirmación de la línea de órdenes y los huérfanos (también más de 100). Sin automatizar: las dos preguntas de
-  producción por la línea de órdenes (con los emuladores el destino nunca es producción; lo que se pregunta sí se prueba,
-  `confirmaciones`) y la salida «⚠ Queda algo» de la línea de órdenes (haría falta un Auth que no borre dentro del
+  confirmación de la línea de órdenes y los huérfanos (también más de 100). Las dos preguntas de producción se prueban
+  con el lector de verdad (`confirmar`, con la entrada por una tubería), no por la línea de órdenes entera: con los
+  emuladores el destino nunca es producción. Sin automatizar: la salida «⚠ Queda algo» de la línea de órdenes (haría falta un Auth que no borre dentro del
   proceso hijo; el resultado en el que se apoya sí se prueba). Contra `dev` o `prod` no se prueba solo: lo lanza Pablo.
 
 ## Notificaciones push

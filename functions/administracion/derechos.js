@@ -87,8 +87,8 @@ function comprobarSalida(salida, env = process.env) {
 // pregunta, el primero se tragaría las líneas siguientes si llegan juntas (por una tubería, como en las pruebas). Si la
 // entrada se cierra sin respuesta, la pregunta devuelve null. Hay que cerrarlo al acabar (si no, con un terminal, el
 // proceso no termina).
-function lectorDeLineas() {
-  const rl = readline.createInterface({ input: process.stdin, terminal: false });
+function lectorDeLineas(entrada = process.stdin, salida = process.stdout) {
+  const rl = readline.createInterface({ input: entrada, terminal: false });
   const pendientes = [];
   const esperando = [];
   let cerrado = false;
@@ -99,7 +99,7 @@ function lectorDeLineas() {
   });
   return {
     preguntar(texto) {
-      process.stdout.write(texto);
+      salida.write(texto);
       if (pendientes.length) return Promise.resolve(pendientes.shift());
       if (cerrado) return Promise.resolve(null);
       return new Promise((resolver) => esperando.push(resolver));
@@ -109,6 +109,21 @@ function lectorDeLineas() {
 }
 
 const linea = (texto = "") => process.stdout.write(texto + "\n");
+
+// Las preguntas de antes de borrar (`confirmaciones` de cuenta.js), una tras otra con el mismo lector. Devuelve si todas
+// coinciden. Aparte, con la entrada y la salida como parámetros, para poder probar las dos de producción sin producción.
+async function confirmar(destino, usuario, uid, entrada = process.stdin, salida = process.stdout) {
+  const lector = lectorDeLineas(entrada, salida);
+  try {
+    for (const { pregunta, esperado } of c.confirmaciones(destino, usuario, uid)) {
+      const respuesta = await lector.preguntar(pregunta);
+      if (respuesta === null || respuesta.trim() !== esperado) return false;
+    }
+    return true;
+  } finally {
+    lector.cerrar();
+  }
+}
 
 function cabecera(destino) {
   const marca = destino.tipo === "producción" ? "  ⚠ PRODUCCIÓN: datos reales" : "";
@@ -176,6 +191,11 @@ async function borrar({ db, auth, destino, opciones }) {
       linea(
         `En Stripe (clave ${modoStripe}): ${subs.length ? subs.map((x) => `${x.id} ${x.estado}${x.viva ? " → se cancelará" : ""}`).join(", ") : "ninguna suscripción"}`
       );
+      // La ficha dice premium y la clave no ve nada vivo: puede ser normal (una cancelación cuyo aviso no ha llegado),
+      // pero también una clave que ve a ese cliente sin sus suscripciones (revisión, ronda 2). Se avisa; no se para.
+      if (arbol.ficha.premium.active && !subs.some((x) => x.viva)) {
+        linea("⚠ La ficha dice premium activo y Stripe no ve ninguna suscripción viva con esta clave: comprueba la clave antes de seguir.");
+      }
     } catch (err) {
       if (!(err instanceof c.ErrorAdministracion && err.codigo === "stripe-no-existe" && opciones["stripe-no-existe"])) throw err;
       linea("En Stripe: no existe con esta clave; sigues porque has puesto --stripe-no-existe.");
@@ -187,18 +207,10 @@ async function borrar({ db, auth, destino, opciones }) {
     linea("--simular: no se ha borrado nada.");
     return SALIDA.bien;
   }
-  const lector = lectorDeLineas();
-  try {
-    for (const { pregunta, esperado } of c.confirmaciones(destino, usuario, uid)) {
-      const respuesta = await lector.preguntar(pregunta);
-      if (respuesta === null || respuesta.trim() !== esperado) {
-        linea("");
-        linea("No coincide: no se ha borrado nada.");
-        return SALIDA.cancelado;
-      }
-    }
-  } finally {
-    lector.cerrar();
+  if (!(await confirmar(destino, usuario, uid))) {
+    linea("");
+    linea("No coincide: no se ha borrado nada.");
+    return SALIDA.cancelado;
   }
   const hecho = await c.borrarCuenta({ db, auth, stripe, uid, stripeNoExiste: !!opciones["stripe-no-existe"] });
   linea("");
@@ -293,4 +305,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { principal, comprobarSalida, SALIDA };
+module.exports = { principal, comprobarSalida, confirmar, lectorDeLineas, SALIDA };

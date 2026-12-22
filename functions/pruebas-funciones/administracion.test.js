@@ -34,7 +34,8 @@ const { initializeApp } = require("firebase-admin/app");
 const { getFirestore, Timestamp } = require("firebase-admin/firestore");
 const { getAuth } = require("firebase-admin/auth");
 const c = require("../administracion/cuenta");
-const { comprobarSalida } = require("../administracion/derechos");
+const { comprobarSalida, confirmar } = require("../administracion/derechos");
+const { PassThrough } = require("node:stream");
 const { cancelarSuscripciones, ESTADOS_VIVOS } = require("../borrarCuenta");
 
 const NO_EXISTE = () => Object.assign(new Error("No such customer; a similar object exists in live mode"), { code: "resource_missing" });
@@ -173,6 +174,29 @@ describe("Destino: a qué proyecto apunta el script", () => {
     assert.deepEqual(c.confirmaciones(prod, conCorreo, "u1").map((x) => x.esperado), ["ana@example.com", "rueda-de-platos"]);
     assert.deepEqual(c.confirmaciones(prod, null, "u1").map((x) => x.esperado), ["u1", "rueda-de-platos"]);
     assert.deepEqual(c.confirmaciones(dev, { email: null }, "u1").map((x) => x.esperado), ["u1"]);
+  });
+
+  it("las preguntas de producción con el lector de verdad: las dos respuestas, por una tubería", async () => {
+    const prod = { proyecto: "rueda-de-platos", tipo: "producción" };
+    const usuario = { email: "ana@example.com" };
+    // Todo de golpe, como llega por una tubería: el lector no puede tragarse la segunda línea al leer la primera.
+    const responder = async (texto) => {
+      const entrada = new PassThrough();
+      entrada.end(texto);
+      return confirmar(prod, usuario, "u1", entrada, new PassThrough());
+    };
+    assert.equal(await responder("ana@example.com\nrueda-de-platos\n"), true);
+    assert.equal(await responder("\ufeffana@example.com\r\nrueda-de-platos\r\n"), true);
+    assert.equal(await responder("ana@example.com\nrueda-de-platos-dev\n"), false);
+    assert.equal(await responder("ana@example.com\n"), false);
+    assert.equal(await responder("rueda-de-platos\nana@example.com\n"), false);
+    // Respuestas que llegan una a una, con tiempo entre medias (como al teclear).
+    const entrada = new PassThrough();
+    const resultado = confirmar(prod, usuario, "u1", entrada, new PassThrough());
+    entrada.write("ana@example.com\n");
+    await new Promise((r) => setTimeout(r, 50));
+    entrada.end("rueda-de-platos\n");
+    assert.equal(await resultado, true);
   });
 
   it("un uid tiene que ser el nombre de un documento; un correo, tener forma de correo", () => {
