@@ -15,11 +15,14 @@
 // - exportar: sale todo lo que cuelga de la cuenta (también de una sin ficha y una clave que la app ya no usa), con el
 //   `value` como objeto y las marcas de tiempo como texto, y nada de otra cuenta; el archivo no se escribe dentro del
 //   repositorio (salvo local/) ni encima de otro;
-// - borrar: Stripe antes que nada (solo lo vivo; «no existe» no frena; cualquier otro fallo, o no tener clave, no borra
-//   nada), luego todo y la cuenta de Auth, sin tocar las demás; y se comprueba que no queda nada;
-// - la línea de órdenes: sin la confirmación exacta no borra, `--simular` no borra, con la confirmación sí;
+// - borrar: Stripe antes que nada (solo lo vivo; en deleteAccount «no existe» no frena, en el script sí, salvo que se diga;
+//   cualquier otro fallo, o no tener clave, no borra nada), luego todo y la cuenta de Auth, sin tocar las demás; y se
+//   comprueba que no queda nada, y que si queda algo se dice;
+// - un uid que no es el nombre de un documento (con barras) no se acepta: apuntaría dentro de otra cuenta;
+// - la línea de órdenes: sin la confirmación exacta no borra, `--simular` no borra, con la confirmación sí; en
+//   producción se pide además el nombre del proyecto;
 // - datos huérfanos: salen los users/{uid} sin cuenta de Auth (también los que solo tienen subcolecciones), y no las
-//   cuentas normales.
+//   cuentas normales; también pasados los 100 (el máximo que admite Auth en una pregunta).
 
 const { describe, it, before, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
@@ -33,6 +36,8 @@ const { getAuth } = require("firebase-admin/auth");
 const c = require("../administracion/cuenta");
 const { comprobarSalida } = require("../administracion/derechos");
 const { cancelarSuscripciones, ESTADOS_VIVOS } = require("../borrarCuenta");
+
+const NO_EXISTE = () => Object.assign(new Error("No such customer; a similar object exists in live mode"), { code: "resource_missing" });
 
 const ID_PROYECTO = "demo-rueda-de-platos";
 if (!process.env.FIRESTORE_EMULATOR_HOST || !process.env.FIREBASE_AUTH_EMULATOR_HOST) {
@@ -160,6 +165,27 @@ describe("Destino: a qué proyecto apunta el script", () => {
     assert.equal(c.comprobarClaveStripe("sk_live_abc", prod), "live");
   });
 
+  it("qué hay que escribir para borrar: el correo (o el uid), y en producción también el proyecto", () => {
+    const prod = { proyecto: "rueda-de-platos", tipo: "producción" };
+    const dev = { proyecto: "rueda-de-platos-dev", tipo: "pruebas" };
+    const conCorreo = { email: "ana@example.com" };
+    assert.deepEqual(c.confirmaciones(dev, conCorreo, "u1").map((x) => x.esperado), ["ana@example.com"]);
+    assert.deepEqual(c.confirmaciones(prod, conCorreo, "u1").map((x) => x.esperado), ["ana@example.com", "rueda-de-platos"]);
+    assert.deepEqual(c.confirmaciones(prod, null, "u1").map((x) => x.esperado), ["u1", "rueda-de-platos"]);
+    assert.deepEqual(c.confirmaciones(dev, { email: null }, "u1").map((x) => x.esperado), ["u1"]);
+  });
+
+  it("un uid tiene que ser el nombre de un documento; un correo, tener forma de correo", () => {
+    assert.equal(c.comprobarUid("aB3_x-9"), "aB3_x-9");
+    for (const malo of ["", " u1", "u1 ", "u1/keys/rueda-de-platos:data-v1", "/u1", ".", "..", "__u1__", "x".repeat(129), undefined]) {
+      assert.throws(() => c.comprobarUid(malo), /no es un uid/, String(malo));
+    }
+    assert.equal(c.comprobarEmail(" ana@example.com "), "ana@example.com");
+    for (const malo of ["ana", "ana@", "@example.com", "ana@example", "a b@example.com", "users/x@example.com"]) {
+      assert.throws(() => c.comprobarEmail(malo), /no parece un correo/, malo);
+    }
+  });
+
   it("la línea de órdenes se niega a apuntar a producción con los emuladores puestos, sin conectar", async () => {
     const r = await lanzar(["huerfanos", "--proyecto", "prod"]);
     assert.equal(r.codigo, 1);
@@ -189,6 +215,15 @@ describe("cancelarSuscripciones (borrarCuenta.js, compartida con deleteAccount)"
     assert.deepEqual(await cancelarSuscripciones(sinCliente, { stripeCustomerId: "cus_x" }), []);
   });
 
+  it("con noExisteEsNada: false (el script), «no existe» se lanza en vez de dar «nada que cancelar»", async () => {
+    const sinCliente = stripeFalso({ fallo: NO_EXISTE() });
+    await assert.rejects(cancelarSuscripciones(sinCliente, { stripeCustomerId: "cus_x" }, { noExisteEsNada: false }), /similar object/);
+    await assert.rejects(cancelarSuscripciones(stripeFalso(), { subscriptionId: "sub_x" }, { noExisteEsNada: false }), /No such/);
+    // Lo que sí existe se cancela igual.
+    const stripe = stripeFalso({ porId: { sub_1: "past_due" } });
+    assert.deepEqual(await cancelarSuscripciones(stripe, { subscriptionId: "sub_1" }, { noExisteEsNada: false }), ["sub_1"]);
+  });
+
   it("cualquier otro fallo de Stripe se lanza", async () => {
     const stripe = stripeFalso({ fallo: Object.assign(new Error("Clave sin permiso"), { code: "permission_error" }) });
     await assert.rejects(cancelarSuscripciones(stripe, { stripeCustomerId: "cus_1" }), /sin permiso/);
@@ -212,7 +247,7 @@ describe("Exportar una cuenta", () => {
     assert.equal(exp.exportadoEl, "2026-12-22T00:00:00.000Z");
     assert.equal(exp.cuenta.email, "ana@example.com");
     assert.equal(exp.cuenta.emailVerificado, true);
-    assert.deepEqual(exp.cuenta.proveedores, ["password"]);
+    assert.deepEqual(exp.cuenta.proveedores, [{ proveedor: "password", uid: "ana@example.com", email: "ana@example.com", nombre: "Prueba", foto: null }]);
     assert.ok(!("passwordHash" in exp.cuenta) && !("passwordSalt" in exp.cuenta));
     assert.equal(exp.ficha.premium.updatedAt, "2026-12-01T00:00:00.000Z");
     assert.deepEqual(Object.keys(exp.documentos), [
@@ -250,17 +285,30 @@ describe("Exportar una cuenta", () => {
     await assert.rejects(c.buscarCuenta(auth, { email: "a@b.c", uid: "x" }), /uno de los dos/);
   });
 
-  it("el archivo: nunca dentro del repositorio (salvo local/), nunca encima de otro, siempre .json", () => {
+  it("el archivo: nunca en un repositorio (tampoco en local/), nunca en OneDrive, nunca encima de otro, siempre .json", () => {
     const dir = temporal();
-    assert.equal(comprobarSalida(path.join(dir, "ana.json")), path.join(dir, "ana.json"));
-    assert.ok(comprobarSalida(path.join(RAIZ_REPO, "local", "derechos", "ana.json")));
-    assert.throws(() => comprobarSalida(path.join(RAIZ_REPO, "functions", "ana.json")), /dentro del repositorio/);
-    assert.throws(() => comprobarSalida(path.join(RAIZ_REPO, "ana.json")), /dentro del repositorio/);
-    assert.throws(() => comprobarSalida(path.join(RAIZ_REPO, "documentacion", "local", "ana.json")), /dentro del repositorio/);
-    assert.throws(() => comprobarSalida(path.join(dir, "ana.txt")), /\.json/);
-    assert.throws(() => comprobarSalida(undefined), /Falta --salida/);
+    const sinOneDrive = {};
+    assert.equal(comprobarSalida(path.join(dir, "ana.json"), sinOneDrive), path.join(dir, "ana.json"));
+    assert.throws(() => comprobarSalida(path.join(RAIZ_REPO, "local", "derechos", "ana.json"), sinOneDrive), /repositorio/);
+    assert.throws(() => comprobarSalida(path.join(RAIZ_REPO, "functions", "ana.json"), sinOneDrive), /repositorio/);
+    assert.throws(() => comprobarSalida(path.join(RAIZ_REPO, "ana.json"), sinOneDrive), /repositorio/);
+    // Otra copia de un repositorio (un worktree, otra carpeta): basta con un .git encima.
+    const otraCopia = path.join(dir, "otra-copia");
+    fs.mkdirSync(path.join(otraCopia, ".git"), { recursive: true });
+    assert.throws(() => comprobarSalida(path.join(otraCopia, "functions", "ana.json"), sinOneDrive), /repositorio/);
+    // OneDrive, con cualquiera de sus tres variables y sin distinguir mayúsculas en Windows.
+    const nube = path.join(dir, "OneDrive");
+    for (const variable of ["OneDrive", "OneDriveConsumer", "OneDriveCommercial"]) {
+      assert.throws(() => comprobarSalida(path.join(nube, "Escritorio", "ana.json"), { [variable]: nube }), /OneDrive/, variable);
+    }
+    if (process.platform === "win32") {
+      assert.throws(() => comprobarSalida(path.join(nube.toUpperCase(), "ana.json"), { OneDrive: nube }), /OneDrive/);
+    }
+    assert.equal(comprobarSalida(path.join(dir, "OneDrivePeroNo", "ana.json"), { OneDrive: nube }), path.join(dir, "OneDrivePeroNo", "ana.json"));
+    assert.throws(() => comprobarSalida(path.join(dir, "ana.txt"), sinOneDrive), /\.json/);
+    assert.throws(() => comprobarSalida(undefined, sinOneDrive), /Falta --salida/);
     fs.writeFileSync(path.join(dir, "ya.json"), "{}");
-    assert.throws(() => comprobarSalida(path.join(dir, "ya.json")), /ya existe/);
+    assert.throws(() => comprobarSalida(path.join(dir, "ya.json"), sinOneDrive), /ya existe/);
   });
 
   it("la línea de órdenes escribe el archivo y no lo repite encima", async () => {
@@ -304,6 +352,55 @@ describe("Borrar una cuenta", () => {
     assert.equal(await existe(`users/${uid}`), true);
     assert.equal(await existe(`users/${uid}/keys/rueda-de-platos:data-v1`), true);
     assert.equal(await enAuth(uid), true);
+  });
+
+  it("si Stripe dice «no existe» (clave del otro modo u otra cuenta), no se borra nada salvo que se diga", async () => {
+    const uid = await crearCuenta("hector@example.com", { premium: { active: true, stripeCustomerId: "cus_hector" } });
+    const otraClave = stripeFalso({ fallo: NO_EXISTE() });
+    await assert.rejects(
+      c.borrarCuenta({ db, auth, stripe: otraClave, uid }),
+      (err) => err.codigo === "stripe-no-existe" && /cus_hector/.test(err.message) && /no se ha borrado nada/.test(err.message)
+    );
+    assert.equal(await existe(`users/${uid}`), true);
+    assert.equal(await enAuth(uid), true);
+    const hecho = await c.borrarCuenta({ db, auth, stripe: otraClave, uid, stripeNoExiste: true });
+    assert.deepEqual(hecho.canceladas, []);
+    assert.equal(hecho.queda.nada, true);
+  });
+
+  it("leer las suscripciones (lo que enseña --simular con clave) no cancela nada y para si no existen", async () => {
+    const stripe = stripeFalso({ suscripciones: { cus_1: { sub_a: "active", sub_b: "canceled" } }, porId: { sub_z: "unpaid" } });
+    assert.deepEqual(await c.leerSuscripciones(stripe, { stripeCustomerId: "cus_1" }), [
+      { id: "sub_a", estado: "active", viva: true },
+      { id: "sub_b", estado: "canceled", viva: false },
+    ]);
+    assert.deepEqual(await c.leerSuscripciones(stripe, { subscriptionId: "sub_z" }), [{ id: "sub_z", estado: "unpaid", viva: true }]);
+    assert.deepEqual(stripe.canceladas, []);
+    await assert.rejects(c.leerSuscripciones(stripeFalso({ fallo: NO_EXISTE() }), { stripeCustomerId: "cus_1" }), (err) => err.codigo === "stripe-no-existe");
+    await assert.rejects(c.leerSuscripciones(stripe, { subscriptionId: "sub_nada" }), (err) => err.codigo === "stripe-no-existe");
+  });
+
+  it("si queda algo, se dice: la cuenta de Auth, una subcolección", async () => {
+    const uid = await crearCuenta("ivan@example.com", { sinFicha: true });
+    assert.deepEqual(await c.queQueda(db, auth, uid), { ficha: false, subcolecciones: ["avisos", "consentimientos", "keys"], cuenta: true, nada: false });
+    // Un Auth que no borra (un fallo que no da error): el resultado no puede decir «no queda nada».
+    const authQueNoBorra = { deleteUser: async () => {}, getUser: (u) => auth.getUser(u) };
+    const hecho = await c.borrarCuenta({ db, auth: authQueNoBorra, stripe: null, uid });
+    assert.deepEqual(hecho.queda, { ficha: false, subcolecciones: [], cuenta: true, nada: false });
+    await db.doc(`users/${uid}/keys/rueda-de-platos:data-v1`).set(clave({ version: 2 }));
+    await auth.deleteUser(uid);
+    assert.deepEqual(await c.queQueda(db, auth, uid), { ficha: false, subcolecciones: ["keys"], cuenta: false, nada: false });
+  });
+
+  it("un --uid con barras no toca la cuenta a la que apunta", async () => {
+    const uid = await crearCuenta("julia@example.com");
+    const ruta = `${uid}/keys/rueda-de-platos:data-v1`;
+    const r = await lanzar(["borrar", "--proyecto", ID_PROYECTO, "--uid", ruta], { entrada: ruta + "\n" });
+    assert.equal(r.codigo, 2);
+    assert.match(r.errores, /no es un uid/);
+    const exp = await lanzar(["exportar", "--proyecto", ID_PROYECTO, "--uid", ruta, "--salida", path.join(temporal(), "x.json")]);
+    assert.equal(exp.codigo, 2);
+    assert.equal(await existe(`users/${uid}/keys/rueda-de-platos:data-v1`), true);
   });
 
   it("sin nada de Stripe guardado no hace falta clave; una cuenta sin ficha se borra entera", async () => {
@@ -399,5 +496,17 @@ describe("Datos huérfanos", () => {
     const nada = await lanzar(["borrar", "--proyecto", ID_PROYECTO, "--uid", "inventado"], { entrada: "inventado\n" });
     assert.equal(nada.codigo, 1);
     assert.match(nada.errores, /nada que borrar/);
+  });
+
+  it("pasados los 100 (lo más que Auth contesta de una vez), no se salta ninguno ni da por huérfano a nadie con cuenta", async () => {
+    await vaciar();
+    const conCuenta = await crearCuenta("kike@example.com");
+    const lote = db.batch();
+    for (let i = 0; i < 150; i++) lote.set(db.doc(`users/sin-cuenta-${String(i).padStart(3, "0")}`), { usoFotos: { n: i } });
+    await lote.commit();
+    const { revisadas, huerfanos } = await c.buscarHuerfanos({ db, auth });
+    assert.equal(revisadas, 151);
+    assert.equal(huerfanos.length, 150);
+    assert.ok(!huerfanos.some((h) => h.uid === conCuenta));
   });
 });

@@ -23,17 +23,24 @@ const tieneStripe = (premium) => !!(premium && (premium.stripeCustomerId || prem
 
 // Cancela todas las suscripciones vivas del cliente de Stripe guardado (o, si solo hay suscripción, esa). Devuelve
 // los ids cancelados. Cualquier error que no sea «no existe» se lanza: quien llama no debe borrar nada entonces.
-async function cancelarSuscripciones(stripe, premium) {
+// `noExisteEsNada` (por defecto, sí): si «no existe» quiere decir «nada que cancelar». En deleteAccount es así, porque
+// la clave es el mismo secreto con el que se crearon las suscripciones. En el script de administración, no: la clave
+// la pone a mano quien lo lanza, y Stripe contesta también «no existe» con una clave del otro modo (test o live) o de
+// otra cuenta de Stripe, mientras la suscripción sigue cobrando. Allí se lanza, salvo que se diga expresamente.
+async function cancelarSuscripciones(stripe, premium, { noExisteEsNada = true } = {}) {
   const canceladas = [];
   const customer = premium && premium.stripeCustomerId;
+  const siNoExiste = (err) => {
+    if (noExiste(err) && noExisteEsNada) return canceladas;
+    throw err;
+  };
   if (customer) {
     // Todas las del cliente, no solo la última guardada: si alguna vez hubo dos, ninguna sigue cobrando.
     let lista;
     try {
       lista = await stripe.subscriptions.list({ customer, status: "all", limit: 100 });
     } catch (err) {
-      if (noExiste(err)) return canceladas;
-      throw err;
+      return siNoExiste(err);
     }
     for (const sub of lista.data) {
       if (ESTADOS_VIVOS.includes(sub.status)) {
@@ -46,8 +53,7 @@ async function cancelarSuscripciones(stripe, premium) {
     try {
       sub = await stripe.subscriptions.retrieve(premium.subscriptionId);
     } catch (err) {
-      if (noExiste(err)) return canceladas;
-      throw err;
+      return siNoExiste(err);
     }
     if (ESTADOS_VIVOS.includes(sub.status)) {
       await stripe.subscriptions.cancel(sub.id);

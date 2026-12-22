@@ -29,9 +29,11 @@
 //   del archivo dice qué son.
 // - **Borrar es lo mismo que «Eliminar cuenta»** (functions/borrarCuenta.js, compartido con deleteAccount): primero
 //   Stripe, y si Stripe falla no se borra nada; luego datos, cuenta y datos otra vez. Después se comprueba que no
-//   queda nada, para poder contestar a la persona con certeza.
+//   queda nada, para poder contestar a la persona con certeza. Una diferencia, a propósito: aquí un «no existe» de
+//   Stripe **para** el borrado (en deleteAccount es «nada que cancelar»), porque la clave la pone a mano quien lo lanza y
+//   Stripe contesta lo mismo con una clave del otro modo o de otra cuenta (revisión, ronda 1).
 
-const { tieneStripe, cancelarSuscripciones, borrarDatosYCuenta } = require("../borrarCuenta");
+const { ESTADOS_VIVOS, noExiste, tieneStripe, cancelarSuscripciones, borrarDatosYCuenta } = require("../borrarCuenta");
 
 // ---------- Adónde se apunta ----------
 // Los dos proyectos reales y su alias de .firebaserc. Los `demo-…` son los que el emulador reserva para pruebas: con
@@ -144,7 +146,17 @@ function datosAuth(usuario) {
     emailVerificado: !!usuario.emailVerified,
     nombre: usuario.displayName || null,
     foto: usuario.photoURL || null,
-    proveedores: (usuario.providerData || []).map((p) => p.providerId).sort(),
+    // De cada forma de entrar, también lo que guarda de la cuenta de fuera (con Google: su uid, correo, nombre y foto),
+    // que también es un dato personal que FoodDraft tiene.
+    proveedores: (usuario.providerData || [])
+      .map((p) => ({
+        proveedor: p.providerId,
+        uid: p.uid || null,
+        email: p.email || null,
+        nombre: p.displayName || null,
+        foto: p.photoURL || null,
+      }))
+      .sort((a, b) => (a.proveedor < b.proveedor ? -1 : a.proveedor > b.proveedor ? 1 : 0)),
     creada: isoDeTexto(meta.creationTime),
     ultimoInicioDeSesion: isoDeTexto(meta.lastSignInTime),
     ultimaActividad: isoDeTexto(meta.lastRefreshTime),
@@ -153,13 +165,38 @@ function datosAuth(usuario) {
 }
 
 // ---------- Encontrar la cuenta ----------
+// Un uid tiene que poder ser el nombre de **un** documento: todo lo de la cuenta se busca en `users/${uid}`, así que un
+// «uid» con barras (pegar una ruta en vez de un uid) apuntaría dentro de otra cuenta, que podría estar viva: su
+// `getUser` da «no existe», parecería un huérfano y se borraría (o exportaría) una de sus claves (revisión, ronda 1). La
+// confirmación no lo para, porque pide repetir lo mismo. Las reglas de Firestore para un id: sin «/», ni «.» ni «..»,
+// ni `__…__`, hasta 1500 bytes; los uid de Auth, hasta 128 caracteres. Y sin espacios a los lados, que no se ven.
+function comprobarUid(uid) {
+  const valido =
+    typeof uid === "string" &&
+    uid.length >= 1 &&
+    uid.length <= 128 &&
+    uid === uid.trim() &&
+    !uid.includes("/") &&
+    uid !== "." &&
+    uid !== ".." &&
+    !/^__.*__$/.test(uid);
+  if (!valido) throw new ErrorAdministracion(`«${uid}» no es un uid (sin barras ni espacios, hasta 128 caracteres).`, "uso");
+  return uid;
+}
+
+function comprobarEmail(email) {
+  const limpio = typeof email === "string" ? email.trim() : "";
+  if (!/^[^\s@/]+@[^\s@/]+\.[^\s@/]+$/.test(limpio)) throw new ErrorAdministracion(`«${email}» no parece un correo.`, "uso");
+  return limpio;
+}
+
 // Por correo (lo normal: la petición llega por correo) o por uid (los datos huérfanos, que ya no tienen cuenta de Auth
 // y por tanto tampoco correo). Devuelve { uid, usuario }; `usuario` es null si el uid no está en Authentication.
 async function buscarCuenta(auth, { email, uid }) {
   if (!!email === !!uid) throw new ErrorAdministracion("Indica --email o --uid (uno de los dos).", "uso");
   if (email) {
     try {
-      const usuario = await auth.getUserByEmail(email.trim());
+      const usuario = await auth.getUserByEmail(comprobarEmail(email));
       return { uid: usuario.uid, usuario };
     } catch (err) {
       if (err && err.code === "auth/user-not-found") {
@@ -171,6 +208,7 @@ async function buscarCuenta(auth, { email, uid }) {
       throw err;
     }
   }
+  comprobarUid(uid);
   try {
     return { uid, usuario: await auth.getUser(uid) };
   } catch (err) {
@@ -229,7 +267,8 @@ const EXPLICACION = {
     "entreno, sueño y pasos...), y su «value» es lo que guarda. Qué es cada campo: " + URL_DICCIONARIO + ". Los campos " +
     "que empiezan por «_» (_sellos, _aplicadas...) son técnicos: la app los usa para juntar los cambios de varios " +
     "aparatos y no dicen nada de ti. No incluye lo que la app guarda solo en tu aparato (el período): está en el " +
-    "aparato y se descarga desde la app. Las facturas de la suscripción están en Stripe.",
+    "aparato y se descarga desde la app. Los datos de pago de la suscripción (facturas, tarjeta) los guarda Stripe por " +
+    "encargo de FoodDraft: si los quieres, pídelo y te los mandamos.",
   en:
     "A copy of all the data FoodDraft keeps about you on its servers, as of «exportadoEl». «cuenta» is your sign-in " +
     "account; «ficha», your premium subscription status and usage counters; «documentos», everything else: each " +
@@ -237,7 +276,8 @@ const EXPLICACION = {
     "sleep and steps...), and its «value» is what it stores. What each field means (in Spanish): " + URL_DICCIONARIO +
     ". Fields starting with «_» (_sellos, _aplicadas...) are technical: the app uses them to merge changes from several " +
     "devices and they say nothing about you. It does not include what the app keeps only on your device (the period " +
-    "tracker): download it from the app. Subscription invoices are kept by Stripe.",
+    "tracker): download it from the app. Subscription payment data (invoices, card) is kept by Stripe on FoodDraft's " +
+    "behalf: ask us if you want it.",
 };
 
 // El documento de una clave (`{ value: "<texto JSON>" }`) con el `value` ya como objeto. Si no es JSON (el token de
@@ -307,12 +347,42 @@ async function queQueda(db, auth, uid) {
   return { ficha, subcolecciones, cuenta, nada: !ficha && !subcolecciones.length && !cuenta };
 }
 
+// ---------- Stripe, solo leyendo ----------
+// Lo que enseña `--simular` (y el resumen antes de pedir la confirmación) si hay clave: las suscripciones del cliente
+// guardado, sin cancelar nada. Así una clave equivocada (del otro modo o de otra cuenta de Stripe, que contestan «no
+// existe») se ve antes de borrar (revisión, ronda 1). Devuelve [{ id, estado, viva }].
+async function leerSuscripciones(stripe, premium) {
+  try {
+    if (premium.stripeCustomerId) {
+      const lista = await stripe.subscriptions.list({ customer: premium.stripeCustomerId, status: "all", limit: 100 });
+      return lista.data.map((sub) => ({ id: sub.id, estado: sub.status, viva: ESTADOS_VIVOS.includes(sub.status) }));
+    }
+    const sub = await stripe.subscriptions.retrieve(premium.subscriptionId);
+    return [{ id: sub.id, estado: sub.status, viva: ESTADOS_VIVOS.includes(sub.status) }];
+  } catch (err) {
+    if (noExiste(err)) throw errorNoExisteEnStripe(premium);
+    throw err;
+  }
+}
+
+function errorNoExisteEnStripe(premium) {
+  const que = premium.stripeCustomerId ? `el cliente ${premium.stripeCustomerId}` : `la suscripción ${premium.subscriptionId}`;
+  return new ErrorAdministracion(
+    `Stripe dice que ${que} no existe con esta clave. Lo normal es que la clave sea del otro modo (test o live) o de ` +
+      "otra cuenta de Stripe que la que usan las funciones de este proyecto: no se ha borrado nada. Si de verdad se " +
+      "borró en el panel de Stripe, vuelve a lanzarlo con --stripe-no-existe.",
+    "stripe-no-existe"
+  );
+}
+
 // ---------- Borrar ----------
 // `stripe` es el cliente de Stripe, o null si no se ha dado clave. La ficha se vuelve a leer aquí, justo antes de
 // borrar (no se fía de la que se enseñó al pedir la confirmación: entre una cosa y otra pudo llegar una suscripción).
 // Si guarda algo de Stripe y no hay cliente, o Stripe falla, se lanza **sin haber borrado nada** (09 B.4, paso 2: no
 // dejar a nadie pagando sin cuenta).
-async function borrarCuenta({ db, auth, stripe, uid }) {
+// `stripeNoExiste`: quien lo lanza dice que el cliente o la suscripción de Stripe ya no existen (borrados en el panel).
+// Sin él, un «no existe» de Stripe para el borrado entero (ver `cancelarSuscripciones`).
+async function borrarCuenta({ db, auth, stripe, uid, stripeNoExiste = false }) {
   const ficha = (await db.doc(`users/${uid}`).get()).data() || {};
   let canceladas = [];
   if (tieneStripe(ficha.premium)) {
@@ -323,8 +393,9 @@ async function borrarCuenta({ db, auth, stripe, uid }) {
       );
     }
     try {
-      canceladas = await cancelarSuscripciones(stripe, ficha.premium);
+      canceladas = await cancelarSuscripciones(stripe, ficha.premium, { noExisteEsNada: stripeNoExiste });
     } catch (err) {
+      if (noExiste(err)) throw errorNoExisteEnStripe(ficha.premium);
       throw new ErrorAdministracion(
         `No se ha podido cancelar en Stripe (${(err && err.message) || err}): no se ha borrado nada. Vuelve a intentarlo.`,
         "stripe"
@@ -334,6 +405,22 @@ async function borrarCuenta({ db, auth, stripe, uid }) {
   const habiaCuenta = await borrarDatosYCuenta(db, auth, uid);
   const queda = await queQueda(db, auth, uid);
   return { canceladas, habiaCuenta, queda };
+}
+
+// ---------- Confirmación ----------
+// Lo que hay que escribir antes de borrar, pregunta a pregunta: el correo de la cuenta (o el uid, si no tiene) y, en
+// producción, además el nombre del proyecto. El correo de alguien con cuenta en los dos proyectos (Pablo, por ejemplo)
+// es el mismo en `dev` y en `prod`: sin la segunda pregunta, «quería dev y he escrito prod» solo lo pararía la vista.
+function confirmaciones(destino, usuario, uid) {
+  const lista = [
+    usuario && usuario.email
+      ? { pregunta: "Para borrar, escribe el correo de la cuenta: ", esperado: usuario.email }
+      : { pregunta: "Para borrar, escribe el uid: ", esperado: uid },
+  ];
+  if (destino.tipo === "producción") {
+    lista.push({ pregunta: "Es PRODUCCIÓN: escribe el nombre del proyecto: ", esperado: destino.proyecto });
+  }
+  return lista;
 }
 
 // ---------- Datos huérfanos ----------
@@ -366,8 +453,12 @@ module.exports = {
   comprobarClaveStripe,
   aTexto,
   datosAuth,
+  comprobarUid,
+  comprobarEmail,
   buscarCuenta,
   leerArbol,
+  leerSuscripciones,
+  confirmaciones,
   armarExportacion,
   resumenArbol,
   queQueda,

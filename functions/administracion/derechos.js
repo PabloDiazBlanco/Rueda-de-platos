@@ -6,18 +6,20 @@
 // hacen falta: documentacion/backend.md, «Derechos por correo y datos huérfanos».
 //
 //   node administracion/derechos.js exportar  --proyecto <dev|prod|demo-…> (--email <correo> | --uid <uid>) --salida <archivo.json>
-//   node administracion/derechos.js borrar    --proyecto <dev|prod|demo-…> (--email <correo> | --uid <uid>) [--simular]
+//   node administracion/derechos.js borrar    --proyecto <dev|prod|demo-…> (--email <correo> | --uid <uid>) [--simular] [--stripe-no-existe]
 //   node administracion/derechos.js huerfanos --proyecto <dev|prod|demo-…>
 //
 // Seguridad (lo que más importa de un script que borra cuentas de verdad):
 // - `--proyecto` es obligatorio, y con los emuladores tiene que ser un `demo-…` (cuenta.js, `elegirDestino`).
 // - **Borrar pide escribir el correo de la cuenta** (o el uid, si no tiene) después de enseñar el proyecto y lo que se
-//   va a borrar. No hay forma de saltarse esa pregunta: la respuesta llega por la entrada estándar (las pruebas la
-//   escriben ahí). `--simular` enseña lo mismo y no borra nada.
+//   va a borrar, y en producción también el nombre del proyecto. No hay forma de saltarse esas preguntas: las respuestas
+//   llegan por la entrada estándar (las pruebas las escriben ahí). `--simular` enseña lo mismo y no borra nada.
+// - Con datos de Stripe, antes de preguntar se leen sus suscripciones con la clave dada: si Stripe dice que no existen
+//   (lo normal con una clave del otro modo o de otra cuenta de Stripe), se para sin borrar, salvo `--stripe-no-existe`.
 // - Las credenciales no se guardan en ningún sitio del repositorio: el Admin SDK usa las de Google del ordenador
 //   (Application Default Credentials) y la clave de Stripe llega por la variable STRIPE_SECRET_KEY.
-// - La exportación lleva datos de salud: solo se escribe en un archivo nuevo (nunca encima de otro) y nunca dentro del
-//   repositorio, salvo en local/, que no se sube.
+// - La exportación lleva datos de salud: solo se escribe en un archivo nuevo (nunca encima de otro), nunca dentro de un
+//   repositorio de git y nunca en una carpeta de OneDrive (`comprobarSalida`).
 
 const fs = require("node:fs");
 const path = require("node:path");
@@ -33,23 +35,45 @@ const RAIZ_REPO = path.resolve(__dirname, "..", "..");
 
 const USO = `Uso (desde functions/):
   node administracion/derechos.js exportar  --proyecto <dev|prod|demo-…> (--email <correo> | --uid <uid>) --salida <archivo.json>
-  node administracion/derechos.js borrar    --proyecto <dev|prod|demo-…> (--email <correo> | --uid <uid>) [--simular]
+  node administracion/derechos.js borrar    --proyecto <dev|prod|demo-…> (--email <correo> | --uid <uid>) [--simular] [--stripe-no-existe]
   node administracion/derechos.js huerfanos --proyecto <dev|prod|demo-…>`;
 
-// Dónde se puede escribir la exportación: un archivo .json que no exista, fuera del repositorio o dentro de local/
-// (en .gitignore). Dentro del repositorio, cualquier otro sitio acabaría tarde o temprano en un commit, y el
-// repositorio es público.
-function comprobarSalida(salida) {
+// Dónde se puede escribir la exportación: un archivo .json que no exista, fuera de cualquier repositorio de git y fuera
+// de OneDrive.
+// - En un repositorio, acabaría tarde o temprano en un commit, y el de FoodDraft es público. Se mira este (`RAIZ_REPO`)
+//   y cualquier carpeta de encima del destino que tenga `.git` (otra copia, un worktree).
+// - En OneDrive (el repositorio de Pablo está dentro, `local/` incluida), el archivo sube a la nube en segundos, y al
+//   borrarlo se queda en la papelera de OneDrive 30 días y en su historial de versiones: una copia de datos de salud de
+//   otra persona en un servicio que no es encargado del tratamiento (revisión, ronda 1). Las carpetas de OneDrive las
+//   da Windows en `OneDrive`, `OneDriveConsumer` y `OneDriveCommercial`.
+// `path.relative` no distingue mayúsculas en Windows, como el propio Windows.
+const dentroDe = (base, destino) => {
+  const relativa = path.relative(path.resolve(base), destino);
+  return !relativa || (!relativa.startsWith("..") && !path.isAbsolute(relativa));
+};
+
+function comprobarSalida(salida, env = process.env) {
   if (!salida) throw new c.ErrorAdministracion("Falta --salida <archivo.json>.", "uso");
   const destino = path.resolve(salida);
   if (path.extname(destino).toLowerCase() !== ".json") {
     throw new c.ErrorAdministracion("--salida tiene que ser un archivo .json.", "uso");
   }
-  const relativa = path.relative(RAIZ_REPO, destino);
-  const dentro = relativa && !relativa.startsWith("..") && !path.isAbsolute(relativa);
-  if (dentro && relativa.split(path.sep)[0].toLowerCase() !== "local") {
+  let carpeta = path.dirname(destino);
+  let enRepositorio = dentroDe(RAIZ_REPO, destino);
+  while (!enRepositorio) {
+    if (fs.existsSync(path.join(carpeta, ".git"))) enRepositorio = true;
+    const arriba = path.dirname(carpeta);
+    if (arriba === carpeta) break;
+    carpeta = arriba;
+  }
+  if (enRepositorio) {
+    throw new c.ErrorAdministracion(`«${destino}» está dentro de un repositorio de git: escríbelo fuera (lleva datos de salud).`, "uso");
+  }
+  const oneDrive = ["OneDrive", "OneDriveConsumer", "OneDriveCommercial"].map((v) => env[v]).filter(Boolean);
+  if (oneDrive.some((base) => dentroDe(base, destino))) {
     throw new c.ErrorAdministracion(
-      `«${destino}» está dentro del repositorio (que es público): escríbelo fuera o en local/.`,
+      `«${destino}» está en OneDrive: se subiría a la nube y, al borrarlo, quedaría en su papelera. Escríbelo en una ` +
+        "carpeta que no se sincronice (por ejemplo, C:\\FoodDraft-privado\\ o la carpeta temporal).",
       "uso"
     );
   }
@@ -59,21 +83,29 @@ function comprobarSalida(salida) {
   return destino;
 }
 
-// Una línea de la entrada estándar (la confirmación). Si se cierra sin respuesta, devuelve null.
-function preguntar(texto) {
-  return new Promise((resolver) => {
-    const rl = readline.createInterface({ input: process.stdin, output: process.stdout, terminal: false });
-    let respondida = false;
-    process.stdout.write(texto);
-    rl.once("line", (linea) => {
-      respondida = true;
-      rl.close();
-      resolver(linea);
-    });
-    rl.once("close", () => {
-      if (!respondida) resolver(null);
-    });
+// Las respuestas de la entrada estándar, línea a línea, con un único lector para todas las preguntas: con uno por
+// pregunta, el primero se tragaría las líneas siguientes si llegan juntas (por una tubería, como en las pruebas). Si la
+// entrada se cierra sin respuesta, la pregunta devuelve null. Hay que cerrarlo al acabar (si no, con un terminal, el
+// proceso no termina).
+function lectorDeLineas() {
+  const rl = readline.createInterface({ input: process.stdin, terminal: false });
+  const pendientes = [];
+  const esperando = [];
+  let cerrado = false;
+  rl.on("line", (l) => (esperando.length ? esperando.shift()(l) : pendientes.push(l)));
+  rl.on("close", () => {
+    cerrado = true;
+    while (esperando.length) esperando.shift()(null);
   });
+  return {
+    preguntar(texto) {
+      process.stdout.write(texto);
+      if (pendientes.length) return Promise.resolve(pendientes.shift());
+      if (cerrado) return Promise.resolve(null);
+      return new Promise((resolver) => esperando.push(resolver));
+    },
+    cerrar: () => rl.close(),
+  };
 }
 
 const linea = (texto = "") => process.stdout.write(texto + "\n");
@@ -113,7 +145,7 @@ async function exportar({ db, auth, destino, opciones }) {
   fs.writeFileSync(salida, JSON.stringify(exportacion, null, 2) + "\n", { encoding: "utf8", flag: "wx", mode: 0o600 });
   exportacion.avisos.forEach((a) => linea("Aviso:    " + a));
   linea(`Escrito:  ${salida}`);
-  linea("Lleva datos de salud: entrégalo por un medio seguro y bórralo de este ordenador cuando lo hayas entregado.");
+  linea("Lleva datos de salud: entrégalo por un medio seguro y, al entregarlo, bórralo y vacía la papelera.");
   return SALIDA.bien;
 }
 
@@ -127,10 +159,27 @@ async function borrar({ db, auth, destino, opciones }) {
   }
   cabecera(destino);
   describirCuenta(uid, usuario, resumen);
+  let stripe = null;
   if (resumen.stripe && !modoStripe) {
     linea("");
     linea("Esta cuenta guarda datos de Stripe: hace falta STRIPE_SECRET_KEY para cancelar su suscripción antes de borrar.");
     if (!opciones.simular) return SALIDA.error;
+    linea("--simular: no se ha borrado nada. Para borrar de verdad, pon antes STRIPE_SECRET_KEY.");
+    return SALIDA.bien;
+  }
+  if (resumen.stripe) {
+    const Stripe = require("stripe");
+    stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+    // Solo leyendo: que la clave ve de verdad a este cliente, antes de preguntar nada.
+    try {
+      const subs = await c.leerSuscripciones(stripe, arbol.ficha.premium);
+      linea(
+        `En Stripe (clave ${modoStripe}): ${subs.length ? subs.map((x) => `${x.id} ${x.estado}${x.viva ? " → se cancelará" : ""}`).join(", ") : "ninguna suscripción"}`
+      );
+    } catch (err) {
+      if (!(err instanceof c.ErrorAdministracion && err.codigo === "stripe-no-existe" && opciones["stripe-no-existe"])) throw err;
+      linea("En Stripe: no existe con esta clave; sigues porque has puesto --stripe-no-existe.");
+    }
   }
   linea("");
   linea("Se borrará: la ficha, todos los documentos de arriba y la cuenta de acceso. No se puede deshacer.");
@@ -138,19 +187,20 @@ async function borrar({ db, auth, destino, opciones }) {
     linea("--simular: no se ha borrado nada.");
     return SALIDA.bien;
   }
-  const confirmacion = (usuario && usuario.email) || uid;
-  const respuesta = await preguntar(`Para borrar, escribe ${usuario && usuario.email ? "el correo de la cuenta" : "el uid"}: `);
-  if (respuesta === null || respuesta.trim() !== confirmacion) {
-    linea("");
-    linea("No coincide: no se ha borrado nada.");
-    return SALIDA.cancelado;
+  const lector = lectorDeLineas();
+  try {
+    for (const { pregunta, esperado } of c.confirmaciones(destino, usuario, uid)) {
+      const respuesta = await lector.preguntar(pregunta);
+      if (respuesta === null || respuesta.trim() !== esperado) {
+        linea("");
+        linea("No coincide: no se ha borrado nada.");
+        return SALIDA.cancelado;
+      }
+    }
+  } finally {
+    lector.cerrar();
   }
-  let stripe = null;
-  if (modoStripe) {
-    const Stripe = require("stripe");
-    stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
-  }
-  const hecho = await c.borrarCuenta({ db, auth, stripe, uid });
+  const hecho = await c.borrarCuenta({ db, auth, stripe, uid, stripeNoExiste: !!opciones["stripe-no-existe"] });
   linea("");
   linea(`Suscripciones canceladas: ${hecho.canceladas.length ? hecho.canceladas.join(", ") : "ninguna"}`);
   linea(`Cuenta de acceso: ${hecho.habiaCuenta ? "borrada" : "ya no existía"}`);
@@ -161,11 +211,16 @@ async function borrar({ db, auth, destino, opciones }) {
     );
     return SALIDA.error;
   }
+  const stripeRegistro = hecho.canceladas.length
+    ? hecho.canceladas.join(", ")
+    : opciones["stripe-no-existe"] && resumen.stripe
+      ? "no existía en Stripe (--stripe-no-existe)"
+      : "nada que cancelar";
   linea("Comprobado: no queda nada de esta cuenta en Firestore ni en Authentication.");
   linea("");
   linea("Para el registro (local/derechos/registro.md):");
   linea(`  ${new Date().toISOString()} · ${destino.proyecto} · uid ${uid} · ${usuario ? usuario.email || "sin correo" : "datos huérfanos"} · ` +
-    `${resumen.documentos} documentos · Stripe: ${hecho.canceladas.length ? hecho.canceladas.join(", ") : "nada que cancelar"}`);
+    `${resumen.documentos} documentos · Stripe: ${stripeRegistro}`);
   linea("Recuerda: las copias de seguridad se limpian solas en 7 días, y el cliente de Stripe y sus facturas se conservan por ley.");
   return SALIDA.bien;
 }
@@ -198,6 +253,7 @@ async function principal(argv) {
         uid: { type: "string" },
         salida: { type: "string" },
         simular: { type: "boolean" },
+        "stripe-no-existe": { type: "boolean" },
       },
     });
   } catch (err) {
