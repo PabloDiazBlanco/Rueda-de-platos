@@ -150,6 +150,8 @@ fuera del despliegue. `functions/borrarCuenta.js` no es una función sino lo com
   datos huérfanos», abajo): **si cambia el orden o lo que se cancela, cambia para los dos**. Sus pruebas, con un Stripe
   falso y los emuladores, están en `pruebas-funciones/administracion.test.js`. La función en sí (la sesión reciente, los
   códigos de error) no tiene prueba automática: se probó a mano con Stripe, Firestore y Auth falsos y en la app real.
+  `cancelarSuscripciones` trata un «no existe» de Stripe como «nada que cancelar» salvo que se le pida lo contrario
+  (`noExisteEsNada: false`, lo que hace el script).
   Contra el Stripe de verdad, la cancelación sigue sin probarse (`local/antes-de-publicar.md`).
 
 ## Derechos por correo y datos huérfanos
@@ -165,22 +167,29 @@ repositorio: es un documento interno. Aquí, solo cómo funciona el script.
 - **Órdenes** (desde `functions/`):
   ```
   node administracion/derechos.js exportar  --proyecto <dev|prod> --email <correo> --salida <archivo.json>
-  node administracion/derechos.js borrar    --proyecto <dev|prod> --email <correo> [--simular]
+  node administracion/derechos.js borrar    --proyecto <dev|prod> --email <correo> [--simular] [--stripe-no-existe]
   node administracion/derechos.js huerfanos --proyecto <dev|prod>
   ```
   En `exportar` y `borrar`, `--uid <uid>` en vez de `--email` para los datos huérfanos (sin cuenta de Auth no hay correo).
-- **`exportar`** escribe un JSON con la cuenta de Auth (correo, proveedores, fechas; nunca el hash de la contraseña),
+  El uid tiene que ser el nombre de un documento (sin barras): pegar una ruta apuntaría dentro de otra cuenta, que
+  parecería huérfana.
+- **`exportar`** escribe un JSON con la cuenta de Auth (correo, fechas y cada forma de entrar con lo que guarda de la
+  cuenta de fuera, como el correo y el nombre de Google; nunca el hash de la contraseña),
   la ficha `users/{uid}` (premium y cuotas) y **todo lo que cuelga de `users/{uid}`**, en cualquier profundidad: las
   claves, el buzón de avisos, las firmas de consentimiento. No usa una lista de claves (el Admin SDK puede listar las
   subcolecciones de una cuenta), así que una clave nueva o una vieja salen sin tocar el script. El `value` de cada clave
   sale como objeto y las marcas de tiempo como texto ISO 8601; lo demás, tal cual se guarda (los nombres, los de
   `diccionario-datos.md`, que es la explicación que se entrega; el archivo lleva al principio un texto en español e
   inglés que lo enlaza). Los campos técnicos del motor (`_sellos`...) no se quitan; el texto dice qué son. El período
-  no está (vive solo en el aparato). A quien **pueda entrar** en la app, «Descargar mis datos» le da lo mismo en un
+  no está (vive solo en el aparato), ni los datos de pago, que guarda Stripe (el texto dice que se pueden pedir). A quien **pueda entrar** en la app, «Descargar mis datos» le da lo mismo en un
   formato más cómodo (con tablas y Excel): el script es para quien no puede.
 - **`borrar`** hace lo mismo que «Eliminar cuenta» (`borrarCuenta.js`): cancela en Stripe lo vivo (si falla, o si la
   cuenta guarda datos de Stripe y no hay clave, **no borra nada**), borra `users/{uid}` entero, la cuenta de Auth y otra
-  vez los datos. Después **comprueba que no queda nada** (ficha, subcolecciones, cuenta) y lo dice; si queda algo, sale
+  vez los datos. Con datos de Stripe, antes de preguntar **lee** las suscripciones del cliente con la clave dada y las
+  enseña (también con `--simular`). **Una diferencia con la función, a propósito**: si Stripe dice que el cliente o la
+  suscripción no existen, el script **para sin borrar**. Es lo que contesta Stripe con una clave del otro modo (test o
+  live) o de otra cuenta, y la suscripción seguiría cobrando. Solo si de verdad se borró en el panel de Stripe, se vuelve
+  a lanzar con `--stripe-no-existe`, y la línea del registro lo apunta. Después **comprueba que no queda nada** (ficha, subcolecciones, cuenta) y lo dice; si queda algo, sale
   con error. Al final escribe una línea para el registro de peticiones. El cliente de Stripe y sus facturas se quedan
   (obligación legal) y las copias de seguridad se limpian solas en 7 días.
 - **`huerfanos`** lista los `users/{uid}` sin cuenta en Authentication y qué subcolecciones tienen. Solo lee los nombres
@@ -191,26 +200,42 @@ repositorio: es un documento interno. Aquí, solo cómo funciona el script.
     emuladores. Un `demo-…` solo arranca con **las dos** variables de los emuladores (Firestore y Auth) y un proyecto
     real solo **sin ninguna**: así no se puede creer que se está probando y estar en producción, ni al revés.
   - **Borrar enseña el proyecto** («⚠ PRODUCCIÓN» si lo es), la cuenta y lo que se va a borrar, y **pide escribir el
-    correo** de la cuenta (o el uid, si no tiene); cualquier otra cosa, o cerrar la entrada, no borra nada. No hay
-    opción para saltarse la pregunta. `--simular` enseña lo mismo y no borra.
-  - La exportación lleva datos de salud: solo en un archivo `.json` nuevo (nunca encima de otro) y nunca dentro del
-    repositorio salvo en `local/` (que no se sube). Tras entregarla, se borra del ordenador.
+    correo** de la cuenta (o el uid, si no tiene) y, **en producción, también el nombre del proyecto** (el correo de
+    quien tiene cuenta en los dos proyectos es el mismo); cualquier otra cosa, o cerrar la entrada, no borra nada. No
+    hay opción para saltarse las preguntas. `--simular` enseña lo mismo y no borra.
+  - La exportación lleva datos de salud: solo en un archivo `.json` nuevo (nunca encima de otro), **nunca dentro de un
+    repositorio de git** (este u otra copia: cualquier carpeta de encima con `.git`) **ni en OneDrive** (se subiría a la
+    nube y, al borrarlo, quedaría 30 días en su papelera; el repositorio de Pablo está dentro de OneDrive, así que
+    `local/` tampoco vale). Por ejemplo, en `C:\FoodDraft-privado\`. Tras entregarla, se borra y se vacía la papelera.
 - **Credenciales** (nada se guarda en el repositorio):
   - Google: las del propio ordenador (Application Default Credentials) con una cuenta que tenga permisos en el
-    proyecto. Con la CLI de Google Cloud: `gcloud auth application-default login` y, una vez por proyecto,
-    `gcloud auth application-default set-quota-project <proyecto>` (con credenciales de usuario, la API de
-    Authentication pide un «proyecto de cuota»; sin él, `getUserByEmail` falla). La alternativa, una clave de una cuenta
-    de servicio (`GOOGLE_APPLICATION_CREDENTIALS`), deja un archivo con acceso a todo el proyecto: si se usa, fuera del
-    repositorio y borrado al acabar.
+    proyecto. `firebase login` **no** sirve (el Admin SDK no usa esas credenciales). Hace falta la CLI de Google Cloud
+    (una vez: `winget install Google.CloudSDK`, y abrir un PowerShell nuevo), y después `gcloud auth
+    application-default login` y `gcloud auth application-default set-quota-project rueda-de-platos` (con credenciales
+    de usuario, la API de Authentication pide un «proyecto de cuota»; sin él, `getUserByEmail` falla). El proyecto de
+    cuota es uno solo para todo (cada `set-quota-project` sustituye al anterior) y vale para trabajar con los dos
+    proyectos, mientras la cuenta tenga permiso en él. La primera vez, mejor probarlo contra `dev` con `huerfanos`, que
+    solo lee. La alternativa, una clave de una cuenta de servicio (`GOOGLE_APPLICATION_CREDENTIALS`), deja un archivo con
+    acceso a todo el proyecto: si se usa, fuera del repositorio y de OneDrive, y borrado al acabar.
   - Stripe: solo para borrar una cuenta con datos de Stripe, en la variable `STRIPE_SECRET_KEY` y solo durante esa
-    sesión (en PowerShell, `$env:STRIPE_SECRET_KEY = "…"` y al acabar `Remove-Item Env:STRIPE_SECRET_KEY`). Mejor una
-    clave restringida (`rk_…`) con permiso de escritura en suscripciones. Con los emuladores no se acepta ninguna (las
-    pruebas usan un Stripe falso) y una del modo real (`live`), solo con producción.
+    sesión. Tiene que ser **de la misma cuenta de Stripe y del mismo modo** (test o live) que el secreto
+    `STRIPE_SECRET_KEY` de las funciones de ese proyecto (con otra, Stripe contesta «no existe» y el script para); mejor
+    una restringida (`rk_…`) con permiso de escritura en suscripciones, creada en esa cuenta y ese modo. **No se escribe
+    en la línea de órdenes**: PowerShell 5.1 guarda cada línea en su historial
+    (`%APPDATA%\Microsoft\Windows\PowerShell\PSReadLine\ConsoleHost_history.txt`), y la clave se quedaría ahí. Se pide
+    sin que se vea:
+    `$env:STRIPE_SECRET_KEY = [Net.NetworkCredential]::new('', (Read-Host -AsSecureString 'Clave de Stripe')).Password`
+    (pegar la clave y Intro), y al acabar `Remove-Item Env:STRIPE_SECRET_KEY`. Con los emuladores no se acepta ninguna
+    (las pruebas usan un Stripe falso) y una del modo real (`live`), solo con producción.
 - **Pruebas**: `npm run test:administracion` (`pruebas-funciones/administracion.test.js`), con los emuladores de Firestore y
-  Auth, también en cada push: los frenos del destino y de la clave, que la exportación lleva todo y nada de otra cuenta
-  (también de una sin ficha), dónde se puede escribir, el orden con Stripe (solo lo vivo, «no existe» no frena, un fallo
-  o la falta de clave no borran nada), que no se toca otra cuenta, la confirmación de la línea de órdenes y los
-  huérfanos. Contra `dev` o `prod` no se prueba solo: lo lanza Pablo.
+  Auth, también en cada push: los frenos del destino y de la clave, lo que se pide escribir (también en producción), que
+  un uid con barras no se acepta, que la exportación lleva todo y nada de otra cuenta (también de una sin ficha), dónde se
+  puede escribir (repositorios y OneDrive), el orden con Stripe (solo lo vivo; un «no existe», un fallo o la falta de
+  clave no borran nada; la lectura de `--simular` no cancela), que no se toca otra cuenta, que «queda algo» se dice, la
+  confirmación de la línea de órdenes y los huérfanos (también más de 100). Sin automatizar: las dos preguntas de
+  producción por la línea de órdenes (con los emuladores el destino nunca es producción; lo que se pregunta sí se prueba,
+  `confirmaciones`) y la salida «⚠ Queda algo» de la línea de órdenes (haría falta un Auth que no borre dentro del
+  proceso hijo; el resultado en el que se apoya sí se prueba). Contra `dev` o `prod` no se prueba solo: lo lanza Pablo.
 
 ## Notificaciones push
 
