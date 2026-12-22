@@ -97,10 +97,11 @@ de la app» y «Cobertura y mutación», abajo):
    - **La cobertura de lo nuevo**: en la misma pasada, qué líneas nuevas o cambiadas de `logica/` no ejecuta ningún
      caso. Informa y no bloquea («Cobertura y mutación», abajo).
    - No hace falta desregistrar el service worker: cada prueba abre un navegador nuevo, sin nada guardado.
-3. **Pruebas de `functions/`**: `npm run test:reglas`, `test:avisos` y `test:premium`, con el emulador de Firestore
-   y el proyecto `demo-rueda-de-platos` (sin claves y sin hablar nunca con la nube). Se ejecutan las tres aunque
-   falle una, para ver todos los fallos de una vez (salvo si falla la instalación). `firebase` es el de `ci/`
-   (versión fija) y Java, el 21.
+3. **Pruebas de `functions/`**: `npm run test:reglas`, `test:avisos`, `test:premium` y `test:administracion` (el
+   script de administración, con los emuladores de Firestore y Auth: `backend.md`, «Derechos por correo y datos
+   huérfanos»), con el emulador de Firestore y el proyecto `demo-rueda-de-platos` (sin claves y sin hablar nunca con la
+   nube). Se ejecutan las cuatro aunque falle una, para ver todos los fallos de una vez (salvo si falla la instalación).
+   `firebase` es el de `ci/` (versión fija) y Java, el 21.
 4. **Construir la web**: la misma compilación que hacía GitHub con «Deploy from a branch» (Jekyll, con los
    complementos de GitHub Pages), sin `ci/` ni `.github/`. Se publica exactamente lo mismo que antes, también los
    `.md` convertidos a `.html`. Después mira que **cada archivo de la app llega a la web compilada tal cual**, byte a

@@ -11,11 +11,16 @@ reexporta y fija `setGlobalOptions({ maxInstances: 10 })`. `functions/node_modul
 
 `functions/pruebas-reglas/` no es una función: son las pruebas de `firestore.rules` (`npm run test:reglas`,
 ver `datos.md`); `functions/pruebas-funciones/` tampoco: son las de las dos funciones de notificaciones
-(`npm run test:avisos`, con el emulador) y las de la decisión del premium (`npm run test:premium`, sin emulador). Viven aquí porque es el único proyecto Node; `firebase.json` las excluye del
-despliegue y sus dependencias (`@firebase/rules-unit-testing`, `firebase`) son solo de desarrollo. Las tres
+(`npm run test:avisos`, con el emulador), las de la decisión del premium (`npm run test:premium`, sin emulador) y las
+del script de administración (`npm run test:administracion`, con los emuladores de Firestore y Auth). Viven aquí porque
+es el único proyecto Node; `firebase.json` las excluye del
+despliegue y sus dependencias (`@firebase/rules-unit-testing`, `firebase`) son solo de desarrollo. Las cuatro
 se ejecutan también solas en cada push, en GitHub Actions, con el `firebase` de `ci/` (`pruebas-automaticas.md`). Los índices
 que necesitan las funciones de notificaciones están en `firestore.indexes.json`, en la raíz («Escala e
-índices», abajo).
+índices», abajo). `functions/administracion/` tampoco es una función: es el script que se lanza a mano para atender los
+derechos pedidos por correo y limpiar datos huérfanos («Derechos por correo y datos huérfanos», abajo); también queda
+fuera del despliegue. `functions/borrarCuenta.js` no es una función sino lo común de borrar una cuenta, que usan
+`deleteAccount` y ese script.
 
 | Función | Tipo | Qué hace |
 |---|---|---|
@@ -140,8 +145,72 @@ que necesitan las funciones de notificaciones están en `firestore.indexes.json`
   para la fila del buzón de esa cuenta («Notificaciones push», abajo). Después limpia las claves de
   `localStorage` de esa cuenta (las que acaban en `:<uid>`) y cierra la sesión. Si la función falla, no se borra
   nada: no hay borrado a medias desde el cliente.
-- Las simulaciones con Stripe, Firestore y Auth falsos que se usaron para comprobar estos casos no están en el
-  repositorio; `validacion/` no cubre `functions/`.
+- Cancelar en Stripe (`cancelarSuscripciones`) y borrar datos y cuenta (`borrarDatosYCuenta`) viven en
+  `functions/borrarCuenta.js`, que comparten `deleteAccount` y el script de administración («Derechos por correo y
+  datos huérfanos», abajo): **si cambia el orden o lo que se cancela, cambia para los dos**. Sus pruebas, con un Stripe
+  falso y los emuladores, están en `pruebas-funciones/administracion.test.js`. La función en sí (la sesión reciente, los
+  códigos de error) no tiene prueba automática: se probó a mano con Stripe, Firestore y Auth falsos y en la app real.
+  Contra el Stripe de verdad, la cancelación sigue sin probarse (`local/antes-de-publicar.md`).
+
+## Derechos por correo y datos huérfanos
+
+Para cuando alguien ejerce un derecho **escribiendo al correo** en vez de desde la app (acceso, portabilidad, supresión)
+y para los **datos huérfanos**: los `users/{uid}` de una cuenta que se borró de Authentication por otro camino que
+«Eliminar cuenta» (desde la consola, por ejemplo), que se quedan porque no hay ningún disparador que los limpie. El
+procedimiento completo (verificar la identidad antes de nada, plazos, respuestas tipo, registro) no está en el
+repositorio: es un documento interno. Aquí, solo cómo funciona el script.
+
+- **Qué es**: `functions/administracion/derechos.js` (la línea de órdenes) y `cuenta.js` (lo que hace, sin línea de
+  órdenes). Admin SDK, ejecutado a mano desde `functions/`. No es una Cloud Function y no se despliega.
+- **Órdenes** (desde `functions/`):
+  ```
+  node administracion/derechos.js exportar  --proyecto <dev|prod> --email <correo> --salida <archivo.json>
+  node administracion/derechos.js borrar    --proyecto <dev|prod> --email <correo> [--simular]
+  node administracion/derechos.js huerfanos --proyecto <dev|prod>
+  ```
+  En `exportar` y `borrar`, `--uid <uid>` en vez de `--email` para los datos huérfanos (sin cuenta de Auth no hay correo).
+- **`exportar`** escribe un JSON con la cuenta de Auth (correo, proveedores, fechas; nunca el hash de la contraseña),
+  la ficha `users/{uid}` (premium y cuotas) y **todo lo que cuelga de `users/{uid}`**, en cualquier profundidad: las
+  claves, el buzón de avisos, las firmas de consentimiento. No usa una lista de claves (el Admin SDK puede listar las
+  subcolecciones de una cuenta), así que una clave nueva o una vieja salen sin tocar el script. El `value` de cada clave
+  sale como objeto y las marcas de tiempo como texto ISO 8601; lo demás, tal cual se guarda (los nombres, los de
+  `diccionario-datos.md`, que es la explicación que se entrega; el archivo lleva al principio un texto en español e
+  inglés que lo enlaza). Los campos técnicos del motor (`_sellos`...) no se quitan; el texto dice qué son. El período
+  no está (vive solo en el aparato). A quien **pueda entrar** en la app, «Descargar mis datos» le da lo mismo en un
+  formato más cómodo (con tablas y Excel): el script es para quien no puede.
+- **`borrar`** hace lo mismo que «Eliminar cuenta» (`borrarCuenta.js`): cancela en Stripe lo vivo (si falla, o si la
+  cuenta guarda datos de Stripe y no hay clave, **no borra nada**), borra `users/{uid}` entero, la cuenta de Auth y otra
+  vez los datos. Después **comprueba que no queda nada** (ficha, subcolecciones, cuenta) y lo dice; si queda algo, sale
+  con error. Al final escribe una línea para el registro de peticiones. El cliente de Stripe y sus facturas se quedan
+  (obligación legal) y las copias de seguridad se limpian solas en 7 días.
+- **`huerfanos`** lista los `users/{uid}` sin cuenta en Authentication y qué subcolecciones tienen. Solo lee los nombres
+  de los documentos de `users` y pregunta a Auth de 100 en 100: ningún dato de ninguna cuenta. Se borran con `borrar
+  --uid`.
+- **Frenos** (lo que más importa de un script que borra cuentas de verdad):
+  - `--proyecto` es obligatorio: `dev` o `prod` (alias de `.firebaserc`, o el nombre completo) o un `demo-…` con los
+    emuladores. Un `demo-…` solo arranca con **las dos** variables de los emuladores (Firestore y Auth) y un proyecto
+    real solo **sin ninguna**: así no se puede creer que se está probando y estar en producción, ni al revés.
+  - **Borrar enseña el proyecto** («⚠ PRODUCCIÓN» si lo es), la cuenta y lo que se va a borrar, y **pide escribir el
+    correo** de la cuenta (o el uid, si no tiene); cualquier otra cosa, o cerrar la entrada, no borra nada. No hay
+    opción para saltarse la pregunta. `--simular` enseña lo mismo y no borra.
+  - La exportación lleva datos de salud: solo en un archivo `.json` nuevo (nunca encima de otro) y nunca dentro del
+    repositorio salvo en `local/` (que no se sube). Tras entregarla, se borra del ordenador.
+- **Credenciales** (nada se guarda en el repositorio):
+  - Google: las del propio ordenador (Application Default Credentials) con una cuenta que tenga permisos en el
+    proyecto. Con la CLI de Google Cloud: `gcloud auth application-default login` y, una vez por proyecto,
+    `gcloud auth application-default set-quota-project <proyecto>` (con credenciales de usuario, la API de
+    Authentication pide un «proyecto de cuota»; sin él, `getUserByEmail` falla). La alternativa, una clave de una cuenta
+    de servicio (`GOOGLE_APPLICATION_CREDENTIALS`), deja un archivo con acceso a todo el proyecto: si se usa, fuera del
+    repositorio y borrado al acabar.
+  - Stripe: solo para borrar una cuenta con datos de Stripe, en la variable `STRIPE_SECRET_KEY` y solo durante esa
+    sesión (en PowerShell, `$env:STRIPE_SECRET_KEY = "…"` y al acabar `Remove-Item Env:STRIPE_SECRET_KEY`). Mejor una
+    clave restringida (`rk_…`) con permiso de escritura en suscripciones. Con los emuladores no se acepta ninguna (las
+    pruebas usan un Stripe falso) y una del modo real (`live`), solo con producción.
+- **Pruebas**: `npm run test:administracion` (`pruebas-funciones/administracion.test.js`), con los emuladores de Firestore y
+  Auth, también en cada push: los frenos del destino y de la clave, que la exportación lleva todo y nada de otra cuenta
+  (también de una sin ficha), dónde se puede escribir, el orden con Stripe (solo lo vivo, «no existe» no frena, un fallo
+  o la falta de clave no borran nada), que no se toca otra cuenta, la confirmación de la línea de órdenes y los
+  huérfanos. Contra `dev` o `prod` no se prueba solo: lo lanza Pablo.
 
 ## Notificaciones push
 
