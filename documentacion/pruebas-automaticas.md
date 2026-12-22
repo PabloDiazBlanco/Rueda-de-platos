@@ -423,7 +423,7 @@ Medido el día que se montó, para tener una referencia (con `validacion/` de en
   los días, los motivos de una pesada rara). Aparte, 38 salen sin caso, casi todos en las ramas de `evaluarTendencia`
   que ningún caso recorre (líneas 139-173).
 
-**La prueba de la subfase** (rama `15b-4-prueba-mutacion`, que no se fusiona): una línea de `formatFechaCorta`
+**La prueba de la subfase** (en una rama aparte, que no se fusionó y ya está borrada): una línea de `formatFechaCorta`
 (`logica/peso.js`, el mes delante en euskera) reescrita sin cambiar lo que hace. Con su caso, sus 8 mutantes mueren. Con el
 caso reducido al español (sin los otros cuatro idiomas), los que lo matan solo con el euskera (`idioma === "eu"` → `false`,
 `"eu"` → `""`) pasan a **sobrevivir**, probados con ese caso, y la rama del euskera sale sin caso.
