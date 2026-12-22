@@ -15,7 +15,8 @@
         "firebase-debug.*.log",
         "*.local",
         "pruebas-reglas",
-        "pruebas-funciones"
+        "pruebas-funciones",
+        "administracion"
       ]
     }
   ],

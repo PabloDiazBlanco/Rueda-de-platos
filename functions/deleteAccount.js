@@ -26,53 +26,15 @@ const logger = require("firebase-functions/logger");
 const { getFirestore } = require("firebase-admin/firestore");
 const { getAuth } = require("firebase-admin/auth");
 const Stripe = require("stripe");
+// Cancelar en Stripe y borrar datos y cuenta viven en borrarCuenta.js desde la etapa 4 de la auditoría (punto 13): el
+// script de administración con el que se atiende una supresión pedida por correo (administracion/derechos.js) usa
+// los mismos, para que los dos borren igual.
+const { tieneStripe, cancelarSuscripciones, borrarDatosYCuenta } = require("./borrarCuenta");
 
 const stripeSecretKey = defineSecret("STRIPE_SECRET_KEY");
 
 // Firebase pide una sesión reciente para borrar una cuenta; aquí se comprueba igual en el servidor.
 const SESION_RECIENTE_SEG = 5 * 60;
-// Estados de una suscripción de Stripe que todavía pueden cobrar o reactivarse.
-const ESTADOS_VIVOS = ["active", "trialing", "past_due", "unpaid", "incomplete", "paused"];
-
-// Stripe responde «resource_missing» cuando el cliente o la suscripción guardados ya no existen en la cuenta de
-// Stripe con la que trabaja la función: se borraron en el panel, o se cambió de cuenta de Stripe (el traspaso a
-// la cuenta de draftedfood está pendiente). Lo que no existe no puede cobrar, así que no hay nada que cancelar.
-// Sin esto, la función devolvía «inténtalo de nuevo» para siempre y esa cuenta no se podía eliminar nunca.
-const noExiste = (err) => !!err && err.code === "resource_missing";
-
-async function cancelarSuscripciones(stripe, premium) {
-  const canceladas = [];
-  const customer = premium && premium.stripeCustomerId;
-  if (customer) {
-    // Todas las del cliente, no solo la última guardada: si alguna vez hubo dos, ninguna sigue cobrando.
-    let lista;
-    try {
-      lista = await stripe.subscriptions.list({ customer, status: "all", limit: 100 });
-    } catch (err) {
-      if (noExiste(err)) return canceladas;
-      throw err;
-    }
-    for (const sub of lista.data) {
-      if (ESTADOS_VIVOS.includes(sub.status)) {
-        await stripe.subscriptions.cancel(sub.id);
-        canceladas.push(sub.id);
-      }
-    }
-  } else if (premium && premium.subscriptionId) {
-    let sub;
-    try {
-      sub = await stripe.subscriptions.retrieve(premium.subscriptionId);
-    } catch (err) {
-      if (noExiste(err)) return canceladas;
-      throw err;
-    }
-    if (ESTADOS_VIVOS.includes(sub.status)) {
-      await stripe.subscriptions.cancel(sub.id);
-      canceladas.push(sub.id);
-    }
-  }
-  return canceladas;
-}
 
 exports.deleteAccount = onCall({ secrets: [stripeSecretKey], enforceAppCheck: true }, async (request) => {
   if (!request.auth) {
@@ -89,7 +51,7 @@ exports.deleteAccount = onCall({ secrets: [stripeSecretKey], enforceAppCheck: tr
   const datos = (await ref.get()).data() || {};
 
   // 2. Stripe. Sin suscripción guardada no hay nada que cancelar.
-  if (datos.premium && (datos.premium.stripeCustomerId || datos.premium.subscriptionId)) {
+  if (tieneStripe(datos.premium)) {
     try {
       const canceladas = await cancelarSuscripciones(new Stripe(stripeSecretKey.value()), datos.premium);
       logger.info("Suscripciones canceladas al eliminar la cuenta", { uid, canceladas });
@@ -100,13 +62,7 @@ exports.deleteAccount = onCall({ secrets: [stripeSecretKey], enforceAppCheck: tr
   }
 
   // 3-5. Datos y cuenta.
-  await db.recursiveDelete(ref);
-  try {
-    await getAuth().deleteUser(uid);
-  } catch (err) {
-    if (!err || err.code !== "auth/user-not-found") throw err;
-  }
-  await db.recursiveDelete(ref);
+  await borrarDatosYCuenta(db, getAuth(), uid);
 
   logger.info("Cuenta eliminada", { uid });
   return { ok: true };
