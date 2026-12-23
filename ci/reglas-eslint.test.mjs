@@ -5,15 +5,23 @@
 // tiene que marcar (roto a propósito) y con lo que no (casos parecidos que están bien), para que no se quede callada
 // ni marque de más. La parte de la configuración comprueba lo que el plan pide de esta subfase: un hook dentro de un
 // if es un error, y logica/ no puede importar la interfaz.
+//
+// Las reglas de Sonar no son nuestras, pero también llevan casos: que cada una marca aquí lo que se espera de ella (alguna
+// se queda callada, sin avisar, si le falta algo), que lo viejo apuntado no sale y lo nuevo sí, y que la lista de lo viejo
+// solo encoge (supresiones.mjs).
 
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { execFile } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { RuleTester, ESLint } from "eslint";
 import { crearPlugin, clasificarColor, componentes, patronesDeClave } from "./reglas-eslint.mjs";
+import { problemas, totales } from "./supresiones.mjs";
+import configuracion from "./eslint.config.mjs";
 
 // RuleTester necesita describe/it: los de node:test.
 RuleTester.describe = describe;
@@ -321,5 +329,212 @@ describe("eslint.config.mjs", () => {
     assert.deepEqual(await reglasDe(codigo("#c9773b"), "ui/peso/bascula.jsx"), []);
     assert.deepEqual(await reglasDe(codigo("#2f6b4f"), "ui/peso/bascula.jsx"), ["E fooddraft/color-del-tema"]);
     assert.deepEqual(await reglasDe(codigo("#2f6b4f"), "ui/despensa/alimentos.jsx"), []); // la comida: coincidencia
+  });
+});
+
+// ---------- Las reglas de Sonar ----------
+
+const RAIZ = process.env.RAIZ_APP ? path.resolve(process.env.RAIZ_APP) : path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const CONFIGURACION = fileURLToPath(new URL("./eslint.config.mjs", import.meta.url));
+const sonarExigidas = [...new Set(configuracion.flatMap((b) => Object.keys(b.rules ?? {})).filter((r) => r.startsWith("sonarjs/")))];
+
+// Una función con `n` niveles de if anidados suma 1 + 2 + ... + n: con 5 son 15 (el límite, pasa); con 6, 21.
+const anidada = (nombre, n) => `export function ${nombre}(a) {\n${"if (a.x) { a = a.x; ".repeat(n)}${"}".repeat(n)}\n  return a;\n}\n`;
+
+describe("Las reglas de Sonar, con la configuración de verdad", () => {
+  const UI = "ui/menu/prueba-eslint.jsx";
+  const LOGICA = "logica/prueba-eslint.js";
+  const APP_SPEC = "ci/pruebas-app/prueba-eslint.spec.mjs";
+  const dePlaywright = (dentro, de = "./ayudas-app.mjs") => `import { test, expect } from "${de}";\ntest("x", async ({ page }) => {\n  ${dentro}\n});\n`;
+  const conEstado = (dentro) => `import React, { useState } from "react";\nexport function P() {\n  const [a, setA] = useState(0);\n  ${dentro}\n}\n`;
+
+  // Por regla: dónde, lo que tiene que marcar y algo parecido que está bien (con ninguna regla de Sonar).
+  const casos = {
+    "cognitive-complexity": [LOGICA, anidada("f", 6), anidada("f", 5)],
+    "no-identical-expressions": [LOGICA, "export const f = (a, b) => a.x === b.x && a.x === b.x;", "export const f = (a, b) => a.x === b.x && a.y === b.y;"],
+    "no-all-duplicated-branches": [LOGICA, "export const f = (a, g) => (a ? g(1) : g(1));", "export const f = (a, g) => (a ? g(1) : g(2));"],
+    "no-element-overwrite": [LOGICA, "export function f(o, k) { o[k] = 1; o[k] = 2; return o; }", "export function f(o, k) { o[k] = 1; o[k] = o[k] + 2; return o; }"],
+    // Lo que la app hace a menudo: volver a mirar después de un await si algo ha cambiado mientras tanto.
+    "no-gratuitous-expressions": [
+      LOGICA,
+      "export function f(a, g) { if (a) { if (a) g(); } }",
+      "export async function f(p, g) { let vivo = true; p.on(() => { vivo = false; }); if (vivo) { await g(); if (vivo) g(); } }",
+    ],
+    "no-invariant-returns": [LOGICA, "export function f(a, g) { if (a > 1) return 3; g(); return 3; }", "export function f(a, g) { if (a > 1) return 3; g(); return 4; }"],
+    "no-extra-arguments": [LOGICA, "function g(a) { return a; }\nexport const f = () => g(1, 2);", "function g(a, ...resto) { return [a, resto]; }\nexport const f = () => g(1, 2, 3);"],
+    "no-use-of-empty-return-value": [
+      LOGICA,
+      "function g(a) { a.n = 1; }\nexport const f = (a) => { const x = g(a); return x; };",
+      "async function g(a) { await a(); }\nexport const f = async (a) => { const x = await g(a); return x; };",
+    ],
+    "non-existent-operator": [LOGICA, "export function f(a) { a =- 1; return a; }", "export function f(a) { a = -1; return a; }"],
+    "comma-or-logical-or-case": [LOGICA, "export function f(a) { switch (a) { case 1 || 2: return 1; default: return 0; } }", "export function f(a) { switch (a) { case 1: case 2: return 1; default: return 0; } }"],
+    "no-unused-collection": [LOGICA, "export function f(xs) { const r = []; for (const x of xs) r.push(x); return 1; }", "export function f(xs) { const r = []; for (const x of xs) r.push(x); return r; }"],
+    "no-empty-collection": [LOGICA, "export function f() { const r = new Set(); return r.has(1); }", "export function f(x) { const r = new Set(); r.add(x); return r.has(1); }"],
+    "misplaced-loop-counter": [
+      LOGICA,
+      "export function f(n, g) { let j = 0; for (let i = 0; i < n; j++) { i = g(j); } }",
+      "export function f(n, g) { for (let i = 0; i < n; i++) g(i); }",
+    ],
+    "no-useless-increment": [LOGICA, "export function f(i) { i = i++; return i; }", "export function f(i) { i++; return i; }"],
+    "no-unthrown-error": [LOGICA, `export function f() { new Error("x"); }`, `export function f() { throw new Error("x"); }`],
+    "stateful-regex": [LOGICA, "export function f(a, b) { const r = /x/g; return r.test(a) || r.test(b); }", "export function f(a, b) { const r = /x/; return r.test(a) || r.test(b); }"],
+    "no-hook-setter-in-body": [UI, conEstado("setA(1);\n  return <b>{a}</b>;"), conEstado("if (a > 9) setA(0);\n  return <b onClick={() => setA(a + 1)}>{a}</b>;")],
+    "no-useless-react-setstate": [UI, conEstado("return <b onClick={() => setA(a)} />;"), conEstado("return <b onClick={() => setA(a + 1)} />;")],
+    "no-uniq-key": [
+      UI,
+      `import React from "react";\nexport const P = ({ xs }) => xs.map((x) => <b key={Math.random()}>{x}</b>);`,
+      `import React from "react";\nexport const P = ({ xs }) => xs.map((x) => <b key={x}>{x}</b>);`,
+    ],
+    "no-incomplete-assertions": [APP_SPEC, dePlaywright(`expect(await page.title());`), dePlaywright(`expect(await page.title()).toBe("x");`)],
+    "async-test-assertions": [
+      "ci/pruebas/prueba-eslint.spec.mjs",
+      dePlaywright(`expect(page.locator("a")).toBeVisible();`, "@playwright/test"),
+      dePlaywright(`await expect(page.locator("a")).toBeVisible();`, "@playwright/test"),
+    ],
+    "no-trivial-assertions": [APP_SPEC, dePlaywright("expect(true).toBe(true);"), dePlaywright("expect(await page.isClosed()).toBe(true);")],
+  };
+
+  const eslint = new ESLint({ cwd: RAIZ, overrideConfigFile: CONFIGURACION });
+  const deSonar = async (codigo, archivo) => {
+    const [r] = await eslint.lintText(codigo, { filePath: path.join(RAIZ, archivo) });
+    // Un error de sintaxis en el ejemplo haría pasar el «no marca nada» sin mirar nada.
+    assert.ok(!r.messages.some((m) => m.fatal), `el ejemplo no se puede leer: ${r.messages[0]?.message}`);
+    return r.messages.filter((m) => m.ruleId?.startsWith("sonarjs/")).map((m) => `${m.severity === 2 ? "E" : "W"} ${m.ruleId}`);
+  };
+
+  it("cada regla elegida tiene su caso, y al revés", () => {
+    assert.ok(sonarExigidas.length > 0);
+    assert.deepEqual(Object.keys(casos).map((r) => `sonarjs/${r}`).sort(), [...sonarExigidas].sort());
+  });
+
+  for (const [regla, [archivo, mal, bien]] of Object.entries(casos)) {
+    it(`${regla} marca su fallo, y lo parecido que está bien no`, async () => {
+      assert.ok((await deSonar(mal, archivo)).includes(`E sonarjs/${regla}`), "no marca el fallo");
+      assert.deepEqual(await deSonar(bien, archivo), []);
+    });
+  }
+
+  // Límite conocido (documentado): si algún día deja de ser así, este caso lo dice y el documento se cambia.
+  it("un expect sin await en las pruebas de la app no lo ve: su expect viene de ayudas-app.mjs", async () => {
+    assert.deepEqual(await deSonar(dePlaywright(`expect(page.locator("a")).toBeVisible();`), APP_SPEC), []);
+  });
+
+  it("se exigen en todas las partes del repositorio", async () => {
+    for (const archivo of ["app.jsx", LOGICA, UI, "validacion/prueba-eslint.js", "ci/prueba-eslint.mjs"]) {
+      assert.deepEqual(await deSonar(anidada("f", 6), archivo), ["E sonarjs/cognitive-complexity"], archivo);
+    }
+    for (const archivo of ["functions/prueba-eslint.js", "sw.js"]) { // sin módulos: sin export
+      assert.deepEqual(await deSonar(anidada("f", 6).replace("export ", ""), archivo), ["E sonarjs/cognitive-complexity"], archivo);
+    }
+  });
+});
+
+// Con el ESLint de verdad (la orden, no la librería: es ella la que da un fallo si sobra algo), la configuración de verdad
+// y carpetas de juguete: lo apuntado calla, lo nuevo no, y lo que sobra se nota. Cada caso arranca ESLint entero (unos
+// segundos): van a la vez, cada uno con su carpeta.
+describe("Lo viejo apuntado (eslint-suppressions.json)", { concurrency: 3 }, () => {
+  const raizLista = mkdtempSync(path.join(tmpdir(), "fooddraft-supresiones-"));
+  after(() => rmSync(raizLista, { recursive: true, force: true }));
+  const ejecutable = path.join(path.dirname(createRequire(import.meta.url).resolve("eslint/package.json")), "bin", "eslint.js");
+  const COMPLEJIDAD = "sonarjs/cognitive-complexity";
+
+  // Una carpeta con logica/vieja.js y una complejidad apuntada en ella. `lanzar` devuelve la salida del proceso (0 bien, 1
+  // con errores, 2 si sobra algo de la lista), las reglas que han salido y lo que ha dicho aparte.
+  function conUnaApuntada(codigo) {
+    const cwd = mkdtempSync(path.join(raizLista, "caso-"));
+    const lista = path.join(cwd, "lista.json");
+    mkdirSync(path.join(cwd, "logica"));
+    writeFileSync(path.join(cwd, "logica", "vieja.js"), codigo);
+    writeFileSync(lista, JSON.stringify({ "logica/vieja.js": { [COMPLEJIDAD]: { count: 1 } } }));
+    const lanzar = (...mas) =>
+      new Promise((resolver) => {
+        const orden = [ejecutable, "--config", CONFIGURACION, "--suppressions-location", lista, "--format", "json", ...mas, "logica"];
+        execFile(process.execPath, orden, { cwd, encoding: "utf8", env: { ...process.env, RAIZ_APP: RAIZ } }, (err, stdout, stderr) => {
+          const reglas = stdout.trim() ? JSON.parse(stdout).flatMap((f) => f.messages.map((m) => m.ruleId)) : [];
+          resolver({ salida: err ? err.code : 0, reglas, error: stderr });
+        });
+      });
+    return { lanzar, leerLista: () => JSON.parse(readFileSync(lista, "utf8")) };
+  }
+
+  it("lo apuntado no sale, y la función de al lado que está bien tampoco", async () => {
+    const r = await conUnaApuntada(anidada("vieja", 6) + anidada("otra", 5)).lanzar();
+    assert.deepEqual(r, { salida: 0, reglas: [], error: "" });
+  });
+
+  it("una función nueva en el mismo archivo sale en rojo (con la vieja: ESLint no sabe cuál es cuál)", async () => {
+    const r = await conUnaApuntada(anidada("vieja", 6) + anidada("nueva", 6)).lanzar();
+    assert.equal(r.salida, 1);
+    assert.deepEqual(r.reglas, [COMPLEJIDAD, COMPLEJIDAD]);
+  });
+
+  it("otro fallo en un archivo con algo apuntado, de Sonar o de las reglas de siempre, sale en rojo", async () => {
+    const r = await conUnaApuntada(`${anidada("vieja", 6)}export const y = (a) => noExiste(a.x && a.x);\n`).lanzar();
+    assert.equal(r.salida, 1);
+    assert.deepEqual([...r.reglas].sort(), ["no-undef", "sonarjs/no-identical-expressions"]);
+  });
+
+  it("si lo apuntado ya no pasa, también es un fallo; podar lo quita", async () => {
+    const { lanzar, leerLista } = conUnaApuntada(anidada("vieja", 5));
+    const r = await lanzar();
+    assert.equal(r.salida, 2);
+    assert.match(r.error, /suppressions left/);
+    assert.equal((await lanzar("--prune-suppressions")).salida, 0);
+    assert.deepEqual(leerLista(), {});
+  });
+
+  // Límite conocido (documentado): si algún día deja de ser así, este caso lo dice y el documento se cambia.
+  it("no avisa si la función apuntada se complica más: la cuenta sigue siendo una", async () => {
+    assert.equal((await conUnaApuntada(anidada("vieja", 9)).lanzar()).salida, 0);
+  });
+});
+
+describe("La lista de lo viejo solo encoge (supresiones.mjs)", () => {
+  const CONF = `"sonarjs/a": "error", "sonarjs/b": "error"`;
+  const mirar = (ahora, antes, mas = {}) => problemas({ ahora, antes, configuracionAntes: CONF, existe: () => true, ...mas });
+  const una = (archivo, regla, count) => ({ [archivo]: { [regla]: { count } } });
+
+  it("suma por regla", () => {
+    const suma = totales({ ...una("x.js", "sonarjs/a", 2), "y.js": { "sonarjs/a": { count: 1 }, "sonarjs/b": { count: 4 } } });
+    assert.deepEqual([...suma], [["sonarjs/a", 3], ["sonarjs/b", 4]]);
+  });
+
+  it("igual, menos o movida de archivo, bien", () => {
+    const antes = una("x.js", "sonarjs/a", 2);
+    assert.deepEqual(mirar(antes, antes), []);
+    assert.deepEqual(mirar(una("x.js", "sonarjs/a", 1), antes), []);
+    assert.deepEqual(mirar({}, antes), []);
+    assert.deepEqual(mirar({ ...una("x.js", "sonarjs/a", 1), ...una("y.js", "sonarjs/a", 1) }, antes), []);
+  });
+
+  it("si crece una regla que ya se exigía, dice cuál y dónde, aunque otra encoja", () => {
+    const antes = { ...una("x.js", "sonarjs/a", 2), ...una("z.js", "sonarjs/b", 5) };
+    const [p, ...mas] = mirar({ ...una("x.js", "sonarjs/a", 2), ...una("y.js", "sonarjs/a", 1) }, antes);
+    assert.deepEqual(mas, []);
+    assert.match(p, /sonarjs\/a: 3 apuntadas y antes había 2 \(crece en y\.js\)/);
+    assert.equal(mirar(una("x.js", "sonarjs/b", 1), {}).length, 1); // exigida y sin nada viejo: tampoco
+  });
+
+  it("una regla que entra nueva en la rama puede traer su lista", () => {
+    assert.deepEqual(mirar(una("x.js", "sonarjs/nueva", 7), {}), []);
+    assert.deepEqual(mirar(una("x.js", "sonarjs/a", 7), {}, { configuracionAntes: "" }), []); // la primera vez de todas
+  });
+
+  it("una regla de las de siempre no se apunta nunca", () => {
+    assert.match(mirar(una("x.js", "no-undef", 1), una("x.js", "no-undef", 1))[0], /no-undef no es de las reglas de Sonar/);
+  });
+
+  it("un archivo que ya no existe no se queda en la lista", () => {
+    const antes = una("x.js", "sonarjs/a", 1);
+    assert.match(mirar(antes, antes, { existe: () => false })[0], /x\.js ya no existe/);
+  });
+
+  it("la lista de verdad nombra archivos que existen y reglas que se exigen", () => {
+    const real = JSON.parse(readFileSync(path.join(RAIZ, "ci/eslint-suppressions.json"), "utf8"));
+    for (const [archivo, reglas] of Object.entries(real)) {
+      assert.ok(existsSync(path.join(RAIZ, archivo)), archivo);
+      for (const r of Object.keys(reglas)) assert.ok(sonarExigidas.includes(r), r);
+    }
   });
 });

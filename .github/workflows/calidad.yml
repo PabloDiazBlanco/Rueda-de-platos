@@ -98,15 +98,22 @@ jobs:
           BASE_COMPARACION: ${{ steps.publicado.outputs.sha }}
           BASE_DESCRIPCION: lo publicado en Pages
         run: node ci/comprobaciones-fijas.mjs
+      # Lo que las reglas de Sonar marcaban el día que entraron está apuntado en ci/eslint-suppressions.json, y esa lista solo
+      # puede encoger. Va aquí y no con ESLint porque necesita la historia, para compararla con la de main (o la publicada).
+      - name: La lista de lo viejo de ESLint solo encoge
+        if: ${{ !cancelled() }}
+        env:
+          BASE_COMPARACION: ${{ steps.publicado.outputs.sha }}
+        run: node ci/supresiones.mjs
       # Lo que comprueba la web después de publicar (web-publicada.yml) no corre en una rama: aquí se prueban sus
       # scripts, con una web y un GitHub de mentira. No necesita instalar nada.
       - name: La comprobación de la web publicada, con sus casos
         if: ${{ !cancelled() }}
         run: node --test ci/web-publicada.test.mjs
 
-  # ESLint (punto 15b-2; documentacion/pruebas-automaticas.md, «ESLint»): primero las pruebas de las reglas propias
-  # (que marcan lo que deben y nada más), y después ESLint sobre todo el repositorio. Los errores lo ponen en rojo; los
-  # avisos solo salen en el resumen. Las dos cosas corren aunque falle la primera, para verlo todo de una vez.
+  # ESLint (punto 15b-2; documentacion/pruebas-automaticas.md, «ESLint»): primero las pruebas de las reglas (que las propias
+  # y las de Sonar marcan lo que deben y nada más), y después ESLint sobre todo el repositorio. Los errores lo ponen en
+  # rojo; los avisos solo salen en el resumen. Las dos cosas corren aunque falle la primera, para verlo todo de una vez.
   eslint:
     name: ESLint (el código y las reglas de CLAUDE.md)
     runs-on: ubuntu-latest
@@ -132,12 +139,32 @@ jobs:
         run: |
           echo "::remove-matcher owner=eslint-stylish::"
           echo "::remove-matcher owner=eslint-compact::"
-      - name: Las reglas propias, con sus casos
+      - name: Las reglas, con sus casos
         if: ${{ !cancelled() && steps.instalar.outcome == 'success' }}
         run: npm run test:eslint
       - name: ESLint sobre el repositorio
+        id: eslint
         if: ${{ !cancelled() && steps.instalar.outcome == 'success' }}
         run: npm run lint
+      # Si algo apuntado en la lista de lo viejo ya no pasa (lo normal: se ha arreglado), ESLint falla, pero
+      # solo dice que «sobran supresiones»: ni cuáles ni en el resumen. Podar la lista aquí (en la copia de GitHub, que se
+      # tira) y ver qué ha cambiado lo dice.
+      - name: Qué sobra en la lista de lo viejo
+        if: ${{ !cancelled() && steps.eslint.outcome == 'failure' }}
+        run: |
+          npm run supresiones:podar > /dev/null 2>&1 || true
+          if ! git diff --quiet -- eslint-suppressions.json; then
+            echo "::error file=ci/eslint-suppressions.json::Hay algo apuntado que ya no pasa. Quítalo con «npm run supresiones:podar» en ci/ (el resumen dice qué)."
+            {
+              echo "### En la lista de lo viejo de ESLint sobra esto"
+              echo ""
+              echo "Ya no pasa, así que se quita con \`npm run supresiones:podar\` en \`ci/\` (la lista solo encoge):"
+              echo ""
+              echo '```diff'
+              git diff -U2 -- eslint-suppressions.json | tail -n +5
+              echo '```'
+            } | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
 
   navegador:
     name: En el navegador (validacion/ y arranque)

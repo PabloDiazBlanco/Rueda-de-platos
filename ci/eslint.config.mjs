@@ -11,6 +11,9 @@
 // OneDrive, RAIZ_APP dice dónde está el repositorio (como en playwright.config.mjs).
 //
 // Los errores paran el flujo de GitHub (y con él, la publicación); los avisos solo se enseñan.
+//
+// Las reglas de Sonar (REGLAS_DE_SONAR) se exigen solo a lo nuevo: lo que ya había el día que entraron está apuntado en
+// eslint-suppressions.json, y supresiones.mjs vigila que esa lista solo encoja.
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -18,6 +21,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import js from "@eslint/js";
 import globals from "globals";
 import reactHooks from "eslint-plugin-react-hooks";
+import sonar from "eslint-plugin-sonarjs";
 import { crearPlugin } from "./reglas-eslint.mjs";
 
 const RAIZ = process.env.RAIZ_APP
@@ -108,6 +112,52 @@ const GLOBALES_CONFUSOS = [
   "scrollbars", "scrollBy", "scrollTo", "scrollX", "scrollY", "self", "status", "statusbar", "stop", "toolbar", "top",
 ].map((nombre) => ({ name: nombre, message: `«${nombre}» suelto es una global del navegador: usa window.${nombre} si es lo que quieres, o declara la variable.` }));
 
+// ---------- Las reglas de Sonar ----------
+//
+// Una selección a mano de eslint-plugin-sonarjs (el complemento de SonarSource, LGPL-3.0: es una herramienta de pruebas
+// y no se publica con la app). El complemento trae más de doscientas; aquí solo las que encuentran fallos y pueden
+// encontrarlos aquí: muchas piden tipos de TypeScript o una librería que no usamos (lodash, Chai) y, sin eso, no se
+// quejan: se quedan calladas. Por eso cada una tiene en reglas-eslint.test.mjs un ejemplo que tiene que marcar. Cuáles se
+// descartan y por qué: documentacion/pruebas-automaticas.md, «Las reglas de Sonar».
+//
+// Cada regla se escribe con su nombre completo: supresiones.mjs lee este archivo para saber cuáles son nuevas en la rama.
+const REGLAS_DE_SONAR = {
+  // Lo que cuesta seguir una función: suma por cada if, bucle, && mezclado con ||..., y más cuanto más adentro. 15 es el
+  // límite de Sonar. No es un fallo en sí, pero es donde se esconden: por encima, la función se parte.
+  "sonarjs/cognitive-complexity": ["error", 15],
+
+  // Copiar y pegar sin cambiar lo que había que cambiar, y condiciones que no deciden nada:
+  "sonarjs/no-identical-expressions": "error", // a.x === b.x && a.x === b.x: el segundo tenía que ser otra cosa
+  "sonarjs/no-all-duplicated-branches": "error", // las dos ramas de un if o de un ? : hacen lo mismo
+  "sonarjs/no-element-overwrite": "error", // o.a = 1; o.a = 2: el primero se pierde sin haberse leído
+  "sonarjs/no-gratuitous-expressions": "error", // una condición que a esas alturas ya se sabe cómo sale
+  "sonarjs/no-invariant-returns": "error", // una función con varios return que devuelve siempre lo mismo
+  "sonarjs/no-extra-arguments": "error", // se pasa un argumento que la función no recibe: nadie lo mira
+  "sonarjs/no-use-of-empty-return-value": "error", // se usa lo que devuelve una función que no devuelve nada
+  "sonarjs/non-existent-operator": "error", // a =- 1 (o =+): asigna -1, no resta
+  "sonarjs/comma-or-logical-or-case": "error", // case 1 || 2: solo mira el 1
+
+  // Listas, bucles, errores y expresiones regulares:
+  "sonarjs/no-unused-collection": "error", // una lista que se llena y no se lee nunca
+  "sonarjs/no-empty-collection": "error", // una lista que se lee y no se llena nunca
+  "sonarjs/misplaced-loop-counter": "error", // for (i…; i < n; j++): el contador que avanza es otro
+  "sonarjs/no-useless-increment": "error", // i = i++: se queda igual
+  "sonarjs/no-unthrown-error": "error", // new Error("…") sin throw: no pasa nada
+  "sonarjs/stateful-regex": "error", // la misma /…/g con .test() de dos textos: se acuerda de dónde iba y se salta el segundo
+
+  // React:
+  "sonarjs/no-hook-setter-in-body": "error", // setX() en cada pintada: se repinta sin parar
+  "sonarjs/no-useless-react-setstate": "error", // setX(x): no cambia nada
+  "sonarjs/no-uniq-key": "error", // key={Math.random()}: React lo rehace todo en cada pintada (y se pierde el foco)
+
+  // Las pruebas que pasan sin comprobar nada:
+  "sonarjs/no-incomplete-assertions": "error", // expect(x) sin nada detrás
+  // Un expect(…).toBeVisible() de Playwright sin await: la prueba no lo espera. Solo lo ve si `expect` se importa de
+  // @playwright/test (ci/pruebas/): en ci/pruebas-app/ viene de ayudas-app.mjs, y ahí no mira.
+  "sonarjs/async-test-assertions": "error",
+  "sonarjs/no-trivial-assertions": "error", // assert.ok(true)
+};
+
 export default [
   {
     // Lo que no es código del repositorio o no se publica: local/ no está en git (en GitHub no existe), y lo demás
@@ -151,6 +201,13 @@ export default [
       "no-implied-eval": "error",
       "no-new-func": "error",
     },
+  },
+
+  // Las de Sonar, en su propio bloque: así se ve de un vistazo cuáles son y dónde se exigen (en todo).
+  {
+    files: [...APP, ...VALIDACION, ...SW, ...FUNCTIONS, ...CI],
+    plugins: { sonarjs: sonar },
+    rules: REGLAS_DE_SONAR,
   },
 
   // ---------- El código de la app (navegador) ----------

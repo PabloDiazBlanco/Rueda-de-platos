@@ -12,7 +12,9 @@
     "app": "firebase emulators:exec --only auth,firestore --project demo-rueda-de-platos \"playwright test --project app\"",
     "publicada": "node web-publicada.mjs",
     "test:publicada": "node --test web-publicada.test.mjs",
-    "lint": "cd .. && eslint --config ci/eslint.config.mjs --format ./ci/eslint-informe.mjs .",
+    "lint": "cd .. && eslint --config ci/eslint.config.mjs --suppressions-location ci/eslint-suppressions.json --format ./ci/eslint-informe.mjs .",
+    "supresiones:podar": "cd .. && eslint --config ci/eslint.config.mjs --suppressions-location ci/eslint-suppressions.json --prune-suppressions --format ./ci/eslint-informe.mjs .",
+    "supresiones:comprobar": "node supresiones.mjs",
     "test:eslint": "node --test reglas-eslint.test.mjs",
     "mutacion": "node mutacion/mutar.mjs"
   },
@@ -23,6 +25,7 @@
     "@stryker-mutator/core": "10.1.1",
     "eslint": "10.15.0",
     "eslint-plugin-react-hooks": "7.1.1",
+    "eslint-plugin-sonarjs": "4.2.3",
     "firebase-tools": "15.36.0",
     "globals": "17.14.0"
   }

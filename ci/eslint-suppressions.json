@@ -1,0 +1,267 @@
+{
+  "app.jsx": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "auth-bootstrap.jsx": {
+    "sonarjs/cognitive-complexity": {
+      "count": 3
+    }
+  },
+  "ci/cobertura.mjs": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "ci/comprobaciones-fijas.mjs": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "ci/eslint-informe.mjs": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "ci/lineas-nuevas.mjs": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "ci/mutacion/mutar.mjs": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "ci/mutacion/que-mutar.mjs": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "ci/pruebas-app/ayudas-app.mjs": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "ci/pruebas/ayudas.mjs": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "ci/pruebas/validacion.spec.mjs": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "ci/que-habia-publicado.mjs": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "ci/reglas-eslint.mjs": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "ci/web-publicada.mjs": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "functions/administracion/cuenta.js": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "functions/administracion/derechos.js": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "functions/pruebas-funciones/avisos.test.js": {
+    "sonarjs/no-extra-arguments": {
+      "count": 1
+    }
+  },
+  "functions/pruebas-reglas/reglas.test.js": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "functions/stripeWebhook.js": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "logica/comida-calculo.js": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "logica/comidas-meses.js": {
+    "sonarjs/cognitive-complexity": {
+      "count": 3
+    }
+  },
+  "logica/cuerpo-series.js": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "logica/datos-operaciones.js": {
+    "sonarjs/cognitive-complexity": {
+      "count": 3
+    }
+  },
+  "logica/despensa-operaciones.js": {
+    "sonarjs/cognitive-complexity": {
+      "count": 5
+    }
+  },
+  "logica/entreno-almacen.js": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "logica/entreno-importar.js": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "logica/entreno-operaciones.js": {
+    "sonarjs/cognitive-complexity": {
+      "count": 3
+    }
+  },
+  "logica/gimnasio.js": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "logica/lista-compra-neta.js": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "logica/menu-generador.js": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "logica/menu-operaciones.js": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "logica/migraciones.js": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "logica/nevera.js": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "logica/registro-errores.js": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "logica/sincro-cola.js": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "logica/sincro-motor.js": {
+    "sonarjs/cognitive-complexity": {
+      "count": 7
+    }
+  },
+  "logica/sincro-operaciones.js": {
+    "sonarjs/cognitive-complexity": {
+      "count": 3
+    }
+  },
+  "logica/sincro-registro.js": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "logica/sincro-sellos.js": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "logica/zip.js": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "ui/catalogo/alimentos.jsx": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "ui/catalogo/grupo.jsx": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "ui/catalogo/platos.jsx": {
+    "sonarjs/cognitive-complexity": {
+      "count": 2
+    }
+  },
+  "ui/cuerpo/constructor.jsx": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "ui/cuerpo/graficas.jsx": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "ui/cuerpo/informes.jsx": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "ui/despensa/dibujos.jsx": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "ui/entreno/fila-serie.jsx": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "ui/entreno/gimnasio-dibujo.jsx": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "ui/entreno/gimnasio.jsx": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "ui/peso/resumen-mensual.jsx": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "ui/peso/seguimiento.jsx": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  },
+  "validacion/sincro-pruebas.js": {
+    "sonarjs/cognitive-complexity": {
+      "count": 1
+    }
+  }
+}
