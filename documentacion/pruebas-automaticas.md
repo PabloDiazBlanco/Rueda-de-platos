@@ -18,7 +18,8 @@ que se le pide mirar («Lo que no se comprueba», abajo).
 .github/workflows/calidad.yml   el flujo: qué se ejecuta en cada push y la publicación en Pages
 .github/workflows/web-publicada.yml  después de cada publicación, comprueba la web de verdad
 ci/package.json                 proyecto Node aparte (como functions/), con versiones fijas: Playwright, firebase-tools,
-                                ESLint (con @eslint/js, eslint-plugin-react-hooks y globals) y Stryker (core y api)
+                                ESLint (con @eslint/js, eslint-plugin-react-hooks, eslint-plugin-sonarjs y globals) y
+                                Stryker (core y api)
 ci/package-lock.json
 ci/comprobaciones-fijas.mjs     las comprobaciones sin navegador (solo Node y git, sin dependencias)
 ci/archivos-de-la-app.mjs       qué archivos son de la app y tienen que llegar a la web tal cual (una sola lista)
@@ -36,7 +37,10 @@ ci/pruebas-app/ayudas-app.mjs   lo común de esas pruebas: cuentas, aparatos (co
                                 mis datos»
 ci/eslint.config.mjs            ESLint: qué reglas van con qué archivos, y las excepciones con su porqué
 ci/reglas-eslint.mjs            las reglas propias: las de CLAUDE.md que se pueden mirar leyendo el código
-ci/reglas-eslint.test.mjs       sus pruebas (lo que tienen que marcar y lo que no) y las de la configuración
+ci/reglas-eslint.test.mjs       sus pruebas (lo que tienen que marcar y lo que no), las de la configuración, las de las
+                                reglas de Sonar y las de la lista de lo viejo
+ci/eslint-suppressions.json     la lista de lo viejo: lo que las reglas de Sonar marcaban el día que entraron
+ci/supresiones.mjs              comprueba que esa lista solo encoge
 ci/eslint-informe.mjs           cómo enseña ESLint lo que encuentra: consola, anotaciones y resumen de GitHub
 ci/lineas-nuevas.mjs            qué líneas de logica/ trae la rama (lo común a la cobertura y a la mutación)
 ci/cobertura.mjs                la cobertura de Chromium convertida en «líneas nuevas que no ejecuta ningún caso»
@@ -88,6 +92,8 @@ de la app» y «Cobertura y mutación», abajo):
      Basta con que sea distinto: «una vez por push que añada archivos».
    - En el mismo trabajo, **los casos de la comprobación de la web publicada** (`npm run test:publicada`): su flujo solo
      corre después de publicar, así que lo que se prueba en la rama son sus scripts («La web publicada», abajo).
+   - Y también aquí, porque necesita la historia de git, **la lista de lo viejo de ESLint solo encoge**
+     (`npm run supresiones:comprobar`; «Las reglas de Sonar», abajo).
 2. **En el navegador** (`npm run validacion`: el grupo «navegador» de Playwright, con Chromium, sin pantalla, de una
    prueba en una, menos de un minuto): sirve el repositorio con el servidor de Python en Linux (que distingue
    mayúsculas, como Pages). Es el mismo `http.server` que `.claude/launch.json`, con la cola de conexiones más larga
@@ -116,7 +122,7 @@ de la app» y «Cobertura y mutación», abajo):
    byte (la lista, en `ci/archivos-de-la-app.mjs`): Jekyll deja fuera lo que empieza por `_` o `.` y cambia lo que
    empieza por `---`. En una rama también corre
    (sin publicar), para que un fallo se vea antes de llegar a `main`.
-5. **ESLint** (unos segundos): primero las pruebas de las reglas propias (`npm run test:eslint`) y después ESLint
+5. **ESLint** (menos de un minuto): primero las pruebas de las reglas (`npm run test:eslint`) y después ESLint
    sobre todo el repositorio (`npm run lint`). Corren las dos aunque falle la primera. Lo que mira, abajo.
 6. **Pruebas de la app** (`npm run app`, unos minutos): la app con sesión contra los emuladores de Auth y Firestore,
    con dos aparatos y sin conexión. Guarda siempre su informe, con un vídeo de cada ventana. Lo que mira, abajo.
@@ -192,7 +198,83 @@ casualidad, no «el café de la app»), las banderas y la imagen de «Compartir�
 variables). La lista y el porqué de cada uno, en `eslint.config.mjs`. `ui/despensa/tema.js` y
 `ui/entreno/gimnasio-tema.js` son de colores, como Shell: los dibujos leen de ellos.
 
-**Excepciones en el código**: una línea que hace a propósito lo que una regla prohíbe lleva
+### Las reglas de Sonar
+
+SonarQube lee el código y da avisos; sus reglas también se pueden usar sin él, dentro de ESLint
+(`eslint-plugin-sonarjs`, de la misma casa). El complemento trae más de doscientas. Aquí hay una selección a mano,
+**solo las que encuentran fallos**, y se exigen en todo el repositorio, **pero solo a lo nuevo**: lo que ya había el
+día que entraron no se toca por esto. Cada una, en `REGLAS_DE_SONAR` de `eslint.config.mjs`:
+
+| Regla (`sonarjs/…`) | Qué caza |
+|---|---|
+| `cognitive-complexity` | Una función demasiado difícil de seguir: cada `if`, bucle o mezcla de `&&` y `\|\|` suma, y más cuanto más adentro. El límite es 15, el de Sonar. No es un fallo, pero es donde se esconden |
+| `no-identical-expressions` | `a.x === b.x && a.x === b.x`: se copió y no se cambió |
+| `no-all-duplicated-branches` | Las dos ramas de un `if` o de un `? :` hacen lo mismo |
+| `no-element-overwrite` | `o[k] = 1; o[k] = 2`: el primero se pierde sin leerse |
+| `no-gratuitous-expressions` | Una condición que a esas alturas ya se sabe cómo sale |
+| `no-invariant-returns` | Una función con varios `return` que devuelve siempre lo mismo |
+| `no-extra-arguments` | Un argumento que la función no recibe: nadie lo mira |
+| `no-use-of-empty-return-value` | Se usa lo que devuelve una función que no devuelve nada |
+| `non-existent-operator` | `a =- 1`: asigna -1, no resta |
+| `comma-or-logical-or-case` | `case 1 \|\| 2:` solo mira el 1 |
+| `no-unused-collection`, `no-empty-collection` | Una lista que se llena y no se lee, o que se lee y no se llena |
+| `misplaced-loop-counter`, `no-useless-increment` | El contador que avanza no es el del bucle; `i = i++` se queda igual |
+| `no-unthrown-error` | `new Error("…")` sin `throw`: no pasa nada |
+| `stateful-regex` | La misma `/…/g` con `.test()` de dos textos: se acuerda de dónde iba |
+| `no-hook-setter-in-body` | `setX()` en cada pintada: se repinta sin parar |
+| `no-useless-react-setstate` | `setX(x)`: no cambia nada |
+| `no-uniq-key` | `key={Math.random()}`: React lo rehace todo en cada pintada |
+| `no-incomplete-assertions` | En una prueba, `expect(x)` sin nada detrás |
+| `async-test-assertions` | Un `expect(…).toBeVisible()` de Playwright sin `await`: la prueba no lo espera |
+| `no-trivial-assertions` | `assert.ok(true)`: pasa siempre |
+
+**Las descartadas**, por grupos:
+- **de estilo o de medida**: cómo se escribe una flecha, textos repetidos, un `? :` dentro de otro, funciones o archivos
+  largos, nombres... No encuentran fallos, y chocan con cómo está escrita la app;
+- **las que repiten lo que ya hay**: con las recomendadas de ESLint (variables sin usar, valores que no se leen, un
+  `else if` repetido, un `case` sin `break`), con Playwright (`test.only` en GitHub) o con lo que GitHub ya vigila (claves
+  y contraseñas escritas en el código);
+- **las que chocan con una regla de aquí**: `no-ignored-exceptions` (un `catch` que no hace nada con el error es a
+  propósito en la app: `localStorage` bloqueado, un JSON viejo) y `no-inconsistent-returns` (un efecto que solo a veces
+  devuelve su limpieza);
+- **las que aquí casi solo se equivocan**: `no-unenclosed-multiline-block` (con varios `if` en una línea),
+  `no-redundant-assignments`, y `super-linear-regex` (expresiones que podrían tardar mucho: marca hasta quitar lo que va
+  entre paréntesis, sin mirar si el texto viene de fuera);
+- **las de seguridad de cosas que no usamos** (Amazon, cookies y cabeceras de un servidor propio, cifrado);
+- **las que aquí no pueden ver nada**: las que piden tipos de TypeScript y las que solo entienden otras librerías
+  (`avoid-mutating-nested-properties-of-shallow-clones` parece hecha para nosotros, pero solo mira las copias de lodash;
+  `no-same-argument-assert`, solo Chai). **No se quejan de que les falte algo: se quedan calladas.** Por eso cada regla
+  elegida tiene en `reglas-eslint.test.mjs` un ejemplo que tiene que marcar, en un archivo de donde se usa, y otro
+  parecido que está bien. Una regla nueva sin su caso hace fallar esas pruebas.
+
+**La lista de lo viejo** (`ci/eslint-suppressions.json`, las «supresiones» de ESLint) dice, por archivo y regla, cuántos
+hallazgos había. Vive en `ci/`, así que no se publica. `npm run lint` la lee siempre:
+- **algo nuevo sale en rojo**. Si el archivo ya tenía apuntado algo de esa misma regla, salen todos, los viejos y el
+  nuevo (ESLint solo cuenta, no sabe cuál es cuál): el que hay que arreglar es el que toca la rama;
+- **algo apuntado que ya no pasa también sale en rojo**: se quita con `npm run supresiones:podar`, y el resumen de GitHub
+  dice qué sobra. Así, lo que se arregla no puede volver;
+- **la lista solo encoge** (`ci/supresiones.mjs`): el total de cada regla no puede ser mayor que donde la rama sale de
+  `main` (en `main`, que en lo publicado). Tampoco se puede apuntar una regla que no sea de Sonar (para esas está
+  `eslint-disable-next-line`, con su porqué) ni dejar un archivo que ya no existe. **Una regla que entra nueva** en la
+  selección sí puede traer su lista en esa rama:
+  `npm run lint -- --suppress-rule sonarjs/<regla>`;
+- **si se renombra un archivo de la lista**, se le cambia el nombre también en ella, a mano.
+
+Lo nuevo que se hace a propósito no va a la lista: lleva su excepción en el código, como con las demás reglas.
+
+**Lo que no ven, dicho claro**:
+- **si una función ya apuntada se complica más, no avisa**: se cuenta cuántas funciones pasan del límite, no cuánto. Y si
+  una vieja baja del límite y en el mismo archivo entra otra que lo pasa, la cuenta no cambia y tampoco se nota;
+- mover algo viejo a otro archivo está permitido (se compara el total), así que arreglar una vieja y apuntar una nueva en
+  la misma rama también pasaría: se ve en el cambio de la lista, y lo mira la revisión;
+- `async-test-assertions` solo mira donde `expect` se importa de `@playwright/test` (`ci/pruebas/`). En
+  `ci/pruebas-app/` viene de `ayudas-app.mjs`, y un `await` olvidado ahí no lo ve;
+- `no-extra-arguments` se equivoca con una función que se cambia por otra más adelante (`let f = () => false`): es el
+  único hallazgo apuntado que no es de complejidad.
+
+### Excepciones en el código
+
+Una línea que hace a propósito lo que una regla prohíbe lleva
 `// eslint-disable-next-line <regla> -- <por qué>`, siempre con el porqué. Si la regla deja de marcar esa línea, el
 comentario sobra y ESLint lo marca como error, para que no se acumulen excepciones viejas. Las que hay:
 - `exhaustive-deps`, en cada efecto o `useMemo` que deja algo fuera a propósito (casi siempre: «solo al montar», o lo que
@@ -548,8 +630,11 @@ remoto (`git push origin --delete <rama>`).
    - **ESLint**: `archivo:línea:columna  error  mensaje  (regla)`, agrupado por archivo. Cada mensaje de las reglas
      propias dice qué hacer. En GitHub, cada error sale además como anotación en la página de la ejecución (GitHub
      enseña las 10 primeras de cada paso), y el resumen trae los errores uno a uno y los avisos contados por regla,
-     con la lista entera desplegable. Si falla «Las reglas propias, con sus casos», lo que está mal es una regla (o su
-     prueba), no la app. Si sale «ci/eslint.config.mjs no ha podido cargar…», es que `logica/i18n.js` o
+     con la lista entera desplegable. Si falla «Las reglas, con sus casos», lo que está mal es una regla (o su
+     prueba), no la app. Si el paso está en rojo **sin ningún error**, es que sobra algo en la lista de lo viejo: el paso
+     siguiente, «Qué sobra en la lista de lo viejo», dice qué. Si lo que falla es «La lista de lo viejo de ESLint solo
+     encoge» (en las comprobaciones fijas), alguien ha apuntado algo nuevo en vez de arreglarlo, o ha borrado o
+     renombrado un archivo de la lista. Si sale «ci/eslint.config.mjs no ha podido cargar…», es que `logica/i18n.js` o
      `ui/estilos.js` ya no se pueden cargar en Node (un import por nombre corto, algo del navegador al cargarse): la
      configuración los necesita así, para leer los diccionarios y las fuentes.
 4. Para ver qué pasó en el navegador: el artefacto **informe-navegador** (solo si falla) o **informe-app** (siempre,
@@ -608,6 +693,8 @@ Que todo esté en verde no quiere decir que la app funcione. Hoy no se prueba:
 - **el texto que se suma o se construye entre llaves** (`{n + " veces"}`, `{["Uno", "Dos"].join(", ")}`, un `.map` que
   devuelve texto): `texto-en-jsx` solo ve cadenas, plantillas y las ramas de `? :`, `&&` y `||`. Hoy la app no tiene
   ninguno;
+- **que una función vieja ya enrevesada se enrede más**, y lo demás que no ven las reglas de Sonar («Las reglas de
+  Sonar», «Lo que no ven»);
 - **lo que no es nuevo en la rama**: la cobertura y la mutación miden solo lo que cambia la rama en `logica/`. Lo de
   antes, a mano, con «mutar»; `ui/` y el resto, nunca (lo cubren las pruebas de la app, y el resto no tiene lógica);
 - **que un caso compruebe lo correcto**: un mutante que muere dice que algún caso nota el cambio, no que el valor
@@ -641,12 +728,14 @@ Por eso `CLAUDE.md` mantiene que nada se sube sin verificarlo antes.
   configuración dónde está la app (los diccionarios, el importmap, el tema):
   ```
   # desde la raíz del repositorio
-  RAIZ_APP=. node <copia>/node_modules/eslint/bin/eslint.js --config <copia>/eslint.config.mjs --format <copia>/eslint-informe.mjs .
+  RAIZ_APP=. node <copia>/node_modules/eslint/bin/eslint.js --config <copia>/eslint.config.mjs --suppressions-location ci/eslint-suppressions.json --format <copia>/eslint-informe.mjs .
   # las pruebas de las reglas, desde la copia
   RAIZ_APP=<ruta del repositorio> node --test reglas-eslint.test.mjs
   ```
   Con `ci/` instalado en su sitio (en GitHub, o fuera de OneDrive), basta `npm run lint` y `npm run test:eslint`
-  en `ci/`. Para que salga de la copia lo de la rama, copia antes los cuatro archivos de ESLint de `ci/`.
+  en `ci/`. Para que salga de la copia lo de la rama, copia antes los `.mjs` de `ci/` (la lista de lo viejo se lee del
+  repositorio, no de la copia). Para podar la lista, la primera orden con `--prune-suppressions` al final;
+  `node ci/supresiones.mjs` no necesita instalar nada.
 - **Las pruebas de la app**: con la misma copia de `ci/`, Java 21 y los emuladores en marcha en otra terminal (con el
   `firebase` de la copia o el del ordenador):
   ```
@@ -734,6 +823,11 @@ no se usa, y para compilar una pieza si no la encuentra ya hecha) y el resto Str
 Se dejan a propósito: todo `ci/` corre solo en la máquina de GitHub o en el ordenador, con entradas propias (ni
 datos de usuarios ni nada que llegue de fuera), y nada de `ci/` se publica. Se revisan al subir de versión cada
 herramienta.
+
+`eslint-plugin-sonarjs` es LGPL-3.0: se puede usar como herramienta sin que afecte a la licencia de FoodDraft, porque ni
+se publica ni se copia nada suyo en la app. Al subirlo de versión, una regla puede ver más cosas que antes: si salen
+hallazgos en código viejo, se miran, y si no son fallos la lista tendría que crecer, que es justo lo que
+`supresiones.mjs` no deja. Se decide entonces, con Pablo.
 
 **Qué corre prisa**: un fallo en `ci/` o en las herramientas de prueba de `functions/`, no (salvo el de
 `firebase`, que puede ser también el de la app: `backend.md`); uno en lo que se despliega, sí. Una librería
