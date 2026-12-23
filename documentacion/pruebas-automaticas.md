@@ -274,6 +274,9 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
   que escribe el administrador le llega a la app sin recargar: la pantalla Premium pasa de «Hazte premium» a «Ya eres
   premium», y el menú lateral deja de ofrecerlo. Se mira lo que se ve, que sale del estado de la app (`usePremium`):
   una escucha abierta desde la prueba solo diría que el emulador lo tiene, y seguiría en verde con la de la app rota.
+- `arranque-oculto.spec.mjs`: abrir la app con la sesión iniciada y ocultar la página justo cuando Firebase la comprueba (la
+  petición `accounts:lookup`, que se retiene un momento): la app abre igual, sin recargar. Ocultarla es de mentira
+  (`visibilityState` y su evento): una pestaña de Playwright no se oculta de verdad.
 - `comidas-dos-aparatos.spec.mjs`: las pruebas 2, 3 y 4 de la guía de S5, y el último paso de la 4 de S2b. La 2: marcar
   en A y verlo en B sin recargar (y en el emulador, y en el CSV de «Descargar mis datos» de B); desmarcar en B y que se
   quite en A. La 3: marcar en A sin conexión («Se guardará al volver la conexión»), que B no la vea, cerrar la pestaña,

@@ -346,7 +346,7 @@ async function tokenDeEsteDispositivo() {
 //   permiso concedido, primero getToken con el nuestro (con un token reciente no sale ni a la red).
 // - Plan B, si FCM no contesta (sin conexión) o no hay permiso: darse de baja de la suscripción push del propio
 //   navegador. El token viejo deja de servir igual (ya no hay adónde entregarle nada), y el siguiente getToken, al
-//   ver otra suscripción, borra el viejo y pide uno nuevo él solo (comprobado en el SDK 12.17.1).
+//   ver otra suscripción, borra el viejo y pide uno nuevo él solo (comprobado en el SDK 12.17.1; en la 12.19.0, ese código no cambia).
 async function revocarTokenDeEsteNavegador() {
   const registro = await window.swRegistrationPromise;
   if (!registro || !registro.pushManager) return true; // sin service worker no hay notificaciones push
