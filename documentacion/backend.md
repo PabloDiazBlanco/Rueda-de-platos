@@ -55,7 +55,8 @@ fuera del despliegue. `functions/borrarCuenta.js` no es una función sino lo com
 - **Node 22.12 o posterior en el ordenador desde el que se prueba y se despliega.** La 14 trae `jwks-rsa` 4, que
   carga `jose` (un módulo ESM) con `require()`, y Node solo lo permite sin más desde la 22.12. Con una 22 anterior,
   `firebase-admin/auth` no carga: fallan `node -e "require('./index.js')"`, las pruebas y **`firebase deploy`**, que
-  carga `index.js` en este ordenador para saber qué funciones hay. Las funciones en la nube usan la última 22 que
+  carga `index.js` en este ordenador para saber qué funciones hay. `npm run test:errores` pide la **22.15** (usa
+  `registerHooks`, para leer los nombres del motor de `logica/`). Las funciones en la nube usan la última 22 que
   da Google (cada despliegue coge la del momento).
 - **Región: Bélgica (`europe-west1`)**, junto a Firestore (`eur3`). La fijan `setGlobalOptions` en `functions/index.js`
   y `REGION_FUNCIONES` en `auth-bootstrap.jsx` (el SDK sin región llama a `us-central1`): **si cambia una, cambia la
