@@ -280,7 +280,7 @@ function grupoAviso() {
           const esperado = "no,no,no,no,no,no,no,sí,sí";
           return comparar(
             {
-              entrar: ver("cuenta.entrar", ["auth/wrong-password", "auth/invalid-credential", "auth/email-already-in-use", "auth/weak-password", "auth/popup-closed-by-user", "auth/popup-blocked", "auth/too-many-requests", "auth/network-request-failed", "auth/internal-error", "auth/unauthorized-domain"]),
+              entrar: ver("cuenta.entrar", ["auth/wrong-password", "auth/invalid-credential", "auth/email-already-in-use", "auth/weak-password", "auth/popup-closed-by-user", "auth/popup-blocked", "auth/too-many-requests", "auth/network-request-failed", "auth/user-token-expired", "auth/user-disabled", "auth/internal-error", "auth/unauthorized-domain"]),
               eliminar: ver("cuenta.eliminar", ["failed-precondition", "internal", "unavailable"]),
               avisos: ver("avisos.token", ["messaging/permission-blocked", "messaging/permission-default", "messaging/token-subscribe-failed"]),
               ...Object.fromEntries(["pago.abrir", "pago.portal", "ia.foto", "ia.recetas"].map((c) => [c, ver(c, [...previstas.map((p) => "functions/" + p), "functions/internal", "functions/not-found"])])),
@@ -289,7 +289,7 @@ function grupoAviso() {
               terminar: seManda("entreno.terminar", undefined), manual: seManda("prueba.manual"),
             },
             {
-              entrar: "no,no,no,no,no,no,no,no,sí,sí", eliminar: "no,sí,sí", avisos: "no,no,sí",
+              entrar: "no,no,no,no,no,no,no,no,no,no,sí,sí", eliminar: "no,sí,sí", avisos: "no,no,sí",
               "pago.abrir": esperado, "pago.portal": esperado, "ia.foto": esperado, "ia.recetas": esperado,
               copiar: "false,true", enElMotor: "sí,sí", terminar: true, manual: true,
             }
