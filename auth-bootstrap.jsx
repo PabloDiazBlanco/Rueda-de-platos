@@ -41,6 +41,7 @@ import {
 } from "buzon-avisos";
 import { TIPOS, idsConsentimientos, idsFirmasGuardadas, consentimientosPendientes, documentosAFirmar } from "consentimientos";
 import { protegerVersiones, EVENTO_VERSION_MAYOR } from "versiones";
+import { vigilarTamano } from "tamano-datos";
 import { entornoFirebase, PROYECTO_EMULADOR, EMULADORES } from "entorno-firebase";
 import { cargarApp } from "cargador-ui";
 
@@ -1932,7 +1933,12 @@ async function entrarEnLaApp(user) {
   // Protegido ante datos de una versión más nueva de la app (R12, logica/versiones.js): si una lectura encuentra
   // una `version` mayor que la que conoce esta copia, deja de guardar todo y avisa a la app (useVersionMayor, que
   // enseña «Actualiza FoodDraft»). En la consola queda qué clave fue, sin ningún dato de la cuenta.
-  window.storage = protegerVersiones(makeFirestoreStorage(user.uid), (info) => {
+  // Por dentro, la alarma de tamaño (R3-a, logica/tamano-datos.js): si data-v1 se acerca al tope de un documento, una línea
+  // en la consola, también sin ningún dato de la cuenta. Va por dentro para ver lo que de verdad se lee y se escribe.
+  const almacen = vigilarTamano(makeFirestoreStorage(user.uid), ({ clave, bytes, tope }) => {
+    console.warn(`Alarma de tamaño: ${clave} ocupa ${Math.round(bytes / 1024)} KB de los ${tope / 1024} que caben en un documento (${Math.round((bytes / tope) * 100)} %). Hay que repartirlo antes de que llegue: documentacion/datos.md, «Tamaño de data-v1».`);
+  });
+  window.storage = protegerVersiones(almacen, (info) => {
     console.warn(`Datos de una versión más nueva de la app en ${info.clave} (versión ${info.guardada}; esta copia conoce la ${info.conocida}): no se guarda nada hasta actualizar.`);
     window.dispatchEvent(new CustomEvent(EVENTO_VERSION_MAYOR, { detail: info }));
   });

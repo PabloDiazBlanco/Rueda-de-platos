@@ -48,6 +48,8 @@ import {
   VERSIONES as VERSIONES_DATOS, versionConocida, versionGuardada, esVersionMayor, revisarLectura, protegerVersiones,
   leerMenuGuardado, leerHistorialGuardado,
 } from "versiones";
+import { CLAVE_VIGILADA, TOPE_DOCUMENTO, AVISO_DESDE, revisarTamano, vigilarTamano } from "tamano-datos";
+import { CLAVE_DATOS } from "datos-operaciones";
 import { initialData } from "datos-iniciales";
 import { DESPENSA_VERSION } from "despensa";
 import { VERSION_DIARIO, VERSION_FAVORITOS } from "cuerpo-diario";
@@ -1602,6 +1604,7 @@ export function crearGrupos(mod, carga) {
     grupoExportacion(),
     grupoXlsx(),
     grupoVersiones(carga),
+    grupoTamanoDatos(),
     ...gruposSincronizacion(),
     ...gruposSincronizacionDatos(),
     ...gruposSincronizacionApp(),
@@ -4874,6 +4877,172 @@ function grupoXlsx() {
           },
           { largo: true, barra: true, repetida: true, ninguna: true, treintaYUno: "", releido: 6 }
         ),
+      },
+    ],
+  };
+}
+
+// ---------- La alarma de tamaño de data-v1 (R3-a, diciembre de 2026) ----------
+// logica/tamano-datos.js. Las cuentas, a mano: el aviso está en 700 KB = 700 × 1024 = 716 800 bytes, y solo salta **por
+// encima**. En UTF-8, una «a» ocupa 1 byte, una «ñ» 2, un «€» 3 y un «🍎» 4 (con `length` 2).
+function grupoTamanoDatos() {
+  const D = "rueda-de-platos:data-v1";
+  const MENU = "rueda-de-platos:menu-v1";
+  const CABE = "a".repeat(716800);
+  const PASA = "a".repeat(716801);
+  // Un almacén como el de Firestore, con sus cinco funciones. `rechaza`: las transacciones ejecutan `fn` y fallan al
+  // confirmar, como con un documento que no cabe. `foto(clave, texto)` hace llegar una foto a quien escucha.
+  function almacenCompleto(docs, { rechaza = false } = {}) {
+    const oyentes = [];
+    return {
+      docs,
+      async get(clave) { return clave in docs ? { key: clave, value: docs[clave], shared: false } : null; },
+      async set(clave, valor) { docs[clave] = valor; return { key: clave, value: valor, shared: false }; },
+      async delete(clave) { delete docs[clave]; return { key: clave, deleted: true, shared: false }; },
+      async transaccion(claves, fn) {
+        const { escribir, ...resultado } = fn(Object.fromEntries(claves.map((c) => [c, c in docs ? docs[c] : null]))) || {};
+        if (rechaza) throw new Error("invalid-argument");
+        Object.assign(docs, escribir || {});
+        return resultado;
+      },
+      escuchar(clave, alFoto, alError) {
+        const oyente = { clave, alFoto, alError };
+        oyentes.push(oyente);
+        return () => { oyentes.splice(oyentes.indexOf(oyente), 1); };
+      },
+      oyentes,
+      foto(clave, texto) { oyentes.filter((o) => o.clave === clave).forEach((o) => o.alFoto({ existe: texto !== null, texto, delServidor: true })); },
+    };
+  }
+  return {
+    grupo: "Alarma de tamaño de data-v1 (R3-a)",
+    casos: [
+      {
+        // - 716 800 «a» = 716 800 bytes: justo en el límite, no avisa. Una más, 716 801: avisa.
+        // - 358 400 «ñ» × 2 = 716 800: no. 358 401 × 2 = 716 802: sí, con solo 358 401 de `length` (contando caracteres no
+        //   avisaría hasta el doble).
+        // - 238 933 «€» × 3 = 716 799: no. 238 934 × 3 = 716 802: sí (el texto más corto que puede pasar).
+        // - 179 200 «🍎» × 4 = 716 800: no. 179 201 × 4 = 716 804: sí.
+        nombre: "revisarTamano cuenta bytes, no caracteres, y avisa solo por encima de 700 KB",
+        ejecutar: () => {
+          const bytes = (texto) => { const r = revisarTamano(D, texto); return r && r.bytes; };
+          const info = revisarTamano(D, PASA);
+          return comparar(
+            {
+              aviso: AVISO_DESDE, tope: TOPE_DOCUMENTO, a: bytes(CABE), aMas: bytes(PASA),
+              n: bytes("ñ".repeat(358400)), nMas: bytes("ñ".repeat(358401)),
+              euro: bytes("€".repeat(238933)), euroMas: bytes("€".repeat(238934)),
+              emoji: bytes("🍎".repeat(179200)), emojiMas: bytes("🍎".repeat(179201)),
+              info: info && `${info.clave}|${info.bytes}|${info.tope}`,
+            },
+            {
+              aviso: 716800, tope: 1048576, a: null, aMas: 716801, n: null, nMas: 716802, euro: null, euroMas: 716802, emoji: null, emojiMas: 716804,
+              info: `${D}|716801|1048576`,
+            },
+            0
+          );
+        },
+      },
+      {
+        // La clave está escrita aparte en el módulo (se carga en el arranque): si un día no fuera la de los datos principales,
+        // la alarma no miraría nada y nadie lo notaría.
+        nombre: "revisarTamano solo mira data-v1 (la misma clave que usa la app) y no falla con lo que no es texto",
+        ejecutar: () => comparar(
+          {
+            misma: CLAVE_VIGILADA === CLAVE_DATOS, menu: revisarTamano(MENU, PASA), nulo: revisarTamano(D, null),
+            sinValor: revisarTamano(D, undefined), objeto: revisarTamano(D, { length: 9999999 }), vacio: revisarTamano(D, ""),
+          },
+          { misma: true, menu: null, nulo: null, sinValor: null, objeto: null, vacio: null }
+        ),
+      },
+      {
+        // Cada camino, con un almacén nuevo: leer, guardar, escribir en una transacción y recibir una foto. Con 716 800 no
+        // avisa ninguno; con 716 801, uno cada uno.
+        nombre: "vigilarTamano avisa por los cuatro caminos (leer, guardar, transacción y escucha), y no avisa si cabe",
+        ejecutar: async () => {
+          const probar = async (texto) => {
+            const veces = [];
+            const caminos = [
+              (w) => w.get(D),
+              (w) => w.set(D, texto),
+              (w) => w.transaccion([D], () => ({ escribir: { [D]: texto } })),
+              (w, f) => { w.escuchar(D, () => {}); f.foto(D, texto); },
+            ];
+            for (const camino of caminos) {
+              const f = almacenCompleto({ [D]: camino === caminos[0] ? texto : "{}" });
+              let n = 0;
+              await camino(vigilarTamano(f, () => { n++; }), f);
+              veces.push(n);
+            }
+            return veces.join(",");
+          };
+          return comparar({ cabe: await probar(CABE), pasa: await probar(PASA) }, { cabe: "0,0,0,0", pasa: "1,1,1,1" });
+        },
+      },
+      {
+        // El peor caso: un cambio que salta de golpe por encima del tope (1 048 577 bytes). El servidor lo rechaza, así que
+        // no vuelve por la escucha: hay que verlo al salir. El error llega igual a quien escribía y lo guardado no cambia.
+        nombre: "vigilarTamano ve también lo que el servidor rechaza por no caber, y no se come el error",
+        ejecutar: async () => {
+          const f = almacenCompleto({ [D]: "{}" }, { rechaza: true });
+          const avisos = [];
+          const w = vigilarTamano(f, (info) => avisos.push(info.bytes));
+          const r = await resultadoDe(() => w.transaccion([D], () => ({ escribir: { [D]: "a".repeat(1048577) } })));
+          return comparar({ r, avisos: avisos.join(","), guardado: f.docs[D] }, { r: "invalid-argument", avisos: "1048577", guardado: "{}" });
+        },
+      },
+      {
+        // Una vez por sesión, venga por donde venga; otra sesión (otro almacén envuelto) vuelve a avisar.
+        nombre: "vigilarTamano avisa una sola vez por sesión, aunque data-v1 siga pasando y creciendo",
+        ejecutar: async () => {
+          const f = almacenCompleto({ [D]: PASA });
+          const avisos = [];
+          const w = vigilarTamano(f, (info) => avisos.push(info.bytes));
+          w.escuchar(D, () => {});
+          await w.get(D);
+          f.foto(D, PASA + "aa");
+          await w.set(D, PASA + "a");
+          await w.transaccion([D], () => ({ escribir: { [D]: PASA + "aaa" } }));
+          let otra = 0;
+          await vigilarTamano(f, () => { otra++; }).get(D);
+          return comparar({ avisos: avisos.join(","), otra }, { avisos: "716801", otra: 1 });
+        },
+      },
+      {
+        // Lo que ve quien usa el almacén es lo de siempre, también si quien avisa falla: lo leído, lo escrito, el resultado de
+        // la transacción (sin `escribir`), la que no escribe nada (o no devuelve nada), borrar, la foto entera, el aviso de
+        // error de la escucha y dejar de escuchar.
+        nombre: "vigilarTamano no cambia nada de lo que pasa por el almacén, ni aunque falle el aviso",
+        ejecutar: async () => {
+          const f = almacenCompleto({ [D]: PASA, [MENU]: "[]" });
+          const w = vigilarTamano(f, () => { throw new Error("el aviso falla"); });
+          const leido = await w.get(D);
+          const noHay = await w.get("rueda-de-platos:despensa-v1");
+          await w.set(D, PASA + "a");
+          const trasSet = f.docs[D].length;
+          const t = await w.transaccion([D, MENU], (leidos) => ({ escribir: { [MENU]: leidos[MENU] + " " }, visto: leidos[D].length }));
+          const sinEscribir = await w.transaccion([MENU], () => ({ hecho: true }));
+          const sinNada = await w.transaccion([MENU], () => undefined);
+          const fotos = [];
+          const alError = () => {};
+          const dejar = w.escuchar(D, (foto) => fotos.push(foto), alError);
+          const pasaElError = f.oyentes[0].alError === alError;
+          f.foto(D, PASA);
+          f.foto(D, null);
+          dejar();
+          await w.delete(MENU);
+          return comparar(
+            {
+              leido: leido.value === PASA, noHay, trasSet, t: JSON.stringify(t), sinEscribir: JSON.stringify(sinEscribir), sinNada: JSON.stringify(sinNada),
+              fotos: fotos.length, foto: fotos[0].texto === PASA && fotos[0].delServidor, borrada: fotos[1].existe, pasaElError,
+              oyentes: f.oyentes.length, claves: Object.keys(f.docs).join(","),
+            },
+            {
+              leido: true, noHay: null, trasSet: 716802, t: '{"visto":716802}', sinEscribir: '{"hecho":true}', sinNada: "{}",
+              fotos: 2, foto: true, borrada: false, pasaElError: true, oyentes: 0, claves: D,
+            }
+          );
+        },
       },
     ],
   };
