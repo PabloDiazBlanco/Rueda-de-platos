@@ -465,7 +465,8 @@ alertas de Dependabot: `backend.md`, «Dependencias al día»).
 
 **Cuándo mira**: en cada push a `main`, en cada PR hacia `main` y una vez por semana (GitHub quita el repaso semanal
 tras seis meses sin actividad). **Una rama sin PR no la mira**: si un cambio toca algo delicado (sesión, pagos,
-permisos, datos que llegan de fuera), se abre la PR para que lo vea antes de fusionar.
+permisos, datos que llegan de fuera), se abre la PR para que lo vea antes de fusionar. En una PR solo enseña lo de las
+líneas que cambian: que ahí salga a cero no quiere decir que `main` no tenga avisos.
 
 **No frena la publicación**: va aparte de «Calidad», que es lo único que espera Pages. En una PR, un aviso nuevo de
 gravedad alta o crítica pone en rojo la comprobación «CodeQL», pero se podría fusionar igual: hay que mirarla.
