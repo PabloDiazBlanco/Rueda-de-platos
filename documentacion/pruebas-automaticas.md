@@ -472,7 +472,8 @@ líneas que cambian: que ahí salga a cero no quiere decir que `main` no tenga a
 gravedad alta o crítica pone en rojo la comprobación «CodeQL», pero se podría fusionar igual: hay que mirarla.
 
 **Dónde se ven**: en GitHub, en la pestaña de seguridad del repositorio, «Code scanning». Cada aviso trae el archivo, la
-línea, la regla y su explicación. Desde la terminal:
+línea, la regla y su explicación. **Hay que ir a mirar**: la documentación de GitHub no dice que mande un correo por ellos
+(por los de Dependabot, sí), así que se repasan después de fusionar algo delicado y al cerrar cada etapa. Desde la terminal:
 
 ```
 gh api "repos/PabloDiazBlanco/Rueda-de-platos/code-scanning/alerts?state=open&per_page=100"
