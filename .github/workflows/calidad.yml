@@ -148,11 +148,12 @@ jobs:
         run: npm run lint
       # Si algo apuntado en la lista de lo viejo ya no pasa (lo normal: se ha arreglado), ESLint falla, pero
       # solo dice que «sobran supresiones»: ni cuáles ni en el resumen. Podar la lista aquí (en la copia de GitHub, que se
-      # tira) y ver qué ha cambiado lo dice.
+      # tira) y ver qué ha cambiado lo dice. Sin GITHUB_STEP_SUMMARY: los errores ya los ha escrito el paso de antes en el
+      # resumen, y podar los escribiría otra vez.
       - name: Qué sobra en la lista de lo viejo
         if: ${{ !cancelled() && steps.eslint.outcome == 'failure' }}
         run: |
-          npm run supresiones:podar > /dev/null 2>&1 || true
+          GITHUB_STEP_SUMMARY= npm run supresiones:podar > /dev/null 2>&1 || true
           if ! git diff --quiet -- eslint-suppressions.json; then
             echo "::error file=ci/eslint-suppressions.json::Hay algo apuntado que ya no pasa. Quítalo con «npm run supresiones:podar» en ci/ (el resumen dice qué)."
             {

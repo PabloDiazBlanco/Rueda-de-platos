@@ -116,8 +116,8 @@ const GLOBALES_CONFUSOS = [
 //
 // Una selección a mano de eslint-plugin-sonarjs (el complemento de SonarSource, LGPL-3.0: es una herramienta de pruebas
 // y no se publica con la app). El complemento trae más de doscientas; aquí solo las que encuentran fallos y pueden
-// encontrarlos aquí: muchas piden tipos de TypeScript o una librería que no usamos (lodash, Chai) y, sin eso, no se
-// quejan: se quedan calladas. Por eso cada una tiene en reglas-eslint.test.mjs un ejemplo que tiene que marcar. Cuáles se
+// encontrarlos aquí: a muchas les faltan los tipos de TypeScript o una librería que no usamos (lodash, Chai) y, sin eso, no
+// se quejan: se quedan calladas. Por eso cada una tiene en reglas-eslint.test.mjs un ejemplo que tiene que marcar. Cuáles se
 // descartan y por qué: documentacion/pruebas-automaticas.md, «Las reglas de Sonar».
 //
 // Cada regla se escribe con su nombre completo: supresiones.mjs lee este archivo para saber cuáles son nuevas en la rama.
@@ -129,10 +129,11 @@ const REGLAS_DE_SONAR = {
   // Copiar y pegar sin cambiar lo que había que cambiar, y condiciones que no deciden nada:
   "sonarjs/no-identical-expressions": "error", // a.x === b.x && a.x === b.x: el segundo tenía que ser otra cosa
   "sonarjs/no-all-duplicated-branches": "error", // las dos ramas de un if o de un ? : hacen lo mismo
-  "sonarjs/no-element-overwrite": "error", // o.a = 1; o.a = 2: el primero se pierde sin haberse leído
+  "sonarjs/no-element-overwrite": "error", // o[k] = 1; o[k] = 2 (o Map.set): el primero se pierde sin haberse leído
   "sonarjs/no-gratuitous-expressions": "error", // una condición que a esas alturas ya se sabe cómo sale
   "sonarjs/no-invariant-returns": "error", // una función con varios return que devuelve siempre lo mismo
   "sonarjs/no-extra-arguments": "error", // se pasa un argumento que la función no recibe: nadie lo mira
+  "sonarjs/arguments-order": "error", // g(alto, ancho) cuando la función recibe (ancho, alto)
   "sonarjs/no-use-of-empty-return-value": "error", // se usa lo que devuelve una función que no devuelve nada
   "sonarjs/non-existent-operator": "error", // a =- 1 (o =+): asigna -1, no resta
   "sonarjs/comma-or-logical-or-case": "error", // case 1 || 2: solo mira el 1
@@ -140,10 +141,12 @@ const REGLAS_DE_SONAR = {
   // Listas, bucles, errores y expresiones regulares:
   "sonarjs/no-unused-collection": "error", // una lista que se llena y no se lee nunca
   "sonarjs/no-empty-collection": "error", // una lista que se lee y no se llena nunca
+  "sonarjs/no-collection-size-mischeck": "error", // a.length >= 0: siempre es cierto
   "sonarjs/misplaced-loop-counter": "error", // for (i…; i < n; j++): el contador que avanza es otro
   "sonarjs/no-useless-increment": "error", // i = i++: se queda igual
   "sonarjs/no-unthrown-error": "error", // new Error("…") sin throw: no pasa nada
   "sonarjs/stateful-regex": "error", // la misma /…/g con .test() de dos textos: se acuerda de dónde iba y se salta el segundo
+  "sonarjs/anchor-precedence": "error", // /^a|b|c$/: el ^ es solo de la a y el $ solo de la c
 
   // React:
   "sonarjs/no-hook-setter-in-body": "error", // setX() en cada pintada: se repinta sin parar
@@ -152,11 +155,27 @@ const REGLAS_DE_SONAR = {
 
   // Las pruebas que pasan sin comprobar nada:
   "sonarjs/no-incomplete-assertions": "error", // expect(x) sin nada detrás
-  // Un expect(…).toBeVisible() de Playwright sin await: la prueba no lo espera. Solo lo ve si `expect` se importa de
-  // @playwright/test (ci/pruebas/): en ci/pruebas-app/ viene de ayudas-app.mjs, y ahí no mira.
-  "sonarjs/async-test-assertions": "error",
   "sonarjs/no-trivial-assertions": "error", // assert.ok(true)
 };
+
+// ---------- Un expect de Playwright sin await ----------
+//
+// `expect(boton).toBeVisible()` sin await: la prueba sigue sin esperar la respuesta y pasa aunque el botón no esté. Sonar
+// tiene una regla para esto (async-test-assertions), pero solo mira donde `expect` viene de @playwright/test, y las
+// pruebas de la app lo reciben de ayudas-app.mjs. Aquí se mira la forma: una de las comprobaciones que esperan, o un
+// expect.poll, sola en su línea.
+const COMPROBACIONES_QUE_ESPERAN =
+  "^to(Be(Visible|Hidden|Enabled|Disabled|Checked|Attached|Editable|Empty|Focused|InViewport|OK)|" +
+  "Have(Text|URL|Count|Value|Values|Attribute|CSS|Class|Id|Title|Role|Screenshot|JSProperty|AccessibleName|AccessibleDescription)|" +
+  "Contain(Text|Class)|Pass|MatchAriaSnapshot)$";
+const EXPECT_SIN_AWAIT = [
+  `[callee.property.name=/${COMPROBACIONES_QUE_ESPERAN}/]`,
+  "[callee.object.callee.object.name='expect'][callee.object.callee.property.name='poll']", // expect.poll(…).toBe(…)
+  "[callee.object.object.callee.object.name='expect'][callee.object.object.callee.property.name='poll']", // con .not
+].map((llamada) => ({
+  selector: `ExpressionStatement > CallExpression${llamada}`,
+  message: "Falta el await: sin él, la prueba sigue sin esperar esta comprobación y pasa aunque no se cumpla.",
+}));
 
 export default [
   {
@@ -369,6 +388,10 @@ export default [
     // navegador. El corredor de la mutación (15b-4) también abre validacion/ con Playwright.
     files: ["ci/pruebas/**/*.mjs", "ci/pruebas-app/**/*.mjs", "ci/mutacion/corredor-validacion.mjs"],
     languageOptions: { globals: { ...globals.browser } },
+  },
+  {
+    files: ["ci/pruebas/**/*.mjs", "ci/pruebas-app/**/*.mjs"],
+    rules: { "no-restricted-syntax": ["error", ...EXPECT_SIN_AWAIT] },
   },
   {
     // Las pruebas de las reglas escriben código de ejemplo dentro de cadenas, plantillas `${…}` incluidas.

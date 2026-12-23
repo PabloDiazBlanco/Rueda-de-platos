@@ -12,7 +12,7 @@
 
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { execFile, execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -338,19 +338,23 @@ const RAIZ = process.env.RAIZ_APP ? path.resolve(process.env.RAIZ_APP) : path.re
 const CONFIGURACION = fileURLToPath(new URL("./eslint.config.mjs", import.meta.url));
 const sonarExigidas = [...new Set(configuracion.flatMap((b) => Object.keys(b.rules ?? {})).filter((r) => r.startsWith("sonarjs/")))];
 
-// Una función con `n` niveles de if anidados suma 1 + 2 + ... + n: con 5 son 15 (el límite, pasa); con 6, 21.
-const anidada = (nombre, n) => `export function ${nombre}(a) {\n${"if (a.x) { a = a.x; ".repeat(n)}${"}".repeat(n)}\n  return a;\n}\n`;
+// Una función con `n` niveles de if anidados suma 1 + 2 + ... + n: con 5 son 15 (el límite, pasa); con 6, 21. Con un && en
+// la condición, uno más: 5 niveles y el && son 16, el primero que no pasa (así, aflojar el límite también se nota).
+const anidada = (nombre, n, dentro = "") =>
+  `export function ${nombre}(a) {\n${"if (a.x) { a = a.x; ".repeat(n)}${dentro}${"}".repeat(n)}\n  return a;\n}\n`;
+const DE_15 = anidada("f", 5);
+const DE_16 = anidada("f", 5, "a = a.y && a.z; ");
 
 describe("Las reglas de Sonar, con la configuración de verdad", () => {
   const UI = "ui/menu/prueba-eslint.jsx";
   const LOGICA = "logica/prueba-eslint.js";
   const APP_SPEC = "ci/pruebas-app/prueba-eslint.spec.mjs";
-  const dePlaywright = (dentro, de = "./ayudas-app.mjs") => `import { test, expect } from "${de}";\ntest("x", async ({ page }) => {\n  ${dentro}\n});\n`;
+  const dePlaywright = (dentro) => `import { test, expect } from "./ayudas-app.mjs";\ntest("x", async ({ page }) => {\n  ${dentro}\n});\n`;
   const conEstado = (dentro) => `import React, { useState } from "react";\nexport function P() {\n  const [a, setA] = useState(0);\n  ${dentro}\n}\n`;
 
   // Por regla: dónde, lo que tiene que marcar y algo parecido que está bien (con ninguna regla de Sonar).
   const casos = {
-    "cognitive-complexity": [LOGICA, anidada("f", 6), anidada("f", 5)],
+    "cognitive-complexity": [LOGICA, DE_16, DE_15],
     "no-identical-expressions": [LOGICA, "export const f = (a, b) => a.x === b.x && a.x === b.x;", "export const f = (a, b) => a.x === b.x && a.y === b.y;"],
     "no-all-duplicated-branches": [LOGICA, "export const f = (a, g) => (a ? g(1) : g(1));", "export const f = (a, g) => (a ? g(1) : g(2));"],
     "no-element-overwrite": [LOGICA, "export function f(o, k) { o[k] = 1; o[k] = 2; return o; }", "export function f(o, k) { o[k] = 1; o[k] = o[k] + 2; return o; }"],
@@ -362,6 +366,11 @@ describe("Las reglas de Sonar, con la configuración de verdad", () => {
     ],
     "no-invariant-returns": [LOGICA, "export function f(a, g) { if (a > 1) return 3; g(); return 3; }", "export function f(a, g) { if (a > 1) return 3; g(); return 4; }"],
     "no-extra-arguments": [LOGICA, "function g(a) { return a; }\nexport const f = () => g(1, 2);", "function g(a, ...resto) { return [a, resto]; }\nexport const f = () => g(1, 2, 3);"],
+    "arguments-order": [
+      LOGICA,
+      "function g(ancho, alto) { return ancho - alto; }\nexport const f = (ancho, alto) => g(alto, ancho);",
+      "function g(ancho, alto) { return ancho - alto; }\nexport const f = (ancho, alto) => g(ancho, alto);",
+    ],
     "no-use-of-empty-return-value": [
       LOGICA,
       "function g(a) { a.n = 1; }\nexport const f = (a) => { const x = g(a); return x; };",
@@ -371,6 +380,7 @@ describe("Las reglas de Sonar, con la configuración de verdad", () => {
     "comma-or-logical-or-case": [LOGICA, "export function f(a) { switch (a) { case 1 || 2: return 1; default: return 0; } }", "export function f(a) { switch (a) { case 1: case 2: return 1; default: return 0; } }"],
     "no-unused-collection": [LOGICA, "export function f(xs) { const r = []; for (const x of xs) r.push(x); return 1; }", "export function f(xs) { const r = []; for (const x of xs) r.push(x); return r; }"],
     "no-empty-collection": [LOGICA, "export function f() { const r = new Set(); return r.has(1); }", "export function f(x) { const r = new Set(); r.add(x); return r.has(1); }"],
+    "no-collection-size-mischeck": [LOGICA, "export const f = (a) => a.length >= 0;", "export const f = (a) => a.length > 0;"],
     "misplaced-loop-counter": [
       LOGICA,
       "export function f(n, g) { let j = 0; for (let i = 0; i < n; j++) { i = g(j); } }",
@@ -379,6 +389,7 @@ describe("Las reglas de Sonar, con la configuración de verdad", () => {
     "no-useless-increment": [LOGICA, "export function f(i) { i = i++; return i; }", "export function f(i) { i++; return i; }"],
     "no-unthrown-error": [LOGICA, `export function f() { new Error("x"); }`, `export function f() { throw new Error("x"); }`],
     "stateful-regex": [LOGICA, "export function f(a, b) { const r = /x/g; return r.test(a) || r.test(b); }", "export function f(a, b) { const r = /x/; return r.test(a) || r.test(b); }"],
+    "anchor-precedence": [LOGICA, "export const f = (a) => /^a|b|c$/.test(a);", "export const f = (a) => /^(?:a|b|c)$/.test(a);"],
     "no-hook-setter-in-body": [UI, conEstado("setA(1);\n  return <b>{a}</b>;"), conEstado("if (a > 9) setA(0);\n  return <b onClick={() => setA(a + 1)}>{a}</b>;")],
     "no-useless-react-setstate": [UI, conEstado("return <b onClick={() => setA(a)} />;"), conEstado("return <b onClick={() => setA(a + 1)} />;")],
     "no-uniq-key": [
@@ -387,11 +398,6 @@ describe("Las reglas de Sonar, con la configuración de verdad", () => {
       `import React from "react";\nexport const P = ({ xs }) => xs.map((x) => <b key={x}>{x}</b>);`,
     ],
     "no-incomplete-assertions": [APP_SPEC, dePlaywright(`expect(await page.title());`), dePlaywright(`expect(await page.title()).toBe("x");`)],
-    "async-test-assertions": [
-      "ci/pruebas/prueba-eslint.spec.mjs",
-      dePlaywright(`expect(page.locator("a")).toBeVisible();`, "@playwright/test"),
-      dePlaywright(`await expect(page.locator("a")).toBeVisible();`, "@playwright/test"),
-    ],
     "no-trivial-assertions": [APP_SPEC, dePlaywright("expect(true).toBe(true);"), dePlaywright("expect(await page.isClosed()).toBe(true);")],
   };
 
@@ -415,17 +421,37 @@ describe("Las reglas de Sonar, con la configuración de verdad", () => {
     });
   }
 
-  // Límite conocido (documentado): si algún día deja de ser así, este caso lo dice y el documento se cambia.
-  it("un expect sin await en las pruebas de la app no lo ve: su expect viene de ayudas-app.mjs", async () => {
-    assert.deepEqual(await deSonar(dePlaywright(`expect(page.locator("a")).toBeVisible();`), APP_SPEC), []);
+  // supresiones.mjs busca los nombres en el texto de la configuración para saber qué reglas ya se exigían: construidos de
+  // otra forma ("sonarjs/" + nombre), todas le parecerían nuevas y la lista podría crecer.
+  it("cada regla está escrita con su nombre completo en eslint.config.mjs", () => {
+    const texto = readFileSync(CONFIGURACION, "utf8");
+    assert.deepEqual(sonarExigidas.filter((r) => !texto.includes(`"${r}"`)), []);
+  });
+
+  // No es de Sonar (la suya no ve estas pruebas: eslint.config.mjs, EXPECT_SIN_AWAIT).
+  it("un expect de Playwright sin await es un error; con await, devuelto o de los que no esperan, no", async () => {
+    const reglas = async (dentro, archivo = APP_SPEC) => {
+      const [r] = await eslint.lintText(dePlaywright(dentro), { filePath: path.join(RAIZ, archivo) });
+      return r.messages.map((m) => `${m.severity === 2 ? "E" : "W"} ${m.ruleId}`);
+    };
+    const mal = ["E no-restricted-syntax"];
+    assert.deepEqual(await reglas(`expect(page.locator("a")).toBeVisible();`), mal);
+    assert.deepEqual(await reglas(`expect(page.locator("a")).toBeVisible();`, "ci/pruebas/prueba-eslint.spec.mjs"), mal);
+    assert.deepEqual(await reglas(`expect(page.locator("a")).not.toHaveText("x", { timeout: 9 });`), mal);
+    assert.deepEqual(await reglas("expect.poll(() => page.title()).toBe(1);"), mal);
+    assert.deepEqual(await reglas("expect.poll(() => page.title()).not.toBe(1);"), mal);
+    assert.deepEqual(await reglas(`await expect(page.locator("a")).toBeVisible();`), []);
+    assert.deepEqual(await reglas("await expect.poll(() => page.title()).toBe(1);"), []);
+    assert.deepEqual(await reglas(`await Promise.all([expect(page.locator("a")).toBeVisible()]);`), []);
+    assert.deepEqual(await reglas("expect(await page.title()).toBe(1);"), []);
   });
 
   it("se exigen en todas las partes del repositorio", async () => {
     for (const archivo of ["app.jsx", LOGICA, UI, "validacion/prueba-eslint.js", "ci/prueba-eslint.mjs"]) {
-      assert.deepEqual(await deSonar(anidada("f", 6), archivo), ["E sonarjs/cognitive-complexity"], archivo);
+      assert.deepEqual(await deSonar(DE_16, archivo), ["E sonarjs/cognitive-complexity"], archivo);
     }
     for (const archivo of ["functions/prueba-eslint.js", "sw.js"]) { // sin módulos: sin export
-      assert.deepEqual(await deSonar(anidada("f", 6).replace("export ", ""), archivo), ["E sonarjs/cognitive-complexity"], archivo);
+      assert.deepEqual(await deSonar(DE_16.replace("export ", ""), archivo), ["E sonarjs/cognitive-complexity"], archivo);
     }
   });
 });
@@ -528,6 +554,48 @@ describe("La lista de lo viejo solo encoge (supresiones.mjs)", () => {
   it("un archivo que ya no existe no se queda en la lista", () => {
     const antes = una("x.js", "sonarjs/a", 1);
     assert.match(mirar(antes, antes, { existe: () => false })[0], /x\.js ya no existe/);
+  });
+
+  // El script entero, con un git de verdad: lo de arriba no notaría que dejara de leer la base (y la lista crecería sin
+  // que nadie lo dijera).
+  it("con git: compara con la base, y si no puede leerla, falla", () => {
+    const repo = mkdtempSync(path.join(tmpdir(), "fooddraft-supresiones-git-"));
+    try {
+      const git = (...args) =>
+        execFileSync("git", ["-c", "user.name=prueba", "-c", "user.email=prueba@example.com", "-c", "commit.gpgsign=false", ...args], { cwd: repo, encoding: "utf8", stdio: "pipe" }).trim();
+      const escribir = (archivo, texto) => {
+        mkdirSync(path.dirname(path.join(repo, archivo)), { recursive: true });
+        writeFileSync(path.join(repo, archivo), texto);
+      };
+      const guardar = () => {
+        git("add", "-A");
+        git("commit", "-q", "-m", "x");
+        return git("rev-parse", "HEAD");
+      };
+      const lista = (count) => escribir("ci/eslint-suppressions.json", JSON.stringify(una("x.js", "sonarjs/a", count)));
+      const salida = (base) => {
+        const env = { ...process.env, RAIZ_APP: repo, BASE_COMPARACION: base, GITHUB_ACTIONS: "", GITHUB_STEP_SUMMARY: "" };
+        const r = spawnSync(process.execPath, [fileURLToPath(new URL("./supresiones.mjs", import.meta.url))], { env, encoding: "utf8" });
+        return [r.status, r.stdout];
+      };
+      git("init", "-q");
+      escribir("x.js", "");
+      const sinReglas = guardar();
+      escribir("ci/eslint.config.mjs", CONF);
+      lista(2);
+      const conLista = guardar();
+      assert.equal(salida(sinReglas)[0], 0, "la primera vez, la lista entra entera");
+      assert.equal(salida(conLista)[0], 0, "igual que en la base");
+      lista(3);
+      const [estado, texto] = salida(conLista);
+      assert.equal(estado, 1, "crece");
+      assert.match(texto, /3 apuntadas y antes había 2/);
+      lista(1);
+      assert.equal(salida(conLista)[0], 0, "encoge");
+      assert.notEqual(salida("1234567890".repeat(4))[0], 0, "una base que no está en el clon");
+    } finally {
+      rmSync(repo, { recursive: true, force: true });
+    }
   });
 
   it("la lista de verdad nombra archivos que existen y reglas que se exigen", () => {

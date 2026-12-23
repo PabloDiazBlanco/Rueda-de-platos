@@ -44,7 +44,12 @@ function dondeCrece(regla, ahora, antes) {
 export function problemas({ ahora, antes, configuracionAntes, existe }) {
   const lista = [];
   for (const archivo of Object.keys(ahora)) {
-    if (!existe(archivo)) lista.push(`${archivo} ya no existe y sigue en la lista: npm run supresiones:podar lo quita.`);
+    if (!existe(archivo)) {
+      lista.push(
+        `${archivo} ya no existe y sigue en la lista. Si lo has renombrado o movido, cámbiale el nombre también en la lista; ` +
+          "si lo has borrado, npm run supresiones:podar lo quita.",
+      );
+    }
   }
   const totalAntes = totales(antes);
   for (const [regla, total] of totales(ahora)) {
