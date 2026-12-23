@@ -70,7 +70,8 @@ modos (iniciar sesión, crear cuenta y recuperar la contraseña) y «Continuar c
 `entrarEnLaApp`, en este orden: carga la interfaz (`cargarApp`, solo código); comprueba las firmas de
 consentimiento (`asegurarConsentimientos`) y, si falta alguna, enseña «Antes de empezar» y espera; solo después
 crea `window.storage` (protegido con `protegerVersiones`, `logica/versiones.js`: si lee datos de una versión más
-nueva de la app, no deja guardar nada y la app enseña «Actualiza FoodDraft»; `datos.md`), copia los datos antiguos
+nueva de la app, no deja guardar nada y la app enseña «Actualiza FoodDraft»; y, por dentro, con la alarma de tamaño de
+`data-v1`, `logica/tamano-datos.js`; las dos, en `datos.md`), copia los datos antiguos
 del navegador (`migrateLocalDataIfNeeded`) y monta la app. Así
 ningún dato de la cuenta se lee ni se guarda antes del consentimiento (`datos.md`, «Consentimientos»). La
 pantalla vive en `ui/onboarding/antes-de-empezar.jsx` y `app.jsx` la exporta (`PantallaAntesDeEmpezar`) para que
@@ -193,6 +194,8 @@ versiones.js           versiones de lo guardado (R12): VERSIONES (la tabla de to
                          window.storage), EVENTO_VERSION_MAYOR y las dos formas de los menús (leerMenuGuardado,
                          leerHistorialGuardado). Sin imports, para que auth-bootstrap.jsx no arrastre nada más al
                          arrancar
+tamano-datos.js        la alarma de tamaño de data-v1 (R3-a): revisarTamano (mide en bytes) y vigilarTamano (envuelve
+                         el almacén de Firestore y avisa una vez por sesión). Sin imports, por lo mismo
 entorno-firebase.js    qué Firebase usa la app (producción, pruebas o los emuladores) según el host y `?emulador=1`, y
                          los puertos de los emuladores. Sin imports, por lo mismo que versiones.js
 despensa.js            stock de la despensa: zonas, menú confirmado, descontar y devolver comidas, tachar y

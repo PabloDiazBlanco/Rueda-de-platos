@@ -139,6 +139,27 @@ crecer con ellas. Las cuatro claves del entreno tienen cada una su
 versión en `VERSIONES` (`entrenoCatalogo`, `entrenoIndice`, `entrenoBorrador`, `entrenoMes`), para poder subir
 una sin las otras (salvo la forma de una sesión, que va en dos de ellas: «Subir una versión», abajo).
 
+## Tamaño de data-v1
+
+Un documento de Firestore no puede pasar de 1 MiB, y `data-v1` lleva casi todo lo de la cuenta. Si llegara al tope, lo
+guardado seguiría ahí y se podría leer, pero el servidor rechazaría los cambios que lo hicieran pasarse: el motor los
+aparta (se quedan en el aparato, `sincronizacion.md`, «Envío»), la cabecera se queda en «Sin guardar» y
+esos cambios se pierden si se cierra sesión o se borran los datos del navegador.
+
+- **La alarma** (`logica/tamano-datos.js`, R3-a): al pasar de **700 KB** (`AVISO_DESDE`), una línea en la consola,
+  «Alarma de tamaño: …», con lo que ocupa y sin ningún dato de la cuenta. Una vez por sesión. Solo avisa: no frena ni
+  cambia ningún guardado, y no enseña nada a quien usa la app, que no podría hacer nada con ello.
+- **Mide bytes**, como Firestore, y no caracteres: una tilde ocupa 2. El tope de las reglas (`tamanoMaximo`) va en
+  caracteres, así que con textos en español Firestore rechaza antes que ellas.
+- **Dónde está puesta**: `vigilarTamano` envuelve el almacén de Firestore por dentro de `protegerVersiones`
+  (`entrarEnLaApp`). Mira lo que se lee y también lo que se va a escribir, porque un cambio que salta de golpe por encima
+  del tope se rechaza y no vuelve nunca por la escucha.
+- **Si salta**: repartir `data-v1` en más documentos, con su migración, como se hizo con las comidas hechas. Lo que más
+  crece ahora es el historial de peso (`pesoTracking.historial`). Con el uso normal no debería saltar (un año son unas
+  decenas de KB): antes de repartir nada, mirar si es un fallo que lo está hinchando.
+- **Lo que no hace todavía**: avisar a quien mantiene la app. Hasta que haya un registro de errores (R18), solo se ve
+  abriendo la consola en esa cuenta. Solo vigila `data-v1`, no las demás claves.
+
 ## Versiones y copias viejas de la app
 
 Un Word antiguo que abre un documento de un Word nuevo pierde, al guardar, lo que no entiende. Con la app pasaba

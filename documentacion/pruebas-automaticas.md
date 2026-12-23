@@ -309,6 +309,8 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
   campo que esta copia no conoce), los aparatos abiertos se paran al momento, también uno que vuelve con un cambio sin
   enviar; `data-v1` se queda entero como lo dejó la otra copia (se compara el documento, no solo la versión), también al
   recargar, y la app vuelve cuando la cuenta vuelve a una versión que conoce.
+- `tamano-datos.spec.mjs`: la alarma de tamaño de `data-v1` (R3-a). Con una cuenta normal no sale; al pasar de 700 KB
+  sale una vez en la consola, sin recargar, y la app sigue guardando; al volver a abrir la app, otra vez.
 
 **Vídeos y trazas, siempre**: cada pestaña graba su vídeo y cada aparato su traza (lo que pasó, paso a paso), salga
 bien o mal. En GitHub van en el artefacto **informe-app** de la ejecución (14 días): se descarga, se descomprime y se
