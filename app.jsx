@@ -30,6 +30,7 @@ import { CatalogoOnboarding } from "./ui/onboarding/cuestionario.jsx";
 import { BotonCerrarSesionAlta } from "./ui/comun/cerrar-sesion.jsx";
 import { ErrorCarga, ActualizaApp } from "./ui/comun/error-carga.jsx";
 import { AvisoMotor } from "./ui/comun/aviso-motor.jsx";
+import { AvisoPolitica } from "./ui/comun/aviso-politica.jsx";
 import { BackLink } from "./ui/comun/tarjetas.jsx";
 import { Pantalla, DESTINOS } from "./ui/pantallas.jsx";
 import { AREAS, COMUNES, TITULO_COMUN, areaDe, pestanaDe, areaPorClave } from "./ui/marco/navegacion.js";
@@ -268,6 +269,7 @@ export default function RuedaDePlatos() {
       {/* Con barra inferior (y con la pastilla del entreno en curso), <main> deja libre abajo lo que
           ocupan, para que lo último de cada pantalla no quede escondido detrás. */}
       <main style={{ padding: "20px 22px 60px", paddingBottom: `calc(${area ? RELLENO_BARRA : "60px"} + ${hayPastilla ? ALTO_PASTILLA : 0}px)` }}>
+        <AvisoPolitica idioma={idioma} />
         {nav.volver && <BackLink label={t(idioma, "fitdraft.volverGimnasio")} onClick={() => navegar(nav.volver.tab, nav.volver.params)} />}
         <Pantalla tab={tab} ctx={ctx} />
       </main>

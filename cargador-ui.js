@@ -23,6 +23,35 @@
 // interfaz").
 
 let cargados = []; // rutas efectivamente cargadas en la última carga (para validacion/)
+const pedidos = new Set(); // rutas que se han empezado a pedir, también las que fallan (para el registro de errores)
+
+// Los módulos de la propia app que están en el importmap de la página (logica/ y este archivo): nombre corto → ruta desde la
+// raíz de la app. Los de los CDN no cuentan.
+function modulosDelImportmap() {
+  try {
+    const { imports } = JSON.parse(document.querySelector('script[type="importmap"]').textContent);
+    return new Map(Object.entries(imports).filter(([, r]) => esRelativo(r)).map(([nombre, r]) => [nombre, r.replace(/^(?:\.{1,2}\/)+/, "")]));
+  } catch (e) {
+    return new Map();
+  }
+}
+
+// Todos los archivos de la app que se conocen ahora mismo. El registro de errores (logica/registro-errores.js) solo dice de
+// qué archivo es un fallo si está en esta lista.
+export function archivosDeLaApp() {
+  return [...new Set([...modulosDelImportmap().values(), ...pedidos])];
+}
+
+// Si algo falla al traer un archivo, el error dice cuál era (`archivo`): así el registro de errores puede contarlo sin leer el
+// mensaje, que nunca se manda.
+async function senalando(archivo, trabajo) {
+  try {
+    return await trabajo();
+  } catch (e) {
+    if (archivo && e && typeof e === "object" && !e.archivo) e.archivo = archivo;
+    throw e;
+  }
+}
 
 // ---------- Caché del código ya transformado (IndexedDB) ----------
 // Babel transforma toda la interfaz en cada arranque: 1,1-1,5 s de CPU en escritorio y varias veces más en
@@ -132,6 +161,19 @@ export async function cargarApp({ base = "./", entrada = "app.jsx", cacheTransfo
   async function descargar(ruta) {
     if (codigo.has(ruta)) return;
     codigo.set(ruta, null); // reservado, para no pedirlo dos veces en paralelo
+    pedidos.add(ruta);
+    const js = await senalando(ruta, () => traerYTransformar(ruta));
+    // sourceURL: en las herramientas del navegador cada archivo aparece con su nombre real.
+    codigo.set(ruta, js + `\n//# sourceURL=${new URL(ruta, raiz).href}`);
+    const pendientes = [];
+    for (const [, , esp] of js.matchAll(/require\((["'])([^"']+)\1\)/g)) {
+      if (esRelativo(esp)) pendientes.push(descargar(resolver(ruta, esp)));
+      else externos.add(esp);
+    }
+    await Promise.all(pendientes);
+  }
+
+  async function traerYTransformar(ruta) {
     // cache: "no-cache" = el navegador puede usar su copia, pero solo tras confirmar con el servidor
     // que no ha cambiado (respuesta 304, muy barata). Con la interfaz repartida en muchos archivos,
     // fiarse a ciegas de la caché HTTP (GitHub Pages la permite 10 minutos) podría mezclar archivos
@@ -160,14 +202,7 @@ export async function cargarApp({ base = "./", entrada = "app.jsx", cacheTransfo
       }
       if (clave) nuevos.push({ ruta, clave, js });
     }
-    // sourceURL: en las herramientas del navegador cada archivo aparece con su nombre real.
-    codigo.set(ruta, js + `\n//# sourceURL=${new URL(ruta, raiz).href}`);
-    const pendientes = [];
-    for (const [, , esp] of js.matchAll(/require\((["'])([^"']+)\1\)/g)) {
-      if (esRelativo(esp)) pendientes.push(descargar(resolver(ruta, esp)));
-      else externos.add(esp);
-    }
-    await Promise.all(pendientes);
+    return js;
   }
 
   // 1) La lista conocida, en paralelo con la entrada; 2) lo que se descubra por el camino.
@@ -182,8 +217,9 @@ export async function cargarApp({ base = "./", entrada = "app.jsx", cacheTransfo
 
   // 3) Módulos externos (React, lucide, logica/...) con el importmap de la página.
   const modulosExternos = new Map();
+  const deLaApp = modulosDelImportmap();
   await Promise.all([...externos].map(async (esp) => {
-    modulosExternos.set(esp, comoModuloBabel(await import(esp)));
+    modulosExternos.set(esp, comoModuloBabel(await senalando(deLaApp.get(esp), () => import(esp))));
   }));
 
   // 4) Ejecución bajo demanda, cada archivo una sola vez. Los ciclos entre archivos no son un

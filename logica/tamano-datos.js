@@ -11,7 +11,7 @@
 // Desde que las comidas van aparte, llegar aquí es muy improbable (un año de uso son unas decenas de KB, medido en
 // validacion/): hace falta un catálogo enorme o un fallo que hinche el documento, y pillar ese fallo es para lo que más
 // sirve. Por eso el aviso es para quien mantiene la app y no para quien la usa, que no podría hacer nada con él: hoy sale
-// en la consola (auth-bootstrap.jsx); el registro de errores (R18, punto 19) lo mandará a donde se vea.
+// en la consola y va al registro de errores (auth-bootstrap.jsx; logica/registro-errores.js), que manda un correo.
 //
 // Solo mide y avisa: nunca frena, cambia ni retrasa una lectura o un guardado.
 
@@ -20,9 +20,12 @@
 // aparte; un caso de validacion/ comprueba que son iguales.
 export const CLAVE_VIGILADA = "rueda-de-platos:data-v1";
 
-// El tope de un documento de Firestore, en bytes (1 MiB). Cuenta también el nombre del documento y del campo, que aquí no
-// llegan a 200 bytes: con el margen del aviso, no cambian nada.
+// El tope de un documento de Firestore, en bytes (1 MiB).
 export const TOPE_DOCUMENTO = 1024 * 1024;
+
+// Desde dónde se da por lleno: 1 KB antes. Firestore cuenta también el nombre del documento y del campo (aquí no llegan a
+// 200 bytes): sin ese margen, un documento justo en el borde se rechazaría sin que saltara este aviso.
+export const LLENO_DESDE = TOPE_DOCUMENTO - 1024;
 
 // Desde dónde se avisa: 700 KB, algo más de dos tercios del tope. Con el uso normal, lo que queda hasta el tope son años.
 export const AVISO_DESDE = 700 * 1024;
@@ -38,23 +41,29 @@ export function revisarTamano(clave, texto) {
 }
 
 // Envuelve un almacén con la forma de window.storage (`get`, `set`, `delete`, `transaccion`, `escuchar`) y devuelve otro
-// que hace exactamente lo mismo y, la primera vez que ve pasar un data-v1 por encima del aviso, llama a
-// `alSuperar(info)`. Una sola vez por sesión: el documento pasa entero con cada cambio, y repetirlo llenaría la consola
-// (y, cuando exista, el registro de errores).
+// que hace exactamente lo mismo y llama a `alSuperar(info)` la primera vez que ve pasar un data-v1 por encima del aviso y la
+// primera que ve uno que ya no cabe. Son dos avisos (`info.lleno`: false y true) porque piden cosas distintas: con el
+// primero hay tiempo de buscar qué lo hincha; con el segundo, alguien ya no puede guardar. Cada uno, una sola vez por
+// sesión: el documento pasa entero con cada cambio, y repetirlo llenaría la consola. Si el primero que ve ya no cabe, solo
+// el segundo: el otro no añadiría nada.
 // Mira lo que se lee **y** lo que se va a escribir. Con lo leído bastaría casi siempre (lo que se escribe vuelve por la
 // escucha), menos en el peor caso: un cambio que salta de golpe por encima del tope lo rechaza el servidor, así que nunca
 // vuelve, y es justo el que hay que ver. Por eso `info` lleva además `leido`: true si es lo que hay guardado; false si es
 // lo que se iba a escribir, que puede no llegar a guardarse nunca (decir que «ocupa» eso sería falso: revisión, M1).
 // `alSuperar` puede lanzar un error sin romper nada, pero si un día es asíncrona, su fallo lo tiene que recoger ella.
 export function vigilarTamano(almacen, alSuperar) {
-  let avisado = false;
+  let avisadoGrande = false;
+  let avisadoLleno = false;
   const mirar = (clave, texto, leido) => {
-    if (avisado) return;
+    if (avisadoLleno) return;
     try {
       const info = revisarTamano(clave, texto);
       if (!info) return;
-      avisado = true;
-      alSuperar({ ...info, leido });
+      const lleno = info.bytes >= LLENO_DESDE;
+      if (!lleno && avisadoGrande) return;
+      avisadoGrande = true;
+      avisadoLleno = lleno;
+      alSuperar({ ...info, leido, lleno });
     } catch (e) {
       // Medir o avisar no puede romper una lectura ni un guardado.
     }

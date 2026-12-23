@@ -5,6 +5,7 @@
 
 import {
   test, expect, crearCuentaVerificada, entrar, hacerAlta, enLaApp, irA, boton, leerClave, escribirClave, DATOS, LLEGA_EN,
+  avisosDeError,
 } from "./ayudas-app.mjs";
 
 test("R3-a: la alarma salta una vez cuando data-v1 pasa de 700 KB, y la app sigue guardando", async ({ aparatos }) => {
@@ -12,6 +13,7 @@ test("R3-a: la alarma salta una vez cuando data-v1 pasa de 700 KB, y la app sigu
   const A = await aparatos.abrir("A");
   const a = await A.pestana();
   const alarmas = [];
+  const avisos = avisosDeError(a); // el registro de errores (R18): en localhost, una línea en la consola
   a.on("console", (mensaje) => {
     if (mensaje.type() === "warning" && mensaje.text().startsWith("Alarma de tamaño")) alarmas.push(mensaje.text());
   });
@@ -28,6 +30,9 @@ test("R3-a: la alarma salta una vez cuando data-v1 pasa de 700 KB, y la app sigu
   await escribirClave(cuenta.uid, DATOS, { ...(await leerClave(cuenta.uid, DATOS)), relleno });
   await expect.poll(() => alarmas.length, { timeout: LLEGA_EN }).toBe(1);
   expect(alarmas[0]).toMatch(/^Alarma de tamaño: rueda-de-platos:data-v1 ocupa \d{3} KB de los 1024 /);
+  // Al registro va solo el código: ni el tamaño ni la clave.
+  await expect.poll(() => avisos.map((x) => x.codigo), { timeout: LLEGA_EN }).toEqual(["datos.grande"]);
+  expect(Object.keys(avisos[0]).sort()).toEqual(["codigo", "instalada", "navegador", "publicacion", "sistema"]);
 
   // 3. La app sigue guardando, sin perder el campo y sin repetir la alarma.
   await irA(a, "Perfil");

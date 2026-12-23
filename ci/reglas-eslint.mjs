@@ -4,8 +4,8 @@
 // español, un color a mano se ve igual) o solo en un caso raro (localStorage sin try/catch rompe la pantalla en el
 // modo privado de algunos navegadores; un import usado al cargar el módulo vale undefined si hay un ciclo).
 //
-// El plugin se crea con `crearPlugin({ diccionarios, coloresTema })`, porque dos reglas necesitan datos de la app:
-// los cinco diccionarios de logica/i18n.js y los colores del tema de Shell. Los lee eslint.config.mjs al arrancar;
+// El plugin se crea con `crearPlugin({ diccionarios, coloresTema, … })`, porque algunas reglas necesitan datos de la app:
+// los cinco diccionarios de logica/i18n.js, los colores del tema de Shell, los códigos de error... Los lee eslint.config.mjs al arrancar;
 // las pruebas (reglas-eslint.test.mjs) le pasan unos de juguete.
 //
 // Cada mensaje dice qué hacer, no solo qué está mal: quien lo lea en GitHub no tiene por qué saberse CLAUDE.md.
@@ -393,6 +393,60 @@ const reglaLocalStorageConTry = {
   },
 };
 
+// ---------- Los códigos del registro de errores ----------
+
+// `registrarError` (la de ui/comun/registrar.js, o `window.registrarError`) y las dos que la llaman por dentro:
+// `apuntarError` (logica/sincro-motor.js) y `errorDeFuncion` (auth-bootstrap.jsx).
+const CUENTAN_ERRORES = new Set(["registrarError", "apuntarError", "errorDeFuncion"]);
+
+// ¿Este nombre es un parámetro de una función que lo envuelve? Es lo que hacen las de arriba: pasan el código que les dan, y
+// quien se mira es quien las llama.
+function esParametro(context, id) {
+  for (let ambito = context.sourceCode.getScope(id); ambito; ambito = ambito.upper) {
+    const variable = ambito.set.get(id.name);
+    if (variable) return variable.defs[0]?.type === "Parameter";
+  }
+  return false;
+}
+
+const reglaCodigoDeError = (codigosDeError) => ({
+  meta: {
+    type: "problem",
+    docs: { description: "El código de registrarError(\"…\") está en CODIGOS (logica/registro-errores.js)" },
+    schema: [],
+  },
+  create(context) {
+    return {
+      CallExpression(llamada) {
+        const c = llamada.callee;
+        const nombre = c.type === "Identifier" ? c.name : c.type === "MemberExpression" ? nombrePropiedad(c) : null;
+        if (!CUENTAN_ERRORES.has(nombre)) return;
+        const codigo = llamada.arguments[0];
+        if (codigo?.type === "Identifier" && esParametro(context, codigo)) return;
+        const patrones = patronesDeClave(codigo);
+        if (!patrones.length || patrones.some((p) => p.exacta === undefined)) {
+          context.report({
+            node: codigo ?? llamada,
+            message:
+              "{{nombre}}() necesita el código escrito tal cual (o un «cond ? … : …» de dos): así se ve que está en la lista, y nunca sale un texto de fuera (logica/registro-errores.js).",
+            data: { nombre },
+          });
+          return;
+        }
+        for (const { exacta } of patrones) {
+          if (codigosDeError.has(exacta)) continue;
+          context.report({
+            node: codigo,
+            message:
+              "«{{codigo}}» no está en CODIGOS (logica/registro-errores.js): el aviso llegaría como «registro.codigoDesconocido». Añádelo ahí, con cuándo no se manda, y a la tabla de documentacion/backend.md.",
+            data: { codigo: exacta },
+          });
+        }
+      },
+    };
+  },
+});
+
 // ---------- window.storage.list() y el scroll del body ----------
 
 const esStorage = (n) =>
@@ -669,11 +723,12 @@ const reglaUiSinUsoAlCargar = {
 
 // ---------- El plugin ----------
 
-export function crearPlugin({ diccionarios, coloresTema, fuentes, textosQueNoSeTraducen = [] }) {
+export function crearPlugin({ diccionarios, coloresTema, fuentes, textosQueNoSeTraducen = [], codigosDeError = new Set() }) {
   return {
     meta: { name: "fooddraft" },
     rules: {
       "clave-i18n": reglaClaveI18n(diccionarios),
+      "codigo-de-error": reglaCodigoDeError(codigosDeError),
       "color-del-tema": reglaDeColores(coloresTema, "tema"),
       "color-a-mano": reglaDeColores(coloresTema, "otro"),
       "fuente-a-mano": reglaFuenteAMano(fuentes),

@@ -81,7 +81,11 @@ if (modulosLogica.length === 0) throw new Error("eslint.config.mjs: no encuentro
 // «C» escrita a mano vuelve a dar aviso.
 const TEXTOS_QUE_NO_SE_TRADUCEN = ["g", "kg", "cm", "km", "kcal", "RIR", "FoodDraft", "FitDraft", "x"];
 
-const fooddraft = crearPlugin({ diccionarios, coloresTema, fuentes, textosQueNoSeTraducen: TEXTOS_QUE_NO_SE_TRADUCEN });
+// Los códigos del registro de errores (fooddraft/codigo-de-error).
+const registro = await cargarDeLaApp("logica/registro-errores.js", "saber qué códigos de error existen");
+const codigosDeError = new Set(Object.keys(registro.CODIGOS));
+
+const fooddraft = crearPlugin({ diccionarios, coloresTema, fuentes, textosQueNoSeTraducen: TEXTOS_QUE_NO_SE_TRADUCEN, codigosDeError });
 
 // ---------- Qué archivos son qué ----------
 
@@ -183,6 +187,7 @@ export default [
     ignores: SW,
     rules: {
       "fooddraft/clave-i18n": "error",
+      "fooddraft/codigo-de-error": "error",
       "fooddraft/localstorage-con-try": "error",
       "fooddraft/sin-storage-list": "error",
       "fooddraft/sin-overflow-a-mano": "error",

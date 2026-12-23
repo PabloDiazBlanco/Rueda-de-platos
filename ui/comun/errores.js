@@ -29,6 +29,10 @@ export function mensajeErrorFuncion(err, idioma, contexto) {
     case "invalid-argument":
       if (contexto === "fotos" || contexto === "cocinar") return t(idioma, `errorFuncion.${contexto}.revisar`);
       break;
+    // La IA ha contestado algo que no se entiende (una foto borrosa). Es `out-of-range` y no `internal` para que el registro
+    // de errores lo distinga de una función rota; `internal` se queda por las funciones sin desplegar y porque ahí también
+    // cae un corte de red a mitad.
+    case "out-of-range":
     case "internal":
       if (contexto === "fotos" || contexto === "cocinar") return t(idioma, `errorFuncion.${contexto}.interpretar`);
       break;

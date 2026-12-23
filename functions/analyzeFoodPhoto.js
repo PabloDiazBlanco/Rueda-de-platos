@@ -121,8 +121,10 @@ exports.analyzeFoodPhoto = onCall({ secrets: [geminiApiKey], enforceAppCheck: tr
     parseado = JSON.parse(texto);
   } catch (err) {
     await devolverHuecoDeCuota(uid);
+    // `out-of-range` y no `internal`: una foto borrosa no es un fallo de la función, y así el registro de errores de la app no
+    // lo cuenta (logica/registro-errores.js). El texto lo elige ui/comun/errores.js.
     throw new HttpsError(
-      "internal",
+      "out-of-range",
       "La foto no se ha podido interpretar como una tabla nutricional. Prueba con otra imagen más nítida."
     );
   }

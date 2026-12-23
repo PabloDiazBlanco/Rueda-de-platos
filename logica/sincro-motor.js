@@ -86,8 +86,11 @@ function errorSinConexion(clave) {
 // - `entorno`: `{ ahora, programar, almacenLocal, cerrojos, alCambiarAlmacen, alOcultar, alVolver, consola, idPestana,
 //   aleatorio }` (entornoDelNavegador, abajo, o uno falso en validacion/);
 // - `comprobarCuenta()`: promesa de "existe" | "no-existe" | "no-se-sabe" (Authentication; §5.8);
-// - `alAviso(aviso)`: avisos para la app (`descartada`, `cuentaEliminada`, `cuentaNoExiste`, `parado`).
-export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = null, alAviso = () => {} }) {
+// - `alAviso(aviso)`: avisos para la app (`descartada`, `cuentaEliminada`, `cuentaNoExiste`, `parado`);
+// - `alError(codigo, error, { operacion })`: lo que ha fallado, para el registro de errores (logica/registro-errores.js, que
+//   decide si se manda y qué: aquí solo se dice). Va al lado de cada `avisar(…)`, que sigue siendo lo que se ve en la
+//   consola. De una operación, solo el nombre, nunca lo que lleva.
+export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = null, alAviso = () => {}, alError = () => {} }) {
   if (!uid || !registro || !entorno) throw new Error("crearMotor necesita uid, registro y entorno");
   const ent = entorno;
   const obtenerNube = typeof nube === "function" ? nube : () => nube;
@@ -105,6 +108,13 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
       // sin consola no hay a quién avisar
     }
   };
+  const apuntarError = (codigo, error, operacion) => {
+    try {
+      alError(codigo, error, { operacion });
+    } catch (e) {
+      // contar un fallo no puede ser otro fallo
+    }
+  };
   const avisarApp = (aviso) => {
     try {
       alAviso(aviso);
@@ -119,6 +129,7 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
   let escuchando = false; //     false mientras «Eliminar cuenta» ha parado las escuchas
   let bloqueo = null; //         datos (o cola) de una versión más nueva: ni se envía ni se escucha (R12)
   let cuentaEliminada = false; // una clave que existía ya no existe en el servidor (§5.7)
+  let vecesExiste = 0; //        las que Authentication ha dicho después que la cuenta sigue ahí (comprobarSiExiste)
   let parado = false; //         ritmo anormal sostenido (§5.5)
   let sinConexion = false;
   let avisoSinSitio = false;
@@ -186,6 +197,7 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
     }
     if (r.ilegible && arreglar) {
       avisar("La cola de cambios sin enviar de este aparato no se puede leer: se guarda aparte y se empieza otra.");
+      apuntarError("motor.colaLocal");
       try {
         if (ent.almacenLocal.getItem(claveColaIlegible(uid)) === null) ent.almacenLocal.setItem(claveColaIlegible(uid), texto);
         ent.almacenLocal.removeItem(claveC);
@@ -205,6 +217,7 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
       return true;
     } catch (e) {
       avisar("No se ha podido guardar la cola de cambios en este aparato (siguen en la memoria de esta pestaña):", textoError(e));
+      apuntarError("motor.colaLocal", e);
       return false;
     }
   }
@@ -220,7 +233,10 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
       cola = nueva || actual;
     }).then(() => {
       if (vivo) recalcular();
-    }, (e) => avisar("No se ha podido cambiar la cola de cambios:", textoError(e)));
+    }, (e) => {
+      avisar("No se ha podido cambiar la cola de cambios:", textoError(e));
+      apuntarError("motor.colaLocal", e);
+    });
   }
   // Guarda las operaciones recién creadas (y lo que esperaba en memoria por falta de sitio), en cuanto se consigue el
   // cerrojo. Antes de añadir una, su `creada` se pone por delante de todo lo que ya hay en la cola: otra pestaña puede
@@ -260,6 +276,7 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
       if (memoria.length && !avisoSinSitio) {
         avisoSinSitio = true;
         avisar(`La cola de cambios de este aparato está llena: ${memoria.length} cambio(s) esperan solo en la memoria de esta pestaña hasta que salgan.`);
+        apuntarError("motor.colaLocal");
       }
       if (!memoria.length) avisoSinSitio = false;
     }).then(() => {
@@ -267,7 +284,10 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
         recalcular();
         emitirEstado();
       }
-    }, (e) => avisar("No se ha podido guardar un cambio en la cola:", textoError(e)));
+    }, (e) => {
+      avisar("No se ha podido guardar un cambio en la cola:", textoError(e));
+      apuntarError("motor.colaLocal", e);
+    });
   }
   // Las colas de pestaña de esta cuenta (la de respaldo): con cerrojos se adoptan todas; sin ellos, solo las que llevan
   // 10 minutos sin tocarse (las de pestañas que ya no están). Primero se guarda la cola con lo adoptado y solo después se
@@ -311,7 +331,10 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
       recalcular();
       // Lo adoptado puede llevar mucho esperando: sale en cuanto se pueda.
       if (adoptado) programarEnvio(0);
-    }, (e) => avisar("No se han podido adoptar las colas de otras pestañas:", textoError(e)));
+    }, (e) => {
+      avisar("No se han podido adoptar las colas de otras pestañas:", textoError(e));
+      apuntarError("motor.colaLocal", e);
+    });
   }
 
   // ---- Lo que se ve ----
@@ -403,6 +426,7 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
         fn(v);
       } catch (e) {
         avisar("Un suscriptor del motor ha fallado:", textoError(e));
+        apuntarError("motor.suscriptor", e);
       }
     }
   }
@@ -441,7 +465,11 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
     const pendientes = new Set(entradasAhora.filter((e) => e.estado === PENDIENTE).map((e) => e.id));
     const porApartar = apartar.filter((a) => a.motivo !== MOTIVOS.DESCONOCIDA && pendientes.has(a.id) && !cambiando.has(a.id));
     if (porApartar.length) {
-      porApartar.forEach((a) => avisar(`Cambio apartado (${a.motivo}${a.error ? ": " + a.error : ""}): no se aplica ni se envía, y se guarda en este aparato.`));
+      const operaciones = new Map(entradasAhora.map((e) => [e.id, e.op]));
+      porApartar.forEach((a) => {
+        avisar(`Cambio apartado (${a.motivo}${a.error ? ": " + a.error : ""}): no se aplica ni se envía, y se guarda en este aparato.`);
+        apuntarError("motor.apartado", a.motivo, operaciones.get(a.id));
+      });
       cambiarEntradas({ apartar: porApartar });
     }
     revisarConfirmadas(t);
@@ -560,6 +588,7 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
         fn(e);
       } catch (err) {
         avisar("Un suscriptor del estado del motor ha fallado:", textoError(err));
+        apuntarError("motor.suscriptor", err);
       }
     }
   }
@@ -609,6 +638,13 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
       cerrar({ borrarCola: true });
       avisarApp({ tipo: "cuentaNoExiste" });
       return;
+    }
+    // La cuenta sigue existiendo y a un documento suyo le ha pasado algo que no debería. A la primera respuesta aún no se
+    // sabe: al eliminar una cuenta se borran antes sus datos que ella, así que durante un momento «existe». Se espera a la
+    // segunda, un minuto después.
+    if (r === "existe") {
+      vecesExiste++;
+      if (vecesExiste === 2) apuntarError("motor.documentoPerdido");
     }
     temporizadorCuenta = ent.programar(() => {
       temporizadorCuenta = null;
@@ -700,6 +736,7 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
         // Ilegible: es un error, nunca un documento vacío. Se sigue viendo lo de antes (si lo había) y no se envía
         // nada de esa clave (la transacción también lo verá ilegible).
         avisar(`No se puede leer ${clave} del servidor:`, textoError(e));
+        apuntarError("motor.ilegible", e);
         const antes = base.get(clave);
         base.set(clave, { valor: antes ? antes.valor : undefined, error: e });
         rechazarCargas(clave, e);
@@ -736,6 +773,7 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
     const espera = ESPERAS_ESCUCHA_MS[Math.min(r.fallos, ESPERAS_ESCUCHA_MS.length - 1)];
     r.fallos++;
     avisar(`No se puede escuchar ${clave} (se reintenta en ${espera / 1000} s):`, textoError(err));
+    if (!cuentaEliminada) apuntarError("motor.escuchar", err);
     if (!base.has(clave) || (base.get(clave).valor === undefined)) rechazarCargas(clave, err);
     if (escuchando && !bloqueo && !cuentaEliminada) {
       if (r.cancelar) r.cancelar();
@@ -855,6 +893,7 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
       } while (otraVuelta && puedeEnviar());
     } catch (e) {
       avisar("Fallo inesperado al enviar los cambios:", textoError(e));
+      apuntarError("motor.enviar", e);
     } finally {
       enviando = false;
     }
@@ -865,7 +904,10 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
       const forzar = forzarSiguiente;
       forzarSiguiente = false;
       for (const g of gruposListos(forzar)) {
-        const p = enviarGrupo(g).catch((e) => avisar("Fallo inesperado al enviar un grupo:", textoError(e))).finally(() => enMarcha.delete(p));
+        const p = enviarGrupo(g).catch((e) => {
+          avisar("Fallo inesperado al enviar un grupo:", textoError(e));
+          apuntarError("motor.enviar", e);
+        }).finally(() => enMarcha.delete(p));
         enMarcha.add(p);
       }
     };
@@ -925,7 +967,11 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
       }
     }
     const apartar = r.apartar || [];
-    apartar.forEach((a) => avisar(`Cambio apartado al enviarlo (${a.motivo}${a.error ? ": " + a.error : ""}): no se aplica ni se envía, y se guarda en este aparato.`));
+    const operaciones = new Map(entradas.map((e) => [e.id, e.op]));
+    apartar.forEach((a) => {
+      avisar(`Cambio apartado al enviarlo (${a.motivo}${a.error ? ": " + a.error : ""}): no se aplica ni se envía, y se guarda en este aparato.`);
+      apuntarError("motor.apartado", a.motivo, operaciones.get(a.id));
+    });
     entradas.forEach((e) => aislar.delete(e.id));
     await cambiarEntradas({ confirmar, quitar, apartar }, { enviadaEn: t0, escritas: r.escritas || [] });
     if (vivo) descartadas.forEach((e) => avisarApp({ tipo: "descartada", id: e.id, op: e.op, args: e.args }));
@@ -954,6 +1000,7 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
     }
     if (e && e.ilegible) {
       avisar(`No se envía nada de ${e.clave}: el documento del servidor no se puede leer.`);
+      apuntarError("motor.ilegible", e);
       esperarTrasFallo(claves);
       return;
     }
@@ -971,6 +1018,7 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
       const x = entradas[0];
       aislar.delete(x.id);
       avisar(`Cambio apartado: el servidor lo rechaza (${textoError(e)}). Se guarda en este aparato.`);
+      apuntarError("motor.apartado", e, x.op);
       cambiarEntradas({ apartar: [{ id: x.id, motivo: MOTIVOS.RECHAZADA, error: String(textoError(e)) }] });
       return;
     }
@@ -987,6 +1035,7 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
       parado = true;
       cancelarEnvio();
       avisar("Ritmo anormal de cambios (más de 120 por minuto durante 3 minutos): se deja de enviar hasta recargar la app. Los cambios siguen guardados en este aparato.");
+      apuntarError("motor.parado");
       emitirEstado();
       avisarApp({ tipo: "parado" });
     }
@@ -1040,6 +1089,7 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
     const r = aplicarOperacion(registro, entrada, estados, t);
     if (r.apartar) {
       avisar(`La operación ${nombre} no se puede aplicar (${r.apartar}${r.error ? ": " + r.error : ""}): no se guarda.`);
+      apuntarError("motor.operacion", r.apartar, nombre);
       return { resultado: "error", id: null, error: r.error || r.apartar };
     }
     // Descartada aquí mismo (lo que se editaba ya no está en lo que se ve: lo borró otro aparato y ya ha llegado la
@@ -1188,6 +1238,15 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
   // claves; no se ha escrito nada). No avisa por su cuenta: decide la pantalla. Lanza sin conexión, con la app bloqueada,
   // con la cuenta eliminada, si el servidor lo rechaza o si la operación lanza. Lo que se ve se pone al día con las fotos.
   async function directa(nombre, args) {
+    try {
+      return await hacerDirecta(nombre, args);
+    } catch (e) {
+      // La pantalla dice «hace falta conexión» falle por lo que falle, y en la consola no queda nada: aquí es donde se cuenta.
+      if (vivo) apuntarError("motor.directa", e, nombre);
+      throw e;
+    }
+  }
+  async function hacerDirecta(nombre, args) {
     if (!vivo) throw new Error("El motor de sincronización está cerrado");
     if (bloqueo) throw errorVersionMayor(bloqueo);
     const def = registro.operacion(nombre);
@@ -1394,6 +1453,7 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
         new Set([claveC, ...suyas]).forEach((n) => ent.almacenLocal.removeItem(n));
       } catch (e) {
         avisar("No se ha podido borrar la cola de cambios del aparato:", textoError(e));
+        apuntarError("motor.colaLocal", e);
       }
       cola = colaVacia();
     }

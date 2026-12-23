@@ -157,6 +157,19 @@ export async function escribirClave(uid, clave, valor) {
   );
 }
 
+// Cambia, como administrador, el día en que una cuenta firmó algo (`users/<uid>/consentimientos/<id>` → `fecha`). La app no
+// puede (una firma no se toca); aquí hace falta una cuenta «de antes» sin esperar meses.
+export async function ponerFechaDeFirma(uid, id, iso) {
+  await json(
+    await pedir(`${DOCUMENTOS}/users/${uid}/consentimientos/${id}?updateMask.fieldPaths=fecha&currentDocument.exists=true`, {
+      method: "PATCH",
+      headers: COMO_ADMINISTRADOR,
+      body: JSON.stringify({ fields: { fecha: { timestampValue: iso } } }),
+    }),
+    `Cambiar la fecha de ${id} en el emulador`
+  );
+}
+
 // Los nombres de los documentos de una subcolección de la cuenta (las firmas, por ejemplo). Solo los nombres.
 export async function documentosDe(uid, subcoleccion) {
   const documento = await json(
@@ -263,8 +276,8 @@ export const test = base.extend({
     }
 
     // Al final de cada prueba: ninguna fuga a la nube y ninguna consola con errores, en ninguna pestaña de ningún aparato.
-    // `admitidos`: { [etiqueta de la pestaña]: [expresiones] } con lo que esa pestaña puede tener (sin conexión a
-    // propósito). Lo admitido sale igualmente en el resumen. Una prueba que acaba bien sin llamarla la tiene igual, sin
+    // `admitidos`: { [etiqueta de la pestaña]: [expresiones] } con lo que esa pestaña puede tener (sin conexión o
+    // con un rechazo a propósito). Lo admitido sale igualmente en el resumen. Una prueba que acaba bien sin llamarla la tiene igual, sin
     // nada admitido, al cerrarse (abajo).
     async function comprobarAlFinal({ admitidos = {} } = {}) {
       comprobado = true;
@@ -274,7 +287,7 @@ export const test = base.extend({
         for (const { etiqueta, vigilancia } of aparato.paginas) {
           const permitidos = admitidos[etiqueta] || [];
           for (const error of vigilancia.errores) {
-            if (permitidos.some((patron) => patron.test(error))) lineas.push(`- ${etiqueta} (admitido, sin conexión): ${error}`);
+            if (permitidos.some((patron) => patron.test(error))) lineas.push(`- ${etiqueta} (admitido): ${error}`);
             else errores.push(`${etiqueta}: ${error}`);
           }
         }
@@ -337,6 +350,17 @@ export const test = base.extend({
 });
 
 export { expect };
+
+// Lo que la app mandaría al registro de errores (R18, logica/registro-errores.js) desde esa página, en orden. En localhost no
+// se envía nada: sale en la consola la línea que se habría enviado, y aquí se lee tal cual. Se llama antes de abrir la app.
+export function avisosDeError(pagina) {
+  const avisos = [];
+  const MARCA = "Registro de errores (aquí no se envía): ";
+  pagina.on("console", (mensaje) => {
+    if (mensaje.type() === "info" && mensaje.text().startsWith(MARCA)) avisos.push(JSON.parse(mensaje.text().slice(MARCA.length)));
+  });
+  return avisos;
+}
 
 // ---------- La app, como la usa una persona ----------
 

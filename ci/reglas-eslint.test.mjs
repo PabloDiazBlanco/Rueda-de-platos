@@ -32,7 +32,7 @@ const diccionarios = {
 };
 const coloresTema = { "--green": "#2f6b4f", "--card": "#fffdf7", "--cristal": "rgba(255,253,247,0.60)" };
 const fuentes = ["Helvetica Neue", "Arial", "Georgia", "Times New Roman", "IBM Plex Mono"];
-const { rules } = crearPlugin({ diccionarios, coloresTema, fuentes, textosQueNoSeTraducen: ["kg", "kcal", "P", "FoodDraft"] });
+const { rules } = crearPlugin({ diccionarios, coloresTema, fuentes, textosQueNoSeTraducen: ["kg", "kcal", "P", "FoodDraft"], codigosDeError: new Set(["datos.cargar", "datos.tope"]) });
 
 const tester = new RuleTester({
   languageOptions: { ecmaVersion: "latest", sourceType: "module", parserOptions: { ecmaFeatures: { jsx: true } } },
@@ -163,6 +163,26 @@ tester.run("localstorage-con-try", rules["localstorage-con-try"], {
 });
 
 // ---------- storage.list y el scroll ----------
+
+tester.run("codigo-de-error", rules["codigo-de-error"], {
+  valid: [
+    `registrarError("datos.cargar", e);`,
+    `window.registrarError(lleno ? "datos.tope" : "datos.cargar");`,
+    `export function registrarError(codigo, error) { window.registrarError(codigo, error); }`, // pasa el que le dan
+    `const apuntarError = (codigo, e) => { alError(codigo, e); }; apuntarError("datos.tope");`,
+    `otra("no.existe"); registro.registrar("no.existe");`,
+  ],
+  invalid: [
+    { code: `registrarError("no.existe", e);`, errors: [{ message: /«no\.existe» no está en CODIGOS/ }] },
+    { code: `window.registrarError(lleno ? "datos.tope" : "no.existe");`, errors: [{ message: /«no\.existe»/ }] },
+    { code: `apuntarError("no.existe");`, errors: 1 },
+    { code: `errorDeFuncion("no.existe", err, "texto");`, errors: 1 },
+    { code: "registrarError(`datos.${x}`);", errors: [{ message: /escrito tal cual/ }] },
+    { code: `const c = leer(); registrarError(c);`, errors: [{ message: /escrito tal cual/ }] },
+    { code: `registrarError(e.message);`, errors: [{ message: /escrito tal cual/ }] },
+    { code: `registrarError();`, errors: 1 },
+  ],
+});
 
 tester.run("sin-storage-list", rules["sin-storage-list"], {
   valid: [`window.storage.get("k");`, `lista.list();`, `storage.listar();`, `const { get } = window.storage;`],

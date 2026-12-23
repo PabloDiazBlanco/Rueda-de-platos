@@ -43,6 +43,7 @@ import {
 } from "entreno-operaciones";
 import { iguales } from "sincro-sellos";
 import { motorDeLaSesion, hacerConMotor } from "./motor.js";
+import { registrarError } from "../comun/registrar.js";
 
 const CAT = CLAVE_CATALOGO;
 const IND = CLAVE_INDICE;
@@ -624,6 +625,8 @@ export function useEntreno(data) {
       const r = hacer("terminarSesion", { sesion: final, mes, defs: defsDeSesion(final, ejercicioDe), pesoCorporal: ref.current.pesoCorporal });
       if (r !== "aplicada" && r !== "hecha") {
         console.warn("No se ha podido terminar el entreno:", r);
+        // «Bloqueado» es lo previsto con una copia vieja de la app o una cuenta eliminada: su pantalla ya lo dice.
+        if (r !== "bloqueado") registrarError("entreno.terminar");
         return null;
       }
       if (actualizarRutina && actual.rutinaId) {

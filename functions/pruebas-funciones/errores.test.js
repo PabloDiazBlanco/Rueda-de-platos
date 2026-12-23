@@ -177,7 +177,7 @@ describe("registrarError: la forma de cada campo", () => {
 
   // Los nombres de arriba están escritos a mano; estos salen del motor de la app. Si una operación nueva no tuviera la
   // forma que se espera aquí, su aviso llegaría sin decir cuál era, y nadie lo notaría hasta necesitarlo.
-  it("operacion y causa: dejan pasar todas las operaciones y los motivos de verdad del motor", async () => {
+  it("codigo, operacion y causa: dejan pasar todos los códigos y las causas de la app y todas las operaciones y los motivos del motor", async () => {
     // Los módulos de logica/ se importan entre sí por su nombre corto, que en la app resuelve el importmap. Solo para esta
     // prueba: las funciones nunca importan nada de la app.
     const LOGICA = path.join(__dirname, "..", "..", "logica");
@@ -190,6 +190,7 @@ describe("registrarError: la forma de cada campo", () => {
     });
     const { AREAS_DEL_MOTOR } = await import("sincro-registro");
     const { MOTIVOS } = await import("sincro-operaciones");
+    const { CODIGOS, CAUSAS } = await import("registro-errores");
     ganchos.deregister();
     const operaciones = AREAS_DEL_MOTOR.flatMap((area) => Object.keys(area.operaciones || {}));
     assert.ok(operaciones.length > 50 && operaciones.includes("pasarComidasAMeses"), "no se han encontrado las operaciones del motor");
@@ -198,6 +199,20 @@ describe("registrarError: la forma de cada campo", () => {
     salida = [];
     for (const causa of Object.values(MOTIVOS)) await registrar({ codigo: "motor.apartado", causa });
     assert.deepEqual(lineas().map((l) => l.causa), Object.values(MOTIVOS));
+
+    // Un código que no cupiera perdería el aviso entero, no solo un campo.
+    salida = [];
+    const codigos = Object.keys(CODIGOS);
+    assert.ok(codigos.length > 25 && codigos.includes("motor.apartado"), "no se han encontrado los códigos de la app");
+    for (const codigo of codigos) await registrar({ codigo });
+    assert.deepEqual(lineas().map((l) => l.codigo), codigos);
+    // A la hora siguiente: con las causas, en esta se pasaría del límite de 200 líneas.
+    hora += 60 * 60 * 1000;
+    mock.timers.setTime(hora);
+    salida = [];
+    assert.ok(CAUSAS.length > 100, "no se han encontrado las causas de la app");
+    for (const causa of CAUSAS) await registrar({ codigo: "motor.apartado", causa });
+    assert.deepEqual(lineas().map((l) => l.causa), CAUSAS);
   });
 
   it("sin nada, o con algo que no es un aviso, no escribe nada", async () => {

@@ -32,7 +32,7 @@ import {
   runTransaction,
 } from "firebase/firestore";
 import { getFunctions, httpsCallable, connectFunctionsEmulator } from "firebase/functions";
-import { initializeAppCheck, ReCaptchaV3Provider } from "firebase/app-check";
+import { initializeAppCheck, ReCaptchaV3Provider, getToken as getTokenAppCheck } from "firebase/app-check";
 import { getMessaging, getToken, deleteToken } from "firebase/messaging";
 import { t, IDIOMAS_DISPONIBLES, leerIdiomaGuardado, guardarIdiomaLocal } from "i18n";
 import {
@@ -43,7 +43,8 @@ import { TIPOS, idsConsentimientos, idsFirmasGuardadas, consentimientosPendiente
 import { protegerVersiones, EVENTO_VERSION_MAYOR } from "versiones";
 import { vigilarTamano } from "tamano-datos";
 import { entornoFirebase, PROYECTO_EMULADOR, EMULADORES } from "entorno-firebase";
-import { cargarApp } from "cargador-ui";
+import { crearRegistroErrores, publicacionDe, navegadorDe, sistemaDe } from "registro-errores";
+import { cargarApp, archivosDeLaApp } from "cargador-ui";
 
 // Identificadores públicos de los proyectos de Firebase (no son claves secretas, es normal que
 // se vean en el código fuente de cualquier web que use Firebase).
@@ -87,6 +88,62 @@ const EN_EMULADOR = ENTORNO_FIREBASE === "emulador";
 const ES_ENTORNO_LOCAL = ENTORNO_FIREBASE !== "produccion";
 const firebaseConfig = EN_EMULADOR ? FIREBASE_EMULADOR : ES_ENTORNO_LOCAL ? FIREBASE_PRUEBAS : FIREBASE_PRODUCCION;
 
+// ---------- Registro de errores ----------
+// `window.registrarError(codigo, error, { operacion })`: cuenta un fallo a quien mantiene la app (R18). Qué se manda, qué
+// no y por qué, en logica/registro-errores.js; aquí solo se le da lo del navegador y se envía. No devuelve nada ni lanza
+// nunca, y va al lado del `console.warn` de cada sitio, sin quitarlo. Es lo primero que se crea, para que un fallo del
+// resto del arranque también llegue.
+// Las funciones viven en Bélgica, junto a los datos (auditoría de noviembre de 2026, R7). Sin región, el SDK llama a
+// `us-central1`, donde estaban antes. La misma que `setGlobalOptions` en functions/index.js: si cambia una, cambia la
+// otra (si no, todas las llamadas darían «not-found»).
+const REGION_FUNCIONES = "europe-west1";
+let appCheck = null; //          solo en producción (abajo)
+let registroDelMotor = null; //  las operaciones del motor, en cuanto se cargan sus módulos (iniciarMotor)
+
+// Con un `fetch` a mano y no con `httpsCallable`, que manda siempre la sesión: así el identificador de la cuenta no sale del
+// aparato con el aviso, y un error por una sesión caducada también llega (la función rechazaría esa sesión). La función pide
+// App Check. `no-referrer`: tampoco la dirección de la página. `keepalive`: que salga aunque se cierre la app justo después.
+async function enviarErrorAlRegistro(aviso) {
+  if (!appCheck) return;
+  const { token } = await getTokenAppCheck(appCheck);
+  await fetch(`https://${REGION_FUNCIONES}-${firebaseConfig.projectId}.cloudfunctions.net/registrarError`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Firebase-AppCheck": token },
+    body: JSON.stringify({ data: aviso }),
+    credentials: "omit",
+    referrerPolicy: "no-referrer",
+    keepalive: true,
+  });
+}
+
+const APARATO = {
+  publicacion: publicacionDe(document.lastModified),
+  navegador: navegadorDe(navigator.userAgent),
+  sistema: sistemaDe(navigator.userAgent, navigator.maxTouchPoints),
+  instalada: window.matchMedia("(display-mode: standalone)").matches,
+};
+const registroErrores = crearRegistroErrores({
+  entorno: () => ({
+    base: new URL("./", document.baseURI).href,
+    archivos: archivosDeLaApp(),
+    enLinea: navigator.onLine !== false,
+    esOperacion: (nombre) => !!(registroDelMotor && registroDelMotor.operacion(nombre)),
+    aparato: APARATO,
+  }),
+  enviar: enviarErrorAlRegistro,
+  // En localhost y con los emuladores no se envía nada (el proyecto de pruebas no tiene funciones): se ve lo que saldría. Las
+  // pruebas de la app (ci/pruebas-app/) leen esta línea.
+  local: ES_ENTORNO_LOCAL,
+  ensenar: (aviso) => console.info(`Registro de errores (aquí no se envía): ${JSON.stringify(aviso)}`),
+  automatico: navigator.webdriver === true,
+});
+window.registrarError = registroErrores.registrar;
+window.addEventListener("online", registroErrores.alVolverLaRed);
+// Lo que nadie ha recogido. Solo se manda si es de un archivo de la app (o, en una promesa, si es un error de Firebase): las
+// extensiones del navegador también fallan aquí dentro.
+window.addEventListener("error", (e) => window.registrarError("app.excepcion", e.error));
+window.addEventListener("unhandledrejection", (e) => window.registrarError("app.promesa", e.reason));
+
 const firebaseApp = initializeApp(firebaseConfig);
 
 // App Check: añade un "sello" a cada petición para demostrar que viene de verdad de esta web,
@@ -96,7 +153,7 @@ const firebaseApp = initializeApp(firebaseConfig);
 // falta un token de depuración, que es justo lo que se quiere quitar de producción. El proyecto de
 // pruebas no exige App Check, así que en local se trabaja sin él.
 if (!ES_ENTORNO_LOCAL) {
-  initializeAppCheck(firebaseApp, {
+  appCheck = initializeAppCheck(firebaseApp, {
     provider: new ReCaptchaV3Provider("6LdZOYItAAAAADUcPXKC-RGNnc_b35H2qxgfGu0f"),
     isTokenAutoRefreshEnabled: true,
   });
@@ -104,10 +161,6 @@ if (!ES_ENTORNO_LOCAL) {
 
 const auth = getAuth(firebaseApp);
 const db = getFirestore(firebaseApp);
-// Las funciones viven en Bélgica, junto a los datos (auditoría de noviembre de 2026, R7). Sin región, el SDK llama a
-// `us-central1`, donde estaban antes. La misma que `setGlobalOptions` en functions/index.js: si cambia una, cambia la
-// otra (si no, todas las llamadas darían «not-found»).
-const REGION_FUNCIONES = "europe-west1";
 const functions = getFunctions(firebaseApp, REGION_FUNCIONES);
 
 // Con `?emulador=1` (arriba): las cuentas, la base de datos y las funciones, a los emuladores. Tiene que ser aquí, justo
@@ -136,7 +189,10 @@ if (EN_EMULADOR) {
 // Error de una Cloud Function hacia la interfaz: el mensaje (en español, de la función) como último recurso y,
 // sobre todo, el código (`functions/resource-exhausted`...), con el que ui/comun/errores.js elige el texto en
 // el idioma de la app. Antes solo pasaba el mensaje y fuera del español se veía en español.
-function errorDeFuncion(err, porDefecto) {
+// `codigo`: el del registro de errores (`window.registrarError`), que sabe qué respuestas de una función son normales (sin
+// premium, sin cuota, una foto que no se entiende) y no las cuenta.
+function errorDeFuncion(codigo, err, porDefecto) {
+  window.registrarError(codigo, err);
   const e = new Error((err && err.message) || porDefecto);
   e.code = err && err.code;
   return e;
@@ -149,7 +205,7 @@ window.analyzeFoodPhoto = async function (photoDataUrl) {
     const respuesta = await analyzeFoodPhotoCallable({ photoDataUrl });
     return respuesta.data;
   } catch (err) {
-    throw errorDeFuncion(err, "No se ha podido analizar la foto. Inténtalo de nuevo.");
+    throw errorDeFuncion("ia.foto", err, "No se ha podido analizar la foto. Inténtalo de nuevo.");
   }
 };
 
@@ -166,7 +222,7 @@ window.createCheckoutSession = async function () {
     const respuesta = await createCheckoutSessionCallable();
     return respuesta.data.url;
   } catch (err) {
-    throw errorDeFuncion(err, "No se ha podido iniciar el pago. Inténtalo de nuevo.");
+    throw errorDeFuncion("pago.abrir", err, "No se ha podido iniciar el pago. Inténtalo de nuevo.");
   }
 };
 
@@ -175,7 +231,7 @@ window.createPortalSession = async function () {
     const respuesta = await createPortalSessionCallable();
     return respuesta.data.url;
   } catch (err) {
-    throw errorDeFuncion(err, "No se ha podido abrir la gestión de tu suscripción. Inténtalo de nuevo.");
+    throw errorDeFuncion("pago.portal", err, "No se ha podido abrir la gestión de tu suscripción. Inténtalo de nuevo.");
   }
 };
 
@@ -191,7 +247,7 @@ window.suggestRecipes = async function ({ modo, photoDataUrl, especias, otrosIng
     const respuesta = await suggestRecipesCallable({ modo, photoDataUrl, especias, otrosIngredientes, despensa, catalogo, idioma });
     return respuesta.data.recetas;
   } catch (err) {
-    throw errorDeFuncion(err, "No se han podido generar sugerencias. Inténtalo de nuevo.");
+    throw errorDeFuncion("ia.recetas", err, "No se han podido generar sugerencias. Inténtalo de nuevo.");
   }
 };
 
@@ -259,6 +315,7 @@ window.requestPushPermission = async function () {
   try {
     token = await tokenDeEsteDispositivo();
   } catch (e) {
+    window.registrarError("avisos.token", e);
     const err = new Error("No se ha podido generar el token de notificaciones.");
     err.code = "token-failed";
     throw err;
@@ -788,12 +845,14 @@ async function iniciarMotor(uid) {
   try {
     const [{ crearMotor, entornoDelNavegador }, { registroDeLaApp }] = await cargarModulosMotor();
     if (!esLaCuentaDeAhora(uid) || cerrandoSesion) return;
+    registroDelMotor = registroDeLaApp();
     const motor = crearMotor({
       uid,
       nube: () => window.storage,
-      registro: registroDeLaApp(),
+      registro: registroDelMotor,
       entorno: entornoDelNavegador({ window, document, navigator }),
       comprobarCuenta: () => comprobarCuentaDelMotor(uid),
+      alError: window.registrarError,
       alAviso: (aviso) => {
         // La cuenta parece eliminada en otro aparato (sus claves del motor han desaparecido): `window.storage` tampoco
         // escribe nada más, para no volver a crear documentos de una cuenta borrada mientras su token aún vale (revisión de
@@ -819,6 +878,7 @@ async function iniciarMotor(uid) {
   } catch (e) {
     window.motor = null;
     console.warn("No se ha podido arrancar el motor de sincronización:", (e && (e.code || e.message)) || e);
+    window.registrarError("motor.arrancar", e);
   }
 }
 
@@ -918,7 +978,7 @@ window.deleteAccount = async function (password) {
     window.storage = almacen;
     cuentaBorrandose = null;
     if (motor) motor.volverAEscuchar();
-    throw errorDeFuncion(err, "No se ha podido eliminar la cuenta. Inténtalo de nuevo.");
+    throw errorDeFuncion("cuenta.eliminar", err, "No se ha podido eliminar la cuenta. Inténtalo de nuevo.");
   }
   if (motor) motor.cerrar({ borrarCola: true });
   if (window.motor === motor) window.motor = null;
@@ -1026,6 +1086,7 @@ async function migrateLocalDataIfNeeded(uid) {
         } catch (e) {
           fallos++;
           console.warn(`No se ha podido copiar ${key} a la cuenta (se volverá a mirar la próxima vez):`, (e && (e.code || e.message)) || e);
+          window.registrarError("datos.copiarAntiguos", e);
         }
       }
       if (fallos) return;
@@ -1033,6 +1094,7 @@ async function migrateLocalDataIfNeeded(uid) {
     localStorage.setItem(marker, "1");
   } catch (e) {
     console.warn("No se ha podido revisar si había datos en este dispositivo:", (e && (e.code || e.message)) || e);
+    window.registrarError("datos.copiarAntiguos", e);
   }
 }
 
@@ -1462,6 +1524,7 @@ function LoginScreen({ idioma, onChangeIdioma }) {
         await createUserWithEmailAndPassword(auth, email, password);
       }
     } catch (err) {
+      window.registrarError("cuenta.entrar", err);
       setError(traducirError(err.code));
     } finally {
       setLoading(false);
@@ -1474,6 +1537,7 @@ function LoginScreen({ idioma, onChangeIdioma }) {
     try {
       await signInWithPopup(auth, new GoogleAuthProvider());
     } catch (err) {
+      window.registrarError("cuenta.entrar", err);
       setError(traducirError(err.code));
     } finally {
       setLoading(false);
@@ -1614,6 +1678,7 @@ function VerificarCorreoScreen({ user, onVerificado }) {
       setAhora(Date.now());
       setMensaje({ error: false, clave: "verificar.enviado" });
     } catch (err) {
+      window.registrarError("cuenta.entrar", err);
       setMensaje({ error: true, code: err.code });
     } finally {
       setEstado("");
@@ -1641,6 +1706,7 @@ function VerificarCorreoScreen({ user, onVerificado }) {
       }
       if (!silencioso) setMensaje({ error: true, clave: "verificar.todaviaNo" });
     } catch (err) {
+      window.registrarError("cuenta.entrar", err);
       if (!silencioso) setMensaje({ error: true, code: err.code });
     } finally {
       if (!silencioso) setEstado("");
@@ -1888,6 +1954,7 @@ function asegurarConsentimientos(user, mod) {
     if (leido.error) {
       const e = leido.error;
       console.warn("No se han podido leer los consentimientos:", (e && (e.code || e.message)) || e);
+      window.registrarError("cuenta.leerFirmas", e);
       pintar({ error: "lectura" });
       return;
     }
@@ -1908,7 +1975,10 @@ function asegurarConsentimientos(user, mod) {
       // respuesta no, o si otro aparato de la cuenta firmó a la vez, al repetirlo falla entero aunque ya esté todo
       // firmado. Antes de dar el error se vuelve a leer.
       const ahora = await leerConsentimientos(user.uid).catch(() => null);
-      if (!ahora || consentimientosPendientes(ahora).length) throw err;
+      if (!ahora || consentimientosPendientes(ahora).length) {
+        window.registrarError("cuenta.firmar", err);
+        throw err;
+      }
     }
     // Se vuelve a leer lo firmado (con la hora que puso el servidor, para Ajustes) y, si está todo, se entra.
     if (vigente()) await comprobar();
@@ -1923,7 +1993,13 @@ async function entrarEnLaApp(user) {
   // lo recoge iniciarMotor: aquí solo se evita el aviso de promesa sin recoger.
   cargarModulosMotor().catch(() => {});
   // La interfaz se carga antes que nada (es solo código): trae la pantalla «Antes de empezar».
-  const mod = await loadMainApp();
+  let mod;
+  try {
+    mod = await loadMainApp();
+  } catch (e) {
+    window.registrarError("app.cargar", e);
+    throw e;
+  }
   if (!esLaCuentaDeAhora(user.uid)) return;
   // Antes de las firmas: «Eliminar cuenta» también se ofrece en «Antes de empezar» (a quien no llega a la edad mínima)
   // y necesita saber si pedir la contraseña o la ventana de Google.
@@ -1933,10 +2009,12 @@ async function entrarEnLaApp(user) {
   // Protegido ante datos de una versión más nueva de la app (R12, logica/versiones.js): si una lectura encuentra
   // una `version` mayor que la que conoce esta copia, deja de guardar todo y avisa a la app (useVersionMayor, que
   // enseña «Actualiza FoodDraft»). En la consola queda qué clave fue, sin ningún dato de la cuenta.
-  // Por dentro, la alarma de tamaño (R3-a, logica/tamano-datos.js): si data-v1 se acerca al tope de un documento, una línea
-  // en la consola, también sin ningún dato de la cuenta. Va por dentro para ver lo que de verdad se lee y se escribe.
-  const almacen = vigilarTamano(makeFirestoreStorage(user.uid), ({ clave, bytes, tope, leido }) => {
+  // Por dentro, la alarma de tamaño (R3-a, logica/tamano-datos.js): si data-v1 se acerca al tope de un documento, y
+  // si ya no cabe, una línea en la consola y un aviso al registro de errores, también sin ningún dato de la cuenta (al
+  // registro no va ni el tamaño). Va por dentro para ver lo que de verdad se lee y se escribe.
+  const almacen = vigilarTamano(makeFirestoreStorage(user.uid), ({ clave, bytes, tope, leido, lleno }) => {
     console.warn(`Alarma de tamaño: ${clave} ${leido ? "ocupa" : "ocuparía, con el cambio que se va a guardar,"} ${Math.round(bytes / 1024)} KB de los ${tope / 1024} que caben en un documento (${Math.round((bytes / tope) * 100)} %). Qué hacer: documentacion/datos.md, «Tamaño de data-v1».`);
+    window.registrarError(lleno ? "datos.tope" : "datos.grande");
   });
   window.storage = protegerVersiones(almacen, (info) => {
     console.warn(`Datos de una versión más nueva de la app en ${info.clave} (versión ${info.guardada}; esta copia conoce la ${info.conocida}): no se guarda nada hasta actualizar.`);
@@ -1995,3 +2073,8 @@ onAuthStateChanged(auth, async (user) => {
   }
   await entrarEnLaApp(user);
 });
+
+// El nombre de este archivo en la pila de un error. Babel lo mete dentro de la página, y sin esta línea sus errores no dirían
+// de dónde son (saldrían como los de una extensión del navegador) y el registro de errores no los mandaría. Los demás
+// archivos la reciben de cargador-ui.js. Tiene que ser lo último. Safari no le hace caso (logica/registro-errores.js).
+//# sourceURL=auth-bootstrap.jsx

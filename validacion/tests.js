@@ -21,7 +21,7 @@ import {
 } from "despensa";
 import { necesidadesComida, calcularListaNeta } from "lista-compra-neta";
 import { esBebida, huecoDe, formaDe, repartirEnHuecos, dibujoPropio, frutasDelFrutero } from "nevera";
-import { tieneTraduccion, clavesDeIdioma, IDIOMAS_DISPONIBLES } from "i18n";
+import { t, tieneTraduccion, clavesDeIdioma, IDIOMAS_DISPONIBLES } from "i18n";
 import {
   EJERCICIOS_SEMILLA, TIPOS_EJERCICIO, GRUPOS_MUSCULARES, EQUIPOS, camposDeTipo, listaEjercicios, buscarEjercicios,
   posibleDuplicado,
@@ -48,7 +48,7 @@ import {
   VERSIONES as VERSIONES_DATOS, versionConocida, versionGuardada, esVersionMayor, revisarLectura, protegerVersiones,
   leerMenuGuardado, leerHistorialGuardado,
 } from "versiones";
-import { CLAVE_VIGILADA, TOPE_DOCUMENTO, AVISO_DESDE, revisarTamano, vigilarTamano } from "tamano-datos";
+import { CLAVE_VIGILADA, TOPE_DOCUMENTO, AVISO_DESDE, LLENO_DESDE, revisarTamano, vigilarTamano } from "tamano-datos";
 import { CLAVE_DATOS } from "datos-operaciones";
 import { initialData } from "datos-iniciales";
 import { DESPENSA_VERSION } from "despensa";
@@ -87,7 +87,7 @@ import {
 import {
   EDAD_MINIMA, EDAD_MAXIMA, VERSIONES, TIPOS, idsConsentimientos, consentimientosPendientes, evaluarAnioNacimiento,
   edadSuficiente, documentosAFirmar, anioDeclarado, rangoAnioNacimiento, resumenFirmas, fechaDeFirma,
-  VERSIONES_ANTERIORES, idsFirmasGuardadas,
+  VERSIONES_ANTERIORES, idsFirmasGuardadas, POLITICA_ACTUALIZADA, avisarDeLaPolitica,
 } from "consentimientos";
 import { crc32, crearZip, leerZip, fechaDos } from "zip";
 import { entornoFirebase, HOSTS_LOCALES, PROYECTO_EMULADOR, EMULADORES } from "entorno-firebase";
@@ -106,6 +106,7 @@ import { gruposGruposCatalogo } from "./grupos-pruebas.js";
 import { gruposEntrenoSincro } from "./entreno-sincro-pruebas.js";
 import { gruposMenusDespensaSincro } from "./menus-despensa-sincro-pruebas.js";
 import { gruposComidasMeses } from "./comidas-meses-pruebas.js";
+import { gruposRegistroErrores } from "./registro-errores-pruebas.js";
 import { congelar } from "sincro-sellos";
 import { VERSION_COLA } from "sincro-cola";
 
@@ -1605,6 +1606,7 @@ export function crearGrupos(mod, carga) {
     grupoXlsx(),
     grupoVersiones(carga),
     grupoTamanoDatos(),
+    ...gruposRegistroErrores(),
     ...gruposSincronizacion(),
     ...gruposSincronizacionDatos(),
     ...gruposSincronizacionApp(),
@@ -1772,7 +1774,7 @@ const PREFIJOS_NUEVOS = [
   "area.", "barra.", "header.tuEntreno", "header.tuCuerpo", "header.tuCuenta", "entreno.", "musculo.", "equipo.",
   "tipoEjercicio.", "tipoSerie.", "cuerpo.", "feedback.ejercicio", "fitdraft.", "antesDeEmpezar.",
   "perfilView.anioFueraDeRango", "ajustes.privacidad.", "privacidad.", "foto.", "premiumView.pendiente",
-  "premiumView.avisoMetodos", "exportacion.",
+  "premiumView.avisoMetodos", "exportacion.", "avisoPolitica.",
 ];
 
 function clavesSinTraducir(claves) {
@@ -4249,6 +4251,36 @@ function grupoConsentimientos() {
         ),
       },
       {
+        // Política cambiada el 23-dic-2026. Firmó el 10 de noviembre (con la de antes): se avisa; el 22 a las 23:59 UTC, también.
+        // El 23 a las 00:00 UTC ya leyó la nueva: no. Si este aparato ya lo enseñó, no; si lo que enseñó fue un cambio
+        // anterior, sí. Sin firma, o con una sin fecha, no.
+        nombre: "avisarDeLaPolitica: una vez por aparato y cambio, y solo a quien aceptó los términos antes de que cambiara",
+        ejecutar: () => {
+          const firmo = (iso) => ({ terminos: { version: "2026-11-10", fecha: { toDate: () => new Date(iso) } } });
+          const avisa = (registro, vista = null) => avisarDeLaPolitica(registro, vista, "2026-12-23");
+          return comparar(
+            {
+              antes: avisa(firmo("2026-11-10T10:00:00Z")), porPoco: avisa(firmo("2026-12-22T23:59:59Z")), desdeEseDia: avisa(firmo("2026-12-23T00:00:00Z")),
+              vista: avisa(firmo("2026-11-10T10:00:00Z"), "2026-12-23"), otraVista: avisa(firmo("2026-11-10T10:00:00Z"), "2026-11-23"),
+              sinFirma: avisa({}), sinRegistro: avisa(null), sinFecha: avisa({ terminos: { version: "2026-11-10" } }),
+            },
+            { antes: true, porPoco: true, desdeEseDia: false, vista: false, otraVista: true, sinFirma: false, sinRegistro: false, sinFecha: false }
+          );
+        },
+      },
+      {
+        // El día y el año de la constante tienen que salir en «Última actualización» de los cinco idiomas (el mes va con letras).
+        nombre: "La fecha del aviso es la que enseña la política de privacidad, en los cinco idiomas",
+        ejecutar: () => {
+          const [anio, , dia] = POLITICA_ACTUALIZADA.split("-");
+          const mal = IDIOMAS_DISPONIBLES.filter(({ key }) => {
+            const numeros = t(key, "privacidad.actualizado").match(/\d+/g) || [];
+            return numeros.length !== 2 || !numeros.includes(anio) || !numeros.includes(String(Number(dia)));
+          });
+          return comparar({ forma: /^\d{4}-\d{2}-\d{2}$/.test(POLITICA_ACTUALIZADA), mal: mal.map((i) => i.key).join(",") }, { forma: true, mal: "" });
+        },
+      },
+      {
         nombre: "Año de nacimiento en 2026: 19 o más años vale; 18 justos, preguntar; menos, no; fuera de 1906-2026, inválido",
         ejecutar: () => {
           const r = evaluarAnioNacimiento(" 1990 ", 2026);
@@ -4990,6 +5022,24 @@ function grupoTamanoDatos() {
           const w = vigilarTamano(f, (info) => avisos.push(`${info.bytes}|${info.leido}`));
           const r = await resultadoDe(() => w.transaccion([D], () => ({ escribir: { [D]: "a".repeat(1048577) } })));
           return comparar({ r, avisos: avisos.join(","), guardado: f.docs[D] }, { r: "invalid-argument", avisos: "1048577|false", guardado: "{}" });
+        },
+      },
+      {
+        // Los dos avisos (R18): 700 KB pasados → «cabe todavía»; desde 1 048 576 − 1024 = 1 047 552 bytes → «lleno». Una menos
+        // (1 047 551) aún es el primero. Cada uno, una vez. Si lo primero que se ve ya no cabe, solo el segundo, y ya nada más.
+        nombre: "vigilarTamano da dos avisos, uno por nivel: grande y, 1 KB antes del tope de Firestore, lleno; si ya empieza lleno, solo ese",
+        ejecutar: async () => {
+          const ver = async (tamanos) => {
+            const f = almacenCompleto({ [D]: "{}" });
+            const avisos = [];
+            const w = vigilarTamano(f, (info) => avisos.push(`${info.bytes}:${info.lleno ? "lleno" : "grande"}`));
+            for (const n of tamanos) await w.set(D, "a".repeat(n));
+            return avisos.join(",");
+          };
+          return comparar(
+            { desde: LLENO_DESDE, creciendo: await ver([716800, 716801, 1047551, 1047552, 1048577]), deGolpe: await ver([1047552, 716801, 1047553]), solo: await ver([1047551, 1047551]) },
+            { desde: 1047552, creciendo: "716801:grande,1047552:lleno", deGolpe: "1047552:lleno", solo: "1047551:grande" }
+          );
         },
       },
       {

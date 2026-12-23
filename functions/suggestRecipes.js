@@ -182,7 +182,9 @@ exports.suggestRecipes = onCall({ secrets: [geminiApiKey], enforceAppCheck: true
     recetas = limpiarRecetas(JSON.parse(respuesta), idsValidos, modo);
   } catch (err) {
     await devolverHuecoDeCuota(uid);
-    throw new HttpsError("internal", "No se ha podido interpretar la respuesta. Inténtalo de nuevo.");
+    // `out-of-range` y no `internal`: la función ha ido bien y es la respuesta de la IA la que no se entiende. Así el registro
+    // de errores de la app no lo toma por un fallo (logica/registro-errores.js). El texto lo elige ui/comun/errores.js.
+    throw new HttpsError("out-of-range", "No se ha podido interpretar la respuesta. Inténtalo de nuevo.");
   }
   return { recetas };
 });

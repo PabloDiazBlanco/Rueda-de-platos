@@ -4,6 +4,7 @@
 // (ui/estado/datos.js, los datos principales, desde S2b), `useEntreno` (ui/estado/entreno.js, desde S3b), `useMenu`
 // (ui/estado/menu.js, desde S4a) y `useDespensa` (ui/estado/despensa.js, desde S4b). No es un hook: así todos lo usan sin
 // importarse entre sí.
+import { registrarError } from "../comun/registrar.js";
 
 // El motor de la sesión, arrancándolo otra vez si al entrar no se pudo (auth-bootstrap.jsx, `window.arrancarMotor`). Sin
 // motor no se lee ni se guarda nada de sus claves (nunca por el camino de antes): la carga falla como sin conexión y
@@ -29,6 +30,8 @@ export function hacerConMotor(motor, nombre, args) {
     return motor.hacer(nombre, args).resultado;
   } catch (e) {
     console.warn(`No se ha podido hacer ${nombre}:`, (e && e.message) || e);
+    // Con el motor cerrado (se está cerrando la sesión) es lo normal: no se cuenta.
+    if (!motor.estado().cerrado) registrarError("motor.operacion", e, { operacion: nombre });
     return "error";
   }
 }

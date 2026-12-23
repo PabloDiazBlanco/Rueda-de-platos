@@ -15,6 +15,7 @@ import {
   hayLegadoQueMudar, mesesDelLegado,
 } from "comidas-meses";
 import { motorDeLaSesion, hacerConMotor } from "./motor.js";
+import { registrarError } from "../comun/registrar.js";
 
 export const STORAGE_KEY = CLAVE_DATOS;
 
@@ -357,6 +358,7 @@ export function useDatos() {
     } catch (e) {
       m.intentos++;
       console.warn("No se han podido pasar las comidas a sus meses (se volverá a intentar):", (e && (e.code || e.message)) || e);
+      registrarError("datos.mudarComidas", e);
     } finally {
       m.enCurso = false;
     }
@@ -514,7 +516,10 @@ export function useCargaInicial(cargadores, alTerminar) {
       },
     });
     if (!r) return;
-    for (const e of r.errores) console.warn("No se ha podido cargar una parte de los datos:", (e && (e.code || e.message)) || e);
+    for (const e of r.errores) {
+      console.warn("No se ha podido cargar una parte de los datos:", (e && (e.code || e.message)) || e);
+      registrarError("datos.cargar", e);
+    }
     fin.current(r.fallos, { ilegible: r.ilegible });
   }
 

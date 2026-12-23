@@ -383,6 +383,7 @@ function crearAparato(mundo, nube, { nombre = "a", desfase = 0, conCerrojos = tr
       let n = 0;
       const consola = [];
       const avisos = [];
+      const errores = []; // lo que el motor da al registro de errores (R18): «codigo|motivo o código del error|operación»
       const bloqueos = [];
       const vistaAlmacen = almacen.vista(idPestana);
       const entorno = {
@@ -408,12 +409,14 @@ function crearAparato(mundo, nube, { nombre = "a", desfase = 0, conCerrojos = tr
         aleatorio: () => `${ids}${String(++n).padStart(3, "0")}`,
       };
       const almacenNube = protegerVersiones(nube.paraAparato(aparato), (info) => bloqueos.push(info), versionConocida ? { versionConocida } : undefined);
-      const motor = crearMotor({ uid: UID, nube: almacenNube, registro, entorno, comprobarCuenta, alAviso: (a) => avisos.push(a) });
+      const motor = crearMotor({ uid: UID, nube: almacenNube, registro, entorno, comprobarCuenta, alAviso: (a) => avisos.push(a),
+        alError: (codigo, e, { operacion } = {}) => errores.push([codigo, typeof e === "string" ? e : (e && (e.motivo || e.code || e.message)) || "", operacion || ""].join("|")) });
       const p = {
         motor,
         nube: almacenNube,
         consola,
         avisos,
+        errores,
         bloqueos,
         almacenLocal: vistaAlmacen,
         volver: () => [...volver].forEach((f) => f()),
@@ -2623,4 +2626,7 @@ function grupoLoQueSeVe() {
 
 // Lo que usan los casos de las claves que pasan al motor después de Cuerpo (validacion/sincro-datos-pruebas.js, R4, S2):
 // la misma nube falsa, los mismos aparatos y las mismas utilidades.
-export { comparar, json, T0, MIN, HORA, DIA, crearMundo, crearNube, crearAparato, abrir, estadosCola, escriturasDe, resultadoDe, canon };
+export {
+  comparar, json, T0, MIN, HORA, DIA, crearMundo, crearNube, crearAparato, abrir, estadosCola, escriturasDe, resultadoDe, canon,
+  registroDePrueba, UID, DIARIO as DIARIO_PRUEBA, LISTA as LISTA_PRUEBA,
+};
