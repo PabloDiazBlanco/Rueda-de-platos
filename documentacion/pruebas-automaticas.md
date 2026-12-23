@@ -97,10 +97,11 @@ de la app» y «Cobertura y mutación», abajo):
    - **La cobertura de lo nuevo**: en la misma pasada, qué líneas nuevas o cambiadas de `logica/` no ejecuta ningún
      caso. Informa y no bloquea («Cobertura y mutación», abajo).
    - No hace falta desregistrar el service worker: cada prueba abre un navegador nuevo, sin nada guardado.
-3. **Pruebas de `functions/`**: `npm run test:reglas`, `test:avisos`, `test:premium` y `test:administracion` (el
-   script de administración, con los emuladores de Firestore y Auth: `backend.md`, «Derechos por correo y datos
-   huérfanos»), con el emulador de Firestore y el proyecto `demo-rueda-de-platos` (sin claves y sin hablar nunca con la
-   nube). Se ejecutan las cuatro aunque falle una, para ver todos los fallos de una vez (salvo si falla la instalación).
+3. **Pruebas de `functions/`**: `npm run test:reglas` y `test:avisos` (con el emulador de Firestore), `test:premium` y
+   `test:errores` (el registro de errores y qué fallos mandan correo, sin emulador: `backend.md`, «Registro de errores y
+   alertas») y `test:administracion` (el script de administración, con los emuladores de Firestore y Auth: `backend.md`,
+   «Derechos por correo y datos huérfanos»). Los emuladores van con el proyecto `demo-rueda-de-platos` (sin claves y sin
+   hablar nunca con la nube). Se ejecutan las cinco aunque falle una, para ver todos los fallos de una vez (salvo si falla la instalación).
    `firebase` es el de `ci/` (versión fija) y Java, el 21.
 4. **Construir la web**: la misma compilación que hacía GitHub con «Deploy from a branch» (Jekyll, con los
    complementos de GitHub Pages), sin `ci/` ni `.github/`. Se publica exactamente lo mismo que antes, también los
@@ -523,6 +524,8 @@ Que todo esté en verde no quiere decir que la app funcione. Hoy no se prueba:
     documento que ya va por el motor»);
 - **el Firebase real y el móvil** (App Check, latencia, los índices, que el emulador no exige, las funciones de verdad,
   Gemini, Stripe y los avisos, iPhone, la app instalada): para eso queda la prueba de humo de Pablo;
+- **las alertas de Google Cloud**: `test:errores` comprueba las líneas que escriben las funciones, no que la alerta las vea
+  ni que llegue el correo. Se prueba a mano al crearlas (`backend.md`, «Registro de errores y alertas»);
 - **otros navegadores**: solo Chromium. WebKit (parecido a Safari, no es un iPhone) queda como opción si da pocos falsos
   fallos;
 - **el service worker** más allá de recargar una pestaña sin conexión (la prueba 6 de S2b): ni instalarlo, ni

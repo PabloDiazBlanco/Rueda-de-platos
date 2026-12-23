@@ -11,10 +11,10 @@ reexporta y fija `setGlobalOptions({ maxInstances: 10 })`. `functions/node_modul
 
 `functions/pruebas-reglas/` no es una función: son las pruebas de `firestore.rules` (`npm run test:reglas`,
 ver `datos.md`); `functions/pruebas-funciones/` tampoco: son las de las dos funciones de notificaciones
-(`npm run test:avisos`, con el emulador), las de la decisión del premium (`npm run test:premium`, sin emulador) y las
-del script de administración (`npm run test:administracion`, con los emuladores de Firestore y Auth). Viven aquí porque
-es el único proyecto Node; `firebase.json` las excluye del
-despliegue y sus dependencias (`@firebase/rules-unit-testing`, `firebase`) son solo de desarrollo. Las cuatro
+(`npm run test:avisos`, con el emulador), las de la decisión del premium (`npm run test:premium`, sin emulador), las del
+registro de errores (`npm run test:errores`, sin emulador) y las del script de administración (`npm run
+test:administracion`, con los emuladores de Firestore y Auth). Viven aquí porque es el único proyecto
+Node; `firebase.json` las excluye del despliegue y sus dependencias (`@firebase/rules-unit-testing`, `firebase`) son solo de desarrollo. Las cinco
 se ejecutan también solas en cada push, en GitHub Actions, con el `firebase` de `ci/` (`pruebas-automaticas.md`). Los índices
 que necesitan las funciones de notificaciones están en `firestore.indexes.json`, en la raíz («Escala e
 índices», abajo). `functions/administracion/` tampoco es una función: es el script que se lanza a mano para atender los
@@ -30,6 +30,7 @@ fuera del despliegue. `functions/borrarCuenta.js` no es una función sino lo com
 | `sendWeighInReminders` | programada, 09:00 Europe/Madrid | Push diario de recordatorio de pesaje a quien le toca ese día, a todos sus aparatos. Lee solo los buzones con el recordatorio activado y decide con lo que traen; solo abre `data-v1` si el buzón es de una app sin actualizar o está a medias |
 | `deleteAccount` | callable | Elimina la cuenta de verdad: cancela la suscripción de Stripe, borra `users/{uid}` entero (`recursiveDelete`) y la cuenta de Auth. La llama `window.deleteAccount` tras reautenticar |
 | `sendDefrostReminders` | programada, 21:30 Europe/Madrid | Push «revisa las comidas de mañana por si tienes que descongelar algo o comprar» a quien tenga el aviso activado (C8, gratis). Solo lee los buzones con ese aviso activado: ningún dato de la cuenta |
+| `registrarError` | callable, sin sesión | Escribe en los registros de Google Cloud un aviso pequeño de un fallo de la app, sin decir de quién es («Registro de errores y alertas», abajo). La app aún no la llama |
 
 ## Reglas de esta área
 
@@ -290,7 +291,9 @@ repositorio: es un documento interno. Aquí, solo cómo funciona el script.
   día al cambiar el interruptor (también sin permiso, F4) y lo borra al quitar los dos avisos. Envían a todos los
   aparatos a la vez (`sendEachForMulticast`) y quitan del buzón los tokens que FCM da por caducados o inválidos
   (`registration-token-not-registered`, `invalid-registration-token`); cualquier otro fallo se deja para el
-  siguiente aviso. El día del pesaje es el de la ejecución programada (`scheduleTime`), no el del reloj.
+  siguiente aviso, con una línea `WARNING` por aparato. Si en toda la pasada no ha salido **ninguno** y alguno ha fallado,
+  una `ERROR` al final («…: no ha salido ningún aviso…», `avisarSiNoHaSalidoNinguno`), que es la que manda un correo
+  («Registro de errores y alertas», abajo). El día del pesaje es el de la ejecución programada (`scheduleTime`), no el del reloj.
 - **Registro de diagnóstico, a propósito**: cada ejecución deja, al final (con páginas, el total no se sabe hasta
   leer la última), una línea con cuántas cuentas tocaban («Recordatorio de pesaje: N candidato(s) con el
   recordatorio activado (A decidido(s) con el buzón y B abriendo sus datos)», «Aviso para descongelar: N
@@ -398,6 +401,99 @@ Después vino la limpieza, también hecha:
   Cuesta una escritura por cuenta y aparato, una sola vez. Se podrá quitar cuando ya no quede ninguno; si no, el
   que quede no lo lee nadie y se va con «Eliminar cuenta». La prueba de las reglas que lee el código de la app
   salta esta clave (`CLAVES_QUE_SOLO_BORRA`), porque la app la nombra solo para borrarla.
+
+## Registro de errores y alertas
+
+Para enterarse de lo que falla **después** de publicar. Todo va a los registros de Google Cloud (Cloud Logging), que se
+borran solos a los 30 días, y dos alertas que los leen mandan un correo a quien mantiene la app.
+
+**`registrarError`** (`functions/registrarError.js`) recibe un aviso pequeño de la app y lo escribe en una línea
+`WARNING`, «Error de la app: motor.apartado (permission-denied)», con los campos aparte (`jsonPayload`):
+
+| Campo | Ejemplo | Forma que acepta |
+|---|---|---|
+| `tipo` | `error-app` | Lo pone la función: es lo que busca la alerta |
+| `codigo` | `motor.apartado` | Dos nombres del código separados por un punto. Obligatorio: sin él no se escribe nada (`invalid-argument`) |
+| `causa` | `permission-denied`, `auth/network-request-failed`, `TypeError`, `vieja` | Un código de Firebase, un nombre del código, o el nombre de un error de JavaScript (acaba en `Error` o `Exception`) |
+| `operacion` | `ponerPesada` | El nombre de una operación del motor, nunca lo que lleva |
+| `lugar` | `ui/menu/compra.jsx:120:14` | Un archivo de la app (`ui/`, `logica/` o la raíz), con su línea y su columna o sin ellas |
+| `publicacion` | `2026-12-23T09:59:53Z` | La hora en que se publicó la copia de la app que ha fallado, en UTC |
+| `navegador` | `chrome 143` | `chrome`, `edge`, `samsung`, `firefox`, `safari` u `otro`, y la versión mayor |
+| `sistema` | `android` | `android`, `ios`, `windows`, `mac`, `linux` u `otro` |
+| `instalada` | `true` | Sí o no |
+
+- **Nunca escribe** quién es, las cabeceras (la IP, el navegador entero), el mensaje del error ni lo recibido tal cual. Un
+  campo que no conoce, o sin su forma, se tira y el resto se escribe. La forma es estricta para que no quepan un texto, un
+  peso o un uid, pero no es una lista: una sola palabra en minúsculas pasa por `causa`. Las listas cerradas le tocan a la
+  app; esto es la segunda barrera.
+- **Un código, una causa o una operación nuevos no obligan a desplegar** si siguen esa forma: nombres del código, sin
+  cifras, tildes ni dos mayúsculas seguidas. Un navegador, un sistema o un campo nuevos, sí.
+- **Exige App Check y no pide sesión**: fallar al entrar es de lo que más interesa. La app tiene que llamarla **sin**
+  mandar la sesión: una caducada haría que la librería rechazara el aviso.
+- **200 líneas por hora de reloj** (`LINEAS_POR_HORA`), contadas en memoria, con una sola instancia. La primera que no cabe
+  deja una línea `ERROR`, «Registro de errores lleno», y no se escribe más hasta la hora siguiente. Es un freno de gasto,
+  no un dato: si la función se apaga, la cuenta vuelve a cero.
+- **Sin la IP en los registros**: Cloud Run apunta por su cuenta cada petición, con la IP y el navegador, y por la hora
+  diría desde dónde ha fallado. Se quita con una exclusión en el enrutador de registros, solo para esta función (abajo).
+- **No son avisos «anónimos»**: si lo que falla es otra función (el pago, la foto), el registro de esa función tiene, a la
+  misma hora, el uid o la IP. Lo que se puede decir es que no llevan quién es.
+
+**Las dos alertas** (Google Cloud → Monitoring → Alertas; se crean a mano, no están en el repositorio):
+
+| Alerta | Filtro | Un correo como mucho cada |
+|---|---|---|
+| **Falla el servidor** | abajo, el primero | 1 hora |
+| **Falla la app** | abajo, el segundo | 3 horas |
+
+```
+severity>=ERROR
+resource.type=("cloud_run_revision" OR "cloud_scheduler_job")
+NOT "Invalid request, unable to process."
+```
+```
+jsonPayload.tipo="error-app"
+```
+
+- **Cualquier `ERROR` de una función manda un correo**: al escribir un `logger.error` nuevo, que sea algo que haya que
+  mirar. Lo que se arregla solo, o lo que puede provocar cualquiera desde fuera, es `logger.warn`. Por eso `stripeWebhook`
+  deja en `WARNING` una petición sin la cabecera `stripe-signature` (no es Stripe) y en `ERROR` una con la firma mal (puede
+  ser el secreto equivocado, y entonces no se activa el premium de nadie), y un aparato suelto al que no llega un aviso es
+  `WARNING`.
+- **El mensaje que se quita** lo escribe la librería de Firebase, como `ERROR`, cuando alguien abre la dirección de una
+  función en el navegador o la llama mal, antes de mirar App Check: cualquier robot mandaría un correo. Se busca el texto
+  sin decir en qué campo, porque la línea lleva detrás la pila. `test:errores` falla si una versión nueva de la librería
+  cambia ese texto; entonces hay que cambiarlo también en la alerta.
+- **La exclusión de las peticiones** de `registrarError` (Logging → Enrutador de registros → `_Default` → Editar →
+  exclusión `sin-peticiones-registrar-error`). Solo quita el apunte de cada petición; las líneas de la función se quedan:
+  ```
+  resource.type="cloud_run_revision"
+  resource.labels.service_name="registrarerror"
+  log_id("run.googleapis.com/requests")
+  ```
+
+**Al recibir un correo**, se abre su enlace (o Logging → Explorador de registros, con el filtro de la alerta) y se mira:
+
+- **Falla la app**: `codigo` dice qué estaba haciendo; `causa`, el tipo de fallo; `lugar`, dónde. Cuántas líneas iguales hay
+  y si todas son del mismo navegador o de la misma `publicacion` separa un fallo de todos de uno suelto. `publicacion` es la
+  hora: el commit es el del último despliegue con éxito que se creó antes (GitHub → Actions, o el entorno `github-pages`).
+  La línea de `lugar` es la del código ya transformado por Babel, no la del archivo: se ve abriendo ese archivo en las
+  herramientas del navegador.
+- **Falla el servidor**: `resource.labels.service_name` dice qué función (en minúsculas) y el mensaje, qué ha pasado.
+  - «Firma de webhook de Stripe inválida»: si se repite, el secreto `STRIPE_WEBHOOK_SECRET` no es el del destino de Stripe.
+    En Stripe → Webhooks se ve si sus avisos están fallando (los reintenta hasta 3 días). Una suelta puede ser alguien probando.
+  - «…: no ha salido ningún aviso…»: las líneas `WARNING` de justo antes llevan el error de FCM de cada aparato.
+  - «Registro de errores lleno»: o la app falla a mucha gente a la vez o alguien insiste a propósito. Las 200 líneas de
+    esa hora lo dicen: con el segundo filtro, se mira si son del mismo código.
+  - «Unhandled error», o cualquier otra: la función ha fallado; la pila va en el mismo mensaje.
+- Una alerta no dice que algo **ha dejado de pasar** (que un día no salga ningún recordatorio): eso se mira en el registro
+  de diagnóstico de «Notificaciones push».
+
+**Pruebas**: `npm run test:errores` (`pruebas-funciones/errores.test.js`), sin emulador ni red. Lee la línea de verdad, el
+JSON que guardaría Google Cloud: cada campo con lo que acepta y con un texto, un peso, un uid y casi su forma; que ni la
+sesión, ni las cabeceras, ni lo recibido salen en ninguna línea, tampoco en las de la librería; el límite por hora; App
+Check; el webhook sin firma, con una mala y con una buena, y la gravedad de los avisos del móvil que fallan. Sin
+automatizar: la exclusión, las alertas y los correos, que solo existen en Google Cloud. Se prueban a mano al crearlos:
+una firma falsa al webhook tiene que mandar un correo, y abrir la dirección de una función en el navegador, no.
 
 ## Coste
 
