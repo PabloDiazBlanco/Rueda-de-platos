@@ -77,6 +77,14 @@ function errorSinConexion(clave) {
   return e;
 }
 
+// El motor ya no está (se ha cerrado la sesión). Con su marca, `cerrado`, para que el registro de errores no cuente como un
+// fallo lo que la app pedía aún mientras se cerraba (una carga a medias).
+function errorCerrado(texto = "El motor de sincronización está cerrado") {
+  const e = new Error(texto);
+  e.cerrado = true;
+  return e;
+}
+
 // Crea el motor de una cuenta. Hay que llamar a `iniciar()` para que empiece a escuchar y a enviar.
 // - `uid`: la cuenta (va en el nombre de la cola y de los cerrojos);
 // - `nube`: el almacén protegido (`transaccion`, `escuchar`, `bloquearPorVersion`), o una función que lo devuelve (la
@@ -1059,7 +1067,7 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
   // escucharse esa clave y, hasta su primera foto, se ve como si no existiera (provisional; diseño de S3, §2.2). Sobre una
   // clave provisional, las demás operaciones lanzan como sobre una sin cargar.
   function hacer(nombre, args) {
-    if (!vivo) throw new Error("El motor de sincronización está cerrado");
+    if (!vivo) throw errorCerrado();
     if (bloqueo || cuentaEliminada) return { resultado: "bloqueado", id: null };
     const def = registro.operacion(nombre);
     if (!def) throw new Error(`Operación desconocida: ${nombre}`);
@@ -1122,7 +1130,7 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
   // momento (y su valor pasa a `undefined`). Es una diferencia con el diseño de S3, que decía que `cargar` contaba un uso:
   // así una carga de una vez no deja un mes escuchado para siempre si nadie lo suelta (§14 del diseño; M2 de su revisión).
   function cargar(clave) {
-    if (!vivo) return Promise.reject(new Error("El motor de sincronización está cerrado"));
+    if (!vivo) return Promise.reject(errorCerrado());
     if (!registro.clave(clave)) return Promise.reject(new Error(`El motor no lleva la clave ${clave}`));
     if (bloqueo) return Promise.reject(errorVersionMayor(bloqueo));
     if (cuentaEliminada) return Promise.reject(errorCuentaEliminada(clave));
@@ -1169,7 +1177,7 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
   // Devuelve `{ valores: { clave: valor | null }, incompletas: [claves] }`; falla como cualquier lectura (sin conexión,
   // ilegible, versión mayor, que bloquea, o cuenta eliminada).
   async function leer(claves) {
-    if (!vivo) throw new Error("El motor de sincronización está cerrado");
+    if (!vivo) throw errorCerrado();
     if (bloqueo) throw errorVersionMayor(bloqueo);
     const lista = [...new Set(claves || [])];
     if (cuentaEliminada) throw errorCuentaEliminada(lista[0] || "");
@@ -1200,7 +1208,7 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
         else if (vivo && e && e.code === "unavailable") marcarConexion(false);
         throw e;
       }
-      if (!vivo) throw new Error("El motor de sincronización está cerrado");
+      if (!vivo) throw errorCerrado();
       const t = ahora();
       for (const c of delServidor) {
         const texto = leidos ? leidos[c] : null;
@@ -1213,6 +1221,11 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
           valor = congelar(leerDocumento(registro.clave(c), c, texto));
         } catch (e) {
           if (e && e.versionMayor) bloquearPorVersion(e.info);
+          else {
+            // Quien lee un mes antiguo solo dice que «falta»: sin esto no quedaría nada de un documento dañado.
+            avisar(`No se puede leer ${c} del servidor:`, textoError(e));
+            apuntarError("motor.ilegible", e);
+          }
           throw e;
         }
         existio.add(c);
@@ -1247,7 +1260,7 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
     }
   }
   async function hacerDirecta(nombre, args) {
-    if (!vivo) throw new Error("El motor de sincronización está cerrado");
+    if (!vivo) throw errorCerrado();
     if (bloqueo) throw errorVersionMayor(bloqueo);
     const def = registro.operacion(nombre);
     if (!def) throw new Error(`Operación desconocida: ${nombre}`);
@@ -1278,7 +1291,7 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
       }
       throw e;
     }
-    if (!vivo) throw new Error("El motor de sincronización está cerrado");
+    if (!vivo) throw errorCerrado();
     marcarConexion(true);
     visto = observar(visto, r.vistoMax, ahora());
     [...(r.existentes || []), ...(r.escritas || [])].forEach((k) => existio.add(k));
@@ -1442,7 +1455,7 @@ export function crearMotor({ uid, nube, registro, entorno, comprobarCuenta = nul
           // ya no estaba
         }
       });
-      rechazarTodasLasCargas(new Error("Sesión cerrada"));
+      rechazarTodasLasCargas(errorCerrado("Sesión cerrada"));
       memoria = [];
       locales = [];
     }

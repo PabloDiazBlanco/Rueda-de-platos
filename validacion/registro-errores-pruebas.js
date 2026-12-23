@@ -106,8 +106,14 @@ function grupoLugar() {
               sinMensaje: lugar(falso({ stack: `Error\n    at f (${BASE}logica/comun.js:1:2)` })),
               deFirefox: lugar(falso({ message: `x@${BASE}ui/menu/generando.jsx:7:7`, stack: `Error: x@${BASE}ui/menu/generando.jsx:7:7\n    at f (${BASE}logica/comun.js:1:2)` })),
               soloMensaje: lugar(falso({ message: MENSAJE, stack: `Error: ${MENSAJE}` })),
+              // Cambiado por un trozo del de antes: sigue sin saberse dónde acaba. Sin nombre delante, y Firefox sin mensaje: sí.
+              unTrozo: lugar(falso({ message: "mundo", stack: `Error: hola mundo\n    at f (${BASE}logica/comun.js:1:2)` })),
+              elPrincipio: lugar(falso({ message: "hola", stack: `Error: hola mundo\n    at f (${BASE}logica/comun.js:1:2)` })),
+              mezclada: lugar(falso({ message: "otro", stack: `Error: x@${BASE}ui/menu/generando.jsx:7:7\nf@${BASE}logica/comun.js:1:2` })),
+              sinNombre: lugar(falso({ message: "hola", stack: `hola\n    at f (${BASE}logica/comun.js:1:2)` })),
+              firefoxSinMensaje: lugar(falso({ stack: `f@${BASE}logica/comun.js:1:2\n` })),
             },
-            { cambiado: "", vaciado: "", cambiadoFirefox: "ui/menu/generando.jsx:443:13", sinMensaje: "logica/comun.js:1:2", deFirefox: "logica/comun.js:1:2", soloMensaje: "" }
+            { unTrozo: "", elPrincipio: "", mezclada: "", sinNombre: "logica/comun.js:1:2", firefoxSinMensaje: "logica/comun.js:1:2", cambiado: "", vaciado: "", cambiadoFirefox: "ui/menu/generando.jsx:443:13", sinMensaje: "logica/comun.js:1:2", deFirefox: "logica/comun.js:1:2", soloMensaje: "" }
           );
         },
       },
@@ -121,12 +127,14 @@ function grupoLugar() {
             extension: lugar(pilaDe(["chrome-extension://abc/contenido.js:1:1"])),
             desconocido: lugar(pilaDe(["ui/inventado.jsx:1:1", "logica/comun.js:5:6"])),
             consulta: lugar(pilaDe(["logica/comun.js?v=2:5:6"])),
-            largo: lugar(pilaDe(["logica/comun.js:1234567:6"])),
+            largo: lugar(pilaDe(["logica/comun.js:1234567:6"])), ancho: lugar(pilaDe(["logica/comun.js:6:1234567"])),
+            // Safari no dice de qué archivo es una pantalla: puede ser la del período, y lo de debajo no es donde ha fallado.
+            safariSinArchivo: lugar(falso({ message: "m", stack: `pantalla@\nf@${BASE}logica/comun.js:5:6` })),
             otraCarpeta: lugarDeLaPila(pilaDe([`${BASE}otra/logica/comun.js:5:6`]), { base: `${BASE}app/`, archivos: ARCHIVOS }),
             sinPila: lugar(falso({ stack: undefined })), texto: lugar("un texto"), nada: lugar(undefined), sinBase: lugarDeLaPila(pilaDe(["logica/comun.js:5:6"]), { base: "", archivos: ARCHIVOS }),
           },
           {
-            libreria: "logica/comun.js:5:6", extension: "", desconocido: "", consulta: "logica/comun.js:5:6", largo: "logica/comun.js",
+            libreria: "logica/comun.js:5:6", extension: "", desconocido: "", consulta: "logica/comun.js:5:6", largo: "logica/comun.js", ancho: "logica/comun.js", safariSinArchivo: "",
             otraCarpeta: "", sinPila: "", texto: "", nada: "", sinBase: "",
           }
         ),
@@ -307,12 +315,12 @@ function grupoAviso() {
         },
       },
       {
-        nombre: "Con una copia vieja de la app, la cuenta eliminada o las escrituras en pausa no se manda ningún código",
+        nombre: "Con una copia vieja de la app, la cuenta eliminada, las escrituras en pausa o la sesión cerrada no se manda ningún código",
         ejecutar: () => {
           const e = (campo) => Object.assign(pilaDe(["logica/comun.js:5:6"]), { [campo]: true });
           return comparar(
-            Object.fromEntries(["versionMayor", "cuentaEliminada", "pausa", "ilegible"].map((c) => [c, Object.keys(CODIGOS).filter((x) => seManda(x, e(c))).length])),
-            { versionMayor: 0, cuentaEliminada: 0, pausa: 0, ilegible: Object.keys(CODIGOS).length }
+            Object.fromEntries(["versionMayor", "cuentaEliminada", "pausa", "cerrado", "ilegible"].map((c) => [c, Object.keys(CODIGOS).filter((x) => seManda(x, e(c))).length])),
+            { versionMayor: 0, cuentaEliminada: 0, pausa: 0, cerrado: 0, ilegible: Object.keys(CODIGOS).length }
           );
         },
       },
@@ -348,9 +356,9 @@ function grupoAviso() {
         ejecutar: () => comparar(
           {
             local: publicacionDe("12/23/2026 10:59:53"), forma: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(publicacionDe("12/23/2026 10:59:53")), deVerdad: publicacionDe(document.lastModified) !== "",
-            otra: publicacionDe("2026-12-23 10:59"), nada: publicacionDe(undefined),
+            otra: publicacionDe("2026-12-23 10:59"), nada: publicacionDe(undefined), sobra: publicacionDe("x12/23/2026 10:59:53") + publicacionDe("12/23/2026 10:59:53x"),
           },
-          { local: new Date(2026, 11, 23, 10, 59, 53).toISOString().slice(0, 19) + "Z", forma: true, deVerdad: true, otra: "", nada: "" }
+          { local: new Date(2026, 11, 23, 10, 59, 53).toISOString().slice(0, 19) + "Z", forma: true, deVerdad: true, otra: "", nada: "", sobra: "" }
         ),
       },
       {
@@ -365,12 +373,12 @@ function grupoAviso() {
               ...Object.fromEntries(Object.entries(AGENTES).map(([k, ua]) => [k, ver(ua)])),
               windows: ver(W), edge: ver(W + " Edg/143.0.0.0"), opera: ver(W + " OPR/120.0.0.0"), samsung: ver(A + " SamsungBrowser/29.0 Chrome/136.0.0.0 Mobile Safari/537.36"),
               instalada: ver(I + " Mobile/15E148"), chromeEnIphone: ver(I + " CriOS/143.0.0.0 Mobile/15E148 Safari/604.1"), dentroDeOtra: ver(I + " Mobile/15E148 Instagram 400.0"),
-              ipad: ver(AGENTES.safari, 5), raro: ver("curl/8"), nada: ver(undefined),
+              ipad: ver(AGENTES.safari, 5), macConUnPunto: ver(AGENTES.safari, 1), versionRara: ver(W.replace("143", "1434")), raro: ver("curl/8"), nada: ver(undefined),
             },
             {
               chrome: "chrome 159|linux", firefox: "firefox 159|linux", safari: "safari 27|mac", "safari en iPhone": "safari 27|ios",
               windows: "chrome 143|windows", edge: "edge 143|windows", opera: "otro|windows", samsung: "samsung 29|android",
-              instalada: "safari|ios", chromeEnIphone: "chrome 143|ios", dentroDeOtra: "otro|ios", ipad: "safari 27|ios", raro: "otro|otro", nada: "otro|otro",
+              instalada: "safari|ios", chromeEnIphone: "chrome 143|ios", dentroDeOtra: "otro|ios", ipad: "safari 27|ios", macConUnPunto: "safari 27|mac", versionRara: "chrome|windows", raro: "otro|otro", nada: "otro|otro",
             }
           );
         },
@@ -590,6 +598,76 @@ function grupoMotor() {
           await m.avanzar(1000);
           const codigos = [...new Set(a.errores.map((e) => e.split("|")[0]))].sort().join(",");
           return comparar({ codigos }, { codigos: "motor.colaLocal,motor.ilegible" });
+        },
+      },
+      {
+        // Un mes antiguo no se escucha: se lee una vez, y la pantalla solo dice que falta.
+        nombre: "Un mes antiguo que no se puede leer se cuenta, aunque la pantalla solo diga que falta",
+        ejecutar: async () => {
+          const m = crearMundo();
+          const nube = crearNube(m);
+          const MES = "rueda-de-platos:entreno-2026-03-v1";
+          nube.escribirACiegas(MES, "{roto");
+          const a = await abrir(m, crearAparato(m, nube), { registro: REGISTRO }, []);
+          const leido = await resultadoDe(a.motor.leer([MES]));
+          return comparar({ leido, codigos: a.errores.map((e) => e.split("|")[0]).join(","), consola: a.consola.filter((l) => l.includes(MES)).length }, { leido: "ilegible", codigos: "motor.ilegible", consola: 1 });
+        },
+      },
+      {
+        // «Cerrar sesión» con la carga a medias: la app sigue montada unos segundos y ve fallar lo que había pedido.
+        nombre: "Cerrar la sesión con una carga a medias, o pedir algo después, no se manda con ningún código",
+        ejecutar: async () => {
+          const m = crearMundo();
+          const A = crearAparato(m, crearNube(m));
+          A.retenerFotos = true;
+          const a = A.pestana();
+          a.motor.iniciar();
+          const errorDe = (p) => p.then(() => null, (e) => e);
+          const aMedias = errorDe(a.motor.cargar(DIARIO));
+          await m.avanzar(100);
+          a.motor.cerrar();
+          const errores = [await aMedias, await errorDe(a.motor.cargar(DIARIO)), await errorDe(a.motor.leer([DIARIO])), await errorDe(a.motor.directa("ponerDia", {}))];
+          return comparar(
+            { fallan: errores.filter(Boolean).length, mandados: Object.keys(CODIGOS).filter((c) => errores.some((e) => seManda(c, e))).join(","), delMotor: a.errores.length },
+            { fallan: 4, mandados: "", delMotor: 0 }
+          );
+        },
+      },
+      {
+        // En aparatos distintos: `localStorage` sin sitio (al escribir la cola, y al quedarse el cambio solo en la memoria); las
+        // reglas que no dejan escuchar una clave; y 121 cambios por minuto durante tres minutos.
+        nombre: "La cola que no cabe, una escucha rechazada y un ritmo anormal se cuentan, cada uno con su código",
+        ejecutar: async () => {
+          const unicos = (p) => [...new Set(p.errores)].sort().join(",");
+          const m = crearMundo();
+          const lleno = await abrir(m, crearAparato(m, crearNube(m), { cuota: 0 }));
+          lleno.motor.hacer("ponerDia", { fecha: D, valor: 1 });
+          await m.avanzar(100);
+
+          const nube = crearNube(m);
+          const original = nube.paraAparato;
+          nube.paraAparato = (ap) => {
+            const n = original(ap);
+            return {
+              ...n,
+              escuchar(clave, alFoto, alError) {
+                if (clave !== LISTA) return n.escuchar(clave, alFoto, alError);
+                m.programar(() => alError(Object.assign(new Error("Firestore"), { code: "permission-denied" })), 0);
+                return () => {};
+              },
+            };
+          };
+          const sorda = await abrir(m, crearAparato(m, nube), {}, [DIARIO]);
+
+          const loca = await abrir(m, crearAparato(m, crearNube(m)));
+          for (let minuto = 0; minuto < 3; minuto++) {
+            if (minuto) await m.avanzar(MIN);
+            for (let i = 0; i < 121; i++) loca.motor.hacer("ponerDia", { fecha: D, valor: i });
+          }
+          return comparar(
+            { llena: unicos(lleno), sorda: unicos(sorda), loca: loca.errores.join(",") },
+            { llena: "motor.colaLocal|QuotaExceededError|,motor.colaLocal||", sorda: "motor.escuchar|permission-denied|", loca: "motor.parado||" }
+          );
         },
       },
       {

@@ -77,12 +77,13 @@ const DE_MOTIVO = new Set(MOTIVOS_DEL_MOTOR);
 
 // ---------- Los códigos ----------
 
-// Lo normal al entrar: lo que hace una persona, no un fallo de la app.
+// Lo normal al entrar: lo que hace una persona, no un fallo de la app. `user-token-expired` es una contraseña cambiada (o una
+// cuenta eliminada) desde otro aparato con esta pantalla abierta.
 const PREVISTAS_AL_ENTRAR = [
   "auth/invalid-email", "auth/missing-email", "auth/user-not-found", "auth/wrong-password", "auth/missing-password",
   "auth/invalid-credential", "auth/invalid-login-credentials", "auth/email-already-in-use", "auth/weak-password",
   "auth/password-does-not-meet-requirements", "auth/popup-closed-by-user", "auth/popup-blocked", "auth/user-cancelled",
-  "auth/cancelled-popup-request", "auth/too-many-requests",
+  "auth/cancelled-popup-request", "auth/too-many-requests", "auth/user-token-expired", "auth/user-disabled",
 ];
 
 // Lo que una función contesta cuando va bien pero no puede hacer lo que se le pide: sin sesión, sin premium, sin cuota, una
@@ -306,8 +307,9 @@ export function prepararAviso(codigo, error, { operacion } = {}, entorno = {}) {
   const suCodigo = conocido ? codigo : CODIGO_DESCONOCIDO; // sin decir cuál era: podría ser cualquier texto
   const reglas = CODIGOS[suCodigo];
   // «Actualiza FoodDraft», «esta cuenta se ha eliminado» y las escrituras en pausa son lo previsto con una copia vieja, con
-  // una cuenta borrada desde otro aparato y mientras se elimina esta: su pantalla ya lo dice.
-  if (error && typeof error === "object" && (error.versionMayor || error.cuentaEliminada || error.pausa)) return null;
+  // una cuenta borrada desde otro aparato y mientras se elimina esta: su pantalla ya lo dice. Y `cerrado`, lo que la app aún
+  // pedía al cerrar la sesión.
+  if (error && typeof error === "object" && (error.versionMayor || error.cuentaEliminada || error.pausa || error.cerrado)) return null;
   if (reglas.sinRed && esSinConexion(error, enLinea)) return null;
   if (reglas.sinRedDelAparato && enLinea === false) return null;
   const causa = causaDe(error);
