@@ -39,14 +39,18 @@ fuera del despliegue. `functions/borrarCuenta.js` no es una función sino lo com
   una que la app llama), despliégala **antes** de subir la app: si el cliente nuevo llega a producción sin su
   función, la pantalla da error al usarla.
 - **Dependencias al día**: `npm audit --omit=dev` mira solo lo que se despliega. Los arreglos compatibles se
-  aplican con `npm audit fix` (nunca `--force`, que sube versiones mayores sin revisarlas). Después se mira en
-  el `package-lock.json` qué ha subido (si una librería pide otra con un rango abierto, `>=`, npm puede traer un
+  aplican con `npm audit fix` (nunca `--force`, que sube versiones mayores sin revisarlas). Después se mira en el
+  `package-lock.json` qué ha subido (si una librería pide otra con un rango abierto, `>=`, npm puede traer un
   salto incompatible también sin `--force`: así pasó `websocket-driver` de la 0.7 a la 0.8) y se comprueba que
-  `node -e "require('./index.js')"` carga y que las cinco pruebas siguen en verde; el `package-lock.json` nuevo
-  no llega a producción hasta el siguiente `firebase deploy --only functions`. **Aquí no se apunta cuántos
-  avisos hay**: el número caduca solo, porque los fallos se descubren en librerías que no han cambiado. Todavía
-  nada lo mira por su cuenta: hay que lanzar la orden a mano, al menos antes de cada despliegue. El `npm audit`
-  completo enseña además los de las herramientas de prueba (`@grpc/grpc-js`, por `firebase` y
+  `node -e "require('./index.js')"` carga y que las cinco pruebas siguen en verde; el `package-lock.json` nuevo no
+  llega a producción hasta el siguiente `firebase deploy --only functions`. **Aquí no se apunta cuántos avisos
+  hay**: el número caduca solo, porque los fallos se descubren en librerías que no han cambiado. Lo vigilan las
+  **alertas de Dependabot** (GitHub → Security), que llegan por correo cuando se conoce un fallo en una librería
+  de los `package-lock.json` de `functions/` o de `ci/` en `main`, o cuando una resulta ser maliciosa. Solo
+  avisan: las PR automáticas están apagadas a propósito, porque cada cambio va en su rama con su revisión. **No
+  ven** las librerías que la app pide a un CDN (React, Firebase, lucide y Babel, en `index.html`) ni el `firebase`
+  instalado en el ordenador, con el que se despliega. Antes de cada despliegue se lanza también la orden a mano.
+  El `npm audit` completo enseña además los de las herramientas de prueba (`@grpc/grpc-js`, por `firebase` y
   `@firebase/rules-unit-testing`), que no se despliegan.
 - **`firebase-admin` 14, en su forma modular**: `initializeApp` de `firebase-admin/app` (solo en `index.js`) y, en
   cada función, `getFirestore`, `FieldValue` y `FieldPath` de `firebase-admin/firestore`, `getAuth` de

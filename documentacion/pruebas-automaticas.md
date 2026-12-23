@@ -724,10 +724,15 @@ no cambie el resultado de un día para otro. Se suben a mano, de una en una, con
 Las acciones de GitHub (`actions/checkout`…) van por su versión mayor (`@v7`): son de GitHub y dentro de una
 mayor no cambian nada que se use aquí.
 
-`npm audit` sobre `ci/` da avisos moderados de dependencias de las herramientas (con Stryker, 15b-4, se sumaron tres:
-`qs` por `typed-rest-client`, y `minimatch` por `@stryker-mutator/core`). Se dejan a propósito: todo `ci/` corre solo en
-la máquina de GitHub o en el ordenador, con entradas propias (ni datos de usuarios ni nada que llegue de fuera), y
-nada de `ci/` se publica. Se revisan al subir de versión cada herramienta.
+Las librerías de `ci/` tienen avisos de seguridad conocidos, algunos altos. Los vigilan las alertas de Dependabot
+(`backend.md`, «Dependencias al día»; las de poca importancia en herramientas de desarrollo las cierra GitHub
+solo), y `npm audit` en `ci/` los enseña. Los traen las herramientas: casi todos `firebase-tools` (los altos son
+de `tar`, que usa para empaquetar App Hosting, que aquí no se usa, y para compilar una pieza al instalarse) y el
+resto Stryker (`qs`, por `typed-rest-client`, y `minimatch`).
+Se dejan a propósito: todo `ci/` corre solo en la máquina de GitHub o en el ordenador, con entradas propias (ni
+datos de usuarios ni nada que llegue de fuera), y nada de `ci/` se publica. Se revisan al subir de versión cada
+herramienta. Un aviso nuevo de `ci/` no corre prisa; uno de `functions/` que no sea de las herramientas de prueba,
+sí.
 
 ## Lo que viene
 
