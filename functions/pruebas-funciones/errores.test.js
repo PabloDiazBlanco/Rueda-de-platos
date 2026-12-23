@@ -10,6 +10,10 @@
 
 const { describe, it, before, after, beforeEach, mock } = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { registerHooks } = require("node:module");
+const { pathToFileURL } = require("node:url");
 
 let salida = [];
 for (const metodo of ["debug", "info", "log", "warn", "error"]) {
@@ -102,7 +106,7 @@ describe("registrarError: la forma de cada campo", () => {
       "permission-denied", "unavailable", "auth/network-request-failed", "appCheck/recaptcha-error", "app-check/throttled",
       "vieja", "malFormada", "otra", "TypeError", "Error", "URIError", "DOMException", "QuotaExceededError",
     ],
-    operacion: ["ponerPesada", "importar", "quitarAlimentoConDespensa", "desComprar"],
+    operacion: ["ponerPesada", "importar", "quitarAlimentoConDespensa", "pasarComidasAMeses", `poner${"a".repeat(22)}`],
     lugar: [
       "ui/menu/compra.jsx:120:14", "ui/cuerpo/graficas.jsx", "logica/i18n.js:1:999999", "app.jsx:3", "cargador-ui.js:200:7",
       "auth-bootstrap.jsx:3:9",
@@ -124,11 +128,13 @@ describe("registrarError: la forma de cada campo", () => {
   const CASI = {
     codigo: ["motor", "motor.", ".apartado", "motor.apartado.otro", "Motor.apartado", "motor.apartado\n", "motor.peso72", "motor.lomoAñejo"],
     causa: ["permission denied", "auth/", "/denied", "a/b/c", "permission-denied\n", "Lentejas", "TypeError: 72 kg", "peso-72", "-a", "a-"],
-    operacion: ["ponerPesada(72)", "poner-pesada", "PonerPesada", "ponerPesada\n", "ponerPESADA"],
+    operacion: ["ponerPesada(72)", "poner-pesada", "PonerPesada", "ponerPesada\n", "ponerPESADA", "ponerPESada", `poner${"a".repeat(23)}`, "abCdEfGhIjKlMnOpQrStUvWxYzab"],
     lugar: [
       "https://pablodiazblanco.github.io/Rueda-de-platos/ui/menu/compra.jsx:120:14", "/ui/menu/compra.jsx", "../secreto.js",
       "ui/menu/compra.jsx:120:14:3", "ui/menu/compra.jsx:", "ui/menu/compra", "ui/menu/compra.jsx?uid=1", "otra/carpeta.js:1:1",
       "ui/menu/compra.jsx:1234567", "ui/Menu/compra.jsx", "<anonymous>:3:9", "ui//compra.jsx",
+      // Los del período, ni con línea ni sin ella.
+      "logica/periodo.js:10:2", "logica/periodo.js", "ui/cuerpo/periodo.jsx:12:3", "ui/cuerpo/periodo.jsx",
     ],
     publicacion: [
       "2026-12-23", "2026-12-23T09:59:53", "2026-12-23T09:59:53.000Z", "2026-13-01T00:00:00Z", "2026-12-32T00:00:00Z",
@@ -168,6 +174,31 @@ describe("registrarError: la forma de cada campo", () => {
       }
     });
   }
+
+  // Los nombres de arriba están escritos a mano; estos salen del motor de la app. Si una operación nueva no tuviera la
+  // forma que se espera aquí, su aviso llegaría sin decir cuál era, y nadie lo notaría hasta necesitarlo.
+  it("operacion y causa: dejan pasar todas las operaciones y los motivos de verdad del motor", async () => {
+    // Los módulos de logica/ se importan entre sí por su nombre corto, que en la app resuelve el importmap. Solo para esta
+    // prueba: las funciones nunca importan nada de la app.
+    const LOGICA = path.join(__dirname, "..", "..", "logica");
+    const ganchos = registerHooks({
+      resolve(nombre, contexto, siguiente) {
+        const archivo = path.join(LOGICA, `${nombre}.js`);
+        if (!/^[a-z0-9-]+$/.test(nombre) || !fs.existsSync(archivo)) return siguiente(nombre, contexto);
+        return { url: pathToFileURL(archivo).href, format: "module", shortCircuit: true };
+      },
+    });
+    const { AREAS_DEL_MOTOR } = await import("sincro-registro");
+    const { MOTIVOS } = await import("sincro-operaciones");
+    ganchos.deregister();
+    const operaciones = AREAS_DEL_MOTOR.flatMap((area) => Object.keys(area.operaciones || {}));
+    assert.ok(operaciones.length > 50 && operaciones.includes("pasarComidasAMeses"), "no se han encontrado las operaciones del motor");
+    for (const operacion of operaciones) await registrar({ codigo: "motor.apartado", operacion });
+    assert.deepEqual(lineas().map((l) => l.operacion), operaciones);
+    salida = [];
+    for (const causa of Object.values(MOTIVOS)) await registrar({ codigo: "motor.apartado", causa });
+    assert.deepEqual(lineas().map((l) => l.causa), Object.values(MOTIVOS));
+  });
 
   it("sin nada, o con algo que no es un aviso, no escribe nada", async () => {
     for (const data of [null, undefined, "motor.apartado", 7, [], [AVISO], {}, { causa: "vieja" }]) await loRechaza(data);
@@ -216,6 +247,9 @@ describe("Por la red", () => {
   let base;
   before(async () => {
     const app = express();
+    // Como el de Google: con esto, `req.ip` es la dirección de quien llama y no la de este ordenador. Sin él, la prueba de
+    // que la IP no se escribe pasaría aunque se escribiera.
+    app.enable("trust proxy");
     app.use(express.json({ verify: (req, res, crudo) => { req.rawBody = crudo; } }));
     for (const nombre of ["registrarError", "stripeWebhook"]) app.all(`/${nombre}`, funciones[nombre]);
     await new Promise((listo) => { servidor = app.listen(0, "127.0.0.1", listo); });
@@ -264,9 +298,54 @@ describe("Por la red", () => {
       cuerpo: JSON.stringify({ data: { ...AVISO, lugar: "users/uid-marcado", mensaje: "texto-marcado", pila: { dentro: "texto-marcado" } } }),
     });
     assert.equal(respuesta.status, 200);
-    assert.equal(lineas().filter((l) => l.tipo === "error-app").length, 1);
+    const { lugar, ...losDemas } = AVISO;
+    assert.deepEqual(lineas().filter((l) => l.tipo), [{
+      severity: "WARNING", message: "Error de la app: motor.apartado (permission-denied)", tipo: "error-app", ...losDemas,
+    }], `sin ${lugar}, que no tenía su forma`);
     // Todo lo escrito, también lo que escribe la librería, y no solo la línea de la función.
     assert.doesNotMatch(salida.join("\n"), /marcad|203\.0\.113|app-check-bueno/);
+  });
+
+  // La librería escribe por su cuenta lo que no entiende, y casi siempre antes de mirar App Check. Con cualquiera de estos
+  // cuerpos salía lo recibido en el registro, a veces como si fuera un error de la app o del servidor.
+  it("un cuerpo mal hecho, con App Check o sin él, no deja nada de lo recibido en ninguna línea ni manda correo", async () => {
+    const marcado = { tipo: "error-app", codigo: "falso.robot", mensaje: "texto-marcado" };
+    const cuerpos = {
+      "sin el data": marcado,
+      "con campos de más": { data: AVISO, "campo-marcado": 1, tipo: "error-app" },
+      "con un @type": { data: { "@type": "tipo-marcado", ...marcado, codigo: "texto-marcado" } },
+      "con un @type dentro": { data: { codigo: "texto-marcado", dentro: { "@type": "tipo-marcado", ...marcado } } },
+      "una lista": ["texto-marcado"],
+      "data es un texto": { data: "texto-marcado" },
+      "nada": {},
+    };
+    for (const cabeceras of [{}, CON_APP_CHECK]) {
+      for (const [cual, cuerpo] of Object.entries(cuerpos)) {
+        salida = [];
+        const respuesta = await pedir("registrarError", { cabeceras, cuerpo: JSON.stringify(cuerpo) });
+        // Un aviso bueno con campos de más se escribe, limpio, si viene de la app.
+        const seEscribe = cual === "con campos de más" && cabeceras === CON_APP_CHECK;
+        assert.equal(respuesta.status, cabeceras !== CON_APP_CHECK ? 401 : seEscribe ? 200 : 400, cual);
+        assert.equal(lineas().filter((l) => l.tipo === "error-app").length, seEscribe ? 1 : 0, cual);
+        assert.equal(deGravedad("ERROR").length, 0, cual);
+        assert.doesNotMatch(salida.join("\n"), /marcad|falso/, cual);
+      }
+    }
+    // Muchas listas una dentro de otra agotaban la pila de la librería: un 500 y una ERROR.
+    salida = [];
+    const hondo = `{"data":{"codigo":"motor.apartado","dentro":${"[".repeat(9000)}${"]".repeat(9000)}}}`;
+    assert.equal((await pedir("registrarError", { cabeceras: CON_APP_CHECK, cuerpo: hondo })).status, 200);
+    assert.equal(deGravedad("ERROR").length, 0);
+  });
+
+  it("la pregunta previa del navegador (CORS) se contesta y no escribe nada", async () => {
+    const respuesta = await fetch(`${base}/registrarError`, {
+      method: "OPTIONS",
+      headers: { Origin: "https://ejemplo.test", "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "content-type,x-firebase-appcheck" },
+    });
+    assert.equal(respuesta.status, 204);
+    assert.ok(respuesta.headers.get("access-control-allow-origin"));
+    assert.deepEqual(salida, []);
   });
 
   it("un aviso sin forma: 400, sin repetir lo recibido", async () => {

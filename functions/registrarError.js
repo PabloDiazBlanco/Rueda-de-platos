@@ -2,7 +2,7 @@
 // Cuando a alguien le falla la app, hasta ahora solo lo sabía la consola de su navegador. La app manda aquí un aviso
 // pequeño (un código fijo, el tipo de fallo, en qué archivo y línea, qué publicación era y qué navegador) y esta función
 // lo escribe como **una línea** en Cloud Logging, que la borra sola a los 30 días. Una alerta de Google Cloud lee esas
-// líneas (`jsonPayload.tipo="error-app"`) y manda un correo (documentacion/backend.md, «Registro de errores y alertas»).
+// líneas (por su `tipo`, su mensaje y esta función) y manda un correo (documentacion/backend.md, «Registro de errores y alertas»).
 //
 // Por qué los registros y no una colección de Firestore: ya se borran solos, las alertas leen justo de ahí, se pueden
 // buscar y agrupar, y no hay ni reglas ni borrados que mantener.
@@ -31,9 +31,11 @@ const HORA_MS = 60 * 60 * 1000;
 // Ningún campo pasa de aquí; se mira antes que la forma, para no pasar por los patrones un texto enorme.
 const LARGO_MAXIMO = 100;
 
-// `motor`, `motorDeSincro`: palabras pegadas con mayúscula, como los nombres del código. Dos mayúsculas seguidas no
-// valen: ningún código ni operación las lleva, y un uid (28 letras y cifras al azar) casi siempre sí.
-const NOMBRE = "[a-z]+(?:[A-Z][a-z]+)*";
+// `motor`, `ponerPesada`: palabras pegadas con mayúscula, como los nombres del código. Una de ellas puede ser de una sola
+// letra (`pasarComidasAMeses`), pero no hay tres mayúsculas seguidas ni nombres de 28 letras o más: un uid son 28 letras
+// y cifras al azar, así que ninguno cabe entero. La operación más larga de hoy tiene 25; una prueba pasa por aquí las de
+// verdad (`logica/sincro-registro.js`), para que una nueva que no quepa se vea antes de llegar a producción.
+const NOMBRE = "(?![A-Za-z]{28})[a-z]+(?:[A-Z][a-z]+|[A-Z](?=[A-Z][a-z]))*";
 // `permission-denied`: como los códigos de error de Firebase.
 const CON_GUIONES = "[a-z]+(?:-[a-z]+)*";
 
@@ -43,6 +45,7 @@ const patron = (...formas) => {
 };
 
 // Los campos que se aceptan, con la forma de cada uno. Uno que no esté aquí se tira. `codigo` es el único obligatorio.
+const tieneFormaDeLugar = patron("(?:(?:ui|logica)/(?:[a-z0-9-]+/)*)?[a-z0-9-]+\\.jsx?(?::\\d{1,6}(?::\\d{1,6})?)?");
 const CAMPOS = {
   // `motor.apartado`
   codigo: patron(`${NOMBRE}\\.${NOMBRE}`),
@@ -57,8 +60,10 @@ const CAMPOS = {
   // `ponerPesada`: el nombre de la operación del motor, nunca lo que lleva
   operacion: patron(NOMBRE),
   // `ui/menu/compra.jsx:120:14`: un archivo de la app con su línea y su columna, o solo el archivo (de los que podrían
-  // decir que se usa el período, la app no manda la línea)
-  lugar: patron("(?:(?:ui|logica)/(?:[a-z0-9-]+/)*)?[a-z0-9-]+\\.jsx?(?::\\d{1,6}(?::\\d{1,6})?)?"),
+  // decir que se usa el período, la app no manda la línea). Los del propio período (`logica/periodo.js`,
+  // `ui/cuerpo/periodo.jsx`) no se escriben nunca: dirían que en ese aparato se lleva, y la política promete que eso no
+  // sale de él. La app ya no los manda; aquí se vuelve a mirar por lo delicado que es.
+  lugar: (valor) => tieneFormaDeLugar(valor) && !/(?:^|\/)periodo\.jsx?(?::|$)/.test(valor),
   // `2026-12-23T09:59:53Z`: la hora de la publicación, que dice qué commit era
   publicacion: patron("20\\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\\d|3[01])T(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\dZ"),
   // El navegador (de una lista corta) y su versión mayor; nunca el `User-Agent` entero, que casi identifica un aparato
@@ -98,7 +103,7 @@ function cabeOtraLinea() {
   return false;
 }
 
-exports.registrarError = onCall({ enforceAppCheck: true, maxInstances: 1 }, (request) => {
+const recibir = onCall({ enforceAppCheck: true, maxInstances: 1 }, (request) => {
   const aviso = limpiarAviso(request.data);
   // El mensaje es fijo: no repite lo recibido. Un HttpsError no deja ninguna línea en el registro.
   if (!aviso) throw new HttpsError("invalid-argument", "El aviso de error no tiene un código válido.");
@@ -108,4 +113,23 @@ exports.registrarError = onCall({ enforceAppCheck: true, maxInstances: 1 }, (req
   return null;
 });
 
+// Lo recibido se limpia también **antes** de dárselo a la librería de Firebase. Si no, ella misma escribe en el registro
+// lo que no entiende, y antes de mirar App Check: un cuerpo sin su `data` sale entero («Request body is missing data.»),
+// con sus campos aparte. Cualquiera podría poner ahí `tipo: "error-app"` y un texto libre, sin pasar por el límite por
+// hora; y si un día la app olvidara el `data`, su aviso iría al registro sin limpiar. Con esto la librería solo ve los
+// campos que ya tienen su forma (o `null`), así que no tiene nada de fuera que escribir. Contesta lo mismo de siempre: 401
+// sin App Check, 400 sin un código válido o al abrir la dirección en el navegador.
+function registrarError(req, res) {
+  req.body = { data: limpiarAviso(req.body && req.body.data) };
+  return recibir(req, res);
+}
+// Lo que lee `firebase deploy` para saber que es una callable y cómo desplegarla (`__endpoint`, `__trigger`) y lo que usan
+// las pruebas (`run`) va colgado de la función que devuelve `onCall`: se pasa a esta tal cual, menos lo que toda función
+// ya tiene.
+for (const nombre of Object.getOwnPropertyNames(recibir)) {
+  if (nombre in Function.prototype || nombre === "prototype") continue;
+  Object.defineProperty(registrarError, nombre, Object.getOwnPropertyDescriptor(recibir, nombre));
+}
+
+exports.registrarError = registrarError;
 exports.LINEAS_POR_HORA = LINEAS_POR_HORA;
