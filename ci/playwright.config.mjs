@@ -5,6 +5,8 @@
 // - «app» (15b-3): la app con sesión, contra los emuladores de Firebase (pruebas-app/): dos ventanas, sin conexión,
 //   recargar... lo que Pablo hacía a mano. Necesita los emuladores en marcha, así que se lanza dentro de
 //   `firebase emulators:exec` (`npm run app`, o el trabajo «Pruebas de la app» de GitHub).
+// Y uno aparte, «publicada» (punto 19 de la etapa 5), que solo existe si WEB_PUBLICADA dice una dirección: el arranque de
+// las páginas en la web de verdad. Lo lanza web-publicada.mjs (`npm run publicada`).
 
 import { defineConfig, devices } from "@playwright/test";
 import path from "node:path";
@@ -20,7 +22,9 @@ const RAIZ = process.env.RAIZ_APP ? path.resolve(process.env.RAIZ_APP) : path.re
 const PUERTO = Number(process.env.PUERTO_PRUEBAS || 8420);
 // 127.0.0.1 y no «localhost»: según la máquina, «localhost» puede ir primero a la dirección IPv6 y el servidor de
 // Python no contestar ahí. Para la app da igual: logica/entorno-firebase.js trata las dos como entorno local.
-const ORIGEN = `http://127.0.0.1:${PUERTO}`;
+// Con WEB_PUBLICADA, la dirección real, acabada en «/» (la app no está en la raíz del dominio, sino en su carpeta).
+const PUBLICADA = process.env.WEB_PUBLICADA;
+const ORIGEN = PUBLICADA || `http://127.0.0.1:${PUERTO}`;
 const PYTHON = process.platform === "win32" ? "py -3" : "python3";
 const EN_CI = !!process.env.CI;
 
@@ -58,7 +62,9 @@ export default defineConfig({
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
-  projects: [
+  // Contra la web de verdad, solo el arranque sin sesión: con WEB_PUBLICADA, los otros grupos no existen, para que nadie
+  // lance por descuido las pruebas con cuentas (las de «app») contra producción.
+  projects: PUBLICADA ? [{ name: "publicada", testDir: "pruebas", testMatch: "arranque.spec.mjs", use: { ...devices["Desktop Chrome"] } }] : [
     { name: "navegador", testDir: "pruebas", use: { ...devices["Desktop Chrome"] } },
     {
       name: "app",
@@ -80,8 +86,8 @@ export default defineConfig({
   ],
   // Siempre un servidor nuevo, también en el ordenador: si se aprovechara uno que ya estuviera en ese puerto (la vista
   // previa de la carpeta principal, por ejemplo), se probaría otra carpeta sin que nada lo dijera. Con el puerto ocupado,
-  // Playwright para con un error claro, y se elige otro con PUERTO_PRUEBAS.
-  webServer: {
+  // Playwright para con un error claro, y se elige otro con PUERTO_PRUEBAS. Contra la web de verdad no hace falta ninguno.
+  webServer: PUBLICADA ? undefined : {
     command: `${PYTHON} -c "${SERVIDOR}" ${PUERTO} "${RAIZ}"`,
     url: `${ORIGEN}/validacion/index.html`,
     reuseExistingServer: false,

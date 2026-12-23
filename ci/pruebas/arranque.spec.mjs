@@ -9,9 +9,13 @@
 //   emuladores (15b-3);
 // - privacidad.html y terminos.html: su script pone los botones de idioma y los textos de logica/i18n.js.
 // Y en las tres, la consola sin errores, como en validacion/ (ayudas.mjs).
+//
+// Esta misma prueba abre después las páginas en la web de verdad, tras cada publicación (web-publicada.mjs, grupo
+// «publicada» de playwright.config.mjs). Ahí hay una diferencia: index.html carga App Check con reCAPTCHA (en local no),
+// y a un navegador automático reCAPTCHA puede negarle el permiso. Sus errores se enseñan, pero no hacen fallar.
 
 import { test, expect } from "@playwright/test";
-import { vigilarErrores, esperar, alResumen } from "./ayudas.mjs";
+import { vigilarErrores, esperar, alResumen, esDeAppCheck } from "./ayudas.mjs";
 
 // Cuándo se da por pintada cada página. Si en este rato no lo está, algo ha fallado (o un CDN va muy lento). Tras una
 // excepción sin capturar se corta a los pocos segundos (ayudas.mjs, `esperar`).
@@ -43,20 +47,23 @@ const PAGINAS = [
 ];
 
 for (const { ruta, que, pintada } of PAGINAS) {
-  test(`arranque de ${ruta}: ${que}, sin errores`, async ({ page }) => {
+  test(`arranque de ${ruta}: ${que}, sin errores`, async ({ page }, info) => {
     const vigilancia = vigilarErrores(page);
-    await page.goto(ruta);
+    // «./index.html»: dentro de la carpeta de la app. Con «/index.html», en la web de verdad saldría de ella.
+    await page.goto("." + ruta);
     const espera = await esperar(page, pintada, vigilancia, { limite: LIMITE });
     const llega = !!espera.valor;
     // Un momento más, por si algo falla justo después de pintar.
     if (llega) await page.waitForTimeout(1000);
-    const errores = vigilancia.errores;
+    const tolerados = info.project.name === "publicada" ? vigilancia.errores.filter(esDeAppCheck) : [];
+    const errores = vigilancia.errores.filter((e) => !tolerados.includes(e));
 
     const porque = espera.motivo === "excepcion" ? "se ha parado tras una excepción sin capturar" : `en ${LIMITE / 1000} s`;
     const cabecera = `${ruta}: ${llega ? "se pinta" : `no se ha pintado (${que}): ${porque}`}`;
     const informe = [
       cabecera,
       ...(errores.length ? ["", `Errores en la consola (${errores.length}):`, ...errores.map((e) => "  - " + e)] : []),
+      ...(tolerados.length ? ["", `De App Check, que no cuentan (${tolerados.length}):`, ...tolerados.map((e) => "  - " + e)] : []),
     ].join("\n");
     console.log(informe);
     const bien = llega && !errores.length;

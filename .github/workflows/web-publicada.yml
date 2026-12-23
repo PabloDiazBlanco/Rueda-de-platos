@@ -1,0 +1,104 @@
+# La web de verdad, después de publicar (punto 19 de la etapa 5; documentacion/pruebas-automaticas.md, «La web
+# publicada»). Cuando «Calidad» termina en verde en main y ha publicado, comprueba que la web sirve los archivos de ese
+# commit y que sus páginas arrancan (ci/web-publicada.mjs). Si no, la ejecución queda en rojo y GitHub avisa por correo a
+# quien la lanzó. No vuelve atrás ni frena nada.
+#
+# Va aparte de calidad.yml porque puede esperar hasta 12 minutos a las copias de Pages: allí haría esperar lo mismo al
+# push siguiente, también a un arreglo urgente. GitHub solo arranca los flujos de este tipo (`workflow_run`) con la
+# versión que hay en main: en una rama no corre, y lo que se prueba ahí es el script (`npm run test:publicada`).
+
+name: Web publicada
+
+on:
+  workflow_run:
+    # Por su nombre: si cambia el de calidad.yml, este flujo dejaría de arrancar sin avisar.
+    workflows: [Calidad]
+    types: [completed]
+    branches: [main]
+
+# Solo lectura, y en cada trabajo, solo lo que usa.
+permissions: {}
+
+jobs:
+  # «Calidad» también acaba en verde sin publicar: si main ya iba por otro commit, se salta «Publicar en GitHub Pages».
+  # Entonces no hay nada que comprobar. Se mira en un trabajo aparte para que una ejecución así (o una en rojo, que ni
+  # llega aquí) no cancele la comprobación de la última publicación buena: por eso el `concurrency` está en el segundo
+  # trabajo y no en el flujo entero.
+  publicacion:
+    name: ¿Se ha publicado?
+    if: github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      publicado: ${{ steps.mirar.outputs.publicado }}
+    steps:
+      - id: mirar
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EJECUCION: ${{ github.event.workflow_run.id }}
+          INTENTO: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          # Por el nombre del trabajo de calidad.yml. Si no está (le han cambiado el nombre), es un error y no un «no se
+          # ha publicado»: si no, este flujo dejaría de comprobar nada, siempre en verde.
+          resultado=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$EJECUCION/attempts/$INTENTO/jobs?per_page=100" \
+            --jq '[.jobs[] | select(.name == "Publicar en GitHub Pages") | .conclusion] | last // ""')
+          case "$resultado" in
+            success)
+              echo "publicado=true" >> "$GITHUB_OUTPUT" ;;
+            skipped)
+              echo "::notice title=Web publicada::«Calidad» no ha publicado (main ya iba por otro commit): no hay nada que comprobar."
+              echo "publicado=false" >> "$GITHUB_OUTPUT" ;;
+            *)
+              echo "::error title=Web publicada::No se sabe si «Calidad» ha publicado: su trabajo «Publicar en GitHub Pages» dice «$resultado». Si ha cambiado de nombre en calidad.yml, cámbialo también en web-publicada.yml."
+              exit 1 ;;
+          esac
+
+  comprobar:
+    name: La web sirve lo publicado y arranca
+    needs: publicacion
+    if: needs.publicacion.outputs.publicado == 'true'
+    runs-on: ubuntu-latest
+    # Hasta 12 minutos de espera, más instalar y abrir las páginas.
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      deployments: read
+    # Si llega otra publicación mientras se comprueba, se cancela y vale la nueva. Al volver a lanzar a mano una vieja
+    # (intento 2 o más), al revés: espera su turno, para no cancelar la de ahora.
+    concurrency:
+      group: web-publicada
+      cancel-in-progress: ${{ github.run_attempt == 1 }}
+    defaults:
+      run:
+        working-directory: ci
+    steps:
+      # El commit publicado, no lo último de main: es con el que se compara.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ci/package-lock.json
+      - name: Instalar ci/
+        run: npm ci --no-audit --no-fund
+      - name: Instalar Chromium
+        run: npx playwright install --with-deps chromium
+      - name: La web de verdad
+        env:
+          COMMIT: ${{ github.event.workflow_run.head_sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: npm run publicada
+      # Si falla una página, el informe de Playwright (con la captura y la traza), como en calidad.yml.
+      - name: Guardar el informe
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: informe-publicada
+          path: ci/playwright-report/
+          retention-days: 14
+          if-no-files-found: ignore

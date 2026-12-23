@@ -27,6 +27,14 @@ export function vigilarErrores(page) {
   return vigilancia;
 }
 
+// ¿Es un error de App Check o de reCAPTCHA? Solo se usa con la web de verdad (arranque.spec.mjs). Solo cuentan los de la
+// consola y las respuestas de sus servidores: una excepción sin capturar o un archivo nuestro que falta, aunque lleve ese
+// nombre, sigue siendo un fallo.
+export function esDeAppCheck(error) {
+  if (!/^(consola|respuesta \d+): /.test(error) || /^respuesta \d+: https:\/\/[^/]*\.github\.io\//.test(error)) return false;
+  return /app-?check|recaptcha/i.test(error);
+}
+
 // Espera a que `comprobar` (una función que se ejecuta en la página) devuelva algo, y lo devuelve como `{ valor }`.
 // Si no llega, devuelve `{ motivo }` en vez de lanzar un error, para que la prueba pueda escribir su informe igual:
 // - «excepcion»: hubo una excepción sin capturar y la página lleva `trasExcepcion` ms sin avanzar. Una página que ha
