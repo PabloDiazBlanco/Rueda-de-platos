@@ -33,7 +33,7 @@
 const { onSchedule } = require("firebase-functions/scheduler");
 const logger = require("firebase-functions/logger");
 const { getFirestore } = require("firebase-admin/firestore");
-const { recorrerBuzones, enviarAlBuzon } = require("./buzonAvisos");
+const { recorrerBuzones, enviarAlBuzon, avisarSiNoHaSalidoNinguno } = require("./buzonAvisos");
 
 const STORAGE_KEY = "rueda-de-platos:data-v1";
 
@@ -129,6 +129,7 @@ exports.sendWeighInReminders = onSchedule(
     let candidatos;
     let conBuzon = 0; // decididos con los datos del buzón (tanda B), sin abrir nada de la cuenta
     let conDatos = 0; // decididos abriendo `data-v1`, como antes (buzón de una app sin actualizar)
+    const pasada = { enviados: 0, fallidos: 0 }; // aparatos, sumando todas las cuentas
     try {
       candidatos = await recorrerBuzones("pesaje", "Recordatorio de pesaje", async (buzon) => {
         const { uid } = buzon;
@@ -172,7 +173,9 @@ exports.sendWeighInReminders = onSchedule(
         const { titulo, cuerpo } = TEXTOS_PUSH[buzon.idioma] || TEXTOS_PUSH.es;
         try {
           // Sin etiqueta: sw.js usa «recordatorio-pesaje» por defecto.
-          const { enviados } = await enviarAlBuzon(buzon, { titulo, cuerpo });
+          const { enviados, fallidos } = await enviarAlBuzon(buzon, { titulo, cuerpo });
+          pasada.enviados += enviados;
+          pasada.fallidos += fallidos;
           logger.info(`${uid}: recordatorio enviado a ${enviados} de ${buzon.tokens.length} aparato(s) (${segun})`);
         } catch (err) {
           logger.error(`No se ha podido enviar el recordatorio de pesaje a ${uid}`, err);
@@ -182,6 +185,7 @@ exports.sendWeighInReminders = onSchedule(
       logger.error("Recordatorio de pesaje: no se han podido leer los buzones de avisos", err);
       return;
     }
+    avisarSiNoHaSalidoNinguno("Recordatorio de pesaje", pasada);
     // Al final, porque con las páginas el total no se sabe hasta leer la última. Dice también cuántos se han decidido
     // por cada camino: cuando «abriendo sus datos» se quede en 0 de forma estable, ya no quedan buzones de antes.
     logger.info(

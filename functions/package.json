@@ -10,6 +10,7 @@
     "test:reglas": "firebase emulators:exec --only firestore --project demo-rueda-de-platos \"node --test pruebas-reglas/reglas.test.js\"",
     "test:avisos": "firebase emulators:exec --only firestore --project demo-rueda-de-platos \"node --test pruebas-funciones/avisos.test.js\"",
     "test:premium": "node --test pruebas-funciones/premium.test.js",
+    "test:errores": "node --test pruebas-funciones/errores.test.js",
     "test:administracion": "firebase emulators:exec --only auth,firestore --project demo-rueda-de-platos \"node --test pruebas-funciones/administracion.test.js\"",
     "derechos": "node administracion/derechos.js"
   },

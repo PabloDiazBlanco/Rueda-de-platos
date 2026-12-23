@@ -101,7 +101,12 @@ exports.stripeWebhook = onRequest(
         stripeWebhookSecret.value()
       );
     } catch (err) {
-      logger.error("Firma de webhook de Stripe inválida", err.message);
+      // La dirección es pública y cualquier línea `ERROR` manda un correo (documentacion/backend.md, «Registro de errores
+      // y alertas»). Sin la cabecera de la firma no es Stripe, que siempre la pone: es un robot o alguien que ha abierto
+      // la dirección, y se queda en `WARNING`. Con ella y mal, `ERROR`: puede ser el secreto equivocado, y entonces no
+      // se está activando el premium de nadie.
+      if (req.headers["stripe-signature"]) logger.error("Firma de webhook de Stripe inválida", err.message);
+      else logger.warn("Petición al webhook de Stripe sin firma: no es Stripe, se rechaza");
       res.status(400).send(`Webhook Error: ${err.message}`);
       return;
     }

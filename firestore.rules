@@ -74,8 +74,10 @@ service cloud.firestore {
     // Tamaño máximo de `value`, en caracteres: justo por debajo del tope de Firestore (1 MiB por documento,
     // contando el nombre y el campo). Esta regla nunca es más estricta que Firestore con datos reales, que
     // llevan tildes (2 bytes) y llegan antes al tope de bytes. Un límite más bajo podría dejar sin guardar a
-    // una cuenta con muchos datos (`data-v1` crece unos 150 KB al año, R3); su alarma de tamaño es otra tarea
-    // (R3-a). El único caso aparte que hubo, 4096 para el token de antes, se fue con su clave.
+    // una cuenta con muchos datos. `data-v1`, el que más llevaba, ya no crece con las comidas hechas: desde R4 · S5
+    // van en un documento por mes (`comidas-AAAA-MM-v1`). Su alarma de tamaño, que avisa mucho antes de llegar
+    // aquí, está en logica/tamano-datos.js. El único caso aparte que hubo, 4096 para el token de antes, se fue con
+    // su clave.
     function tamanoMaximo() {
       return 1048000;
     }

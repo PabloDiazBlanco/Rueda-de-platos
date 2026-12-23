@@ -11,7 +11,7 @@
 // (recorrerBuzones, en buzonAvisos.js, con el porqué y el plan B si falta el índice).
 const { onSchedule } = require("firebase-functions/scheduler");
 const logger = require("firebase-functions/logger");
-const { recorrerBuzones, enviarAlBuzon } = require("./buzonAvisos");
+const { recorrerBuzones, enviarAlBuzon, avisarSiNoHaSalidoNinguno } = require("./buzonAvisos");
 
 // Textos en el idioma del buzón (como en sendWeighInReminders.js: dos frases fijas no justifican cargar
 // logica/i18n.js, que es un módulo del navegador).
@@ -40,11 +40,14 @@ exports.sendDefrostReminders = onSchedule(
   },
   async () => {
     let avisados;
+    const pasada = { enviados: 0, fallidos: 0 }; // aparatos, sumando todas las cuentas
     try {
       avisados = await recorrerBuzones("descongelar", "Aviso para descongelar", async (buzon) => {
         const { titulo, cuerpo } = TEXTOS_PUSH[buzon.idioma] || TEXTOS_PUSH.es;
         try {
-          const { enviados } = await enviarAlBuzon(buzon, { titulo, cuerpo, etiqueta: "aviso-descongelar" });
+          const { enviados, fallidos } = await enviarAlBuzon(buzon, { titulo, cuerpo, etiqueta: "aviso-descongelar" });
+          pasada.enviados += enviados;
+          pasada.fallidos += fallidos;
           logger.info(`${buzon.uid}: aviso para descongelar enviado a ${enviados} de ${buzon.tokens.length} aparato(s)`);
         } catch (err) {
           logger.error(`Aviso para descongelar: no se ha podido enviar a ${buzon.uid}`, err);
@@ -54,6 +57,7 @@ exports.sendDefrostReminders = onSchedule(
       logger.error("Aviso para descongelar: no se han podido leer los buzones de avisos", err);
       return;
     }
+    avisarSiNoHaSalidoNinguno("Aviso para descongelar", pasada);
     // Una línea al día con cuántas cuentas tocaban, como en el recordatorio de pesaje: así se ve en el registro de
     // Google Cloud que la función se ha ejecutado aunque no haya nadie a quien avisar. Va al final porque, con las
     // páginas, el total no se sabe hasta leer la última.

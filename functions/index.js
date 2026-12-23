@@ -27,3 +27,5 @@ exports.sendWeighInReminders = require("./sendWeighInReminders").sendWeighInRemi
 exports.sendDefrostReminders = require("./sendDefrostReminders").sendDefrostReminders;
 // Escrita en la Fase 2 del diagnóstico (29-oct-2026): desplegar antes de subir la app que la llama.
 exports.deleteAccount = require("./deleteAccount").deleteAccount;
+// Los avisos de error de la app: se despliega antes de subir la app que la llama (si no, esos avisos se pierden).
+exports.registrarError = require("./registrarError").registrarError;

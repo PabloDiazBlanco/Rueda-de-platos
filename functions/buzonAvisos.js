@@ -210,7 +210,10 @@ async function recorrerBuzones(campo, nombre, tratar) {
 // Manda un aviso a todos los aparatos de un buzón de una vez (`sendEachForMulticast`: un resultado por token) y
 // quita de la lista los que FCM da por muertos. No toca `actualizado`: esa hora es la de la última vez que la
 // propia app escribió (sirve para reconocer un buzón abandonado), no la de una limpieza del servidor.
-// Devuelve cuántos aparatos lo recibieron y cuántos se quitaron.
+// Un aparato al que no se ha podido enviar por otra cosa (red, un mal momento de FCM) es un `WARNING`: se reintenta en el
+// siguiente aviso, y una línea `ERROR` manda un correo a quien mantiene la app. Lo que sí hay que ver es que no salga
+// ninguno: eso se mira al acabar la pasada (avisarSiNoHaSalidoNinguno).
+// Devuelve cuántos aparatos lo recibieron, cuántos se quitaron y a cuántos no se ha podido enviar.
 async function enviarAlBuzon(buzon, { titulo, cuerpo, etiqueta }) {
   const mensaje = { tokens: buzon.tokens, notification: { title: titulo, body: cuerpo } };
   // `data.tag` le dice a sw.js con qué etiqueta mostrarla, para que un aviso no sustituya al otro.
@@ -218,10 +221,15 @@ async function enviarAlBuzon(buzon, { titulo, cuerpo, etiqueta }) {
   const respuesta = await getMessaging().sendEachForMulticast(mensaje);
 
   const caducados = [];
+  let fallidos = 0;
   respuesta.responses.forEach((r, i) => {
     if (r.success) return;
-    if (r.error && TOKEN_INSERVIBLE.has(r.error.code)) caducados.push(buzon.tokens[i]);
-    else logger.error(`${buzon.uid}: no se ha podido enviar a uno de sus aparatos`, r.error);
+    if (r.error && TOKEN_INSERVIBLE.has(r.error.code)) {
+      caducados.push(buzon.tokens[i]);
+      return;
+    }
+    fallidos++;
+    logger.warn(`${buzon.uid}: no se ha podido enviar a uno de sus aparatos`, r.error);
   });
   if (caducados.length) {
     await buzon.ref
@@ -229,7 +237,16 @@ async function enviarAlBuzon(buzon, { titulo, cuerpo, etiqueta }) {
       .then(() => logger.info(`${buzon.uid}: ${caducados.length} aparato(s) con el token caducado, se quitan del buzón`))
       .catch((err) => logger.error(`${buzon.uid}: no se han podido quitar los tokens caducados`, err));
   }
-  return { enviados: respuesta.successCount, quitados: caducados.length };
+  return { enviados: respuesta.successCount, quitados: caducados.length, fallidos };
 }
 
-module.exports = { ESCALA, recorrerBuzones, enviarAlBuzon };
+// Al acabar una pasada (una ejecución entera, con todas las cuentas): si no ha salido **ningún** aviso y alguno ha
+// fallado, una línea `ERROR`, que es la que manda el correo. Un aparato suelto que falla es ruido; que fallen todos es que
+// el envío está roto (un permiso, una clave, FCM caído). Los tokens caducados no cuentan como fallo: ese aparato ya no
+// existe, y una pasada en la que solo había de esos no tiene nada que arreglar. `nombre` es el del aviso en el registro.
+function avisarSiNoHaSalidoNinguno(nombre, { enviados, fallidos }) {
+  if (enviados > 0 || fallidos === 0) return;
+  logger.error(`${nombre}: no ha salido ningún aviso; ha fallado el envío a ${fallidos} aparato(s)`);
+}
+
+module.exports = { ESCALA, recorrerBuzones, enviarAlBuzon, avisarSiNoHaSalidoNinguno };

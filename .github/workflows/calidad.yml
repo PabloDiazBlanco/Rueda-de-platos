@@ -3,7 +3,7 @@
 # En cada push, a cualquier rama, comprueba lo mismo que se comprobaba a mano antes de subir, y algo más:
 # validacion/ en verde y con la consola limpia, que las páginas que abre la gente arrancan, las rutas con sus
 # mayúsculas, el registro de cada archivo nuevo, CACHE_NAME y CACHE_CDN, las pruebas de functions/ (reglas de
-# Firestore, avisos, premium y el script de administración), ESLint (el código leído sin ejecutarlo, con las reglas de CLAUDE.md que se pueden
+# Firestore, avisos, premium, el registro de errores y el script de administración), ESLint (el código leído sin ejecutarlo, con las reglas de CLAUDE.md que se pueden
 # mirar así), la app con sesión contra los emuladores de Firebase (dos aparatos, sin conexión...) y, en las ramas, la
 # cobertura y la mutación de lo nuevo de logica/ (que informan y no bloquean). Solo un push a
 # main, y solo con todo en verde, publica la web en GitHub Pages: hasta ahora, cualquier push a main llegaba a todos
@@ -270,7 +270,7 @@ jobs:
           if-no-files-found: ignore
 
   functions:
-    name: Pruebas de functions/ (reglas, avisos, premium, administración)
+    name: Pruebas de functions/ (reglas, avisos, premium, errores, administración)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -305,7 +305,7 @@ jobs:
         with:
           path: ~/.cache/firebase/emulators
           key: emuladores-firebase-${{ hashFiles('ci/package-lock.json') }}
-      # Las cuatro, aunque falle una, para ver todos los fallos de una vez; pero solo si la instalación ha ido bien (si
+      # Las cinco, aunque falle una, para ver todos los fallos de una vez; pero solo si la instalación ha ido bien (si
       # no, sus fallos serían de la instalación y confundirían). Con el proyecto demo-rueda-de-platos, que el emulador
       # reserva para pruebas: no hacen falta claves y nunca se habla con la nube.
       - name: Reglas de Firestore
@@ -320,6 +320,10 @@ jobs:
         if: ${{ !cancelled() && steps.instalar-ci.outcome == 'success' && steps.instalar-functions.outcome == 'success' }}
         working-directory: functions
         run: npm run test:premium
+      - name: Registro de errores (y qué fallos mandan correo)
+        if: ${{ !cancelled() && steps.instalar-ci.outcome == 'success' && steps.instalar-functions.outcome == 'success' }}
+        working-directory: functions
+        run: npm run test:errores
       - name: Administración (exportar y borrar a mano, datos huérfanos)
         if: ${{ !cancelled() && steps.instalar-ci.outcome == 'success' && steps.instalar-functions.outcome == 'success' }}
         working-directory: functions
