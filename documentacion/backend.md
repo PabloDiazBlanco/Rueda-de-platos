@@ -475,22 +475,22 @@ devuelve nada y no lanza nunca. Va **al lado** del `console.warn` de cada sitio,
 | Código | Qué ha fallado | Qué mirar |
 |---|---|---|
 | `app.excepcion`, `app.promesa` | Un error que nadie ha recogido | `lugar`. Un error al pintar una pantalla la deja en blanco |
-| `app.cargar` | No se ha podido cargar la interfaz: se queda en «Cargando…» | `lugar` es el archivo que no ha llegado. Si coincide con una publicación, «Web publicada» en GitHub |
+| `app.cargar` | No se ha podido cargar la interfaz: se queda en «Cargando…» | `lugar` es el archivo que no ha llegado. Con `TypeError`, uno suelto puede ser un corte: con mala cobertura el navegador sigue diciendo que hay red, y basta con que falle un archivo. Si coincide con una publicación, «Web publicada» en GitHub |
 | `cuenta.entrar` | Entrar, crear la cuenta, recuperar la contraseña o verificar el correo (lo normal, como una contraseña mal, no se manda) | `causa`: `auth/unauthorized-domain` y `auth/invalid-api-key` son de la configuración, en Firebase → Authentication |
 | `cuenta.leerFirmas`, `cuenta.firmar` | Los consentimientos: no se puede entrar | `permission-denied`: las reglas publicadas |
 | `cuenta.eliminar` | «Eliminar cuenta» | El registro de `deleteaccount` a esa hora. Es un derecho: que no se quede sin atender |
-| `avisos.token` | Activar los avisos del móvil | `causa`: `messaging/token-subscribe-failed` suele ser del navegador o de una red que corta; si son muchos, la clave VAPID |
+| `avisos.token` | Activar los avisos del móvil | `causa`: `messaging/token-subscribe-failed` y `AbortError` suelen ser del navegador o de una red que corta; si son muchos, la clave VAPID |
 | `pago.abrir`, `pago.portal`, `ia.foto`, `ia.recetas` | La función ha fallado. **Un `internal` suelto puede ser un corte de red** (Firebase da el mismo código); varios seguidos, no | El registro de esa función a esa hora; si no tiene nada, el permiso público («Reglas de esta área», la región) |
 | `datos.cargar` | La cuenta no abre: pantalla de «Reintentar» | `permission-denied`: las reglas o App Check. `Error`: un documento que no se puede leer |
 | `datos.mudarComidas` | Pasar las comidas a sus meses (se reintenta en la visita siguiente) | Si se repite, `sincronizacion.md`, «Las comidas por meses en la app» |
 | `datos.copiarAntiguos` | Copiar a la cuenta lo guardado en el navegador antes de haberla | Solo pasa en aparatos de los primeros tiempos |
 | `datos.grande` | `data-v1` pasa de 700 KB: hay tiempo | `datos.md`, «Tamaño de data-v1»: buscar qué lo hincha |
 | `datos.tope` | `data-v1` ya no cabe: **alguien no puede guardar** | Lo mismo, con prisa. Sale junto a `motor.apartado` |
-| `motor.apartado` | Un cambio que no se ha podido guardar en la cuenta: **se queda solo en ese aparato** | `operacion` dice cuál. `permission-denied`: las reglas (¿una clave sin publicar?) o el tamaño; `invalid-argument`: el tamaño; `lanza`: un fallo del código; `vieja`: llevaba más de 400 días esperando |
+| `motor.apartado` | Un cambio que no se ha podido guardar en la cuenta: **se queda solo en ese aparato** | `operacion` dice cuál. Se vuelve a probar y a contar en cada visita: líneas iguales en días distintos pueden ser una sola persona con un solo cambio. `permission-denied`: las reglas (¿una clave sin publicar?) o el tamaño; `invalid-argument`: el tamaño; `lanza`: un fallo del código; `vieja`: llevaba más de 400 días esperando |
 | `motor.directa` | Corregir, borrar o importar entrenos. La pantalla dice que hace falta conexión, pero no era eso | Como `motor.apartado` |
 | `motor.operacion` | Un cambio que ni se ha llegado a hacer en la pantalla | `operacion` y `lugar`: es un fallo del código |
 | `motor.documentoPerdido` | Un documento que existía ha desaparecido, y la cuenta sigue: **grave** | Quién ha podido borrarlo (la consola, `administracion/`). Hay copias de seguridad de 7 días |
-| `motor.ilegible` | Un documento del servidor que no se puede leer | Lo ha escrito mal alguien (la consola, un fallo): no se escribe encima |
+| `motor.ilegible` | Un documento del servidor que no se puede leer, también un mes antiguo (la pantalla solo dice que falta) | Lo ha escrito mal alguien (la consola, un fallo), o una migración falla con unos datos viejos: no se escribe encima. Si empieza al publicar, es la migración |
 | `motor.escuchar`, `motor.enviar`, `motor.arrancar` | El motor no recibe, no envía o no arranca (reintenta solo) | `permission-denied`: las reglas o App Check. Sueltos, nada |
 | `motor.parado` | Más de 120 cambios por minuto: un bucle, y el motor deja de enviar | La `publicacion`: es un fallo nuevo del código |
 | `motor.colaLocal` | La cola de cambios del aparato no se puede leer, o no cabe | `QuotaExceededError`: el navegador, lleno. Uno suelto, nada |
