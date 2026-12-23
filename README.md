@@ -115,7 +115,8 @@ Rueda-de-platos/
 │   ├── suggestRecipes.js              «¿Qué cocino?»: recetas en dos modos (Gemini, con cuota)
 │   ├── suggestMeals.js                versión anterior de «¿Qué cocino?» (para copias sin actualizar)
 │   ├── sendWeighInReminders.js        push diario de recordatorio de pesaje (09:00)
-│   └── sendDefrostReminders.js        push nocturno para descongelar o comprar (21:30)
+│   ├── sendDefrostReminders.js        push nocturno para descongelar o comprar (21:30)
+│   └── registrarError.js              avisos de error de la app, a los registros de Google Cloud
 │
 ├── validacion/                      arnés de pruebas de regresión (no es parte de la app)
 │   ├── index.html
