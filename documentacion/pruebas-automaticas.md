@@ -283,7 +283,8 @@ Lo nuevo que se hace a propósito no va a la lista: lleva su excepción en el c�
 - `arguments-order` solo mira las funciones escritas con `function`, no las flechas, y `no-element-overwrite`, `o[k]` y
   `Map.set`, no `o.a`;
 - un `await` olvidado delante de una ayuda de las pruebas (`entrar(…)`, `enLaApp(…)`) no lo ve nadie: solo se miran los
-  `expect`;
+  `expect`, y solo los que van solos en su línea (no el de dentro de un `forEach` en una línea, detrás de un `&&` o con un
+  `.then` detrás);
 - `no-extra-arguments` se equivoca con una función que se cambia por otra más adelante (`let f = () => false`): es el
   único hallazgo apuntado que no es de complejidad.
 
