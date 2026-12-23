@@ -453,7 +453,7 @@ borran solos a los 30 días, y dos alertas que los leen mandan un correo a quien
 | Alerta | Filtro | Un correo como mucho cada |
 |---|---|---|
 | **Falla el servidor** | abajo, el primero | 1 hora |
-| **Falla la app** | abajo, el segundo | 3 horas |
+| **Falla la app** | abajo, el segundo | 2 horas |
 
 ```
 severity>=ERROR
