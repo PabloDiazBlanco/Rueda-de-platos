@@ -166,7 +166,7 @@ const REGLAS_DE_SONAR = {
 // expect.poll, sola en su línea.
 const COMPROBACIONES_QUE_ESPERAN =
   "^to(Be(Visible|Hidden|Enabled|Disabled|Checked|Attached|Editable|Empty|Focused|InViewport|OK)|" +
-  "Have(Text|URL|Count|Value|Values|Attribute|CSS|Class|Id|Title|Role|Screenshot|JSProperty|AccessibleName|AccessibleDescription)|" +
+  "Have(Text|URL|Count|Value|Values|Attribute|CSS|Class|Id|Title|Role|Screenshot|JSProperty|AccessibleName|AccessibleDescription|AccessibleErrorMessage)|" +
   "Contain(Text|Class)|Pass|MatchAriaSnapshot)$";
 const EXPECT_SIN_AWAIT = [
   `[callee.property.name=/${COMPROBACIONES_QUE_ESPERAN}/]`,
