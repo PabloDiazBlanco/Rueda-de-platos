@@ -4957,7 +4957,7 @@ function grupoTamanoDatos() {
       },
       {
         // Cada camino, con un almacén nuevo: leer, guardar, escribir en una transacción y recibir una foto. Con 716 800 no
-        // avisa ninguno; con 716 801, uno cada uno.
+        // avisa ninguno; con 716 801, uno cada uno, y dice si es lo guardado (leer y escuchar) o lo que se iba a escribir.
         nombre: "vigilarTamano avisa por los cuatro caminos (leer, guardar, transacción y escucha), y no avisa si cabe",
         ejecutar: async () => {
           const probar = async (texto) => {
@@ -4970,25 +4970,26 @@ function grupoTamanoDatos() {
             ];
             for (const camino of caminos) {
               const f = almacenCompleto({ [D]: camino === caminos[0] ? texto : "{}" });
-              let n = 0;
-              await camino(vigilarTamano(f, () => { n++; }), f);
-              veces.push(n);
+              const avisos = [];
+              await camino(vigilarTamano(f, (info) => avisos.push(info.leido ? "leido" : "escribir")), f);
+              veces.push(avisos.join("+") || "nada");
             }
             return veces.join(",");
           };
-          return comparar({ cabe: await probar(CABE), pasa: await probar(PASA) }, { cabe: "0,0,0,0", pasa: "1,1,1,1" });
+          return comparar({ cabe: await probar(CABE), pasa: await probar(PASA) }, { cabe: "nada,nada,nada,nada", pasa: "leido,escribir,escribir,leido" });
         },
       },
       {
         // El peor caso: un cambio que salta de golpe por encima del tope (1 048 577 bytes). El servidor lo rechaza, así que
-        // no vuelve por la escucha: hay que verlo al salir. El error llega igual a quien escribía y lo guardado no cambia.
+        // no vuelve por la escucha: hay que verlo al salir, sin decir que es lo guardado (M1 de la revisión). El error
+        // llega igual a quien escribía y lo guardado no cambia.
         nombre: "vigilarTamano ve también lo que el servidor rechaza por no caber, y no se come el error",
         ejecutar: async () => {
           const f = almacenCompleto({ [D]: "{}" }, { rechaza: true });
           const avisos = [];
-          const w = vigilarTamano(f, (info) => avisos.push(info.bytes));
+          const w = vigilarTamano(f, (info) => avisos.push(`${info.bytes}|${info.leido}`));
           const r = await resultadoDe(() => w.transaccion([D], () => ({ escribir: { [D]: "a".repeat(1048577) } })));
-          return comparar({ r, avisos: avisos.join(","), guardado: f.docs[D] }, { r: "invalid-argument", avisos: "1048577", guardado: "{}" });
+          return comparar({ r, avisos: avisos.join(","), guardado: f.docs[D] }, { r: "invalid-argument", avisos: "1048577|false", guardado: "{}" });
         },
       },
       {

@@ -1935,8 +1935,8 @@ async function entrarEnLaApp(user) {
   // enseña «Actualiza FoodDraft»). En la consola queda qué clave fue, sin ningún dato de la cuenta.
   // Por dentro, la alarma de tamaño (R3-a, logica/tamano-datos.js): si data-v1 se acerca al tope de un documento, una línea
   // en la consola, también sin ningún dato de la cuenta. Va por dentro para ver lo que de verdad se lee y se escribe.
-  const almacen = vigilarTamano(makeFirestoreStorage(user.uid), ({ clave, bytes, tope }) => {
-    console.warn(`Alarma de tamaño: ${clave} ocupa ${Math.round(bytes / 1024)} KB de los ${tope / 1024} que caben en un documento (${Math.round((bytes / tope) * 100)} %). Hay que repartirlo antes de que llegue: documentacion/datos.md, «Tamaño de data-v1».`);
+  const almacen = vigilarTamano(makeFirestoreStorage(user.uid), ({ clave, bytes, tope, leido }) => {
+    console.warn(`Alarma de tamaño: ${clave} ${leido ? "ocupa" : "ocuparía, con el cambio que se va a guardar,"} ${Math.round(bytes / 1024)} KB de los ${tope / 1024} que caben en un documento (${Math.round((bytes / tope) * 100)} %). Qué hacer: documentacion/datos.md, «Tamaño de data-v1».`);
   });
   window.storage = protegerVersiones(almacen, (info) => {
     console.warn(`Datos de una versión más nueva de la app en ${info.clave} (versión ${info.guardada}; esta copia conoce la ${info.conocida}): no se guarda nada hasta actualizar.`);

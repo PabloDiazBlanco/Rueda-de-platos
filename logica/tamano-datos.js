@@ -43,16 +43,18 @@ export function revisarTamano(clave, texto) {
 // (y, cuando exista, el registro de errores).
 // Mira lo que se lee **y** lo que se va a escribir. Con lo leído bastaría casi siempre (lo que se escribe vuelve por la
 // escucha), menos en el peor caso: un cambio que salta de golpe por encima del tope lo rechaza el servidor, así que nunca
-// vuelve, y es justo el que hay que ver.
+// vuelve, y es justo el que hay que ver. Por eso `info` lleva además `leido`: true si es lo que hay guardado; false si es
+// lo que se iba a escribir, que puede no llegar a guardarse nunca (decir que «ocupa» eso sería falso: revisión, M1).
+// `alSuperar` puede lanzar un error sin romper nada, pero si un día es asíncrona, su fallo lo tiene que recoger ella.
 export function vigilarTamano(almacen, alSuperar) {
   let avisado = false;
-  const mirar = (clave, texto) => {
+  const mirar = (clave, texto, leido) => {
     if (avisado) return;
     try {
       const info = revisarTamano(clave, texto);
       if (!info) return;
       avisado = true;
-      alSuperar(info);
+      alSuperar({ ...info, leido });
     } catch (e) {
       // Medir o avisar no puede romper una lectura ni un guardado.
     }
@@ -61,23 +63,23 @@ export function vigilarTamano(almacen, alSuperar) {
     ...almacen,
     async get(clave, ...resto) {
       const res = await almacen.get(clave, ...resto);
-      mirar(clave, res && res.value);
+      mirar(clave, res && res.value, true);
       return res;
     },
     set(clave, valor, ...resto) {
-      mirar(clave, valor);
+      mirar(clave, valor, false);
       return almacen.set(clave, valor, ...resto);
     },
     transaccion(claves, fn, ...resto) {
       return almacen.transaccion(claves, (leidos) => {
         const r = fn(leidos);
-        for (const [clave, texto] of Object.entries((r && r.escribir) || {})) mirar(clave, texto);
+        for (const [clave, texto] of Object.entries((r && r.escribir) || {})) mirar(clave, texto, false);
         return r;
       }, ...resto);
     },
     escuchar(clave, alFoto, ...resto) {
       return almacen.escuchar(clave, (foto) => {
-        mirar(clave, foto && foto.texto);
+        mirar(clave, foto && foto.texto, true);
         alFoto(foto);
       }, ...resto);
     },
