@@ -248,9 +248,9 @@ const CLAVE_DE_CADA_PAGINA = {
   "terminos.html": ["logica/i18n.js"],
 };
 
-// Comillas dobles o simples: `src="x"` y `src='x'`.
-const reSrcHref = /\s(?:src|href)=(["'])([^"']+)\1/g;
-// Y `<SCRIPT SRC="x">`: para el navegador es lo mismo, y sin la «i» un script de fuera escrito así no se miraría.
+// Comillas dobles o simples: `src="x"` y `src='x'`. Y en mayúsculas (`<SCRIPT SRC="x">`): para el navegador es lo mismo, y
+// sin la «i» lo escrito así no se miraría.
+const reSrcHref = /\s(?:src|href)=(["'])([^"']+)\1/gi;
 const reScriptSrc = /<script[^>]*\ssrc=(["'])([^"']+)\1/gi;
 
 const importmaps = {};
@@ -466,9 +466,9 @@ function importmapCallado(html) {
 }
 function babelDe(html) {
   for (const m of html.matchAll(/<script\b[^>]*>/gi)) {
-    const src = m[0].match(/\ssrc=(["'])([^"']+)\1/);
+    const src = m[0].match(/\ssrc=(["'])([^"']+)\1/i);
     if (!src || !src[2].includes("@babel/standalone")) continue;
-    const integrity = m[0].match(/\sintegrity=(["'])([^"']+)\1/);
+    const integrity = m[0].match(/\sintegrity=(["'])([^"']+)\1/i);
     return { src: src[2], integrity: integrity ? integrity[2] : null };
   }
   return null;
