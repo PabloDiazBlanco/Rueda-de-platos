@@ -510,21 +510,50 @@ function grupoMotor() {
         },
       },
       {
+        // El servidor ha cambiado y a este aparato aún no le ha llegado (las fotos, retenidas): aquí el cambio va bien, y al
+        // enviarlo, sobre lo del servidor, no. Dos a la vez, para que cada uno se cuente con su operación. Después, el otro
+        // documento pasa a no ser JSON.
+        nombre: "Un cambio que falla al aplicarlo sobre lo del servidor se cuenta con su operación; un documento ilegible al enviar, también",
+        ejecutar: async () => {
+          const m = crearMundo();
+          const nube = crearNube(m);
+          const A = crearAparato(m, nube);
+          const a = await abrir(m, A);
+          a.motor.hacer("crearCosa", { cosa: { id: "c0", nombre: "arroz" } });
+          await m.avanzar(10000);
+          A.retenerFotos = true;
+          nube.escribirACiegas(LISTA, JSON.stringify({ version: 1, cosas: "no es una lista" }));
+          a.motor.hacer("crearCosa", { cosa: { id: "c1", nombre: "pan" } });
+          a.motor.hacer("editarCosa", { id: "c0", cambios: { nombre: "arroz integral" } });
+          await m.avanzar(10000);
+          const apartados = a.errores.slice().sort().join(",");
+          const n = a.errores.length;
+          nube.escribirACiegas(DIARIO, "{roto");
+          a.motor.hacer("ponerDia", { fecha: D, valor: 1 });
+          await m.avanzar(1500);
+          return comparar(
+            { apartados, alEnviar: a.errores.slice(n).map((e) => e.split("|")[0]).join(","), sigueEnLaCola: a.motor.estado().pendientes },
+            { apartados: "motor.apartado|lanza|crearCosa,motor.apartado|lanza|editarCosa", alEnviar: "motor.ilegible", sigueEnLaCola: 1 }
+          );
+        },
+      },
+      {
         nombre: "Una operación que falla al hacerla, un suscriptor que falla y una directa que no se puede hacer también se cuentan",
         ejecutar: async () => {
           const m = crearMundo();
           const a = await abrir(m, crearAparato(m, crearNube(m)));
           a.motor.hacer("lanzar", {});
           a.motor.suscribir(DIARIO, () => { throw new Error("pantalla"); });
+          a.motor.suscribirEstado(() => { throw new Error("cabecera"); });
           a.motor.hacer("ponerDia", { fecha: D, valor: 1 });
           const directa = await resultadoDe(a.motor.directa("ponerDia", {}));
-          const antes = [...new Set(a.errores)].join(",");
+          const antes = [...new Set(a.errores)].sort().join(","); // el orden entre ellos da igual
           a.motor.cerrar();
           const n = a.errores.length;
           await resultadoDe(a.motor.directa("ponerDia", {}));
           return comparar(
             { antes, directa: directa.includes("no es una operación directa"), cerrado: a.errores.length - n },
-            { antes: "motor.operacion|lanza|lanzar,motor.suscriptor|pantalla|,motor.directa|ponerDia no es una operación directa: va por la cola (hacer)|ponerDia", directa: true, cerrado: 0 }
+            { antes: "motor.directa|ponerDia no es una operación directa: va por la cola (hacer)|ponerDia,motor.operacion|lanza|lanzar,motor.suscriptor|cabecera|,motor.suscriptor|pantalla|", directa: true, cerrado: 0 }
           );
         },
       },
