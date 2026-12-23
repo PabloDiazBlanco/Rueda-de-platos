@@ -214,23 +214,31 @@ día que entraron no se toca por esto. Cada una, en `REGLAS_DE_SONAR` de `eslint
 | `no-gratuitous-expressions` | Una condición que a esas alturas ya se sabe cómo sale |
 | `no-invariant-returns` | Una función con varios `return` que devuelve siempre lo mismo |
 | `no-extra-arguments` | Un argumento que la función no recibe: nadie lo mira |
+| `arguments-order` | `g(alto, ancho)` cuando la función recibe `(ancho, alto)` |
 | `no-use-of-empty-return-value` | Se usa lo que devuelve una función que no devuelve nada |
 | `non-existent-operator` | `a =- 1`: asigna -1, no resta |
 | `comma-or-logical-or-case` | `case 1 \|\| 2:` solo mira el 1 |
 | `no-unused-collection`, `no-empty-collection` | Una lista que se llena y no se lee, o que se lee y no se llena |
+| `no-collection-size-mischeck` | `a.length >= 0`: siempre es cierto |
 | `misplaced-loop-counter`, `no-useless-increment` | El contador que avanza no es el del bucle; `i = i++` se queda igual |
 | `no-unthrown-error` | `new Error("…")` sin `throw`: no pasa nada |
 | `stateful-regex` | La misma `/…/g` con `.test()` de dos textos: se acuerda de dónde iba |
+| `anchor-precedence` | `/^a\|b\|c$/`: el `^` solo vale para la `a` y el `$` para la `c` |
 | `no-hook-setter-in-body` | `setX()` en cada pintada: se repinta sin parar |
 | `no-useless-react-setstate` | `setX(x)`: no cambia nada |
 | `no-uniq-key` | `key={Math.random()}`: React lo rehace todo en cada pintada |
 | `no-incomplete-assertions` | En una prueba, `expect(x)` sin nada detrás |
-| `async-test-assertions` | Un `expect(…).toBeVisible()` de Playwright sin `await`: la prueba no lo espera |
 | `no-trivial-assertions` | `assert.ok(true)`: pasa siempre |
+
+Con ellas entró una que no es de Sonar, `no-restricted-syntax` en `ci/pruebas/` y `ci/pruebas-app/`: **un `expect` de
+Playwright sin `await`** (`expect(boton).toBeVisible()` o un `expect.poll`), que deja pasar la prueba aunque no se
+cumpla. Sonar tiene la suya (`async-test-assertions`), pero solo mira donde `expect` viene de `@playwright/test`, y en
+las pruebas de la app viene de `ayudas-app.mjs`: ahí se quedaba callada.
 
 **Las descartadas**, por grupos:
 - **de estilo o de medida**: cómo se escribe una flecha, textos repetidos, un `? :` dentro de otro, funciones o archivos
-  largos, nombres... No encuentran fallos, y chocan con cómo está escrita la app;
+  largos, nombres, cambiar el contador dentro del bucle (a veces es lo que toca), dos pruebas con el mismo nombre... No
+  encuentran fallos, y muchas chocan con cómo está escrita la app;
 - **las que repiten lo que ya hay**: con las recomendadas de ESLint (variables sin usar, valores que no se leen, un
   `else if` repetido, un `case` sin `break`), con Playwright (`test.only` en GitHub) o con lo que GitHub ya vigila (claves
   y contraseñas escritas en el código);
@@ -241,7 +249,10 @@ día que entraron no se toca por esto. Cada una, en `REGLAS_DE_SONAR` de `eslint
   `no-redundant-assignments`, y `super-linear-regex` (expresiones que podrían tardar mucho: marca hasta quitar lo que va
   entre paréntesis, sin mirar si el texto viene de fuera);
 - **las de seguridad de cosas que no usamos** (Amazon, cookies y cabeceras de un servidor propio, cifrado);
-- **las que aquí no pueden ver nada**: las que piden tipos de TypeScript y las que solo entienden otras librerías
+- **expresiones regulares mal escritas que casi no se dan** (una letra repetida entre corchetes, repetir el texto vacío):
+  funcionan, pero no valen lo que ocupan;
+- **las que aquí no pueden ver nada**: casi todas las que piden tipos de TypeScript (`arguments-order` y alguna más
+  funcionan sin ellos) y las que solo entienden otras librerías
   (`avoid-mutating-nested-properties-of-shallow-clones` parece hecha para nosotros, pero solo mira las copias de lodash;
   `no-same-argument-assert`, solo Chai). **No se quejan de que les falte algo: se quedan calladas.** Por eso cada regla
   elegida tiene en `reglas-eslint.test.mjs` un ejemplo que tiene que marcar, en un archivo de donde se usa, y otro
@@ -258,7 +269,8 @@ hallazgos había. Vive en `ci/`, así que no se publica. `npm run lint` la lee s
   `eslint-disable-next-line`, con su porqué) ni dejar un archivo que ya no existe. **Una regla que entra nueva** en la
   selección sí puede traer su lista en esa rama:
   `npm run lint -- --suppress-rule sonarjs/<regla>`;
-- **si se renombra un archivo de la lista**, se le cambia el nombre también en ella, a mano.
+- **si se renombra o se mueve un archivo de la lista**, se le cambia el nombre también en ella, a mano (podarla no basta:
+  lo viejo saldría como nuevo).
 
 Lo nuevo que se hace a propósito no va a la lista: lleva su excepción en el código, como con las demás reglas.
 
@@ -267,8 +279,11 @@ Lo nuevo que se hace a propósito no va a la lista: lleva su excepción en el c�
   una vieja baja del límite y en el mismo archivo entra otra que lo pasa, la cuenta no cambia y tampoco se nota;
 - mover algo viejo a otro archivo está permitido (se compara el total), así que arreglar una vieja y apuntar una nueva en
   la misma rama también pasaría: se ve en el cambio de la lista, y lo mira la revisión;
-- `async-test-assertions` solo mira donde `expect` se importa de `@playwright/test` (`ci/pruebas/`). En
-  `ci/pruebas-app/` viene de `ayudas-app.mjs`, y un `await` olvidado ahí no lo ve;
+- `stateful-regex` no ve el caso más corriente: un solo `.test()` con una `/…/g` dentro de un bucle o de un `.filter`;
+- `arguments-order` solo mira las funciones escritas con `function`, no las flechas, y `no-element-overwrite`, `o[k]` y
+  `Map.set`, no `o.a`;
+- un `await` olvidado delante de una ayuda de las pruebas (`entrar(…)`, `enLaApp(…)`) no lo ve nadie: solo se miran los
+  `expect`;
 - `no-extra-arguments` se equivoca con una función que se cambia por otra más adelante (`let f = () => false`): es el
   único hallazgo apuntado que no es de complejidad.
 

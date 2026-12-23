@@ -57,10 +57,11 @@ archivo de `ui/` fuera de `archivos.json`, el grupo «Carga de la interfaz»; un
 «Navegación por áreas»). Lo demás lo marcan las comprobaciones fijas de cada push
 (`node ci/comprobaciones-fijas.mjs`, también a mano): rutas con mayúsculas mal puestas, registros que faltan,
 librerías distintas entre páginas y `CACHE_NAME` o `CACHE_CDN` sin subir. Mover un archivo de `logica/` solo obliga
-a cambiar esas entradas: dentro, todo se importa por nombre corto. Y ESLint, en cada push, lee el código: lo que casi
-seguro es un fallo (un nombre sin declarar, un hook en un `if`...) y las reglas de esta página que se ven en el código
-(claves de texto en los cinco idiomas, colores y fuentes a mano, `localStorage` sin `try`, `storage.list()`, imports
-de `logica/`...): `documentacion/pruebas-automaticas.md`, «ESLint».
+a cambiar esas entradas (y su nombre en `ci/eslint-suppressions.json`, si está): dentro, todo se importa por nombre
+corto. Y ESLint, en cada push, lee el código: lo que casi seguro es un fallo (un nombre sin declarar, un hook en un
+`if`...), una función nueva demasiado enrevesada (complejidad cognitiva por encima de 15: se parte) y las reglas de
+esta página que se ven en el código (claves de texto en los cinco idiomas, colores y fuentes a mano, `localStorage` sin
+`try`, `storage.list()`, imports de `logica/`...): `documentacion/pruebas-automaticas.md`, «ESLint».
 
 ## Al escribir en `ui/`
 - Todo archivo con JSX: `import React from "react"`.
