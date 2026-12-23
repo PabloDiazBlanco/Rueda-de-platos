@@ -491,7 +491,7 @@ jsonPayload.message:"Error de la app: "
 
 - **Falla la app**: `codigo` dice qué estaba haciendo; `causa`, el tipo de fallo; `lugar`, dónde. Cuántas líneas iguales hay
   y si todas son del mismo navegador o de la misma `publicacion` separa un fallo de todos de uno suelto. `publicacion` es la
-  hora: el commit es el del último despliegue con éxito que se creó antes (GitHub → Actions, o el entorno `github-pages`).
+  hora: `node ci/que-habia-publicado.mjs <publicacion>` dice qué commit era (`pruebas-automaticas.md`, «La web publicada»).
   La línea de `lugar` es la del código ya transformado por Babel, no la del archivo: se ve abriendo ese archivo en las
   herramientas del navegador.
 - **Falla el servidor**: `resource.labels.service_name` dice qué función (en minúsculas) y el mensaje, qué ha pasado.

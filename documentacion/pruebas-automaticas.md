@@ -16,12 +16,17 @@ que se le pide mirar («Lo que no se comprueba», abajo).
 
 ```
 .github/workflows/calidad.yml   el flujo: qué se ejecuta en cada push y la publicación en Pages
+.github/workflows/web-publicada.yml  después de cada publicación, comprueba la web de verdad
 ci/package.json                 proyecto Node aparte (como functions/), con versiones fijas: Playwright, firebase-tools,
                                 ESLint (con @eslint/js, eslint-plugin-react-hooks y globals) y Stryker (core y api)
 ci/package-lock.json
 ci/comprobaciones-fijas.mjs     las comprobaciones sin navegador (solo Node y git, sin dependencias)
-ci/playwright.config.mjs        Playwright: sus dos grupos («navegador» y «app»), Chromium, el servidor de Python, de
-                                una prueba en una, informe y trazas
+ci/archivos-de-la-app.mjs       qué archivos son de la app y tienen que llegar a la web tal cual (una sola lista)
+ci/web-publicada.mjs            compara la web de verdad con el commit publicado y abre sus páginas
+ci/que-habia-publicado.mjs      qué commit estaba publicado a una hora
+ci/web-publicada.test.mjs       las pruebas de estos tres, con una web y un GitHub de mentira
+ci/playwright.config.mjs        Playwright: sus dos grupos («navegador» y «app») y el de la web de verdad («publicada»),
+                                Chromium, el servidor de Python, de una prueba en una, informe y trazas
 ci/pruebas/validacion.spec.mjs  validacion/ sin pantalla
 ci/pruebas/arranque.spec.mjs    index.html, privacidad.html y terminos.html arrancan sin errores
 ci/pruebas/ayudas.mjs           lo común: vigilar la consola, esperar sin colgarse, escribir en el resumen
@@ -81,6 +86,8 @@ de la app» y «Cobertura y mutación», abajo):
        `github-pages`), no el push anterior: si un push se quedó en rojo y otro lo tapa, el archivo nuevo sigue
        contando como nuevo. Si en `main` no se sabe qué está publicado, es un error: no se publica a ciegas.
      Basta con que sea distinto: «una vez por push que añada archivos».
+   - En el mismo trabajo, **los casos de la comprobación de la web publicada** (`npm run test:publicada`): su flujo solo
+     corre después de publicar, así que lo que se prueba en la rama son sus scripts («La web publicada», abajo).
 2. **En el navegador** (`npm run validacion`: el grupo «navegador» de Playwright, con Chromium, sin pantalla, de una
    prueba en una, menos de un minuto): sirve el repositorio con el servidor de Python en Linux (que distingue
    mayúsculas, como Pages). Es el mismo `http.server` que `.claude/launch.json`, con la cola de conexiones más larga
@@ -106,7 +113,8 @@ de la app» y «Cobertura y mutación», abajo):
 4. **Construir la web**: la misma compilación que hacía GitHub con «Deploy from a branch» (Jekyll, con los
    complementos de GitHub Pages), sin `ci/` ni `.github/`. Se publica exactamente lo mismo que antes, también los
    `.md` convertidos a `.html`. Después mira que **cada archivo de la app llega a la web compilada tal cual**, byte a
-   byte: Jekyll deja fuera lo que empieza por `_` o `.` y cambia lo que empieza por `---`. En una rama también corre
+   byte (la lista, en `ci/archivos-de-la-app.mjs`): Jekyll deja fuera lo que empieza por `_` o `.` y cambia lo que
+   empieza por `---`. En una rama también corre
    (sin publicar), para que un fallo se vea antes de llegar a `main`.
 5. **ESLint** (unos segundos): primero las pruebas de las reglas propias (`npm run test:eslint`) y después ESLint
    sobre todo el repositorio (`npm run lint`). Corren las dos aunque falle la primera. Lo que mira, abajo.
@@ -125,6 +133,8 @@ Después, solo en `main`:
 - **Publicar en GitHub Pages**, solo si lo anterior dice que sí. Si algo falla, la app real se queda como estaba.
   Al volver a lanzar solo este trabajo, GitHub no repite el anterior (reutiliza su «sí»), así que en un segundo
   intento lo vuelve a comprobar su primer paso, y si `main` ya va por otro commit, falla en vez de publicar.
+
+Y cuando la ejecución ha terminado y ha publicado, otro flujo mira la web de verdad («La web publicada», abajo).
 
 Dos pushes seguidos a una rama: el segundo cancela el primero. En `main` nunca se cancela la ejecución en marcha; si
 mientras tanto llegan varios pushes, GitHub deja en espera solo el último y cancela los de en medio sin correrlos (el
@@ -452,6 +462,39 @@ caso reducido al español (sin los otros cuatro idiomas), los que lo matan solo 
   nueva) y otra vez «GitHub Actions».
 - El entorno `github-pages` de GitHub solo admite publicar desde `main` (Settings → Environments).
 
+## La web publicada
+
+«Calidad» prueba el commit **antes** de publicarlo, en una copia. El flujo **«Web publicada»** (`web-publicada.yml`) mira
+después **lo que reciben los usuarios**. Arranca solo cuando «Calidad» termina en verde en `main`, con permisos de solo
+lectura, y hace tres cosas (`ci/web-publicada.mjs`):
+
+1. **Espera** a que `index.html` traiga una fecha `Last-Modified` igual o posterior al inicio de la publicación. Se mira la
+   fecha porque `index.html` no cambia en todas las publicaciones. También falla si la cabecera no está: GitHub no la
+   documenta, y de ella sale la `publicacion` de cada aviso del registro de errores (`backend.md`).
+2. **Compara** cada archivo de la app que sirve la web con el del commit, por el identificador que git da a su contenido
+   (si cambia un solo byte, cambia). Es la misma lista que «Construir la web». Los que no coinciden se vuelven a pedir.
+3. **Abre** las tres páginas sin sesión en la dirección real, con la misma prueba de arranque que «Calidad». Los errores de
+   consola de App Check y reCAPTCHA salen en el informe, pero no cuentan: a un navegador automático pueden negarle el
+   permiso. Una excepción sin capturar o un archivo nuestro que falta cuentan siempre.
+
+La espera y la comparación tienen **12 minutos** entre las dos: Pages deja copias de cada archivo de hasta 10. **No hay forma
+de saltárselas**: ni `?v=<commit>` ni `Cache-Control: no-cache` valen (una dirección nunca pedida recibe la misma copia, con
+su misma edad). Por eso se piden las direcciones normales, que además son las que abre la gente.
+
+- **Si falla**, la ejecución queda en rojo y GitHub avisa por correo a quien la lanzó, si tiene activados los avisos de
+  Actions. No vuelve atrás (`CLAUDE.md`), ni frena ni hace esperar al push siguiente: por eso es un flujo aparte.
+- **Si «Calidad» acaba en verde sin publicar** (`main` ya iba por otro commit), no comprueba nada y lo dice. **Si llega otra
+  publicación mientras comprueba**, se cancela y vale la nueva.
+- **Un cambio en `web-publicada.yml` no se puede probar en una rama**: GitHub solo arranca los flujos de este tipo con la
+  versión de `main`. Lo que se prueba antes son los scripts, con `web-publicada.test.mjs` y a mano («En el ordenador»).
+- Busca «Calidad» y «Publicar en GitHub Pages» **por su nombre**. Si cambia el del trabajo, sale en rojo y lo dice; si cambia
+  el del flujo, deja de arrancar sin avisar.
+
+**Qué había publicado a una hora**: `node ci/que-habia-publicado.mjs 2026-12-23T13:55:41Z`, sin instalar nada. Sirve para la
+`publicacion` de un aviso de error, que es la hora de `Last-Modified`. Da el commit de la última publicación creada antes de
+esa hora, contando solo las que acabaron **con éxito** (una que falló nunca llegó a la web). Sin la `Z`, es la hora del
+ordenador. GitHub borra a los ~90 días cómo acabó cada publicación; más atrás, dice que no se puede saber.
+
 ## Ramas en GitHub
 
 Cada subtarea sube **su rama** (nunca `main`) para que todo esto corra ahí sin llegar a nadie. A `main` solo llega
@@ -474,6 +517,10 @@ remoto (`git push origin --delete <rama>`).
    - **Arranque**: qué página no se pinta y la excepción o los errores de consola.
    - **`functions/`**: la salida de `node --test` de la prueba que falla.
    - **Construir la web**: qué archivo de la app no llega igual a la web compilada.
+   - **Web publicada** (su propio flujo): si la web sigue siendo la de antes, qué archivos no son los del commit y por qué
+     (otro contenido, un 404...), o qué página no arranca, con el informe en el artefacto **informe-publicada**. Lo que
+     falla ya está publicado, así que se mira primero la app real. Si allí va bien, suele ser algo pasajero (Pages o un
+     CDN lento): «Re-run failed jobs». Si no, se arregla hacia delante, con otro push.
    - **Pruebas de la app**: la prueba y la línea del paso que falla, con lo esperado y lo que había (el texto de un
      botón, por ejemplo), y una captura de cada pestaña abierta. «No se ha podido hablar con los emuladores» es que no
      estaban en marcha; «peticiones a la nube de Firebase», la red de seguridad: algo ha intentado hablar con el
@@ -526,6 +573,8 @@ Que todo esté en verde no quiere decir que la app funcione. Hoy no se prueba:
   Gemini, Stripe y los avisos, iPhone, la app instalada): para eso queda la prueba de humo de Pablo;
 - **las alertas de Google Cloud**: `test:errores` comprueba las líneas que escriben las funciones, no que la alerta las vea
   ni que llegue el correo. Se prueba a mano al crearlas (`backend.md`, «Registro de errores y alertas»);
+- **la web publicada, con sesión**: después de publicar se miran los archivos y que las páginas se pinten sin sesión, una vez.
+  No se entra en ninguna cuenta, y no hay una comprobación diaria: un CDN que se cae otro día no avisa;
 - **otros navegadores**: solo Chromium. WebKit (parecido a Safari, no es un iPhone) queda como opción si da pocos falsos
   fallos;
 - **el service worker** más allá de recargar una pestaña sin conexión (la prueba 6 de S2b): ni instalarlo, ni
@@ -569,6 +618,10 @@ Por eso `CLAUDE.md` mantiene que nada se sube sin verificarlo antes.
   servidor: si el puerto está ocupado (por ejemplo, la vista previa en el 8420), para con un error en vez de probar
   en silencio otra carpeta. Sin sesión, ninguna de las pruebas usa Firebase, así que vale cualquier puerto. En
   PowerShell, las variables se ponen antes con `$env:RAIZ_APP = "..."`.
+- **La web publicada**: con la misma copia de `ci/`, `RAIZ_APP=<ruta del repositorio> npm run publicada` mira lo que haya
+  publicado ahora (el clon tiene que tenerlo: `git fetch`). Solo pide páginas y archivos, como cualquier visita. Tarda unos
+  15 segundos, y hasta 12 minutos si algo no coincide. Pregunta a GitHub cuál es la última publicación; sin token deja 60
+  consultas por hora, de sobra. Sus casos: `node --test ci/web-publicada.test.mjs`, sin instalar nada.
 - **ESLint**: con la misma copia de `ci/` fuera de OneDrive (y `npm ci`). ESLint se lanza **desde la raíz del
   repositorio**, porque con `--config` toma las rutas de la carpeta desde donde se lanza; `RAIZ_APP` le dice a la
   configuración dónde está la app (los diccionarios, el importmap, el tema):

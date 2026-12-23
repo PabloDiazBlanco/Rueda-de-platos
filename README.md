@@ -172,7 +172,7 @@ cambio, se despliegan a mano.
 | **Gemini (`@google/genai`)** | lee tablas nutricionales de una foto y sugiere recetas con lo que hay en casa |
 | **Firebase Cloud Messaging** | notificaciones push: recordatorio de pesaje y aviso para descongelar |
 | **GitHub Pages** | hosting de la app |
-| **GitHub Actions** | pruebas automáticas en cada push (Playwright, emulador de Firebase) y publicación en Pages |
+| **GitHub Actions** | pruebas automáticas en cada push (Playwright, emulador de Firebase), publicación en Pages y comprobación de la web publicada |
 | **lucide-react** | iconos |
 
 ## Licencia
