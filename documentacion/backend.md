@@ -425,14 +425,23 @@ borran solos a los 30 días, y dos alertas que los leen mandan un correo a quien
 - **Nunca escribe** quién es, las cabeceras (la IP, el navegador entero), el mensaje del error ni lo recibido tal cual. Un
   campo que no conoce, o sin su forma, se tira y el resto se escribe. La forma es estricta para que no quepan un texto, un
   peso o un uid, pero no es una lista: una sola palabra en minúsculas pasa por `causa`. Las listas cerradas le tocan a la
-  app; esto es la segunda barrera.
-- **Un código, una causa o una operación nuevos no obligan a desplegar** si siguen esa forma: nombres del código, sin
-  cifras, tildes ni dos mayúsculas seguidas. Un navegador, un sistema o un campo nuevos, sí.
+  app; esto es la segunda barrera. `lugar` se tira también si es del período (`logica/periodo.js`, `ui/cuerpo/periodo.jsx`):
+  diría que en ese aparato se lleva.
+- **Limpia lo recibido antes de dárselo a la librería de Firebase**, que escribe por su cuenta lo que no entiende (un cuerpo
+  sin su `data` sale entero, y sin mirar App Check). Por eso `registrarError` no es el `onCall` a secas, sino una función
+  pequeña que lo envuelve. Dos cosas se quedan fuera, porque pasan antes o no son el cuerpo: con un JSON roto, el servidor
+  web de Google escribe el principio de lo recibido; y con un `Content-Type` raro o un token inventado, la librería escribe
+  un trozo de ellos. Son peticiones hechas a mano; la app no las manda.
+- **Un código, una causa o una operación nuevos no obligan a desplegar** si siguen esa forma: nombres del código de 27
+  letras como mucho, sin cifras ni tildes, y con una palabra de una sola letra como mucho entre dos (`pasarComidasAMeses`).
+  Una prueba pasa por la función los nombres de verdad de las operaciones y los motivos del motor. Un navegador, un sistema
+  o un campo nuevos, sí obligan.
 - **Exige App Check y no pide sesión**: fallar al entrar es de lo que más interesa. La app tiene que llamarla **sin**
   mandar la sesión: una caducada haría que la librería rechazara el aviso.
 - **200 líneas por hora de reloj** (`LINEAS_POR_HORA`), contadas en memoria, con una sola instancia. La primera que no cabe
   deja una línea `ERROR`, «Registro de errores lleno», y no se escribe más hasta la hora siguiente. Es un freno de gasto,
-  no un dato: si la función se apaga, la cuenta vuelve a cero.
+  no un dato: si la función se apaga, la cuenta vuelve a cero. Cuenta los avisos; la librería escribe además una línea
+  `DEBUG` por petición, que no tiene tope.
 - **Sin la IP en los registros**: Cloud Run apunta por su cuenta cada petición, con la IP y el navegador, y por la hora
   diría desde dónde ha fallado. Se quita con una exclusión en el enrutador de registros, solo para esta función (abajo).
 - **No son avisos «anónimos»**: si lo que falla es otra función (el pago, la foto), el registro de esa función tiene, a la
@@ -451,9 +460,15 @@ resource.type=("cloud_run_revision" OR "cloud_scheduler_job")
 NOT "Invalid request, unable to process."
 ```
 ```
+resource.type="cloud_run_revision"
+resource.labels.service_name="registrarerror"
 jsonPayload.tipo="error-app"
+jsonPayload.message:"Error de la app: "
 ```
 
+- **El segundo filtro pide las cuatro cosas**, y no solo `tipo`: en las demás funciones, la librería de Firebase escribe
+  entero un cuerpo sin su `data`, así que cualquiera podría poner ahí `tipo` y mandar correos. El mensaje no se puede
+  falsificar: lo pone siempre quien escribe la línea. Si se cambia el texto «Error de la app: », se cambia la alerta.
 - **Cualquier `ERROR` de una función manda un correo**: al escribir un `logger.error` nuevo, que sea algo que haya que
   mirar. Lo que se arregla solo, o lo que puede provocar cualquiera desde fuera, es `logger.warn`. Por eso `stripeWebhook`
   deja en `WARNING` una petición sin la cabecera `stripe-signature` (no es Stripe) y en `ERROR` una con la firma mal (puede
@@ -484,14 +499,16 @@ jsonPayload.tipo="error-app"
   - «…: no ha salido ningún aviso…»: las líneas `WARNING` de justo antes llevan el error de FCM de cada aparato.
   - «Registro de errores lleno»: o la app falla a mucha gente a la vez o alguien insiste a propósito. Las 200 líneas de
     esa hora lo dicen: con el segundo filtro, se mira si son del mismo código.
+  - «Data cannot be decoded from JSON», con un «Unhandled error» detrás: una petición hecha a mano con un token de App Check
+    bueno, no un fallo de la app. En `registrarError` no puede pasar.
   - «Unhandled error», o cualquier otra: la función ha fallado; la pila va en el mismo mensaje.
 - Una alerta no dice que algo **ha dejado de pasar** (que un día no salga ningún recordatorio): eso se mira en el registro
   de diagnóstico de «Notificaciones push».
 
 **Pruebas**: `npm run test:errores` (`pruebas-funciones/errores.test.js`), sin emulador ni red. Lee la línea de verdad, el
-JSON que guardaría Google Cloud: cada campo con lo que acepta y con un texto, un peso, un uid y casi su forma; que ni la
-sesión, ni las cabeceras, ni lo recibido salen en ninguna línea, tampoco en las de la librería; el límite por hora; App
-Check; el webhook sin firma, con una mala y con una buena, y la gravedad de los avisos del móvil que fallan. Sin
+JSON que guardaría Google Cloud: cada campo con lo que acepta y con un texto, un peso, un uid y casi su forma; las
+operaciones y los motivos de verdad, leídos de `logica/`; que ni la sesión, ni la IP, ni las cabeceras, ni lo recibido
+salen en ninguna línea, tampoco en las de la librería y con cuerpos mal hechos; el límite por hora; App Check; el webhook sin firma, con una mala y con una buena, y la gravedad de los avisos del móvil que fallan. Sin
 automatizar: la exclusión, las alertas y los correos, que solo existen en Google Cloud. Se prueban a mano al crearlos:
 una firma falsa al webhook tiene que mandar un correo, y abrir la dirección de una función en el navegador, no.
 
