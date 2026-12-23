@@ -45,13 +45,17 @@ fuera del despliegue. `functions/borrarCuenta.js` no es una función sino lo com
   `node -e "require('./index.js')"` carga y que las cinco pruebas siguen en verde; el `package-lock.json` nuevo no
   llega a producción hasta el siguiente `firebase deploy --only functions`. **Aquí no se apunta cuántos avisos
   hay**: el número caduca solo, porque los fallos se descubren en librerías que no han cambiado. Lo vigilan las
-  **alertas de Dependabot** (GitHub → Security), que llegan por correo cuando se conoce un fallo en una librería
-  de los `package-lock.json` de `functions/` o de `ci/` en `main`, o cuando una resulta ser maliciosa. Solo
-  avisan: las PR automáticas están apagadas a propósito, porque cada cambio va en su rama con su revisión. **No
-  ven** las librerías que la app pide a un CDN (React, Firebase, lucide y Babel, en `index.html`) ni el `firebase`
-  instalado en el ordenador, con el que se despliega. Antes de cada despliegue se lanza también la orden a mano.
-  El `npm audit` completo enseña además los de las herramientas de prueba (`@grpc/grpc-js`, por `firebase` y
-  `@firebase/rules-unit-testing`), que no se despliegan.
+  **alertas de Dependabot** (pestaña de seguridad del repositorio en GitHub): fallos conocidos y librerías
+  maliciosas en los `package-lock.json` de `functions/` y de `ci/` y en las acciones de los workflows, mirando
+  `main`. **Por correo solo llegan los fallos altos y críticos, y solo si la cuenta sigue el repositorio** (Watch,
+  con los avisos de seguridad); los demás se ven en la pestaña. Solo avisan: las PR automáticas están apagadas a
+  propósito, porque cada cambio va en su rama con su revisión. **No ven** las librerías que la app pide a un CDN
+  (React, Firebase, lucide y Babel, en `index.html`); de Firebase queda una pista, el `firebase` de las pruebas de
+  `functions/`, mientras sea la misma versión: si el aviso es de `firebase` o de `@firebase/…`, se mira si afecta
+  a la app. Tampoco ven el `firebase` instalado en el ordenador, con el que se despliega: los avisos de
+  `firebase-tools` en `ci/` sirven de pista, y se pone al día con `npm install -g firebase-tools`. Antes de cada
+  despliegue se lanza también la orden a mano. El `npm audit` completo enseña además los de las herramientas de
+  prueba (`@grpc/grpc-js`, por `firebase` y `@firebase/rules-unit-testing`), que no se despliegan.
 - **`firebase-admin` 14, en su forma modular**: `initializeApp` de `firebase-admin/app` (solo en `index.js`) y, en
   cada función, `getFirestore`, `FieldValue` y `FieldPath` de `firebase-admin/firestore`, `getAuth` de
   `firebase-admin/auth` y `getMessaging` de `firebase-admin/messaging`. La forma con espacios de nombres

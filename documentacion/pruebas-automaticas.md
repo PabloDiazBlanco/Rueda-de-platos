@@ -725,14 +725,20 @@ Las acciones de GitHub (`actions/checkout`…) van por su versión mayor (`@v7`)
 mayor no cambian nada que se use aquí.
 
 Las librerías de `ci/` tienen avisos de seguridad conocidos, algunos altos. Los vigilan las alertas de Dependabot
-(`backend.md`, «Dependencias al día»; las de poca importancia en herramientas de desarrollo las cierra GitHub
-solo), y `npm audit` en `ci/` los enseña. Los traen las herramientas: casi todos `firebase-tools` (los altos son
-de `tar`, que usa para empaquetar App Hosting, que aquí no se usa, y para compilar una pieza al instalarse) y el
-resto Stryker (`qs`, por `typed-rest-client`, y `minimatch`).
+(`backend.md`, «Dependencias al día»); GitHub cierra solo, sin avisar, las de ciertos tipos en herramientas de
+desarrollo (colgarse o gastar memoria), aunque sean altas, y `npm audit` en `ci/` las enseña todas. Los traen las
+herramientas: casi todos `firebase-tools` (los altos son de `tar`, que usa para empaquetar App Hosting, que aquí
+no se usa, y para compilar una pieza si no la encuentra ya hecha) y el resto Stryker (`qs`, por
+`typed-rest-client`, y `minimatch`, que también llega por `firebase-tools`).
+
 Se dejan a propósito: todo `ci/` corre solo en la máquina de GitHub o en el ordenador, con entradas propias (ni
 datos de usuarios ni nada que llegue de fuera), y nada de `ci/` se publica. Se revisan al subir de versión cada
-herramienta. Un aviso nuevo de `ci/` no corre prisa; uno de `functions/` que no sea de las herramientas de prueba,
-sí.
+herramienta.
+
+**Qué corre prisa**: un fallo en `ci/` o en las herramientas de prueba de `functions/`, no (salvo el de
+`firebase`, que puede ser también el de la app: `backend.md`); uno en lo que se despliega, sí. Una librería
+**maliciosa**, siempre y en cualquier sitio: hace daño con solo instalarse, y en el ordenador están las sesiones
+de `firebase` y de `gh`. No se instala nada más, se quita y se cambian las claves del ordenador donde haya estado.
 
 ## Lo que viene
 
