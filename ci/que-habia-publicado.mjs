@@ -19,14 +19,16 @@ const POR_PAGINA = 100;
 
 // Una consulta a la API de GitHub. El repositorio es público: no hace falta token, pero sin él GitHub solo deja 60
 // consultas por hora desde la misma conexión. En Actions va el del flujo (GH_TOKEN), que solo puede leer.
-async function pedirAGitHub(ruta) {
+// GITHUB_API_URL la pone Actions con la dirección de siempre; las pruebas, con la de su GitHub de mentira.
+export async function pedirAGitHub(ruta, { dormir = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   const token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN;
+  const api = process.env.GITHUB_API_URL || "https://api.github.com";
   let fallo;
   for (let intento = 1; intento <= 3; intento++) {
-    if (intento > 1) await new Promise((r) => setTimeout(r, 3000));
+    if (intento > 1) await dormir(3000);
     let respuesta;
     try {
-      respuesta = await fetch(`https://api.github.com/repos/${REPOSITORIO}/${ruta}`, {
+      respuesta = await fetch(`${api}/repos/${REPOSITORIO}/${ruta}`, {
         headers: { Accept: "application/vnd.github+json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         signal: AbortSignal.timeout(20 * 1000),
       });

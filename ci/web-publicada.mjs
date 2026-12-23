@@ -24,9 +24,11 @@ import { alResumen } from "./pruebas/ayudas.mjs";
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const RAIZ = process.env.RAIZ_APP ? path.resolve(process.env.RAIZ_APP) : path.resolve(AQUI, "..");
-const WEB = "https://pablodiazblanco.github.io/Rueda-de-platos/";
+// DIRECCION_WEB y LIMITE_SEGUNDOS son solo para las pruebas de este script (web-publicada.test.mjs), que lo lanzan entero
+// contra una web de mentira.
+const WEB = process.env.DIRECCION_WEB || "https://pablodiazblanco.github.io/Rueda-de-platos/";
 // Los 10 minutos de las copias y un margen. Es para la espera y la comparación juntas.
-const LIMITE = 12 * 60 * 1000;
+const LIMITE = Number(process.env.LIMITE_SEGUNDOS || 12 * 60) * 1000;
 const ENTRE_VUELTAS = 20 * 1000;
 const A_LA_VEZ = 8;
 
@@ -144,19 +146,23 @@ function abrirPaginas(web) {
 // - A mano (sin COMMIT): la última con éxito.
 // - En el flujo, la del commit de esa ejecución de «Calidad». Si la última con éxito es de otro commit, hay que
 //   distinguir dos casos: si este también se publicó, es que ya hay otra más nueva (`relevo`) y esta comprobación no
-//   vale; si no, GitHub aún no la ha apuntado como terminada, y se pregunta otra vez.
+//   vale; si no, GitHub aún no la ha apuntado como terminada, y se pregunta otra vez. Lo mismo si GitHub no contesta: un
+//   corte de unos segundos no dice nada de la web. A mano no se insiste: quien lo lanza ve el motivo al momento.
 export async function buscarPublicacion({ commit, listar = publicacionesConExito, dormir = esperarUnPoco, intentos = 6 }) {
   for (let intento = 1; ; intento++) {
     let ultima = null;
-    for await (const publicacion of listar()) {
-      ultima ??= publicacion;
-      if (!commit || publicacion.commit === commit) return { ...publicacion, relevo: ultima.commit === publicacion.commit ? null : ultima.commit };
-      // Este commit se acaba de publicar: si no está entre las últimas, no hace falta mirar meses de publicaciones.
-      if (ultima.creada - publicacion.creada > 30 * 24 * 60 * 60 * 1000) break;
+    let motivo = commit ? `GitHub no dice que ${commit.slice(0, 7)} se haya publicado con éxito.` : "GitHub no guarda ninguna publicación con éxito.";
+    try {
+      for await (const publicacion of listar()) {
+        ultima ??= publicacion;
+        if (!commit || publicacion.commit === commit) return { ...publicacion, relevo: ultima.commit === publicacion.commit ? null : ultima.commit };
+        // Este commit se acaba de publicar: si no está entre las últimas, no hace falta mirar meses de publicaciones.
+        if (ultima.creada - publicacion.creada > 30 * 24 * 60 * 60 * 1000) break;
+      }
+    } catch (e) {
+      motivo = `No se ha podido saber qué hay publicado: ${e.message}`;
     }
-    if (intento >= intentos) {
-      throw new Fallo(commit ? `GitHub no dice que ${commit.slice(0, 7)} se haya publicado con éxito.` : "GitHub no guarda ninguna publicación con éxito.");
-    }
+    if (!commit || intento >= intentos) throw new Fallo(`${motivo} La web no se ha comprobado.`);
     await dormir(10 * 1000);
   }
 }

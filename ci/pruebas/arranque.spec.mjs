@@ -69,7 +69,8 @@ for (const { ruta, que, pintada } of PAGINAS) {
     const bien = llega && !errores.length;
     alResumen(
       `### Arranque de ${ruta}\n\n${bien ? "✅" : "❌"} ${cabecera}` +
-        `${errores.length ? `, ${errores.length} error(es) en la consola` : ", consola sin errores"}\n\n` +
+        `${errores.length ? `, ${errores.length} error(es) en la consola` : ", consola sin errores"}` +
+        `${tolerados.length ? ` (de App Check, sin contar: ${tolerados.length})` : ""}\n\n` +
         (bien ? "" : "```\n" + informe + "\n```\n")
     );
 

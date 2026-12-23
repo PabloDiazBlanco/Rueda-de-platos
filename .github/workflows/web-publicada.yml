@@ -11,7 +11,8 @@ name: Web publicada
 
 on:
   workflow_run:
-    # Por su nombre: si cambia el de calidad.yml, este flujo dejaría de arrancar sin avisar.
+    # Por su nombre: si cambia el de calidad.yml, este flujo dejaría de arrancar sin avisar. Que coinciden lo mira en cada
+    # push ci/web-publicada.test.mjs.
     workflows: [Calidad]
     types: [completed]
     branches: [main]

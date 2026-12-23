@@ -2,13 +2,22 @@
 // mentira: `npm run test:publicada`, o `node --test ci/web-publicada.test.mjs` sin instalar nada. Corren en cada push.
 //
 // Hacen falta porque el flujo web-publicada.yml solo se ejecuta después de publicar: si dejara de ver un fallo, saldría
-// siempre en verde y nadie lo notaría. Cada caso rompe algo a propósito y mira que se diga, y con qué palabras.
+// siempre en verde y nadie lo notaría. Cada caso rompe algo a propósito y mira que se diga, y con qué palabras. Los
+// últimos lanzan el script entero y miran su código de salida, que es lo que pone la ejecución en rojo.
+//
+// Lo que no se prueba aquí es que Playwright abra las páginas (se pone uno de mentira): esa prueba es la misma de
+// «Calidad» (pruebas/arranque.spec.mjs), y en la dirección real solo se ve a mano o en el flujo.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
+import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { esDeLaApp } from "./archivos-de-la-app.mjs";
-import { publicacionesConExito, leerHora } from "./que-habia-publicado.mjs";
+import { pedirAGitHub, publicacionesConExito, leerHora } from "./que-habia-publicado.mjs";
 import { Fallo, archivosDelCommit, buscarPublicacion, compararArchivos, esperarPublicacion, idDeGit } from "./web-publicada.mjs";
 import { esDeAppCheck } from "./pruebas/ayudas.mjs";
 
@@ -16,6 +25,8 @@ const WEB = "https://ejemplo.test/app/";
 const FECHA = "Wed, 23 Dec 2026 13:55:41 GMT";
 const DESDE = new Date("2026-12-23T13:55:26Z");
 const dormir = async () => {};
+const AQUI = path.dirname(fileURLToPath(import.meta.url));
+const RAIZ = process.env.RAIZ_APP ? path.resolve(process.env.RAIZ_APP) : path.resolve(AQUI, "..");
 // Una sola vuelta (el límite ya ha pasado), o las que hagan falta, sin esperar de verdad entre ellas.
 const YA = { hasta: 0, pausa: 1, dormir };
 const CON_TIEMPO = { hasta: Date.now() + 60 * 1000, pausa: 1, dormir };
@@ -169,6 +180,146 @@ test("qué publicación se comprueba: la del commit, y si ya hay otra más nueva
   assert.equal((await buscarPublicacion({ commit: "bbbbbbb2", listar, dormir })).relevo, "ddddddd4");
   // Una que falló, o que GitHub aún no ha apuntado: nunca es un «ya hay otra más nueva», que saldría en verde.
   await assert.rejects(buscarPublicacion({ commit: "eeeeeee5", listar, dormir }), /no dice que eeeeeee se haya publicado/);
+});
+
+test("qué publicación se comprueba: un corte de GitHub no es un fallo de la web; si no vuelve, se dice que no se ha mirado", async () => {
+  let consultas = 0;
+  const corte = (veces) => async function* () {
+    if (++consultas <= veces) throw new Error("GitHub ha contestado 502");
+    yield* publicacionesConExito({ pedir: github(PUBLICACIONES) });
+  };
+  assert.equal((await buscarPublicacion({ commit: "ddddddd4", listar: corte(3), dormir })).commit, "ddddddd4");
+  assert.equal(consultas, 4);
+  await assert.rejects(buscarPublicacion({ commit: "ddddddd4", listar: corte(Infinity), dormir }), (e) => e instanceof Fallo && /502.*no se ha comprobado/.test(e.message));
+  // A mano, el motivo sale al momento (el límite de consultas sin token, por ejemplo).
+  consultas = 0;
+  await assert.rejects(buscarPublicacion({ commit: null, listar: corte(Infinity), dormir }), Fallo);
+  assert.equal(consultas, 1);
+});
+
+// Un servidor de verdad en este ordenador, que hace de web y de GitHub.
+async function conServidor(contestar, hacer) {
+  const servidor = http.createServer((peticion, respuesta) => contestar(decodeURIComponent(peticion.url), respuesta));
+  await new Promise((r) => servidor.listen(0, "127.0.0.1", r));
+  try {
+    return await hacer(`http://127.0.0.1:${servidor.address().port}`);
+  } finally {
+    servidor.closeAllConnections();
+    servidor.close();
+  }
+}
+
+test("la API de GitHub: ante un 5xx insiste, con pausas; ante un 404, no; y un error nunca se toma por datos", async () => {
+  const antes = process.env.GITHUB_API_URL;
+  const estados = [500, 502, 200, 404, 500, 500, 500];
+  const pausas = [];
+  const opciones = { dormir: async (ms) => pausas.push(ms) };
+  await conServidor(
+    (url, r) => r.writeHead(estados.shift(), { "content-type": "application/json" }).end('{"bien":true}'),
+    async (direccion) => {
+      process.env.GITHUB_API_URL = direccion;
+      try {
+        assert.deepEqual(await pedirAGitHub("x", opciones), { bien: true });
+        assert.deepEqual(pausas, [3000, 3000]);
+        await assert.rejects(pedirAGitHub("x", opciones), /contestado 404/);
+        assert.equal(pausas.length, 2);
+        await assert.rejects(pedirAGitHub("x", opciones), /contestado 500/);
+        assert.equal(estados.length, 0);
+      } finally {
+        if (antes === undefined) delete process.env.GITHUB_API_URL;
+        else process.env.GITHUB_API_URL = antes;
+      }
+    }
+  );
+});
+
+// El script entero, como lo lanza el flujo: una copia de ci/ con un Playwright de mentira, que solo apunta qué dirección le
+// dan y sale con el código que se le diga. Devuelve el código de salida, lo que ha escrito y esa dirección.
+async function lanzar({ cambiar = {}, fecha = FECHA, publicado = "HEAD", playwright = 0 } = {}) {
+  const git = (...args) => execFileSync("git", args, { cwd: RAIZ, maxBuffer: 64 * 1024 * 1024 });
+  const commit = git("rev-parse", "HEAD").toString().trim();
+  const lista = [{ id: 1, sha: commit, created_at: DESDE.toISOString() }];
+  if (publicado !== "HEAD") lista.unshift({ id: 2, sha: publicado, created_at: "2026-12-23T14:30:00Z" });
+
+  const copia = fs.mkdtempSync(path.join(os.tmpdir(), "web-publicada-"));
+  try {
+    fs.mkdirSync(path.join(copia, "pruebas"));
+    for (const f of ["archivos-de-la-app.mjs", "que-habia-publicado.mjs", "web-publicada.mjs", "pruebas/ayudas.mjs"]) fs.copyFileSync(path.join(AQUI, f), path.join(copia, f));
+    const falso = path.join(copia, "node_modules", "@playwright", "test");
+    fs.mkdirSync(falso, { recursive: true });
+    fs.writeFileSync(path.join(falso, "cli.js"), `console.log("PLAYWRIGHT " + process.env.WEB_PUBLICADA); process.exit(${playwright});`);
+
+    // Los archivos salen de git de una vez: uno a uno serían 182 procesos.
+    const archivos = archivosDelCommit(commit, RAIZ);
+    const lote = execFileSync("git", ["cat-file", "--batch"], { cwd: RAIZ, input: archivos.map((a) => a.id).join("\n") + "\n", maxBuffer: 256 * 1024 * 1024 });
+    const contenidos = {};
+    let desde = 0;
+    for (const { ruta, bytes } of archivos) {
+      const inicio = lote.indexOf("\n", desde) + 1;
+      contenidos[ruta] = lote.subarray(inicio, inicio + bytes);
+      desde = inicio + bytes + 1;
+    }
+
+    return await conServidor(
+      (url, r) => {
+        if (url.includes("/statuses")) return r.end(JSON.stringify([{ state: "success", created_at: DESDE.toISOString() }]));
+        if (url.startsWith("/repos/")) return r.end(JSON.stringify(lista));
+        const ruta = url.slice("/app/".length);
+        const contenido = cambiar[ruta] ?? contenidos[ruta];
+        return r.writeHead(contenido === undefined ? 404 : 200, { "last-modified": fecha }).end(contenido);
+      },
+      (direccion) =>
+        new Promise((resolver) => {
+          // Sin las variables de Actions: sus fallos a propósito saldrían en el resumen de la ejecución de verdad.
+          const env = { ...process.env, RAIZ_APP: RAIZ, COMMIT: commit, DIRECCION_WEB: direccion + "/app/", GITHUB_API_URL: direccion, LIMITE_SEGUNDOS: "1" };
+          for (const v of ["GITHUB_ACTIONS", "GITHUB_STEP_SUMMARY", "GH_TOKEN", "GITHUB_TOKEN"]) delete env[v];
+          execFile(process.execPath, [path.join(copia, "web-publicada.mjs")], { env, timeout: 60 * 1000 }, (error, salida, fallos) =>
+            resolver({ codigo: error ? error.code : 0, texto: salida + fallos, web: /PLAYWRIGHT (.*)/.exec(salida)?.[1], direccion: direccion + "/app/" })
+          );
+        })
+    );
+  } finally {
+    fs.rmSync(copia, { recursive: true, force: true });
+  }
+}
+
+test("el script entero: en verde solo si todo va bien, y abre las páginas en la dirección de la web", async () => {
+  const { codigo, texto, web, direccion } = await lanzar();
+  assert.equal(codigo, 0, texto);
+  assert.match(texto, /archivos de la app son los del commit/);
+  assert.equal(web, direccion);
+});
+
+test("el script entero: un byte cambiado, una fecha vieja o una página que no arranca acaban en rojo", async () => {
+  const [cambiado, viejo, pagina] = await Promise.all([
+    lanzar({ cambiar: { "sw.js": "otra cosa" } }),
+    lanzar({ fecha: "Wed, 23 Dec 2026 09:59:53 GMT" }),
+    lanzar({ playwright: 1 }),
+  ]);
+  assert.equal(cambiado.codigo, 1, cambiado.texto);
+  assert.match(cambiado.texto, /sw\.js: no es el del commit/);
+  assert.equal(viejo.codigo, 1, viejo.texto);
+  assert.match(viejo.texto, /sigue siendo de las 2026-12-23T09:59:53Z/);
+  assert.equal(pagina.codigo, 1, pagina.texto);
+  assert.match(pagina.texto, /Alguna página no arranca bien/);
+});
+
+test("el script entero: con otra publicación más nueva, acaba en verde diciendo que no ha comprobado nada", async () => {
+  const { codigo, texto, web } = await lanzar({ publicado: "fffffff0" });
+  assert.equal(codigo, 0, texto);
+  assert.match(texto, /Ya hay una publicación más nueva \(fffffff\)/);
+  assert.equal(web, undefined);
+});
+
+test("los nombres que busca web-publicada.yml existen en calidad.yml", () => {
+  // Si «Calidad» cambiara de nombre solo en su archivo, GitHub no volvería a arrancar la comprobación, y sin decirlo.
+  const leer = (f) => fs.readFileSync(path.join(RAIZ, ".github", "workflows", f), "utf8");
+  const [calidad, publicada] = [leer("calidad.yml"), leer("web-publicada.yml")];
+  const flujo = /^ {4}workflows: \[(.+)\]$/m.exec(publicada)?.[1];
+  const trabajo = /select\(\.name == "(.+?)"\)/.exec(publicada)?.[1];
+  assert.ok(flujo && trabajo, "web-publicada.yml ya no dice qué flujo y qué trabajo busca como se espera aquí");
+  assert.equal(/^name: (.+)$/m.exec(calidad)?.[1], flujo);
+  assert.ok(calidad.split("\n").includes(`    name: ${trabajo}`), `calidad.yml no tiene ningún trabajo «${trabajo}»`);
 });
 
 test("App Check: solo se toleran sus errores de consola y las respuestas de sus servidores", () => {
