@@ -712,7 +712,7 @@ S5b conecta lo de S5a. Desde entonces **`data-v1` está en la versión 2** y las
 - `cargar` espera la primera foto del servidor. Si la primera es de la caché, falla como el `getDoc` de hoy sin red
   (`useCargaInicial` enseña «Reintentar»): nunca se toma por una cuenta vacía (abrir sin conexión sigue como hoy, D-R4-8).
   Un documento ilegible falla como ilegible.
-- **Una foto de la caché no siempre es «sin conexión» de verdad.** Con caché en memoria, el SDK de Firestore (12.17.1) solo
+- **Una foto de la caché no siempre es «sin conexión» de verdad.** Con caché en memoria, el SDK de Firestore (12.17.1 y 12.19.0) solo
   da a una escucha nueva una foto de la caché si la caché ya tiene algo de ella o si se ha declarado fuera de línea
   («Offline»). Eso pasa en dos casos:
   - **al volver a entrar en la misma página** (cerrar sesión y entrar otra vez sin recargar), **siempre**, aunque haya red:

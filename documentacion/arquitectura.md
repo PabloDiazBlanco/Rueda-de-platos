@@ -422,6 +422,10 @@ propio importmap, con las rutas un nivel arriba (`"../logica/x.js"`), y carga la
 - Para probar el arranque sin conexión: DevTools → Network → «Disable cache» (simula la caché HTTP caducada) y
   «Offline», tras haber cargado la app con red con el service worker ya activo. El navegador del panel de
   Claude no registra service workers: esta prueba se hace en Chrome.
+- **Firebase, nunca la 12.17.0 ni la 12.17.1**: si la página se ocultaba mientras el SDK restauraba la sesión (abrir la app y
+  cambiar enseguida a otra), la inicialización de Auth fallaba («Database is closing/hidden»), `onAuthStateChanged` no
+  avisaba nunca y la app se quedaba en «Cargando…» hasta recargar. Se arregló en la 12.18.0. Lo comprueba
+  `ci/pruebas-app/arranque-oculto.spec.mjs`. Al cambiar de versión, la misma en `index.html` y en `sw.js`.
 - Para cambiar la versión de Babel: URL nueva y su `sha384` en `index.html` y `validacion/index.html` a la vez.
 - Si no se sube `CACHE_NAME` al añadir archivos, el service worker instalado no se reinstala y el archivo
   nuevo solo queda disponible sin conexión después de haberse pedido con conexión una vez (falla si alguien
