@@ -40,10 +40,12 @@ fuera del despliegue. `functions/borrarCuenta.js` no es una función sino lo com
   función, la pantalla da error al usarla.
 - **Dependencias al día**: `npm audit --omit=dev` mira solo lo que se despliega. Los arreglos compatibles se
   aplican con `npm audit fix` (nunca `--force`, que sube versiones mayores sin revisarlas) y después se
-  comprueba que `node -e "require('./index.js')"` carga y que `npm run test:reglas` sigue en verde; el
-  `package-lock.json` nuevo no llega a producción hasta el siguiente `firebase deploy --only functions`. Lo que se
-  despliega está a 0 avisos. El `npm audit` completo enseña uno alto de `@grpc/grpc-js` que solo está en las
-  herramientas de prueba (`firebase` → `@firebase/rules-unit-testing`): no se despliega.
+  comprueba que `node -e "require('./index.js')"` carga y que las cinco pruebas siguen en verde; el
+  `package-lock.json` nuevo no llega a producción hasta el siguiente `firebase deploy --only functions`. **Aquí no se
+  apunta cuántos avisos hay**: el número caduca solo, porque los fallos se descubren en librerías que no han cambiado.
+  Todavía nada lo mira por su cuenta: hay que lanzar la orden a mano, al menos antes de cada despliegue. El
+  `npm audit` completo enseña además los de las herramientas de prueba (`@grpc/grpc-js`, por `firebase` y
+  `@firebase/rules-unit-testing`), que no se despliegan.
 - **`firebase-admin` 14, en su forma modular**: `initializeApp` de `firebase-admin/app` (solo en `index.js`) y, en
   cada función, `getFirestore`, `FieldValue` y `FieldPath` de `firebase-admin/firestore`, `getAuth` de
   `firebase-admin/auth` y `getMessaging` de `firebase-admin/messaging`. La forma con espacios de nombres
