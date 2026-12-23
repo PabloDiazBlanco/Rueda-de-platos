@@ -250,7 +250,8 @@ const CLAVE_DE_CADA_PAGINA = {
 
 // Comillas dobles o simples: `src="x"` y `src='x'`.
 const reSrcHref = /\s(?:src|href)=(["'])([^"']+)\1/g;
-const reScriptSrc = /<script[^>]*\ssrc=(["'])([^"']+)\1/g;
+// Y `<SCRIPT SRC="x">`: para el navegador es lo mismo, y sin la «i» un script de fuera escrito así no se miraría.
+const reScriptSrc = /<script[^>]*\ssrc=(["'])([^"']+)\1/gi;
 
 const importmaps = {};
 const htmls = {};
@@ -464,7 +465,7 @@ function importmapCallado(html) {
   }
 }
 function babelDe(html) {
-  for (const m of html.matchAll(/<script\b[^>]*>/g)) {
+  for (const m of html.matchAll(/<script\b[^>]*>/gi)) {
     const src = m[0].match(/\ssrc=(["'])([^"']+)\1/);
     if (!src || !src[2].includes("@babel/standalone")) continue;
     const integrity = m[0].match(/\sintegrity=(["'])([^"']+)\1/);

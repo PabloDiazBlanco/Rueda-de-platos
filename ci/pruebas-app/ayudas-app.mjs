@@ -99,7 +99,7 @@ let cuentasCreadas = 0;
 export async function crearCuentaVerificada() {
   cuentasCreadas++;
   const email = `prueba-${Date.now()}-${cuentasCreadas}@fooddraft.test`;
-  const clave = `clave-${Math.random().toString(36).slice(2)}-${cuentasCreadas}`;
+  const clave = `clave-${crypto.randomUUID()}`;
   const alta = await json(
     await pedir(`${AUTH}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=clave-de-los-emuladores`, {
       method: "POST",

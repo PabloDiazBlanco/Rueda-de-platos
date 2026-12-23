@@ -86,7 +86,7 @@ test("S4: menús y despensa en dos aparatos, con la compra, las comidas hechas y
   await expect(b.getByText(ARROZ, { exact: true })).toHaveCount(0);
   await A.conConexion(false);
   await boton(a, "🛒 Lista de la compra").click();
-  await a.getByRole("checkbox", { name: new RegExp(ARROZ.replace(/[()]/g, "\\$&")) }).check();
+  await a.getByRole("checkbox", { name: ARROZ }).check();
   await expect(a.getByText(/^1 de \d+ comprados$/)).toBeVisible();
   await expect(indicadorGuardado(a)).toHaveText("Se guardará al volver la conexión", { timeout: LLEGA_EN });
   await b.waitForTimeout(3000);
