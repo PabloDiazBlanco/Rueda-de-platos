@@ -451,7 +451,8 @@ caso reducido al español (sin los otros cuatro idiomas), los que lo matan solo 
   «Run workflow» sobre `main` cuando el ajuste ya esté puesto.
 - **Salida de emergencia**: si Actions se rompe y urge publicar, se vuelve a poner «Deploy from a branch» (rama
   `main`, carpeta `/`) y Pages vuelve a publicar cada push como antes, sin pruebas. Cuando Actions vuelva, se
-  deja otra vez en «GitHub Actions».
+  deja otra vez en «GitHub Actions». Lo publicado así tampoco pasa por «Web publicada»: se mira a mano con `npm run
+  publicada` («En el ordenador»).
 - **Volver a publicar sin push**: Actions → Calidad → **«Run workflow» sobre `main`**, que siempre coge lo último de
   `main`. Volver a lanzar una ejecución vieja de `main` no publica nada si `main` ya va por otro commit (conserva su
   commit; lo comprueban «¿Sigue siendo lo último de main?» y, si se vuelve a lanzar solo «Publicar», su primer paso,
@@ -487,8 +488,10 @@ su misma edad). Por eso se piden las direcciones normales, que además son las q
   publicación mientras comprueba**, se cancela y vale la nueva.
 - **Un cambio en `web-publicada.yml` no se puede probar en una rama**: GitHub solo arranca los flujos de este tipo con la
   versión de `main`. Lo que se prueba antes son los scripts, con `web-publicada.test.mjs` y a mano («En el ordenador»).
-- Busca «Calidad» y «Publicar en GitHub Pages» **por su nombre**. Si cambia el del trabajo, sale en rojo y lo dice; si cambia
-  el del flujo, deja de arrancar sin avisar.
+- Busca «Calidad» y «Publicar en GitHub Pages» **por su nombre**. Si cambiara el del flujo, dejaría de arrancar sin avisar:
+  por eso un caso de `web-publicada.test.mjs` mira en cada push que los dos archivos dicen lo mismo.
+- **Si GitHub no contesta** al preguntarle qué hay publicado, insiste durante un par de minutos; si sigue sin contestar, sale
+  en rojo diciendo que la web no se ha comprobado.
 
 **Qué había publicado a una hora**: `node ci/que-habia-publicado.mjs 2026-12-23T13:55:41Z`, sin instalar nada. Sirve para la
 `publicacion` de un aviso de error, que es la hora de `Last-Modified`. Da el commit de la última publicación creada antes de
@@ -519,8 +522,8 @@ remoto (`git push origin --delete <rama>`).
    - **Construir la web**: qué archivo de la app no llega igual a la web compilada.
    - **Web publicada** (su propio flujo): si la web sigue siendo la de antes, qué archivos no son los del commit y por qué
      (otro contenido, un 404...), o qué página no arranca, con el informe en el artefacto **informe-publicada**. Lo que
-     falla ya está publicado, así que se mira primero la app real. Si allí va bien, suele ser algo pasajero (Pages o un
-     CDN lento): «Re-run failed jobs». Si no, se arregla hacia delante, con otro push.
+     falla ya está publicado, así que se mira primero la app real. Si allí va bien, suele ser algo pasajero (una copia
+     vieja de Pages que ha durado más de lo normal, o un CDN lento): «Re-run failed jobs». Si no, se arregla hacia delante, con otro push.
    - **Pruebas de la app**: la prueba y la línea del paso que falla, con lo esperado y lo que había (el texto de un
      botón, por ejemplo), y una captura de cada pestaña abierta. «No se ha podido hablar con los emuladores» es que no
      estaban en marcha; «peticiones a la nube de Firebase», la red de seguridad: algo ha intentado hablar con el
@@ -574,7 +577,8 @@ Que todo esté en verde no quiere decir que la app funcione. Hoy no se prueba:
 - **las alertas de Google Cloud**: `test:errores` comprueba las líneas que escriben las funciones, no que la alerta las vea
   ni que llegue el correo. Se prueba a mano al crearlas (`backend.md`, «Registro de errores y alertas»);
 - **la web publicada, con sesión**: después de publicar se miran los archivos y que las páginas se pinten sin sesión, una vez.
-  No se entra en ninguna cuenta, y no hay una comprobación diaria: un CDN que se cae otro día no avisa;
+  No se entra en ninguna cuenta, y no hay una comprobación diaria: un CDN que se cae otro día no avisa. Tampoco se vigila
+  App Check: sus errores no cuentan, así que si se rompiera para todos (la clave, el dominio) seguiría en verde;
 - **otros navegadores**: solo Chromium. WebKit (parecido a Safari, no es un iPhone) queda como opción si da pocos falsos
   fallos;
 - **el service worker** más allá de recargar una pestaña sin conexión (la prueba 6 de S2b): ni instalarlo, ni
