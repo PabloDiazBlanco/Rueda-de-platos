@@ -61,8 +61,8 @@ jobs:
     needs: publicacion
     if: needs.publicacion.outputs.publicado == 'true'
     runs-on: ubuntu-latest
-    # Hasta 12 minutos de espera, más instalar y abrir las páginas.
-    timeout-minutes: 25
+    # Hasta 12 minutos de espera, más instalar, abrir las páginas y lo que tarde GitHub en contestar.
+    timeout-minutes: 30
     permissions:
       contents: read
       deployments: read

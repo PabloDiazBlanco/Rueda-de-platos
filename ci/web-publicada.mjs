@@ -174,10 +174,11 @@ function avisarRelevo(commit, relevo) {
 }
 
 async function principal() {
+  const { commit, creada, relevo } = await buscarPublicacion({ commit: process.env.COMMIT || null });
+  // El límite cuenta desde aquí: si GitHub ha tardado en contestar, no se le quita tiempo a la espera de las copias.
   const inicio = Date.now();
   const hasta = inicio + LIMITE;
   const tardado = () => `${Math.round((Date.now() - inicio) / 1000)} s`;
-  const { commit, creada, relevo } = await buscarPublicacion({ commit: process.env.COMMIT || null });
   if (relevo) return avisarRelevo(commit, relevo);
   console.log(`Publicado: ${commit.slice(0, 7)}, a las ${enUTC(creada)}. Se comprueba ${WEB}`);
   try {
