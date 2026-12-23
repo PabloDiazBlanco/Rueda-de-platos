@@ -147,7 +147,9 @@ aparta (se quedan en el aparato, `sincronizacion.md`, «Envío»), la cabecera s
 esos cambios se pierden si se cierra sesión o se borran los datos del navegador.
 
 - **La alarma** (`logica/tamano-datos.js`, R3-a): al pasar de **700 KB** (`AVISO_DESDE`), una línea en la consola,
-  «Alarma de tamaño: …», con lo que ocupa y sin ningún dato de la cuenta. Una vez por sesión. Solo avisa: no frena ni
+  «Alarma de tamaño: …», con lo que ocupa y sin ningún dato de la cuenta. Una vez por sesión. Si
+  dice «ocuparía», lo ha visto en un cambio que se iba a guardar: puede que el servidor lo rechazara y lo guardado ocupe
+  mucho menos. Solo avisa: no frena ni
   cambia ningún guardado, y no enseña nada a quien usa la app, que no podría hacer nada con ello.
 - **Mide bytes**, como Firestore, y no caracteres: una tilde ocupa 2. El tope de las reglas (`tamanoMaximo`) va en
   caracteres, así que con textos en español Firestore rechaza antes que ellas.
