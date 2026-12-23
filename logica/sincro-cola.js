@@ -311,7 +311,7 @@ export function esErrorPermanente(err) {
 // ---------- La carga inicial: reintentarla sola si ha fallado por la conexión ----------
 // `motor.cargar` falla si la primera foto de una clave llega de la caché (sincro-motor.js, `errorSinConexion`): nunca se toma
 // un «no existe» de la caché por una cuenta vacía (riesgo D1). Pero esa foto no siempre quiere decir «sin conexión» de verdad.
-// Con el SDK de Firestore 12.17.1 y caché en memoria, una escucha nueva recibe primero la foto de la caché en dos casos:
+// Con el SDK de Firestore (12.17.1 y 12.19.0) y caché en memoria, una escucha nueva recibe primero la foto de la caché en dos casos:
 // - **Al volver a entrar en la misma página** (cerrar sesión y entrar otra vez sin recargar), aunque haya red y el SDK no
 //   esté fuera de línea: la caché en memoria aún tiene lo de la sesión anterior, y una escucha nueva da enseguida lo que
 //   tenga ahí. Pasa **siempre**: la primera vuelta de la carga falla entera y la siguiente ya tiene las fotos del servidor (los

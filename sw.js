@@ -26,8 +26,8 @@ const FILES_TO_CACHE = [
 // el navegador soporta FCM — si falla la carga (sin conexión la primera vez, navegador sin
 // soporte), el resto del service worker (caché offline de arriba) sigue funcionando igual.
 try {
-  importScripts("https://www.gstatic.com/firebasejs/12.17.1/firebase-app-compat.js");
-  importScripts("https://www.gstatic.com/firebasejs/12.17.1/firebase-messaging-compat.js");
+  importScripts("https://www.gstatic.com/firebasejs/12.19.0/firebase-app-compat.js");
+  importScripts("https://www.gstatic.com/firebasejs/12.19.0/firebase-messaging-compat.js");
 
   // El mismo proyecto que la página (auth-bootstrap.jsx): en el ordenador de desarrollo, el de pruebas, para que
   // las notificaciones se puedan probar en `localhost` con cuentas inventadas (R8); en cualquier otro host,
@@ -111,7 +111,7 @@ self.addEventListener("activate", (event) => {
 // los hosts de la lista (nunca Firestore, Authentication ni App Check, que son datos y llamadas en vivo), solo
 // GET y solo respuestas correctas y legibles (CORS: las de módulos y la de Babel con `crossorigin` lo son; el
 // `integrity` de Babel se sigue comprobando igual sobre la copia).
-const CACHE_CDN = "fooddraft-cdn-v1";
+const CACHE_CDN = "fooddraft-cdn-v2";
 function esLibreriaDeCDN(url) {
   if (url.hostname === "esm.sh" || url.hostname === "unpkg.com") return true;
   return url.hostname === "www.gstatic.com" && url.pathname.startsWith("/firebasejs/");

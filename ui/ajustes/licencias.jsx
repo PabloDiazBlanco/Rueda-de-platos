@@ -7,7 +7,7 @@
 //
 // Además, las librerías que carga la app, con su licencia comprobada el 26-oct-2026 en el archivo LICENSE /
 // package.json de la versión que carga index.html, en su importmap (React 18.3.1 y react-dom: MIT, Facebook;
-// lucide-react 0.383.0: ISC, Lucide Contributors y Cole Bemis por Feather; Firebase JS SDK 12.17.1:
+// lucide-react 0.383.0: ISC, Lucide Contributors y Cole Bemis por Feather; Firebase JS SDK 12.19.0:
 // Apache-2.0, Google) o en su <script> de Babel (Babel Standalone 7.29.11: MIT, Sebastian McKenzie y
 // colaboradores). Todas se cargan desde su CDN, no se copian al repositorio.
 import React, { useState } from "react";
