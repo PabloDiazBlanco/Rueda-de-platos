@@ -148,6 +148,7 @@ ui/estado/              hooks: datos.js (useDatos, usePremium, useCargaInicial, 
 ui/comun/               piezas reutilizadas: modal, tarjetas, idioma, categorias (iconos y colores),
                           cerrar-sesion, compartir (BotonCompartir), bloqueo-scroll (useBloqueoScroll), error-carga
                           (pantalla de reintento y «Actualiza FoodDraft»), aviso-motor (el aviso discreto de D-R4-2),
+                          aviso-politica (la política ha cambiado), registrar (registrarError, al registro de errores),
                           errores (mensajeErrorFuncion), meses-comidas (useMesesDeComidas: los meses de comidas que
                           enseña una pantalla),
                           mapa-corporal.jsx y sus trazados MIT (mapa-trazados.js), avatar.jsx (el chibi
@@ -195,7 +196,10 @@ versiones.js           versiones de lo guardado (R12): VERSIONES (la tabla de to
                          leerHistorialGuardado). Sin imports, para que auth-bootstrap.jsx no arrastre nada más al
                          arrancar
 tamano-datos.js        la alarma de tamaño de data-v1 (R3-a): revisarTamano (mide en bytes) y vigilarTamano (envuelve
-                         el almacén de Firestore y avisa una vez por sesión). Sin imports, por lo mismo
+                         el almacén de Firestore y avisa una vez por sesión y nivel). Sin imports, por lo mismo
+registro-errores.js    el registro de errores (R18): CODIGOS, CAUSAS, lugarDeLaPila, causaDe, prepararAviso (qué se manda
+                         de un fallo, y si se manda) y crearRegistroErrores (los límites de una visita). Sin imports,
+                         por lo mismo y porque ESLint lo carga en Node (backend.md)
 entorno-firebase.js    qué Firebase usa la app (producción, pruebas o los emuladores) según el host y `?emulador=1`, y
                          los puertos de los emuladores. Sin imports, por lo mismo que versiones.js
 despensa.js            stock de la despensa: zonas, menú confirmado, descontar y devolver comidas, tachar y
@@ -381,7 +385,10 @@ los módulos de `logica/`) se siguen resolviendo con el importmap. Lo usan `auth
 
 - Pide los archivos con `cache: "no-cache"` para no mezclar archivos nuevos y viejos tras un despliegue.
 - Un error de sintaxis dice en qué archivo está, y en las herramientas del navegador cada archivo aparece
-  con su nombre real.
+  con su nombre real (la línea `//# sourceURL`; `auth-bootstrap.jsx`, que Babel mete dentro de la página, la lleva escrita al
+  final). De ahí saca el registro de errores en qué archivo ha sido un fallo; Safari no le hace caso (`backend.md`).
+- Si falla al traer un archivo, el error lleva cuál era en `archivo`, y `archivosDeLaApp()` da la lista de los que se conocen (los
+  del importmap y los pedidos): las dos cosas son para el registro de errores.
 - **Caché del código transformado** (IndexedDB `fooddraft-codigo-transformado`): cada archivo se guarda con la
   clave `babel-<versión>|opciones-<VERSION_OPCIONES>|<SHA-256 de la fuente>`. La fuente se pide siempre (la
   caché nunca decide qué versión se usa) y solo se guarda tras ejecutarse la interfaz sin errores; sin

@@ -170,6 +170,7 @@ quedan `local/`, `.claude/` y lo que generan las herramientas.
 | Regla | Qué mira | Dónde |
 |---|---|---|
 | `clave-i18n` | Cada `t(idioma, "clave")` existe en los cinco diccionarios de `logica/i18n.js`. Con una plantilla o una suma (`` `feedback.${k}.asunto` ``), que alguna clave encaje (lo variable puede ir vacío) y que las que encajan estén en los cinco. También las claves que se escriben para pasarlas a `t()` más tarde en `labelKey`, `textoKey` y `tituloKey`, como propiedad de un objeto o como prop de un componente. Y `t("clave")` sin el idioma es un error | la app |
+| `codigo-de-error` | El código de `registrarError("…")` (también `window.registrarError`, y `apuntarError` y `errorDeFuncion`, que la llaman por dentro) está en `CODIGOS` de `logica/registro-errores.js` y se escribe tal cual, no en una variable: uno que no esté llegaría como «código desconocido» | la app |
 | `texto-en-jsx` | Nunca texto suelto en el JSX (entre etiquetas o entre llaves: `{"Guardar"}`, las dos ramas de un `? :`, lo de detrás de un `&&`, los trozos fijos de una plantilla), ni en los atributos que lee una persona (`title`, `placeholder`, `aria-label`, `alt`): saldría igual en los cinco idiomas. El CSS de un `<style>` no cuenta. Las palabras que no se traducen (unidades, marcas, la «x» de «3x») están en `TEXTOS_QUE_NO_SE_TRADUCEN` de `eslint.config.mjs`; las iniciales de los macros no, porque se traducen (`macro.letra.*`) | la app |
 | `color-del-tema` | Un color que el tema de Shell ya tiene, escrito a mano: se escribe `var(--…)` (también vale en un `fill` de SVG, dentro de la app) | `ui/` |
 | `color-a-mano` (aviso) | Un color que el tema no tiene: o va al tema, o es justo lo que toca (un color calculado) y lleva su excepción con el porqué | `ui/` |
@@ -321,7 +322,13 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
   enviar; `data-v1` se queda entero como lo dejó la otra copia (se compara el documento, no solo la versión), también al
   recargar, y la app vuelve cuando la cuenta vuelve a una versión que conoce.
 - `tamano-datos.spec.mjs`: la alarma de tamaño de `data-v1` (R3-a). Con una cuenta normal no sale; al pasar de 700 KB
-  sale una vez en la consola, sin recargar, y la app sigue guardando; al volver a abrir la app, otra vez.
+  sale una vez en la consola, sin recargar, y la app sigue guardando; al volver a abrir la app, otra vez. Al registro de
+  errores va solo su código.
+- `registro-errores.spec.mjs`: el registro de errores (R18), con rechazos de las reglas de verdad (el documento, a 5 caracteres
+  del tope). Una sesión normal no cuenta nada; un `data-v1` que ya no cabe, el cambio que se rechaza por eso y una corrección de
+  entreno rechazada dejan cada uno su aviso, con su código y su operación y sin nada de la cuenta. Se lee la línea de la consola
+  (`avisosDeError`), que es lo que se habría enviado; el envío de verdad se prueba a mano. Y el aviso de que la política ha
+  cambiado: una vez en cada aparato, y no a una cuenta nueva.
 
 **Vídeos y trazas, siempre**: cada pestaña graba su vídeo y cada aparato su traza (lo que pasó, paso a paso), salga
 bien o mal. En GitHub van en el artefacto **informe-app** de la ejecución (14 días): se descarga, se descomprime y se

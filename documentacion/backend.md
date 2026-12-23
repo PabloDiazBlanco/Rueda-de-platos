@@ -30,7 +30,7 @@ fuera del despliegue. `functions/borrarCuenta.js` no es una función sino lo com
 | `sendWeighInReminders` | programada, 09:00 Europe/Madrid | Push diario de recordatorio de pesaje a quien le toca ese día, a todos sus aparatos. Lee solo los buzones con el recordatorio activado y decide con lo que traen; solo abre `data-v1` si el buzón es de una app sin actualizar o está a medias |
 | `deleteAccount` | callable | Elimina la cuenta de verdad: cancela la suscripción de Stripe, borra `users/{uid}` entero (`recursiveDelete`) y la cuenta de Auth. La llama `window.deleteAccount` tras reautenticar |
 | `sendDefrostReminders` | programada, 21:30 Europe/Madrid | Push «revisa las comidas de mañana por si tienes que descongelar algo o comprar» a quien tenga el aviso activado (C8, gratis). Solo lee los buzones con ese aviso activado: ningún dato de la cuenta |
-| `registrarError` | callable, sin sesión | Escribe en los registros de Google Cloud un aviso pequeño de un fallo de la app, sin decir de quién es («Registro de errores y alertas», abajo). La app aún no la llama |
+| `registrarError` | callable, sin sesión | Escribe en los registros de Google Cloud un aviso pequeño de un fallo de la app, sin decir de quién es («Registro de errores y alertas», abajo). La llama `window.registrarError` |
 
 ## Reglas de esta área
 
@@ -435,9 +435,10 @@ borran solos a los 30 días, y dos alertas que los leen mandan un correo a quien
   un trozo de ellos. Son peticiones hechas a mano; la app no las manda.
 - **Un código, una causa o una operación nuevos no obligan a desplegar** si siguen esa forma: nombres del código de 27
   letras como mucho, sin cifras ni tildes, y con una palabra de una sola letra como mucho entre dos (`pasarComidasAMeses`).
-  Una prueba pasa por la función los nombres de verdad de las operaciones y los motivos del motor. Un navegador, un sistema
+  Una prueba pasa por la función los códigos y las causas de la app y los nombres de verdad de las operaciones y los motivos
+  del motor. Un navegador, un sistema
   o un campo nuevos, sí obligan.
-- **Exige App Check y no pide sesión**: fallar al entrar es de lo que más interesa. La app tiene que llamarla **sin**
+- **Exige App Check y no pide sesión**: fallar al entrar es de lo que más interesa. La app la llama **sin**
   mandar la sesión: una caducada haría que la librería rechazara el aviso.
 - **200 líneas por hora de reloj** (`LINEAS_POR_HORA`), contadas en memoria, con una sola instancia. La primera que no cabe
   deja una línea `ERROR`, «Registro de errores lleno», y no se escribe más hasta la hora siguiente. Es un freno de gasto,
@@ -447,6 +448,61 @@ borran solos a los 30 días, y dos alertas que los leen mandan un correo a quien
   diría desde dónde ha fallado. Se quita con una exclusión en el enrutador de registros, solo para esta función (abajo).
 - **No son avisos «anónimos»**: si lo que falla es otra función (el pago, la foto), el registro de esa función tiene, a la
   misma hora, el uid o la IP. Lo que se puede decir es que no llevan quién es.
+
+**En la app** (`logica/registro-errores.js`, sin imports y con casos en `validacion/`; `auth-bootstrap.jsx` lo crea lo primero
+de todo): `window.registrarError(codigo, error, { operacion })`, y en `ui/`, `registrarError` de `ui/comun/registrar.js`. No
+devuelve nada y no lanza nunca. Va **al lado** del `console.warn` de cada sitio, sin quitarlo.
+
+- **La app nunca manda un texto que venga de fuera del código.** Cada campo sale de una lista cerrada (`CODIGOS`, `CAUSAS`), de
+  un número con límites o de una forma fija. El mensaje del error no se manda: solo se mira para quitarlo de la pila. El caso
+  del «centinela» pasa un texto marcado por todos los códigos y comprueba que no sale.
+- **Un código nuevo** se añade a `CODIGOS`, con cuándo no se manda, y a la tabla de abajo. ESLint marca un
+  `registrarError("…")` que no esté (`codigo-de-error`).
+- **`lugar`**: el primer archivo de la app que sale en la pila. **En Safari (iPhone, iPad, Mac) solo se sabe si es de `logica/`**:
+  no hace caso de `sourceURL`, que es lo que da nombre al código que transforma Babel. Por eso, un error de una pantalla
+  (`app.excepcion`) no llega desde Safari; los demás códigos, sí, sin lugar.
+- **El período no sale del aparato**: de sus dos archivos no se manda el lugar, y de los que usan sus datos (`ARCHIVOS_SIN_LINEA` y
+  todo `ui/cuerpo/`), solo el archivo. Un caso busca quién los usa y falla si falta alguno en la lista.
+- **Límites**: cada código con su lugar y su operación, una vez por visita, y 10 en total. Un mismo error que pasa por dos sitios
+  cuenta en el primero. Sin conexión, esperan en la memoria; si se cierra la app, se pierden.
+- **Cómo viaja**: un `fetch` a mano y no `httpsCallable`, que mandaría la sesión. Si App Check no da su token o la función falla, se
+  abandona.
+- **En `localhost` y con los emuladores no se envía**: sale en la consola la línea que se habría enviado, «Registro de errores (aquí
+  no se envía): …». Un navegador automático (`navigator.webdriver`) tampoco envía nada en la web de verdad.
+- **Probar que llega**, en la app real: F12 → Consola → `registrarError("prueba.manual")`. Tiene que salir en el Explorador de
+  registros y llegar el correo.
+
+| Código | Qué ha fallado | Qué mirar |
+|---|---|---|
+| `app.excepcion`, `app.promesa` | Un error que nadie ha recogido | `lugar`. Un error al pintar una pantalla la deja en blanco |
+| `app.cargar` | No se ha podido cargar la interfaz: se queda en «Cargando…» | `lugar` es el archivo que no ha llegado. Si coincide con una publicación, «Web publicada» en GitHub |
+| `cuenta.entrar` | Entrar, crear la cuenta, recuperar la contraseña o verificar el correo (lo normal, como una contraseña mal, no se manda) | `causa`: `auth/unauthorized-domain` y `auth/invalid-api-key` son de la configuración, en Firebase → Authentication |
+| `cuenta.leerFirmas`, `cuenta.firmar` | Los consentimientos: no se puede entrar | `permission-denied`: las reglas publicadas |
+| `cuenta.eliminar` | «Eliminar cuenta» | El registro de `deleteaccount` a esa hora. Es un derecho: que no se quede sin atender |
+| `avisos.token` | Activar los avisos del móvil | `causa`: `messaging/token-subscribe-failed` suele ser del navegador o de una red que corta; si son muchos, la clave VAPID |
+| `pago.abrir`, `pago.portal`, `ia.foto`, `ia.recetas` | La función ha fallado. **Un `internal` suelto puede ser un corte de red** (Firebase da el mismo código); varios seguidos, no | El registro de esa función a esa hora; si no tiene nada, el permiso público («Reglas de esta área», la región) |
+| `datos.cargar` | La cuenta no abre: pantalla de «Reintentar» | `permission-denied`: las reglas o App Check. `Error`: un documento que no se puede leer |
+| `datos.mudarComidas` | Pasar las comidas a sus meses (se reintenta en la visita siguiente) | Si se repite, `sincronizacion.md`, «Las comidas por meses en la app» |
+| `datos.copiarAntiguos` | Copiar a la cuenta lo guardado en el navegador antes de haberla | Solo pasa en aparatos de los primeros tiempos |
+| `datos.grande` | `data-v1` pasa de 700 KB: hay tiempo | `datos.md`, «Tamaño de data-v1»: buscar qué lo hincha |
+| `datos.tope` | `data-v1` ya no cabe: **alguien no puede guardar** | Lo mismo, con prisa. Sale junto a `motor.apartado` |
+| `motor.apartado` | Un cambio que no se ha podido guardar en la cuenta: **se queda solo en ese aparato** | `operacion` dice cuál. `permission-denied`: las reglas (¿una clave sin publicar?) o el tamaño; `invalid-argument`: el tamaño; `lanza`: un fallo del código; `vieja`: llevaba más de 400 días esperando |
+| `motor.directa` | Corregir, borrar o importar entrenos. La pantalla dice que hace falta conexión, pero no era eso | Como `motor.apartado` |
+| `motor.operacion` | Un cambio que ni se ha llegado a hacer en la pantalla | `operacion` y `lugar`: es un fallo del código |
+| `motor.documentoPerdido` | Un documento que existía ha desaparecido, y la cuenta sigue: **grave** | Quién ha podido borrarlo (la consola, `administracion/`). Hay copias de seguridad de 7 días |
+| `motor.ilegible` | Un documento del servidor que no se puede leer | Lo ha escrito mal alguien (la consola, un fallo): no se escribe encima |
+| `motor.escuchar`, `motor.enviar`, `motor.arrancar` | El motor no recibe, no envía o no arranca (reintenta solo) | `permission-denied`: las reglas o App Check. Sueltos, nada |
+| `motor.parado` | Más de 120 cambios por minuto: un bucle, y el motor deja de enviar | La `publicacion`: es un fallo nuevo del código |
+| `motor.colaLocal` | La cola de cambios del aparato no se puede leer, o no cabe | `QuotaExceededError`: el navegador, lleno. Uno suelto, nada |
+| `motor.suscriptor` | Una pantalla ha fallado al recibir un dato | `lugar` |
+| `entreno.terminar` | «Guardar entreno» no ha guardado: el entreno sigue en curso | Suele venir con `motor.operacion`, que dice por qué |
+| `registro.codigoDesconocido` | Alguien ha llamado con un código que no está en la lista | No debería pasar: lo marca ESLint |
+| `prueba.manual` | Una prueba a mano | Nada |
+
+**Lo que no se ve** (puntos ciegos): que App Check falle a todo el mundo o que alguien lo tenga cortado (se ve en Firebase → App
+Check); un cambio que no sale nunca con un fallo que parece pasajero (el motor lo reintenta sin fin y la cabecera lo dice); que la
+app no llegue a arrancar (un CDN caído, un error de sintaxis en `auth-bootstrap.jsx`: al publicar, «Web publicada»); y los errores
+de pantalla en Safari.
 
 **Las dos alertas** (Google Cloud → Monitoring → Alertas; se crean a mano, no están en el repositorio):
 

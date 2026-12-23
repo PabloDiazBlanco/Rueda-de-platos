@@ -55,7 +55,7 @@ casos (`logica/datos-operaciones.js`, abajo, «Las operaciones de data-v1»), si
 | `logica/sincro-sellos.js` | Sellos (`_sellos`), comparar, poda de 400 días, el reloj del motor, `iguales` y `congelar`. Sin imports: lo importan las operaciones de cada área |
 | `logica/sincro-operaciones.js` | El registro (`crearRegistro`), los tres resultados, aplicar una operación, lo que hace cada intento de la transacción (`aplicarGrupo`), lo que se ve (`vistaDe`) y qué confirmadas salen (`confirmadasQueSalen`) |
 | `logica/sincro-cola.js` | La forma de la cola y sus decisiones: leerla, compactar, marcar estados, grupos de envío, ritmo, esperas, errores permanentes |
-| `logica/sincro-motor.js` | El motor (`crearMotor`): cola con cerrojos, escucha, envío, versiones, cerrar. No toca nada global: recibe la nube y el entorno (`entornoDelNavegador`), así que `validacion/` lo prueba entero con una nube falsa |
+| `logica/sincro-motor.js` | El motor (`crearMotor`): cola con cerrojos, escucha, envío, versiones, cerrar. Lo que falla lo dice en la consola (`avisar`) y, al lado, al registro de errores (`alError`, con un código `motor.*`; `backend.md`, «Registro de errores y alertas»). No toca nada global: recibe la nube y el entorno (`entornoDelNavegador`), así que `validacion/` lo prueba entero con una nube falsa |
 | `auth-bootstrap.jsx` | Crea el motor al entrar (`iniciarMotor`, `window.motor`), con el registro de la app (`registroDeLaApp`); `transaccion` y `escuchar` en `makeFirestoreStorage`; `window.arrancarMotor` (lo vuelve a arrancar si no se pudo); lo cierra al cerrar sesión, al eliminar la cuenta y al cambiar de cuenta; `navigator.storage.persist()` (abajo) |
 | `logica/versiones.js` | `protegerVersiones` envuelve también `transaccion` y `escuchar` (versión y pausa de «Eliminar cuenta», abajo) |
 | `logica/cuerpo-diario.js` | Las primeras claves y operaciones del registro (`CLAVES_CUERPO`, `OPERACIONES_CUERPO`): sueño, pasos y favoritos |
@@ -949,6 +949,9 @@ operaciones de verdad de Cuerpo, la cabecera, `porEnviar`, `sinGuardar` y `esper
 - **aparatos** con su `localStorage` (con cuota y el evento `storage` entre pestañas), sus cerrojos y su reloj (que
   puede ir adelantado), y **pestañas** con su motor. El tiempo es virtual (`mundo.avanzar(ms)`), así que los casos son
   deterministas. La nube va envuelta en el `protegerVersiones` de verdad.
+
+Lo que el motor da al registro de errores (`alError`) queda en `errores` de cada pestaña de prueba; sus casos están en
+`validacion/registro-errores-pruebas.js`.
 
 Para una clave nueva, copia un caso de dos aparatos y cambia las operaciones de prueba por las de verdad (como
 `grupoCuerpoDosAparatos`, con el registro de la app).

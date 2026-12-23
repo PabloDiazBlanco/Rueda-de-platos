@@ -21,6 +21,8 @@ cálculo puramente local.
   (`gemini-3.1-flash-lite`) está escrito en los dos archivos** (`analyzeFoodPhoto.js` y `suggestRecipes.js`): si Google lo retira, cámbialo en los dos.
 - La cuota mensual se reserva en una transacción de Firestore **antes** de llamar a Gemini y se devuelve si la
   llamada falla.
+- **Si no se entiende la respuesta de Gemini** (una foto borrosa), la función contesta `out-of-range` y no `internal`: no es un fallo
+  suyo, y así el registro de errores (`backend.md`) no lo cuenta. El texto que se ve es el mismo (`ui/comun/errores.js`).
 - **Las macros nunca vienen de la IA**: si se guarda una receta, las calcula la app con `composedMacros`.
 - Al cambiar lo que recibe una función, despliégala antes de subir la app (ver `backend.md`).
 - Lo que se manda a Gemini tiene que estar en la política de privacidad (`privacidad.*` en `logica/i18n.js`).

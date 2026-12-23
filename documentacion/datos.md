@@ -147,7 +147,10 @@ aparta (se quedan en el aparato, `sincronizacion.md`, «Envío»), la cabecera s
 esos cambios se pierden si se cierra sesión o se borran los datos del navegador.
 
 - **La alarma** (`logica/tamano-datos.js`, R3-a): al pasar de **700 KB** (`AVISO_DESDE`), una línea en la consola,
-  «Alarma de tamaño: …», con lo que ocupa y sin ningún dato de la cuenta. Una vez por sesión. Si
+  «Alarma de tamaño: …», con lo que ocupa y sin ningún dato de la cuenta, y un aviso al registro de errores, que manda un
+  correo a quien mantiene la app (`datos.grande`, sin el tamaño; `backend.md`). Al llegar al tope, otro (`datos.tope`): alguien ya
+  no puede guardar. Cada uno, una vez por sesión; si lo primero que ve ya no cabe, solo el segundo. El tope del aviso
+  (`LLENO_DESDE`) va 1 KB antes del de Firestore, que cuenta también los nombres del documento y del campo. Si
   dice «ocuparía», lo ha visto en un cambio que se iba a guardar: puede que el servidor lo rechazara y lo guardado ocupe
   mucho menos. Solo avisa: no frena ni
   cambia ningún guardado, y no enseña nada a quien usa la app, que no podría hacer nada con ello.
@@ -159,8 +162,7 @@ esos cambios se pierden si se cierra sesión o se borran los datos del navegador
 - **Si salta**: repartir `data-v1` en más documentos, con su migración, como se hizo con las comidas hechas. Lo que más
   crece ahora es el historial de peso (`pesoTracking.historial`). Con el uso normal no debería saltar (un año son unas
   decenas de KB): antes de repartir nada, mirar si es un fallo que lo está hinchando.
-- **Lo que no hace todavía**: avisar a quien mantiene la app. Hasta que haya un registro de errores (R18), solo se ve
-  abriendo la consola en esa cuenta. Solo vigila `data-v1`, no las demás claves.
+- **Lo que no hace**: decir de quién es (el aviso no lo lleva). Solo vigila `data-v1`, no las demás claves.
 
 ## Versiones y copias viejas de la app
 
@@ -374,6 +376,11 @@ alguna, enseña «Antes de empezar» (`ui/onboarding/antes-de-empezar.jsx`) con 
   un estudio concreto) sí va en las reglas y se publica antes de subir la app. **Al subir una versión, la que había
   pasa a `VERSIONES_ANTERIORES`**: las reglas no dejan listar, así que sin esa lista «Descargar mis datos» no sabría
   el nombre de las firmas de antes (`idsFirmasGuardadas`).
+- **La política de privacidad no tiene versión aquí**: `VERSIONES` es de los términos y del consentimiento de salud. Si cambia
+  de forma relevante (qué sale del aparato, para qué, con quién) sin tocar ninguno de los dos, no se vuelve a firmar nada, pero
+  se avisa dentro de la app, como promete ella misma: se pone la fecha en `POLITICA_ACTUALIZADA` (la misma que en
+  `privacidad.actualizado`; el día en que se publica) y sale una línea con su enlace, una vez en cada aparato, a quien aceptó los
+  términos antes de esa fecha (`avisarDeLaPolitica`, `ui/comun/aviso-politica.jsx`).
 - **Ajustes → «Privacidad»** (`ui/ajustes/privacidad.jsx`) enseña lo firmado, con su fecha (como número: día/mes/año;
   en euskera, año/mes/día, `fechaDeFirma`) y su versión (`resumenFirmas`), y los enlaces a los términos y la política.
 - **Retirar el consentimiento de salud equivale a eliminar la cuenta** (sin esos datos la app no funciona): el botón
@@ -441,6 +448,7 @@ en el dispositivo desde el que se elimina, las claves de esa cuenta (las que aca
 | `fooddraft:push-token-v1-borrado:<uid>` | El token de antes ya se borró de esta cuenta desde aquí | sí |
 | `fooddraft:avisos-estrenar-token` | Se cerró sesión en este navegador: revocar su token antes de volver a usar los avisos | no (es del navegador) |
 | `fooddraft:idioma` | Idioma antes de haber perfil | no |
+| `fooddraft:politica-vista` | La fecha del último cambio de la política de privacidad que este aparato ya ha avisado (`avisarDeLaPolitica`) | no |
 | `fooddraft:ultima-pantalla` | Última pantalla de cada área | no |
 | `fooddraft:resumen-lado`, `fooddraft:vista-despensa`, `fooddraft:vista-gimnasio`, `fooddraft:capas-gimnasio` | Vistas elegidas | no |
 | `fooddraft:aviso-stock-cerrado`, `fooddraft:agua-fregadero`, `fooddraft:puerta-gym`, `fooddraft:monitor-gym` | Avisos y juegos | no |
