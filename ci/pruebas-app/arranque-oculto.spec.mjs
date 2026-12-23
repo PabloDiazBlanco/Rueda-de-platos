@@ -16,7 +16,7 @@ function poderOcultarse() {
   Object.defineProperty(document, "hidden", { get: () => estado === "hidden", configurable: true });
   window.ponerVisibilidad = (nuevo) => {
     estado = nuevo;
-    document.dispatchEvent(new Event("visibilitychange"));
+    document.dispatchEvent(new Event("visibilitychange", { bubbles: true })); // como el de verdad, que sube hasta window
   };
 }
 
