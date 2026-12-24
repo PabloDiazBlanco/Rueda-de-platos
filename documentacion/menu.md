@@ -91,14 +91,14 @@ más (la fecha del menú, por ejemplo) es ya la versión 2. Las comidas hechas s
   (primero su carpeta, luego el resto; cantidad propuesta con las mismas kcal, redondeada sin pasar del
   ±10 %, editable) o marcar «no lo comí». Se marca para **hoy**, en `data.comidasCompletadas[fecha][tipo]` (desde R4 · S5b, guardado
   en el documento de su mes, `comidas-AAAA-MM-v1`; `data` lo junta: abajo, «Las comidas, por meses»),
-  con un registro `{ hecha: true, slotId, semana, dia, macros, planificado, cambios? }` (`registroComida`); los antiguos `true` los
+  con un registro `{ hecha: true, slotId, semana, dia, macros, planificado, raciones?, cambios? }` (`registroComida`); los antiguos `true` los
   convierte `migrateData` en `{ hecha: true }`. Las kcal del día y de cada comida enseñan lo comido de verdad
   en las comidas con cambios (`totalesDiaReal`). La despensa descuenta lo comido de verdad.
 - **«No la hice»** (`ui/menu/no-la-hice.jsx`; solo Menú completo): un enlace discreto al final del detalle, con dos respuestas, que
   se quitan tocándolas otra vez. Se guarda en el mismo sitio que «Hecha», con `hecha: false` (`registroNoHecha`):
   - **«No comí»**: `macros` a 0. El día se puede sumar (500 + 800 + 300 + 0) y en el menú esa comida cuenta 0 kcal;
   - **«Comí otra cosa»**: `otra: true` y sin `macros`. No se sabe cuánto fue: ese día se queda sin sumar ni juzgar, y en el menú la
-    comida sigue con las kcal del plan. Si lo comido está en el catálogo, «Cambié algo» lo cuenta mejor, y la pantalla lo dice;
+    comida sigue con las kcal del plan y la etiqueta «otra cosa». Si lo comido está en el catálogo, «Cambié algo» lo cuenta mejor, y la pantalla lo dice;
   - vale para **hoy y ayer**, y el día sale de la comida abierta (`fechaDeNoHecha`): la del lunes, abierta el martes, es la de ayer. En
     las demás no sale el enlace. «Hecha» y «Cambié algo» siguen siendo solo para hoy;
   - en el menú, un «No comí» pone su comida a 0 solo durante 14 días (`DIAS_DEL_MENU`): el menú son dos semanas, y si se sigue usando
@@ -108,9 +108,16 @@ más (la fecha del menú, por ejemplo) es ya la versión 2. Las comidas hechas s
 - **Lo planificado** (`planificado`, y `antes` en cada cambio): lo que propuso la app, no lo que queda después de tocar − y +
   (`huecoPropuesto`: la entrada del historial que contiene el hueco, que guarda las raciones propuestas; si no está, el hueco del
   menú, solo si se sabe que nadie ha cambiado sus raciones). Se calcula con el catálogo del momento de marcar. Si falta cualquier
-  pieza, `null`: una suma a medias parecería un plan más pequeño. Para **ayer**, el hueco solo se apunta si el menú se generó antes
-  de ese día: con uno de hoy (o de ayer mismo, que pudo ser después de esa comida) no se sabe qué tocaba, y `slotId`, `semana`, `dia`
-  y `planificado` quedan `null`.
+  pieza, `null`: una suma a medias parecería un plan más pequeño. Las raciones cambiadas con − y + van en `raciones`, con la propuesta y
+  la final.
+- **De qué comida es un «No la hice»** (`huecoDeNoHecha`). El menú no tiene fechas, solo semana 1 o 2 y día, y la pantalla se abre
+  siempre en la semana 1. Cuando no se sabe si la comida abierta era la de ese día, se guarda la respuesta con `slotId`, `semana`,
+  `dia` y `planificado` a `null`, el menú y la compra no se tocan, y el recuadro lo dice (si se sabe, dice la semana):
+  - **ayer**, si el menú se puso ayer mismo (pudo ser después de esa comida) o ya es de hoy;
+  - **sábado y domingo** de la semana en que se puso, si se puso después del lunes: lo normal es hacerlo para la semana siguiente, y
+    entonces «domingo» es el que viene;
+  - «se puso» es cuando se generó o, después de «Deshacer», cuando volvió (`_g`);
+  - si ese día ya había una marca que decía de qué comida era (y es del mismo día de la semana), se conserva: corregir no borra lo sabido.
 - **Con el motor de sincronización** (R4; `sincronizacion.md`):
   - **marcar y desmarcar una comida** (desde S2, `logica/datos-operaciones.js`) son `ponerComida` y `quitarComida` (con el
     día, que decide la pantalla al marcar; gana lo hecho más tarde en el mismo día y tipo; lo que ya está así no hace
