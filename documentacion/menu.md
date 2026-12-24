@@ -1,7 +1,7 @@
 # Menús: completo y simple
 
 Léelo antes de tocar `ui/menu/`, `ui/estado/menu.js`, `logica/menu-generador.js`, `seleccion.js`,
-`comida-calculo.js`, `comida-real.js`, el preentreno o los grupos del catálogo (`logica/grupos.js`,
+`comida-calculo.js`, `comida-real.js`, `menu-fechas.js`, el preentreno o los grupos del catálogo (`logica/grupos.js`,
 `ui/catalogo/grupo.jsx`; abajo, «Grupos del catálogo»).
 
 ## Archivos
@@ -11,6 +11,7 @@ Léelo antes de tocar `ui/menu/`, `ui/estado/menu.js`, `logica/menu-generador.js
 - `logica/menu-operaciones.js`: los menús como operaciones del motor de sincronización (R4, S4a): sus claves y su
   migración, `generarMenu`, `deshacerMenu` y `editarHueco`, el menú actual (`entradaActual`) y lo que manda cada pantalla
   (`opGenerar`, `opDeshacer`, `opHueco`). Abajo, «Con el motor de sincronización».
+- `logica/menu-fechas.js` y `ui/menu/fecha-menu.jsx`: la fecha del menú (abajo, «La fecha del menú»).
 - `ui/menu/selector-dia.jsx` (`SelectorDia`, `TarjetaDia`), `estadisticas.jsx` (`DayStatsPanel`),
   `generando.jsx` (animación de generar), `detalle-comida.jsx`, `cambie-algo.jsx`, `no-la-hice.jsx`, `lista-compra.jsx`,
   `historial.jsx`, `exportar.js` (`documentoMenu`).
@@ -44,18 +45,18 @@ Léelo antes de tocar `ui/menu/`, `ui/estado/menu.js`, `logica/menu-generador.js
 | Simple | `rueda-de-platos:menu-simple-v1` | `rueda-de-platos:history-simple-v1` | `data.listaCompraSimple`, con casillas |
 
 Estos cuatro documentos se guardan como una **lista suelta** (de huecos; el historial, de `{ id, generatedAt,
-slots }`, el más reciente primero), sin campo `version` (cuenta como la 1). **Desde R4 (S4a) van por el motor de
+slots, inicio? }`, el más reciente primero), sin campo `version` (cuenta como la 1). **Desde R4 (S4a) van por el motor de
 sincronización** (abajo, «Con el motor de sincronización»): su migración (`migrarMenu`, `migrarHistorial`,
 `logica/menu-operaciones.js`) lee también el **sobre** con versión, `{ version: 1, slots }` el menú y `{ version: 1, lista }`
 el historial (como `leerMenuGuardado` y `leerHistorialGuardado` de `logica/versiones.js`), quita lo que no es un hueco o
 una entrada, y cualquier otra forma, o un JSON roto (`siIlegible`), se ve como «sin menú» (el historial, vacío): no bloquea
 la app, porque no hay nada que proteger en ellos. Dentro de cada hueco van dos **marcas del motor**, campos técnicos que
-la exportación no saca: `_g` (cuándo se puso ese menú) y `_t` (cuándo se cambió cada ración). El historial no lleva
-marcas. Escribir el sobre es el paso 2 de R13, pendiente: va con el primer cambio de forma de un hueco del menú, y no antes de que
+la exportación no saca: `_g` (cuándo se puso ese menú) y `_t` (cuándo se cambió cada ración). Los huecos del historial no
+llevan marcas; cada entrada puede llevar la fecha del menú, `inicio`, y su marca, `_i` (cuándo se cambió). Escribir el sobre es el paso 2 de R13, pendiente: va con el primer cambio de forma de un hueco del menú, y no antes de que
 la protección de versiones lleve su tiempo en producción (una copia de antes no sabría abrir el sobre; `datos.md`,
 «Versiones y copias viejas de la app»). El sobre de la versión 1 solo puede llevar `version` y `slots` (o `lista`):
 estas copias guardan la lista suelta y borrarían cualquier otro campo del sobre sin bloquearse, así que uno con algo
-más (la fecha del menú, por ejemplo) es ya la versión 2. Las comidas hechas se ven en `data.comidasCompletadas[fecha][tipo]` (ver
+más es ya la versión 2 (la fecha del menú no lo ha necesitado: va dentro de cada entrada del historial, que se conserva entera). Las comidas hechas se ven en `data.comidasCompletadas[fecha][tipo]` (ver
 «Hecha y Cambié algo»); desde R4 · S5b se guardan por meses (abajo).
 
 ## Cómo funciona
@@ -77,6 +78,24 @@ más (la fecha del menú, por ejemplo) es ya la versión 2. Las comidas hechas s
 - **Un día a la vez**: sin ilustración de fondo; `SelectorDia` y `TarjetaDia`. Al abrir, hoy (con un punto
   mostaza en su botón); los botones de día cambian a la vez la tarjeta de macros y las comidas. El día
   elegido vive en el estado de la pantalla, no se guarda.
+- **La fecha del menú** (`logica/menu-fechas.js`, `ui/menu/fecha-menu.jsx`; igual en los dos menús, cada uno con la suya). `inicio` es
+  el lunes en que empieza la semana 1, en la entrada del historial de ese menú: así «Deshacer» lo trae con su fecha. **Si falta, no se
+  sabe**: los menús de antes, o los que genera una copia sin actualizar, no se fechan solos, y sin fecha todo sigue como antes de que
+  existiera.
+  - **Al generar** no se pregunta: de lunes a viernes, esta semana; sábado y domingo, la que viene (`inicioPorDefecto`). Si el menú que se
+    ve aún no ha empezado o se ha generado hoy, el nuevo hereda la suya, sin pasar del lunes que viene (`inicioAlGenerar`).
+  - **Una línea encima de los días** («Del 28 dic al 10 ene · Cambiar») y una ventana, «¿En qué semana estás?», con tres respuestas: la 1,
+    la 2 o todavía no. Es la misma pregunta para un menú sin fecha («Decirlo»).
+  - **Se abre en hoy**: la semana y el día de verdad, y «hoy» solo sale en ese día. Aún sin empezar, en su primer lunes. Lo que se elige
+    vale mientras no cambien el menú ni la fecha (`useDiaDelMenu`); a medianoche pasa solo al día nuevo si se estaba en hoy. Sin fecha, o
+    ya acabado, en la semana 1 y el día de la semana de hoy. El menú y su historial llegan por separado: `fechaConocida` recuerda la
+    fecha del mismo menú, para que la pantalla no salte al perderla un instante.
+  - **Al acabar las dos semanas** lo dice y ofrece repetirlo. **Repetir es un menú nuevo** (`opRepetir`: `generarMenu` con huecos de id
+    nuevo, los mismos platos y las raciones que se ven): moviendo solo la fecha, las comidas de la primera vuelta seguirían como hechas y
+    la compra saldría casi vacía. Por eso poner un lunes 14 días o más posterior al que tiene también repite (`opInicio`), y la ventana lo
+    avisa. No se ofrece si algún plato ya no está en el catálogo.
+  - Con fecha, la lista de la compra, lo que se comparte y «Ciclos anteriores» la dicen. **La cuenta de la compra no cambia**: una comida
+    pasada sin marcar sigue pendiente, porque tampoco se ha descontado de la despensa; quitarla escondería lo que falta a quien no marca.
 - **Tarjeta de macros del Menú completo** (`DayStatsPanel`, la «A sin aro»): el anillo cuenta solo el reparto
   de kcal entre macros; debajo, la pastilla del % de kcal; a la derecha, una barra por macro contra su
   objetivo (raya mostaza en el 100 %, escala hasta el 130 %, óxido por encima del 110 %). Sin objetivos, las
@@ -91,7 +110,7 @@ más (la fecha del menú, por ejemplo) es ya la versión 2. Las comidas hechas s
   (primero su carpeta, luego el resto; cantidad propuesta con las mismas kcal, redondeada sin pasar del
   ±10 %, editable) o marcar «no lo comí». Se marca para **hoy**, en `data.comidasCompletadas[fecha][tipo]` (desde R4 · S5b, guardado
   en el documento de su mes, `comidas-AAAA-MM-v1`; `data` lo junta: abajo, «Las comidas, por meses»),
-  con un registro `{ hecha: true, slotId, semana, dia, macros, planificado, raciones?, cambios? }` (`registroComida`); los antiguos `true` los
+  con un registro `{ hecha: true, slotId, semana, dia, fechaMenu?, macros, planificado, raciones?, cambios? }` (`registroComida`); los antiguos `true` los
   convierte `migrateData` en `{ hecha: true }`. Las kcal del día y de cada comida enseñan lo comido de verdad
   en las comidas con cambios (`totalesDiaReal`). La despensa descuenta lo comido de verdad.
 - **«No la hice»** (`ui/menu/no-la-hice.jsx`; solo Menú completo): un enlace discreto al final del detalle, con dos respuestas, que
@@ -100,7 +119,8 @@ más (la fecha del menú, por ejemplo) es ya la versión 2. Las comidas hechas s
   - **«Comí otra cosa»**: `otra: true` y sin `macros`. No se sabe cuánto fue: ese día se queda sin sumar ni juzgar, y en el menú la
     comida sigue con las kcal del plan y la etiqueta «otra cosa». Si lo comido está en el catálogo, «Cambié algo» lo cuenta mejor, y la pantalla lo dice;
   - vale para **hoy y ayer**, y el día sale de la comida abierta (`fechaDeNoHecha`): la del lunes, abierta el martes, es la de ayer. En
-    las demás no sale el enlace. «Hecha» y «Cambié algo» siguen siendo solo para hoy;
+    las demás no sale el enlace. Con la fecha del menú, un día suyo solo tiene una comida (la de esa fecha, no la de la otra semana), y en
+    un día que no es del menú se puede contestar igual, sin decir de qué comida era. «Hecha» y «Cambié algo» siguen siendo solo para hoy;
   - en el menú, un «No comí» pone su comida a 0 solo durante 14 días (`DIAS_DEL_MENU`): el menú son dos semanas, y si se sigue usando
     después, esa comida es ya la de otra vuelta. Un «No comí» de otra vuelta tampoco deja ver lo cambiado en una anterior.
 - **Qué se lee de una marca: dos preguntas, dos funciones** (`logica/comida-real.js`). ¿Se hizo? `estaHecha`. ¿Cuánto se comió?
@@ -110,9 +130,10 @@ más (la fecha del menú, por ejemplo) es ya la versión 2. Las comidas hechas s
   menú, solo si se sabe que nadie ha cambiado sus raciones). Se calcula con el catálogo del momento de marcar. Si falta cualquier
   pieza, `null`: una suma a medias parecería un plan más pequeño. Las raciones cambiadas con − y + van en `raciones`, con la propuesta y
   la final.
-- **De qué comida es un «No la hice»** (`huecoDeNoHecha`). El menú no tiene fechas, solo semana 1 o 2 y día, y la pantalla se abre
-  siempre en la semana 1. Cuando no se sabe si la comida abierta era la de ese día, se guarda la respuesta con `slotId`, `semana`,
-  `dia` y `planificado` a `null`, el menú y la compra no se tocan, y el recuadro lo dice (si se sabe, dice la semana):
+- **De qué comida es un «No la hice»** (`huecoDeNoHecha`). Cuando no se sabe si la comida abierta era la de ese día, se guarda la
+  respuesta con `slotId`, `semana`, `dia` y `planificado` a `null`, el menú y la compra no se tocan, y el recuadro dice por qué
+  (`motivoSinHueco`; si se sabe, dice la semana). **Con la fecha del menú** no se sabe en dos casos: ese día no es de este menú, o es
+  ayer y el menú se puso ayer u hoy (pudo ser después de esa comida). **Sin fecha**, en estos:
   - **ayer**, si el menú se puso ayer mismo (pudo ser después de esa comida) o ya es de hoy;
   - **sábado y domingo** de la semana en que se puso, si se puso después del lunes: lo normal es hacerlo para la semana siguiente, y
     entonces «domingo» es el que viene. Límites: si se hace entre semana para la siguiente, los días que quedan de esa se dan por suyos; y
@@ -120,6 +141,7 @@ más (la fecha del menú, por ejemplo) es ya la versión 2. Las comidas hechas s
   - «se puso» es cuando se generó o, después de «Deshacer», cuando volvió (`_g`);
   - si ese día ya había una marca que decía de qué comida era (y es del mismo día de la semana), manda ella aunque esté
     abierta la de la otra semana o la de un menú nuevo: es una corrección. Para apuntar otra comida, se quita la marca y se pone otra vez.
+    La excepción: si el menú tiene fecha y lo marcado es otra comida suya, se marcó con la fecha mal puesta, y manda la que toca ese día.
 - **Con el motor de sincronización** (R4; `sincronizacion.md`):
   - **marcar y desmarcar una comida** (desde S2, `logica/datos-operaciones.js`) son `ponerComida` y `quitarComida` (con el
     día, que decide la pantalla al marcar; gana lo hecho más tarde en el mismo día y tipo; lo que ya está así no hace
@@ -237,6 +259,10 @@ lo pasó a «X veces» no vuelve a poner el patrón.
 
 ## Limitaciones conocidas
 
+- La fecha del menú: la que se pone sola es una suposición (quien genera un jueves para la semana siguiente tiene que cambiarla); generar en
+  fin de semana quita de la vista el menú que aún se usa sábado y domingo («Deshacer» lo recupera, pero quita el nuevo); generado a mitad
+  de semana, la compra de esa semana cuenta también los días de antes de generarlo; cambiar la fecha no rehace el `fechaMenu` de lo ya
+  marcado; y un menú repetido conserva las raciones de hace dos semanas, aunque hayan cambiado los objetivos, y su `planificado` parte de ellas.
 - Rachas: el motor sortea cada comida por separado y puede repetir el mismo carbohidrato o verdura varias
   veces seguidas (aparcado a propósito; `local/diagnostico-2026-10/07-datos-y-deuda.md`, B2).
 - Grupos (apuntado para Pablo, fuera del diseño 14): «Repetir el cuestionario» sustituye todos los platos del catálogo,
