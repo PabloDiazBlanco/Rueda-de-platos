@@ -345,9 +345,12 @@ de ese momento, para no perder el valor de antes. Un perfil muy antiguo con `act
   cambio puede quedar en el día anterior ya apuntado, que es posterior al del calendario de allí;
 - las fechas que salen de un sello o de una operación de antes (sin su día) son días **UTC**, no locales: a medianoche pueden ir un día
   adelante o atrás;
-- con el reloj de un aparato a más de un día de la hora real, sus cambios quedan con esa fecha mala, y puede haber `apartadas`;
+- con el reloj de un aparato a más de un día de la hora real, sus cambios quedan con esa fecha mala, y puede haber `apartadas`
+  (están en `datos.json`, no en la tabla `decisiones`). Una entrada en el futuro se queda ahí hasta el siguiente cambio de ese dato, y
+  mientras haya una de `zona` no se apunta ninguna otra zona;
 - unos objetivos que cambiaron solo por el cambio de año (la edad: 6-10 kcal) pueden llevar una fecha anterior;
-- de dos cambios seguidos desde una copia vieja queda el último;
+- de dos cambios seguidos desde una copia vieja queda el último; y uno hecho desde ella el mismo día UTC que uno ya apuntado lo sustituye,
+  aunque allí fuera ya el día siguiente;
 - un cambio que pierde frente a otro más nuevo de otro aparato solo queda en el historial si llegó antes que él;
 - `objetivos` son los que la app tenía guardados, con los que trabajaban los menús. Si se recalibran las fórmulas, los nuevos entran con
   el siguiente cambio del perfil, no el día en que se publican.
