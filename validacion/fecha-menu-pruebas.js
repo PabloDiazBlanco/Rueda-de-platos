@@ -460,6 +460,20 @@ function grupoPantalla() {
         },
       },
       {
+        // Un menú de antes de tener fecha, usado sin generar otro: marcas del lunes 9-nov y del 28-dic. Con la fecha puesta por error en el
+        // 21-dic, pasar al 28 corrige (el 9-nov es de otra vuelta: queda antes del 14-dic). Con la buena, el 11-ene sí es otra vuelta (28 + 14).
+        // El borde, con la fecha en el 28-dic: lo del 21 (7 días antes) cuenta y lo del 14 (14 días antes), no.
+        nombre: "Lo marcado en una vuelta anterior del mismo menú no convierte una corrección en un menú nuevo",
+        ejecutar: () => {
+          const el = (...fechasDe) => Object.fromEntries(fechasDe.map((f) => [f, { Cena: { hecha: true, slotId: "m1-Lunes" } }]));
+          const pasar = (desde, hasta) => que(opInicio("completo", huecos(), [entrada("eM", huecos(), desde)], hasta, { ...DATA, comidasCompletadas: el("2026-11-09", M) }, nuevo()));
+          return comparar(
+            { corrige: pasar("2026-12-21", M), otraVuelta: pasar(M, "2027-01-11"), siete: inicioDeLoHecho(huecos(), el("2026-12-21", M), M), catorce: inicioDeLoHecho(huecos(), el("2026-12-14", M), M), soloVieja: inicioDeLoHecho(huecos(), el("2026-11-09"), M) },
+            { corrige: `ponerInicioMenu:${M}`, otraVuelta: "generarMenu:2027-01-11", siete: "2026-12-21", catorce: M, soloVieja: null }
+          );
+        },
+      },
+      {
         nombre: "Repetir: ids nuevos y distintos, los mismos platos, las raciones que se ven y ninguna marca del motor",
         ejecutar: () => {
           const visto = huecos().map((h) => ({ ...h, raciones: { carbo: 1.5 }, _g: [1, "g"], _t: { carbo: [2, "x"] } }));

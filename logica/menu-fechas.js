@@ -86,15 +86,17 @@ export function inicioAlGenerar(menu, historial, hoy) {
 // ninguna. De cada marca sale el lunes de la semana 1 contando desde el día en que se marcó y, si se sabe, desde el día para el que
 // era (`fechaMenu`), y vale el más tardío: una comida adelantada (el domingo, la cena del lunes) o marcada con la fecha puesta una
 // semana antes no echa el principio hacia atrás. Entre todas las marcas, el primero. Un «No la hice» sin `slotId` no dice de qué
-// comida era: no cuenta.
-export function inicioDeLoHecho(menu, comidas) {
+// comida era: no cuenta. Tampoco lo de vueltas anteriores del mismo menú (los de antes de tener fecha se usaban varias veces sin
+// generar otro): los lunes que quedan más de una semana antes de la fecha puesta (`inicio`). Esa semana es la que deja ver que
+// ya se corrigió una vez.
+export function inicioDeLoHecho(menu, comidas, inicio) {
   const huecos = new Map((menu || []).map((h) => [h.id, h]));
   const lunesDesde = (hueco) => (fecha) => sumarDias(lunesDe(fecha), hueco.week === 2 ? -7 : 0);
   const lunes = Object.entries(comidas || {}).flatMap(([fecha, delDia]) =>
     Object.values(delDia || {})
       .filter((r) => r && huecos.has(r.slotId))
       .map((r) => [fecha, r.fechaMenu].filter(Boolean).map(lunesDesde(huecos.get(r.slotId))).sort().pop()));
-  return lunes.sort()[0] || null;
+  return lunes.filter((l) => !inicio || l >= sumarDias(inicio, -7)).sort()[0] || null;
 }
 
 // ¿Poner este lunes es empezar otra vuelta del menú? Sí, si va 14 días o más después de cuando se empezó de verdad (`hechoDesde`): las

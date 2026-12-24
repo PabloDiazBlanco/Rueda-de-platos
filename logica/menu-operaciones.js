@@ -364,7 +364,7 @@ export function opRepetir(menu, menuVisto, datos, { id, generatedAt, inicio, idH
 // Desde cuándo se cuenta si una fecha nueva es otra vuelta (`esOtraVuelta`): lo que se ha hecho de verdad. En el Menú simple no se marcan
 // comidas, así que no se puede saber: vale la fecha que tiene puesta (si solo se moviera, la lista de la compra seguiría tachada).
 export const hechoDesde = (menu, menuVisto, inicio, datos) =>
-  (menu === "completo" ? inicioDeLoHecho(menuVisto, datos && datos.comidasCompletadas) : inicio);
+  (menu === "completo" ? inicioDeLoHecho(menuVisto, datos && datos.comidasCompletadas, inicio) : inicio);
 // La respuesta a «¿En qué semana estás?»: corregir la fecha del menú que se ve o, si es otra vuelta (`esOtraVuelta`), repetirlo con esa
 // fecha. `nuevo`: lo que necesita un menú nuevo (`id`, `generatedAt`, `idHueco`). null si no cambia nada, si el menú no está en el
 // historial (no hay dónde guardarla) o si tocaría repetirlo y no se puede.
