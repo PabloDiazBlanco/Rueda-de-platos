@@ -13,7 +13,7 @@ import { aplicarOperacion } from "sincro-operaciones";
 import { cubre } from "sincro-cola";
 import { registroDeLaApp } from "sincro-registro";
 import { CLAVE_DATOS, opPerfil, opDecisionesAlDia, datosNuevos } from "datos-operaciones";
-import { tramosDe, valorEnFecha, etapasDe, entradasDecisiones, esZona, zonaDelAparato, CAMPOS_SEGUIDOS } from "decisiones";
+import { tramosDe, valorEnFecha, etapasDe, entradasDecisiones, esZona, zonaDelAparato} from "decisiones";
 import { calcularResumenMensual, cumplimientoMacrosMes, etapaAlAcabarElMes, tiposDelDia } from "resumen-mensual";
 import { construirExportacion, filasDecisiones, textoCSV, CABECERAS } from "exportacion";
 import { comparar, HORA, DIA, crearMundo, crearNube, crearAparato, abrir, estadosCola, canon } from "./sincro-pruebas.js";
@@ -47,7 +47,7 @@ const editar = (id, cambios, fecha, creada = dia(fecha)) => [id, "editarPerfil",
 const alDia = (id, args, creada = dia(args.fecha)) => [id, "ponerDecisionesAlDia", args, creada];
 
 export function gruposDecisiones() {
-  return [grupoApuntar(), grupoLeer(), grupoDosAparatos()];
+  return [grupoApuntar(), grupoRarezas(), grupoLeer(), grupoDosAparatos()];
 }
 
 function grupoApuntar() {
@@ -76,7 +76,7 @@ function grupoApuntar() {
           const r = aplicar(doc(), [editar("c", { peso: 58 }, "2027-01-10")]);
           return comparar(
             { peso: canon(r.dec.peso), altura: canon(r.dec.altura), hora: canon(r.dec.horaEntreno), datos: Object.keys(r.dec).sort().join(",") },
-            { peso: canon({ inicio: 60, "2027-01-10": 58 }), altura: canon({ inicio: 165 }), hora: canon({ inicio: null }), datos: [...CAMPOS_SEGUIDOS, "objetivos"].sort().join(",") }
+            { peso: canon({ inicio: 60, "2027-01-10": 58 }), altura: canon({ inicio: 165 }), hora: canon({ inicio: null }), datos: "altura,calibracionKcal,diasEntreno,entrenamientos,entrenoComida,horaEntreno,objetivo,objetivos,palBase,peso,presetComidas,repartoComidas" }
           );
         },
       },
@@ -256,6 +256,53 @@ function grupoApuntar() {
   };
 }
 
+function grupoRarezas() {
+  return {
+    grupo: "Historial de decisiones: sellos de otros datos, relojes y datos mal escritos",
+    casos: [
+      {
+        // El alta es del 25-nov y después solo se tocó un alimento (5-dic): los objetivos son del 25-nov, no del 5-dic. Un sello de
+        // `perfilOnboardingDone` (6-dic) tampoco es del perfil, aunque empiece igual.
+        nombre: "La fecha de los objetivos sale de los sellos del perfil, no de los de otros datos",
+        ejecutar: () => {
+          const sellos = { perfil: [dia("2026-11-25"), "a"], "foods.f1.kcal": [dia("2026-12-05"), "b"], perfilOnboardingDone: [dia("2026-12-06"), "c"] };
+          const r = aplicar(doc({ _sellos: sellos }), [alDia("d", { fecha: "2027-01-10", zona: MAD })]);
+          return comparar(
+            { objetivos: canon(r.dec.objetivos), sello: canon(r.doc._sellos["decisiones.zona"]) },
+            { objetivos: canon({ "2026-11-25": MANT }), sello: canon([dia("2027-01-10"), "d"]) }
+          );
+        },
+      },
+      {
+        // El 10 a las 12 UTC, el tope es el 11: una entrada del 11 se queda (al este ya es ese día) y la del 12 pasa al 11, que es la
+        // última. La zona de un reloj adelantado también se arregla, aunque la operación no traiga zona.
+        nombre: "Mañana vale y pasado mañana no, también en la zona",
+        ejecutar: () => {
+          const r = aplicar(doc({ decisiones: { peso: { "2027-01-11": 60 }, altura: { "2027-01-11": 170, "2027-01-12": 165 }, zona: { "2030-01-01": TOK } } }), [editar("a", { nombre: "Ana B." }, "2027-01-10")]);
+          return comparar({ peso: canon(r.dec.peso), altura: canon(r.dec.altura), zona: canon(r.dec.zona) }, { peso: canon({ "2027-01-11": 60 }), altura: canon({ "2027-01-11": 165 }), zona: canon({ "2027-01-10": TOK }) });
+        },
+      },
+      {
+        // Una operación con la fecha o la zona mal escritas se aparta (no se guarda nada): una fecha rara en el historial no se podría
+        // ordenar. Y lo que ya hubiera mal escrito en un documento no cuenta como fecha.
+        nombre: "Una operación con la fecha o la zona mal escritas se aparta, y una clave que no es una fecha no cuenta",
+        ejecutar: () => {
+          const con = (op, args) => aplicar(op === "guardarPerfilInicial" ? { ...datosNuevos(), perfil: null, perfilOnboardingDone: false } : doc(), [["a", op, args, dia("2027-01-10")]]).res;
+          const mala = (op, args) => con(op, args).startsWith("apartada:");
+          return comparar(
+            {
+              editar: mala("editarPerfil", { cambios: { peso: 61 }, anio: 2026, fecha: "3-1-2027" }), alta: mala("guardarPerfilInicial", { perfil: ANA, anio: 2026, fecha: 5 }),
+              sinFecha: mala("ponerDecisionesAlDia", { zona: MAD }), zona: mala("ponerDecisionesAlDia", { fecha: "2027-01-10", zona: "a b" }), sinZona: con("ponerDecisionesAlDia", { fecha: "2027-01-10" }),
+              zonas: ["9Europa", "Europe/Madrid<b>", " UTC"].map(esZona).join(","), tramos: canon(tramosDe({ "2027-01-05": 1, "x2027-01-06": 2, "2027-01-07T10": 3 })),
+            },
+            { editar: true, alta: true, sinFecha: true, zona: true, sinZona: "aplicada", zonas: "false,false,false", tramos: canon([{ desde: "2027-01-05", hasta: null, valor: 1 }]) }
+          );
+        },
+      },
+    ],
+  };
+}
+
 // Una cuenta con dos etapas: volumen desde el 1-dic y definición desde el 3-ene, con cambios en medio.
 const HISTORIAL = {
   objetivo: { "2026-12-01": "volumen", "2027-01-03": "definicion" },
@@ -320,6 +367,24 @@ function grupoLeer() {
         },
       },
       {
+        // Volumen del 1 al 20 de enero. La altura cambia el último día de la etapa (entra) y el día siguiente (ya es de la otra). Los
+        // cambios salen por fecha, aunque sean de datos distintos. Las kcal no se sabían al empezar: la primera es la del día 5.
+        nombre: "Los cambios de una etapa salen por orden de fecha, con el último día dentro y las kcal en números",
+        ejecutar: () => {
+          const e = etapasDe({
+            objetivo: { "2027-01-01": "volumen", "2027-01-21": "definicion" }, altura: { inicio: 165, "2027-01-20": 166, "2027-01-21": 167 },
+            calibracionKcal: { inicio: 0, "2027-01-15": 100 }, palBase: { inicio: "escritorio", "2027-01-10": "de_pie" }, objetivos: { inicio: null, "2027-01-05": VOL, "2027-01-15": { ...VOL, kcal: 1906 } },
+          })[1];
+          return comparar(
+            { cambios: e.cambios.map((c) => `${c.fecha} ${c.dato} ${c.antes}→${c.valor}`).join(", "), kcal: `${e.kcal.de}-${e.kcal.a}` },
+            {
+              cambios: "2027-01-05 objetivos null→1806, 2027-01-10 palBase escritorio→de_pie, 2027-01-15 calibracionKcal 0→100, 2027-01-15 objetivos 1806→1906, 2027-01-20 altura 165→166",
+              kcal: "1806-1906",
+            }
+          );
+        },
+      },
+      {
         // Diciembre mirado en enero, ya en definición y con tres comidas. El 5 y el 21 de diciembre se hicieron las dos comidas de
         // entonces. Objetivo de carbohidrato de entonces, 241 (90 %: 216,9): el 5 se comieron 220 (llega) y el 21, 200 (no). Proteína, 96
         // (86,4): 90 y 90, llegan los dos. Con lo de ahora (132 g de proteína y Desayuno) no se podría juzgar ningún día.
@@ -331,8 +396,8 @@ function grupoLeer() {
           const r = cumplimientoMacrosMes(cc, "2026-12", DEFI, ahora, HISTORIAL);
           const sin = cumplimientoMacrosMes(cc, "2026-12", DEFI, ahora);
           return comparar(
-            { dias: r.dias, incompletos: r.incompletos, prot: r.prot.pct, carb: r.carb.pct, fat: r.fat.pct, sinHistorial: `${sin.dias}|${sin.incompletos}` },
-            { dias: 2, incompletos: 0, prot: 100, carb: 50, fat: 100, sinHistorial: "0|2" }
+            { dias: r.dias, incompletos: r.incompletos, prot: r.prot.pct, carb: r.carb.pct, fat: r.fat.pct, sinHistorial: `${sin.dias}|${sin.incompletos}`, sinReparto: cumplimientoMacrosMes({ "2026-12-05": Object.fromEntries(["Desayuno", "Comida", "Merienda", "Cena"].map((t) => [t, reg(30, 60)])), "2026-12-06": cc["2026-12-05"] }, "2026-12", MANT, []).dias },
+            { dias: 2, incompletos: 0, prot: 100, carb: 50, fat: 100, sinHistorial: "0|2", sinReparto: 1 }
           );
         },
       },
@@ -355,8 +420,8 @@ function grupoLeer() {
         ejecutar: () => {
           const en = (mes, h = HISTORIAL) => canon(etapaAlAcabarElMes(h, mes, new Date(2027, 1, 5)));
           return comparar(
-            { diciembre: en("2026-12"), enero: en("2027-01"), ahora: en("2027-02"), noviembre: en("2026-11"), sinHistorial: en("2026-12", null) },
-            { diciembre: canon({ etapa: "volumen", kcal: 1830 }), enero: canon({ etapa: "definicion", kcal: 1371 }), ahora: "null", noviembre: "null", sinHistorial: "null" }
+            { diciembre: en("2026-12"), enero: en("2027-01"), ahora: en("2027-02"), noviembre: en("2026-11"), sinHistorial: en("2026-12", null), sinKcal: en("2026-12", { objetivo: { inicio: "volumen" } }) },
+            { diciembre: canon({ etapa: "volumen", kcal: 1830 }), enero: canon({ etapa: "definicion", kcal: 1371 }), ahora: "null", noviembre: "null", sinHistorial: "null", sinKcal: "null" }
           );
         },
       },
