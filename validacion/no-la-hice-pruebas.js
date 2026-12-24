@@ -16,6 +16,7 @@ import { claveMesComidas, datosConComidas } from "comidas-meses";
 import { despensaVacia } from "despensa";
 import { CLAVE_DESPENSA, opComidaConDespensa, opEditar } from "despensa-operaciones";
 import { calcularListaNeta } from "lista-compra-neta";
+import { mealComponents, mealTotals } from "comida-calculo";
 import {
   registroComida, registroNoHecha, huecoPropuesto, macrosPlanificadas, fechaDeNoHecha, estaHecha, macrosDe, respuestaDe, indiceRegistros,
   totalesComidaReal, totalesDiaReal, NO_COMI, OTRA_COSA,
@@ -117,6 +118,24 @@ function grupoPlanificado() {
               intacto: canon(PROPUESTO), vacio: canon(PROPUESTO), tocado: "null", sinMarca: "null", otraEntrada: "null", raro: "null",
               antes: canon({ omitido: true, antes: null }), hueco: 1.5,
             }
+          );
+        },
+      },
+      {
+        // El arroz bajado del todo con el botón − (0 raciones): solo quedan los 180 g de pollo (180, 36, 3,6 y 0). Contaba como una ración
+        // entera (80 g: 280 kcal más), en pantalla y en lo guardado. Un plato compuesto a 0, 0; una ración que falta sigue siendo 1 (150 g
+        // de pollo y 80 de arroz: 150 + 280 = 430).
+        nombre: "0 raciones de un alimento son 0 g y 0 kcal, no una ración entera; sin ración apuntada, una",
+        ejecutar: () => {
+          const sinArroz = hueco({ raciones: { protein: 1.2, carbo: 0 }, _g: [1, "g"], _t: { carbo: [2, "x"] } });
+          const r = registroComida(DATA, sinArroz, null, ANTES);
+          const gramosArroz = mealComponents(DATA, sinArroz).find((c) => c.slotKey === "carbo").macros.gramos;
+          return comparar(
+            {
+              macros: canon(r.macros), planificado: canon(r.planificado), gramosArroz,
+              tostada: Math.round(mealTotals(DATA, { mealType: "Desayuno", item: "Tostada", raciones: { item: 0 } }).kcal), sinRaciones: Math.round(mealTotals(DATA, hueco({ raciones: undefined })).kcal),
+            },
+            { macros: canon({ kcal: 180, prot: 36, fat: 3.6, carb: 0 }), planificado: canon(PROPUESTO), gramosArroz: 0, tostada: 0, sinRaciones: 430 }
           );
         },
       },

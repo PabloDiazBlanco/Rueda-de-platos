@@ -13,10 +13,12 @@ export function getFood(data, foodId) {
 // rellenados) — si faltan, se cuentan como 0 aquí; quien necesite saber si un dato falta de
 // verdad (en vez de ser legítimamente 0) lo comprueba directamente sobre el alimento, no sobre
 // este resultado ya escalado.
+// 0 raciones son 0 («no me puse arroz», bajándolo del todo con el botón −), no una ración: solo lo que falta cuenta como 1.
 export function macrosFor(data, ingredient, raciones = 1) {
   const food = getFood(data, ingredient && ingredient.foodId);
   if (!food || !ingredient.gramos) return null;
-  const factor = (Number(ingredient.gramos) * Number(raciones || 1)) / 100;
+  const gramos = Number(ingredient.gramos) * (raciones === 0 ? 0 : Number(raciones || 1));
+  const factor = gramos / 100;
   return {
     kcal: food.kcal * factor,
     prot: food.prot * factor,
@@ -25,7 +27,7 @@ export function macrosFor(data, ingredient, raciones = 1) {
     sal: (food.sal || 0) * factor,
     azucares: (food.azucares || 0) * factor,
     fibra: (food.fibra || 0) * factor,
-    gramos: Number(ingredient.gramos) * Number(raciones || 1),
+    gramos,
     foodName: food.name,
   };
 }
