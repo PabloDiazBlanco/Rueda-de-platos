@@ -108,6 +108,7 @@ import { gruposMenusDespensaSincro } from "./menus-despensa-sincro-pruebas.js";
 import { gruposComidasMeses } from "./comidas-meses-pruebas.js";
 import { gruposRegistroErrores } from "./registro-errores-pruebas.js";
 import { gruposPropiedadesMigraciones } from "./migraciones-propiedades-pruebas.js";
+import { gruposDecisiones } from "./decisiones-pruebas.js";
 import { congelar } from "sincro-sellos";
 import { VERSION_COLA } from "sincro-cola";
 
@@ -1609,6 +1610,7 @@ export function crearGrupos(mod, carga) {
     grupoTamanoDatos(),
     ...gruposRegistroErrores(),
     ...gruposPropiedadesMigraciones(),
+    ...gruposDecisiones(),
     ...gruposSincronizacion(),
     ...gruposSincronizacionDatos(),
     ...gruposSincronizacionApp(),
@@ -4745,10 +4747,10 @@ function grupoExportacion() {
               releidos: leido.length, jsonIgual: json === porNombre["datos.json"], sesionesJson: JSON.parse(json).entreno.sesiones.length,
             },
             {
-              nombres: "LEEME.txt|datos.json|datos.xlsx|pesadas.csv|ciclos-peso.csv|comidas-hechas.csv|entrenos.csv|series.csv|sueno-pasos.csv|periodo.csv|alimentos.csv",
+              nombres: "LEEME.txt|datos.json|datos.xlsx|pesadas.csv|ciclos-peso.csv|comidas-hechas.csv|entrenos.csv|series.csv|sueno-pasos.csv|periodo.csv|decisiones.csv|alimentos.csv",
               pesadas: "﻿fecha,peso_kg,atipica,motivo,ciclo\r\n2026-10-01,82.5,0,,cerrado\r\n2026-10-04,84.1,1,Viaje,cerrado\r\n2026-11-02,81.95,0,,en_curso\r\n",
-              partesLibro: 13, hojas: "pesadas,ciclos-peso,comidas-hechas,entrenos,series,sueno-pasos,periodo,alimentos",
-              leemeEs: true, leemeSinClaves: true, releidos: 11, jsonIgual: true, sesionesJson: 3,
+              partesLibro: 14, hojas: "pesadas,ciclos-peso,comidas-hechas,entrenos,series,sueno-pasos,periodo,decisiones,alimentos",
+              leemeEs: true, leemeSinClaves: true, releidos: 12, jsonIgual: true, sesionesJson: 3,
             }
           );
         },
@@ -4761,7 +4763,7 @@ function grupoExportacion() {
           const lineas = archivos.filter((a) => a.nombre.endsWith(".csv")).map((a) => a.contenido.split("\r\n").filter(Boolean).length);
           return comparar(
             { lineas: lineas.join(","), sesiones: vacia.entreno.sesiones.length, ficha: vacia.cuenta.ficha, periodo: vacia.soloEsteAparato.periodo, libro: leerZip(archivos[2].contenido).length },
-            { lineas: "1,1,1,1,1,1,1,1", sesiones: 0, ficha: null, periodo: null, libro: 13 }
+            { lineas: "1,1,1,1,1,1,1,1,1", sesiones: 0, ficha: null, periodo: null, libro: 14 }
           );
         },
       },
@@ -4770,7 +4772,7 @@ function grupoExportacion() {
         // no salen, en ninguna profundidad, y lo demás se queda igual. Los cambios sin guardar salen aparte, del más
         // antiguo al más reciente: «a» (2-nov, 08:00 UTC; una operación que esta copia no conoce → motivo «desconocida»)
         // antes que «b» (3-nov, 09:00 UTC; apartada porque el servidor la rechazaba → «rechazada»). Sin ninguno, una lista
-        // vacía. La versión del formato pasa a 2. «c» (4-nov, 07:00 UTC) estaba retenida por el envío parado: sale con su motivo,
+        // vacía. La versión del formato es la 3 (la 2 fue la de estos cambios; la 3, la tabla de las decisiones). «c» (4-nov, 07:00 UTC) estaba retenida por el envío parado: sale con su motivo,
         // «parado», que le pone motor.sinGuardar() (revisión de S1b, ronda 2, N2).
         nombre: "Sin los campos técnicos del motor (R4) y con los cambios de este aparato sin guardar aparte, del más antiguo al más reciente",
         ejecutar: () => {
@@ -4808,7 +4810,7 @@ function grupoExportacion() {
                 { id: "b", operacion: "ponerPasos", datos: { fecha: "2026-11-03", pasos: 500 }, hechoEn: "2026-11-03T09:00:00.000Z", motivo: "rechazada" },
                 { id: "c", operacion: "ponerSueno", datos: { fecha: "2026-11-04" }, hechoEn: "2026-11-04T07:00:00.000Z", motivo: "parado" },
               ]),
-              vacio: "[]", version: 2,
+              vacio: "[]", version: 3,
             }
           );
         },

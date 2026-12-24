@@ -316,7 +316,7 @@ function grupoRegistro() {
       {
         // Lleva las once claves fijas (data-v1, el diario, los favoritos; desde S3b, el catálogo, el índice y el borrador del
         // entreno; desde S4a, los dos menús y sus dos historiales; y desde S4b, la despensa), el patrón de los meses del entreno
-        // y las 73 operaciones: 6 de Cuerpo (poner y quitar sueño, pasos y favorito), 29 de data-v1 (6 del perfil y el alta, 6
+        // y las 74 operaciones: 6 de Cuerpo (poner y quitar sueño, pasos y favorito), 30 de data-v1 (7 del perfil y el alta, con la del historial de decisiones, 6
         // del peso, 15 del catálogo —10 de antes y las 5 de los grupos del diseño 14— y 2 de listas; las 2 de comidas pasaron en
         // S5b al área de las comidas por meses, con el mismo nombre), 3 de las comidas por meses (poner y quitar una comida, y la
         // mudanza, directa), 17 del
@@ -350,7 +350,7 @@ function grupoRegistro() {
                 "rueda-de-platos:menu-v1", "rueda-de-platos:history-v1", "rueda-de-platos:menu-simple-v1", "rueda-de-platos:history-simple-v1",
                 "rueda-de-platos:despensa-v1",
               ].sort().join(","),
-              n: 73, nClaves: 11, cuerpo: 6, datos: 29, deDatos: true, sueno: json([CLAVE_DIARIO]), migra: true,
+              n: 74, nClaves: 11, cuerpo: 6, datos: 30, deDatos: true, sueno: json([CLAVE_DIARIO]), migra: true,
               entreno: 17, mesDePlantilla: true, terminar: json(["rueda-de-platos:entreno-borrador-v1", mes, "rueda-de-platos:entreno-indice-v1"]),
               comidas: 3, mesComidas: true, poner: json([D, KM]), conDespensa: json([D, KM, "rueda-de-platos:despensa-v1"]),
             }

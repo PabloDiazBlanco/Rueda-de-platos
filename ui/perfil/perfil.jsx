@@ -8,12 +8,14 @@ import { anioDeclarado } from "consentimientos";
 import { SectionIntro } from "../comun/tarjetas.jsx";
 import { DatosPersonalesFields, ActividadDiariaFields, anioNacimientoValido } from "./campos.jsx";
 import { MomentoEntrenoFields } from "./preentreno.jsx";
+import { TusEtapas } from "./etapas.jsx";
 import { FUENTE_TEXTO } from "../estilos.js";
 
 // Pestaña "Perfil": desde la Tanda 2 del rediseño de navegación, solo datos personales — actividad
 // diaria (ActividadDiariaView) y reparto de comidas (RepartoComidasView) son destinos propios en
-// el menú lateral. idioma llega como prop (lo decide Ajustes, ver SettingsView).
-export function PerfilView({ perfil, onSave, idioma }) {
+// el menú lateral. idioma llega como prop (lo decide Ajustes, ver SettingsView). Debajo, «Tus etapas» (etapas.jsx), con el
+// historial de `decisiones`.
+export function PerfilView({ perfil, decisiones, onSave, idioma }) {
   const [nombre, setNombre] = useState(perfil?.nombre ?? "");
   const [sexo, setSexo] = useState(perfil?.sexo ?? "mujer");
   // Quien se saltó el asistente de alta no tiene año en el perfil: se parte del que declaró en «Antes de empezar».
@@ -85,6 +87,8 @@ export function PerfilView({ perfil, onSave, idioma }) {
           </div>
         )}
       </div>
+
+      <TusEtapas decisiones={decisiones} idioma={idioma} />
     </>
   );
 }

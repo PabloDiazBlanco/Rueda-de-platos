@@ -56,7 +56,7 @@ export const VERSIONES = {
 // quién. La política promete que eso se avisa dentro de la app, y se hace con una línea discreta, una vez en cada aparato
 // (ui/comun/aviso-politica.jsx). Tiene que ser la misma fecha que enseña la política (`privacidad.actualizado`; un caso de
 // validacion/ lo comprueba) y la del día en que se publica: quien se haya dado de alta desde entonces ya leyó la nueva.
-export const POLITICA_ACTUALIZADA = "2026-12-23";
+export const POLITICA_ACTUALIZADA = "2026-12-24";
 
 // ¿Hay que decirle a esta cuenta, en este aparato, que la política ha cambiado? `registro`: sus firmas; `vista`: lo que este
 // aparato apuntó al enseñar el aviso (la fecha de la política de entonces). Con la firma de los términos, que se da con la

@@ -4,6 +4,8 @@
 // - Nutrición: comidas hechas del mes, el **cumplimiento de macros** (en cuántos días con todas las comidas
 //   marcadas se llegó al objetivo de proteína, carbohidratos y grasa: cumplimientoMacrosMes) y el peso
 //   (premium).
+//   Cada día se juzga con los objetivos y el reparto que tenía (logica/resumen-mensual.js), y un mes pasado enseña la etapa con la
+//   que acabó, no la de ahora.
 // - Entreno: entrenos, días, volumen, tiempo, récords, comparación con el mes anterior y el desglose de
 //   series por músculo.
 // Los informes cruzados (premium) siguen en su pestaña, aparte.
@@ -22,7 +24,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { fmt } from "macros";
 import { OBJETIVO_ETAPAS, calcularObjetivosPerfil } from "objetivos";
 import { calcularTendenciaPeso } from "peso";
-import { calcularResumenMensual, pesoEnMes, cumplimientoMacrosMes } from "resumen-mensual";
+import { calcularResumenMensual, pesoEnMes, cumplimientoMacrosMes, etapaAlAcabarElMes, tiposDelDia } from "resumen-mensual";
 import { resumenEntrenoMes, seriesPorMusculo } from "entreno-calculo";
 import { t } from "i18n";
 import { SectionIntro } from "../comun/tarjetas.jsx";
@@ -126,11 +128,13 @@ export function ResumenMensualView({ data, datos, premium, onGoPremium, idioma, 
 
   const resumen = calcularResumenMensual(data, mes, hoy);
   const objetivosCalculados = calcularObjetivosPerfil(data.perfil);
-  const etapa = objetivosCalculados ? OBJETIVO_ETAPAS[objetivosCalculados.objetivo] : null;
+  const etapaAhora = objetivosCalculados && OBJETIVO_ETAPAS[objetivosCalculados.objetivo] ? { etapa: objetivosCalculados.objetivo, kcal: objetivosCalculados.kcal } : null;
+  const etapaPasada = etapaAlAcabarElMes(data.decisiones, mes, hoy);
+  const etapa = etapaPasada || etapaAhora;
   const pesoDelMes = pesoEnMes(data.pesoTracking, mes);
   const tendenciaDelMes = pesoDelMes ? calcularTendenciaPeso(pesoDelMes.entradas) : null;
 
-  const cumplimiento = cumplimientoMacrosMes(data.comidasCompletadas, mes, objetivosCalculados, Object.keys((data.perfil && data.perfil.repartoComidas) || {}));
+  const cumplimiento = cumplimientoMacrosMes(data.comidasCompletadas, mes, objetivosCalculados, Object.keys((data.perfil && data.perfil.repartoComidas) || {}), data.decisiones);
   const ent = entreno ? resumenEntrenoMes(entreno.sesionesDeMes(mes), entreno.ejercicioDe, entreno.pesoCorporal, { indice: entreno.indice, mes }) : null;
   const porMusculo = entreno ? Object.entries(seriesPorMusculo(entreno.sesionesDeMes(mes), entreno.ejercicioDe, null, null)).sort((a, b) => b[1] - a[1]) : [];
   const pestana = (clave, texto) => (
@@ -173,11 +177,11 @@ export function ResumenMensualView({ data, datos, premium, onGoPremium, idioma, 
         </>) : <div style={{ margin: "4px 0 10px" }}>{avisoComidas}</div>}
         {etapa && (
           <Fila
-            etiqueta={t(idioma, "resumenMensual.objetivoActual")}
-            valor={<>{t(idioma, "objetivoEtapa." + objetivosCalculados.objetivo)}<br />{t(idioma, "resumenMensual.kcalDia", { n: objetivosCalculados.kcal })}</>}
+            etiqueta={t(idioma, etapaPasada ? "resumenMensual.etapaAlAcabar" : "resumenMensual.objetivoActual")}
+            valor={<>{t(idioma, "objetivoEtapa." + etapa.etapa)}<br />{t(idioma, "resumenMensual.kcalDia", { n: etapa.kcal })}</>}
           />
         )}
-        <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 11, color: "var(--ink-soft)", marginTop: 8 }}>{t(idioma, "resumenMensual.basadoEn", { n: resumen.comidasPorDia })}</div>
+        <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 11, color: "var(--ink-soft)", marginTop: 8 }}>{t(idioma, resumen.otroReparto ? "resumenMensual.basadoEnCadaDia" : "resumenMensual.basadoEn", { n: resumen.comidasPorDia })}</div>
       </Apartado>
 
       <Apartado titulo={t(idioma, "cuerpo.resumen.macrosTitulo")}>
@@ -287,7 +291,7 @@ export function ResumenMensualView({ data, datos, premium, onGoPremium, idioma, 
           datos={aDatos(Array.from({ length: new Date(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0).getDate() }, (_, i) => {
             const fecha = `${mes}-${dos(i + 1)}`;
             const delDia = (data.comidasCompletadas || {})[fecha] || {};
-            const tipos = Object.keys((data.perfil && data.perfil.repartoComidas) || {});
+            const tipos = tiposDelDia(data, fecha);
             const n = tipos.length || resumen.comidasPorDia || 4;
             const hechas = (tipos.length ? tipos : Object.keys(delDia)).filter((m) => delDia[m]).length;
             return { fecha, valor: fecha > `${actual}-${dos(hoy.getDate())}` ? null : Math.round((Math.min(hechas, n) / n) * 100) };

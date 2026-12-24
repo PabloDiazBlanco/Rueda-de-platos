@@ -2,6 +2,15 @@
 // Módulo de lógica pura (sin JSX): a partir de las comidas marcadas como completadas y, en la
 // versión premium, del seguimiento de peso y los objetivos del perfil, calcula el resumen de un
 // mes concreto. No depende de ninguna otra parte de la app salvo el propio dato guardado.
+//
+// **Cada día se juzga con los objetivos y el reparto de comidas que había ese día** (logica/decisiones.js), no con los de ahora: un
+// febrero clavado en definición salía mal mirado en abril, ya en volumen, y añadir la media mañana en abril dejaba febrero sin
+// ningún día completo. Si de un día no se saben (de antes del historial), valen los de ahora, como siempre.
+import { objetivosDelDia, comidasDelDia, etapaEnFecha, valorEnFecha } from "decisiones";
+
+const dos = (n) => String(n).padStart(2, "0");
+const diasDelMes = (mesISO) => new Date(Number(mesISO.slice(0, 4)), Number(mesISO.slice(5, 7)), 0).getDate();
+const mesDe = (d) => `${d.getFullYear()}-${dos(d.getMonth() + 1)}`;
 
 // Cuenta cuántas comidas se han marcado como completadas dentro de un mes concreto
 // (comidasCompletadas viene como { "2026-09-15": { Comida: true, Cena: true }, ... }).
@@ -14,26 +23,42 @@ export function contarComidasCompletadas(comidasCompletadas, mesISO) {
   return total;
 }
 
-// Cuántas comidas "tocaban" ese mes: comidas/día × días transcurridos. Si el mes ya terminó, se
+// Cuántas comidas "tocaban" ese mes: las del reparto de cada día, sumadas en los días transcurridos. Si el mes ya terminó, se
 // cuenta contra el mes completo; si es el mes en curso, solo contra los días que ya han pasado —
-// así el porcentaje tiene sentido a mitad de mes, no arranca en "0 de 120".
-export function comidasEsperadasEnMes(mesISO, comidasPorDia, hoy = new Date()) {
-  const [anio, mes] = mesISO.split("-").map(Number);
-  const diasDelMes = new Date(anio, mes, 0).getDate();
-  const mesActualISO = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}`;
-  const diasTranscurridos = mesActualISO === mesISO ? hoy.getDate() : diasDelMes;
-  return diasTranscurridos * (Number(comidasPorDia) || 4);
+// así el porcentaje tiene sentido a mitad de mes, no arranca en "0 de 120". `comidasDe(fecha)`: cuántas tocaban ese día.
+export function comidasEsperadasEnMes(mesISO, comidasDe, hoy = new Date()) {
+  const dias = mesDe(hoy) === mesISO ? hoy.getDate() : diasDelMes(mesISO);
+  return Array.from({ length: dias }, (_, i) => comidasDe(`${mesISO}-${dos(i + 1)}`)).reduce((a, b) => a + b, 0);
 }
 
-// Resumen básico (el que se ve en el plan gratis, y la base del premium).
+// Los tipos de comida que tocaban un día, según el reparto de ese día. Vacía si no hay ninguno configurado (cuentan 4).
+const tiposDeAhora = (data) => Object.keys((data.perfil && data.perfil.repartoComidas) || {});
+export const tiposDelDia = (data, fecha) => comidasDelDia(data.decisiones, fecha, tiposDeAhora(data));
+
+// Resumen básico (el que se ve en el plan gratis, y la base del premium). `comidasPorDia` es el de ahora y `otroReparto` dice si
+// algún día del mes contó con otro número: entonces la pantalla no puede decir «basado en N comidas al día».
 export function calcularResumenMensual(data, mesISO, hoy = new Date()) {
   // Antes era un número suelto (perfil.comidasPorDia) que el usuario ponía a mano; desde que el
   // reparto de comidas es real (Fase 4), se cuenta solo a partir de él, sin pedirlo aparte.
-  const comidasPorDia = Object.keys((data.perfil && data.perfil.repartoComidas) || {}).length || 4;
+  const comidasPorDia = tiposDeAhora(data).length || 4;
+  let otroReparto = false;
   const completadas = contarComidasCompletadas(data.comidasCompletadas, mesISO);
-  const esperadas = comidasEsperadasEnMes(mesISO, comidasPorDia, hoy);
+  const esperadas = comidasEsperadasEnMes(mesISO, (fecha) => {
+    const n = tiposDelDia(data, fecha).length || 4;
+    if (n !== comidasPorDia) otroReparto = true;
+    return n;
+  }, hoy);
   const porcentaje = esperadas > 0 ? Math.round((completadas / esperadas) * 100) : 0;
-  return { mesISO, completadas, esperadas, porcentaje, comidasPorDia };
+  return { mesISO, completadas, esperadas, porcentaje, comidasPorDia, otroReparto };
+}
+
+// La etapa y las kcal con las que acabó un mes que ya ha pasado: `{ etapa, kcal }`, o null si es el mes en curso o no se saben.
+export function etapaAlAcabarElMes(decisiones, mesISO, hoy = new Date()) {
+  if (mesISO >= mesDe(hoy)) return null;
+  const fin = `${mesISO}-${dos(diasDelMes(mesISO))}`;
+  const etapa = etapaEnFecha(decisiones, fin);
+  const objetivos = valorEnFecha(decisiones, "objetivos", fin);
+  return etapa && objetivos && objetivos.kcal ? { etapa, kcal: objetivos.kcal } : null;
 }
 
 // Pesadas (historial de ciclos ya cerrados + el ciclo abierto actual) que caen dentro del mes
@@ -62,21 +87,24 @@ export function pesoEnMes(pesoTracking, mesISO) {
 //   del panel del menú, que marca en verde del 90 al 110 %). Pasarse cuenta como llegar: el resumen dice si
 //   se llega, no si se clava. Decisión provisional, a revisar con el usuario.
 // La verdura y la fruta quedan para más adelante (la verdura no tiene macros en el menú).
+// `objetivos` y `comidasDelReparto` son los de ahora; con `decisiones`, cada día usa los suyos.
 export const UMBRAL_LLEGAR = 0.9;
 
-export function cumplimientoMacrosMes(comidasCompletadas, mesISO, objetivos, comidasDelDia) {
-  const tipos = comidasDelDia && comidasDelDia.length ? comidasDelDia : ["Desayuno", "Comida", "Merienda", "Cena"];
+export function cumplimientoMacrosMes(comidasCompletadas, mesISO, objetivos, comidasDelReparto, decisiones = null) {
+  const tiposAhora = comidasDelReparto && comidasDelReparto.length ? comidasDelReparto : ["Desayuno", "Comida", "Merienda", "Cena"];
   const r = { dias: 0, sinDetalle: 0, incompletos: 0, prot: { llega: 0, pct: null }, carb: { llega: 0, pct: null }, fat: { llega: 0, pct: null } };
   if (!objetivos) return r;
   Object.keys(comidasCompletadas || {}).sort().forEach((fecha) => {
     if (fecha.slice(0, 7) !== mesISO) return;
     const delDia = comidasCompletadas[fecha] || {};
+    const tipos = comidasDelDia(decisiones, fecha, tiposAhora);
+    const suyos = objetivosDelDia(decisiones, fecha, objetivos);
     if (!tipos.every((m) => delDia[m])) { if (Object.values(delDia).some(Boolean)) r.incompletos += 1; return; }
     const registros = tipos.map((m) => delDia[m]);
     if (!registros.every((x) => x && typeof x === "object" && x.macros)) { r.sinDetalle += 1; return; }
     const suma = registros.reduce((acc, x) => ({ prot: acc.prot + (x.macros.prot || 0), carb: acc.carb + (x.macros.carb || 0), fat: acc.fat + (x.macros.fat || 0) }), { prot: 0, carb: 0, fat: 0 });
     r.dias += 1;
-    ["prot", "carb", "fat"].forEach((k) => { if (objetivos[k] && suma[k] >= UMBRAL_LLEGAR * objetivos[k]) r[k].llega += 1; });
+    ["prot", "carb", "fat"].forEach((k) => { if (suyos[k] && suma[k] >= UMBRAL_LLEGAR * suyos[k]) r[k].llega += 1; });
   });
   if (r.dias) ["prot", "carb", "fat"].forEach((k) => { r[k].pct = Math.round((r[k].llega / r.dias) * 100); });
   return r;

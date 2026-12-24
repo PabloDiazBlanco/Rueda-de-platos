@@ -179,7 +179,7 @@ const PANTALLAS = {
   // el papel de la antigua tarjeta intermedia «Seguimiento de peso» (peso-root), que se quitó con la
   // navegación por áreas (octubre de 2026), así que ya no llevan enlace de vuelta.
 
-  "perfil-datos": ({ data, idioma, perfil }) => <PerfilView perfil={data.perfil} onSave={perfil.savePerfil} idioma={idioma} />,
+  "perfil-datos": ({ data, idioma, perfil }) => <PerfilView perfil={data.perfil} decisiones={data.decisiones} onSave={perfil.savePerfil} idioma={idioma} />,
 
   "perfil-peso": ({ data, idioma, setTab, premium, peso }) => (
     <>

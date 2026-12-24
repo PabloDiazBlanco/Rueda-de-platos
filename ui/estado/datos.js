@@ -8,7 +8,8 @@ import { leerIdiomaGuardado } from "i18n";
 import { EVENTO_VERSION_MAYOR } from "versiones";
 import { resumenParaCabecera, cargarConReintentos } from "sincro-cola";
 import { congelar, iguales } from "sincro-sellos";
-import { CLAVE_DATOS, datosNuevos } from "datos-operaciones";
+import { CLAVE_DATOS, datosNuevos, opDecisionesAlDia } from "datos-operaciones";
+import { zonaDelAparato } from "decisiones";
 import { fechaISO } from "peso";
 import {
   claveMesComidas, mesDeClaveComidas, mesDeFechaComida, mesAnterior, esMesComidas, datosConComidas, juntarLegado, sellosSinConfirmar,
@@ -34,7 +35,8 @@ const datosDePartida = () => nuevos || (nuevos = congelar(datosNuevos()));
 //   peso.js, catalogo.js, menu.js) mandan operaciones con nombre por `hacer`, que se ven al momento, esperan en la cola
 //   del aparato (aunque se cierre la app o no haya conexión) y salen solas. Ya no hay `setData`, ni guardado automático, ni
 //   `window.storage.set` de esta clave: cada clave va por un solo camino. La migración la hace el motor en cada foto y
-//   dentro de cada transacción (determinista), así que abrir la app ya no escribe nada;
+//   dentro de cada transacción (determinista), así que abrir la app no escribe nada, salvo cuando hay algo que apuntar en el
+//   historial de decisiones (`apuntarDecisiones`, abajo);
 // - lo que se ve llega **congelado** del motor (no se puede cambiar por error en una pantalla);
 // - la cabecera dice lo que dice el motor («Guardando…», «Se guardará al volver la conexión», «Sin guardar»).
 //
@@ -364,6 +366,19 @@ export function useDatos() {
     }
   }
 
+  // ---------- El historial de decisiones (logica/decisiones.js) ----------
+  // Lo pone al día si hace falta: la primera vez, lo que haya cambiado una copia vieja de la app o una zona horaria nueva. Solo al
+  // abrir la app y al volver a ella, **nunca al recibir un cambio de otro aparato**: dos aparatos abiertos en zonas distintas se
+  // contestarían el uno al otro sin fin. Si no hay nada que apuntar, no manda nada. Es una comodidad: si falla, se vuelve a
+  // mirar la próxima vez.
+  function apuntarDecisiones() {
+    const motor = motorRef.current;
+    const v = motor && motor.valor(CLAVE_DATOS);
+    if (!v) return;
+    const o = opDecisionesAlDia(v, { fecha: fechaISO(new Date()), zona: zonaDelAparato(), ahora: Date.now() });
+    if (o) hacerConMotor(motor, o.nombre, o.args);
+  }
+
   // Carga: espera la primera foto del servidor (como el getDoc de antes). Una lectura que falla NO es una cuenta nueva
   // (riesgo D1 del diagnóstico de octubre de 2026: antes se arrancaba igualmente de los datos de partida, la app enseñaba
   // el alta y completarla o saltarla escribía un documento vacío encima de todos los datos de la cuenta). Sin conexión
@@ -389,6 +404,7 @@ export function useDatos() {
     await sostener();
     pintar();
     revisarMudanza();
+    apuntarDecisiones();
   }
   useEffect(() => {
     const alVolver = () => {
@@ -396,6 +412,7 @@ export function useDatos() {
       sostener().catch(() => {});
       for (const [mes, u] of usados.current) reintentarFoto(mes, u);
       revisarMudanza();
+      apuntarDecisiones();
     };
     const alConectar = () => {
       if (!motorRef.current) return;

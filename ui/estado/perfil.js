@@ -6,9 +6,14 @@
 // lo que da useDatos: `hacer` y `actual`), en vez de un `setData` que reescribía los datos enteros. Las reglas de cada
 // una (qué pasa si otro aparato cambió lo mismo, el alta en dos aparatos a la vez) están en su comentario allí. Cada
 // función devuelve el resultado del motor («aplicada», «hecha», «descartada», «bloqueado» o «error»).
+import { fechaISO } from "peso";
 import { opPerfil, opRepetirCuestionario } from "datos-operaciones";
 
-const anioDeHoy = () => new Date().getFullYear();
+// El año, para la edad de los objetivos, y el día, para el historial de decisiones (logica/decisiones.js): los dos de quien lo hace.
+const deHoy = () => {
+  const hoy = new Date();
+  return { anio: hoy.getFullYear(), fecha: fechaISO(hoy) };
+};
 
 export function usePerfil(datos) {
   const hacer = (o) => (o ? datos.hacer(o.nombre, o.args) : "hecha");
@@ -23,7 +28,7 @@ export function usePerfil(datos) {
   // dos aparatos terminaría el «Repetir el cuestionario» que el otro tuviera a medias (logica/datos-operaciones.js,
   // editarPerfil).
   function savePerfil(perfil, antes) {
-    return hacer(opPerfil(datos.actual(), perfil, antes, { anio: anioDeHoy() }));
+    return hacer(opPerfil(datos.actual(), perfil, antes, deHoy()));
   }
   // «Saltar» en el asistente de perfil del alta: termina el alta sin perfil.
   function skipPerfil() {
@@ -35,7 +40,7 @@ export function usePerfil(datos) {
   // salte ya a la app completa. Si otro aparato de la cuenta ya ha puesto un perfil, lo de aquí no se guarda y sale el
   // aviso de un cambio descartado (D-R4-2).
   function guardarPerfilInicial(perfil) {
-    return datos.hacer("guardarPerfilInicial", { perfil, anio: anioDeHoy() });
+    return datos.hacer("guardarPerfilInicial", { perfil, ...deHoy() });
   }
 
   // Cierra el alta del todo: los ingredientes que haya elegido el cuestionario de catálogo pasan a ser la lista (o

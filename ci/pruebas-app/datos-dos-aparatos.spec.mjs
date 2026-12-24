@@ -207,14 +207,17 @@ test("S2b, pruebas 6 y 7: abrir sin conexión con un cambio pendiente, y cerrar 
 test("S2b, prueba 8: «Descargar mis datos» lleva lo último, sin los campos del motor, y sin conexión no descarga nada", async ({ aparatos }) => {
   const { A, a } = await cuentaEnDosAparatos(aparatos);
 
-  // 1. Con conexión, A cambia el nombre y descarga enseguida: el ZIP ya lo lleva. El formato es el 2 (desde S1b), sin
-  //    ningún `_sellos` (campos técnicos del motor) y sin cambios apartados.
+  // 1. Con conexión, A cambia el nombre y descarga enseguida: el ZIP ya lo lleva. El formato es el 3 (desde el
+  //    historial de decisiones, que va en datos.json y en su tabla), sin ningún `_sellos` (campos técnicos del motor) y sin
+  //    cambios apartados.
   await irA(a, "Perfil");
   await guardarNombre(a, "Para descargar");
   const zip = await descargarMisDatos(a);
   const texto = archivoDelZip(zip, "datos.json").toString("utf8");
   const exportado = JSON.parse(texto);
-  expect(exportado.versionFormato).toBe(2);
+  expect(exportado.versionFormato).toBe(3);
+  expect(Object.values(exportado.datos.decisiones.peso)).toEqual([75]);
+  expect(archivoDelZip(zip, "decisiones.csv").toString("utf8")).toMatch(/\npeso,\d{4}-\d{2}-\d{2},75\r\n/);
   expect(exportado.datos.perfil.nombre).toBe("Para descargar");
   expect(texto).not.toContain("_sellos");
   expect(exportado.soloEsteAparato.cambiosSinGuardar).toEqual([]);

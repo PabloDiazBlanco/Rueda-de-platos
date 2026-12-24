@@ -58,6 +58,7 @@ import { calcularObjetivosPerfil } from "objetivos";
 import { defaultPesoTracking, calcularTendenciaPeso, evaluarTendencia } from "peso";
 import { gana, conSello, podarSellos, normalizarSello, iguales, selloDe, selloDeOperacion, compararSellos } from "sincro-sellos";
 import { APLICADA, HECHA, DESCARTADA } from "sincro-operaciones";
+import { decisionesTras, diaUTC, esZona, esLaZonaApuntada, RUTA_ZONA } from "decisiones";
 import { patronesAlDia, tienePatron, numerosValidos, grupoDeCerrados, estadoEditorGrupo, ID_GRUPO_CERRADOS } from "grupos";
 
 // La clave vive aquí (y no solo en el hook, `STORAGE_KEY`) para que las operaciones, que son lógica pura, sepan qué
@@ -266,14 +267,21 @@ const rutaPerfil = (campo) => `perfil.${campo}`;
 const faseDe = (perfil) => (perfil && perfil.objetivo) || "mantenimiento";
 
 // El perfil puesto y sus objetivos recalculados con él (como savePerfil: si el perfil está incompleto, los objetivos
-// de antes se quedan). `anio`: el de la operación (calcularObjetivosPerfil, logica/objetivos.js).
-function conPerfil(doc, perfil, anio) {
+// de antes se quedan). `anio`: el de la operación (calcularObjetivosPerfil, logica/objetivos.js). Y el cambio, apuntado en el
+// historial de decisiones (logica/decisiones.js), en la misma transacción: `antes` es el documento **sin tocar**, con los sellos
+// que esta operación sustituye en `doc`. Todo lo que cambia el perfil pasa por aquí, para que nada se quede sin apuntar.
+function conPerfil(antes, doc, perfil, { anio, fecha }, ctx) {
   const objetivos = calcularObjetivosPerfil(perfil, { anio });
-  return objetivos ? { ...doc, perfil, objetivos } : { ...doc, perfil };
+  const fuera = objetivos ? { ...doc, perfil, objetivos } : { ...doc, perfil };
+  return { ...fuera, decisiones: decisionesTras(antes, fuera, { fecha: fechaDeOperacion(fecha, ctx), ahora: ctx.ahora }) };
 }
+// El día de la operación: el que mandó la pantalla (el local de quien lo hizo) o, si no lo lleva (una de antes del historial, que
+// seguía en la cola), el día UTC en que se creó.
+const fechaDeOperacion = (fecha, ctx) => fecha ?? diaUTC(ctx.creada);
+const esFechaOpcional = (f) => f === undefined || esFecha(f);
 
 const OPERACIONES_PERFIL = {
-  // { cambios, quitar?, anio }: guardar en Perfil, Actividad diaria, Reparto de comidas o Ajustes (savePerfil). Solo
+  // { cambios, quitar?, anio, fecha? }: guardar en Perfil, Actividad diaria, Reparto de comidas o Ajustes (savePerfil). Solo
   // los campos cambiados respecto a lo que había al abrir la pantalla (§5.3: un Perfil abierto desde ayer que solo
   // cambia el nombre no devuelve el peso de ayer). Crea el perfil si falta (quien saltó el alta: es un objeto único de
   // la cuenta). Como savePerfil:
@@ -290,15 +298,16 @@ const OPERACIONES_PERFIL = {
   // `quitar` no lo usa ninguna pantalla hoy (ninguna deja un campo del perfil sin poner); está para que la operación no
   // tenga que cambiar de significado si alguna lo hace algún día (§5.1, regla 7).
   // No se compacta si cambia la fase: dos cambios de fase seguidos ponen la calibración a 0 aunque la fase vuelva a ser
-  // la de antes, y uno solo no.
+  // la de antes, y uno solo no. Lo demás se compacta **solo con lo del mismo día** (la fecha va en el dato): cada día deja su
+  // entrada en el historial, y dos cambios hechos sin conexión el día 3 y el día 5 son dos.
   editarPerfil: {
     claves: () => [CLAVE_DATOS],
     datos: (a) => (a && esObjeto(a.cambios) && !Object.prototype.hasOwnProperty.call(a.cambios, "objetivo")
-      ? datosDeEdicion(a, rutaPerfil, ["calibracionKcal"])
+      ? datosDeEdicion(a, (campo) => rutaPerfil(campo) + (a.fecha ? `@${a.fecha}` : ""), ["calibracionKcal"])
       : null),
     aplicar(estados, a, ctx) {
       const campos = camposEditados(a, "editarPerfil", { ignorar: ["calibracionKcal"] });
-      exigir(esNumero(a.anio), "editarPerfil: año no válido");
+      exigir(esNumero(a.anio) && esFechaOpcional(a.fecha), "editarPerfil: año o fecha no válidos");
       const doc = datosDe(estados);
       const antes = esObjeto(doc.perfil) ? doc.perfil : null;
       const r = editarCampos(antes || {}, doc, campos, ctx, rutaPerfil, [RUTA_PERFIL]);
@@ -311,10 +320,10 @@ const OPERACIONES_PERFIL = {
       } else {
         perfil.calibracionKcal = (antes && antes.calibracionKcal) || 0;
       }
-      return aplicada(conPerfil(d, perfil, a.anio));
+      return aplicada(conPerfil(doc, d, perfil, a, ctx));
     },
   },
-  // { perfil, anio }: el final del asistente de perfil del alta (guardarPerfilInicial): pone el perfil entero y sus
+  // { perfil, anio, fecha? }: el final del asistente de perfil del alta (guardarPerfilInicial): pone el perfil entero y sus
   // objetivos, sin terminar el alta (queda el cuestionario de catálogo). Solo si **no hay perfil** (§5.6: el alta es
   // para empezar, no para sustituir): si otro aparato ya lo puso (antes o después, da igual: el que llega primero se
   // queda), se descarta, con el aviso de D-R4-2, porque lo rellenado aquí no se guarda. Repetida (una respuesta
@@ -323,12 +332,31 @@ const OPERACIONES_PERFIL = {
     claves: () => [CLAVE_DATOS],
     aplicar(estados, a, ctx) {
       exigir(a && esObjeto(a.perfil), "guardarPerfilInicial: perfil no válido");
-      exigir(esNumero(a.anio), "guardarPerfilInicial: año no válido");
+      exigir(esNumero(a.anio) && esFechaOpcional(a.fecha), "guardarPerfilInicial: año o fecha no válidos");
       const doc = datosDe(estados);
       if (esLaMisma(ctx, doc, RUTA_PERFIL)) return hecha();
       if (esObjeto(doc.perfil)) return descartada();
       if (!gana(ctx, doc, RUTA_PERFIL)) return hecha(); // sin perfil no debería haber sello del perfil (no se borra nunca)
-      return aplicada(conPerfil(conSello(doc, RUTA_PERFIL, ctx), { ...a.perfil }, a.anio));
+      return aplicada(conPerfil(doc, conSello(doc, RUTA_PERFIL, ctx), { ...a.perfil }, a, ctx));
+    },
+  },
+  // { fecha, zona? }: pone al día el historial de decisiones sin cambiar ningún dato: la primera vez, apunta todo lo que hay; después,
+  // lo que haya cambiado una copia vieja de la app, y la zona horaria del aparato si es otra. La manda la app al abrirse y al volver
+  // a ella, si hay algo que apuntar (opDecisionesAlDia, al final). Solo con el alta terminada: con ella a medias, el final del
+  // asistente lo apunta todo con su fecha.
+  // La zona lleva su propio sello: sin él, un móvil que estuvo días sin conexión pisaría al volver la que otro aparato apuntó
+  // después. Lo demás no lo necesita: no decide nada, y repetido da lo mismo.
+  ponerDecisionesAlDia: {
+    claves: () => [CLAVE_DATOS],
+    aplicar(estados, a, ctx) {
+      exigir(a && esFecha(a.fecha), "ponerDecisionesAlDia: fecha no válida");
+      exigir(a.zona === undefined || esZona(a.zona), "ponerDecisionesAlDia: zona no válida");
+      const doc = datosDe(estados);
+      if (!doc.perfilOnboardingDone) return hecha();
+      const cambiaZona = !!a.zona && !esLaZonaApuntada(doc.decisiones, a.zona) && gana(ctx, doc, RUTA_ZONA);
+      const decisiones = decisionesTras(doc, doc, { fecha: a.fecha, ahora: ctx.ahora, zona: cambiaZona ? a.zona : null });
+      if (iguales(decisiones, doc.decisiones)) return hecha();
+      return aplicada({ ...(cambiaZona ? conSello(doc, RUTA_ZONA, ctx) : doc), decisiones });
     },
   },
   // {}: «Saltar» en el asistente de perfil (skipPerfil): termina el alta sin perfil. Solo mientras ese paso siga en
@@ -563,7 +591,7 @@ const OPERACIONES_PESO = {
       // abrir una en el ciclo siguiente.
       if (gana(ctx, d, RUTA_PAUSAS)) d = conSello(d, RUTA_PAUSAS, ctx);
       const fuera = { ...d, pesoTracking: ptNuevo };
-      return aplicada(perfil !== antes ? conPerfil(fuera, perfil, a.anio) : fuera);
+      return aplicada(perfil !== antes ? conPerfil(doc, fuera, perfil, a, ctx) : fuera);
     },
   },
   // { fecha, motivo }: pausa el ciclo (pausarCiclo). No hace nada si ya hay una pausa abierta. Si el ciclo está pausado
@@ -1095,12 +1123,23 @@ export function cambiosParaEditar(antes, despues, actual, { noQuitar = [], ignor
 // lo que se aplica al momento de tocarlo. Un `antes` null es un perfil que aún no existe (quien saltó el alta). La
 // calibración no la manda ninguna pantalla (la deciden el cierre de un ciclo y el cambio de fase; editarPerfil también la
 // ignora), y lo que completa la migración no se quita nunca (CAMPOS_PERFIL_COMPLETABLES: volvería con su valor por
-// defecto en la foto siguiente; sugerencia S2 de la revisión de S2a). `anio`: el de hoy, para la edad de los objetivos.
-export function opPerfil(actual, despues, antes, { anio }) {
+// defecto en la foto siguiente; sugerencia S2 de la revisión de S2a). `anio`: el de hoy, para la edad de los objetivos; `fecha`: el
+// día de hoy, para el historial de decisiones.
+export function opPerfil(actual, despues, antes, { anio, fecha }) {
   const perfilActual = esObjeto(actual && actual.perfil) ? actual.perfil : null;
   const desde = antes === undefined ? perfilActual : antes;
   const c = cambiosParaEditar(desde, despues, perfilActual, { noQuitar: CAMPOS_PERFIL_COMPLETABLES, ignorar: ["calibracionKcal"] });
-  return c ? op("editarPerfil", { ...c, anio }) : null;
+  return c ? op("editarPerfil", { ...c, anio, ...(fecha ? { fecha } : {}) }) : null;
+}
+
+// Poner al día el historial de decisiones (ponerDecisionesAlDia), o null si no hay nada que apuntar: es lo que deja que abrir la app
+// no escriba nada salvo la primera vez, tras un cambio de una copia vieja o en otra zona horaria. Se mira con la misma función
+// que lo escribe, así que lo escrito nunca vuelve a pedirse. `zona`: la del aparato, si el navegador la dice.
+export function opDecisionesAlDia(actual, { fecha, zona, ahora }) {
+  if (!esObjeto(actual) || !actual.perfilOnboardingDone) return null;
+  const z = esZona(zona) ? zona : null;
+  if (iguales(decisionesTras(actual, actual, { fecha, ahora, zona: z }), actual.decisiones)) return null;
+  return op("ponerDecisionesAlDia", z ? { fecha, zona: z } : { fecha });
 }
 
 // «Repetir el cuestionario» (Ajustes): si el alta ya está abierta (otro aparato lo repitió), nada.

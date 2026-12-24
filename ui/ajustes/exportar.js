@@ -44,6 +44,7 @@ import { leerDocumento } from "sincro-operaciones";
 import { CLAVE_CATALOGO, CLAVE_INDICE, CLAVE_BORRADOR, CLAVES_ENTRENO, PATRONES_ENTRENO, copiasViejasSinPasar } from "entreno-operaciones";
 import { claveMes, mesDe, mesesDelIndice, migrarCatalogo, leerCopiasViejasEntreno } from "entreno-almacen";
 import { fechaLocal } from "entreno-calculo";
+import { zonaDelAparato } from "decisiones";
 import { PATRONES_COMIDAS, claveMesComidas, mesDeFechaComida, mesesParaExportar, datosConComidas } from "comidas-meses";
 import { leerPeriodoLocal } from "../cuerpo/periodo.jsx";
 
@@ -147,14 +148,6 @@ function copiasViejasDelEntreno(motor) {
   return copiasViejasSinPasar(copias, [...e.guardadas, ...e.soloEnMemoria]).map((c) => ({ op: c.op, args: { sesion: c.sesion }, motivo: "copiaVieja" }));
 }
 
-function zonaHorariaDelAparato() {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || null;
-  } catch (e) {
-    return null;
-  }
-}
-
 // Igual que la descarga de «Compartir» (ui/comun/compartir.jsx): un enlace temporal. La URL se libera un poco
 // después, no al instante: algunos navegadores cancelan la descarga si se revoca justo tras el clic.
 function descargar(blob, nombre) {
@@ -204,7 +197,7 @@ export async function descargarTodosMisDatos(idioma) {
   const ahora = Date.now();
   const exportacion = construirExportacion({
     ahora,
-    zonaHoraria: zonaHorariaDelAparato(),
+    zonaHoraria: zonaDelAparato(),
     idioma,
     cuenta,
     datos,

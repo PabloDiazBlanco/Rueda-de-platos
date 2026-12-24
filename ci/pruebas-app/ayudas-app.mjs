@@ -233,9 +233,10 @@ export const test = base.extend({
     const inicio = Date.now();
     let comprobado = false;
 
-    async function abrir(nombre) {
+    // `opciones`: lo que este aparato tiene distinto de los demás (`{ timezoneId: "Asia/Tokyo" }`, uno que está de viaje).
+    async function abrir(nombre, opciones = {}) {
       const contexto = await browser.newContext({
-        baseURL, locale, timezoneId, reducedMotion, viewport, userAgent,
+        baseURL, locale, timezoneId, reducedMotion, viewport, userAgent, ...opciones,
         recordVideo: { dir: testInfo.outputPath(`videos-${nombre}`), size: viewport },
       });
       await contexto.tracing.start({ screenshots: true, snapshots: true, title: `Aparato ${nombre}` });

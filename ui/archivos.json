@@ -103,6 +103,7 @@
   "ui/onboarding/cuestionario.jsx",
   "ui/pantallas.jsx",
   "ui/perfil/campos.jsx",
+  "ui/perfil/etapas.jsx",
   "ui/perfil/perfil.jsx",
   "ui/perfil/preentreno.jsx",
   "ui/perfil/reparto-comidas.jsx",

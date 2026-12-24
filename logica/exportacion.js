@@ -9,8 +9,8 @@
 // - `datos.json`: **todo**, con los mismos nombres de campo que guarda la app. Cada sección corresponde a una de
 //   documentacion/diccionario-datos.md, que explica cada campo. Es el formato para otro programa (y, algún día, el
 //   puente hacia una base de estudios: 04 §4.2 de la auditoría).
-// - Las tablas de medidas (pesadas, ciclos de peso, comidas hechas, entrenos, series, sueño y pasos, período) y la
-//   de alimentos, una fila por medida («tabla larga»), en dos formatos con los mismos datos: `datos.xlsx` (una hoja
+// - Las tablas de medidas (pesadas, ciclos de peso, comidas hechas, entrenos, series, sueño y pasos, período), la de las
+//   decisiones (la etapa, los objetivos, la actividad... con su fecha) y la de alimentos, una fila por medida («tabla larga»), en dos formatos con los mismos datos: `datos.xlsx` (una hoja
 //   por tabla; se abre bien en cualquier Excel, logica/xlsx.js) y un CSV por tabla (el formato de los programas).
 // - `LEEME.txt`: qué es cada archivo, las unidades y los avisos, en el idioma de la app.
 //
@@ -40,6 +40,7 @@ import { PRESETS_COMIDAS } from "objetivos";
 import { ejercicioPorId } from "entreno-ejercicios";
 import { nombreEjercicio } from "entreno-nombres";
 import { duracionEfectiva, fechaLocal } from "entreno-calculo";
+import { entradasDecisiones } from "decisiones";
 import { crearXlsx } from "xlsx";
 
 export const FORMATO_EXPORTACION = "fooddraft-exportacion";
@@ -47,7 +48,8 @@ export const FORMATO_EXPORTACION = "fooddraft-exportacion";
 // un programa sabe así qué forma esperar.
 // - 1: la primera (noviembre de 2026, etapa 4, punto 12b).
 // - 2: `soloEsteAparato.cambiosSinGuardar` (R4, S1b) y sin los campos técnicos del motor de sincronización.
-export const VERSION_EXPORTACION = 2;
+// - 3: la tabla `decisiones` (el historial del perfil, logica/decisiones.js).
+export const VERSION_EXPORTACION = 3;
 
 // Los campos técnicos del motor de sincronización (diseño de R4, §5.2), que la exportación no saca.
 export const CAMPOS_TECNICOS = ["_sellos", "_aplicadas", "_t", "_g", "_e"];
@@ -248,6 +250,7 @@ export const CABECERAS = {
   ],
   suenoPasos: ["fecha", "sueno_horas", "sueno_calidad", "pasos"],
   periodo: ["fecha", "dato"],
+  decisiones: ["dato", "desde", "valor"],
   alimentos: [
     "id", "nombre", "categoria", "kcal_100g", "prot_100g", "grasa_100g", "carb_100g", "grasa_saturada_100g",
     "azucares_100g", "fibra_100g", "sal_100g", "fuente",
@@ -361,6 +364,21 @@ export function filasPeriodo(exp) {
   return filas.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0));
 }
 
+// Las decisiones: una fila por dato y día en que cambió. `desde` vacío quiere decir «no se sabe desde cuándo», y `valor` vacío,
+// que no tenía ninguno. Los objetivos salen en cuatro filas (`objetivos_kcal`...), para poder leerlos como números; lo demás que
+// no es un valor suelto (el reparto, los entrenamientos), como JSON, que cualquier programa lee.
+const valorSuelto = (v) => {
+  if (v === null || v === undefined) return null;
+  return typeof v === "object" ? JSON.stringify(v) : v;
+};
+export function filasDecisiones(exp) {
+  return entradasDecisiones(exp.datos && exp.datos.decisiones).flatMap(({ dato, desde, valor }) => (
+    dato === "objetivos" && valor
+      ? [["kcal", "kcal"], ["prot_g", "prot"], ["grasa_g", "fat"], ["carb_g", "carb"]].map(([nombre, k]) => [`objetivos_${nombre}`, desde, valorNumero(valor[k])])
+      : [[dato, desde, valorSuelto(valor)]]
+  ));
+}
+
 export function filasAlimentos(exp) {
   return ((exp.datos && exp.datos.foods) || []).filter(Boolean).map((f) => [
     valorTexto(f.id), valorTexto(f.name), valorTexto(f.categoria),
@@ -380,6 +398,7 @@ export const TABLAS = [
   { clave: "series", cabecera: CABECERAS.series, filas: filasSeries },
   { clave: "sueno-pasos", cabecera: CABECERAS.suenoPasos, filas: filasSuenoPasos },
   { clave: "periodo", cabecera: CABECERAS.periodo, filas: filasPeriodo },
+  { clave: "decisiones", cabecera: CABECERAS.decisiones, filas: filasDecisiones },
   { clave: "alimentos", cabecera: CABECERAS.alimentos, filas: filasAlimentos },
 ];
 

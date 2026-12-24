@@ -591,7 +591,7 @@ function grupoCatalogoComidasListas() {
               ops: [
                 "cerrarCiclo", "configurarPeso", "crearAlimento", "crearBloque", "crearIngrediente", "crearMiembro", "crearPlatoCerrado", "crearRegla",
                 "descartarRecordatorio", "editarAlimento", "editarBloque", "editarGrupo", "editarIngrediente", "editarPerfil", "editarRegla",
-                "guardarPerfilInicial", "marcarFila", "pausarCiclo", "ponerPesada", "quitarAlimento", "quitarBloque",
+                "guardarPerfilInicial", "marcarFila", "pausarCiclo", "ponerDecisionesAlDia", "ponerPesada", "quitarAlimento", "quitarBloque",
                 "quitarIngrediente", "quitarRegla", "reanudarCiclo", "reiniciarLista", "repetirCuestionario", "saltarCatalogoAlta", "saltarPerfil",
                 "terminarAltaConCatalogo",
               ].join(","),
