@@ -147,7 +147,7 @@ ui/estado/              hooks: datos.js (useDatos, usePremium, useCargaInicial, 
                           motor de la sesión y hacer una operación sin que la pantalla se rompa
 ui/comun/               piezas reutilizadas: modal, tarjetas, idioma, categorias (iconos y colores),
                           cerrar-sesion, compartir (BotonCompartir), bloqueo-scroll (useBloqueoScroll), hoy (useHoy, el
-                          día de hoy, que cambia a medianoche con la app abierta), error-carga
+                          día de hoy, que cambia a medianoche con la app abierta; useDiaElegido), error-carga
                           (pantalla de reintento y «Actualiza FoodDraft»), aviso-motor (el aviso discreto de D-R4-2),
                           aviso-politica (la política ha cambiado), registrar (registrarError, al registro de errores),
                           errores (mensajeErrorFuncion), meses-comidas (useMesesDeComidas: los meses de comidas que

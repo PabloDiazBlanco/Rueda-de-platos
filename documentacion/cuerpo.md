@@ -42,7 +42,7 @@ gráficas, `local/ideas/esteticas/09-graficas.html`. El mapa corporal tiene su p
   `dias.<fecha>.pasos`, `lista.<id>`): si dos aparatos cambian el mismo, gana el cambio hecho más tarde. La estrella ya
   no «alterna»: poner y quitar son operaciones distintas (un «alternar» repetido tras una respuesta perdida deshacía lo
   hecho). El hook manda solo lo que cambia (los mismos valores no crean una operación). Los formularios se ponen al día
-  con lo que llega de otro aparato, salvo mientras se están tocando: el campo de los pasos mientras se escribe en él, y
+  con lo que llega de otro aparato, salvo mientras se están tocando: el campo de los pasos si se ha escrito algo en él (el cursor dentro no cuenta), y
   el de Sueño en cuanto se mueve el deslizador o se elige cara (lo de la persona es lo que se apunta).
 - **Favoritos del constructor**: el favorito guarda el montaje con su `pregunta` siempre de texto. Un montaje propio
   (una pregunta hecha a la que se le ha cambiado un hueco, o la pregunta libre) va como `"libre"`, y su id sale del
@@ -97,7 +97,8 @@ Desde la versión 2 se guardan las de verdad:
   sería difícil, y una noche en blanco se apunta como 1 h. Unas horas fuera de 0-24 son «sin dato»: no se llevan al borde.
 - **`sinRecorte: true`** va en una noche de 3 o de 11 h apuntada desde entonces: son horas de verdad. Una de 3 u 11 sin la marca
   pudo ser un recorte (`puedeSerRecorte`), y así sale en la descarga (`sueno_posible_recorte`). Las demás no llevan nada. Volver a
-  apuntar un 3 de antes sí manda la operación: lo confirma.
+  apuntar un 3 de antes sí manda la operación: lo confirma. Cambiarle **solo la cara**, sin mover el deslizador, no: la operación
+  lleva `dudosa: true` y la noche sigue sin la marca.
 - **Por qué sube la versión.** La forma casi no cambia, pero una copia de la app sin actualizar pasa su migración (recorta a 3-11)
   por **todo** el diario cada vez que guarda algo en él: con apuntar unos pasos, la noche de 2 h pasaría a 3. Con la 2 se bloquea
   («Actualiza FoodDraft») y no escribe. La migración de la 1 a la 2 no cambia ningún valor ni marca nada, y la pone la primera
@@ -142,9 +143,11 @@ Desde la versión 2 se guardan las de verdad:
   semana. Solo para los informes; no cambian el gasto. **Tocar una barra corrige ese día** (los últimos 7) y el título dice
   siempre cuál es («Pasos de hoy», «Pasos del lunes, 21 de diciembre»). Tres cuidados: lo que estuviera a medio escribir se guarda en
   el día que se corregía, antes de cambiar; el campo pone el número del día nuevo aunque sea el mismo o el cursor siga en él (en un
-  iPhone, tocar un botón no lo quita); y si llega la medianoche, el día que se corrige no cambia, cambia el título.
+  iPhone, tocar un botón no lo quita); y si llega la medianoche con algo a medio escribir, el día que se corrige no cambia, cambia el
+  título.
 - **El día de hoy** de esas dos pantallas es `useHoy` (`ui/comun/hoy.js`): las vuelve a pintar a medianoche y al volver a la app. Antes,
-  con la app abierta, «Pasos de hoy» seguía en pantalla cuando ese día ya era ayer.
+  con la app abierta, «Pasos de hoy» seguía en pantalla cuando ese día ya era ayer. El día elegido lo lleva `useDiaElegido`: si estaba
+  en hoy y no hay nada a medio cambiar, pasa solo al día nuevo (la app abierta de la noche a la mañana no apunta en el de antes).
 - **Compartir el seguimiento de peso** (`documentoSeguimiento` en `ui/peso/grafica.jsx`, con `BotonCompartir`,
   ver «Compartir» en `menu.md`): el cierre de un ciclo y el rango elegido en la progresión, como texto o
   imagen. Cabecera con la tendencia (si la hay), las pesadas por años (la fecha corta no lleva año y el

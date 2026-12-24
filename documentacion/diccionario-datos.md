@@ -568,7 +568,7 @@ mano. Salud: S. Migración `migrarDiario`. Va por el motor de sincronización en
 |---|---|---|---|---|
 | `<fecha>` | Día. El sueño va en el día en que uno **se despierta** | día local | — | Sin zona (H2) |
 | `sueno.horas` | Horas dormidas | h, de cuarto en cuarto, 0-24 | sin `sueno` = sin dato | La pantalla deja elegir de 1 a 14: una noche en blanco se apunta como 1 h, y una de más de 14, como 14. Las de la versión 1 se guardaban **recortadas a 3-11** (H4). Sin fuente (H5) |
-| `sueno.sinRecorte` | `true` en una noche de 3 o de 11 h apuntada desde la versión 2: son horas de verdad | sí o nada | en una de 3 u 11, sin el campo = **pudo ser un recorte** (menos de 3 o más de 11); en las demás no hace falta | — |
+| `sueno.sinRecorte` | `true` en una noche de 3 o de 11 h apuntada desde la versión 2: son horas de verdad | sí o nada | en una de 3 u 11, sin el campo = **pudo ser un recorte** (menos de 3 o más de 11), también si después se le cambió solo la cara; en las demás no hace falta | — |
 | `sueno.calidad` | Cara elegida | 2, 4, 6, 8 o 10 (escala 1-10) | `null` = no la puso | — |
 | `pasos` | Pasos del día (se pueden corregir los de los últimos 7) | entero, 0-100 000 | sin el campo = sin dato; **0 es «no anduve»** | Sin fuente (H5) |
 | `_sellos` | **Técnico (T)**: hora del último cambio de cada dato, `{ "dias.<fecha>.sueno" \| "dias.<fecha>.pasos": [ms, id de la operación] }`, para decidir qué cambio gana entre dos aparatos. Se podan los de más de 400 días. Un dato quitado conserva su sello | objeto | sin el campo = ningún cambio por el motor todavía | No es de la persona: **no sale en la exportación** |
