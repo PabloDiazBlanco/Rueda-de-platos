@@ -444,7 +444,7 @@ caché).
     sabe si la persona hizo otra cosa. **Sigue sin saberse si tecleó el mismo número que ya estaba** (H7).
   - «Sustituir solo hoy» conserva el `inst` y dice cuál había (`sustituyeA`).
   - Un entreno libre lleva `plan: null`. Uno sin el campo es de antes, importado o de una copia vieja de la app: no se sabe.
-- **Fechas.** `inicio`, `fin` y las pausas son instantes ISO en UTC, y `zona`, la del aparato donde se empezó: juntos dicen a qué hora
+- **Fechas.** `inicio`, `fin` y las pausas son instantes ISO en UTC, y `zona`, la del aparato donde se empezó (o donde se escribió la fecha a mano): juntos dicen a qué hora
   local fue. Los entrenos de antes no la llevan (H2). El día y el mes del entreno (y la clave del mes) se calculan en la hora del aparato. Lo importado
   se interpreta en la zona del aparato que importa.
 
@@ -460,7 +460,7 @@ es un registro con fecha que solo cambia si la persona la edita (`actualizado` d
 | `nombre` | Nombre (el de la rutina o el que se escriba) | texto libre | puede ir vacío | U · M | Fuera de los estudios |
 | `rutinaId` | Rutina de la que salió | `rt_…` | `null` = entreno libre o importado | U · M | Lo que decía entonces, en `plan` |
 | `inicio`, `fin` | Comienzo y final | instante ISO (UTC) | nunca; importado sin fin: **`fin` = `inicio`** (duración 0, H4) | Sis/U · M | Con `zona`, la hora local |
-| `zona` | Zona horaria del aparato al empezar; en un importado, la del aparato que importa. No cambia nunca (tampoco si se termina en otra zona) | nombre IANA (`Europe/Madrid`) | sin el campo = no se sabe (de antes o de una copia vieja) | Sis · M | Dice por dónde se anda, no dónde: como mucho, el país |
+| `zona` | Zona horaria del aparato al empezar; en un importado, la del aparato que importa. No cambia aunque se termine en otra zona, salvo si al terminar se escribe otra fecha: entonces, la del aparato donde se escribe | nombre IANA (`Europe/Madrid`) | sin el campo = no se sabe (de antes o de una copia vieja) | Sis · M | Dice por dónde se anda, no dónde: como mucho, el país |
 | `plan` | Lo que tocaba (abajo). Se pone al empezar y no cambia | objeto | **`null` = entreno libre; sin el campo = no se sabe** (de antes, importado o de una copia vieja) | A · M | — |
 | `pausas[]` | `{ inicio, fin }` del cronómetro | instantes ISO | lista vacía | Sis · M | — |
 | `esfuerzo` | «¿Qué tal ha ido?» | 1 a 5 | `null` = no contestado | U · M | — |
@@ -475,7 +475,7 @@ es un registro con fecha que solo cambia si la persona la edita (`actualizado` d
 |---|---|---|---|
 | `inst` | Id de esta aparición (el mismo ejercicio puede salir dos veces) | `ei_…` | — |
 | `ejercicioId` | Qué ejercicio | `ex_…` o `exp_…` | — |
-| `sustituyeA` | El que se cambió «solo hoy» | id | `null` |
+| `sustituyeA` | El que se cambió «solo hoy». En los entrenos de antes puede ser el mismo que `ejercicioId` (se sustituyó y se volvió al que había): no es una sustitución, y la app y los CSV no la cuentan | id | `null` |
 | `nota` | Nota del ejercicio | texto libre | `""` |
 | `descansoSeg` | Descanso que tocaba | s | `null` en lo importado |
 | `superserie` | Grupo de superserie (los seguidos con el mismo id) | `ss_…` | `null` |
@@ -493,19 +493,21 @@ es un registro con fecha que solo cambia si la persona la edita (`actualizado` d
 | `hecha` | Siempre `true` en lo guardado | sí/no | — | Las no hechas no están aquí; las previstas, en `plan` |
 | `lados`, `repsIzq`, `repsDer` | Serie unilateral con las repeticiones de cada lado | sí/no; número | sin el campo = no dividida | — |
 
-**`plan`**: `{ precargado, ejercicios[] }`, con los ejercicios y las series de la rutina en su orden.
+**`plan`**: `{ nombre, precargado, ejercicios[] }`, con los ejercicios y las series de la rutina en su orden.
 
 | Campo del plan | Qué es | Tipo y unidad | Si falta |
 |---|---|---|---|
+| `nombre` | El de la rutina ese día (el del entreno se puede cambiar) | texto | sin el campo = la rutina no tenía |
 | `precargado` | Si la app rellenaba las series al empezar (`ajustes.precargar`) | sí/no | `false` = no había nada escrito en ninguna |
 | `ejercicios[].inst`, `ejercicioId` | La aparición y el ejercicio que tocaba. `inst` es el mismo que en `ejercicios[]` de la sesión, también si se sustituyó | `ei_…`; `ex_…` o `exp_…` | — |
 | `ejercicios[].descansoSeg`, `superserie` | Su descanso y su grupo al empezar | s; `ss_…` | `null` |
+| `ejercicios[].nota` | La nota del ejercicio en la rutina. La de la sesión (`ejercicios[].nota`) sale de ella, pero ese día se puede escribir otra | texto libre | sin el campo = no tenía |
 | `ejercicios[].series[].id` | El `id` de la serie en la sesión: si está entre las hechas, se hizo | `sr_…` | — |
 | `ejercicios[].series[].tipo`, `kg`, `reps`, `seg`, `km` | Lo que decía la rutina | como en la sesión | sin el campo = la rutina no lo concretaba |
 | `ejercicios[].series[].propuesto` | Lo que la app dejó escrito, si era distinto: `kg`, `reps`, `seg`, `km` y, por lados, `lados`, `repsIzq`, `repsDer` | objeto | sin el campo (y con `precargado`) = lo mismo que decía la rutina. **`{}` = nada**: no había última vez que copiar |
 
 Un ejercicio que se quita y se vuelve a añadir tiene otro `inst` y otras series: la app lo une por `ejercicioId` y por orden
-(`emparejarPlan`, `logica/entreno-plan.js`), y la tabla `series-previstas` lo dice en `unida_por`.
+(`emparejarPlan`, `logica/entreno-plan.js`). Una serie suelta que se quita y se vuelve a añadir, no: sale como no hecha y otra añadida. La tabla `series-previstas` lo dice en `unida_por`.
 
 ### 8.3 `entreno-catalogo-v1`: ejercicios propios, rutinas y ajustes
 
@@ -679,14 +681,15 @@ no):
 | `comidas-hechas.csv` | comida marcada | `fecha`, `comida` (el `mealType`), `hecha`, `kcal`, `prot_g`, `grasa_g`, `carb_g` (`macros`), `con_cambios` (vacío si no se hizo), `id_menu` (`slotId`), `respuesta` (`no_comi`, `otra_cosa` o vacío si se hizo), `semana_menu` (`semana`), `dia_menu` (`dia`), `kcal_prevista`, `prot_prevista_g`, `grasa_prevista_g`, `carb_prevista_g` (`planificado`) |
 | `entrenos.csv` | sesión | `sesion_id`, `inicio_local`, `fin_local`, `inicio_utc`, `fin_utc`, `duracion_seg` (sin pausas), `nombre`, `rutina_id`, `esfuerzo`, `gimnasio`, `origen`, `lote`, `nota`, `zona` (vacío = no se sabe), `con_plan` (1 = de una rutina; 0 = libre; vacío = no se sabe) |
 | `series.csv` | serie hecha | `sesion_id`, `inicio_local`, `orden_ejercicio`, `ejercicio_id`, `ejercicio` (nombre en el idioma de la app), `tipo_ejercicio`, `pareja`, `serie`, `tipo_serie`, `kg`, `reps`, `reps_izq`, `reps_der`, `segundos`, `km`, `rir`, `sustituye_a`, `superserie`, `nota_ejercicio`, `prevista` (1 = estaba en el plan; 0 = se añadió o el entreno era libre; vacío = no se sabe) |
-| `series-previstas.csv` | serie del `plan` (8.2) | De la rutina: `sesion_id`, `inicio_local`, `orden_ejercicio`, `ejercicio_id`, `ejercicio`, `tipo_ejercicio`, `superserie`, `descanso_seg`, `serie`, `tipo_serie`, `kg`, `reps`, `segundos`, `km`. Lo que la app dejó en la casilla (vacío = nada): `precargado`, `kg_escrito`, `reps_escrito`, `reps_izq_escrito`, `reps_der_escrito`, `segundos_escrito`, `km_escrito`. Lo que se hizo: `hecha`, `unida_por` (`id` = consta que es esa; `orden` = el ejercicio se quitó y se volvió a añadir), `ejercicio_id_hecho` (otro si se sustituyó), `orden_ejercicio_hecho` y `serie_hecha` (su fila en `series.csv`), `tipo_serie_hecha`, `kg_hecho`, `reps_hecho`, `segundos_hecho`, `km_hecho` |
+| `series-previstas.csv` | serie del `plan` (8.2) | De la rutina: `sesion_id`, `inicio_local`, `rutina`, `orden_ejercicio`, `ejercicio_id`, `ejercicio`, `tipo_ejercicio`, `superserie`, `descanso_seg`, `nota_rutina`, `serie`, `tipo_serie`, `kg`, `reps`, `segundos`, `km`. Lo que la app dejó en la casilla (vacío = nada): `precargado`, `kg_escrito`, `reps_escrito`, `reps_izq_escrito`, `reps_der_escrito`, `segundos_escrito`, `km_escrito`. Lo que se hizo: `hecha`, `unida_por` (`id` = consta que es esa; `orden` = el ejercicio se quitó y se volvió a añadir), `ejercicio_id_hecho` (otro si se sustituyó), `orden_ejercicio_hecho` y `serie_hecha` (su fila en `series.csv`), `tipo_serie_hecha`, `kg_hecho`, `reps_hecho`, `segundos_hecho`, `km_hecho` |
 | `sueno-pasos.csv` | día con algo | `fecha`, `sueno_horas`, `sueno_calidad`, `pasos` |
 | `periodo.csv` | día apuntado | `fecha`, `dato` (`regla` o `relaciones`) |
 | `decisiones.csv` | valor que empezó un día (5.7) | `dato` (los objetivos, en cuatro: `objetivos_kcal`, `objetivos_prot_g`, `objetivos_grasa_g`, `objetivos_carb_g`), `desde` (vacío = no se sabe desde cuándo), `valor` (vacío = sin poner; las listas y los objetos, en JSON) |
 | `alimentos.csv` | alimento del catálogo | `id`, `nombre`, `categoria`, `kcal_100g`, `prot_100g`, `grasa_100g`, `carb_100g`, `grasa_saturada_100g`, `azucares_100g`, `fibra_100g`, `sal_100g`, `fuente` |
 
 Las horas locales de los entrenos salen en su `zona`: el de las 19:00 de un viaje sale a las 19:00 aunque se descargue de vuelta en casa. Los
-que no la llevan (hueco H2), en la del aparato que exporta. Cada entreno lleva también su hora en UTC, que es la que se guarda.
+que no la llevan (hueco H2), en la del aparato que exporta; igual si el navegador no conoce la zona (una nueva, en un navegador viejo). Cada entreno lleva también su hora en
+UTC, que es la que se guarda.
 
 La cifra «14 de 16» del detalle de un entreno sale de `series-previstas.csv`, sin el calentamiento: 16 son las filas con `tipo_serie` distinto
 de `calentamiento`; 14, las de ellas con `hecha` = 1 y `tipo_serie_hecha` también distinto.

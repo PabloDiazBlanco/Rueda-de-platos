@@ -420,7 +420,7 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
   conexión (no vuelve a estar en curso, D3); la misma rutina cambiada en los dos (se quedan los dos campos); importar un
   CSV de Hevy en uno mientras el otro termina un entreno; corregir y borrar un entreno pasado desde aparatos distintos, y
   «Descargar mis datos» con él. Y lo planificado (C3): un entreno de una rutina empezado en España y acabado en Bogotá, saltándose,
-  añadiendo, sustituyendo y volviendo a añadir cosas, con lo que se guarda, se ve y se descarga.
+  añadiendo, sustituyendo y volviendo a añadir cosas, con lo que se guarda, se ve y se descarga; y otro terminado en Bogotá escribiendo la hora a mano.
 - `cuerpo-dos-aparatos.spec.mjs` (S1b): la noche apuntada en uno llega al otro, también a su formulario, pero un
   formulario que se está tocando no se pisa; los pasos apuntados sin conexión en uno y la noche corregida en el otro se
   quedan los dos.

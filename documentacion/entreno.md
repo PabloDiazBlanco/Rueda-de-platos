@@ -74,20 +74,24 @@ ejercicios: [{ inst, ejercicioId, sustituyeA, nota, descansoSeg, superserie, ser
 seg, km, rir, hecha, lados?, repsIzq?, repsDer? }] }], actualizado }`. El borrador añade `descanso: { inicio,
 hasta, inst, avisado }`.
 
-Y dos campos opcionales que pone `nuevaSesion` al empezar y **ya no cambian**, ni durante el entreno ni al corregirlo después:
+Y dos campos opcionales que pone `nuevaSesion` al empezar y **ya no cambian**, ni durante el entreno ni al corregirlo después (salvo un caso
+de la zona):
 
 - `zona`: la zona horaria del aparato donde se empezó (`Europe/Madrid`). Con ella la descarga dice a qué hora local fue. En un importado, la
-  del aparato que importa, que es con la que se pasaron las horas a UTC. El día al que pertenece un entreno no la usa: sigue siendo el del
+  del aparato que importa, que es con la que se pasaron las horas a UTC. **Solo cambia si al terminar se escribe otra fecha**: esa hora es la del
+  aparato donde se teclea, y se guarda su zona (`terminarSesion`). El día al que pertenece un entreno no la usa: sigue siendo el del
   aparato que mira.
-- `plan` (`entreno-plan.js`): lo que tocaba, `{ precargado, ejercicios: [{ inst, ejercicioId, descansoSeg, superserie, series: [{ id, tipo,
-  kg?, reps?, seg?, km?, propuesto? }] }] }`. Cada serie, lo que decía la rutina; `propuesto`, lo que la app dejó escrito al precargar, solo si
+- `plan` (`entreno-plan.js`): lo que tocaba, `{ nombre?, precargado, ejercicios: [{ inst, ejercicioId, descansoSeg, superserie, nota?, series: [{ id,
+  tipo, kg?, reps?, seg?, km?, propuesto? }] }] }`. `nombre` y `nota`, los de la rutina ese día (el nombre
+  del entreno y su nota se pueden cambiar). Cada serie, lo que decía la rutina; `propuesto`, lo que la app dejó escrito al precargar, solo si
   es distinto. **`propuesto: {}` es «no dejó nada escrito»**: la primera vez que se hace una rutina se precarga lo de la última vez, que no
   existe, y las casillas salen vacías aunque la rutina diga 60×10. `precargado: false`: la precarga estaba apagada.
 - `plan: null` es un entreno libre. **Sin el campo, no se sabe** (de antes, importado o empezado en una copia vieja): no se inventa.
 
 El plan se une con lo hecho por `inst` y por el `id` de cada serie, así que quien toque `entreno-sesion.js` no puede cambiarlos al sustituir,
 reordenar o cambiar el tipo de una serie. Un ejercicio quitado y vuelto a añadir tiene otros: se une por `ejercicioId` (o por el que
-sustituía) y sus series en orden, el calentamiento con el calentamiento (`emparejarPlan`).
+sustituía) y sus series en orden, el calentamiento con el calentamiento (`emparejarPlan`). Con una sola serie no se hace: quitar una y volver a
+añadirla es una prevista sin hacer y una añadida, porque no se distingue de saltarse una y añadir otra.
 
 ## Reglas de guardado
 
@@ -259,7 +263,7 @@ memoria: con dos aparatos se pisaban (una rutina cambiada en uno la borraba el o
   `HojaDescanso`), en el editor y durante el entreno (`descansoEjercicio`, solo para las series siguientes).
   Cambiar el descanso por defecto no mueve las rutinas. Tras una serie de calentamiento se usa el de los
   ajustes.
-- **Comodidad y progreso**: en el ⋮ de cada ejercicio de la sesión, sustituir solo hoy (`sustituyeA`, no
+- **Comodidad y progreso**: en el ⋮ de cada ejercicio de la sesión, sustituir solo hoy (`sustituyeA`, que se borra si se vuelve al que había; no
   cambia la rutina), subir/bajar, nota de hoy, ver ficha, «Superserie con…» y quitar; ⏸ pausa el cronómetro
   (no el descanso). Al marcar una serie que bate un récord sale una línea discreta (`recordsEnVivo`), y en el
   historial una medalla junto a las series que **tienen hoy** un récord (`seriesConRecord`, a partir del
