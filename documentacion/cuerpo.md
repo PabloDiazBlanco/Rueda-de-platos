@@ -43,7 +43,8 @@ gráficas, `local/ideas/esteticas/09-graficas.html`. El mapa corporal tiene su p
   no «alterna»: poner y quitar son operaciones distintas (un «alternar» repetido tras una respuesta perdida deshacía lo
   hecho). El hook manda solo lo que cambia (los mismos valores no crean una operación). Los formularios se ponen al día
   con lo que llega de otro aparato, salvo mientras se están tocando: el campo de los pasos si se ha escrito algo en él (el cursor dentro no cuenta), y
-  el de Sueño en cuanto se mueve el deslizador o se elige cara (lo de la persona es lo que se apunta).
+  el de Sueño en cuanto se mueve el deslizador (lo de la persona es lo que se apunta); si solo se ha elegido cara, se respeta la
+  cara y las horas sí se ponen al día.
 - **Favoritos del constructor**: el favorito guarda el montaje con su `pregunta` siempre de texto. Un montaje propio
   (una pregunta hecha a la que se le ha cambiado un hueco, o la pregunta libre) va como `"libre"`, y su id sale del
   mismo `spec` que se guarda, para que al abrirlo desde Informes la estrella salga encendida. Las versiones viven en `VERSIONES`
@@ -83,7 +84,7 @@ hacen nada. Lo que cambia con dos aparatos, por diseño:
   `argsCerrarCiclo` (y el id de la pesada de hoy, `argsPonerPesada`).
 
 - El sueño va con la fecha del día en que uno **se despierta** («anoche» = hoy), para cruzarlo con la comida y
-  el entreno de ese día. Horas de 0 a 24 de cuarto en cuarto (el deslizador, de 1 a 14); calidad, cinco caras
+  el entreno de ese día. Horas de 0 a 24 de cuarto en cuarto (el deslizador, de 0 a 14); calidad, cinco caras
   guardadas como 2, 4, 6, 8 y 10.
 - No se crea ningún documento hasta que se apunta algo.
 
@@ -93,12 +94,13 @@ Hasta la versión 1, las horas se guardaban **recortadas a 3-11**: una noche de 
 Desde la versión 2 se guardan las de verdad:
 
 - **Dos parejas de límites** (`logica/cuerpo-diario.js`): lo que se puede guardar, 0-24 (`SUENO_MIN`, `SUENO_MAX`), y lo que deja
-  elegir el deslizador, 1-14 (`DESLIZADOR_SUENO_MIN`, `DESLIZADOR_SUENO_MAX`): con 0-24, acertar un cuarto de hora con el dedo
-  sería difícil, y una noche en blanco se apunta como 1 h. Unas horas fuera de 0-24 son «sin dato»: no se llevan al borde.
+  elegir el deslizador, 0-14 (`DESLIZADOR_SUENO_MIN`, `DESLIZADOR_SUENO_MAX`): con 0-24, acertar un cuarto de hora con el dedo
+  sería difícil. Una noche en blanco es un 0, y el 14 quiere decir «14 h o más», que es lo que pone la pantalla. Unas horas fuera de 0-24 son «sin dato»: no se llevan al borde.
 - **`sinRecorte: true`** va en una noche de 3 o de 11 h apuntada desde entonces: son horas de verdad. Una de 3 u 11 sin la marca
   pudo ser un recorte (`puedeSerRecorte`), y así sale en la descarga (`sueno_posible_recorte`). Las demás no llevan nada. Volver a
   apuntar un 3 de antes sí manda la operación: lo confirma. Cambiarle **solo la cara**, sin mover el deslizador, no: la operación
-  lleva `dudosa: true` y la noche sigue sin la marca.
+  lleva `dudosa: true` y la noche sigue sin la marca. Un doble toque en «Corregir» tampoco confirma: con «✓ Apuntado» en pantalla
+  y nada tocado, el botón no hace nada.
 - **Por qué sube la versión.** La forma casi no cambia, pero una copia de la app sin actualizar pasa su migración (recorta a 3-11)
   por **todo** el diario cada vez que guarda algo en él: con apuntar unos pasos, la noche de 2 h pasaría a 3. Con la 2 se bloquea
   («Actualiza FoodDraft») y no escribe. La migración de la 1 a la 2 no cambia ningún valor ni marca nada, y la pone la primera
