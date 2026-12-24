@@ -115,9 +115,11 @@ más (la fecha del menú, por ejemplo) es ya la versión 2. Las comidas hechas s
   `dia` y `planificado` a `null`, el menú y la compra no se tocan, y el recuadro lo dice (si se sabe, dice la semana):
   - **ayer**, si el menú se puso ayer mismo (pudo ser después de esa comida) o ya es de hoy;
   - **sábado y domingo** de la semana en que se puso, si se puso después del lunes: lo normal es hacerlo para la semana siguiente, y
-    entonces «domingo» es el que viene;
+    entonces «domingo» es el que viene. Límites: si se hace entre semana para la siguiente, los días que quedan de esa se dan por suyos; y
+    un sábado o domingo de hoy con un menú del que no se sabe la fecha (de antes del motor), también;
   - «se puso» es cuando se generó o, después de «Deshacer», cuando volvió (`_g`);
-  - si ese día ya había una marca que decía de qué comida era (y es del mismo día de la semana), se conserva: corregir no borra lo sabido.
+  - si ese día ya había una marca que decía de qué comida era (y es del mismo día de la semana), manda ella aunque esté
+    abierta la de la otra semana o la de un menú nuevo: es una corrección. Para apuntar otra comida, se quita la marca y se pone otra vez.
 - **Con el motor de sincronización** (R4; `sincronizacion.md`):
   - **marcar y desmarcar una comida** (desde S2, `logica/datos-operaciones.js`) son `ponerComida` y `quitarComida` (con el
     día, que decide la pantalla al marcar; gana lo hecho más tarde en el mismo día y tipo; lo que ya está así no hace
