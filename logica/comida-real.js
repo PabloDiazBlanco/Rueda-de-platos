@@ -252,11 +252,14 @@ function esElDelDia(meal, historial, fecha, hoy) {
 
 // De qué comida del menú es la respuesta para el día `fecha` (hoy o ayer; `hoy`, el de la pantalla): `{ slotId, semana, dia, planificado }`,
 // o null si no se sabe. `anterior`: lo que ya había marcado ese día en esa comida. Si dice de qué comida era y es de este mismo día de la
-// semana, vale: corregir una marca no puede borrar lo que ya se sabía (una «Hecha» de la cena de otro día no sirve).
+// semana, manda ella: se está corrigiendo esa marca, y la comida abierta puede ser la de la otra semana (la pantalla se abre siempre en la
+// 1) o la de un menú generado después. Una «Hecha» de la cena de otro día no sirve.
 export function huecoDeNoHecha(data, meal, { historial = null, fecha, hoy, anterior = null }) {
-  if (esElDelDia(meal, historial, fecha, hoy)) return { ...delHueco(meal), planificado: macrosPlanificadas(data, huecoPropuesto(meal, historial)) };
-  if (!anterior || !anterior.slotId || anterior.dia !== meal.day) return null;
-  return { slotId: anterior.slotId, semana: anterior.semana ?? null, dia: anterior.dia, planificado: anterior.planificado ?? null };
+  if (anterior && anterior.slotId && anterior.dia === meal.day) {
+    return { slotId: anterior.slotId, semana: anterior.semana ?? null, dia: anterior.dia, planificado: anterior.planificado ?? null };
+  }
+  if (!esElDelDia(meal, historial, fecha, hoy)) return null;
+  return { ...delHueco(meal), planificado: macrosPlanificadas(data, huecoPropuesto(meal, historial)) };
 }
 
 const SIN_HUECO = Object.freeze({ slotId: null, semana: null, dia: null, planificado: null });

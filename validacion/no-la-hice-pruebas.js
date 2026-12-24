@@ -283,7 +283,8 @@ function grupoRespuestas() {
       },
       {
         // Ayer (lunes 7) se marcó con un menú de ese mismo día, y hoy no se sabría de qué comida era: lo guardado ayer lo dice. No vale si era la
-        // cena de otro día, ni si no decía cuál. Si hoy sí se sabe, manda la comida abierta.
+        // cena de otro día, ni si no decía cuál. Aunque hoy sí se sepa de qué es la comida abierta (`seSabe`), manda lo guardado: puede estar
+        // abierta la de la otra semana (la 1, cuando se marcó la 2). Con una «Hecha» de otro día, la abierta (`abierta`).
         nombre: "Corregir lo marcado ayer conserva de qué comida era y lo planificado; si no lo decía, sigue sin saberse",
         ejecutar: () => {
           const historial = historialDe(local(2026, 11, 7, 9));
@@ -293,10 +294,10 @@ function grupoRespuestas() {
           return comparar(
             {
               hecha: de(antes), noHecha: de({ hecha: false, slotId: "viejo", semana: 2, dia: "Lunes", planificado: null }), otroDia: de({ ...antes, dia: "Jueves" }), vieja: de({ hecha: true }), marca: de(true),
-              sinHueco: de({ hecha: false, otra: true, slotId: null, semana: null, dia: null, planificado: null }), seSabe: de(antes, ANTES),
+              sinHueco: de({ hecha: false, otra: true, slotId: null, semana: null, dia: null, planificado: null }), seSabe: de(antes, ANTES), abierta: de({ ...antes, dia: "Jueves" }, ANTES),
               nulo: huecoDeNoHecha(DATA, BAJADO_EN_EL_MENU, { historial, fecha: AYER, hoy: HOY }),
             },
-            { hecha: canon(["viejo", 2, "Lunes", { kcal: 430 }]), noHecha: canon(["viejo", 2, "Lunes", null]), otroDia: nada, vieja: nada, marca: nada, sinHueco: nada, seSabe: canon(["m1", 1, "Lunes", PROPUESTO]), nulo: null }
+            { hecha: canon(["viejo", 2, "Lunes", { kcal: 430 }]), noHecha: canon(["viejo", 2, "Lunes", null]), otroDia: nada, vieja: nada, marca: nada, sinHueco: nada, seSabe: canon(["viejo", 2, "Lunes", { kcal: 430 }]), abierta: canon(["m1", 1, "Lunes", PROPUESTO]), nulo: null }
           );
         },
       },
