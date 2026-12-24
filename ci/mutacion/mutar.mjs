@@ -64,7 +64,8 @@ function corto(texto, maximo = 90) {
   return una.length > maximo ? una.slice(0, maximo - 1) + "…" : una;
 }
 
-// En Markdown, dentro de una tabla: sin barras verticales ni comillas invertidas sueltas.
+// En Markdown, dentro de una tabla: sin barras verticales ni comillas invertidas sueltas. Las barras invertidas se quedan
+// como están (CodeQL pide escaparlas): entre comillas invertidas Markdown las enseña tal cual, y `\d` saldría `\\d`.
 function celda(texto) {
   return "`" + corto(texto).replace(/`/g, "'").replace(/\|/g, "\\|") + "`";
 }

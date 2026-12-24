@@ -550,6 +550,43 @@ Medido el día que se montó, para tener una referencia (con `validacion/` de en
 caso reducido al español (sin los otros cuatro idiomas), los que lo matan solo con el euskera (`idioma === "eu"` → `false`,
 `"eu"` → `""`) pasan a **sobrevivir**, probados con ese caso, y la rama del euskera sale sin caso.
 
+## CodeQL
+
+Es el buscador de fallos de **seguridad** de GitHub. Lee el código sin ejecutarlo, como ESLint, pero mira otra cosa: por
+dónde viaja un dato. Señala, por ejemplo, un texto que llega de fuera sin limpiar a un sitio peligroso, una expresión
+regular que se puede colgar o un flujo de Actions que da permisos de más.
+
+**No hay ningún archivo suyo en el repositorio**: se enciende en los ajustes de GitHub (configuración por defecto, con
+JavaScript y GitHub Actions). Mira la app, `functions/`, `ci/`, `validacion/`, las páginas y los flujos de
+`.github/workflows/`. No mira `firestore.rules` ni las librerías (de las de `functions/` y `ci/` se encargan las
+alertas de Dependabot: `backend.md`, «Dependencias al día»).
+
+**Cuándo mira**: en cada push a `main`, en cada PR hacia `main` y una vez por semana (GitHub quita el repaso semanal
+tras seis meses sin actividad). **Una rama sin PR no la mira**: si un cambio toca algo delicado (sesión, pagos,
+permisos, datos que llegan de fuera), se abre la PR para que lo vea antes de fusionar. En una PR solo enseña lo de las
+líneas que cambian: que ahí salga a cero no quiere decir que `main` no tenga avisos.
+
+**No frena la publicación**: va aparte de «Calidad», que es lo único que espera Pages. En una PR, un aviso nuevo de
+gravedad alta o crítica pone en rojo la comprobación «CodeQL», pero se podría fusionar igual: hay que mirarla.
+
+**Dónde se ven**: en GitHub, en la pestaña de seguridad del repositorio, «Code scanning». Cada aviso trae el archivo, la
+línea, la regla y su explicación. **Hay que ir a mirar**: la documentación de GitHub no dice que mande un correo por ellos
+(por los de Dependabot, sí), así que se repasan después de fusionar algo delicado y al cerrar cada etapa. Desde la terminal:
+
+```
+gh api "repos/PabloDiazBlanco/Rueda-de-platos/code-scanning/alerts?state=open&per_page=100"
+```
+
+**Qué se hace con uno**: primero se comprueba, porque CodeQL avisa de lo que se parece a un fallo y no sabe para qué
+sirve cada archivo.
+- **Es un fallo**: se arregla como cualquier otro, en una rama. Con prisa si está en la app o en `functions/`; en `ci/`,
+  que no se publica ni recibe nada de fuera, sin ella. El aviso se cierra solo cuando el arreglo llega a `main`.
+- **Es una falsa alarma**: lo cierra Pablo en GitHub («Dismiss alert»), con el motivo escrito. Se puede volver a abrir. Si
+  el código invita a «arreglarlo» otra vez, un comentario al lado dice por qué está bien (como en
+  `ci/mutacion/mutar.mjs`).
+- **No lo es, pero el arreglo deja el código igual de claro o más**: se cambia, y no hay nada que cerrar. Lo que no se hace es
+  complicar el código solo para que CodeQL calle.
+
 ## Publicar
 
 - **En GitHub, Settings → Pages → Source está en «GitHub Actions»**: Pages publica lo que manda este flujo y ya no

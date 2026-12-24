@@ -17,8 +17,9 @@ const relativa = (archivo) => path.relative(process.cwd(), archivo).split(path.s
 // En los comandos de GitHub, los saltos de línea y algunos signos van escapados.
 const escaparDato = (s) => String(s).replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
 const escaparPropiedad = (s) => escaparDato(s).replace(/:/g, "%3A").replace(/,/g, "%2C");
-// En la tabla del resumen, una barra vertical partiría la celda.
-const celda = (s) => String(s).replace(/\|/g, "\\|").replace(/\n/g, " ");
+// En la tabla del resumen, una barra vertical partiría la celda, y Markdown se come una barra invertida delante de un
+// signo: «Unnecessary escape character: \.» saldría sin la barra, que es justo lo que hay que quitar.
+const celda = (s) => String(s).replace(/[\\|]/g, "\\$&").replace(/\n/g, " ");
 
 export default function informe(resultados) {
   const hallazgos = [];
