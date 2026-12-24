@@ -36,7 +36,7 @@ gráficas, `local/ideas/esteticas/09-graficas.html`. El mapa corporal tiene su p
   favoritos» de `validacion/`): **no pasan por `migrateData`**.
 - **Sueño, pasos y favoritos van por el motor de sincronización entre aparatos** (R4, subtarea S1b;
   `sincronizacion.md`): son las primeras claves que pasan por él. `useCuerpo` ya no guarda el documento entero: cada
-  toque es una operación (`ponerSueno`, `quitarSueno`, `ponerPasos`, `quitarPasos`, `ponerFavorito`,
+  toque es una operación (`ponerNoche`, `quitarSueno`, `ponerPasos`, `quitarPasos`, `ponerFavorito`,
   `quitarFavorito`, en `OPERACIONES_CUERPO`) que se ve al momento, espera en la cola del aparato y sale cuando hay
   conexión; lo que se apunta en otro aparato aparece solo. Cada dato lleva su sello (`dias.<fecha>.sueno`,
   `dias.<fecha>.pasos`, `lista.<id>`): si dos aparatos cambian el mismo, gana el cambio hecho más tarde. La estrella ya
@@ -60,7 +60,7 @@ gráficas, `local/ideas/esteticas/09-graficas.html`. El mapa corporal tiene su p
 
 | Clave | Contenido |
 |---|---|
-| `rueda-de-platos:cuerpo-diario-v1` | `{ version, dias: { "AAAA-MM-DD": { sueno?: { horas, calidad }, pasos? } }, _sellos? }` |
+| `rueda-de-platos:cuerpo-diario-v1` | `{ version, dias: { "AAAA-MM-DD": { sueno?: { horas, calidad, sinRecorte? }, pasos? } }, _sellos? }`, en la versión 2 (abajo, «El sueño y la versión 2») |
 | `rueda-de-platos:informes-favoritos-v1` | `{ version, lista: [{ id, tipo: "pre" \| "cons", spec? }], _sellos? }` (las estrellas, en la cuenta) |
 | `localStorage` `fooddraft:periodo-v1:<uid>` | `{ version, regla[], relaciones[] }` (con el `window.cuentaId` que pone `auth-bootstrap.jsx`, para que otra cuenta del mismo móvil no lo vea) |
 
@@ -83,9 +83,29 @@ hacen nada. Lo que cambia con dos aparatos, por diseño:
   `argsCerrarCiclo` (y el id de la pesada de hoy, `argsPonerPesada`).
 
 - El sueño va con la fecha del día en que uno **se despierta** («anoche» = hoy), para cruzarlo con la comida y
-  el entreno de ese día. Horas de 3 a 11 de cuarto en cuarto; calidad, cinco caras guardadas como 2, 4, 6, 8
-  y 10.
+  el entreno de ese día. Horas de 0 a 24 de cuarto en cuarto (el deslizador, de 1 a 14); calidad, cinco caras
+  guardadas como 2, 4, 6, 8 y 10.
 - No se crea ningún documento hasta que se apunta algo.
+
+### El sueño y la versión 2
+
+Hasta la versión 1, las horas se guardaban **recortadas a 3-11**: una noche de 2 h quedaba como 3, y nadie podía saberlo.
+Desde la versión 2 se guardan las de verdad:
+
+- **Dos parejas de límites** (`logica/cuerpo-diario.js`): lo que se puede guardar, 0-24 (`SUENO_MIN`, `SUENO_MAX`), y lo que deja
+  elegir el deslizador, 1-14 (`DESLIZADOR_SUENO_MIN`, `DESLIZADOR_SUENO_MAX`): con 0-24, acertar un cuarto de hora con el dedo
+  sería difícil, y una noche en blanco se apunta como 1 h. Unas horas fuera de 0-24 son «sin dato»: no se llevan al borde.
+- **`sinRecorte: true`** va en una noche de 3 o de 11 h apuntada desde entonces: son horas de verdad. Una de 3 u 11 sin la marca
+  pudo ser un recorte (`puedeSerRecorte`), y así sale en la descarga (`sueno_posible_recorte`). Las demás no llevan nada. Volver a
+  apuntar un 3 de antes sí manda la operación: lo confirma.
+- **Por qué sube la versión.** La forma casi no cambia, pero una copia de la app sin actualizar pasa su migración (recorta a 3-11)
+  por **todo** el diario cada vez que guarda algo en él: con apuntar unos pasos, la noche de 2 h pasaría a 3. Con la 2 se bloquea
+  («Actualiza FoodDraft») y no escribe. La migración de la 1 a la 2 no cambia ningún valor ni marca nada, y la pone la primera
+  escritura del diario, también la de los pasos; abrir la app no escribe. Las reglas de Firestore no miran la versión.
+- **`ponerNoche` es una operación nueva**, con el mismo sello que `ponerSueno` (`dias.<fecha>.sueno`): entre las dos gana la hecha
+  más tarde. `ponerSueno` se queda, haciendo lo de siempre (recorta, sin marca): puede quedar en la cola de un aparato o mandarla
+  una pestaña sin actualizar. Lo que decide la pantalla está en `opNoche`.
+- Los casos, en `validacion/sueno-pasos-pruebas.js`, con una copia vieja de la app simulada.
 
 ## Cómo funciona
 
@@ -115,10 +135,16 @@ hacen nada. Lo que cambia con dos aparatos, por diseño:
   los nombres de las variables. Las usa también Progreso del entreno.
 - **Sueño** (`sueno.jsx`, destino `cuerpo-sueno`, en el menú lateral y como pestaña de la barra; gratis):
   deslizador y cinco caras, apuntar «anoche» de un toque (sale lo de la última vez), «Últimas 7 noches»
-  (tocar una barra corrige esa noche), «Últimos 30 días» con la raya de 7 h (mínimo recomendado para
+  (tocar una barra corrige esa noche; una barra llena son 14 h, y un 0 es una raya verde, no el gris de «sin dato»: `altoDeBarra`),
+  «Últimos 30 días» con la raya de 7 h (mínimo recomendado para
   adultos: AASM/SRS, Watson et al., 2015) y enlace al constructor.
 - **Pasos** (`pasos.jsx`, al final de Actividad diaria, gratis): campo con −1000 / +1000 y barras de la
-  semana. Solo para los informes; no cambian el gasto.
+  semana. Solo para los informes; no cambian el gasto. **Tocar una barra corrige ese día** (los últimos 7) y el título dice
+  siempre cuál es («Pasos de hoy», «Pasos del lunes, 21 de diciembre»). Tres cuidados: lo que estuviera a medio escribir se guarda en
+  el día que se corregía, antes de cambiar; el campo pone el número del día nuevo aunque sea el mismo o el cursor siga en él (en un
+  iPhone, tocar un botón no lo quita); y si llega la medianoche, el día que se corrige no cambia, cambia el título.
+- **El día de hoy** de esas dos pantallas es `useHoy` (`ui/comun/hoy.js`): las vuelve a pintar a medianoche y al volver a la app. Antes,
+  con la app abierta, «Pasos de hoy» seguía en pantalla cuando ese día ya era ayer.
 - **Compartir el seguimiento de peso** (`documentoSeguimiento` en `ui/peso/grafica.jsx`, con `BotonCompartir`,
   ver «Compartir» en `menu.md`): el cierre de un ciclo y el rango elegido en la progresión, como texto o
   imagen. Cabecera con la tendencia (si la hay), las pesadas por años (la fecha corta no lleva año y el

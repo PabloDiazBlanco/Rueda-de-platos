@@ -424,6 +424,10 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
 - `cuerpo-dos-aparatos.spec.mjs` (S1b): la noche apuntada en uno llega al otro, también a su formulario, pero un
   formulario que se está tocando no se pisa; los pasos apuntados sin conexión en uno y la noche corregida en el otro se
   quedan los dos.
+- `sueno-pasos.spec.mjs` (el sueño de 0 a 24 h y los pasos de otros días): una noche de 2 h y otra de 13 h, guardadas y vistas tal cual en
+  los dos aparatos y en la descarga, con un tercero **sin actualizar** (la app de ahora, con la versión 1 del diario en
+  `logica/versiones.js`, cambiada al servirla) que se para y no escribe; y los pasos corregidos en el día que se toca, con algo a medio
+  escribir, con el cursor aún en el campo (como en un iPhone) y al pasar la medianoche (con el reloj de esa pestaña a las 23:59:55).
 - `versiones.spec.mjs`: la mudanza de S5 (una cuenta con `data-v1` en la versión 1 y las comidas dentro; al abrir la
   app, cada comida va a su mes y no se pierde ninguna), y «Actualiza FoodDraft»: con una versión mayor en la cuenta (y un
   campo que esta copia no conoce), los aparatos abiertos se paran al momento, también uno que vuelve con un cambio sin

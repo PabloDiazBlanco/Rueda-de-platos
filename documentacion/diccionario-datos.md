@@ -561,15 +561,16 @@ del motor del aparato, con los demás cambios (sección 10).
 
 ### 9.1 `cuerpo-diario-v1`: sueño y pasos
 
-`{ version, dias, _sellos? }`, con `dias.<fecha>` = `{ sueno?, pasos? }`. Un día sin nada no se guarda. **Medidas**, a
+`{ version, dias, _sellos? }`, con `version` 2 y `dias.<fecha>` = `{ sueno?, pasos? }`. Un día sin nada no se guarda. **Medidas**, a
 mano. Salud: S. Migración `migrarDiario`. Va por el motor de sincronización entre aparatos (R4, `sincronizacion.md`).
 
 | Campo | Qué es | Tipo y unidad | Si falta | Para estudios |
 |---|---|---|---|---|
 | `<fecha>` | Día. El sueño va en el día en que uno **se despierta** | día local | — | Sin zona (H2) |
-| `sueno.horas` | Horas dormidas | h, de cuarto en cuarto, **recortadas a 3-11** | sin `sueno` = sin dato | Lo de fuera del rango se guarda como el borde (H4). Sin fuente (H5) |
+| `sueno.horas` | Horas dormidas | h, de cuarto en cuarto, 0-24 | sin `sueno` = sin dato | La pantalla deja elegir de 1 a 14: una noche en blanco se apunta como 1 h, y una de más de 14, como 14. Las de la versión 1 se guardaban **recortadas a 3-11** (H4). Sin fuente (H5) |
+| `sueno.sinRecorte` | `true` en una noche de 3 o de 11 h apuntada desde la versión 2: son horas de verdad | sí o nada | en una de 3 u 11, sin el campo = **pudo ser un recorte** (menos de 3 o más de 11); en las demás no hace falta | — |
 | `sueno.calidad` | Cara elegida | 2, 4, 6, 8 o 10 (escala 1-10) | `null` = no la puso | — |
-| `pasos` | Pasos del día | entero, 0-100 000 | sin el campo = sin dato; **0 es «no anduve»** | Sin fuente (H5) |
+| `pasos` | Pasos del día (se pueden corregir los de los últimos 7) | entero, 0-100 000 | sin el campo = sin dato; **0 es «no anduve»** | Sin fuente (H5) |
 | `_sellos` | **Técnico (T)**: hora del último cambio de cada dato, `{ "dias.<fecha>.sueno" \| "dias.<fecha>.pasos": [ms, id de la operación] }`, para decidir qué cambio gana entre dos aparatos. Se podan los de más de 400 días. Un dato quitado conserva su sello | objeto | sin el campo = ningún cambio por el motor todavía | No es de la persona: **no sale en la exportación** |
 
 ### 9.2 `informes-favoritos-v1`
@@ -618,7 +619,7 @@ hecho · **8** `comidasCompletadas` en `data-v1`. «Nuevo» = no estaba en esa t
 | **H1** Decisiones sin historial | **Resuelto en parte**: las del perfil que cambian los cálculos y los `objetivos` tienen historial (5.7). Se siguen sobrescribiendo: configuración del peso, rutinas, ajustes del entreno, catálogo y reglas del menú, estado premium. Solo `historialCiclos` guarda algo del pasado (las calibraciones aceptadas). | 1 |
 | **H2** Sin zona horaria | **Resuelto en parte**: `decisiones.zona` (5.7) dice en qué zona estaba el aparato desde cada día, con un día de precisión. Cada entreno lleva la suya (`zona`, 8.2), también los importados (la del aparato que importa). Los de antes no, y ningún otro dato: ahí solo queda ese historial. | 2 |
 | **H3** Menús sin `version` y frágiles | Las cuatro claves de menú se guardan sin `version` ni migración: la app ya sabe leer el sobre con versión, pero no lo escribe hasta el paso 2 de R13. El menú en curso no tiene fecha. Los huecos nombran los ingredientes por **nombre** (renombrar uno rompe el vínculo). `slotId` apunta a un menú que desaparece tras 8 generaciones. | 3 |
-| **H4** «Sin dato» guardado como algo | kcal y macros vacíos de un alimento se guardan como 0; un entreno importado sin hora de fin queda con duración 0; las horas de sueño fuera de 3-11 se guardan como 3 u 11. (Bien resueltos: pasos, RIR, esfuerzo, calidad del sueño, `horaEntreno`.) | 4 |
+| **H4** «Sin dato» guardado como algo | kcal y macros vacíos de un alimento se guardan como 0; un entreno importado sin hora de fin queda con duración 0; las horas de sueño de la versión 1 fuera de 3-11 quedaron como 3 u 11 (**resuelto** desde la 2: se guardan las de verdad, y las dudosas se distinguen, 9.1). (Bien resueltos: pasos, RIR, esfuerzo, calidad del sueño, `horaEntreno`.) | 4 |
 | **H5** Sin fuente de la medida | Pesadas, sueño y pasos no dicen si son a mano, de báscula o de un reloj (hoy todo es a mano). `foods[].fuente` existe, pero es texto libre. El entreno sí la tiene (`origen`). | 5 |
 | **H6** Propios sin equivalencia | Un `exp_…` no dice a qué `ex_…` se parece; los importados sin emparejar no tienen músculo. | 6 |
 | **H7** Planificado frente a hecho | **Entreno, resuelto**: cada sesión lleva lo que tocaba y lo que la app dejó escrito (`plan`, 8.2). Los de antes no, y sigue sin saberse si alguien tecleó el mismo número que ya estaba. **Nutrición, resuelto**: cada comida marcada guarda lo comido y lo planificado, y existe el «No la hice» con sus dos respuestas (5.4). Las de antes no lo llevan, y una sin marcar sigue siendo «no se sabe». | 7 |
@@ -683,7 +684,7 @@ no):
 | `entrenos.csv` | sesión | `sesion_id`, `inicio_local`, `fin_local`, `inicio_utc`, `fin_utc`, `duracion_seg` (sin pausas), `nombre`, `rutina_id`, `esfuerzo`, `gimnasio`, `origen`, `lote`, `nota`, `zona` (vacío = no se sabe), `con_plan` (1 = de una rutina; 0 = libre; vacío = no se sabe) |
 | `series.csv` | serie hecha | `sesion_id`, `inicio_local`, `orden_ejercicio`, `ejercicio_id`, `ejercicio` (nombre en el idioma de la app), `tipo_ejercicio`, `pareja`, `serie`, `tipo_serie`, `kg`, `reps`, `reps_izq`, `reps_der`, `segundos`, `km`, `rir`, `sustituye_a`, `superserie`, `nota_ejercicio`, `prevista` (1 = estaba en el plan; 0 = se añadió o el entreno era libre; vacío = no se sabe) |
 | `series-previstas.csv` | serie del `plan` (8.2) | De la rutina: `sesion_id`, `inicio_local`, `rutina`, `orden_ejercicio`, `ejercicio_id`, `ejercicio`, `tipo_ejercicio`, `superserie`, `descanso_seg`, `nota_rutina`, `serie`, `tipo_serie`, `kg`, `reps`, `segundos`, `km`. Lo que la app dejó en la casilla (vacío = nada): `precargado`, `kg_escrito`, `reps_escrito`, `reps_izq_escrito`, `reps_der_escrito`, `segundos_escrito`, `km_escrito`. Lo que se hizo: `hecha`, `unida_por` (`id` = consta que es esa; `orden` = el ejercicio se quitó y se volvió a añadir), `ejercicio_id_hecho` (otro si se sustituyó), `orden_ejercicio_hecho` y `serie_hecha` (su fila en `series.csv`), `tipo_serie_hecha`, `kg_hecho`, `reps_hecho`, `segundos_hecho`, `km_hecho` |
-| `sueno-pasos.csv` | día con algo | `fecha`, `sueno_horas`, `sueno_calidad`, `pasos` |
+| `sueno-pasos.csv` | día con algo | `fecha`, `sueno_horas`, `sueno_calidad`, `pasos`, `sueno_posible_recorte` (1 = noche de 3 u 11 h de antes, que pudo ser un recorte; 0 = horas de verdad; vacío = sin noche) |
 | `periodo.csv` | día apuntado | `fecha`, `dato` (`regla` o `relaciones`) |
 | `decisiones.csv` | valor que empezó un día (5.7) | `dato` (los objetivos, en cuatro: `objetivos_kcal`, `objetivos_prot_g`, `objetivos_grasa_g`, `objetivos_carb_g`), `desde` (vacío = no se sabe desde cuándo), `valor` (vacío = sin poner; las listas y los objetos, en JSON) |
 | `alimentos.csv` | alimento del catálogo | `id`, `nombre`, `categoria`, `kcal_100g`, `prot_100g`, `grasa_100g`, `carb_100g`, `grasa_saturada_100g`, `azucares_100g`, `fibra_100g`, `sal_100g`, `fuente` |

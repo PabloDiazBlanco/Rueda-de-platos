@@ -126,7 +126,7 @@ mis datos» y de los estudios: **si cambias la forma de algo guardado, actualíz
 | `rueda-de-platos:entreno-borrador-v1` | `useEntreno`, por el motor | 1 | `migrarBorrador` | sí, «Entreno (R4, …)» |
 | `rueda-de-platos:entreno-AAAA-MM-v1` | `useEntreno` (un documento por mes), por el motor (clave con plantilla: se escucha mientras se usa) | 1 | `migrarMes` (en el motor, con la clave) | sí, «Entreno (R4, …)» |
 | `rueda-de-platos:comidas-AAAA-MM-v1` | `useDatos`, **por el motor de sincronización** (R4, S5b): las comidas hechas de un mes, con la misma forma de dentro que `data-v1.comidasCompletadas`. Las escriben `ponerComida`/`quitarComida`, las dos de la despensa que marcan una comida y la mudanza (`pasarComidasAMeses`), todas en `logica/comidas-meses.js`; también las lee «Descargar mis datos» (`sincronizacion.md`, «Las comidas por meses en la app (S5b)») | 1 (`VERSIONES.comidasMes`; por su forma en `versionConocida`) | `migrarMesComidas` (con la clave) | sí, «Comidas por meses (R4, S5a/S5b)» |
-| `rueda-de-platos:cuerpo-diario-v1` | `useCuerpo`, **por el motor de sincronización** (R4, S1b: operaciones, cola y escucha en vivo; `sincronizacion.md`) | 1 | `migrarDiario` (`logica/cuerpo-diario.js`) | sí |
+| `rueda-de-platos:cuerpo-diario-v1` | `useCuerpo`, **por el motor de sincronización** (R4, S1b: operaciones, cola y escucha en vivo; `sincronizacion.md`) | 2 | `migrarDiario` (`logica/cuerpo-diario.js`; de la 1 a la 2 no cambia ningún valor) | sí |
 | `rueda-de-platos:informes-favoritos-v1` | `useCuerpo`, por el motor de sincronización | 1 | `migrarFavoritos` | sí |
 | `rueda-de-platos:push-token-v1` | nadie: `auth-bootstrap.jsx` solo lo borra (texto plano; retirado, R8: las reglas ya no lo aceptan) | — | — | no |
 
@@ -219,6 +219,9 @@ hook la reescribía (auditoría de noviembre de 2026, R12 y el primer paso de R1
   la 2 con las comidas aún dentro: las copias sin S5 se bloquearían antes de la mudanza, y las de S5 empezarían a escribir en
   los meses mientras otra copia de antes escribe en el legado (§3.2 y §4.4 del diseño 17). Las copias de antes de S5b se
   bloquean al verla: si no, seguirían escribiendo en el legado sin ver las comidas de los meses.
+- **El diario del cuerpo** (`cuerpo-diario-v1`) está en la **2** desde que el sueño va de 0 a 24 h. La forma casi no cambia: sube
+  porque la migración de una copia de antes recorta las horas a 3-11 en todo el documento cada vez que guarda algo en él
+  (`cuerpo.md`, «El sueño y la versión 2»). Aquí la pone la migración, con la primera escritura.
 - **Menús (R13)**: se guardan como siempre, en una lista suelta (versión 1, sin campo). La app ya lee también el
   sobre (`{ version: 1, slots }` el menú y `{ version: 1, lista }` el historial; `leerMenuGuardado` y
   `leerHistorialGuardado`), pero no lo escribe todavía: una copia anterior a esta protección no sabría abrirlo.

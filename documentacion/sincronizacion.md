@@ -152,6 +152,8 @@ camino de antes (`window.storage.set`) para esas claves.
    se manda solo lo cambiado desde ella (abajo, «data-v1 en el motor»).
 4. **Pruebas** en `validacion/`: cada operación determinista, idempotente (también tras una respuesta perdida) y
    descartada cuando falta lo que toca, y sus choques con dos aparatos sobre la nube falsa de `validacion/sincro-pruebas.js`.
+   **Una operación publicada no cambia de significado**: puede estar en la cola de un aparato, o mandarla una pestaña sin
+   actualizar. Si la pantalla tiene que hacer otra cosa, operación nueva con el mismo sello (`ponerNoche` junto a `ponerSueno`).
 5. **Documentación**: los campos técnicos nuevos en `diccionario-datos.md` (como técnicos, T; la exportación no los
    saca) y la tabla de claves de `datos.md`.
 
@@ -977,6 +979,10 @@ y dos aparatos (zonas distintas, uno que vuelve tras días sin conexión, dos ca
 
 `validacion/no-la-hice-pruebas.js` (cinco grupos: lo planificado y «No la hice»): lo que se guarda, quién lo lee (la serie, el mes, el menú,
 la exportación), la despensa con recuentos en medio y dos aparatos que cambian «Hecha» por «No la hice» sin verse.
+
+`validacion/sueno-pasos-pruebas.js` (cuatro grupos de sueño y pasos): lo que se guarda de cada noche y quién la lee, el paso del diario a la
+versión 2, una copia de la app sin actualizar (con su migración y sus operaciones de antes: otro aparato, uno sin conexión que se actualiza
+después y otra pestaña del mismo) y los pasos de otros días.
 
 `validacion/entreno-plan-pruebas.js` (cuatro grupos «Lo planificado del entreno»): lo que se guarda al empezar, 300 entrenos al azar en los que
 el plan no cambia y las cuentas cuadran, el camino por el borrador, el mes y una corrección, lo que se compara y la descarga.

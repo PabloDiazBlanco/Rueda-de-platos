@@ -146,7 +146,8 @@ ui/estado/              hooks: datos.js (useDatos, usePremium, useCargaInicial, 
                           operaciones de data-v1 por useDatos; motor.js (no es un hook) es lo que comparten los tres: el
                           motor de la sesión y hacer una operación sin que la pantalla se rompa
 ui/comun/               piezas reutilizadas: modal, tarjetas, idioma, categorias (iconos y colores),
-                          cerrar-sesion, compartir (BotonCompartir), bloqueo-scroll (useBloqueoScroll), error-carga
+                          cerrar-sesion, compartir (BotonCompartir), bloqueo-scroll (useBloqueoScroll), hoy (useHoy, el
+                          día de hoy, que cambia a medianoche con la app abierta), error-carga
                           (pantalla de reintento y «Actualiza FoodDraft»), aviso-motor (el aviso discreto de D-R4-2),
                           aviso-politica (la política ha cambiado), registrar (registrarError, al registro de errores),
                           errores (mensajeErrorFuncion), meses-comidas (useMesesDeComidas: los meses de comidas que
@@ -235,7 +236,7 @@ informes.js            informes cruzados del área Cuerpo: los 15 predefinidos (
                          y los de antes (informeCruzadoMes, declaradoPorSemana), aviso de actividad
                          (sesionesPorSemana, evaluarAvisoActividad) y de grupos sin entrenar
                          (ultimaVezPorGrupo, gruposSinEntrenar)
-cuerpo-diario.js       sueño y pasos de cada día (migrarDiario, apuntarSueno, apuntarPasos...), favoritos de los
+cuerpo-diario.js       sueño y pasos de cada día (migrarDiario, apuntarNoche, opNoche, apuntarPasos...), favoritos de los
                          informes (migrarFavoritos, ponerEnFavoritos, quitarDeFavoritos, idDeConstructor) y sus
                          operaciones del motor de sincronización (OPERACIONES_CUERPO, CLAVES_CUERPO)
 cuerpo-series.js       la serie de cada día con los datos reales (construirSerie, primerDiaPosible), VARIABLES, valores por día
@@ -352,7 +353,7 @@ nada:
 | `cuerpo-series` | comida-real (`estaHecha`, `macrosDe`), entreno-calculo, periodo |
 | `gimnasio` | entreno-calculo (fechas) |
 | `buzon-avisos` | peso (`fechaISO`, `PESO_FRECUENCIAS`) |
-| `exportacion` | comida-real (`estaHecha`, `respuestaDe`), decisiones (`entradasDecisiones`), entreno-calculo, entreno-ejercicios, entreno-nombres, entreno-plan, i18n, objetivos (`PRESETS_COMIDAS`, solo el orden de las comidas), xlsx, despensa (`despensaVacia`, para una cuenta sin despensa) |
+| `exportacion` | comida-real (`estaHecha`, `respuestaDe`), cuerpo-diario (`puedeSerRecorte`), decisiones (`entradasDecisiones`), entreno-calculo, entreno-ejercicios, entreno-nombres, entreno-plan, i18n, objetivos (`PRESETS_COMIDAS`, solo el orden de las comidas), xlsx, despensa (`despensaVacia`, para una cuenta sin despensa) |
 | `xlsx` | zip |
 | `sincro-operaciones` | sincro-sellos |
 | `cuerpo-diario` | versiones, sincro-sellos (`gana`, `conSello`), sincro-operaciones (los resultados) |
