@@ -70,13 +70,23 @@ const ORDEN_COMIDAS = ((PRESETS_COMIDAS || []).find((p) => p.id === "cinco-5") |
 const ms = (x) => (x === null || x === undefined ? null : typeof x === "number" ? x : new Date(x).getTime());
 const dos = (n) => String(n).padStart(2, "0");
 
+// El formato de cada zona, hecho una sola vez: crearlo cuesta cien veces más que usarlo, y la descarga lo pide en cada fila (con años
+// de entrenos, miles).
+const FORMATOS_DE_ZONA = new Map();
+function formatoDeZona(zona) {
+  if (!FORMATOS_DE_ZONA.has(zona)) {
+    FORMATOS_DE_ZONA.set(zona, new Intl.DateTimeFormat("en-US", {
+      timeZone: zona, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
+    }));
+  }
+  return FORMATOS_DE_ZONA.get(zona);
+}
+
 // Un instante visto en una zona horaria, «AAAA-MM-DD HH:MM», o null si el navegador no conoce esa zona (o no es una zona).
 function horaEnZona(t0, zona) {
   try {
     const partes = {};
-    new Intl.DateTimeFormat("en-US", {
-      timeZone: zona, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
-    }).formatToParts(new Date(t0)).forEach((p) => { partes[p.type] = p.value; });
+    formatoDeZona(zona).formatToParts(new Date(t0)).forEach((p) => { partes[p.type] = p.value; });
     return `${partes.year}-${partes.month}-${partes.day} ${partes.hour}:${partes.minute}`;
   } catch (e) {
     return null;
