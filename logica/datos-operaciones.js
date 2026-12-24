@@ -58,7 +58,7 @@ import { calcularObjetivosPerfil } from "objetivos";
 import { defaultPesoTracking, calcularTendenciaPeso, evaluarTendencia } from "peso";
 import { gana, conSello, podarSellos, normalizarSello, iguales, selloDe, selloDeOperacion, compararSellos } from "sincro-sellos";
 import { APLICADA, HECHA, DESCARTADA } from "sincro-operaciones";
-import { decisionesTras, diaUTC, esZona, esLaZonaApuntada, RUTA_ZONA } from "decisiones";
+import { decisionesTras, decisionesAlAbrir, diaUTC, esZona, RUTA_ZONA } from "decisiones";
 import { patronesAlDia, tienePatron, numerosValidos, grupoDeCerrados, estadoEditorGrupo, ID_GRUPO_CERRADOS } from "grupos";
 
 // La clave vive aquí (y no solo en el hook, `STORAGE_KEY`) para que las operaciones, que son lógica pura, sepan qué
@@ -353,10 +353,11 @@ const OPERACIONES_PERFIL = {
       exigir(a.zona === undefined || esZona(a.zona), "ponerDecisionesAlDia: zona no válida");
       const doc = datosDe(estados);
       if (!doc.perfilOnboardingDone) return hecha();
-      const cambiaZona = !!a.zona && !esLaZonaApuntada(doc.decisiones, a.zona) && gana(ctx, doc, RUTA_ZONA);
-      const decisiones = decisionesTras(doc, doc, { fecha: a.fecha, ahora: ctx.ahora, zona: cambiaZona ? a.zona : null });
+      const decisiones = decisionesAlAbrir(doc, { fecha: a.fecha, ahora: ctx.ahora, zona: gana(ctx, doc, RUTA_ZONA) ? a.zona : null });
       if (iguales(decisiones, doc.decisiones)) return hecha();
-      return aplicada({ ...(cambiaZona ? conSello(doc, RUTA_ZONA, ctx) : doc), decisiones });
+      // El sello, solo si la zona cambia: el de una zona que ya estaba no puede hacerse más nuevo que el de quien la puso.
+      const otraZona = !iguales(decisiones.zona, (doc.decisiones || {}).zona);
+      return aplicada({ ...(otraZona ? conSello(doc, RUTA_ZONA, ctx) : doc), decisiones });
     },
   },
   // {}: «Saltar» en el asistente de perfil (skipPerfil): termina el alta sin perfil. Solo mientras ese paso siga en
@@ -1138,7 +1139,7 @@ export function opPerfil(actual, despues, antes, { anio, fecha }) {
 export function opDecisionesAlDia(actual, { fecha, zona, ahora }) {
   if (!esObjeto(actual) || !actual.perfilOnboardingDone) return null;
   const z = esZona(zona) ? zona : null;
-  if (iguales(decisionesTras(actual, actual, { fecha, ahora, zona: z }), actual.decisiones)) return null;
+  if (iguales(decisionesAlAbrir(actual, { fecha, ahora, zona: z }), actual.decisiones)) return null;
   return op("ponerDecisionesAlDia", z ? { fecha, zona: z } : { fecha });
 }
 

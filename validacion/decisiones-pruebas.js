@@ -112,8 +112,8 @@ function grupoApuntar() {
         },
       },
       {
-        // Una entrada de 2030 (un reloj adelantado) pasa al día de la operación siguiente, que ya no se queda detrás de ella. Y una
-        // operación que diga 2030 se apunta, como mucho, mañana (el 11, con la hora de aquí en el 10).
+        // Una entrada de 2030 (un reloj adelantado): cambiar otro dato no la toca; al cambiar ese, se aparta y el valor nuevo ya no se
+        // queda detrás de ella. Y una operación que diga 2030 se apunta, como mucho, mañana (el 11, con la hora de aquí en el 10).
         nombre: "Un reloj adelantado años no deja el historial atascado en el futuro",
         ejecutar: () => {
           const malo = doc({ perfil: { ...ANA, peso: 70 }, decisiones: { peso: { inicio: 60, "2030-05-01": 70 } } });
@@ -121,8 +121,8 @@ function grupoApuntar() {
           const s = aplicar(r.doc, [editar("b", { peso: 71 }, "2027-01-20")]);
           const f = aplicar(doc(), [editar("c", { peso: 61 }, "2030-05-01", dia("2027-01-10"))]);
           return comparar(
-            { movida: canon(r.dec.peso), sigue: canon(s.dec.peso), tope: canon(f.dec.peso) },
-            { movida: canon({ inicio: 60, "2027-01-10": 70 }), sigue: canon({ inicio: 60, "2027-01-10": 70, "2027-01-20": 71 }), tope: canon({ inicio: 60, "2027-01-11": 61 }) }
+            { otro: canon(r.dec.peso), nada: r.dec.apartadas === undefined, suyo: canon(s.dec.peso), apartadas: canon(s.dec.apartadas), tope: canon(f.dec.peso) },
+            { otro: canon({ inicio: 60, "2030-05-01": 70 }), nada: true, suyo: canon({ inicio: 60, "2027-01-20": 71 }), apartadas: canon([{ dato: "peso", desde: "2030-05-01", valor: 70, apartada: "2027-01-20" }]), tope: canon({ inicio: 60, "2027-01-11": 61 }) }
           );
         },
       },
@@ -274,12 +274,115 @@ function grupoRarezas() {
         },
       },
       {
-        // El 10 a las 12 UTC, el tope es el 11: una entrada del 11 se queda (al este ya es ese día) y la del 12 pasa al 11, que es la
-        // última. La zona de un reloj adelantado también se arregla, aunque la operación no traiga zona.
+        // El 10 a las 12 UTC, el tope es el 11. Al cambiar los dos datos, la entrada del 11 se queda (al este ya es ese día) y el valor
+        // nuevo va encima, porque la fecha no retrocede; la del 12 se aparta, y el nuevo va al 11, la última que queda. La zona de un
+        // reloj adelantado también se aparta: si no, no se podría apuntar ninguna más.
         nombre: "Mañana vale y pasado mañana no, también en la zona",
         ejecutar: () => {
-          const r = aplicar(doc({ decisiones: { peso: { "2027-01-11": 60 }, altura: { "2027-01-11": 170, "2027-01-12": 165 }, zona: { "2030-01-01": TOK } } }), [editar("a", { nombre: "Ana B." }, "2027-01-10")]);
-          return comparar({ peso: canon(r.dec.peso), altura: canon(r.dec.altura), zona: canon(r.dec.zona) }, { peso: canon({ "2027-01-11": 60 }), altura: canon({ "2027-01-11": 165 }), zona: canon({ "2027-01-10": TOK }) });
+          const r = aplicar(doc({ decisiones: { peso: { "2027-01-11": 60 }, altura: { "2027-01-11": 170, "2027-01-12": 165 }, zona: { "2030-01-01": TOK } } }), [editar("a", { peso: 61, altura: 166 }, "2027-01-10")]);
+          return comparar(
+            { peso: canon(r.dec.peso), altura: canon(r.dec.altura), zona: canon(r.dec.zona), apartadas: r.dec.apartadas.map((x) => `${x.dato} ${x.desde} ${x.valor}`).join(", ") },
+            { peso: canon({ "2027-01-11": 61 }), altura: canon({ "2027-01-11": 166 }), zona: canon({ "2027-01-10": TOK }), apartadas: "altura 2027-01-12 165, zona 2030-01-01 Asia/Tokyo" }
+          );
+        },
+      },
+      {
+        // El reloj de este aparato va atrasado: aquí es 26-ago y el historial, bueno, llega al 1-dic. Abrir la app no toca nada (ni la
+        // zona, ni lo que parece un cambio de una copia vieja). Si la persona cambia la etapa, sus dos entradas posteriores se apartan
+        // (no se pierden) y los otros datos se quedan como estaban. La etapa de una copia vieja, con el sello del 20-dic: igual, se deja.
+        nombre: "Abrir la app con el reloj atrasado no borra ni mueve nada, y un cambio aparta lo que parece futuro sin perderlo",
+        ejecutar: () => {
+          const objetivo = { "2026-06-01": "volumen", "2026-09-10": "definicion", "2026-12-01": "mantenimiento" };
+          const decisiones = { objetivo, peso: { "2026-06-01": 84, "2026-12-01": 60 }, zona: { "2026-12-01": MAD } };
+          const sellos = { perfil: [dia("2026-06-01"), "a"], "perfil.objetivo": [dia("2026-12-01"), "b"], "perfil.peso": [dia("2026-12-01"), "b"], "decisiones.zona": [dia("2026-12-01"), "c"] };
+          const d = doc({ decisiones, _sellos: sellos });
+          const abrir = aplicar(d, [alDia("x", { fecha: "2026-08-26", zona: TOK })]);
+          const vieja = aplicar({ ...d, perfil: { ...ANA, objetivo: "volumen" }, _sellos: { ...sellos, "perfil.objetivo": [dia("2026-12-20"), "v"] } }, [alDia("x", { fecha: "2026-08-26", zona: TOK })]);
+          const cambia = aplicar(d, [editar("y", { objetivo: "definicion" }, "2026-08-26")]);
+          return comparar(
+            {
+              abrir: ["objetivo", "peso", "zona"].map((k) => canon(abrir.dec[k])).join(" "), sello: canon(abrir.doc._sellos["decisiones.zona"]), vieja: canon(vieja.dec.objetivo),
+              etapa: canon(cambia.dec.objetivo), peso: canon(cambia.dec.peso), apartadas: canon(cambia.dec.apartadas.filter((x) => x.dato === "objetivo")),
+            },
+            {
+              abrir: [objetivo, decisiones.peso, decisiones.zona].map(canon).join(" "), sello: canon([dia("2026-12-01"), "c"]), vieja: canon(objetivo),
+              etapa: canon({ "2026-06-01": "volumen", "2026-08-26": "definicion" }), peso: canon(decisiones.peso),
+              apartadas: canon([{ dato: "objetivo", desde: "2026-09-10", valor: "definicion", apartada: "2026-08-26" }, { dato: "objetivo", desde: "2026-12-01", valor: "mantenimiento", apartada: "2026-08-26" }]),
+            }
+          );
+        },
+      },
+      {
+        // La primera vez, con un sello del futuro (el 20-dic, visto el 1-dic): al abrir no se apunta ese dato, y se hará cuando el reloj
+        // cuadre. Si la persona lo cambia, no se sabe desde cuándo valía lo de antes: `inicio`, y no la fecha del alta.
+        nombre: "La foto inicial no se inventa la fecha de un sello del futuro",
+        ejecutar: () => {
+          const d = doc({ _sellos: { perfil: [dia("2026-11-25"), "a"], "perfil.peso": [dia("2026-12-20"), "b"] } });
+          const abrir = aplicar(d, [alDia("x", { fecha: "2026-12-01" })]);
+          const cambia = aplicar(d, [editar("y", { peso: 61 }, "2026-12-01")]);
+          const luego = aplicar(abrir.doc, [alDia("z", { fecha: "2026-12-21" })]);
+          return comparar(
+            { abrir: String(abrir.dec.peso), altura: canon(abrir.dec.altura), cambia: canon(cambia.dec.peso), luego: canon(luego.dec.peso) },
+            { abrir: "undefined", altura: canon({ "2026-11-25": 165 }), cambia: canon({ inicio: 60, "2026-12-01": 61 }), luego: canon({ "2026-12-20": 60 }) }
+          );
+        },
+      },
+      {
+        // En definición desde el 25-nov, con el idioma cambiado el 22-dic: los objetivos son del 25-nov. Con el peso del 5-dic, del 5-dic.
+        nombre: "Cambiar el idioma no hace más nuevos los objetivos; cambiar el peso, sí",
+        ejecutar: () => {
+          const con = (extra) => aplicar(doc({ _sellos: { perfil: [dia("2026-11-25"), "a"], "perfil.idioma": [dia("2026-12-22"), "b"], ...extra } }), [alDia("x", { fecha: "2027-01-02" })]).dec;
+          return comparar(
+            { idioma: Object.keys(con({}).objetivos).join(), peso: Object.keys(con({ "perfil.peso": [dia("2026-12-05"), "c"] }).objetivos).join() },
+            { idioma: "2026-11-25", peso: "2026-12-05" }
+          );
+        },
+      },
+      {
+        // Una copia vieja cambia la etapa con un sello anterior a lo apuntado (o sin sello): se apunta el día en que se ve, el 9-ene.
+        // Con la fecha del sello se escribiría encima del 5-ene, y la definición se perdería.
+        nombre: "Un cambio de una copia vieja con una fecha imposible no escribe encima del valor de antes",
+        ejecutar: () => {
+          const con = (sellos) => canon(aplicar(doc({ perfil: { ...ANA, objetivo: "volumen" }, _sellos: sellos, decisiones: { objetivo: { inicio: "mantenimiento", "2027-01-05": "definicion" } } }), [alDia("x", { fecha: "2027-01-09" })]).dec.objetivo);
+          const espera = canon({ inicio: "mantenimiento", "2027-01-05": "definicion", "2027-01-09": "volumen" });
+          return comparar({ anterior: con({ "perfil.objetivo": [dia("2027-01-02"), "v"] }), sinSello: con({}) }, { anterior: espera, sinSello: espera });
+        },
+      },
+      {
+        // La zona que ya está no renueva su sello aunque haya otra cosa que apuntar, y una puesta al día sin zona no pone ninguno.
+        nombre: "El sello de la zona solo cambia cuando cambia la zona",
+        ejecutar: () => {
+          const d = doc({ decisiones: { zona: { "2027-01-01": MAD } }, _sellos: { "decisiones.zona": [dia("2027-01-01"), "z"] } });
+          const misma = aplicar(d, [alDia("x", { fecha: "2027-01-10", zona: MAD })]);
+          const sin = aplicar(doc(), [alDia("x", { fecha: "2027-01-10" })]);
+          return comparar(
+            { res: misma.res, misma: canon(misma.doc._sellos["decisiones.zona"]), sin: sin.res, sello: canon(sin.doc._sellos && sin.doc._sellos["decisiones.zona"]) },
+            { res: "aplicada", misma: canon([dia("2027-01-01"), "z"]), sin: "aplicada", sello: canon(undefined) }
+          );
+        },
+      },
+      {
+        // Un perfil muy antiguo dice «moderado» en `actividad`: el historial apunta su equivalente, «de pie». Al guardarlo con el
+        // formulario de ahora (escritorio), el de antes queda.
+        nombre: "La actividad de un perfil muy antiguo se apunta con su nombre de ahora",
+        ejecutar: () => {
+          const { palBase: _palBase, ...antiguo } = ANA;
+          const r = aplicar(doc({ perfil: { ...antiguo, actividad: "moderado" } }), [editar("a", { palBase: "escritorio" }, "2027-01-10")]);
+          return comparar({ palBase: canon(r.dec.palBase) }, { palBase: canon({ inicio: "de_pie", "2027-01-10": "escritorio" }) });
+        },
+      },
+      {
+        // Cerrar un ciclo sin aceptar ningún cambio no toca el historial ni los objetivos (aunque las fórmulas dieran hoy otra cosa).
+        nombre: "Cerrar un ciclo sin aceptar nada no apunta nada",
+        ejecutar: () => {
+          const pesoTracking = {
+            vecesSemana: 3, duracionSemanas: 2, cicloInicio: "2026-12-01", historial: [], recordatorioDescartadoFecha: null, historialCiclos: [], pausas: [],
+            entradas: [{ id: "p1", fecha: "2026-12-01", peso: 60, atipico: false, motivo: "" }, { id: "p2", fecha: "2026-12-15", peso: 60, atipico: false, motivo: "" }],
+          };
+          const r = aplicar(doc({ objetivos: { ...MANT, kcal: 1600 }, pesoTracking }), [
+            ["c", "cerrarCiclo", { cicloInicio: "2026-12-01", fecha: "2026-12-16", ajusteKcal: 0, pesoNuevo: null, objetivo: "mantenimiento", anio: 2026 }, dia("2026-12-16")],
+          ]);
+          return comparar({ res: r.res, historial: r.doc.decisiones === undefined, kcal: r.doc.objetivos.kcal }, { res: "aplicada", historial: true, kcal: 1600 });
         },
       },
       {
@@ -385,6 +488,27 @@ function grupoLeer() {
         },
       },
       {
+        // De volumen (+100 de calibración) a definición el 21-ene: la calibración vuelve a 0 por la etapa, y no es otra decisión. El peso
+        // de referencia cambia el último día del volumen, el 20: «60 → 61» lo incluye.
+        nombre: "La calibración que vuelve a 0 con la etapa no se cuenta aparte, y el último día de una etapa es suyo",
+        ejecutar: () => {
+          const [ahora, antes] = etapasDe({ objetivo: { "2027-01-01": "volumen", "2027-01-21": "definicion" }, calibracionKcal: { "2027-01-01": 100, "2027-01-21": 0 }, peso: { "2027-01-01": 60, "2027-01-20": 61 } });
+          return comparar({ ahora: ahora.cambios.length, peso: `${antes.peso.de}-${antes.peso.a}` }, { ahora: 0, peso: "60-61" });
+        },
+      },
+      {
+        // Quien se saltó el perfil y solo cambió el idioma: ni etapa elegida ni calorías. Si luego lo rellena, sale desde ese día.
+        nombre: "Sin etapa elegida ni calorías no hay ninguna etapa que enseñar",
+        ejecutar: () => {
+          const r = aplicar({ version: 2, perfil: null, perfilOnboardingDone: true }, [editar("a", { idioma: "gl" }, "2026-12-25")]);
+          const s = aplicar(r.doc, [editar("b", { ...ANA, objetivo: "volumen" }, "2027-01-10")]);
+          return comparar(
+            { saltado: etapasDe(r.dec).length, luego: etapasDe(s.dec).map((e) => `${e.etapa} ${e.desde}`).join(), sinElegir: etapasDe({ objetivo: { inicio: null }, objetivos: { inicio: MANT } }).length },
+            { saltado: 0, luego: "volumen 2027-01-10", sinElegir: 1 }
+          );
+        },
+      },
+      {
         // Diciembre mirado en enero, ya en definición y con tres comidas. El 5 y el 21 de diciembre se hicieron las dos comidas de
         // entonces. Objetivo de carbohidrato de entonces, 241 (90 %: 216,9): el 5 se comieron 220 (llega) y el 21, 200 (no). Proteína, 96
         // (86,4): 90 y 90, llegan los dos. Con lo de ahora (132 g de proteína y Desayuno) no se podría juzgar ningún día.
@@ -416,12 +540,12 @@ function grupoLeer() {
         },
       },
       {
-        nombre: "Un mes pasado enseña la etapa con la que acabó; el de ahora y los que no se saben, la de ahora",
+        nombre: "Un mes pasado enseña la etapa con la que acabó; el de ahora y los que no se saben (también «inicio»), la de ahora",
         ejecutar: () => {
           const en = (mes, h = HISTORIAL) => canon(etapaAlAcabarElMes(h, mes, new Date(2027, 1, 5)));
           return comparar(
-            { diciembre: en("2026-12"), enero: en("2027-01"), ahora: en("2027-02"), noviembre: en("2026-11"), sinHistorial: en("2026-12", null), sinKcal: en("2026-12", { objetivo: { inicio: "volumen" } }) },
-            { diciembre: canon({ etapa: "volumen", kcal: 1830 }), enero: canon({ etapa: "definicion", kcal: 1371 }), ahora: "null", noviembre: "null", sinHistorial: "null", sinKcal: "null" }
+            { diciembre: en("2026-12"), enero: en("2027-01"), ahora: en("2027-02"), noviembre: en("2026-11"), sinHistorial: en("2026-12", null), sinKcal: en("2026-12", { objetivo: { "2026-12-01": "volumen" } }), sinEtapa: en("2026-12", { objetivos: { "2026-12-01": VOL } }), inicio: en("2026-12", { objetivo: { inicio: "volumen" }, objetivos: { inicio: VOL } }) },
+            { diciembre: canon({ etapa: "volumen", kcal: 1830 }), enero: canon({ etapa: "definicion", kcal: 1371 }), ahora: "null", noviembre: "null", sinHistorial: "null", sinKcal: "null", sinEtapa: "null", inicio: "null" }
           );
         },
       },

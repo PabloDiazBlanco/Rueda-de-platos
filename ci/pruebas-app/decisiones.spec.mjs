@@ -21,6 +21,7 @@ async function salirYVolver(pagina) {
     }, estado);
   }
 }
+const haceDias = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
 // La tarjeta «Tus etapas» y el botón de una de ellas.
 const tarjeta = (pagina) => pagina.getByRole("region", { name: "Tus etapas" });
 const etapa = (pagina, nombre) => tarjeta(pagina).getByRole("button", { name: new RegExp(`^${nombre}`) });
@@ -77,6 +78,34 @@ test("Historial de decisiones: el alta y cada cambio con su fecha, en los dos ap
   await aparatos.comprobarAlFinal();
 });
 
+test("Historial de decisiones: abrir la app con el reloj muy atrasado no toca lo que ya había", async ({ aparatos }) => {
+  await noCruzarMedianoche();
+  const cuenta = await crearCuentaVerificada();
+  const A = await aparatos.abrir("A");
+  const a = await A.pestana();
+  await entrar(a, cuenta);
+  await hacerAlta(a);
+  await expect.poll(async () => !!(await decisiones(cuenta.uid))?.zona, { timeout: LLEGA_EN }).toBe(true);
+  const guardado = await datos(cuenta.uid);
+  await escribirClave(cuenta.uid, DATOS, {
+    ...guardado,
+    decisiones: { ...guardado.decisiones, objetivo: { "2026-01-10": "volumen", [haceDias(60)]: "definicion", [hoyEnEspana()]: "mantenimiento" } },
+  });
+  const antes = JSON.stringify(await decisiones(cuenta.uid));
+
+  // Otro aparato, 120 días atrasado y en otra zona: solo entra en la cuenta, y vuelve a la app una vez.
+  const B = await aparatos.abrir("B", { timezoneId: TOKIO });
+  const b = await B.pestana();
+  await b.clock.setSystemTime(new Date(Date.now() - 120 * 86400000));
+  await entrar(b, cuenta);
+  await enLaApp(b);
+  await salirYVolver(b);
+  await b.waitForTimeout(4000);
+  expect(await pendientesEnLaCola(b)).toEqual([]);
+  expect(JSON.stringify(await decisiones(cuenta.uid))).toBe(antes);
+  await aparatos.comprobarAlFinal();
+});
+
 test("Historial de decisiones: abrir la app no escribe de más, y dos aparatos en zonas distintas no se contestan", async ({ aparatos }) => {
   await noCruzarMedianoche();
   const cuenta = await crearCuentaVerificada();
@@ -85,10 +114,9 @@ test("Historial de decisiones: abrir la app no escribe de más, y dos aparatos e
   await entrar(a, cuenta);
   await hacerAlta(a);
 
-  // 1. Con el alta a medias no se apunta la zona; al volver a la app, ya terminada, sí. `_sellos` dice quién la puso y cuándo.
+  // 1. Al terminar el alta ya está la zona, sin esperar a la próxima vez que se abra. `_sellos` dice quién la puso y cuándo.
   const zona = async () => Object.values((await decisiones(cuenta.uid))?.zona || {}).at(-1);
   const sello = async () => JSON.stringify((await datos(cuenta.uid))._sellos["decisiones.zona"]);
-  await salirYVolver(a);
   await expect.poll(zona, { timeout: LLEGA_EN }).toBe(MADRID);
   const enMadrid = await sello();
 

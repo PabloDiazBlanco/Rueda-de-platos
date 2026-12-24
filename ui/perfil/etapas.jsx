@@ -28,15 +28,16 @@ function deA({ de, a }, idioma, decimales) {
   return n(de) === n(a) ? n(a) : `${n(de)} → ${n(a)}`;
 }
 
-const listaO = (textos, idioma) => (textos.length ? textos.join(", ") : t(idioma, "etapas.ninguno"));
+const listaO = (textos, idioma, entre = ", ") => (textos.length ? textos.join(entre) : t(idioma, "etapas.ninguno"));
 
 // Cómo se escribe el valor de cada dato, con las palabras que ya usa la pantalla donde se cambia.
 const TEXTOS = {
   calibracionKcal: (v, idioma) => `${v > 0 ? "+" : ""}${formatoNumero(v || 0, idioma, 0)} kcal`,
   palBase: (v, idioma) => t(idioma, "pal." + v),
+  // Cada entrenamiento ya lleva comas dentro: entre uno y otro, punto y coma.
   entrenamientos: (v, idioma) => listaO(v.map((e) => t(idioma, "etapas.entrenamiento", {
     tipo: t(idioma, "entrenamiento." + e.tipo), n: e.frecuenciaSemanal, h: formatoNumero(e.horas, idioma),
-  })), idioma),
+  })), idioma, "; "),
   diasEntreno: (v, idioma) => listaO(v.map((d) => t(idioma, "menu.diaCorto." + d)), idioma),
   horaEntreno: (v, idioma) => t(idioma, "preentreno.franja." + (v || "varia")),
   entrenoComida: (v, idioma) => (v ? t(idioma, v.momento === "antes" ? "preentreno.antesDe" : "preentreno.despuesDe", { comida: t(idioma, "mealType." + v.comida) }) : t(idioma, "preentreno.noSe")),

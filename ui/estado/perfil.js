@@ -17,6 +17,13 @@ const deHoy = () => {
 
 export function usePerfil(datos) {
   const hacer = (o) => (o ? datos.hacer(o.nombre, o.args) : "hecha");
+  // Lo que termina el alta apunta además la zona horaria en ese momento: si esperara a la próxima vez que se abra la app, quien se
+  // da de alta el lunes y vuelve el jueves no tendría zona de esos días, y ya no se podría saber.
+  const terminarAlta = (nombre, args) => {
+    const resultado = datos.hacer(nombre, args);
+    datos.apuntarDecisiones();
+    return resultado;
+  };
 
   // Guarda el perfil (Perfil, Actividad diaria, Reparto de comidas, Ajustes) y recalcula los objetivos con él. Manda
   // **solo los campos que la pantalla ha cambiado** desde `antes`, la copia del perfil de la que partió (la de cuando se
@@ -32,7 +39,7 @@ export function usePerfil(datos) {
   }
   // «Saltar» en el asistente de perfil del alta: termina el alta sin perfil.
   function skipPerfil() {
-    return datos.hacer("saltarPerfil", {});
+    return terminarAlta("saltarPerfil", {});
   }
 
   // El final del asistente de perfil (ProfileOnboarding): guarda el perfil entero y sus objetivos, sin marcar
@@ -46,13 +53,13 @@ export function usePerfil(datos) {
   // Cierra el alta del todo: los ingredientes que haya elegido el cuestionario de catálogo pasan a ser la lista (o
   // ninguno, si llega vacía porque no se seleccionó ningún alimento), y ya sí se marca perfilOnboardingDone.
   function completarOnboardingConCatalogo(ingredients) {
-    return datos.hacer("terminarAltaConCatalogo", { ingredientes: ingredients || [] });
+    return terminarAlta("terminarAltaConCatalogo", { ingredientes: ingredients || [] });
   }
 
   // "Saltar todo" desde el cuestionario de catálogo: el catálogo se queda tal cual estaba (ingredients/blocks vacíos,
   // de los datos de partida): se podrá configurar más adelante desde Configuración de comidas, sin prisa.
   function saltarCatalogoOnboarding() {
-    return datos.hacer("saltarCatalogoAlta", {});
+    return terminarAlta("saltarCatalogoAlta", {});
   }
 
   // Repetir el cuestionario de catálogo desde Ajustes (por si alguien se arrepiente o lo saltó sin querer). Solo toca

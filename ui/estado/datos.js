@@ -70,7 +70,8 @@ const datosDePartida = () => nuevos || (nuevos = congelar(datosNuevos()));
 //   transacción por foto); si falla, se reintenta al volver la conexión o la app, como mucho 3 veces por visita. Mientras, todo
 //   sigue como antes (en data-v1).
 // La carga espera también a los dos meses sostenidos: si no se pueden leer, falla como lo demás («Reintentar»).
-// Devuelve `{ data, idioma, idiomaFallback, cargar, hacer, actual, usarMesDeComidas, leerMesesDeComidas, estadoMeses }`:
+// Devuelve `{ data, idioma, idiomaFallback, cargar, hacer, actual, usarMesDeComidas, leerMesesDeComidas, estadoMeses,
+// apuntarDecisiones }`:
 // - `hacer(nombre, args)`: hace una operación de data-v1 (logica/datos-operaciones.js) o de comidas, y devuelve su resultado
 //   (ver hacerConMotor, ui/estado/motor.js). Sin la carga hecha, «bloqueado»;
 // - `actual()`: lo que se ve **ahora mismo** (lo último del motor, con las comidas juntas), para decidir la operación en el
@@ -368,7 +369,7 @@ export function useDatos() {
 
   // ---------- El historial de decisiones (logica/decisiones.js) ----------
   // Lo pone al día si hace falta: la primera vez, lo que haya cambiado una copia vieja de la app o una zona horaria nueva. Solo al
-  // abrir la app y al volver a ella, **nunca al recibir un cambio de otro aparato**: dos aparatos abiertos en zonas distintas se
+  // abrir la app, al volver a ella y al terminar el alta (`usePerfil`), **nunca al recibir un cambio de otro aparato**: dos aparatos abiertos en zonas distintas se
   // contestarían el uno al otro sin fin. Si no hay nada que apuntar, no manda nada. Es una comodidad: si falla, se vuelve a
   // mirar la próxima vez.
   function apuntarDecisiones() {
@@ -442,7 +443,7 @@ export function useDatos() {
     return calcular() || data;
   }
 
-  return { data, idioma, idiomaFallback, cargar, hacer, actual, usarMesDeComidas, leerMesesDeComidas, estadoMeses };
+  return { data, idioma, idiomaFallback, cargar, hacer, actual, usarMesDeComidas, leerMesesDeComidas, estadoMeses, apuntarDecisiones };
 }
 
 // El estado premium vive de verdad en Firestore (users/{uid}.premium, escrito solo por el

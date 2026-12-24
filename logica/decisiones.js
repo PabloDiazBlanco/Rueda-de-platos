@@ -25,12 +25,16 @@
 // siempre el del perfil, también al volar hacia el oeste o cuando llega tarde un cambio hecho sin conexión.
 // **Y nunca pasa de mañana** (el mismo tope de 24 h de los sellos): si no, un cambio hecho con el reloj en 2030 dejaría todos los
 // siguientes apuntados en ese día. «Mañana» y no «hoy» porque el día de la operación es el local, y al este ya puede ser el
-// siguiente al UTC. Una entrada guardada con una fecha posterior se pasa a la de la operación.
+// siguiente al UTC. Cuando la persona cambia un dato que tiene entradas posteriores, esas entradas se **apartan** (`apartadas`), no se
+// borran: con un solo reloj no se sabe cuál va mal, si el que las escribió (adelantado) o este (atrasado), y en el segundo caso son
+// las buenas. Por lo mismo, **abrir la app no arregla nada**: ante una entrada o un sello «del futuro», ese dato se deja como está.
+// En la primera versión no era así, y abrir la app en un aparato 120 días atrasado borraba los cambios de esos 120 días.
 //
 // Quién escribe: `conPerfil` y la operación `ponerDecisionesAlDia` (logica/datos-operaciones.js), dentro de su transacción.
 // Límites conocidos, en documentacion/diccionario-datos.md: la fecha de un sello es el día UTC (puede bailar uno) y, de dos cambios
 // seguidos hechos desde copias viejas, solo queda el último.
-import { iguales, selloDe, selloEfectivo, TOPE_FUTURO_MS } from "sincro-sellos";
+import { iguales, selloDe, TOPE_FUTURO_MS } from "sincro-sellos";
+import { NIVELES_ACTIVIDAD_LEGACY } from "objetivos";
 
 const esObjeto = (x) => !!x && typeof x === "object" && !Array.isArray(x);
 const objetoO = (x) => (esObjeto(x) ? x : {});
@@ -52,6 +56,9 @@ const OBJETIVOS = "objetivos";
 const NUMEROS_OBJETIVOS = ["kcal", "prot", "fat", "carb"];
 const ZONA = "zona";
 export const RUTA_ZONA = "decisiones.zona";
+// Los datos del perfil que entran en el cálculo de los objetivos (calcularObjetivosPerfil, logica/objetivos.js): la fecha de unos
+// objetivos es la del último de estos que cambió. Con cualquier otro (el idioma, el nombre) parecerían más nuevos de lo que son.
+const ENTRAN_EN_LOS_OBJETIVOS = ["objetivo", "calibracionKcal", "palBase", "actividad", "entrenamientos", "peso", "altura", "sexo", "anioNacimiento"];
 
 // ---------- Las entradas de un dato ----------
 
@@ -65,63 +72,99 @@ const ultimoValor = (d) => {
   return tieneInicio(d) ? d.inicio : undefined;
 };
 
-// Las entradas de un reloj adelantado (posteriores a `tope`) pasan a `fecha`, con el último de sus valores.
-function sinFuturo(d, fecha, tope) {
-  const futuras = fechasDe(d).filter((f) => f > tope);
-  if (!futuras.length) return d;
-  const resto = { ...d };
-  for (const f of futuras) delete resto[f];
-  return { ...resto, [mayor(fecha, ultimaFecha(resto))]: d[futuras.pop()] };
+// Quita las entradas posteriores a `tope`: `{ d, quitadas }`, con las fechas quitadas.
+function sinFuturo(d, tope) {
+  const quitadas = fechasDe(d).filter((f) => f > tope);
+  return { d: Object.fromEntries(Object.entries(d).filter(([f]) => !quitadas.includes(f))), quitadas };
 }
 // Apunta `valor` desde `fecha`, si no es ya el último.
 const poner = (d, valor, fecha) => (!vacio(d) && iguales(ultimoValor(d), valor) ? d : { ...d, [mayor(fecha, ultimaFecha(d))]: valor });
-// Pone al día lo que hay antes de la operación: la foto inicial (casos 1 y 2 de la cabecera). `sello`: el día de su sello, o null.
-// Un cambio de una copia vieja sin sello no debería pasar; si pasa, vale el día en que se ve, para no perder el valor anterior.
-function alDia(d, valor, sello, fecha) {
-  if (vacio(d)) return sello ? { ...d, [sello]: valor } : { ...d, inicio: valor };
-  return poner(d, valor, sello || ultimaFecha(d) || fecha);
-}
 
 // ---------- Todos los datos de una vez ----------
 
-const valorDe = (doc, campo) => {
-  if (campo !== OBJETIVOS) return doc.perfil[campo] ?? null;
-  if (!esObjeto(doc.objetivos)) return null;
-  return Object.fromEntries(NUMEROS_OBJETIVOS.map((n) => [n, doc.objetivos[n] ?? null]));
-};
-// La hora del sello de un dato del perfil (0 si no hay). La de los objetivos, la más reciente de todo el perfil: se recalculan con
-// cada cambio.
-function horaDelSello(doc, campo, ahora) {
-  const hora = (ruta) => selloEfectivo(selloDe(doc, ruta), ahora)[0];
-  if (campo !== OBJETIVOS) return hora(`perfil.${campo}`) || hora("perfil");
-  const rutas = Object.keys(esObjeto(doc._sellos) ? doc._sellos : {}).filter((r) => r === "perfil" || r.startsWith("perfil."));
-  return Math.max(0, ...rutas.map(hora));
+function valorDe(doc, campo) {
+  if (campo === OBJETIVOS) return esObjeto(doc.objetivos) ? Object.fromEntries(NUMEROS_OBJETIVOS.map((n) => [n, doc.objetivos[n] ?? null])) : null;
+  const v = doc.perfil[campo] ?? null;
+  // Un perfil muy antiguo dice su día a día en `actividad`, que se pierde al guardar con el formulario de ahora: vale su equivalente.
+  const antigua = campo === "palBase" && !v && NIVELES_ACTIVIDAD_LEGACY[doc.perfil.actividad];
+  return antigua ? antigua.palBaseKey : v;
+}
+// Cuándo cambió por última vez un dato del perfil, según sus sellos: `{ propio, alta }`, la hora del suyo y la del alta (0 si no hay).
+function horasDe(doc, campo) {
+  const hora = (ruta) => selloDe(doc, ruta)[0];
+  const rutas = campo === OBJETIVOS ? ENTRAN_EN_LOS_OBJETIVOS : [campo];
+  return { propio: Math.max(...rutas.map((r) => hora(`perfil.${r}`))), alta: hora("perfil") };
 }
 
-// Las entradas de un dato del perfil tras una operación: primero al día con lo que había (casos 1 y 2) y después el cambio propio (3).
-function entradasTras(guardadas, campo, antes, despues, { dia, tope, ahora }) {
-  let d = sinFuturo(objetoO(guardadas), dia, tope);
-  if (esObjeto(antes.perfil)) {
-    const hora = horaDelSello(antes, campo, ahora);
-    d = alDia(d, valorDe(antes, campo), hora ? diaUTC(hora) : null, dia);
-  }
-  return esObjeto(despues.perfil) ? poner(d, valorDe(despues, campo), dia) : d;
+// Pone al día las entradas de un dato con lo que hay antes de la operación (casos 1 y 2 de la cabecera).
+function alDia(d, valor, { propio, alta }, { dia, limite }) {
+  const hora = propio || alta;
+  // La foto inicial. Con un sello del futuro no se sabe desde cuándo.
+  if (vacio(d)) return { [hora && hora <= limite ? diaUTC(hora) : "inicio"]: valor };
+  // El cambio de una copia vieja, con la fecha de su sello. Si no tiene, o es anterior a lo ya apuntado (no puede ser el suyo), vale el
+  // día en que se ve: con una fecha que no avanza se escribiría encima del valor de antes, y se perdería.
+  const sello = propio && propio <= limite ? diaUTC(propio) : null;
+  return poner(d, valor, sello && sello >= (ultimaFecha(d) || sello) ? sello : dia);
+}
+// ¿Hay algo «del futuro» en un dato? Entonces uno de los dos relojes va mal, y no se sabe cuál.
+const relojDudoso = (d, { propio, alta }, { tope, limite }) => (ultimaFecha(d) || "") > tope || propio > limite || alta > limite;
+
+// Las entradas de un dato tras una operación que no cambia el perfil (abrir la app): al día, o como estaban si un reloj va mal.
+function entradasAlAbrir(d, campo, antes, reloj) {
+  const horas = horasDe(antes, campo);
+  return relojDudoso(d, horas, reloj) ? d : alDia(d, valorDe(antes, campo), horas, reloj);
+}
+// Y tras un cambio de la persona: `{ d, quitadas }`. Un dato que no cambia no se toca, aunque tenga entradas del futuro.
+function entradasAlCambiar(d, campo, antes, despues, reloj) {
+  const valor = valorDe(despues, campo);
+  const previo = esObjeto(antes.perfil) ? valorDe(antes, campo) : undefined;
+  const iguala = (v) => v === undefined || iguales(ultimoValor(d), v);
+  if (!vacio(d) && iguala(previo) && iguala(valor)) return { d, quitadas: [] };
+  const limpio = sinFuturo(d, reloj.tope);
+  const conLoDeAntes = previo === undefined ? limpio.d : alDia(limpio.d, previo, horasDe(antes, campo), reloj);
+  return { d: poner(conLoDeAntes, valor, reloj.dia), quitadas: limpio.quitadas };
 }
 
-// Las `decisiones` que quedan tras una operación. `antes`: el documento sin tocar (de ahí salen los sellos); `despues`: como queda
-// (o el mismo, si la operación no cambia el perfil); `zona`: la del aparato, si hay que apuntarla. Un documento sin perfil (quien
-// se saltó el alta) no tiene nada del perfil que apuntar. Lo que no se conoce se conserva.
-export function decisionesTras(antes, despues, { fecha, ahora, zona = null }) {
-  const tope = diaUTC(ahora + TOPE_FUTURO_MS);
-  const dia = menor(fecha, tope);
+// Los relojes de una operación: su día (nunca más allá de mañana), el último día que se admite y la última hora de un sello.
+function relojDe(fecha, ahora) {
+  const limite = ahora + TOPE_FUTURO_MS;
+  const tope = diaUTC(limite);
+  return { dia: menor(fecha, tope), tope, limite };
+}
+
+// Las `decisiones` que quedan tras un cambio del perfil. `antes`: el documento sin tocar (de ahí salen los sellos); `despues`: como
+// queda. Lo que no se conoce se conserva.
+export function decisionesTras(antes, despues, { fecha, ahora }) {
+  const reloj = relojDe(fecha, ahora);
   const fuera = { ...objetoO(antes.decisiones) };
+  const apartadas = [];
+  const apartar = (dato, quitadas) => apartadas.push(...quitadas.map((f) => ({ dato, desde: f, valor: fuera[dato][f], apartada: reloj.dia })));
   for (const campo of [...CAMPOS_SEGUIDOS, OBJETIVOS]) {
-    const d = entradasTras(fuera[campo], campo, antes, despues, { dia, tope, ahora });
+    const { d, quitadas } = entradasAlCambiar(objetoO(fuera[campo]), campo, antes, despues, reloj);
+    apartar(campo, quitadas);
+    fuera[campo] = d;
+  }
+  // La zona no cambia aquí, pero una entrada del futuro no dejaría apuntar ninguna más (al abrir la app no se arregla).
+  const zonas = sinFuturo(objetoO(fuera[ZONA]), reloj.tope);
+  if (zonas.quitadas.length) {
+    apartar(ZONA, zonas.quitadas);
+    fuera[ZONA] = poner(zonas.d, ultimoValor(fuera[ZONA]), reloj.dia);
+  }
+  if (apartadas.length) fuera.apartadas = [...(Array.isArray(fuera.apartadas) ? fuera.apartadas : []), ...apartadas];
+  return fuera;
+}
+
+// Las que quedan al abrir la app o volver a ella: la foto inicial, lo que cambió una copia vieja y la zona del aparato (`null`, la
+// de antes). Quien se saltó el alta no tiene nada del perfil que apuntar.
+export function decisionesAlAbrir(doc, { fecha, ahora, zona = null }) {
+  const reloj = relojDe(fecha, ahora);
+  const fuera = { ...objetoO(doc.decisiones) };
+  for (const campo of esObjeto(doc.perfil) ? [...CAMPOS_SEGUIDOS, OBJETIVOS] : []) {
+    const d = entradasAlAbrir(objetoO(fuera[campo]), campo, doc, reloj);
     if (!vacio(d)) fuera[campo] = d;
   }
-  const zonas = sinFuturo(objetoO(fuera[ZONA]), dia, tope);
-  if (zona) fuera[ZONA] = poner(zonas, zona, dia);
-  else if (!vacio(zonas)) fuera[ZONA] = zonas;
+  const zonas = objetoO(fuera[ZONA]);
+  if (zona && (ultimaFecha(zonas) || "") <= reloj.tope) fuera[ZONA] = poner(zonas, zona, reloj.dia);
   return fuera;
 }
 
@@ -136,8 +179,6 @@ export function zonaDelAparato() {
     return null;
   }
 }
-// ¿Es ya la última zona apuntada?
-export const esLaZonaApuntada = (decisiones, zona) => esObjeto(decisiones) && ultimoValor(decisiones[ZONA]) === zona;
 
 // ---------- Leer el historial ----------
 
@@ -164,6 +205,10 @@ export function valorEnFecha(decisiones, dato, fecha) {
   if (f) return d[f];
   return tieneInicio(d) ? d.inicio : undefined;
 }
+
+// ¿Se sabe con seguridad? `inicio` vale para calcular (es lo más parecido que hay), pero no para afirmar «ese mes estabas en
+// definición»: no se sabe desde cuándo.
+export const seSabeEnFecha = (decisiones, dato, fecha) => fechasDe(objetoO(decisiones)[dato]).some((f) => f <= fecha);
 
 // Los objetivos y las comidas del reparto de un día; si no se saben, los que se pasan (los de ahora).
 export function objetivosDelDia(decisiones, fecha, actuales) {
@@ -209,11 +254,15 @@ function deAEn(decisiones, dato, { desde, hasta }, leer = (v) => v) {
   return { de: valores[0] ?? null, a: valores.at(-1) ?? null };
 }
 
+// ¿Es una etapa de verdad? Quien se saltó el perfil no ha elegido ninguna ni tiene calorías: enseñarle «Mantenimiento» sería
+// inventárselo.
+const conAlgoDentro = (decisiones) => (tramo) => ["objetivo", OBJETIVOS].some((dato) => deAEn(decisiones, dato, tramo).a !== null);
+
 // Las etapas, de la actual a la más antigua: `{ etapa, desde, hasta, kcal: { de, a }, peso: { de, a }, cambios }`. Vacía si no hay
 // historial.
 export function etapasDe(decisiones) {
   if (!esObjeto(decisiones)) return [];
-  return tramosDe(decisiones.objetivo, etapaDe).map((tramo) => ({
+  return tramosDe(decisiones.objetivo, etapaDe).filter(conAlgoDentro(decisiones)).map((tramo) => ({
     etapa: tramo.valor,
     desde: tramo.desde,
     hasta: tramo.hasta,

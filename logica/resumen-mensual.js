@@ -6,7 +6,7 @@
 // **Cada día se juzga con los objetivos y el reparto de comidas que había ese día** (logica/decisiones.js), no con los de ahora: un
 // febrero clavado en definición salía mal mirado en abril, ya en volumen, y añadir la media mañana en abril dejaba febrero sin
 // ningún día completo. Si de un día no se saben (de antes del historial), valen los de ahora, como siempre.
-import { objetivosDelDia, comidasDelDia, etapaEnFecha, valorEnFecha } from "decisiones";
+import { objetivosDelDia, comidasDelDia, etapaEnFecha, valorEnFecha, seSabeEnFecha } from "decisiones";
 
 const dos = (n) => String(n).padStart(2, "0");
 const diasDelMes = (mesISO) => new Date(Number(mesISO.slice(0, 4)), Number(mesISO.slice(5, 7)), 0).getDate();
@@ -52,13 +52,15 @@ export function calcularResumenMensual(data, mesISO, hoy = new Date()) {
   return { mesISO, completadas, esperadas, porcentaje, comidasPorDia, otroReparto };
 }
 
-// La etapa y las kcal con las que acabó un mes que ya ha pasado: `{ etapa, kcal }`, o null si es el mes en curso o no se saben.
+// La etapa y las kcal con las que acabó un mes que ya ha pasado: `{ etapa, kcal }`, o null si es el mes en curso o no se saben con
+// seguridad (lo de `inicio` no se sabe desde cuándo es: la pantalla enseña entonces el objetivo de ahora, como siempre).
 export function etapaAlAcabarElMes(decisiones, mesISO, hoy = new Date()) {
   if (mesISO >= mesDe(hoy)) return null;
   const fin = `${mesISO}-${dos(diasDelMes(mesISO))}`;
+  if (!["objetivo", "objetivos"].every((dato) => seSabeEnFecha(decisiones, dato, fin))) return null;
   const etapa = etapaEnFecha(decisiones, fin);
   const objetivos = valorEnFecha(decisiones, "objetivos", fin);
-  return etapa && objetivos && objetivos.kcal ? { etapa, kcal: objetivos.kcal } : null;
+  return objetivos && objetivos.kcal ? { etapa, kcal: objetivos.kcal } : null;
 }
 
 // Pesadas (historial de ciclos ya cerrados + el ciclo abierto actual) que caen dentro del mes
