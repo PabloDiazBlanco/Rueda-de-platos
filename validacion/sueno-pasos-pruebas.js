@@ -78,6 +78,27 @@ function grupoNoches() {
         },
       },
       {
+        // Un 3 de antes con otra cara y sin mover el deslizador: sigue sin marca. Moviéndolo (aunque vuelva al 3), con otras horas o
+        // repitiendo lo mismo, las horas quedan dichas. En una noche ya marcada, o que no es 3 ni 11, la cara no cambia nada de esto.
+        nombre: "Cambiar solo la cara de un 3 o un 11 de antes no confirma sus horas: sigue pudiendo ser un recorte",
+        ejecutar: () => {
+          const d = congelar({ version: 2, dias: { "2026-12-01": { sueno: { horas: 3, calidad: 2 } }, "2026-12-02": { sueno: { horas: 11, calidad: 2 } }, "2026-12-03": { sueno: { horas: 3, calidad: 2, sinRecorte: true } }, "2026-12-04": { sueno: { horas: 7, calidad: 2 } } } });
+          const queda = (f, h, c, tocadas) => { const op = opNoche(d, f, h, c, tocadas); return JSON.stringify(pasar(d, [[op.op, op.args]]).doc.dias[f].sueno); };
+          return comparar(
+            {
+              cara3: queda("2026-12-01", 3, 8, false), cara11: queda("2026-12-02", 11, 8, false), tocadas: queda("2026-12-01", 3, 8, true), otras: queda("2026-12-01", 11, 8, false),
+              igual: queda("2026-12-01", 3, 2, false), marcada: queda("2026-12-03", 3, 8, false), siete: queda("2026-12-04", 7, 8, false), nueva: queda("2026-12-05", 3, 8, false),
+              args: JSON.stringify([opNoche(d, "2026-12-01", 3, 8, false).args, opNoche(d, "2026-12-04", 7, 8, false).args]),
+            },
+            {
+              cara3: '{"horas":3,"calidad":8}', cara11: '{"horas":11,"calidad":8}', tocadas: '{"horas":3,"calidad":8,"sinRecorte":true}', otras: '{"horas":11,"calidad":8,"sinRecorte":true}',
+              igual: '{"horas":3,"calidad":2,"sinRecorte":true}', marcada: '{"horas":3,"calidad":8,"sinRecorte":true}', siete: '{"horas":7,"calidad":8}', nueva: '{"horas":3,"calidad":8,"sinRecorte":true}',
+              args: '[{"fecha":"2026-12-01","horas":3,"calidad":8,"dudosa":true},{"fecha":"2026-12-04","horas":7,"calidad":8}]',
+            }
+          );
+        },
+      },
+      {
         // La marca es de unas horas: al corregir se rehace la noche entera. Lo demás del día se queda.
         nombre: "Corregir una noche marcada la rehace sin la marca, y no toca los pasos de ese día",
         ejecutar: () => {

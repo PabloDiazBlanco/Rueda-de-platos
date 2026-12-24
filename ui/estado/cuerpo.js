@@ -70,9 +70,10 @@ export function useCuerpo() {
   // Cada pantalla manda solo lo que ha cambiado (diseño, §5.1, regla 3): si lo que se pide ya es lo que hay, no se hace
   // nada. Así tocar «Apuntar» con los mismos valores, o salir del campo de pasos sin cambiarlo, no crea una operación (ni
   // gana, con una hora más nueva, a un cambio que otro aparato hizo mientras tanto sin que este lo haya visto).
-  function apuntarSueno(horas, calidad, fecha = hoy()) {
+  // `horasTocadas`: si se ha movido el deslizador (lo que cambia con una noche de antes, en opNoche).
+  function apuntarSueno(horas, calidad, fecha = hoy(), horasTocadas = true) {
     if (redondearCuarto(horas) === null) return "error";
-    const op = opNoche(diario, fecha, horas, calidad);
+    const op = opNoche(diario, fecha, horas, calidad, horasTocadas);
     return op ? hacer(op.op, op.args) : "hecha";
   }
   function quitarSueno(fecha) {

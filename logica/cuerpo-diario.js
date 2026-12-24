@@ -13,7 +13,8 @@
 //    - Horas: de 0 a 24, de cuarto en cuarto (el deslizador de la pantalla Sueño va de 1 a 14: una noche en blanco se
 //      apunta como 1 h). **Hasta la versión 1 se recortaban a 3-11**: una noche de 2 h quedaba como 3 y una de 13 como 11,
 //      y ya no se puede saber cuáles. Por eso, desde la 2, una noche de 3 u 11 h justas lleva `sinRecorte: true`
-//      (apuntarNoche): sin esa marca, puede ser un recorte de antes (puedeSerRecorte).
+//      (apuntarNoche): sin esa marca, puede ser un recorte de antes (puedeSerRecorte). Cambiar solo la cara de una de esas
+//      noches no la pone: nadie ha dicho nada de las horas (opNoche).
 //    - Calidad: cinco caras que se guardan como 2, 4, 6, 8 y 10 (decisión del 26-oct): la escala de los
 //      informes sigue siendo de 1 a 10 por si algún día se apunta con más detalle, pero hoy solo hay cinco
 //      niveles.
@@ -158,10 +159,11 @@ function conDia(diario, fecha, cambiar) {
   return { ...diario, dias };
 }
 
-// La noche como la guarda la app, o null si las horas no valen.
-function nocheDe(horas, calidad) {
+// La noche como la guarda la app, o null si las horas no valen. `dudosa`: las horas son las de antes y nadie las ha confirmado,
+// así que un 3 o un 11 se queda sin la marca.
+function nocheDe(horas, calidad, dudosa) {
   const s = limpiarSueno({ horas, calidad });
-  return s && enElBorde(s.horas) ? { ...s, sinRecorte: true } : s;
+  return s && enElBorde(s.horas) && dudosa !== true ? { ...s, sinRecorte: true } : s;
 }
 const conSueno = (diario, fecha, s) => conDia(diario, fecha, (d) => {
   if (s) d.sueno = s;
@@ -169,9 +171,9 @@ const conSueno = (diario, fecha, s) => conDia(diario, fecha, (d) => {
   return d;
 });
 
-// Apunta (o corrige) la noche que termina en `fecha`, con sus horas de verdad.
-export function apuntarNoche(diario, fecha, horas, calidad) {
-  return conSueno(diario, fecha, nocheDe(horas, calidad));
+// Apunta (o corrige) la noche que termina en `fecha`, con sus horas de verdad (o las de antes, si es `dudosa`: nocheDe).
+export function apuntarNoche(diario, fecha, horas, calidad, dudosa) {
+  return conSueno(diario, fecha, nocheDe(horas, calidad, dudosa));
 }
 // Lo mismo como lo hacía la versión 1, recortado a 3-11 y sin marca. Solo para `ponerSueno`: puede quedar en la cola de un
 // aparato, o mandarla una pestaña sin actualizar, y una operación no cambia nunca de significado.
@@ -345,14 +347,14 @@ const datoFavorito = (id) => [`${CLAVE_FAVORITOS}|${RUTA_FAVORITO(id)}`];
 // toca: una operación nueva que cubre el mismo dato que otra aún sin enviar la sustituye en la cola (tocar +1000 diez
 // veces seguidas sin conexión deja una sola en la cola, la última).
 export const OPERACIONES_CUERPO = {
-  // { fecha, horas, calidad }: apunta o corrige la noche que termina en `fecha` (se rehace entera, como apuntarNoche).
+  // { fecha, horas, calidad, dudosa? }: apunta o corrige la noche que termina en `fecha` (se rehace entera, como apuntarNoche).
   ponerNoche: {
     claves: () => [CLAVE_DIARIO],
     datos: (a) => datoDiario(RUTA_SUENO(a.fecha)),
     aplicar(estados, a, ctx) {
       exigir(a && esFecha(a.fecha), "ponerNoche: fecha no válida");
       exigir(nocheDe(a.horas, a.calidad), "ponerNoche: horas no válidas");
-      return conDatoSellado(estados, CLAVE_DIARIO, RUTA_SUENO(a.fecha), ctx, diarioVacio, (d) => apuntarNoche(d, a.fecha, a.horas, a.calidad));
+      return conDatoSellado(estados, CLAVE_DIARIO, RUTA_SUENO(a.fecha), ctx, diarioVacio, (d) => apuntarNoche(d, a.fecha, a.horas, a.calidad, a.dudosa));
     },
   },
   // { fecha, horas, calidad }: la de la versión 1, con las horas recortadas a 3-11 (apuntarSueno). Ninguna pantalla la manda
@@ -418,11 +420,15 @@ export const OPERACIONES_CUERPO = {
 // La operación que manda la pantalla Sueño, o null si la noche ya está así: lo que no cambia nada no se manda, porque ganaría
 // con una hora más nueva a un cambio de otro aparato que este aún no ha visto. Volver a apuntar 3 h sobre un 3 que podía ser
 // un recorte sí cambia algo: queda dicho que son de verdad. Con unas horas imposibles tampoco hay operación (lo dice el hook).
-export function opNoche(diario, fecha, horas, calidad) {
+//
+// Cambiar solo la cara de una noche así no dice nada de sus horas: si no se ha movido el deslizador (`horasTocadas`), la
+// operación va como `dudosa` y la noche sigue pudiendo ser un recorte. Darla por buena sería perder la duda para siempre.
+export function opNoche(diario, fecha, horas, calidad, horasTocadas = true) {
   const nueva = nocheDe(horas, calidad);
   const ya = ((diario && diario.dias && diario.dias[fecha]) || {}).sueno;
   if (!nueva || (ya && ya.horas === nueva.horas && ya.calidad === nueva.calidad && !puedeSerRecorte(ya))) return null;
-  return { op: "ponerNoche", args: { fecha, horas: nueva.horas, calidad: nueva.calidad } };
+  const soloCara = !horasTocadas && puedeSerRecorte(ya) && ya.horas === nueva.horas && ya.calidad !== nueva.calidad;
+  return { op: "ponerNoche", args: { fecha, horas: nueva.horas, calidad: nueva.calidad, ...(soloCara ? { dudosa: true } : {}) } };
 }
 
 // Las dos claves, para el registro del motor: su migración de siempre, que ya es determinista (no inventa ids) y

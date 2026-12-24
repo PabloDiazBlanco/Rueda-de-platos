@@ -134,3 +134,65 @@ test("C4: los pasos se corrigen en el día que se toca, y solo en ese, también 
 
   await aparatos.comprobarAlFinal();
 });
+
+test("C4: cambiar solo la cara no confirma las horas, el cursor en el campo no deja pasos viejos, y por la mañana se apunta en el día nuevo", async ({ aparatos }) => {
+  await noCruzarMedianoche();
+  const { cuenta, a, b } = await cuentaEnDosAparatos(aparatos);
+  const [manana, hoy, ayer] = [-1, 0, 1].map(diasAtras);
+  const dia = async (fecha) => (await leerClave(cuenta.uid, DIARIO))?.dias?.[fecha];
+  const campo = (pagina) => pagina.getByLabel("Pasos de hoy", { exact: true });
+  const masMil = (pagina) => pagina.getByRole("button", { name: "Mil pasos más" });
+
+  // 1. Una noche de 3 h de antes, que pudo ser de 2. Otra cara, sin mover el deslizador: sigue sin la marca. Moviéndolo, queda dicho.
+  await escribirClave(cuenta.uid, DIARIO, { version: 1, dias: { [ayer]: { sueno: { horas: 3, calidad: 2 } } } });
+  await irA(a, "Sueño");
+  await barraDeNoche(a, "3 h").click({ timeout: LLEGA_EN });
+  await a.getByRole("radio", { name: "Bien", exact: true }).click();
+  await a.getByRole("button", { name: "Corregir · 3 h · bien" }).click();
+  await expect.poll(() => dia(ayer), { timeout: LLEGA_EN }).toEqual({ sueno: { horas: 3, calidad: 8 } });
+  const horas = a.getByLabel("Horas dormidas");
+  await horas.fill("4");
+  await horas.fill("3");
+  await a.getByRole("button", { name: "Corregir · 3 h · bien" }).click();
+  await expect.poll(() => dia(ayer), { timeout: LLEGA_EN }).toEqual({ sueno: { horas: 3, calidad: 8, sinRecorte: true } });
+
+  // 2. A tiene el cursor en el campo, sin haber escrito nada, y B apunta 9000. El campo de A se pone al día y +1000 suma a los 9000
+  //    (el toque no quita el cursor, como en un iPhone).
+  for (const pagina of [a, b]) await irA(pagina, "Actividad diaria");
+  await campo(a).focus();
+  await campo(b).fill("9000");
+  await campo(b).press("Tab");
+  await expect(campo(a)).toHaveValue(/^9[.,]?000$/, { timeout: LLEGA_EN });
+  await expect(campo(a)).toBeFocused();
+  await masMil(a).evaluate((boton) => boton.click());
+  await expect.poll(() => dia(hoy), { timeout: LLEGA_EN }).toEqual({ pasos: 10000 });
+
+  // 3. Con algo escrito, en cambio, lo de B no le cambia el número a A: llega a su barra, y al salir del campo queda lo de A.
+  await campo(a).fill("1234");
+  await expect(campo(b)).toHaveValue(/^10[.,]?000$/, { timeout: LLEGA_EN });
+  await campo(b).fill("8000");
+  await campo(b).press("Tab");
+  await expect(a.getByRole("button", { name: new RegExp(`^${enLetra(hoy)}: 8[.,]?000\\. `) })).toBeVisible({ timeout: LLEGA_EN });
+  await expect(campo(a)).toHaveValue("1234");
+  await campo(a).press("Tab");
+  await expect.poll(() => dia(hoy), { timeout: LLEGA_EN }).toEqual({ pasos: 1234 });
+
+  // 4. Las dos pantallas abiertas y sin nada a medias hasta el día siguiente (A, en los pasos; B, en Sueño, con la noche ya apuntada).
+  //    Al volver a la app están en el día nuevo, y lo que se apunta va a ese.
+  await irA(b, "Sueño");
+  await b.getByRole("button", { name: /^Apuntar · / }).click();
+  await expect(b.getByRole("button", { name: /^Corregir · / })).toBeVisible();
+  await expect.poll(async () => !!(await dia(hoy)).sueno, { timeout: LLEGA_EN }).toBe(true);
+  const alAcabarElDia = await dia(hoy);
+  for (const pagina of [a, b]) {
+    await pagina.clock.setSystemTime(new Date(Date.now() + hastaMedianocheEnEspana() + 60000));
+    await pagina.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  }
+  await expect(campo(a)).toHaveValue("");
+  await masMil(a).click();
+  await b.getByRole("button", { name: /^Apuntar · / }).click();
+  await expect.poll(async () => { const d = await dia(manana); return { pasos: d?.pasos, noche: !!d?.sueno }; }, { timeout: LLEGA_EN }).toEqual({ pasos: 1000, noche: true });
+  expect(await dia(hoy)).toEqual(alAcabarElDia);
+
+  await aparatos.comprobarAlFinal();
+});

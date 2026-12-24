@@ -12,7 +12,7 @@ import { Link2, ChevronRight, Trash2 } from "lucide-react";
 import { t } from "i18n";
 import { DESLIZADOR_SUENO_MIN as MIN, DESLIZADOR_SUENO_MAX as MAX, CALIDADES, calidadDeCara, caraDeCalidad, altoDeBarra, mediaSinHuecos } from "cuerpo-diario";
 import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
-import { useHoy } from "../comun/hoy.js";
+import { useDiaElegido } from "../comun/hoy.js";
 import { TextoSuave, fechaDia, DIAS_CORTOS } from "../entreno/comun.jsx";
 import { Linea, Lectura, num, aDatos, FONDO } from "./graficas.jsx";
 
@@ -55,8 +55,11 @@ function Tarjeta({ titulo, sub, children }) {
 }
 
 export function SuenoView({ cuerpo, idioma, navegar }) {
-  const hoy = useHoy(); // a medianoche, el título deja de decir «anoche» si la noche elegida ya no lo es
-  const [fecha, setFecha] = useState(hoy); // la noche que se apunta (la del día en que uno se despierta)
+  const tocado = useRef(false); // se ha movido el deslizador o elegido una cara, y aún no se ha apuntado
+  const horasTocadas = useRef(false); // y en concreto el deslizador (cambiar solo la cara no confirma unas horas de antes: opNoche)
+  // La noche que se apunta (la del día en que uno se despierta). A medianoche pasa a la nueva si no hay nada a medio cambiar; si
+  // lo hay, se queda, y el título deja de decir «anoche».
+  const [hoy, fecha, setFecha] = useDiaElegido(tocado);
   const deEsaNoche = (cuerpo.diario && cuerpo.diario.dias[fecha] && cuerpo.diario.dias[fecha].sueno) || null;
   const ultima = cuerpo.ultimoSueno(fecha);
   const base = deEsaNoche || ultima || { horas: 7, calidad: 6 };
@@ -70,13 +73,13 @@ export function SuenoView({ cuerpo, idioma, navegar }) {
   // diría «Corregir» con los valores viejos y, al tocarlo, lo viejo ganaría con una hora más nueva). Salvo que la
   // persona ya haya movido algo: entonces se respeta lo suyo, que es lo que apuntará (revisión de S1b, M4, como el campo
   // de los pasos).
-  const tocado = useRef(false);
   const nocheDelFormulario = useRef(fecha);
   const claveNoche = deEsaNoche ? `${deEsaNoche.horas}|${deEsaNoche.calidad}` : "";
   useEffect(() => {
     if (nocheDelFormulario.current !== fecha) {
       nocheDelFormulario.current = fecha;
       tocado.current = false;
+      horasTocadas.current = false;
     }
     if (tocado.current) return;
     const b = deEsaNoche || cuerpo.ultimoSueno(fecha) || { horas: 7, calidad: 6 };
@@ -97,9 +100,10 @@ export function SuenoView({ cuerpo, idioma, navegar }) {
   // verdad se ha hecho (o ya estaba así). Si no, no se dice nada, a propósito: con la app bloqueada (versión más nueva,
   // cuenta eliminada) la pantalla entera cambia sola, y «error» es un fallo del código que ya queda en la consola.
   function apuntar() {
-    const r = cuerpo.apuntarSueno(horas, calidadDeCara(cara), fecha);
+    const r = cuerpo.apuntarSueno(horas, calidadDeCara(cara), fecha, horasTocadas.current);
     if (r === "aplicada" || r === "hecha") {
       tocado.current = false;
+      horasTocadas.current = false;
       setAviso(t(idioma, "cuerpo.sueno.apuntado", { noche: nocheTexto.toLowerCase() }));
     }
   }
@@ -122,7 +126,7 @@ export function SuenoView({ cuerpo, idioma, navegar }) {
         <div style={{ textAlign: "center", fontFamily: FUENTE_TITULOS, fontSize: 30, color: "var(--green-dark)", marginTop: 2 }} aria-live="polite">{horasTexto(horas, idioma)}</div>
         <input
           type="range" min={MIN} max={MAX} step={0.25} value={horas}
-          onChange={(e) => { tocado.current = true; setHoras(Number(e.target.value)); }}
+          onChange={(e) => { tocado.current = true; horasTocadas.current = true; setHoras(Number(e.target.value)); }}
           aria-label={t(idioma, "cuerpo.sueno.horasDormidas")} aria-valuetext={horasTexto(horas, idioma)}
           style={{ width: "100%", accentColor: "var(--green)", margin: "8px 0 2px", minHeight: 32 }}
         />

@@ -11,24 +11,23 @@ import { Link2, ChevronRight } from "lucide-react";
 import { t } from "i18n";
 import { PASOS_MAX, altoDeBarra } from "cuerpo-diario";
 import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
-import { useHoy } from "../comun/hoy.js";
+import { useDiaElegido } from "../comun/hoy.js";
 import { fechaDia, DIAS_CORTOS, formatoNumero } from "../entreno/comun.jsx";
 import { FONDO } from "./graficas.jsx";
 
 const ESCALA_BARRAS = 14000; // una barra llena = 14.000 pasos (los días con más se cortan arriba)
 
 export function Pasos({ cuerpo, idioma, navegar }) {
-  const hoy = useHoy();
-  // El día que se corrige. Se queda fijo aunque llegue la medianoche: lo que se esté escribiendo es de ese día.
-  const [fecha, setFecha] = useState(hoy);
+  const editado = useRef(false); // hay algo escrito en el campo que aún no se ha guardado
+  // El día que se corrige. Con algo a medio escribir se queda fijo aunque llegue la medianoche: es de ese día.
+  const [hoy, fecha, setFecha] = useDiaElegido(editado);
   const guardados = cuerpo.diario && cuerpo.diario.dias[fecha] ? cuerpo.diario.dias[fecha].pasos ?? null : null;
   const [texto, setTexto] = useState(guardados === null ? "" : formatoNumero(guardados, idioma, 0));
   // Desde R4 los pasos se escuchan en vivo (ui/estado/cuerpo.js): si otro aparato los cambia, el campo se pone al día,
-  // salvo mientras se está escribiendo en él (no se le cambia el número a nadie a medio teclear). Al salir del campo se
+  // salvo que se haya escrito algo en él (no se le cambia el número a nadie a medio teclear). Tener el cursor dentro no
+  // cuenta: en un iPhone se queda ahí al tocar un botón, y +1000 sumaría al número viejo. Al salir del campo se
   // guarda lo escrito, que es el cambio hecho más tarde, **solo si se ha escrito algo**: entrar y salir sin tocarlo no
   // vuelve a mandar el número viejo que enseñaba el campo encima del que acaba de llegar del otro aparato.
-  const escribiendo = useRef(false);
-  const editado = useRef(false);
   const fechaDelCampo = useRef(fecha);
   const textoGuardado = (g) => (g === null ? "" : formatoNumero(g, idioma, 0));
   // Al cambiar de día se pone siempre el número del nuevo, aunque los dos días tengan el mismo o el cursor siga en el campo
@@ -36,7 +35,7 @@ export function Pasos({ cuerpo, idioma, navegar }) {
   useEffect(() => {
     const otroDia = fechaDelCampo.current !== fecha;
     fechaDelCampo.current = fecha;
-    if (otroDia || !escribiendo.current) setTexto(textoGuardado(guardados));
+    if (otroDia || !editado.current) setTexto(textoGuardado(guardados));
   // eslint-disable-next-line react-hooks/exhaustive-deps -- textoGuardado solo depende de idioma, que ya está
   }, [guardados, idioma, fecha]);
   if (!cuerpo.diario) return null;
@@ -81,9 +80,8 @@ export function Pasos({ cuerpo, idioma, navegar }) {
         <input
           inputMode="numeric" value={texto} placeholder={t(idioma, "cuerpo.pasos.vacio")}
           onChange={(e) => { editado.current = true; setTexto(e.target.value); }}
-          onFocus={() => { escribiendo.current = true; editado.current = false; }}
+          onFocus={() => { editado.current = false; }}
           onBlur={() => {
-            escribiendo.current = false;
             if (editado.current) guardarLoEscrito();
             else setTexto(textoGuardado(guardados));
           }}
