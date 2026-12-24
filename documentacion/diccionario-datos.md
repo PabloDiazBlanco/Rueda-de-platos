@@ -507,7 +507,8 @@ es un registro con fecha que solo cambia si la persona la edita (`actualizado` d
 | `ejercicios[].series[].propuesto` | Lo que la app dejó escrito, si era distinto: `kg`, `reps`, `seg`, `km` y, por lados, `lados`, `repsIzq`, `repsDer` | objeto | sin el campo (y con `precargado`) = lo mismo que decía la rutina. **`{}` = nada**: no había última vez que copiar |
 
 Un ejercicio que se quita y se vuelve a añadir tiene otro `inst` y otras series: la app lo une por `ejercicioId` y por orden
-(`emparejarPlan`, `logica/entreno-plan.js`). Una serie suelta que se quita y se vuelve a añadir, no: sale como no hecha y otra añadida. La tabla `series-previstas` lo dice en `unida_por`.
+(`emparejarPlan`, `logica/entreno-plan.js`), y la tabla `series-previstas` lo dice en `unida_por`. Con una serie suelta que se quita y se vuelve a
+añadir no se hace: sale la prevista sin hacer y otra añadida.
 
 ### 8.3 `entreno-catalogo-v1`: ejercicios propios, rutinas y ajustes
 
