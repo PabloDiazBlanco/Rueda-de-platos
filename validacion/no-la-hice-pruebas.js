@@ -408,6 +408,22 @@ function grupoLectores() {
         },
       },
       {
+        // Pollo y arroz a 0 raciones: 0 kcal, y se sabe. El hueco vacío («+ +»), uno con solo la verdura (no cuenta) y uno cuyos platos ya no están
+        // en el catálogo también suman 0, pero no hay ninguna cifra que enseñar. Sin tocar nada, 150 + 280 = 430. «No comí» es 0 aunque falte todo.
+        nombre: "Una comida con todo a 0 raciones enseña 0 kcal; un hueco vacío o sin datos, ninguna cifra",
+        ejecutar: () => {
+          const de = (h, comidas = {}) => { const x = totalesComidaReal({ ...DATA, comidasCompletadas: comidas }, h, indiceRegistros(comidas, "2026-12-08")); return `${Math.round(x.kcal)}|${x.conCifra}`; };
+          const vacio = { protein: null, carbo: null, verdura: null, raciones: {} };
+          return comparar(
+            {
+              aCero: de(hueco({ raciones: { protein: 0, carbo: 0 } })), normal: de(hueco({ raciones: {} })), vacio: de(hueco(vacio)), verdura: de(hueco({ ...vacio, verdura: "Brócoli" })),
+              sinDatos: de(hueco({ protein: "Pavo", carbo: "Quinoa", raciones: { protein: 2 } })), noComi: de(hueco(vacio), { "2026-12-07": { Cena: NADA } }),
+            },
+            { aCero: "0|true", normal: "430|true", vacio: "0|false", verdura: "0|false", sinDatos: "0|false", noComi: "0|true" }
+          );
+        },
+      },
+      {
         // La vuelta anterior: con cambios el 1-nov y «No comí» el 15-nov. El 1-dic ninguna de las dos es de esta vuelta: las del menú. Y si
         // se comió con cambios después de un «No comí», manda lo último.
         nombre: "Manda la última marca de cada comida; un «No comí» de la vuelta anterior no deja ver lo de antes",

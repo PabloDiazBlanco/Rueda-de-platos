@@ -328,13 +328,15 @@ export function registroDeSlot(comidasCompletadas, slotId, hoy) {
 }
 
 // Las macros de una comida del menú como se comió: las reales si se marcó con cambios; 0 si se marcó «No comí» (`noComida`);
-// si no, las del menú (también con «Comí otra cosa», `otraCosa`: no se sabe qué fue).
+// si no, las del menú (también con «Comí otra cosa», `otraCosa`: no se sabe qué fue). `conCifra`: si hay unas kcal que enseñar,
+// aunque sean 0 (todo bajado a 0 raciones). Un hueco vacío o unos alimentos sin sus datos también suman 0, pero ahí no se sabe.
 export function totalesComidaReal(data, meal, indice = indiceRegistros(data && data.comidasCompletadas)) {
   const r = meal && indice.get(meal.id);
   const respuesta = respuestaDe(r);
   const marcas = { cambiada: !respuesta && !!(r && r.cambios && Object.keys(r.cambios).length), noComida: respuesta === NO_COMI, otraCosa: respuesta === OTRA_COSA };
-  if (marcas.noComida) return { ...emptyMacros(), ...marcas };
-  return { ...(marcas.cambiada ? comidaReal(data, meal, r.cambios).macros : mealTotals(data, meal)), ...marcas };
+  if (marcas.noComida) return { ...emptyMacros(), ...marcas, conCifra: true };
+  const conCifra = mealComponents(data, meal).some((c) => !!c.macros);
+  return { ...(marcas.cambiada ? comidaReal(data, meal, r.cambios).macros : mealTotals(data, meal)), ...marcas, conCifra };
 }
 
 // Lo mismo para un día del menú (semana y día): suma lo comido de verdad en las comidas cambiadas y lo

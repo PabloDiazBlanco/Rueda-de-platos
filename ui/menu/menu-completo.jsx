@@ -210,7 +210,7 @@ export function MenuView({ menu, onGenerate, generando, onUndo, puedeDeshacer, m
           {/* D3: en los días de entreno, la tarjeta del día lleva la recomendación de preentreno en una línea. */}
           <TarjetaDia key={dia} dia={dia} perfil={data.perfil} total={totalesDiaReal(data, menu, menuWeek, dia).kcal} idioma={idioma}>
             {menu.filter((s) => s.week === menuWeek && s.day === dia).map((m) => {
-              // Las kcal de verdad si la comida se marcó con cambios (B1+B3), 0 con «No comí»; si no, las del menú.
+              // Las kcal de verdad si la comida se marcó con cambios (B1+B3), 0 con «No comí»; si no, las del menú (0 si se bajó todo a 0).
               const totales = totalesComidaReal(data, m, registros);
               const ajustada = m.raciones && Object.values(m.raciones).some((v) => Number(v) !== 1);
               return (
@@ -270,7 +270,7 @@ export function MenuView({ menu, onGenerate, generando, onUndo, puedeDeshacer, m
                       {t(idioma, totales.noComida ? "menu.noComida" : "menu.otraCosa")}
                     </span>
                   )}
-                  {(totales.kcal > 0 || totales.noComida) && (
+                  {totales.conCifra && (
                     <span style={{ fontSize: 11, color: "var(--ink-soft)", fontWeight: 700 }}>
                       {t(idioma, "menu.kcal", { n: Math.round(totales.kcal) })}
                     </span>
