@@ -42,6 +42,7 @@ import {
   colaViejaQueQueda,
 } from "entreno-operaciones";
 import { iguales } from "sincro-sellos";
+import { zonaDelAparato } from "decisiones";
 import { motorDeLaSesion, hacerConMotor } from "./motor.js";
 import { registrarError } from "../comun/registrar.js";
 
@@ -577,7 +578,7 @@ export function useEntreno(data) {
     // Sesión en curso. Empezar otra con una en curso la descarta («reemplazar» de Inicio: `reemplaza`, que la cierra).
     empezar(rutina = null) {
       const actual = sesionCruda();
-      const nueva = S.nuevaSesion({ rutina, ahora: Date.now(), ...opcionesSesion() });
+      const nueva = S.nuevaSesion({ rutina, ahora: Date.now(), zona: zonaDelAparato(), ...opcionesSesion() });
       iniciadasAqui.current.add(nueva.id);
       if (ponerSesion(nueva, actual ? actual.id : null) === "aplicada") setSesionVisible(true);
     },

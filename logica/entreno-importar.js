@@ -314,7 +314,9 @@ export function prepararImportacion(texto, { lista, nombresDe, existentes = [] }
 // `decisiones[nombre]`: el id de un ejercicio de la biblioteca o "nuevo" (crear propio). Sin decisión, lo
 // emparejado se queda emparejado y lo demás se crea como propio. Devuelve los ejercicios propios que hay
 // que crear y las sesiones, todas con el mismo `lote` (para poder deshacer la importación entera).
-export function construirImportacion(prep, { decisiones = {}, ahora = Date.now(), lote = "lot_" + uid(), hoy = null } = {}) {
+// `zona`: la de este aparato, que es con la que se han pasado a UTC las horas del archivo (que no la traen). No llevan `plan`: el
+// archivo solo trae lo hecho, y lo que tocaba no se sabe.
+export function construirImportacion(prep, { decisiones = {}, ahora = Date.now(), lote = "lot_" + uid(), hoy = null, zona = null } = {}) {
   const propios = [];
   const idDe = {};
   prep.ejercicios.forEach((x) => {
@@ -336,6 +338,7 @@ export function construirImportacion(prep, { decisiones = {}, ahora = Date.now()
     nota: e.nota || "",
     origen: "importado:" + prep.formato,
     lote,
+    ...(zona ? { zona } : {}),
     ejercicios: e.ejercicios.map((ej) => ({
       inst: "ei_" + uid(),
       ejercicioId: idDe[ej.nombre],

@@ -140,6 +140,10 @@ const hueco = (z, id) => z.conNuevos({ id, week: z.entero(1, 2), day: "Lunes", m
 const sesion = (z, i) => z.conNuevos({
   id: `ses_${i}`, inicio: `2026-11-0${i + 1}T10:00:00.000Z`,
   ...z.trozo({ fin: () => "2026-11-09T11:00:00.000Z", nombre: () => "Pierna", ejercicios: () => [z.conNuevos({ inst: `ei_${i}`, ejercicioId: "ex_sentadilla", series: [z.conNuevos({ id: `s${i}`, tipo: "normal", kg: 80, reps: 8, hecha: true })] })] }),
+  ...z.trozo({
+    zona: () => "America/Bogota",
+    plan: () => (z.si() ? null : z.conNuevos({ precargado: z.si(), ejercicios: [z.conNuevos({ inst: `ei_${i}`, ejercicioId: "ex_sentadilla", series: [z.conNuevos({ id: `s${i}`, tipo: "normal", kg: 80, propuesto: z.conNuevos({ kg: 85 }) })] })] })),
+  }),
 });
 
 const GENERADORES = {

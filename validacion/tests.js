@@ -110,6 +110,7 @@ import { gruposRegistroErrores } from "./registro-errores-pruebas.js";
 import { gruposPropiedadesMigraciones } from "./migraciones-propiedades-pruebas.js";
 import { gruposDecisiones } from "./decisiones-pruebas.js";
 import { gruposNoLaHice } from "./no-la-hice-pruebas.js";
+import { gruposEntrenoPlan } from "./entreno-plan-pruebas.js";
 import { congelar } from "sincro-sellos";
 import { VERSION_COLA } from "sincro-cola";
 
@@ -1613,6 +1614,7 @@ export function crearGrupos(mod, carga) {
     ...gruposPropiedadesMigraciones(),
     ...gruposDecisiones(),
     ...gruposNoLaHice(),
+    ...gruposEntrenoPlan(),
     ...gruposSincronizacion(),
     ...gruposSincronizacionDatos(),
     ...gruposSincronizacionApp(),
@@ -4663,12 +4665,12 @@ function grupoExportacion() {
               tipos: [typeof ent[1][5], typeof series[1][2], typeof series[1][9]].join(","),
             },
             {
-              s3: `s3;2026-10-30 10:00;2026-10-30 10:00;${L(9, 30, 10, 0)};${L(9, 30, 10, 0)};0;Importado;;;;importado:hevy;lot_1;`,
-              s1: `s1;2026-11-02 18:00;2026-11-02 19:10;${L(10, 2, 18, 0)};${L(10, 2, 19, 10)};3600;Torso;rt_1;4;Basic-Fit;app;;`,
+              s3: `s3;2026-10-30 10:00;2026-10-30 10:00;${L(9, 30, 10, 0)};${L(9, 30, 10, 0)};0;Importado;;;;importado:hevy;lot_1;;;`,
+              s1: `s1;2026-11-02 18:00;2026-11-02 19:10;${L(10, 2, 18, 0)};${L(10, 2, 19, 10)};3600;Torso;rt_1;4;Basic-Fit;app;;;;`,
               series: [
-                "s1;2026-11-02 18:00;1;ex_press_banca_mancuernas;Press de banca con mancuernas;peso_reps;1;1;calentamiento;10;12;;;;;;;;",
-                "s1;2026-11-02 18:00;1;ex_press_banca_mancuernas;Press de banca con mancuernas;peso_reps;1;2;normal;22.5;8;;;;;2;;;",
-                "s1;2026-11-02 18:00;2;exp_ab;Mi remo;peso_reps;0;1;normal;50;10;10;11;;;;ex_remo_maquina;ss_1;agarre, cerrado",
+                "s1;2026-11-02 18:00;1;ex_press_banca_mancuernas;Press de banca con mancuernas;peso_reps;1;1;calentamiento;10;12;;;;;;;;;",
+                "s1;2026-11-02 18:00;1;ex_press_banca_mancuernas;Press de banca con mancuernas;peso_reps;1;2;normal;22.5;8;;;;;2;;;;",
+                "s1;2026-11-02 18:00;2;exp_ab;Mi remo;peso_reps;0;1;normal;50;10;10;11;;;;ex_remo_maquina;ss_1;agarre, cerrado;",
               ].join("\n"),
               tipos: "number,number,number",
             }
@@ -4701,7 +4703,7 @@ function grupoExportacion() {
             },
             {
               campos: '|3.5|"a,b"|"di ""hola"""|"línea\nnueva"|a;b|0',
-              remo: 's1,2026-11-02 18:00,2,exp_ab,Mi remo,peso_reps,0,1,normal,50,10,10,11,,,,ex_remo_maquina,ss_1,"agarre, cerrado"',
+              remo: 's1,2026-11-02 18:00,2,exp_ab,Mi remo,peso_reps,0,1,normal,50,10,10,11,,,,ex_remo_maquina,ss_1,"agarre, cerrado",',
               alimento: 'f_x,"Pan, integral",panes,250,9,3.5,45,,,,,Etiqueta',
               enIngles: true, bomYFin: true,
             }
@@ -4749,10 +4751,10 @@ function grupoExportacion() {
               releidos: leido.length, jsonIgual: json === porNombre["datos.json"], sesionesJson: JSON.parse(json).entreno.sesiones.length,
             },
             {
-              nombres: "LEEME.txt|datos.json|datos.xlsx|pesadas.csv|ciclos-peso.csv|comidas-hechas.csv|entrenos.csv|series.csv|sueno-pasos.csv|periodo.csv|decisiones.csv|alimentos.csv",
+              nombres: "LEEME.txt|datos.json|datos.xlsx|pesadas.csv|ciclos-peso.csv|comidas-hechas.csv|entrenos.csv|series.csv|series-previstas.csv|sueno-pasos.csv|periodo.csv|decisiones.csv|alimentos.csv",
               pesadas: "﻿fecha,peso_kg,atipica,motivo,ciclo\r\n2026-10-01,82.5,0,,cerrado\r\n2026-10-04,84.1,1,Viaje,cerrado\r\n2026-11-02,81.95,0,,en_curso\r\n",
-              partesLibro: 14, hojas: "pesadas,ciclos-peso,comidas-hechas,entrenos,series,sueno-pasos,periodo,decisiones,alimentos",
-              leemeEs: true, leemeSinClaves: true, releidos: 12, jsonIgual: true, sesionesJson: 3,
+              partesLibro: 15, hojas: "pesadas,ciclos-peso,comidas-hechas,entrenos,series,series-previstas,sueno-pasos,periodo,decisiones,alimentos",
+              leemeEs: true, leemeSinClaves: true, releidos: 13, jsonIgual: true, sesionesJson: 3,
             }
           );
         },
@@ -4765,7 +4767,7 @@ function grupoExportacion() {
           const lineas = archivos.filter((a) => a.nombre.endsWith(".csv")).map((a) => a.contenido.split("\r\n").filter(Boolean).length);
           return comparar(
             { lineas: lineas.join(","), sesiones: vacia.entreno.sesiones.length, ficha: vacia.cuenta.ficha, periodo: vacia.soloEsteAparato.periodo, libro: leerZip(archivos[2].contenido).length },
-            { lineas: "1,1,1,1,1,1,1,1,1", sesiones: 0, ficha: null, periodo: null, libro: 14 }
+            { lineas: "1,1,1,1,1,1,1,1,1,1", sesiones: 0, ficha: null, periodo: null, libro: 15 }
           );
         },
       },

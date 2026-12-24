@@ -11,6 +11,7 @@ import { t } from "i18n";
 import { prepararImportacion, construirImportacion } from "entreno-importar";
 import { nombresParaEmparejar } from "entreno-nombres";
 import { fechaLocal } from "entreno-calculo";
+import { zonaDelAparato } from "decisiones";
 import { inputStyle } from "../comun/modal.jsx";
 import { FUENTE_TEXTO } from "../estilos.js";
 import { CapaCompleta, BotonPrincipal, BotonSecundario, BotonTexto, TextoSuave, nombreDe, localeDe } from "./comun.jsx";
@@ -50,7 +51,7 @@ export function ImportarEntrenos({ entreno, idioma }) {
   async function importar() {
     setTrabajando(true);
     try {
-      const resultado = construirImportacion(prep, { decisiones, hoy: fechaLocal(Date.now()) });
+      const resultado = construirImportacion(prep, { decisiones, hoy: fechaLocal(Date.now()), zona: zonaDelAparato() });
       await entreno.importar(resultado, prep.formato);
       setEstado(t(idioma, resultado.sesiones.length === 1 ? "entreno.importar.hechoUno" : "entreno.importar.hecho", { n: resultado.sesiones.length, app: NOMBRE_APP[prep.formato] }));
       setPrep(null);

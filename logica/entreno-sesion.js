@@ -10,9 +10,10 @@
 // atrás, para que sigan siendo exactos aunque el móvil se bloquee y el navegador pare los temporizadores
 // (ver local/ideas/gimnasio/03-diseno-modulo-entreno.md, §5.4).
 //
-// Forma de la sesión: ver la sección «Entrenamiento» de CLAUDE.md. Ajustes que se usan aquí:
+// Forma de la sesión: documentacion/entreno.md, «Modelo de datos». Ajustes que se usan aquí:
 // { precargar, descansoSeg, descansoCalentamientoSeg }.
 import { uid } from "comun";
+import { planDeRutina, plantillaSerie } from "entreno-plan";
 
 const ms = (t) => (typeof t === "number" ? t : new Date(t).getTime());
 const iso = (t) => new Date(ms(t)).toISOString();
@@ -84,7 +85,11 @@ function ocurrenciaDe(lista, id, hasta = lista.length) {
 // lado). `descansoDe(id)` es el
 // descanso personalizado del ejercicio, si lo tiene: solo se usa si la rutina no trae uno (rutinas de
 // antes de G3 que aún no han pasado por migrarCatalogo).
-export function nuevaSesion({ rutina = null, ahora, ajustes = {}, anteriorDe = () => [], descansoDe = () => null, nombre = "" }) {
+// Dos campos se ponen aquí y ya no cambian (ninguna función de este módulo los toca; diseño 19, §4):
+// - `plan`: lo que tocaba, serie a serie (logica/entreno-plan.js), o null en un entreno libre;
+// - `zona`: la zona horaria del aparato, que decide la pantalla (`inicio` va en UTC y no dice a qué hora local fue). Si el navegador no
+//   la da, el campo no va: «no se sabe».
+export function nuevaSesion({ rutina = null, ahora, ajustes = {}, anteriorDe = () => [], descansoDe = () => null, nombre = "", zona = null }) {
   const deRutina = (rutina && rutina.ejercicios) || [];
   const ejercicios = deRutina.map((re, i) => {
     let series = (re.series && re.series.length ? re.series : [{ tipo: "normal" }]).map((p) => serieVacia(p.tipo || "normal"));
@@ -97,6 +102,8 @@ export function nuevaSesion({ rutina = null, ahora, ajustes = {}, anteriorDe = (
     rutinaId: rutina ? rutina.id : null,
     inicio: iso(ahora), fin: null, pausas: [],
     esfuerzo: null, nota: "", origen: "app", lote: null,
+    ...(zona ? { zona } : {}),
+    plan: rutina ? planDeRutina(deRutina, ejercicios, !!ajustes.precargar) : null,
     ejercicios,
     descanso: null,
     actualizado: ms(ahora),
@@ -287,12 +294,6 @@ export function cambiosEstructurales(s, rutina) {
     return !ej.sustituyeA && deRutina !== null && deRutina !== undefined && (ej.descansoSeg ?? null) !== deRutina;
   });
 }
-
-const plantillaSerie = (sr) => {
-  const p = { tipo: sr.tipo };
-  ["kg", "reps", "seg", "km"].forEach((c) => { if (sr[c] !== null && sr[c] !== undefined) p[c] = sr[c]; });
-  return p;
-};
 
 // Pasa a la rutina los cambios de estructura de la sesión: ejercicios, orden y series (con los valores
 // de hoy como nueva plantilla) y el descanso de cada ejercicio (el de hoy, que es el de la rutina salvo que

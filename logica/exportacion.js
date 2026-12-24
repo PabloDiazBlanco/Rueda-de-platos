@@ -9,7 +9,7 @@
 // - `datos.json`: **todo**, con los mismos nombres de campo que guarda la app. Cada sección corresponde a una de
 //   documentacion/diccionario-datos.md, que explica cada campo. Es el formato para otro programa (y, algún día, el
 //   puente hacia una base de estudios: 04 §4.2 de la auditoría).
-// - Las tablas de medidas (pesadas, ciclos de peso, comidas hechas, entrenos, series, sueño y pasos, período), la de las
+// - Las tablas de medidas (pesadas, ciclos de peso, comidas hechas, entrenos, series, series previstas, sueño y pasos, período), la de las
 //   decisiones (la etapa, los objetivos, la actividad... con su fecha) y la de alimentos, una fila por medida («tabla larga»), en dos formatos con los mismos datos: `datos.xlsx` (una hoja
 //   por tabla; se abre bien en cualquier Excel, logica/xlsx.js) y un CSV por tabla (el formato de los programas).
 // - `LEEME.txt`: qué es cada archivo, las unidades y los avisos, en el idioma de la app.
@@ -20,10 +20,10 @@
 // - Cabeceras, nombres de archivo y de hoja fijos, en español y sin tildes: son identificadores, igual que los
 //   `mealType` o los tipos de serie, que salen tal cual se guardan. En las columnas de sí o no, 1 y 0 (se pueden
 //   sumar). El formato de los CSV, más abajo («CSV»).
-// - Las horas de los entrenos salen en hora local del aparato que exporta («AAAA-MM-DD HH:MM») y también tal cual se
-//   guardan (UTC, ISO 8601): la hora local depende de la zona, que la app no guarda (hueco H2 del diccionario). Por
-//   eso el JSON apunta la zona del aparato en el momento de exportar (`zonaHorariaDelAparato`), avisando en el nombre
-//   de que es la de ahora, no la de cada dato.
+// - Las horas de los entrenos salen en hora local («AAAA-MM-DD HH:MM») y también tal cual se guardan (UTC, ISO 8601). La local es
+//   la del sitio donde se empezó el entreno, con la zona que lleva la sesión (columna `zona`): el entreno de las 19:00 de un viaje
+//   sale a las 19:00 aunque se descargue de vuelta en casa. Los de antes de guardarla (sin `zona`) salen, como siempre, en la del
+//   aparato que exporta, que el JSON apunta (`zonaHorariaDelAparato`, con el nombre avisando de que es la de ahora, no la de cada dato).
 // - Las marcas de tiempo de Firestore (firmas, premium, buzón) salen como texto ISO 8601.
 // - El índice del entreno no va: es una caché que se rehace a partir de las sesiones, que sí van todas.
 // - **Los campos técnicos del motor de sincronización no van** (R4, diseño §5.2): `_sellos` (la hora del último cambio
@@ -40,6 +40,7 @@ import { PRESETS_COMIDAS } from "objetivos";
 import { ejercicioPorId } from "entreno-ejercicios";
 import { nombreEjercicio } from "entreno-nombres";
 import { duracionEfectiva, fechaLocal } from "entreno-calculo";
+import { emparejarPlan, seriesDelPlan, tienePlan } from "entreno-plan";
 import { entradasDecisiones } from "decisiones";
 import { estaHecha, respuestaDe } from "comida-real";
 import { crearXlsx } from "xlsx";
@@ -50,7 +51,7 @@ export const FORMATO_EXPORTACION = "fooddraft-exportacion";
 // - 1: la primera (noviembre de 2026, etapa 4, punto 12b).
 // - 2: `soloEsteAparato.cambiosSinGuardar` (R4, S1b) y sin los campos técnicos del motor de sincronización.
 // - 3: la tabla `decisiones` (el historial del perfil, logica/decisiones.js) y, en `comidas-hechas`, la respuesta de «No la
-//   hice», la semana y el día del menú y lo previsto.
+//   hice», la semana y el día del menú y lo previsto; la tabla `series-previstas`, y en `entrenos` y `series`, la zona y si había plan.
 export const VERSION_EXPORTACION = 3;
 
 // Los campos técnicos del motor de sincronización (diseño de R4, §5.2), que la exportación no saca.
@@ -69,10 +70,26 @@ const ORDEN_COMIDAS = ((PRESETS_COMIDAS || []).find((p) => p.id === "cinco-5") |
 const ms = (x) => (x === null || x === undefined ? null : typeof x === "number" ? x : new Date(x).getTime());
 const dos = (n) => String(n).padStart(2, "0");
 
-// Fecha y hora local «AAAA-MM-DD HH:MM» de un instante (texto ISO o milisegundos); "" si no hay.
-export function horaLocal(instante) {
+// Un instante visto en una zona horaria, «AAAA-MM-DD HH:MM», o null si el navegador no conoce esa zona (o no es una zona).
+function horaEnZona(t0, zona) {
+  try {
+    const partes = {};
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: zona, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
+    }).formatToParts(new Date(t0)).forEach((p) => { partes[p.type] = p.value; });
+    return `${partes.year}-${partes.month}-${partes.day} ${partes.hour}:${partes.minute}`;
+  } catch (e) {
+    return null;
+  }
+}
+
+// Fecha y hora local «AAAA-MM-DD HH:MM» de un instante (texto ISO o milisegundos); "" si no hay. Con `zona`, la de allí; sin ella (o
+// con una que el navegador no entiende), la de este aparato.
+export function horaLocal(instante, zona = null) {
   const t0 = ms(instante);
   if (t0 === null || Number.isNaN(t0)) return "";
+  const alli = zona ? horaEnZona(t0, zona) : null;
+  if (alli) return alli;
   const d = new Date(t0);
   return `${fechaLocal(t0)} ${dos(d.getHours())}:${dos(d.getMinutes())}`;
 }
@@ -246,12 +263,19 @@ export const CABECERAS = {
   ],
   entrenos: [
     "sesion_id", "inicio_local", "fin_local", "inicio_utc", "fin_utc", "duracion_seg", "nombre", "rutina_id", "esfuerzo",
-    "gimnasio", "origen", "lote", "nota",
+    "gimnasio", "origen", "lote", "nota", "zona", "con_plan",
   ],
   series: [
     "sesion_id", "inicio_local", "orden_ejercicio", "ejercicio_id", "ejercicio", "tipo_ejercicio", "pareja", "serie",
     "tipo_serie", "kg", "reps", "reps_izq", "reps_der", "segundos", "km", "rir", "sustituye_a", "superserie",
-    "nota_ejercicio",
+    "nota_ejercicio", "prevista",
+  ],
+  seriesPrevistas: [
+    "sesion_id", "inicio_local", "orden_ejercicio", "ejercicio_id", "ejercicio", "tipo_ejercicio", "superserie", "descanso_seg",
+    "serie", "tipo_serie", "kg", "reps", "segundos", "km",
+    "precargado", "kg_escrito", "reps_escrito", "reps_izq_escrito", "reps_der_escrito", "segundos_escrito", "km_escrito",
+    "hecha", "unida_por", "ejercicio_id_hecho", "orden_ejercicio_hecho", "serie_hecha", "tipo_serie_hecha",
+    "kg_hecho", "reps_hecho", "segundos_hecho", "km_hecho",
   ],
   suenoPasos: ["fecha", "sueno_horas", "sueno_calidad", "pasos"],
   periodo: ["fecha", "dato"],
@@ -319,41 +343,81 @@ export function filasComidasHechas(exp) {
   return filas;
 }
 
+// `zona` vacía: no se sabe, y las horas locales son las de este aparato. `con_plan`: 1 si salió de una rutina (lo que tocaba está en
+// `series-previstas`), 0 si fue libre y vacío si no se sabe. Las columnas nuevas, al final, como en `comidas-hechas`.
 export function filasEntrenos(exp) {
   return ((exp.entreno && exp.entreno.sesiones) || []).map((s) => [
-    valorTexto(s.id), horaLocal(s.inicio) || null, horaLocal(s.fin) || null, valorTexto(s.inicio), valorTexto(s.fin),
+    valorTexto(s.id), horaLocal(s.inicio, s.zona) || null, horaLocal(s.fin, s.zona) || null, valorTexto(s.inicio), valorTexto(s.fin),
     s.inicio && s.fin ? duracionEfectiva(s) : null,
     valorTexto(s.nombre), valorTexto(s.rutinaId), valorNumero(s.esfuerzo), valorTexto(s.gimnasio), valorTexto(s.origen),
-    valorTexto(s.lote), valorTexto(s.nota),
+    valorTexto(s.lote), valorTexto(s.nota), valorTexto(s.zona), siNo(tienePlan(s)),
   ]);
 }
 
 // Series: una fila por serie hecha. `ejercicio` es el nombre en el idioma de la app (los propios, tal cual los
 // escribió la persona); `tipo_ejercicio` y `pareja` dicen cómo leer `kg` (de una mancuerna con pareja = 1; la ayuda
-// en `asistido_reps`; el lastre en `lastre_reps`).
+// en `asistido_reps`; el lastre en `lastre_reps`). `prevista`: 1 si estaba en el plan, 0 si se añadió en marcha (o el entreno era libre)
+// y vacío si no se sabe.
+const seriesHechas = (ej) => (ej.series || []).filter((sr) => sr && sr.hecha !== false);
 export function filasSeries(exp, idioma) {
   const catalogo = (exp.entreno && exp.entreno.catalogo) || null;
   const filas = [];
   ((exp.entreno && exp.entreno.sesiones) || []).forEach((s) => {
+    const conPlan = tienePlan(s);
+    const delPlan = seriesDelPlan(s);
     (s.ejercicios || []).forEach((ej, i) => {
       const e = ejercicioPorId(catalogo, ej.ejercicioId);
       const nombre = nombreEjercicio(e || ej.ejercicioId, idioma);
       let n = 0;
-      (ej.series || []).filter((sr) => sr && sr.hecha !== false).forEach((sr) => {
+      seriesHechas(ej).forEach((sr) => {
         n += 1;
         const lados = sr.lados === true;
         filas.push([
-          valorTexto(s.id), horaLocal(s.inicio) || null, i + 1, valorTexto(ej.ejercicioId), valorTexto(nombre),
+          valorTexto(s.id), horaLocal(s.inicio, s.zona) || null, i + 1, valorTexto(ej.ejercicioId), valorTexto(nombre),
           e ? valorTexto(e.tipo) : null, siNo(e ? !!e.pareja : undefined), n, valorTexto(sr.tipo),
           valorNumero(sr.kg), valorNumero(sr.reps),
           valorNumero(lados ? sr.repsIzq : null), valorNumero(lados ? sr.repsDer : null),
           valorNumero(sr.seg), valorNumero(sr.km), valorNumero(sr.rir),
           valorTexto(ej.sustituyeA), valorTexto(ej.superserie), valorTexto(ej.nota),
+          siNo(conPlan ? delPlan.has(sr.id) : conPlan),
         ]);
       });
     });
   });
   return filas;
+}
+
+// Lo previsto: una fila por serie del plan de cada entreno que lo tiene (logica/entreno-plan.js), con lo que se hizo de ella.
+// - `kg`, `reps`, `segundos` y `km`: lo que decía la rutina.
+// - `…_escrito`: lo que la app dejó puesto en la casilla al empezar. `precargado` 0, o las casillas vacías: nada.
+// - `hecha`: 1 o 0. Las que se hicieron llevan `ejercicio_id_hecho` (otro, si se sustituyó), `orden_ejercicio_hecho` y `serie_hecha`,
+//   que son su fila en `series`, y sus números para no tener que cruzarlas.
+// - `unida_por`: «id» si consta que es esa serie; «orden» si el ejercicio se quitó y se volvió a añadir, y se han unido por su sitio.
+const numerosDe = (sr) => ["kg", "reps", "seg", "km"].map((c) => valorNumero(sr && sr[c]));
+function escritoEn(plan, prevista) {
+  const escrito = plan.precargado ? prevista.propuesto || prevista : {};
+  const [kg, reps, seg, km] = numerosDe(escrito);
+  return [siNo(!!plan.precargado), kg, reps, valorNumero(escrito.repsIzq), valorNumero(escrito.repsDer), seg, km];
+}
+function hechoDe(sesion, par, hecha) {
+  if (!hecha) return [0, null, null, null, null, null, ...numerosDe(null)];
+  return [
+    1, par.por, valorTexto(par.hecho.ejercicioId), sesion.ejercicios.indexOf(par.hecho) + 1, seriesHechas(par.hecho).indexOf(hecha) + 1,
+    valorTexto(hecha.tipo), ...numerosDe(hecha),
+  ];
+}
+export function filasSeriesPrevistas(exp, idioma) {
+  const catalogo = (exp.entreno && exp.entreno.catalogo) || null;
+  return ((exp.entreno && exp.entreno.sesiones) || []).flatMap((s) => (emparejarPlan(s) || []).flatMap((par, i) => {
+    const { previsto } = par;
+    const e = ejercicioPorId(catalogo, previsto.ejercicioId);
+    return par.series.map(({ prevista, hecha }, k) => [
+      valorTexto(s.id), horaLocal(s.inicio, s.zona) || null, i + 1, valorTexto(previsto.ejercicioId),
+      valorTexto(nombreEjercicio(e || previsto.ejercicioId, idioma)), e ? valorTexto(e.tipo) : null,
+      valorTexto(previsto.superserie), valorNumero(previsto.descansoSeg), k + 1, valorTexto(prevista.tipo), ...numerosDe(prevista),
+      ...escritoEn(s.plan, prevista), ...hechoDe(s, par, hecha),
+    ]);
+  }));
 }
 
 export function filasSuenoPasos(exp) {
@@ -406,6 +470,7 @@ export const TABLAS = [
   { clave: "comidas-hechas", cabecera: CABECERAS.comidasHechas, filas: filasComidasHechas },
   { clave: "entrenos", cabecera: CABECERAS.entrenos, filas: filasEntrenos },
   { clave: "series", cabecera: CABECERAS.series, filas: filasSeries },
+  { clave: "series-previstas", cabecera: CABECERAS.seriesPrevistas, filas: filasSeriesPrevistas },
   { clave: "sueno-pasos", cabecera: CABECERAS.suenoPasos, filas: filasSuenoPasos },
   { clave: "periodo", cabecera: CABECERAS.periodo, filas: filasPeriodo },
   { clave: "decisiones", cabecera: CABECERAS.decisiones, filas: filasDecisiones },

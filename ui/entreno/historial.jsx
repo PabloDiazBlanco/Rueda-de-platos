@@ -3,12 +3,14 @@
 // solo cuando se pide: los entrenos se guardan por meses, ver logica/entreno-almacen.js), y el detalle
 // de cada sesión (destino `entreno-sesion`, con `params: { id, inicio }`), que se puede corregir (un peso
 // mal puesto, una serie de más), borrar, guardar como rutina o compartir. Corregir o borrar reescribe su
-// mes y reconstruye el índice, así los récords y el «anterior» se recalculan solos.
+// mes y reconstruye el índice, así los récords y el «anterior» se recalculan solos. Si el entreno salió de una rutina, el detalle dice
+// también lo que tocaba: cuántas series de las previstas se hicieron y qué ejercicios se quedaron sin hacer (logica/entreno-plan.js).
 import React, { useState, useEffect, useRef } from "react";
 import { ChevronLeft, ChevronRight, Pencil, Trash2, ClipboardList, X, Medal } from "lucide-react";
 import { t } from "i18n";
 import { camposDeTipo } from "entreno-ejercicios";
 import { resumenSesion, seriesConRecord, fechaLocal } from "entreno-calculo";
+import { compararConPlan } from "entreno-plan";
 import { mesDe } from "entreno-almacen";
 import { Field, inputStyle, ModalShell, ModalBtn } from "../comun/modal.jsx";
 import { BackLink } from "../comun/tarjetas.jsx";
@@ -157,6 +159,40 @@ function CampoCorregir({ campo, valor, tipo, ajustes, idioma, onCambio, etiqueta
   );
 }
 
+// «3 de 4 · +1 añadida»: solo cuentan las previstas, y las que se añadieron en marcha van aparte (diseño 19, §4.3). Si no había
+// ninguna prevista (un ejercicio que se añadió, o todo calentamiento), no hay «de» que decir.
+function textoSeriesDelPlan({ previstas, hechas, anadidas }, idioma) {
+  return [
+    previstas > 0 && t(idioma, "entreno.detalle.deTotal", { n: hechas, total: previstas }),
+    anadidas > 0 && t(idioma, anadidas === 1 ? "entreno.detalle.anadidaUna" : "entreno.detalle.anadidas", { n: anadidas }),
+  ].filter(Boolean).join(" · ");
+}
+
+// Debajo del nombre de un ejercicio hecho: a cuál sustituyó ese día y cuántas de sus series previstas se hicieron.
+function PrevistoDelEjercicio({ ej, comparado, entreno, idioma }) {
+  const textos = [
+    ej.sustituyeA && t(idioma, "entreno.detalle.enLugarDe", { nombre: nombreDe(entreno, ej.sustituyeA, idioma) }),
+    comparado && comparado.porEjercicio[ej.inst] && textoSeriesDelPlan(comparado.porEjercicio[ej.inst], idioma),
+  ].filter(Boolean);
+  return textos.length ? <TextoSuave style={{ fontSize: 12 }}>{textos.join(" · ")}</TextoSuave> : null;
+}
+
+// Los ejercicios del plan de los que no se hizo ninguna serie, al final y en gris.
+function SinHacer({ lista, entreno, idioma }) {
+  if (!lista.length) return null;
+  return (
+    <section style={{ border: "1px dashed var(--line)", borderRadius: 10, padding: "10px 12px", marginTop: 10 }}>
+      <TextoSuave style={{ fontSize: 12, fontWeight: 700 }}>{t(idioma, "entreno.detalle.sinHacer")}</TextoSuave>
+      {lista.map((p) => (
+        <div key={p.inst} style={{ display: "flex", justifyContent: "space-between", gap: 8, paddingTop: 6 }}>
+          <TextoSuave style={{ fontSize: 14 }}>{nombreDe(entreno, p.ejercicioId, idioma)}</TextoSuave>
+          <TextoSuave style={{ flexShrink: 0 }}>{textoSeriesDelPlan({ previstas: p.previstas, hechas: 0, anadidas: 0 }, idioma)}</TextoSuave>
+        </div>
+      ))}
+    </section>
+  );
+}
+
 export function DetalleSesionView({ entreno, idioma, navegar, params, onAbrirEjercicio }) {
   const id = params && params.id;
   const mes = params && params.inicio ? mesDe(params.inicio) : entreno.mesActual();
@@ -190,6 +226,7 @@ export function DetalleSesionView({ entreno, idioma, navegar, params, onAbrirEje
   const pendiente = entreno.cola.some((s) => s.id === sesion.id);
   const vista = editando || sesion;
   const r = resumenSesion(vista, entreno.ejercicioDe, entreno.pesoCorporal);
+  const comparado = compararConPlan(vista); // null si fue libre o no se sabe lo que tocaba: se ve como siempre
   const ajustes = entreno.ajustes;
 
   const cambiarSerie = (inst, serieId, cambios) => setEditando((s) => ({ ...s, ejercicios: s.ejercicios.map((ej) => (ej.inst === inst ? { ...ej, series: ej.series.map((sr) => (sr.id === serieId ? { ...sr, ...cambios } : sr)) } : ej)) }));
@@ -227,7 +264,7 @@ export function DetalleSesionView({ entreno, idioma, navegar, params, onAbrirEje
       <div style={{ display: "flex", gap: 14, flexWrap: "wrap", margin: "8px 0 4px", fontFamily: FUENTE_TEXTO, fontSize: 13, color: "var(--ink-soft)" }}>
         <span>{t(idioma, "entreno.sesion.duracion")} <b style={{ color: "var(--ink)" }}>{duracionTexto(r.duracionSeg, idioma)}</b></span>
         <span>{t(idioma, "entreno.sesion.volumen")} <b style={{ color: "var(--ink)" }}>{textoPeso(r.volumen, ajustes, idioma)}</b></span>
-        <span>{t(idioma, "entreno.sesion.series")} <b style={{ color: "var(--ink)" }}>{r.series}</b></span>
+        <span>{t(idioma, "entreno.sesion.series")} <b style={{ color: "var(--ink)" }}>{comparado && comparado.previstas > 0 ? textoSeriesDelPlan(comparado, idioma) : r.series}</b></span>
         {sesion.esfuerzo && <span>{t(idioma, "entreno.detalle.esfuerzo", { n: sesion.esfuerzo })}</span>}
       </div>
       {sesion.nota && !editando && <TextoSuave style={{ fontStyle: "italic", margin: "6px 0" }}>{sesion.nota}</TextoSuave>}
@@ -249,6 +286,7 @@ export function DetalleSesionView({ entreno, idioma, navegar, params, onAbrirEje
             >
               {nombreDe(entreno, ej.ejercicioId, idioma)}
             </button>
+            <PrevistoDelEjercicio ej={ej} comparado={comparado} entreno={entreno} idioma={idioma} />
             {ej.nota && <TextoSuave style={{ fontSize: 12 }}>{ej.nota}</TextoSuave>}
             {ej.series.map((sr, i) => (
               <div key={sr.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "5px 0", borderTop: i ? "1px solid var(--line)" : "none", marginTop: i ? 0 : 6 }}>
@@ -271,6 +309,7 @@ export function DetalleSesionView({ entreno, idioma, navegar, params, onAbrirEje
           </section>
         );
       })}
+      {comparado && !editando && <SinHacer lista={comparado.sinHacer} entreno={entreno} idioma={idioma} />}
 
       {aviso && <TextoSuave style={{ color: "var(--rust)", marginTop: 10 }}>{aviso}</TextoSuave>}
 
