@@ -13,6 +13,7 @@ import { aplicarOperacion } from "sincro-operaciones";
 import { cubre } from "sincro-cola";
 import { registroDeLaApp } from "sincro-registro";
 import { CLAVE_DATOS, opPerfil, opDecisionesAlDia, datosNuevos } from "datos-operaciones";
+import { calcularObjetivosPerfil } from "objetivos";
 import { tramosDe, valorEnFecha, etapasDe, entradasDecisiones, esZona, zonaDelAparato} from "decisiones";
 import { calcularResumenMensual, cumplimientoMacrosMes, etapaAlAcabarElMes, tiposDelDia } from "resumen-mensual";
 import { construirExportacion, filasDecisiones, textoCSV, CABECERAS } from "exportacion";
@@ -339,6 +340,42 @@ function grupoRarezas() {
         },
       },
       {
+        // Cada dato del perfil, cambiado solo él: si mueve los objetivos (los calcula la función de verdad), su sello les pone la fecha
+        // (5-dic); si no, se quedan con la del alta (25-nov). Si algún día la fórmula usa otro dato, este caso lo dice. `actividad` solo
+        // cuenta en un perfil sin `palBase`.
+        nombre: "La fecha de los objetivos la ponen justo los datos que los mueven",
+        ejecutar: () => {
+          const { palBase: _palBase, ...antiguo } = ANA;
+          const cambios = {
+            objetivo: "volumen", calibracionKcal: 100, palBase: "de_pie", entrenamientos: [{ tipo: "pesas", horas: 1, frecuenciaSemanal: 3 }], peso: 70, altura: 180, sexo: "hombre", anioNacimiento: 1980, actividad: "alto",
+            nombre: "Eva", idioma: "gl", avatar: "hombre", presetComidas: "cinco-5", repartoComidas: { Comida: 1 }, diasEntreno: ["Lunes"], horaEntreno: "tarde", entrenoComida: { momento: "antes", comida: "Cena" }, notificacionesPush: true, avisoDescongelar: true,
+          };
+          const mueven = [];
+          const fechan = [];
+          for (const [campo, valor] of Object.entries(cambios)) {
+            const perfil = campo === "actividad" ? antiguo : ANA;
+            const kcal = (p) => canon(calcularObjetivosPerfil(p, 2026));
+            if (kcal({ ...perfil, actividad: "ligero" }) !== kcal({ ...perfil, actividad: "ligero", [campo]: valor })) mueven.push(campo);
+            const r = aplicar(doc({ perfil, _sellos: { perfil: [dia("2026-11-25"), "a"], [`perfil.${campo}`]: [dia("2026-12-05"), "b"] } }), [alDia("x", { fecha: "2027-01-02" })]);
+            if (Object.keys(r.dec.objetivos).join() === "2026-12-05") fechan.push(campo);
+          }
+          const espera = "objetivo,calibracionKcal,palBase,entrenamientos,peso,altura,sexo,anioNacimiento,actividad";
+          return comparar({ mueven: mueven.join(), fechan: fechan.join() }, { mueven: espera, fechan: espera });
+        },
+      },
+      {
+        // Una entrada del futuro y, además, un cambio de una copia vieja sin sello: al abrir no se toca (escribiría encima de la entrada).
+        // Con el sello del alta en el futuro, la foto espera. Y abrir otra vez sin nada nuevo es «hecha», no otra escritura.
+        nombre: "Al abrir, lo dudoso espera, y sin nada que apuntar no hay escritura",
+        ejecutar: () => {
+          const futura = { inicio: "mantenimiento", "2030-01-01": "definicion" };
+          const r = aplicar(doc({ perfil: { ...ANA, objetivo: "volumen" }, decisiones: { objetivo: futura } }), [alDia("x", { fecha: "2027-01-09" })]);
+          const s = aplicar(doc({ _sellos: { perfil: [dia("2027-03-01"), "a"] } }), [alDia("x", { fecha: "2027-01-09" })]);
+          const dos = aplicar(doc(), [alDia("x", { fecha: "2027-01-09" }), alDia("y", { fecha: "2027-01-10" })]);
+          return comparar({ objetivo: canon(r.dec.objetivo), alta: canon(s.dec), dos: dos.res }, { objetivo: canon(futura), alta: canon({}), dos: "aplicada,hecha" });
+        },
+      },
+      {
         // Una copia vieja cambia la etapa con un sello anterior a lo apuntado (o sin sello): se apunta el día en que se ve, el 9-ene.
         // Con la fecha del sello se escribiría encima del 5-ene, y la definición se perdería.
         nombre: "Un cambio de una copia vieja con una fecha imposible no escribe encima del valor de antes",
@@ -368,7 +405,7 @@ function grupoRarezas() {
         ejecutar: () => {
           const { palBase: _palBase, ...antiguo } = ANA;
           const r = aplicar(doc({ perfil: { ...antiguo, actividad: "moderado" } }), [editar("a", { palBase: "escritorio" }, "2027-01-10")]);
-          return comparar({ palBase: canon(r.dec.palBase) }, { palBase: canon({ inicio: "de_pie", "2027-01-10": "escritorio" }) });
+          return comparar({ palBase: canon(r.dec.palBase), hora: canon(r.dec.horaEntreno) }, { palBase: canon({ inicio: "de_pie", "2027-01-10": "escritorio" }), hora: canon({ inicio: null }) });
         },
       },
       {
@@ -546,6 +583,20 @@ function grupoLeer() {
           return comparar(
             { diciembre: en("2026-12"), enero: en("2027-01"), ahora: en("2027-02"), noviembre: en("2026-11"), sinHistorial: en("2026-12", null), sinKcal: en("2026-12", { objetivo: { "2026-12-01": "volumen" } }), sinEtapa: en("2026-12", { objetivos: { "2026-12-01": VOL } }), inicio: en("2026-12", { objetivo: { inicio: "volumen" }, objetivos: { inicio: VOL } }) },
             { diciembre: canon({ etapa: "volumen", kcal: 1830 }), enero: canon({ etapa: "definicion", kcal: 1371 }), ahora: "null", noviembre: "null", sinHistorial: "null", sinKcal: "null", sinEtapa: "null", inicio: "null" }
+          );
+        },
+      },
+      {
+        // Una cuenta de antes del historial que cambia de etapa el 10-ene: diciembre solo se conoce por `inicio`, y no se afirma, aunque
+        // haya fechas después. Enero, sí. Y una entrada del último día del mes (31-dic) vale para ese mes.
+        nombre: "Lo que solo se conoce por «inicio» no se da por sabido, aunque después haya fechas",
+        ejecutar: () => {
+          const en = (h, mes) => canon(etapaAlAcabarElMes(h, mes, new Date(2027, 1, 5)));
+          const vieja = { objetivo: { inicio: "volumen", "2027-01-10": "definicion" }, objetivos: { inicio: { ...VOL, kcal: 1830 }, "2027-01-10": DEFI } };
+          const justo = { objetivo: { "2026-12-31": "volumen" }, objetivos: { "2026-12-31": VOL } };
+          return comparar(
+            { diciembre: en(vieja, "2026-12"), enero: en(vieja, "2027-01"), justo: en(justo, "2026-12") },
+            { diciembre: "null", enero: canon({ etapa: "definicion", kcal: 1371 }), justo: canon({ etapa: "volumen", kcal: 1806 }) }
           );
         },
       },
