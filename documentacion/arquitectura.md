@@ -222,6 +222,7 @@ entreno-ejercicios.js  tipos de ejercicio y de serie, músculos, equipos, biblio
 entreno-nombres.js     nombres de los 80 ejercicios en los cinco idiomas, nombreEjercicio, ALIAS_EJERCICIOS
 entreno-calculo.js     1RM (Epley), volumen, duración con pausas, récords, «anterior», series por músculo,
                          validarSerie, semanas, resumenEntrenoMes, conversiones de libras y millas
+entreno-plan.js        lo que tocaba en un entreno (se guarda al empezar) frente a lo que se hizo
 entreno-sesion.js      operaciones puras de la sesión en curso (series, descanso, sustituir hoy, pausa,
                          terminar), superseries y rutinas (aplicarARutina, rutinaDesdeSesion)
 entreno-almacen.js     claves, migraciones, meses, índice, borrador y cola de envíos; para el motor (R4, S3a), la
@@ -340,7 +341,8 @@ nada:
 | `despensa` | comun, datos-iniciales |
 | `lista-compra-neta` | comida-calculo, despensa, macros |
 | `comida-real` | comida-calculo, datos-iniciales, despensa, entreno-calculo (`sumarDias`), macros, peso (`fechaISO`) |
-| `entreno-sesion` | comun |
+| `entreno-plan` | (nada) |
+| `entreno-sesion` | comun, entreno-plan |
 | `entreno-importar` | comun, entreno-ejercicios |
 | `entreno-almacen` | entreno-calculo, versiones |
 | `entreno-operaciones` | sincro-sellos, sincro-operaciones (los resultados), entreno-almacen, entreno-ejercicios (`ejercicioPorId`, al rehacer el índice), datos-operaciones (`cambiosEntre`, `cambiosParaEditar`: lo que manda cada pantalla, como en data-v1) |
@@ -350,7 +352,7 @@ nada:
 | `cuerpo-series` | comida-real (`estaHecha`, `macrosDe`), entreno-calculo, periodo |
 | `gimnasio` | entreno-calculo (fechas) |
 | `buzon-avisos` | peso (`fechaISO`, `PESO_FRECUENCIAS`) |
-| `exportacion` | comida-real (`estaHecha`, `respuestaDe`), decisiones (`entradasDecisiones`), entreno-calculo, entreno-ejercicios, entreno-nombres, i18n, objetivos (`PRESETS_COMIDAS`, solo el orden de las comidas), xlsx, despensa (`despensaVacia`, para una cuenta sin despensa) |
+| `exportacion` | comida-real (`estaHecha`, `respuestaDe`), decisiones (`entradasDecisiones`), entreno-calculo, entreno-ejercicios, entreno-nombres, entreno-plan, i18n, objetivos (`PRESETS_COMIDAS`, solo el orden de las comidas), xlsx, despensa (`despensaVacia`, para una cuenta sin despensa) |
 | `xlsx` | zip |
 | `sincro-operaciones` | sincro-sellos |
 | `cuerpo-diario` | versiones, sincro-sellos (`gana`, `conSello`), sincro-operaciones (los resultados) |

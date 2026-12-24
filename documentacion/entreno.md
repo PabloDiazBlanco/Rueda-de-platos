@@ -7,9 +7,9 @@ tiene su propio documento (`fitdraft-gimnasio.md`). Diseño y porqué:
 
 ## Archivos
 
-- Lógica, en **siete** módulos, con sus casos en `validacion/` (grupos «Entreno: …» y «Entreno (R4, …)»):
-  `entreno-ejercicios.js`, `entreno-nombres.js`, `entreno-calculo.js`, `entreno-sesion.js`, `entreno-almacen.js`,
-  `entreno-importar.js` y `entreno-operaciones.js` (las operaciones del motor de sincronización y lo que manda cada
+- Lógica, en **ocho** módulos, con sus casos en `validacion/` (grupos «Entreno: …» y «Entreno (R4, …)»):
+  `entreno-ejercicios.js`, `entreno-nombres.js`, `entreno-calculo.js`, `entreno-sesion.js`, `entreno-plan.js` (lo que
+  tocaba frente a lo que se hizo; casos en `validacion/entreno-plan-pruebas.js`), `entreno-almacen.js`, `entreno-importar.js` y `entreno-operaciones.js` (las operaciones del motor de sincronización y lo que manda cada
   pantalla).
 - Estado: `ui/estado/entreno.js` (`useEntreno`), por el motor de sincronización (abajo, «Reglas de guardado»).
 - Interfaz: `ui/entreno/` (`inicio.jsx`, `sesion.jsx`, `fila-serie.jsx`, `descanso.jsx`, `terminar.jsx`,
@@ -59,7 +59,8 @@ Cada una de las cuatro claves de la nube tiene su propia `version` en `VERSIONES
 (`entrenoCatalogo`, `entrenoIndice`, `entrenoBorrador`, `entrenoMes`), para poder subir una sin las otras. Pero la
 forma de una sesión vive en los meses, en el borrador de la nube y, en el aparato, en la cola del motor (`ponerBorrador`
 y `terminarSesion` llevan la sesión entera, sin `version`): un cambio en ella sube a la vez `entrenoMes` y
-`entrenoBorrador`, y la versión nueva acepta las sesiones de la forma anterior que le lleguen en esas operaciones. Si la
+`entrenoBorrador`, y la versión nueva acepta las sesiones de la forma anterior que le lleguen en esas operaciones. **Un campo
+opcional nuevo, no** (`zona` y `plan`): las copias viejas lo conservan, y si falta es que no se sabe. Si la
 app lee una versión mayor que la suya (también a mitad de uso: un mes, el índice), no guarda nada y enseña «Actualiza
 FoodDraft»; lo terminado sin subir se queda en la cola del aparato y lo sube la versión nueva. Con el motor todo se
 escribe en transacciones que leen justo antes, así que nada se escribe encima de lo que no se ha leído. Todo, en
@@ -72,6 +73,21 @@ Una sesión es `{ id, nombre, rutinaId, inicio, fin, pausas, esfuerzo, nota, ori
 ejercicios: [{ inst, ejercicioId, sustituyeA, nota, descansoSeg, superserie, series: [{ id, tipo, kg, reps,
 seg, km, rir, hecha, lados?, repsIzq?, repsDer? }] }], actualizado }`. El borrador añade `descanso: { inicio,
 hasta, inst, avisado }`.
+
+Y dos campos opcionales que pone `nuevaSesion` al empezar y **ya no cambian**, ni durante el entreno ni al corregirlo después:
+
+- `zona`: la zona horaria del aparato donde se empezó (`Europe/Madrid`). Con ella la descarga dice a qué hora local fue. En un importado, la
+  del aparato que importa, que es con la que se pasaron las horas a UTC. El día al que pertenece un entreno no la usa: sigue siendo el del
+  aparato que mira.
+- `plan` (`entreno-plan.js`): lo que tocaba, `{ precargado, ejercicios: [{ inst, ejercicioId, descansoSeg, superserie, series: [{ id, tipo,
+  kg?, reps?, seg?, km?, propuesto? }] }] }`. Cada serie, lo que decía la rutina; `propuesto`, lo que la app dejó escrito al precargar, solo si
+  es distinto. **`propuesto: {}` es «no dejó nada escrito»**: la primera vez que se hace una rutina se precarga lo de la última vez, que no
+  existe, y las casillas salen vacías aunque la rutina diga 60×10. `precargado: false`: la precarga estaba apagada.
+- `plan: null` es un entreno libre. **Sin el campo, no se sabe** (de antes, importado o empezado en una copia vieja): no se inventa.
+
+El plan se une con lo hecho por `inst` y por el `id` de cada serie, así que quien toque `entreno-sesion.js` no puede cambiarlos al sustituir,
+reordenar o cambiar el tipo de una serie. Un ejercicio quitado y vuelto a añadir tiene otros: se une por `ejercicioId` (o por el que
+sustituía) y sus series en orden, el calentamiento con el calentamiento (`emparejarPlan`).
 
 ## Reglas de guardado
 
@@ -206,7 +222,7 @@ memoria: con dos aparatos se pisaban (una rutina cambiada en uno la borraba el o
   `fitdraft.area`; el avatar y `SeccionAjustesEntreno`, `ui/entreno/ajustes.jsx`), antes de cerrar sesión y
   eliminar la cuenta: unidades, interruptores (también el paseo del descanso), descansos,
   importar y recalcular el índice. Exportar los entrenos ya no está aquí: van con todo lo demás en «Descargar mis
-  datos» (Ajustes → Privacidad), con una tabla de entrenos y otra de series (`logica/exportacion.js`). El enlace «Ajustes de entreno» de Entrenar abre Ajustes con `params: {
+  datos» (Ajustes → Privacidad), con una tabla de entrenos, otra de series y otra de series previstas (`logica/exportacion.js`). El enlace «Ajustes de entreno» de Entrenar abre Ajustes con `params: {
   seccion: "entreno" }`, que la desplaza hasta ella.
 - **El entreno en curso no es un destino**: es una capa a pantalla completa (`sesion.jsx`, z-index 45) que
   pinta `app.jsx` cuando `entreno.sesionVisible`; ˅ la minimiza y queda la **pastilla** (`pastilla.jsx`,
@@ -255,7 +271,11 @@ memoria: con dos aparatos se pisaban (una rutina cambiada en uno la borraba el o
   `params: { categoria: "ejercicio", ejercicioId }`, y `FeedbackView` ofrece el correo ya rellenado (nunca lo
   abre solo).
 - **Historial**: calendario con puntos en los días entrenados; si un mes tiene entrenos en más de un gimnasio,
-  fichas para ver solo los de un sitio.
+  fichas para ver solo los de un sitio. El detalle de un entreno con `plan` dice cuánto se hizo de lo que tocaba (`compararConPlan`):
+  «Series 14 de 16 · +4 añadidas» y, en cada ejercicio, «3 de 4». Solo cuentan las previstas; las añadidas van aparte, y el calentamiento no
+  cuenta: hechas + añadidas es siempre la cifra de series de los demás sitios. Los ejercicios del plan que no se hicieron salen al final, en
+  gris; uno sustituido solo hoy cuenta como el que tocaba («En lugar de…»). Sin plan, como siempre: solo el número. Mientras se corrige, las
+  cifras siguen lo que se va quitando.
 - **Progreso** (`progreso.jsx`): series por músculo de esta semana frente a la media de las 4 anteriores (en
   el mapa corporal), y entrenos y volumen por semana, sin «zona recomendada». Sigue el criterio de gráficas
   (`cuerpo.md`): cada tarjeta es una pregunta; un solo selector de rango 1 mes · 3 meses · 1 año · Todo, con

@@ -138,7 +138,7 @@ un grupo semanal, `vecesSemanas`, campo opcional que no sube la versión: `menu.
 un documento es 1 MiB); desde la 2 (R4, S5b) las comidas van a un documento por mes, ~20 KB el mes lleno, y `data-v1` deja de
 crecer con ellas. Las cuatro claves del entreno tienen cada una su
 versión en `VERSIONES` (`entrenoCatalogo`, `entrenoIndice`, `entrenoBorrador`, `entrenoMes`), para poder subir
-una sin las otras (salvo la forma de una sesión, que va en dos de ellas: «Subir una versión», abajo).
+una sin las otras (salvo la forma de una sesión, que va en dos de ellas, si no es solo un campo opcional nuevo: «Subir una versión», abajo).
 
 ## Tamaño de data-v1
 
@@ -255,7 +255,8 @@ hook la reescribía (auditoría de noviembre de 2026, R12 y el primer paso de R1
    del motor (`ponerBorrador` y `terminarSesion` llevan la sesión entera, sin `version`) y en las copias de antes de
    S3b que aún no se hayan pasado a ella. Un cambio en ella sube a la vez `entrenoMes` y `entrenoBorrador`, y la
    versión nueva tiene que aceptar sesiones de la forma anterior que le lleguen en esas operaciones y en esas copias
-   (las sube ella, tal cual).
+   (las sube ella, tal cual). **Un campo opcional nuevo en la sesión no sube ninguna de las dos** (regla 1): las copias viejas lo conservan al
+   guardar y al corregir, y que falte quiere decir «no se sabe». Así entraron `zona` y `plan` (`entreno.md`, «Modelo de datos»).
 7. Si pruebas la subida en `localhost`, los datos de esa cuenta en el proyecto de pruebas se quedan en la versión
    nueva, y cualquier rama sin la subida se bloqueará ahí. Déjalos como estaban al terminar.
 8. Una clave nueva en la nube entra en `CLAVES` (`logica/versiones.js`): el grupo «Versiones» de `validacion/`

@@ -978,6 +978,9 @@ y dos aparatos (zonas distintas, uno que vuelve tras días sin conexión, dos ca
 `validacion/no-la-hice-pruebas.js` (cinco grupos: lo planificado y «No la hice»): lo que se guarda, quién lo lee (la serie, el mes, el menú,
 la exportación), la despensa con recuentos en medio y dos aparatos que cambian «Hecha» por «No la hice» sin verse.
 
+`validacion/entreno-plan-pruebas.js` (cuatro grupos «Lo planificado del entreno»): lo que se guarda al empezar, 300 entrenos al azar en los que
+el plan no cambia y las cuentas cuadran, el camino por el borrador, el mes y una corrección, lo que se compara y la descarga.
+
 Para una clave nueva, copia un caso de dos aparatos y cambia las operaciones de prueba por las de verdad (como
 `grupoCuerpoDosAparatos`, con el registro de la app).
 
