@@ -9,10 +9,11 @@
 // (no-la-hice-pruebas.js): con un menú al azar aquí no se pueden fijar.
 import {
   test, expect, cuentaEnDosAparatos, irA, boton, filaComida, botonMarcar, cerrarVentana, indicadorGuardado, noCruzarMedianoche,
-  leerClave, hoyEnEspana, claveMesComidas, descargarMisDatos, archivoDelZip, leerCSV, LLEGA_EN, ERRORES_SIN_CONEXION,
+  leerClave, hoyEnEspana, claveMesComidas, descargarMisDatos, archivoDelZip, leerCSV, LLEGA_EN, ERRORES_SIN_CONEXION, DATOS,
 } from "./ayudas-app.mjs";
 
 const DESPENSA = "rueda-de-platos:despensa-v1";
+const ARROZ = "Arroz basmati (crudo, Hacendado)"; // el único carbohidrato de la cuenta (hacerAlta): la comida siempre lo lleva
 const DIAS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
 // El día `n` días después de una fecha «AAAA-MM-DD» (en UTC, para que el cambio de hora no lo mueva), y su nombre.
 const masDias = (fecha, n) => new Date(Date.parse(fecha + "T12:00:00Z") + n * 86400000).toISOString().slice(0, 10);
@@ -40,6 +41,18 @@ test("«No la hice»: hoy y ayer, en dos aparatos, con la despensa y la descarga
   await irA(b, "Menú completo");
   await expect(b.getByText(/^Menú confirmado/)).toBeVisible({ timeout: LLEGA_EN });
 
+  // 0. A compra el arroz de la lista, para que haya algo que descontar: sin nada en casa, «Hecha» no descuenta y no se vería si
+  //    «No la hice» lo devuelve.
+  await boton(a, "🛒 Lista de la compra").click();
+  await a.getByRole("checkbox", { name: ARROZ }).check();
+  await boton(a, "Cerrar").click();
+  const arroz = async () => {
+    const id = (await leerClave(cuenta.uid, DATOS)).foods.find((f) => f.name === ARROZ).id;
+    return ((await leerClave(cuenta.uid, DESPENSA))?.items || []).find((i) => i.foodId === id)?.gramos ?? 0;
+  };
+  await expect.poll(arroz, { timeout: LLEGA_EN }).toBeGreaterThan(0);
+  const comprado = await arroz();
+
   // 1. A marca «Hecha» la comida de hoy; se guarda con la semana, el día y lo planificado, que es lo comido (nadie ha tocado nada).
   await filaComida(a, "Comida").click();
   await botonMarcar(a).click();
@@ -48,6 +61,7 @@ test("«No la hice»: hoy y ayer, en dos aparatos, con la despensa y la descarga
   expect(hecha.planificado).toEqual(hecha.macros);
   expect(hecha.planificado.kcal).toBeGreaterThan(0);
   expect([hecha.semana, hecha.dia]).toEqual([1, nombreDelDia(hoy)]);
+  expect(await arroz()).toBeLessThan(comprado);
 
   // 2. En B ya sale hecha. «No la hice» avisa de que se cambia; «No comí» la sustituye, y A lo ve sin recargar.
   await filaComida(b, "Comida").click();
@@ -63,7 +77,9 @@ test("«No la hice»: hoy y ayer, en dos aparatos, con la despensa y la descarga
   await expect.poll(() => marcaEnElEmulador(cuenta.uid, hoy, "Comida"), { timeout: LLEGA_EN }).toEqual({
     hecha: false, slotId: hecha.slotId, semana: 1, dia: hecha.dia, macros: { kcal: 0, prot: 0, fat: 0, carb: 0 }, planificado: hecha.planificado,
   });
-  // La despensa: el consumo de esa comida se queda, con su hueco (ya no hace falta comprar para ella) y sin nada descontado.
+  // La despensa: vuelve todo el arroz, y el consumo de esa comida se queda, con su hueco (ya no hace falta comprar para ella) y
+  // sin nada descontado.
+  expect(await arroz()).toBeCloseTo(comprado, 5);
   const consumo = (await leerClave(cuenta.uid, DESPENSA)).consumos[hoy].Comida;
   expect([consumo.slotId, consumo.items]).toEqual([hecha.slotId, []]);
   // En la lista del día, en los dos: «no comí» y 0 kcal.
