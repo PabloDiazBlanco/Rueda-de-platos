@@ -7,18 +7,20 @@
 // febrero clavado en definición salía mal mirado en abril, ya en volumen, y añadir la media mañana en abril dejaba febrero sin
 // ningún día completo. Si de un día no se saben (de antes del historial), valen los de ahora, como siempre.
 import { objetivosDelDia, comidasDelDia, etapaEnFecha, valorEnFecha, seSabeEnFecha } from "decisiones";
+import { estaHecha, macrosDe } from "comida-real";
 
 const dos = (n) => String(n).padStart(2, "0");
 const diasDelMes = (mesISO) => new Date(Number(mesISO.slice(0, 4)), Number(mesISO.slice(5, 7)), 0).getDate();
 const mesDe = (d) => `${d.getFullYear()}-${dos(d.getMonth() + 1)}`;
 
 // Cuenta cuántas comidas se han marcado como completadas dentro de un mes concreto
-// (comidasCompletadas viene como { "2026-09-15": { Comida: true, Cena: true }, ... }).
+// (comidasCompletadas viene como { "2026-09-15": { Comida: <registro>, Cena: <registro> }, ... }). Las marcadas con «No la hice»
+// tienen registro pero no están completadas.
 export function contarComidasCompletadas(comidasCompletadas, mesISO) {
   let total = 0;
   Object.keys(comidasCompletadas || {}).forEach((fecha) => {
     if (fecha.slice(0, 7) !== mesISO) return;
-    total += Object.values(comidasCompletadas[fecha]).filter(Boolean).length;
+    total += Object.values(comidasCompletadas[fecha]).filter(estaHecha).length;
   });
   return total;
 }
@@ -85,6 +87,8 @@ export function pesoEnMes(pesoTracking, mesISO) {
 // - Un día con alguna comida sin marcar no se puede juzgar (¿no se comió o no se marcó?): no cuenta.
 // - Las comidas marcadas antes de B1+B3 (y las migradas, `{ hecha: true }`) no guardan macros: esos días
 //   tampoco cuentan, y se dice cuántos son, para que el porcentaje no engañe.
+// - «No comí» sí se sabe (0 kcal): el día se juzga con el resto. Con «Comí otra cosa» no se sabe qué se comió, así que ese día va
+//   con los que no tienen macros.
 // - «Llegar» es alcanzar al menos el 90 % del objetivo del día (el mismo margen que el «dentro del objetivo»
 //   del panel del menú, que marca en verde del 90 al 110 %). Pasarse cuenta como llegar: el resumen dice si
 //   se llega, no si se clava. Decisión provisional, a revisar con el usuario.
@@ -102,9 +106,9 @@ export function cumplimientoMacrosMes(comidasCompletadas, mesISO, objetivos, com
     const tipos = comidasDelDia(decisiones, fecha, tiposAhora);
     const suyos = objetivosDelDia(decisiones, fecha, objetivos);
     if (!tipos.every((m) => delDia[m])) { if (Object.values(delDia).some(Boolean)) r.incompletos += 1; return; }
-    const registros = tipos.map((m) => delDia[m]);
-    if (!registros.every((x) => x && typeof x === "object" && x.macros)) { r.sinDetalle += 1; return; }
-    const suma = registros.reduce((acc, x) => ({ prot: acc.prot + (x.macros.prot || 0), carb: acc.carb + (x.macros.carb || 0), fat: acc.fat + (x.macros.fat || 0) }), { prot: 0, carb: 0, fat: 0 });
+    const macros = tipos.map((m) => macrosDe(delDia[m]));
+    if (!macros.every(Boolean)) { r.sinDetalle += 1; return; }
+    const suma = macros.reduce((acc, m) => ({ prot: acc.prot + (m.prot || 0), carb: acc.carb + (m.carb || 0), fat: acc.fat + (m.fat || 0) }), { prot: 0, carb: 0, fat: 0 });
     r.dias += 1;
     ["prot", "carb", "fat"].forEach((k) => { if (suyos[k] && suma[k] >= UMBRAL_LLEGAR * suyos[k]) r[k].llega += 1; });
   });

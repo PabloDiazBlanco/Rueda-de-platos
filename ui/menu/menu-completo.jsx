@@ -5,7 +5,7 @@
 // las comidas completadas descuentan de la despensa (ver useDespensa, ui/estado/despensa.js).
 import React, { useState, useEffect } from "react";
 import { Shuffle, Undo2, Check } from "lucide-react";
-import { registroComida, indiceRegistros, totalesComidaReal, totalesDiaReal } from "comida-real";
+import { registroComida, registroNoHecha, fechaDeNoHecha, estaHecha, indiceRegistros, totalesComidaReal, totalesDiaReal } from "comida-real";
 import { fechaISO } from "peso";
 import { t } from "i18n";
 import { entradaActual } from "menu-operaciones";
@@ -49,8 +49,13 @@ export function MenuView({ menu, onGenerate, generando, onUndo, puedeDeshacer, m
   }, [selectedMealId, selectedMeal]);
   // Lo marcado hoy para ese tipo de comida (como siempre, la comida se marca para HOY, no para el día del
   // menú) y lo guardado de cada comida del menú, por su id (B1+B3: para enseñar las kcal de verdad).
-  const registroHoy = selectedMeal ? ((data.comidasCompletadas || {})[fechaISO(new Date())] || {})[selectedMeal.mealType] : null;
-  const completadaHoy = !!registroHoy;
+  const hoyISO = fechaISO(new Date());
+  const marcadaEl = (fecha) => (selectedMeal && fecha ? ((data.comidasCompletadas || {})[fecha] || {})[selectedMeal.mealType] || null : null);
+  const registroHoy = marcadaEl(hoyISO);
+  const completadaHoy = estaHecha(registroHoy);
+  // «No la hice»: el día (hoy o ayer) sale de la comida abierta (fechaDeNoHecha); null en las demás, y el enlace no sale. Se
+  // guarda para el día que dice el texto en pantalla, aunque entre pintarlo y tocarlo haya pasado la medianoche.
+  const fechaNoHecha = selectedMeal ? fechaDeNoHecha(selectedMeal, hoyISO, (f) => diaDeHoy(new Date(f + "T12:00:00"))) : null;
   const registros = indiceRegistros(data.comidasCompletadas);
 
   // La línea que explica, en el detalle de la comida, qué pasa con la despensa al marcarla.
@@ -203,7 +208,7 @@ export function MenuView({ menu, onGenerate, generando, onUndo, puedeDeshacer, m
           {/* D3: en los días de entreno, la tarjeta del día lleva la recomendación de preentreno en una línea. */}
           <TarjetaDia key={dia} dia={dia} perfil={data.perfil} total={totalesDiaReal(data, menu, menuWeek, dia).kcal} idioma={idioma}>
             {menu.filter((s) => s.week === menuWeek && s.day === dia).map((m) => {
-              // Las kcal de verdad si la comida se marcó con cambios (B1+B3); si no, las del menú.
+              // Las kcal de verdad si la comida se marcó con cambios (B1+B3), 0 con «No comí»; si no, las del menú.
               const totales = totalesComidaReal(data, m, registros);
               const ajustada = m.raciones && Object.values(m.raciones).some((v) => Number(v) !== 1);
               return (
@@ -258,7 +263,12 @@ export function MenuView({ menu, onGenerate, generando, onUndo, puedeDeshacer, m
                       {t(idioma, "menu.cambiada")}
                     </span>
                   )}
-                  {totales.kcal > 0 && (
+                  {totales.noComida && (
+                    <span style={{ fontSize: 9.5, fontWeight: 700, color: "var(--ink-soft)", background: "var(--paper)", padding: "2px 6px", borderRadius: 20 }}>
+                      {t(idioma, "menu.noComida")}
+                    </span>
+                  )}
+                  {(totales.kcal > 0 || totales.noComida) && (
                     <span style={{ fontSize: 11, color: "var(--ink-soft)", fontWeight: 700 }}>
                       {t(idioma, "menu.kcal", { n: Math.round(totales.kcal) })}
                     </span>
@@ -288,12 +298,23 @@ export function MenuView({ menu, onGenerate, generando, onUndo, puedeDeshacer, m
           onToggleCompletada={() => {
             // «Hecha»: guarda qué comida era y sus macros (lo del menú, tal cual); quitarla la borra. Desde R4 (S4b), la marca
             // y lo que descuenta (o devuelve) la despensa son una sola operación (despensa.marcarComida).
-            despensa.marcarComida(selectedMeal, completadaHoy ? null : registroComida(data, selectedMeal));
+            despensa.marcarComida(selectedMeal, completadaHoy ? null : registroComida(data, selectedMeal, null, history));
           }}
           onGuardarCambios={(cambios) => {
             // «Cambié algo»: la comida queda hecha con lo comido de verdad, y la despensa devuelve lo que
             // hubiera descontado y descuenta eso (sin tocar el menú ni el ciclo).
-            despensa.marcarComida(selectedMeal, registroComida(data, selectedMeal, cambios));
+            despensa.marcarComida(selectedMeal, registroComida(data, selectedMeal, cambios, history));
+          }}
+          noHecha={fechaNoHecha && {
+            dia: selectedMeal.day,
+            esHoy: fechaNoHecha === hoyISO,
+            registro: marcadaEl(fechaNoHecha),
+            // `respuesta` null la quita. Si ese día estaba «Hecha», la sustituye y la despensa devuelve lo descontado.
+            onResponder: (respuesta) => despensa.marcarComida(
+              selectedMeal,
+              respuesta ? registroNoHecha(data, selectedMeal, respuesta, { historial: history, fecha: fechaNoHecha, hoy: hoyISO }) : null,
+              fechaNoHecha,
+            ),
           }}
           avisoDespensa={avisoDespensa()}
           idioma={idioma}

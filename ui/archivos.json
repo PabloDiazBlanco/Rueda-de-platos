@@ -97,6 +97,7 @@
   "ui/menu/lista-compra.jsx",
   "ui/menu/menu-completo.jsx",
   "ui/menu/menu-simple.jsx",
+  "ui/menu/no-la-hice.jsx",
   "ui/menu/selector-dia.jsx",
   "ui/onboarding/antes-de-empezar.jsx",
   "ui/onboarding/asistente-perfil.jsx",

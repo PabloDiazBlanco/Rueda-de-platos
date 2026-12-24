@@ -46,7 +46,7 @@ import { APLICADA, HECHA, DESCARTADA } from "sincro-operaciones";
 import { VERSIONES, exigirVersionConocida } from "versiones";
 import { ZONAS, despensaVacia, zonaPorDefecto, usaCantidad, menuEstaConfirmado, sellarCambios } from "despensa";
 import { necesidadesComida } from "lista-compra-neta";
-import { necesidadesComidaReal } from "comida-real";
+import { necesidadesComidaReal, estaHecha } from "comida-real";
 import { CLAVE_DATOS, OPERACIONES_DATOS } from "datos-operaciones";
 import { clavesDeComida, marcarEnSuSitio, quitarEnSuSitio, esSuMarcaComida, claveMesComidas, mesDeFechaComida } from "comidas-meses";
 
@@ -595,10 +595,10 @@ const datosDosClaves = (a) => {
   return mes ? [`${claveMesComidas(mes)}|comidas.${a.fecha}.${a.tipo}`, dato(`consumos.${a.fecha}.${a.tipo}`)] : null;
 };
 const OPERACIONES_DOS_CLAVES = {
-  // { fecha, tipo, registro, descuento: { slotId, necesidades } | null, desde: sello | null }: marcar una comida («Hecha» o
-  // «Cambié algo»). Si la marca no se aplica (superada por un «quitar» más nuevo, o repetida: salvo lo de `repetidaReciente`,
-  // arriba), no se toca la despensa: nunca
-  // queda descontada una comida no marcada. Con `descuento` (el menú confirmado, lo decide la pantalla): devuelve el consumo
+  // { fecha, tipo, registro, descuento: { slotId, necesidades } | null, desde: sello | null }: marcar una comida («Hecha»,
+  // «Cambié algo» o «No la hice», esta con las necesidades vacías: solo devuelve). Si la marca no se aplica (superada por
+  // un «quitar» más nuevo, o repetida: salvo lo de `repetidaReciente`, arriba), no se toca la despensa: nunca queda descontada
+  // una comida no marcada. Con `descuento` (el menú confirmado, lo decide la pantalla): devuelve el consumo
   // de antes si lo había (regla 7) y descuenta lo nuevo (regla 1) a la hora `desde` (la de la comida que corrige, el `_t` del
   // consumo que se veía; hora 0 si era de antes de S4; null → la de esta operación). Sin `descuento`, la despensa no se toca.
   ponerComidaConDespensa: {
@@ -752,20 +752,33 @@ export function opVaciarLimpiezaComprada(actual, { fecha }) {
   const ids = lista(vista(actual).limpieza).filter((c) => c.comprado).map((c) => c.id);
   return ids.length ? op("quitarLimpiezaComprada", { ids, fecha }) : null;
 }
-// Marcar («Hecha», «Cambié algo») o desmarcar (`registro` null) una comida de `fecha`. Con el menú confirmado (lo que se ve), el
-// descuento con las necesidades de la comida (las de lo comido de verdad con «Cambié algo»), calculadas con el catálogo que
-// se ve; `desde`, el `_t` del consumo que se ve (hora 0 si es de antes de S4), o null si no hay. Nada si ya está así.
+// Lo que descuenta de la despensa una marca, o null si no la toca. «Hecha» y «Cambié algo», lo de la comida, con el menú
+// confirmado. «No la hice» no descuenta nada, pero tiene que **devolver** lo que descontara la «Hecha» a la que sustituye: va con
+// la lista vacía, que en la operación devuelve lo anterior y no resta nada (sin `descuento` no se devolvería). También sin ver
+// ningún consumo, si el menú está confirmado: puede estar en otro aparato y no haber llegado. Su `slotId` es el del registro,
+// null si no se sabe qué comida era (el consumo es el que saca una comida de la lista de la compra).
+function descuentoDe(datos, P, menu, { registro, meal, cambios, consumo }) {
+  if (!meal) return null;
+  const confirmado = menuEstaConfirmado(P, menu);
+  if (!estaHecha(registro)) return confirmado || consumo ? { slotId: registro.slotId ?? null, necesidades: [] } : null;
+  if (!confirmado) return null;
+  return { slotId: meal.id, necesidades: cambios ? necesidadesComidaReal(datos, meal, cambios) : necesidadesComida(datos, meal) };
+}
+// Marcar («Hecha», «Cambié algo», «No la hice») o desmarcar (`registro` null) una comida de `fecha`. El descuento
+// (`descuentoDe`) sale de lo que se ve: el menú confirmado, el catálogo y el consumo; `desde`, el `_t` del consumo que se ve (hora 0 si es de antes de S4), o null si no hay, y también si lo que se
+// sustituye es una «No la hice»: su consumo está vacío y su hora no es la de ningún descuento. Con ella, un recuento hecho entre
+// «No la hice» y «Hecha» haría que esta no descontara nada. Nada si ya está así.
 export function opComidaConDespensa(datos, despensa, menu, { fecha, tipo, registro, meal, cambios }) {
   const cc = esObjeto(datos && datos.comidasCompletadas) ? datos.comidasCompletadas : {};
   const ya = esObjeto(cc[fecha]) ? cc[fecha][tipo] : undefined;
   if (registro === null) return ya ? op("quitarComidaConDespensa", { fecha, tipo }) : null;
   if (!esObjeto(registro) || iguales(ya, registro)) return null;
   const P = vista(despensa);
-  const descuento = meal && menuEstaConfirmado(P, menu)
-    ? { slotId: meal.id, necesidades: cambios ? necesidadesComidaReal(datos, meal, cambios) : necesidadesComida(datos, meal) }
-    : null;
-  const consumo = esObjeto(P.consumos) && esObjeto(P.consumos[fecha]) ? P.consumos[fecha][tipo] : null;
-  const desde = esObjeto(consumo) ? (consumo._t ? normalizarSello(consumo._t) : [...SELLO_CERO]) : null;
+  const guardado = esObjeto(P.consumos) && esObjeto(P.consumos[fecha]) ? P.consumos[fecha][tipo] : null;
+  const consumo = esObjeto(guardado) ? guardado : null;
+  const descuento = descuentoDe(datos, P, menu, { registro, meal, cambios, consumo });
+  const deUnaHecha = consumo && (!ya || estaHecha(ya));
+  const desde = deUnaHecha ? (consumo._t ? normalizarSello(consumo._t) : [...SELLO_CERO]) : null;
   return op("ponerComidaConDespensa", { fecha, tipo, registro, descuento, desde });
 }
 export const opQuitarAlimentoConDespensa = (id) => op("quitarAlimentoConDespensa", { id });

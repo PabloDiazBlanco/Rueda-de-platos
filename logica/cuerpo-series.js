@@ -7,7 +7,7 @@
 //    - peso: los pesajes del seguimiento (historial + ciclo abierto), sin los marcados como atípicos;
 //    - comida: kcal y macros **solo de los días con todas las comidas marcadas y sus macros guardadas**
 //      (las que guarda cada comida desde B1+B3; el mismo criterio que cumplimientoMacrosMes), y el % de
-//      comidas marcadas;
+//      comidas hechas («No la hice» no lo es, pero de «No comí» sí se saben las kcal: 0);
 //    - entreno: sesiones, volumen, esfuerzo (1-5, el que se apunta al terminar), duración, 1RM estimado de
 //      cada ejercicio (Epley, entreno-calculo.js), series por músculo y récords (los que tiene hoy el índice,
 //      por la fecha en que se hicieron);
@@ -28,6 +28,7 @@
 //    ≥ 0,6 pista clara. La interfaz siempre añade que no dice que una cosa cause la otra.
 import { e1rm, cargaSerie, fechaLocal, semanaDe, sumarDias, seriesPorMusculo, volumenSesion, duracionEfectiva } from "entreno-calculo";
 import { iniciosDeRegla } from "periodo";
+import { estaHecha, macrosDe } from "comida-real";
 
 // Como mucho dos años hacia atrás: suficiente para «Todo» y barato de recorrer en el móvil.
 export const DIAS_MAXIMOS = 730;
@@ -105,6 +106,7 @@ export function construirSerie(ctx) {
   });
 
   const completadas = data.comidasCompletadas || {};
+  // Cualquier marca, también «No la hice»: marcarla ya es usar la app ese día.
   const fechasComida = Object.keys(completadas).filter((f) => Object.values(completadas[f] || {}).some(Boolean)).sort();
   const dd = (diario && diario.dias) || {};
 
@@ -131,11 +133,12 @@ export function construirSerie(ctx) {
 
     // Comida
     const delDia = completadas[fecha] || {};
-    const marcadas = tipos.filter((m) => delDia[m]).length;
+    const marcadas = tipos.filter((m) => estaHecha(delDia[m])).length;
     d.hechas = primeraComida && fecha >= primeraComida ? Math.round((Math.min(marcadas, tipos.length) / tipos.length) * 100) : null;
-    const registros = tipos.map((m) => delDia[m]);
-    if (registros.every((x) => x && typeof x === "object" && x.macros)) {
-      const suma = (k) => registros.reduce((t, x) => t + (Number(x.macros[k]) || 0), 0);
+    // Lo comido, solo si se sabe de todas las comidas: «No comí» son 0 kcal; con «Comí otra cosa» no se sabe, y el día queda vacío.
+    const macros = tipos.map((m) => macrosDe(delDia[m]));
+    if (macros.every(Boolean)) {
+      const suma = (k) => macros.reduce((t, m) => t + (Number(m[k]) || 0), 0);
       d.kcal = Math.round(suma("kcal"));
       d.prot = Math.round(suma("prot"));
       d.hidr = Math.round(suma("carb"));

@@ -41,6 +41,7 @@ import { ejercicioPorId } from "entreno-ejercicios";
 import { nombreEjercicio } from "entreno-nombres";
 import { duracionEfectiva, fechaLocal } from "entreno-calculo";
 import { entradasDecisiones } from "decisiones";
+import { estaHecha, respuestaDe } from "comida-real";
 import { crearXlsx } from "xlsx";
 
 export const FORMATO_EXPORTACION = "fooddraft-exportacion";
@@ -48,7 +49,8 @@ export const FORMATO_EXPORTACION = "fooddraft-exportacion";
 // un programa sabe así qué forma esperar.
 // - 1: la primera (noviembre de 2026, etapa 4, punto 12b).
 // - 2: `soloEsteAparato.cambiosSinGuardar` (R4, S1b) y sin los campos técnicos del motor de sincronización.
-// - 3: la tabla `decisiones` (el historial del perfil, logica/decisiones.js).
+// - 3: la tabla `decisiones` (el historial del perfil, logica/decisiones.js) y, en `comidas-hechas`, la respuesta de «No la
+//   hice», la semana y el día del menú y lo previsto.
 export const VERSION_EXPORTACION = 3;
 
 // Los campos técnicos del motor de sincronización (diseño de R4, §5.2), que la exportación no saca.
@@ -238,7 +240,10 @@ const siNo = (v) => (v === true ? 1 : v === false ? 0 : null);
 export const CABECERAS = {
   pesadas: ["fecha", "peso_kg", "atipica", "motivo", "ciclo"],
   ciclosPeso: ["inicio", "fin", "tendencia_pct_semana", "nivel", "ajuste_kcal_aplicado", "peso_actualizado"],
-  comidasHechas: ["fecha", "comida", "hecha", "kcal", "prot_g", "grasa_g", "carb_g", "con_cambios", "id_menu"],
+  comidasHechas: [
+    "fecha", "comida", "hecha", "kcal", "prot_g", "grasa_g", "carb_g", "con_cambios", "id_menu",
+    "respuesta", "semana_menu", "dia_menu", "kcal_prevista", "prot_prevista_g", "grasa_prevista_g", "carb_prevista_g",
+  ],
   entrenos: [
     "sesion_id", "inicio_local", "fin_local", "inicio_utc", "fin_utc", "duracion_seg", "nombre", "rutina_id", "esfuerzo",
     "gimnasio", "origen", "lote", "nota",
@@ -284,7 +289,9 @@ const posicionComida = (tipo) => {
 };
 
 // Comidas hechas: una fila por comida marcada. Un registro antiguo (`true` o `{ hecha: true }` sin más) sale como
-// hecho, con las macros y «con cambios» vacías: no se sabe, y no se inventa.
+// hecho, con las macros y «con cambios» vacías: no se sabe, y no se inventa. Las de «No la hice» salen con `hecha` 0 y su
+// `respuesta`: «no_comi» (macros a 0, que sí se saben) u «otra_cosa» (macros vacías). `con_cambios` es solo de las hechas. Las
+// columnas nuevas van al final, para no mover las de antes a quien ya las lea por su posición.
 export function filasComidasHechas(exp) {
   const cc = (exp.datos && exp.datos.comidasCompletadas) || {};
   const filas = [];
@@ -298,11 +305,14 @@ export function filasComidasHechas(exp) {
         if (!r) return;
         const registro = r === true ? { hecha: true } : r;
         const m = registro.macros || null;
-        const conCambios = m ? !!(registro.cambios && Object.keys(registro.cambios).length) : undefined;
+        const p = registro.planificado || null;
+        const conCambios = m && estaHecha(registro) ? !!(registro.cambios && Object.keys(registro.cambios).length) : undefined;
         filas.push([
-          fecha, tipo, siNo(registro.hecha !== false),
+          fecha, tipo, siNo(estaHecha(registro)),
           valorNumero(m && m.kcal), valorNumero(m && m.prot), valorNumero(m && m.fat), valorNumero(m && m.carb),
           siNo(conCambios), valorTexto(registro.slotId),
+          respuestaDe(registro), valorNumero(registro.semana), valorTexto(registro.dia),
+          valorNumero(p && p.kcal), valorNumero(p && p.prot), valorNumero(p && p.fat), valorNumero(p && p.carb),
         ]);
       });
   });

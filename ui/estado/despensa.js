@@ -90,12 +90,13 @@ export function useDespensa(data, menu, datos) {
   const alertas = alertasStock(visible, data);
   const alertaPorAlimento = Object.fromEntries(alertas.map((a) => [a.foodId, a.estado]));
 
-  // Marcar («Hecha», «Cambié algo») o desmarcar (`registro` null) una comida del Menú completo para hoy: una sola operación
+  // Marcar («Hecha», «Cambié algo», «No la hice») o desmarcar (`registro` null) una comida del Menú completo: una sola operación
   // con la marca de data-v1 y lo que descuenta o devuelve la despensa (opComidaConDespensa, con lo que se ve ahora). Solo se
-  // descuenta con el menú confirmado; con «Cambié algo», lo comido de verdad (`registro.cambios`).
-  function marcarComida(meal, registro) {
+  // descuenta con el menú confirmado; con «Cambié algo», lo comido de verdad (`registro.cambios`). `fecha`: hoy, salvo «No la
+  // hice», que también vale para ayer.
+  function marcarComida(meal, registro, fecha = hoy()) {
     if (!meal) return "hecha";
-    const o = opComidaConDespensa(datos.actual(), actual(), menu, { fecha: hoy(), tipo: meal.mealType, registro, meal, cambios: (registro && registro.cambios) || null });
+    const o = opComidaConDespensa(datos.actual(), actual(), menu, { fecha, tipo: meal.mealType, registro, meal, cambios: (registro && registro.cambios) || null });
     return o ? datos.hacer(o.nombre, o.args) : "hecha";
   }
 

@@ -1,0 +1,92 @@
+// ---------- ui/menu/no-la-hice.jsx ----------
+// «No la hice», en el detalle de una comida del Menú completo: un enlace discreto debajo de «Hecha» y «Cambié algo» que, al
+// tocarlo, pide una de dos respuestas. Son dos porque dicen cosas distintas de lo comido: «No comí» son 0 kcal y el día se puede
+// sumar; con «Comí otra cosa» no se sabe cuánto fue y el día se queda sin juzgar (logica/comida-real.js, `macrosDe`). Una comida
+// sin marcar, en cambio, no dice ni que se saltara: pudo olvidarse apuntarla.
+//
+// Vale para hoy y para ayer (que no se cenó se sabe al acabar el día), y el día sale de la comida abierta, sin elegirlo
+// (`fechaDeNoHecha`): por eso el recuadro dice siempre qué se está marcando, «Cena del lunes (ayer)». Con una respuesta puesta el
+// recuadro sale ya abierto, y tocarla otra vez la quita. Aquí solo se pinta: qué se guarda lo decide MenuView.
+import React, { useEffect, useRef, useState } from "react";
+import { estaHecha, respuestaDe, NO_COMI, OTRA_COSA } from "comida-real";
+import { t } from "i18n";
+import { FUENTE_TEXTO } from "../estilos.js";
+
+// El nombre de la comida y su día. Cada idioma usa las palabras que le hacen falta, en mayúscula o a media frase.
+function titulo(idioma, { mealType, dia, esHoy }) {
+  const comida = t(idioma, "mealType." + mealType);
+  const nombreDia = t(idioma, "dia." + dia);
+  return t(idioma, "noHecha.titulo", {
+    comida, comidaMinuscula: comida.toLowerCase(), dia: nombreDia, diaMinuscula: nombreDia.toLowerCase(),
+    cuando: t(idioma, esHoy ? "menu.dia.hoy" : "noHecha.ayer"),
+  });
+}
+
+// La línea de debajo de las respuestas: con una puesta, cómo quitarla; sin ninguna, que ese día está hecha (y se cambiaría) y qué
+// pierde «Comí otra cosa». Lo de «Cambié algo» solo se dice hoy: esos dos botones marcan siempre el día de hoy.
+function ayudas(idioma, { registro, respuesta, esHoy }) {
+  if (respuesta) return [t(idioma, "noHecha.quitar")];
+  const aviso = t(idioma, esHoy ? "noHecha.avisoHoy" : "noHecha.avisoAyer");
+  return estaHecha(registro) ? [t(idioma, "noHecha.estaHecha"), aviso] : [aviso];
+}
+
+export function NoLaHice({ mealType, dia, esHoy, registro, onResponder, idioma }) {
+  const [abierto, setAbierto] = useState(false);
+  const respuesta = respuestaDe(registro);
+  // El enlace es lo último del detalle: en un móvil bajo, al tocarlo, las respuestas quedarían por debajo de lo que se ve.
+  const recuadro = useRef(null);
+  useEffect(() => {
+    if (abierto && recuadro.current) recuadro.current.scrollIntoView({ block: "nearest" });
+  }, [abierto]);
+
+  if (!abierto && !respuesta) {
+    return (
+      <div style={{ textAlign: "center", marginTop: 4 }}>
+        <button
+          onClick={() => setAbierto(true)}
+          style={{
+            background: "none", border: "none", padding: "10px 14px", cursor: "pointer",
+            fontFamily: FUENTE_TEXTO, fontSize: 12, fontWeight: 600, color: "var(--ink-soft)", textDecoration: "underline",
+          }}
+        >
+          {t(idioma, "noHecha.boton")}
+        </button>
+      </div>
+    );
+  }
+
+  const nombre = titulo(idioma, { mealType, dia, esHoy });
+  const boton = (valor, texto) => {
+    const puesta = respuesta === valor;
+    return (
+      <button
+        key={valor}
+        onClick={() => {
+          onResponder(puesta ? null : valor);
+          setAbierto(false);
+        }}
+        aria-pressed={puesta}
+        style={{
+          flex: "1 1 120px", fontFamily: FUENTE_TEXTO, fontSize: 12.5, fontWeight: 700, padding: "10px 12px", minHeight: 40,
+          borderRadius: 9, cursor: "pointer", border: `1px solid ${puesta ? "var(--green-dark)" : "var(--line)"}`,
+          background: puesta ? "var(--green-dark)" : "var(--card)", color: puesta ? "#fff" : "var(--ink)",
+        }}
+      >
+        {texto}
+      </button>
+    );
+  };
+
+  return (
+    <div ref={recuadro} role="group" aria-label={nombre} style={{ marginTop: 12, padding: "11px 12px", borderRadius: 10, border: "1px solid var(--line)", fontFamily: FUENTE_TEXTO }}>
+      <div style={{ fontSize: 12.5, fontWeight: 700, color: "var(--ink)", marginBottom: 8 }}>{nombre}</div>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        {boton(NO_COMI, t(idioma, "noHecha.noComi"))}
+        {boton(OTRA_COSA, t(idioma, "noHecha.otraCosa"))}
+      </div>
+      {ayudas(idioma, { registro, respuesta, esHoy }).map((texto) => (
+        <div key={texto} style={{ fontSize: 11, color: "var(--ink-soft)", marginTop: 8, lineHeight: 1.45 }}>{texto}</div>
+      ))}
+    </div>
+  );
+}

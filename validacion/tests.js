@@ -109,6 +109,7 @@ import { gruposComidasMeses } from "./comidas-meses-pruebas.js";
 import { gruposRegistroErrores } from "./registro-errores-pruebas.js";
 import { gruposPropiedadesMigraciones } from "./migraciones-propiedades-pruebas.js";
 import { gruposDecisiones } from "./decisiones-pruebas.js";
+import { gruposNoLaHice } from "./no-la-hice-pruebas.js";
 import { congelar } from "sincro-sellos";
 import { VERSION_COLA } from "sincro-cola";
 
@@ -1611,6 +1612,7 @@ export function crearGrupos(mod, carga) {
     ...gruposRegistroErrores(),
     ...gruposPropiedadesMigraciones(),
     ...gruposDecisiones(),
+    ...gruposNoLaHice(),
     ...gruposSincronizacion(),
     ...gruposSincronizacionDatos(),
     ...gruposSincronizacionApp(),
@@ -4645,7 +4647,7 @@ function grupoExportacion() {
               pesadas: "2026-10-01;82.5;0;;cerrado\n2026-10-04;84.1;1;Viaje;cerrado\n2026-11-02;81.95;0;;en_curso",
               tipos: "number,number,",
               ciclos: "2026-10-01;2026-10-22;-0.5;optimo;0;1",
-              comidas: "2026-11-01;Comida;1;;;;;;\n2026-11-02;Desayuno;1;;;;;;\n2026-11-02;Cena;1;650;45.5;20;70.25;1;m9",
+              comidas: "2026-11-01;Comida;1;;;;;;;;;;;;;\n2026-11-02;Desayuno;1;;;;;;;;;;;;;\n2026-11-02;Cena;1;650;45.5;20;70.25;1;m9;;;;;;;",
             }
           );
         },

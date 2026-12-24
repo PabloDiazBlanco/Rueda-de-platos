@@ -90,6 +90,13 @@ function perfilAlAzar(z) {
   }) });
 }
 
+// Un día con una comida hecha y otra que no se hizo («No la hice»): las dos marcas conviven, y ninguna migración puede tomar una
+// `hecha: false` por una comida sin marcar ni completarle lo que no se sabe.
+const diaDeComidas = (z) => ({
+  Comida: z.conNuevos({ hecha: true, slotId: "s1", ...z.trozo({ semana: () => 1, dia: () => "Lunes", macros: () => ({ kcal: 600 }), planificado: () => z.uno([null, { kcal: 700 }]), cambios: () => ({ carbo: { omitido: true, antes: z.uno([null, { foodId: "f_pasta", gramos: 80 }]) } }) }) }),
+  Cena: z.conNuevos({ hecha: false, slotId: z.uno([null, "s2"]), planificado: null, ...(z.si() ? { otra: true } : { macros: { kcal: 0, prot: 0, fat: 0, carb: 0 } }) }),
+});
+
 function datosAlAzar(z) {
   // Un grupo «Distinto cada semana» con sus dos platos y los números al día (si no cuadraran, rehacer el patrón es justo lo
   // que tiene que hacer la migración, y no sería pisar nada).
@@ -109,7 +116,7 @@ function datosAlAzar(z) {
       }),
       listaCompra: () => z.conNuevos({ marcados: { arroz: true }, generadoEn: "2026-11-01T10:00:00.000Z" }),
       listaCompraSimple: () => ({ marcados: {}, generadoEn: null }),
-      comidasCompletadas: () => ({ "2026-11-05": { Cena: z.conNuevos({ hecha: z.si(0.8), slotId: "s1" }) } }),
+      comidasCompletadas: () => ({ "2026-11-05": diaDeComidas(z) }),
       perfil: () => perfilAlAzar(z),
       objetivos: () => z.conNuevos({ kcal: 2000, prot: 120 }),
       perfilOnboardingDone: () => z.si(),
@@ -187,10 +194,10 @@ const GENERADORES = {
       ...versionAlAzar(z, VERSIONES.comidasMes),
       ...z.trozo({
         mes: () => "2026-11", _sellos: () => ({ "comidas.2026-11-05.Cena": [5, "a"] }),
-        comidasCompletadas: () => ({ "2026-11-05": { Cena: z.conNuevos({ hecha: z.si(), slotId: "s1", ...z.trozo({ macros: () => ({ kcal: 600 }), cambios: () => ({ carbo: { omitido: true } }) }) }) } }),
+        comidasCompletadas: () => ({ "2026-11-05": diaDeComidas(z) }),
       }),
     }),
-    danos: [["comidasCompletadas", z.roto()], ["comidasCompletadas.2026-11-06", { Comida: true, Cena: { hecha: true } }], ["mes", null], ["version", null]],
+    danos: [["comidasCompletadas", z.roto()], ["comidasCompletadas.2026-11-06", { Comida: true, Cena: { hecha: false } }], ["mes", null], ["version", null]],
   }),
   "rueda-de-platos:cuerpo-diario-v1": (z) => ({
     limpio: z.conNuevos({

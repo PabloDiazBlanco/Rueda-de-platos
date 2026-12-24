@@ -23,7 +23,7 @@ import { FUENTE_TEXTO } from "../estilos.js";
 // un significado. Sin objetivos calculados no hay barras: quedan el anillo y las pastillas P/G/C.
 //
 // Las kcal y macros del día son las de verdad (B1+B3): en las comidas que se marcaron con cambios, lo
-// que se comió; en el resto, lo del menú. Se avisa debajo cuando hay alguna cambiada. El día lo elige
+// que se comió; en las de «No comí», 0; en el resto, lo del menú. Se avisa debajo cuando hay alguna así. El día lo elige
 // quien la pinta (MenuView, con SelectorDia), para que la gráfica y las comidas de debajo vayan a la par.
 export function DayStatsPanel({ data, menu, week, day, objetivos, idioma }) {
   const totals = totalesDiaReal(data, menu, week, day);
@@ -125,6 +125,11 @@ export function DayStatsPanel({ data, menu, week, day, objetivos, idioma }) {
       {totals.cambiadas > 0 && (
         <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 10.5, color: "var(--ink-soft)", marginTop: 10, textAlign: "center" }}>
           {t(idioma, totals.cambiadas === 1 ? "dayStats.conCambiosUna" : "dayStats.conCambios", { n: totals.cambiadas })}
+        </div>
+      )}
+      {totals.noComidas > 0 && (
+        <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 10.5, color: "var(--ink-soft)", marginTop: totals.cambiadas > 0 ? 4 : 10, textAlign: "center" }}>
+          {t(idioma, totals.noComidas === 1 ? "dayStats.noComidasUna" : "dayStats.noComidas", { n: totals.noComidas })}
         </div>
       )}
 

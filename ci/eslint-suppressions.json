@@ -116,7 +116,7 @@
   },
   "logica/despensa-operaciones.js": {
     "sonarjs/cognitive-complexity": {
-      "count": 5
+      "count": 4
     }
   },
   "logica/entreno-almacen.js": {

@@ -2,7 +2,7 @@
 // Detalle de una comida del menú (modal): componentes, raciones ajustables, comida completada y
 // afinidad de la combinación (me gusta / no me gusta, que crea o cambia reglas). Desde B1+B3 (25-oct-2026),
 // junto a «Hecha» está «Cambié algo» (ui/menu/cambie-algo.jsx), y si la comida se marcó con cambios se
-// enseñan sus kcal de verdad junto a las del menú.
+// enseñan sus kcal de verdad junto a las del menú. Debajo de los dos, el enlace «No la hice» (ui/menu/no-la-hice.jsx).
 import React, { useState } from "react";
 import { Check, ThumbsUp, ThumbsDown, Pencil } from "lucide-react";
 import { fmt } from "macros";
@@ -14,6 +14,7 @@ import { ModalShell } from "../comun/modal.jsx";
 import { MacroPill } from "../comun/tarjetas.jsx";
 import { ruleItemLabel } from "../catalogo/reglas.jsx";
 import { CambieAlgo } from "./cambie-algo.jsx";
+import { NoLaHice } from "./no-la-hice.jsx";
 import { FUENTE_TEXTO } from "../estilos.js";
 
 // Ids de los alimentos que forman la combinación "de sabor" de una comida (proteína, carbo,
@@ -129,8 +130,9 @@ function ComboAfinidad({ meal, data, onUpsertRule, idioma }) {
 // confirmado). La decide quien abre el modal (MenuView), que es quien conoce la despensa.
 // `registro`: lo guardado de esta comida si se marcó (ver logica/comida-real.js); `cambiosHoy`: los
 // cambios con que se marcó hoy este tipo de comida, para volver a abrir «Cambié algo» con ellos.
-// `onGuardarCambios(cambios)`: la marca como hecha con esos cambios.
-export function MealDetailModal({ meal, data, onUpdateMeal, onUpsertRule, onClose, completadaHoy, onToggleCompletada, onGuardarCambios, registro, cambiosHoy, avisoDespensa, idioma }) {
+// `onGuardarCambios(cambios)`: la marca como hecha con esos cambios. `noHecha`: lo de «No la hice» para el día de esta comida
+// ({ dia, esHoy, registro, onResponder }), o null si no es la de hoy ni la de ayer.
+export function MealDetailModal({ meal, data, onUpdateMeal, onUpsertRule, onClose, completadaHoy, onToggleCompletada, onGuardarCambios, registro, cambiosHoy, avisoDespensa, noHecha, idioma }) {
   const [cambiando, setCambiando] = useState(false);
   const components = mealComponents(data, meal);
   const totals = mealTotals(data, meal);
@@ -302,6 +304,7 @@ export function MealDetailModal({ meal, data, onUpdateMeal, onUpsertRule, onClos
           {avisoDespensa}
         </div>
       )}
+      {noHecha && <NoLaHice mealType={meal.mealType} {...noHecha} idioma={idioma} />}
     </ModalShell>
   );
 }

@@ -25,6 +25,7 @@ import { fmt } from "macros";
 import { OBJETIVO_ETAPAS, calcularObjetivosPerfil } from "objetivos";
 import { calcularTendenciaPeso } from "peso";
 import { calcularResumenMensual, pesoEnMes, cumplimientoMacrosMes, etapaAlAcabarElMes, tiposDelDia } from "resumen-mensual";
+import { estaHecha } from "comida-real";
 import { resumenEntrenoMes, seriesPorMusculo } from "entreno-calculo";
 import { t } from "i18n";
 import { SectionIntro } from "../comun/tarjetas.jsx";
@@ -293,7 +294,7 @@ export function ResumenMensualView({ data, datos, premium, onGoPremium, idioma, 
             const delDia = (data.comidasCompletadas || {})[fecha] || {};
             const tipos = tiposDelDia(data, fecha);
             const n = tipos.length || resumen.comidasPorDia || 4;
-            const hechas = (tipos.length ? tipos : Object.keys(delDia)).filter((m) => delDia[m]).length;
+            const hechas = (tipos.length ? tipos : Object.keys(delDia)).filter((m) => estaHecha(delDia[m])).length;
             return { fecha, valor: fecha > `${actual}-${dos(hoy.getDate())}` ? null : Math.round((Math.min(hechas, n) / n) * 100) };
           }), "dia", idioma)}
         />

@@ -1,0 +1,120 @@
+// «No la hice» en el detalle de una comida, con dos aparatos y sin conexión (cambios de forma, C2;
+// documentacion/pruebas-automaticas.md, «Las pruebas de la app»). El camino entero, como lo usa una persona: lo que se toca, lo que
+// se guarda en el documento del mes, lo que ve el otro aparato sin recargar, la despensa y lo que sale en «Descargar mis datos»:
+// - la comida de hoy, «Hecha» en A, pasa a «No comí» en B: la despensa recupera lo descontado y los dos enseñan 0 kcal;
+// - la cena de ayer, «Comí otra cosa» en A sin conexión: B no la ve hasta que vuelve, y como el menú se ha generado hoy, no se dice
+//   de qué comida era (no se sabe cuál tocaba ayer);
+// - tocar otra vez la respuesta la quita, y las demás comidas (las de mañana) no tienen el enlace.
+// Los totales del día y del mes, las macros planificadas y los casos raros, con las cuentas hechas a mano, están en validacion/
+// (no-la-hice-pruebas.js): con un menú al azar aquí no se pueden fijar.
+import {
+  test, expect, cuentaEnDosAparatos, irA, boton, filaComida, botonMarcar, cerrarVentana, indicadorGuardado, noCruzarMedianoche,
+  leerClave, hoyEnEspana, claveMesComidas, descargarMisDatos, archivoDelZip, leerCSV, LLEGA_EN, ERRORES_SIN_CONEXION,
+} from "./ayudas-app.mjs";
+
+const DESPENSA = "rueda-de-platos:despensa-v1";
+const DIAS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+// El día `n` días después de una fecha «AAAA-MM-DD» (en UTC, para que el cambio de hora no lo mueva), y su nombre.
+const masDias = (fecha, n) => new Date(Date.parse(fecha + "T12:00:00Z") + n * 86400000).toISOString().slice(0, 10);
+const nombreDelDia = (fecha) => DIAS[new Date(fecha + "T12:00:00Z").getUTCDay()];
+
+async function marcaEnElEmulador(uid, fecha, tipo) {
+  const mes = await leerClave(uid, claveMesComidas(fecha));
+  return mes?.comidasCompletadas?.[fecha]?.[tipo] ?? null;
+}
+const recuadro = (pagina) => pagina.getByRole("group", { name: /\((hoy|ayer)\)$/ });
+// El día en el selector del menú: «Lunes», o «Lunes (hoy)» si es el de hoy.
+const verDia = (pagina, dia) => pagina.getByRole("button", { name: new RegExp(`^${dia}( \\(hoy\\))?$`) }).click();
+
+test("«No la hice»: hoy y ayer, en dos aparatos, con la despensa y la descarga", async ({ aparatos }) => {
+  await noCruzarMedianoche();
+  const { cuenta, A, a, b } = await cuentaEnDosAparatos(aparatos);
+  const hoy = hoyEnEspana();
+  const ayer = masDias(hoy, -1);
+
+  await irA(a, "Menú completo");
+  await boton(a, "Generar menú (2 semanas)").click();
+  await expect(filaComida(a, "Comida")).toBeVisible();
+  await boton(a, "Confirmar menú").click();
+  await expect(boton(a, "Quitar confirmación")).toBeVisible();
+  await irA(b, "Menú completo");
+  await expect(b.getByText(/^Menú confirmado/)).toBeVisible({ timeout: LLEGA_EN });
+
+  // 1. A marca «Hecha» la comida de hoy; se guarda con la semana, el día y lo planificado, que es lo comido (nadie ha tocado nada).
+  await filaComida(a, "Comida").click();
+  await botonMarcar(a).click();
+  await expect.poll(async () => (await marcaEnElEmulador(cuenta.uid, hoy, "Comida"))?.hecha, { timeout: LLEGA_EN }).toBe(true);
+  const hecha = await marcaEnElEmulador(cuenta.uid, hoy, "Comida");
+  expect(hecha.planificado).toEqual(hecha.macros);
+  expect(hecha.planificado.kcal).toBeGreaterThan(0);
+  expect([hecha.semana, hecha.dia]).toEqual([1, nombreDelDia(hoy)]);
+
+  // 2. En B ya sale hecha. «No la hice» avisa de que se cambia; «No comí» la sustituye, y A lo ve sin recargar.
+  await filaComida(b, "Comida").click();
+  await expect(botonMarcar(b)).toHaveText("Completada hoy", { timeout: LLEGA_EN });
+  await boton(b, "No la hice").click();
+  await expect(recuadro(b)).toContainText(`Comida del ${nombreDelDia(hoy).toLowerCase()} (hoy)`);
+  await expect(recuadro(b)).toContainText("Ese día está marcada como hecha");
+  await boton(b, "No comí").click();
+  await expect(botonMarcar(b)).toHaveText("Marcar como completada hoy");
+  await expect(boton(b, "No comí")).toHaveAttribute("aria-pressed", "true");
+  await expect(boton(a, "No comí")).toHaveAttribute("aria-pressed", "true", { timeout: LLEGA_EN });
+  await expect(botonMarcar(a)).toHaveText("Marcar como completada hoy");
+  await expect.poll(() => marcaEnElEmulador(cuenta.uid, hoy, "Comida"), { timeout: LLEGA_EN }).toEqual({
+    hecha: false, slotId: hecha.slotId, semana: 1, dia: hecha.dia, macros: { kcal: 0, prot: 0, fat: 0, carb: 0 }, planificado: hecha.planificado,
+  });
+  // La despensa: el consumo de esa comida se queda, con su hueco (ya no hace falta comprar para ella) y sin nada descontado.
+  const consumo = (await leerClave(cuenta.uid, DESPENSA)).consumos[hoy].Comida;
+  expect([consumo.slotId, consumo.items]).toEqual([hecha.slotId, []]);
+  // En la lista del día, en los dos: «no comí» y 0 kcal.
+  for (const p of [a, b]) {
+    await cerrarVentana(p);
+    await expect(p.getByText("no comí", { exact: true })).toBeVisible();
+    await expect(p.getByText("0 kcal", { exact: true })).toBeVisible();
+  }
+
+  // 3. La cena de ayer, en A y sin conexión: «Comí otra cosa». B no la ve hasta que A vuelve.
+  await A.conConexion(false);
+  await verDia(a, nombreDelDia(ayer));
+  await filaComida(a, "Cena").click();
+  await boton(a, "No la hice").click();
+  await expect(recuadro(a)).toContainText(`Cena del ${nombreDelDia(ayer).toLowerCase()} (ayer)`);
+  await boton(a, "Comí otra cosa").click();
+  await expect(boton(a, "Comí otra cosa")).toHaveAttribute("aria-pressed", "true");
+  await expect(indicadorGuardado(a)).toHaveText("Se guardará al volver la conexión", { timeout: LLEGA_EN });
+  await verDia(b, nombreDelDia(ayer));
+  await filaComida(b, "Cena").click();
+  await expect(boton(b, "No la hice")).toBeVisible();
+  expect(await marcaEnElEmulador(cuenta.uid, ayer, "Cena")).toBeNull();
+  await A.conConexion(true);
+  await expect(boton(b, "Comí otra cosa")).toHaveAttribute("aria-pressed", "true", { timeout: LLEGA_EN });
+  expect(await marcaEnElEmulador(cuenta.uid, ayer, "Cena")).toEqual({ hecha: false, otra: true, slotId: null, semana: null, dia: null, planificado: null });
+  await cerrarVentana(a);
+  await cerrarVentana(b);
+
+  // 4. La descarga lleva las dos, con su respuesta; de la de ayer, vacío lo que no se sabe.
+  const zip = await descargarMisDatos(b);
+  const filas = leerCSV(archivoDelZip(zip, "comidas-hechas.csv"));
+  const fila = (fecha, comida) => {
+    const f = filas.find((x) => x.fecha === fecha && x.comida === comida);
+    return [f.hecha, f.kcal, f.respuesta, f.semana_menu, f.dia_menu, f.kcal_prevista];
+  };
+  expect(fila(hoy, "Comida")).toEqual(["0", "0", "no_comi", "1", hecha.dia, String(hecha.planificado.kcal)]);
+  expect(fila(ayer, "Cena")).toEqual(["0", "", "otra_cosa", "", "", ""]);
+
+  // 5. Tocar la respuesta otra vez la quita, en los dos. En una comida de mañana no sale el enlace.
+  await irA(b, "Menú completo");
+  await filaComida(b, "Comida").click();
+  await boton(b, "No comí").click();
+  await expect(boton(b, "No la hice")).toBeVisible();
+  await expect.poll(() => marcaEnElEmulador(cuenta.uid, hoy, "Comida"), { timeout: LLEGA_EN }).toBeNull();
+  await cerrarVentana(b);
+  await verDia(a, nombreDelDia(hoy));
+  await expect(a.getByText("no comí", { exact: true })).toHaveCount(0, { timeout: LLEGA_EN });
+  await verDia(b, nombreDelDia(masDias(hoy, 1)));
+  await filaComida(b, "Cena").click();
+  await expect(botonMarcar(b)).toBeVisible();
+  await expect(boton(b, "No la hice")).toHaveCount(0);
+
+  await aparatos.comprobarAlFinal({ admitidos: { A: ERRORES_SIN_CONEXION } });
+});

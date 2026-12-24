@@ -198,7 +198,7 @@ function grupoApuntar() {
         ejecutar: () => {
           const pedir = (d, zona, fecha = "2027-01-10") => opDecisionesAlDia(d, { fecha, zona, ahora: dia(fecha) });
           const primera = pedir(doc(), MAD);
-          const r = aplicar(doc(), [alDia("a", primera.args), alDia("a", primera.args)]);
+          const r = aplicar(doc(), [alDia("a", primera.args), alDia("a2", primera.args)]);
           const viaje = pedir(r.doc, TOK, "2027-01-15");
           const s = aplicar(r.doc, [alDia("b", viaje.args)]);
           return comparar(
@@ -581,8 +581,8 @@ function grupoLeer() {
         ejecutar: () => {
           const en = (mes, h = HISTORIAL) => canon(etapaAlAcabarElMes(h, mes, new Date(2027, 1, 5)));
           return comparar(
-            { diciembre: en("2026-12"), enero: en("2027-01"), ahora: en("2027-02"), noviembre: en("2026-11"), sinHistorial: en("2026-12", null), sinKcal: en("2026-12", { objetivo: { "2026-12-01": "volumen" } }), sinEtapa: en("2026-12", { objetivos: { "2026-12-01": VOL } }), inicio: en("2026-12", { objetivo: { inicio: "volumen" }, objetivos: { inicio: VOL } }) },
-            { diciembre: canon({ etapa: "volumen", kcal: 1830 }), enero: canon({ etapa: "definicion", kcal: 1371 }), ahora: "null", noviembre: "null", sinHistorial: "null", sinKcal: "null", sinEtapa: "null", inicio: "null" }
+            { diciembre: en("2026-12"), enero: en("2027-01"), ahora: en("2027-02"), noviembre: en("2026-11"), sinHistorial: en("2026-12", null), sinKcal: en("2026-12", { objetivo: { "2026-12-01": "volumen" } }), sinEtapa: en("2026-12", { objetivos: { "2026-12-01": VOL } }), kcalNull: en("2026-12", { objetivo: { "2026-12-01": "volumen" }, objetivos: { "2026-12-01": null } }), inicio: en("2026-12", { objetivo: { inicio: "volumen" }, objetivos: { inicio: VOL } }) },
+            { diciembre: canon({ etapa: "volumen", kcal: 1830 }), enero: canon({ etapa: "definicion", kcal: 1371 }), ahora: "null", noviembre: "null", sinHistorial: "null", sinKcal: "null", sinEtapa: "null", kcalNull: "null", inicio: "null" }
           );
         },
       },

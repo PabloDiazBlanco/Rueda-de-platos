@@ -7,6 +7,7 @@
 // calcularObjetivosPerfil y, según CLAUDE.md, necesitaría antes su propio estudio en los PDFs explicativos.
 import { duracionEfectiva, volumenSesion, fechaLocal, semanaDe, sumarDias } from "entreno-calculo";
 import { pesoEnMes } from "resumen-mensual";
+import { estaHecha } from "comida-real";
 import { TIPOS_ENTRENAMIENTO, calcularObjetivosPerfil } from "objetivos";
 import {
   porCategoria, relacion, valores, pista, pearson, mediana, tablaXYZ, ejerciciosConRM, MINIMO, MINIMO_CATEGORIA,
@@ -54,7 +55,7 @@ function datosDelMes({ data, sesiones, ejercicioDe, mesISO, hoy }) {
   const grupos = { con: [], sin: [] };
   for (let d = 1; d <= dias; d++) {
     const fecha = `${mesISO}-${String(d).padStart(2, "0")}`;
-    const hechas = Object.values(completadas[fecha] || {}).filter(Boolean).length;
+    const hechas = Object.values(completadas[fecha] || {}).filter(estaHecha).length;
     grupos[conEntreno.has(fecha) ? "con" : "sin"].push(Math.min(1, hechas / comidasPorDia));
   }
   const media = (l) => (l.length ? Math.round((l.reduce((t, x) => t + x, 0) / l.length) * 100) : null);
