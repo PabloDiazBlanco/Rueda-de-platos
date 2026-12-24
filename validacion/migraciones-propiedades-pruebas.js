@@ -142,7 +142,7 @@ const sesion = (z, i) => z.conNuevos({
   ...z.trozo({ fin: () => "2026-11-09T11:00:00.000Z", nombre: () => "Pierna", ejercicios: () => [z.conNuevos({ inst: `ei_${i}`, ejercicioId: "ex_sentadilla", series: [z.conNuevos({ id: `s${i}`, tipo: "normal", kg: 80, reps: 8, hecha: true })] })] }),
   ...z.trozo({
     zona: () => "America/Bogota",
-    plan: () => (z.si() ? null : z.conNuevos({ precargado: z.si(), ejercicios: [z.conNuevos({ inst: `ei_${i}`, ejercicioId: "ex_sentadilla", series: [z.conNuevos({ id: `s${i}`, tipo: "normal", kg: 80, propuesto: z.conNuevos({ kg: 85 }) })] })] })),
+    plan: () => (z.si() ? null : z.conNuevos({ nombre: "Pierna", precargado: z.si(), ejercicios: [z.conNuevos({ inst: `ei_${i}`, ejercicioId: "ex_sentadilla", nota: "bajar más", series: [z.conNuevos({ id: `s${i}`, tipo: "normal", kg: 80, propuesto: z.conNuevos({ kg: 85 }) })] })] })),
   }),
 });
 

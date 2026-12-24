@@ -9582,7 +9582,7 @@ const TEXTOS = {
     "entreno.mesesSinLeer": "Hilabeteren bateko entrenamenduak falta dira: ezin izan dira irakurri (konexioa izan ohi da). Ikusten duzuna osatu gabe egon daiteke.",
     "cuerpo.mesesSinLeer": "Hilabeteren bateko datuak falta dira: ezin izan dira irakurri (konexioa izan ohi da). Ikusten duzuna osatu gabe egon daiteke.",
     "entreno.detalle.record": "Errekorra",
-    "entreno.detalle.deTotal": "{total}etik {n}",
+    "entreno.detalle.deTotal": "{n}/{total}",
     "entreno.detalle.anadidaUna": "+1 gehituta",
     "entreno.detalle.anadidas": "+{n} gehituta",
     "entreno.detalle.enLugarDe": "{nombre} ordez",

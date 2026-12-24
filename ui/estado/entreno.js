@@ -621,7 +621,7 @@ export function useEntreno(data) {
     async terminar(opciones = {}, { actualizarRutina = false } = {}) {
       const actual = sesionCruda();
       if (!actual) return null;
-      const final = S.terminarSesion(actual, Date.now(), opciones);
+      const final = S.terminarSesion(actual, Date.now(), { ...opciones, zona: zonaDelAparato() });
       const mes = mesDe(final.inicio);
       const r = hacer("terminarSesion", { sesion: final, mes, defs: defsDeSesion(final, ejercicioDe), pesoCorporal: ref.current.pesoCorporal });
       if (r !== "aplicada" && r !== "hecha") {

@@ -364,7 +364,7 @@ test("C3: lo planificado frente a lo hecho, con un entreno empezado en España y
   const previsto = (kg, propuesto) => tres({ tipo: "normal", kg, reps: 10, propuesto });
   const [primera] = await sesionesDelMes(cuenta.uid, mesDeHoy());
   expect(primera.zona).toBe("Europe/Madrid");
-  expect(primera.plan.precargado).toBe(true);
+  expect([primera.plan.nombre, primera.plan.precargado]).toEqual(["Torso", true]);
   expect(planSinIds(primera)).toEqual([["ex_press_banca_barra", previsto(60, {})], ["ex_jalon_pecho", previsto(50, {})], ["ex_curl_mancuernas", previsto(14, {})]]);
 
   // 3. Segundo entreno: lo empieza A (el press, ya con lo de la última vez) y lo sigue y lo termina B, en Bogotá. Se salta la 2.ª del
@@ -434,6 +434,50 @@ test("C3: lo planificado frente a lo hecho, con un entreno empezado en España y
   expect(previstas.slice(9).map((f) => f.unida_por).join(",")).toBe(",,id,id,id,,orden,orden,orden");
   expect([previstas[0].kg, previstas[0].kg_escrito, previstas[11].kg, previstas[11].kg_escrito, previstas[11].kg_hecho]).toEqual(["60", "", "60", "62.5", "65"]);
   expect(tabla("series.csv").map((f) => f.prevista).join("")).toBe("111" + "10" + "11" + "111");
+
+  await aparatos.comprobarAlFinal();
+});
+
+// La hora que se escribe al terminar es la del aparato donde se escribe: con la zona de donde se empezó, saldría otra. Y sustituir un
+// ejercicio y volver al que había no deja nada que contar. A empieza en España; B, en Bogotá, lo termina poniendo las 08:15 del mismo día.
+test("C3: un entreno terminado en Bogotá escribiendo la hora a mano, y un ejercicio que se sustituye y vuelve", async ({ aparatos }) => {
+  await noCruzarMedianoche();
+  const cuenta = await crearCuentaVerificada();
+  const a = await (await aparatos.abrir("A")).pestana();
+  await entrar(a, cuenta);
+  await hacerAlta(a);
+  const b = await (await aparatos.abrir("B", { timezoneId: "America/Bogota" })).pestana();
+  await entrar(b, cuenta);
+  await enLaApp(b);
+  await abrirEntrenar(a);
+  await empezarEntreno(a);
+  for (const [de, por] of [[PRESS, "Remo con barra"], ["Remo con barra", PRESS]]) {
+    await opcionDeEjercicio(a, de, "Sustituir solo hoy");
+    await boton(a, "Buscar").or(a.getByPlaceholder("Buscar ejercicio…")).first().click();
+    await a.getByPlaceholder("Buscar ejercicio…").fill(por);
+    await a.getByRole("button", { name: new RegExp(`^${por}`) }).first().click();
+    await expect(tarjeta(a, por)).toBeVisible();
+  }
+  await marcarSeries(a, 2);
+  await expect.poll(async () => (await borrador(cuenta.uid))?.sesion?.ejercicios?.[0]?.series.filter((s) => s.hecha).length, { timeout: LLEGA_EN }).toBe(2);
+  expect((await borrador(cuenta.uid)).sesion.zona).toBe("Europe/Madrid");
+
+  await pastilla(b).click({ timeout: LLEGA_EN });
+  await boton(b, "Terminar").first().click();
+  const fecha = b.locator("input[type=datetime-local]");
+  const escrita = `${(await fecha.inputValue()).slice(0, 10)}T08:15`;
+  await fecha.fill(escrita);
+  await boton(b, "Guardar entreno").click();
+  await expect(boton(b, "← Historial")).toBeVisible({ timeout: LLEGA_EN });
+  await expect(tarjeta(b, PRESS)).toBeVisible();
+  await expect(b.getByText(/En lugar de/)).toHaveCount(0);
+
+  const mes = escrita.slice(0, 7);
+  await expect.poll(async () => (await sesionesDelMes(cuenta.uid, mes)).length, { timeout: LLEGA_EN }).toBe(1);
+  const [guardada] = await sesionesDelMes(cuenta.uid, mes);
+  expect([guardada.zona, guardada.inicio, guardada.ejercicios[0].sustituyeA, guardada.plan]).toEqual(["America/Bogota", `${escrita.slice(0, 10)}T13:15:00.000Z`, null, null]);
+  const [fila] = leerCSV(archivoDelZip(await descargarMisDatos(a), "entrenos.csv"));
+  expect([fila.inicio_local, fila.zona, fila.con_plan]).toEqual([escrita.replace("T", " "), "America/Bogota", "0"]);
 
   await aparatos.comprobarAlFinal();
 });

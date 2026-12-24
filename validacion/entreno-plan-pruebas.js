@@ -18,7 +18,7 @@ import {
   notaEjercicio, pausar, terminarSesion, aplicarARutina, rutinaDesdeSesion,
 } from "entreno-sesion";
 import { resumenSesion } from "entreno-calculo";
-import { compararConPlan, emparejarPlan, seriesDelPlan, tienePlan, plantillaSerie } from "entreno-plan";
+import { compararConPlan, emparejarPlan, seriesDelPlan, sustituidoPor, tienePlan, plantillaSerie } from "entreno-plan";
 import { prepararImportacion, construirImportacion } from "entreno-importar";
 import {
   construirExportacion, horaLocal, filasEntrenos, filasSeries, filasSeriesPrevistas, archivosExportacion, CABECERAS,
@@ -41,7 +41,7 @@ const AJUSTES = { precargar: true, descansoSeg: 120, descansoCalentamientoSeg: 6
 const RUTINA = congelar({
   id: "rt_1", nombre: "Torso", actualizado: "2026-11-01",
   ejercicios: [
-    { ejercicioId: PRESS, descansoSeg: 105, superserie: "ss_1", series: [{ tipo: "calentamiento", kg: 20, reps: 12 }, { tipo: "normal", kg: 60, reps: 10 }, { tipo: "normal", kg: 60, reps: 10 }, { tipo: "normal", kg: 55, reps: 12 }] },
+    { ejercicioId: PRESS, descansoSeg: 105, superserie: "ss_1", nota: "agarre abierto", series: [{ tipo: "calentamiento", kg: 20, reps: 12 }, { tipo: "normal", kg: 60, reps: 10 }, { tipo: "normal", kg: 60, reps: 10 }, { tipo: "normal", kg: 55, reps: 12 }] },
     { ejercicioId: JALON, superserie: "ss_1", series: [{ tipo: "normal", kg: 50, reps: 10 }, { kg: 50, reps: 10, seg: null }] },
     { ejercicioId: CURL, descansoSeg: 0, series: [] },
   ],
@@ -88,10 +88,10 @@ function grupoAlEmpezar() {
           const s = empezar();
           return comparar({ plan: sinIds(s.plan), zona: s.zona }, {
             plan: {
-              precargado: true,
+              nombre: "Torso", precargado: true,
               ejercicios: [
                 {
-                  ejercicioId: PRESS, descansoSeg: 105, superserie: "ss_1",
+                  ejercicioId: PRESS, descansoSeg: 105, superserie: "ss_1", nota: "agarre abierto",
                   series: [
                     { tipo: "calentamiento", kg: 20, reps: 12 }, { tipo: "normal", kg: 60, reps: 10 },
                     { tipo: "normal", kg: 60, reps: 10, propuesto: { kg: 62.5, reps: 8 } }, { tipo: "normal", kg: 55, reps: 12, propuesto: {} },
@@ -103,6 +103,19 @@ function grupoAlEmpezar() {
             },
             zona: "Europe/Madrid",
           });
+        },
+      },
+      {
+        // La nota de la sesión sale de la rutina, pero ese día se escribe otra encima, y el entreno se llama de otra forma.
+        nombre: "La nota y el nombre de la rutina se quedan en el plan aunque ese día se escriban otros; sin ellos, el campo no va",
+        ejecutar: () => {
+          const s = empezar();
+          const fin = terminarSesion(hacer(notaEjercicio(s, inst(s, 0), "molestia en el hombro"), 0, [1]), EMPIEZA + 3600000, { nombre: "Otro" });
+          const sinNada = nuevaSesion({ rutina: { id: "r", nombre: "", ejercicios: [{ ejercicioId: JALON, nota: "", series: [] }] }, ahora: EMPIEZA }).plan;
+          return comparar(
+            { hoy: [fin.nombre, fin.ejercicios[0].nota], plan: [fin.plan.nombre, ...fin.plan.ejercicios.map((ej) => ej.nota)], sinNada: ["nombre" in sinNada, "nota" in sinNada.ejercicios[0]], sinEjercicios: nuevaSesion({ rutina: { id: "r" }, ahora: EMPIEZA }).plan },
+            { hoy: ["Otro", "molestia en el hombro"], plan: ["Torso", "agarre abierto", undefined, undefined], sinNada: [false, false], sinEjercicios: { precargado: false, ejercicios: [] } }
+          );
         },
       },
       {
@@ -256,6 +269,27 @@ function grupoNoCambia() {
         },
       },
       {
+        // Empezado en Madrid a las 13:00 de allí (12:00 UTC) y terminado una hora después en Bogotá (UTC−5). Sin tocar la fecha, sigue siendo de
+        // Madrid. Si se escriben las 08:15 de Bogotá (13:15 UTC), son las 08:15, no las 14:15 de Madrid, y acaba a las 09:15.
+        nombre: "Terminar en otra zona no cambia la del entreno, salvo si se escribe otra fecha: entonces, la de donde se escribe",
+        ejecutar: () => {
+          const s = hacer(empezar(), 0, [1]);
+          const con = (opciones) => {
+            const fin = terminarSesion(s, EMPIEZA + 3600000, opciones);
+            return [fin.zona, horaLocal(fin.inicio, fin.zona).slice(11), horaLocal(fin.fin, fin.zona).slice(11)];
+          };
+          const escrita = "2026-11-20T13:15:00.000Z";
+          return comparar({
+            sinTocar: con({ zona: "America/Bogota" }), laMisma: con({ zona: "America/Bogota", inicio: s.inicio }), escrita: con({ zona: "America/Bogota", inicio: escrita }),
+            noSeSabe: "zona" in terminarSesion(s, EMPIEZA, { zona: null, inicio: escrita }), sinDecir: con({ inicio: escrita })[0],
+            plan: iguales(terminarSesion(s, EMPIEZA, { zona: "America/Bogota", inicio: escrita }).plan, s.plan),
+          }, {
+            sinTocar: ["Europe/Madrid", "13:00", "14:00"], laMisma: ["Europe/Madrid", "13:00", "14:00"], escrita: ["America/Bogota", "08:15", "09:15"],
+            noSeSabe: false, sinDecir: "Europe/Madrid", plan: true,
+          });
+        },
+      },
+      {
         nombre: "Terminar no inventa plan ni zona en una sesión empezada en una copia vieja, y las rutinas que salen de una sesión no los llevan",
         ejecutar: () => {
           const { plan, zona, ...vieja } = hacer(empezar(), 0, [1]);
@@ -352,6 +386,21 @@ function grupoComparar() {
         },
       },
       {
+        // Press → press con mancuernas → press, y dos series: no hubo sustitución. Con un tercero de por medio, el que tocaba sigue siendo el
+        // press. Y los que se guardaron antes de este arreglo (se sustituye a sí mismo) tampoco cuentan como sustituidos.
+        nombre: "Sustituir y volver al que había no es una sustitución",
+        ejecutar: () => {
+          const s = empezar();
+          const ida = sustituirHoy(s, inst(s, 0), MULTI);
+          const vuelta = terminar(hacer(sustituirHoy(ida, inst(s, 0), PRESS), 0, [1, 2]));
+          const tercero = sustituirHoy(ida, inst(s, 0), CURL).ejercicios[0];
+          return comparar(
+            { vuelta: vuelta.ejercicios[0].sustituyeA, corto: enCorto(vuelta), tercero: sustituidoPor(tercero), deAntes: sustituidoPor({ ejercicioId: PRESS, sustituyeA: PRESS }), sinMas: sustituidoPor(s.ejercicios[0]) },
+            { vuelta: null, corto: "todo 2/6+0 | press 2/3+0 | falta jalon 2 | falta curl 1", tercero: PRESS, deAntes: null, sinMas: null }
+          );
+        },
+      },
+      {
         nombre: "Quitado, vuelto a añadir y sustituido solo hoy: se une por el que sustituía",
         ejecutar: () => {
           let s = empezar();
@@ -414,9 +463,9 @@ const VIAJE = [
   {
     id: "v1", nombre: "Torso", rutinaId: "rt_1", inicio: "2026-11-20T00:30:00.000Z", fin: "2026-11-20T01:30:00.000Z", pausas: [], origen: "app", zona: "America/Bogota",
     plan: {
-      precargado: true,
+      nombre: "Torso A", precargado: true,
       ejercicios: [
-        { inst: "i1", ejercicioId: PRESS, descansoSeg: 105, superserie: "ss_1", series: [{ id: "c1", tipo: "calentamiento", kg: 20, reps: 12 }, { id: "n1", tipo: "normal", kg: 60, reps: 10, propuesto: { kg: 62.5, reps: 8 } }, { id: "n2", tipo: "normal", kg: 60, reps: 10, propuesto: {} }] },
+        { inst: "i1", ejercicioId: PRESS, descansoSeg: 105, superserie: "ss_1", nota: "agarre abierto", series: [{ id: "c1", tipo: "calentamiento", kg: 20, reps: 12 }, { id: "n1", tipo: "normal", kg: 60, reps: 10, propuesto: { kg: 62.5, reps: 8 } }, { id: "n2", tipo: "normal", kg: 60, reps: 10, propuesto: {} }] },
         { inst: "i2", ejercicioId: JALON, descansoSeg: 0, superserie: null, series: [{ id: "j1", tipo: "normal", kg: 50, reps: 10, propuesto: {} }] },
         { inst: "i3", ejercicioId: CURL, descansoSeg: null, superserie: null, series: [{ id: "u1", tipo: "normal", seg: 30, km: 0.5, propuesto: { kg: 14, reps: 10, repsIzq: 10, repsDer: 11, lados: true } }] },
       ],
@@ -479,10 +528,10 @@ function grupoDescarga() {
         nombre: "`series-previstas`: una fila por serie del plan, con lo de la rutina, lo que se dejó escrito y lo que se hizo",
         ejecutar: () => {
           const filas = filasSeriesPrevistas(expViaje(), "es");
-          const comun = { sesion_id: "v1", inicio_local: "2026-11-19 19:30", tipo_ejercicio: "peso_reps", precargado: 1 };
-          const press = { ...comun, orden_ejercicio: 1, ejercicio_id: PRESS, ejercicio: "Press de banca con barra", superserie: "ss_1", descanso_seg: 105 };
+          const comun = { sesion_id: "v1", inicio_local: "2026-11-19 19:30", rutina: "Torso A", tipo_ejercicio: "peso_reps", precargado: 1 };
+          const press = { ...comun, orden_ejercicio: 1, ejercicio_id: PRESS, ejercicio: "Press de banca con barra", superserie: "ss_1", descanso_seg: 105, nota_rutina: "agarre abierto" };
           return comparar({ anchos: [...new Set(filas.map((f) => f.length))], filas: filas.map((f) => conNombres(CABECERAS.seriesPrevistas, f)) }, {
-            anchos: [31],
+            anchos: [33],
             filas: [
               { ...press, serie: 1, tipo_serie: "calentamiento", kg: 20, reps: 12, kg_escrito: 20, reps_escrito: 12, hecha: 0 },
               {

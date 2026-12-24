@@ -10,7 +10,7 @@ import { ChevronLeft, ChevronRight, Pencil, Trash2, ClipboardList, X, Medal } fr
 import { t } from "i18n";
 import { camposDeTipo } from "entreno-ejercicios";
 import { resumenSesion, seriesConRecord, fechaLocal } from "entreno-calculo";
-import { compararConPlan } from "entreno-plan";
+import { compararConPlan, sustituidoPor } from "entreno-plan";
 import { mesDe } from "entreno-almacen";
 import { Field, inputStyle, ModalShell, ModalBtn } from "../comun/modal.jsx";
 import { BackLink } from "../comun/tarjetas.jsx";
@@ -170,8 +170,9 @@ function textoSeriesDelPlan({ previstas, hechas, anadidas }, idioma) {
 
 // Debajo del nombre de un ejercicio hecho: a cuál sustituyó ese día y cuántas de sus series previstas se hicieron.
 function PrevistoDelEjercicio({ ej, comparado, entreno, idioma }) {
+  const original = sustituidoPor(ej);
   const textos = [
-    ej.sustituyeA && t(idioma, "entreno.detalle.enLugarDe", { nombre: nombreDe(entreno, ej.sustituyeA, idioma) }),
+    original && t(idioma, "entreno.detalle.enLugarDe", { nombre: nombreDe(entreno, original, idioma) }),
     comparado && comparado.porEjercicio[ej.inst] && textoSeriesDelPlan(comparado.porEjercicio[ej.inst], idioma),
   ].filter(Boolean);
   return textos.length ? <TextoSuave style={{ fontSize: 12 }}>{textos.join(" · ")}</TextoSuave> : null;

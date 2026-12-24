@@ -40,7 +40,7 @@ import { PRESETS_COMIDAS } from "objetivos";
 import { ejercicioPorId } from "entreno-ejercicios";
 import { nombreEjercicio } from "entreno-nombres";
 import { duracionEfectiva, fechaLocal } from "entreno-calculo";
-import { emparejarPlan, seriesDelPlan, tienePlan } from "entreno-plan";
+import { emparejarPlan, seriesDelPlan, sustituidoPor, tienePlan } from "entreno-plan";
 import { entradasDecisiones } from "decisiones";
 import { estaHecha, respuestaDe } from "comida-real";
 import { crearXlsx } from "xlsx";
@@ -281,8 +281,8 @@ export const CABECERAS = {
     "nota_ejercicio", "prevista",
   ],
   seriesPrevistas: [
-    "sesion_id", "inicio_local", "orden_ejercicio", "ejercicio_id", "ejercicio", "tipo_ejercicio", "superserie", "descanso_seg",
-    "serie", "tipo_serie", "kg", "reps", "segundos", "km",
+    "sesion_id", "inicio_local", "rutina", "orden_ejercicio", "ejercicio_id", "ejercicio", "tipo_ejercicio", "superserie", "descanso_seg",
+    "nota_rutina", "serie", "tipo_serie", "kg", "reps", "segundos", "km",
     "precargado", "kg_escrito", "reps_escrito", "reps_izq_escrito", "reps_der_escrito", "segundos_escrito", "km_escrito",
     "hecha", "unida_por", "ejercicio_id_hecho", "orden_ejercicio_hecho", "serie_hecha", "tipo_serie_hecha",
     "kg_hecho", "reps_hecho", "segundos_hecho", "km_hecho",
@@ -388,7 +388,7 @@ export function filasSeries(exp, idioma) {
           valorNumero(sr.kg), valorNumero(sr.reps),
           valorNumero(lados ? sr.repsIzq : null), valorNumero(lados ? sr.repsDer : null),
           valorNumero(sr.seg), valorNumero(sr.km), valorNumero(sr.rir),
-          valorTexto(ej.sustituyeA), valorTexto(ej.superserie), valorTexto(ej.nota),
+          valorTexto(sustituidoPor(ej)), valorTexto(ej.superserie), valorTexto(ej.nota),
           siNo(conPlan ? delPlan.has(sr.id) : conPlan),
         ]);
       });
@@ -398,6 +398,7 @@ export function filasSeries(exp, idioma) {
 }
 
 // Lo previsto: una fila por serie del plan de cada entreno que lo tiene (logica/entreno-plan.js), con lo que se hizo de ella.
+// - `rutina` y `nota_rutina`: su nombre y la nota de ese ejercicio, como eran ese día.
 // - `kg`, `reps`, `segundos` y `km`: lo que decía la rutina.
 // - `…_escrito`: lo que la app dejó puesto en la casilla al empezar. `precargado` 0, o las casillas vacías: nada.
 // - `hecha`: 1 o 0. Las que se hicieron llevan `ejercicio_id_hecho` (otro, si se sustituyó), `orden_ejercicio_hecho` y `serie_hecha`,
@@ -422,9 +423,9 @@ export function filasSeriesPrevistas(exp, idioma) {
     const { previsto } = par;
     const e = ejercicioPorId(catalogo, previsto.ejercicioId);
     return par.series.map(({ prevista, hecha }, k) => [
-      valorTexto(s.id), horaLocal(s.inicio, s.zona) || null, i + 1, valorTexto(previsto.ejercicioId),
+      valorTexto(s.id), horaLocal(s.inicio, s.zona) || null, valorTexto(s.plan.nombre), i + 1, valorTexto(previsto.ejercicioId),
       valorTexto(nombreEjercicio(e || previsto.ejercicioId, idioma)), e ? valorTexto(e.tipo) : null,
-      valorTexto(previsto.superserie), valorNumero(previsto.descansoSeg), k + 1, valorTexto(prevista.tipo), ...numerosDe(prevista),
+      valorTexto(previsto.superserie), valorNumero(previsto.descansoSeg), valorTexto(previsto.nota), k + 1, valorTexto(prevista.tipo), ...numerosDe(prevista),
       ...escritoEn(s.plan, prevista), ...hechoDe(s, par, hecha),
     ]);
   }));

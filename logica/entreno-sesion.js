@@ -85,7 +85,7 @@ function ocurrenciaDe(lista, id, hasta = lista.length) {
 // lado). `descansoDe(id)` es el
 // descanso personalizado del ejercicio, si lo tiene: solo se usa si la rutina no trae uno (rutinas de
 // antes de G3 que aún no han pasado por migrarCatalogo).
-// Dos campos se ponen aquí y ya no cambian (ninguna función de este módulo los toca; diseño 19, §4):
+// Dos campos se ponen aquí y ya no cambian (diseño 19, §4), salvo la zona de un entreno al que se le escribe otra fecha al terminar:
 // - `plan`: lo que tocaba, serie a serie (logica/entreno-plan.js), o null en un entreno libre;
 // - `zona`: la zona horaria del aparato, que decide la pantalla (`inicio` va en UTC y no dice a qué hora local fue). Si el navegador no
 //   la da, el campo no va: «no se sabe».
@@ -103,7 +103,7 @@ export function nuevaSesion({ rutina = null, ahora, ajustes = {}, anteriorDe = (
     inicio: iso(ahora), fin: null, pausas: [],
     esfuerzo: null, nota: "", origen: "app", lote: null,
     ...(zona ? { zona } : {}),
-    plan: rutina ? planDeRutina(deRutina, ejercicios, !!ajustes.precargar) : null,
+    plan: rutina ? planDeRutina(rutina, ejercicios, !!ajustes.precargar) : null,
     ejercicios,
     descanso: null,
     actualizado: ms(ahora),
@@ -199,9 +199,12 @@ export function descansoAvisado(s) {
 // ---------- Ejercicios: sustituir, reordenar, nota ----------
 // «Sustituir solo hoy» (petición repetida en las reseñas: la máquina está ocupada): cambia el ejercicio
 // en esta sesión sin tocar la rutina. Se guarda cuál había (`sustituyeA`, el primero si se sustituye dos
-// veces) para que al terminar no cuente como un cambio de la rutina.
+// veces) para que al terminar no cuente como un cambio de la rutina. Si se vuelve al que había, no hay sustitución que recordar.
 export function sustituirHoy(s, inst, nuevoId) {
-  return cambiarEjercicio(s, inst, (ej) => ({ ...ej, ejercicioId: nuevoId, sustituyeA: ej.sustituyeA || ej.ejercicioId }));
+  return cambiarEjercicio(s, inst, (ej) => {
+    const original = ej.sustituyeA || ej.ejercicioId;
+    return { ...ej, ejercicioId: nuevoId, sustituyeA: original === nuevoId ? null : original };
+  });
 }
 
 export function reordenar(s, desde, hasta) {
@@ -230,11 +233,20 @@ export function reanudar(s, ahora) {
 export const estaPausada = (s) => (s.pausas || []).some((p) => p.fin === null);
 
 // ---------- Terminar ----------
+// La sesión con otra zona horaria; sin decir cuál (undefined), igual; con null, sin ella.
+function conZona(s, zona) {
+  if (zona === undefined) return s;
+  const { zona: _, ...sinZona } = s;
+  return zona ? { ...sinZona, zona } : sinZona;
+}
+
 // Lo que se guarda: solo las series hechas y los ejercicios que tienen alguna; cierra una pausa abierta,
 // pone la hora de fin y quita el descanso (que solo tiene sentido en curso). `inicio` (opcional) cambia la
 // fecha y hora del entreno (por si se apunta después): se mueve todo, conservando la duración. `gimnasio`
 // (G2, opcional): dónde se entrenó, texto libre (vacío = null).
-export function terminarSesion(s, ahora, { nombre, esfuerzo, nota, inicio, gimnasio } = {}) {
+// `zona`: la del aparato que termina. Solo cuenta si se cambia la fecha: la hora que se escribe es la de ese aparato, y con la zona de
+// donde se empezó, unas 08:15 tecleadas en Bogotá saldrían como las 14:15 de Madrid. Si el navegador no la da (null), «no se sabe».
+export function terminarSesion(s, ahora, { nombre, esfuerzo, nota, inicio, gimnasio, zona } = {}) {
   let t = ms(ahora);
   let cerrada = reanudar(s, ahora);
   let pausas = cerrada.pausas || [];
@@ -244,6 +256,7 @@ export function terminarSesion(s, ahora, { nombre, esfuerzo, nota, inicio, gimna
     inicioFinal = iso(ms(inicio));
     t += delta;
     pausas = pausas.map((p) => ({ inicio: iso(ms(p.inicio) + delta), fin: iso(ms(p.fin) + delta) }));
+    cerrada = conZona(cerrada, zona);
   }
   const ejercicios = cerrada.ejercicios
     .map((ej) => ({ ...ej, series: ej.series.filter((sr) => sr.hecha) }))

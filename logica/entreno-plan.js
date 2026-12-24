@@ -4,8 +4,10 @@
 // El problema: al terminar un entreno solo se guardan las series hechas, y la rutina de la que salió se puede cambiar después. A los
 // dos meses no se puede contestar «¿qué tocaba ese día y qué se hizo?»: una serie que se saltó no deja rastro. Por eso la sesión
 // lleva desde que se empieza una copia de lo que tocaba, que ya no cambia:
-//   plan: { precargado, ejercicios: [{ inst, ejercicioId, descansoSeg, superserie,
-//                                      series: [{ id, tipo, kg?, reps?, seg?, km?, propuesto? }] }] }
+//   plan: { nombre?, precargado, ejercicios: [{ inst, ejercicioId, descansoSeg, superserie, nota?,
+//                                               series: [{ id, tipo, kg?, reps?, seg?, km?, propuesto? }] }] }
+// - `nombre`, el de la rutina: el del entreno se puede cambiar, y la rutina, borrar. `nota`, la del ejercicio en la rutina («agarre
+//   abierto»): la de la sesión sale de ella, pero ese día se puede escribir otra encima. Los dos, solo si los hay;
 // - `series` es lo que decía la rutina (un número que no decía, no está);
 // - `propuesto`, lo que la app dejó escrito al precargar, **solo si es distinto** de lo que decía la rutina. Vacío (`{}`) quiere decir
 //   que no dejó nada escrito: pasa la primera vez que se hace una rutina, porque se precarga lo de la última vez y no la rutina. Sin
@@ -39,16 +41,19 @@ function propuestoEn(serie, prevista) {
   return { propuesto: { ...escrito, lados: true } };
 }
 
-// El plan de un entreno que empieza con una rutina. `deRutina`: los ejercicios de la rutina; `ejercicios`, los de la sesión recién
-// creada a partir de ellos, en el mismo orden (con sus series ya precargadas, si se precarga).
-export function planDeRutina(deRutina, ejercicios, precargado) {
+// El plan de un entreno que empieza con una rutina. `ejercicios`: los de la sesión recién creada a partir de los suyos, en el mismo orden
+// (con sus series ya precargadas, si se precarga).
+export function planDeRutina(rutina, ejercicios, precargado) {
+  const deRutina = rutina.ejercicios || [];
   return {
+    ...(rutina.nombre ? { nombre: rutina.nombre } : {}),
     precargado,
     ejercicios: ejercicios.map((ej, i) => ({
       inst: ej.inst,
       ejercicioId: ej.ejercicioId,
       descansoSeg: ej.descansoSeg,
       superserie: ej.superserie,
+      ...(deRutina[i].nota ? { nota: deRutina[i].nota } : {}),
       series: ej.series.map((serie, k) => {
         const prevista = plantillaSerie(((deRutina[i].series || [])[k]) || {});
         return { id: serie.id, ...prevista, ...(precargado ? propuestoEn(serie, prevista) : {}) };
@@ -65,6 +70,10 @@ export function tienePlan(sesion) {
   if (plan === null) return false;
   return plan && Array.isArray(plan.ejercicios) ? true : undefined;
 }
+
+// A cuál sustituyó ese día un ejercicio, o null. Quien sustituía y volvía al que había dejaba guardado que se sustituía a sí mismo
+// (`sustituirHoy` ya no lo hace, pero esos entrenos siguen ahí): no es una sustitución.
+export const sustituidoPor = (ej) => (ej.sustituyeA && ej.sustituyeA !== ej.ejercicioId ? ej.sustituyeA : null);
 
 const listaDe = (x) => (Array.isArray(x) ? x : []);
 const hechasDe = (ej) => listaDe(ej.series).filter((sr) => sr && sr.hecha);
