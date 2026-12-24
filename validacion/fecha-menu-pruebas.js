@@ -119,11 +119,15 @@ function grupoFechas() {
           const sinEntrada = fechaConocida(a, huecos(), []);
           const otro = fechaConocida(a, huecos("z"), historialM());
           const cambiada = fechaConocida(a, huecos(), [entrada("eM", huecos(), "2027-01-04")]);
+          // Otro menú con la misma fecha es otro (la pantalla vuelve a hoy), y uno sin fecha del que llega su entrada ya tiene dónde guardarla.
+          const otroIgual = fechaConocida(a, huecos("z"), [entrada("eZ", huecos("z"), M)]);
+          const llegaSinFecha = fechaConocida(fechaConocida(null, huecos(), []), huecos(), [entrada("eM", huecos())]);
           return comparar(
-            { a: json(a), igual: fechaConocida(a, huecos(), historialM()) === a, sinEntrada: sinEntrada === a, otro: json(otro), cambiada: cambiada.inicio, sinMenu: json(fechaConocida(null, null, [])) },
+            { a: json(a), igual: fechaConocida(a, huecos(), historialM()) === a, sinEntrada: sinEntrada === a, otro: json(otro), cambiada: cambiada.inicio, sinMenu: json(fechaConocida(null, null, [])), otroIgual: json(otroIgual), llegaSinFecha: json(llegaSinFecha) },
             {
               a: json({ hueco: "m1-Lunes", hayEntrada: true, inicio: M }), igual: true, sinEntrada: true, otro: json({ hueco: "z1-Lunes", hayEntrada: false, inicio: null }),
               cambiada: "2027-01-04", sinMenu: json({ hueco: null, hayEntrada: false, inicio: null }),
+              otroIgual: json({ hueco: "z1-Lunes", hayEntrada: true, inicio: M }), llegaSinFecha: json({ hueco: "m1-Lunes", hayEntrada: true, inicio: null }),
             }
           );
         },
@@ -197,8 +201,8 @@ function grupoNoLaHice() {
       {
         nombre: "Un día del menú solo tiene una cena: la de su fecha, no la de la otra semana",
         ejecutar: () => comparar(
-          { s1hoy: ver(1, "Jueves", "2026-12-31", DEL_27), s1ayer: ver(1, "Jueves", "2027-01-01", DEL_27), s2: ver(2, "Jueves", "2026-12-31", DEL_27), s2ayer: ver(2, "Jueves", "2027-01-08", DEL_27) },
-          { s1hoy: "hoy|m1-Jueves|2026-12-31", s1ayer: "ayer|m1-Jueves|2026-12-31", s2: "sin enlace", s2ayer: "ayer|m2-Jueves|2027-01-07" }
+          { s1hoy: ver(1, "Jueves", "2026-12-31", DEL_27), s1ayer: ver(1, "Jueves", "2027-01-01", DEL_27), s2: ver(2, "Jueves", "2026-12-31", DEL_27), s2ayer: ver(2, "Jueves", "2027-01-08", DEL_27), primerDia: ver(2, "Lunes", "2026-12-28", DEL_27), ultimoDia: ver(1, "Domingo", "2027-01-10", DEL_27) },
+          { s1hoy: "hoy|m1-Jueves|2026-12-31", s1ayer: "ayer|m1-Jueves|2026-12-31", s2: "sin enlace", s2ayer: "ayer|m2-Jueves|2027-01-07", primerDia: "sin enlace", ultimoDia: "sin enlace" }
         ),
       },
       {
@@ -248,12 +252,17 @@ function grupoNoLaHice() {
         ejecutar: () => {
           const corregido = [entrada("eM", huecos(), "2026-12-21", local(2026, 11, 20, 12))];
           const de = (slotId, extra = {}) => ({ hecha: false, slotId, semana: 1, dia: "Jueves", fechaMenu: "2026-12-31", planificado: null, ...extra });
+          // La misma comida, ayer, con el menú vuelto a poner hoy: ya no se sabría, pero lo guardado lo dice. Y sin fecha manda siempre lo guardado,
+          // aunque esté abierta la de la otra semana (la pantalla se abre en la 1).
+          const deHoy = [entrada("eM", huecos(), "2026-12-21", local(2027, 0, 1, 9))];
+          const sinFecha = [entrada("eM", huecos(), undefined, local(2026, 11, 20, 12))];
           return comparar(
             {
               otra: ver(2, "Jueves", "2026-12-31", corregido, de("m1-Jueves")), viejo: ver(2, "Jueves", "2026-12-31", corregido, de("viejo", { fechaMenu: "2026-12-24" })), viejoSinFecha: ver(2, "Jueves", "2026-12-31", corregido, de("viejo", { fechaMenu: undefined })),
               misma: ver(2, "Jueves", "2026-12-31", corregido, de("m2-Jueves", { fechaMenu: "2027-01-07" })), sinHueco: ver(2, "Jueves", "2026-12-31", corregido, de(null)),
+              ayerPuestoHoy: ver(2, "Jueves", "2027-01-01", deHoy, de("m2-Jueves")), sinFecha: ver(1, "Jueves", "2026-12-31", sinFecha, de("m2-Jueves", { semana: 2, fechaMenu: undefined })),
             },
-            { otra: "hoy|m2-Jueves|2026-12-31", viejo: "hoy|viejo|2026-12-24", viejoSinFecha: "hoy|viejo", misma: "hoy|m2-Jueves|2026-12-31", sinHueco: "hoy|m2-Jueves|2026-12-31" }
+            { otra: "hoy|m2-Jueves|2026-12-31", viejo: "hoy|viejo|2026-12-24", viejoSinFecha: "hoy|viejo", misma: "hoy|m2-Jueves|2026-12-31", sinHueco: "hoy|m2-Jueves|2026-12-31", ayerPuestoHoy: "ayer|m2-Jueves|2026-12-31", sinFecha: "hoy|m2-Jueves" }
           );
         },
       },
@@ -475,6 +484,21 @@ function grupoDosAparatos() {
           fecha(b, "e1", "2026-12-14"); await m.avanzar(5000);
           A.conectar(); await m.avanzar(3 * MIN);
           return comparar({ cola, enA, a: visto(a), b: visto(b), colas: estadosCola(a) + estadosCola(b), avisos: a.avisos.length + b.avisos.length }, { cola: "ponerInicioMenu:pendiente", enA: "e1:2027-01-04", a: "e1:2026-12-14", b: "e1:2026-12-14", colas: "", avisos: 0 });
+        },
+      },
+      {
+        // Son dos entradas distintas del historial: ninguno de los dos cambios tapa al otro en la cola.
+        nombre: "Sin conexión, los cambios de dos menús distintos no se juntan en uno",
+        ejecutar: async () => {
+          const { m, A, a, b, generar, fecha } = await dos();
+          await generar(a, E1);
+          await generar(a, E2);
+          A.desconectar();
+          fecha(a, "e1", "2026-12-21"); await m.avanzar(2000);
+          fecha(a, "e2", "2027-01-04"); await m.avanzar(2000);
+          const cola = estadosCola(a);
+          A.conectar(); await m.avanzar(3 * MIN);
+          return comparar({ cola, b: visto(b), colas: estadosCola(a) }, { cola: "ponerInicioMenu:pendiente,ponerInicioMenu:pendiente", b: "e2:2027-01-04,e1:2026-12-21", colas: "" });
         },
       },
       {

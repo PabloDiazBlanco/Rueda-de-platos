@@ -20,10 +20,9 @@ const DIAS_DEL_MENU = 14;
 const desdeElLunes = (fecha) => (new Date(fecha + "T12:00:00").getDay() + 6) % 7;
 const lunesDe = (fecha) => sumarDias(fecha, -desdeElLunes(fecha));
 
-// ¿Es un lunes de verdad? Vuelta a escribir tiene que ser la misma: «2026-02-30» se lee como el 2 de marzo, que es lunes, y mirando
-// solo el día de la semana se daría por buena.
-export const inicioValido = (x) =>
-  typeof x === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x) && sumarDias(x, 0) === x && desdeElLunes(x) === 0;
+// ¿Es un lunes de verdad? Vuelta a escribir tiene que ser la misma: así solo vale un texto «AAAA-MM-DD», y no «2026-02-30», que se lee
+// como el 2 de marzo, que es lunes, y mirando solo el día de la semana se daría por buena.
+export const inicioValido = (x) => sumarDias(x, 0) === x && desdeElLunes(x) === 0;
 
 // La entrada del historial de la que sale este menú: la que tiene su mismo primer hueco, o null. Aquí no vale `entradaActual`
 // (logica/menu-operaciones.js), que si ninguna cuadra da la primera: sería la fecha de otro menú.
