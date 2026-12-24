@@ -270,22 +270,25 @@ function grupoNoCambia() {
       },
       {
         // Empezado en Madrid a las 13:00 de allí (12:00 UTC) y terminado una hora después en Bogotá (UTC−5). Sin tocar la fecha, sigue siendo de
-        // Madrid. Si se escriben las 08:15 de Bogotá (13:15 UTC), son las 08:15, no las 14:15 de Madrid, y acaba a las 09:15.
+        // Madrid. Si se escriben las 08:15 de Bogotá (13:15 UTC), son las 08:15, no las 14:15 de Madrid, y acaba a las 09:15. La
+        // pausa, del minuto 10 al 20, se mueve con él: de 13:25 a 13:35 UTC.
         nombre: "Terminar en otra zona no cambia la del entreno, salvo si se escribe otra fecha: entonces, la de donde se escribe",
         ejecutar: () => {
-          const s = hacer(empezar(), 0, [1]);
+          const s = { ...hacer(empezar(), 0, [1]), pausas: [{ inicio: "2026-11-20T12:10:00.000Z", fin: "2026-11-20T12:20:00.000Z" }] };
           const con = (opciones) => {
             const fin = terminarSesion(s, EMPIEZA + 3600000, opciones);
-            return [fin.zona, horaLocal(fin.inicio, fin.zona).slice(11), horaLocal(fin.fin, fin.zona).slice(11)];
+            return [fin.zona, horaLocal(fin.inicio, fin.zona), horaLocal(fin.fin, fin.zona)];
           };
           const escrita = "2026-11-20T13:15:00.000Z";
           return comparar({
             sinTocar: con({ zona: "America/Bogota" }), laMisma: con({ zona: "America/Bogota", inicio: s.inicio }), escrita: con({ zona: "America/Bogota", inicio: escrita }),
             noSeSabe: "zona" in terminarSesion(s, EMPIEZA, { zona: null, inicio: escrita }), sinDecir: con({ inicio: escrita })[0],
+            pausas: terminarSesion(s, EMPIEZA + 3600000, { inicio: escrita }).pausas,
             plan: iguales(terminarSesion(s, EMPIEZA, { zona: "America/Bogota", inicio: escrita }).plan, s.plan),
           }, {
-            sinTocar: ["Europe/Madrid", "13:00", "14:00"], laMisma: ["Europe/Madrid", "13:00", "14:00"], escrita: ["America/Bogota", "08:15", "09:15"],
-            noSeSabe: false, sinDecir: "Europe/Madrid", plan: true,
+            sinTocar: ["Europe/Madrid", "2026-11-20 13:00", "2026-11-20 14:00"], laMisma: ["Europe/Madrid", "2026-11-20 13:00", "2026-11-20 14:00"],
+            escrita: ["America/Bogota", "2026-11-20 08:15", "2026-11-20 09:15"],
+            pausas: [{ inicio: "2026-11-20T13:25:00.000Z", fin: "2026-11-20T13:35:00.000Z" }], noSeSabe: false, sinDecir: "Europe/Madrid", plan: true,
           });
         },
       },
