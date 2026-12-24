@@ -131,7 +131,7 @@ function ComboAfinidad({ meal, data, onUpsertRule, idioma }) {
 // `registro`: lo guardado de esta comida si se marcó (ver logica/comida-real.js); `cambiosHoy`: los
 // cambios con que se marcó hoy este tipo de comida, para volver a abrir «Cambié algo» con ellos.
 // `onGuardarCambios(cambios)`: la marca como hecha con esos cambios. `noHecha`: lo de «No la hice» para el día de esta comida
-// ({ dia, esHoy, registro, onResponder }), o null si no es la de hoy ni la de ayer.
+// ({ dia, semana, esHoy, registro, onResponder }), o null si no es la de hoy ni la de ayer.
 export function MealDetailModal({ meal, data, onUpdateMeal, onUpsertRule, onClose, completadaHoy, onToggleCompletada, onGuardarCambios, registro, cambiosHoy, avisoDespensa, noHecha, idioma }) {
   const [cambiando, setCambiando] = useState(false);
   const components = mealComponents(data, meal);

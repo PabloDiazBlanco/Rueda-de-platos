@@ -18,7 +18,7 @@ import { CLAVE_DESPENSA, opComidaConDespensa, opEditar } from "despensa-operacio
 import { calcularListaNeta } from "lista-compra-neta";
 import { mealComponents, mealTotals } from "comida-calculo";
 import {
-  registroComida, registroNoHecha, huecoPropuesto, macrosPlanificadas, fechaDeNoHecha, estaHecha, macrosDe, respuestaDe, indiceRegistros,
+  registroComida, registroNoHecha, huecoDeNoHecha, huecoPropuesto, macrosPlanificadas, fechaDeNoHecha, estaHecha, macrosDe, respuestaDe, indiceRegistros,
   totalesComidaReal, totalesDiaReal, NO_COMI, OTRA_COSA,
 } from "comida-real";
 import { contarComidasCompletadas, cumplimientoMacrosMes, calcularResumenMensual } from "resumen-mensual";
@@ -46,6 +46,7 @@ const INGREDIENTES = [
 const DATA = { foods: FOODS, ingredients: INGREDIENTES, comidasCompletadas: {} };
 const PROPUESTO = { kcal: 600, prot: 44.4, fat: 4.8, carb: 93.6 };
 const BAJADO = { kcal: 320, prot: 38.8, fat: 4, carb: 31.2 };
+const ARROZ_BAJADO = { carbo: { antes: 1.5, ahora: 0.5 } };
 const CERO = { kcal: 0, prot: 0, fat: 0, carb: 0 };
 
 const hueco = (extra = {}) => ({ id: "m1", week: 1, day: "Lunes", mealType: "Cena", protein: "Pollo", carbo: "Arroz", verdura: "Brócoli", raciones: { protein: 1.2, carbo: 1.5 }, ...extra });
@@ -74,10 +75,10 @@ function grupoPlanificado() {
     grupo: "Lo planificado de las comidas: lo que propuso la app, al marcar",
     casos: [
       {
-        nombre: "«Hecha» después de bajar el arroz: comido 320 kcal, planificado 600, con la semana y el día del hueco",
+        nombre: "«Hecha» después de bajar el arroz: comido 320 kcal, planificado 600, qué ración se cambió y la semana y el día del hueco",
         ejecutar: () => comparar(
           { r: canon(registroComida(DATA, BAJADO_EN_EL_MENU, null, ANTES)) },
-          { r: canon({ hecha: true, slotId: "m1", semana: 1, dia: "Lunes", macros: BAJADO, planificado: PROPUESTO }) }
+          { r: canon({ hecha: true, slotId: "m1", semana: 1, dia: "Lunes", macros: BAJADO, planificado: PROPUESTO, raciones: ARROZ_BAJADO }) }
         ),
       },
       {
@@ -144,6 +145,37 @@ function grupoPlanificado() {
         },
       },
       {
+        // Sin tocar nada no hay `raciones`; subir y volver a dejar la propuesta, tampoco. El arroz sin ración apuntada en lo propuesto (vale
+        // 1) y bajado a 0: de 1 a 0. Sin saber qué se propuso, null: no es lo mismo que «no se cambió nada».
+        nombre: "Qué raciones se cambiaron con − y +: solo las distintas de lo propuesto, y null si no se sabe",
+        ejecutar: () => {
+          const de = (h, historial) => { const r = registroComida(DATA, h, null, historial); return "raciones" in r ? canon(r.raciones) : "no está"; };
+          const tocado = (raciones) => hueco({ raciones, _g: [1, "g"], _t: { carbo: [2, "x"] } });
+          const sinRaciones = [{ id: "e", slots: [hueco({ raciones: undefined })] }];
+          return comparar(
+            {
+              igual: de(tocado({ protein: 1.2, carbo: 1.5 }), ANTES), dos: de(tocado({ protein: 2, carbo: 0 }), ANTES),
+              deUna: de(tocado({ carbo: 0 }), sinRaciones), noSeSabe: de(tocado({ carbo: 0 }), []), intacto: de(hueco({ _g: [1, "g"] }), []),
+              noHecha: "raciones" in registroNoHecha(DATA, BAJADO_EN_EL_MENU, NO_COMI, { historial: ANTES, fecha: "2026-12-08", hoy: "2026-12-08" }),
+            },
+            {
+              igual: "no está", dos: canon({ protein: { antes: 1.2, ahora: 2 }, carbo: { antes: 1.5, ahora: 0 } }), deUna: canon({ carbo: { antes: 1, ahora: 0 } }),
+              noSeSabe: "null", intacto: "no está", noHecha: false,
+            }
+          );
+        },
+      },
+      {
+        // Con garbanzos el arroz va a la mitad: 150 g de pollo (150) + 40 g de arroz (140) + 60 g de los 120 de garbanzos a 240 kcal (144) =
+        // 434. Sin ellos en el catálogo no salen ni como línea, y quedarían 290: es null.
+        nombre: "Lo planificado con garbanzos: si ya no están en el catálogo, null y no la suma de lo demás",
+        ejecutar: () => {
+          const con = { ...DATA, foods: [...FOODS, { id: "garb", name: "Garbanzos", categoria: "legumbres", kcal: 240, prot: 8, fat: 3, carb: 30 }], ingredients: [...INGREDIENTES, { id: "i5", name: "Garbanzos", category: "especial", foodId: "garb", gramos: 120 }] };
+          const h = hueco({ raciones: {}, garbanzos: true });
+          return comparar({ con: macrosPlanificadas(con, h).kcal, sin: macrosPlanificadas(DATA, h) }, { con: 434, sin: null });
+        },
+      },
+      {
         // Tostada: 60 g de pan (150, 4,8, 1,2, 30) + 40 g de pollo (40, 8, 0,8, 0) = 190, 12,8, 2 y 30. Sin el arroz en el catálogo, con
         // el arroz sin gramos, sin el ingrediente o con un alimento de menos en el plato compuesto, la suma de lo que queda sería menos de lo propuesto.
         nombre: "Lo planificado se calcula entero o no se calcula: con algo que falte en el catálogo, null",
@@ -172,6 +204,7 @@ function grupoPlanificado() {
 function grupoRespuestas() {
   const HOY = "2026-12-08"; // martes
   const AYER = "2026-12-07"; // lunes
+  const guardarEn = (h, opciones) => registroNoHecha(DATA, h, NO_COMI, opciones);
   const guardar = (respuesta, fecha, historial = ANTES, h = BAJADO_EN_EL_MENU) => registroNoHecha(DATA, h, respuesta, { historial, fecha, hoy: HOY });
   return {
     grupo: "«No la hice»: qué se guarda, y para qué día",
@@ -214,9 +247,56 @@ function grupoRespuestas() {
           return comparar(
             {
               antes: puesto(2026, 11, 5, 12), hoy: puesto(2026, 11, 8, 9), sinMarca: guardar(NO_COMI, AYER, [], hueco()).slotId,
-              sinFecha: guardar(NO_COMI, AYER, historialDe(null)).slotId, fechaRota: guardar(NO_COMI, AYER, historialDe("nada")).slotId,
+              sinFecha: guardar(NO_COMI, AYER, historialDe(null), hueco()).slotId, fechaRota: guardar(NO_COMI, AYER, historialDe("nada"), hueco()).slotId,
             },
             { antes: "m1", hoy: null, sinMarca: null, sinFecha: null, fechaRota: null }
+          );
+        },
+      },
+      {
+        // Los días de diciembre de 2026: el 14 es lunes, el 19 sábado, el 20 domingo y el 21 lunes. Un menú puesto a partir del martes 15 puede ser
+        // para la semana del 21: el sábado y el domingo de esa semana no se sabe si ya se usaba. El del lunes 14, sí. Entre semana vale siempre
+        // el que se ve, y el domingo 27, el del 19 ya es de antes de su lunes (el 21).
+        nombre: "El fin de semana en que se hizo el menú no se sabe si la comida era la de ese día o la de la semana siguiente",
+        ejecutar: () => {
+          const D19 = [2026, 11, 19, 12];
+          const de = (day, fecha, hoy, ...cuando) => guardarEn(hueco({ day }), { historial: [{ id: "e", generatedAt: local(...cuando), slots: [hueco({ day })] }], fecha, hoy }).slotId;
+          return comparar(
+            {
+              lunesPorAyer: de("Domingo", "2026-12-20", "2026-12-21", ...D19), domingo: de("Domingo", "2026-12-20", "2026-12-20", ...D19), sabado: de("Sábado", "2026-12-19", "2026-12-19", ...D19),
+              domingoPorAyer: de("Sábado", "2026-12-19", "2026-12-20", 2026, 11, 15, 9), delLunes: de("Domingo", "2026-12-20", "2026-12-21", 2026, 11, 14, 9), deAntes: de("Domingo", "2026-12-20", "2026-12-21", 2026, 11, 11, 9),
+              viernes: de("Viernes", "2026-12-18", "2026-12-18", 2026, 11, 18, 9), siguiente: de("Domingo", "2026-12-27", "2026-12-28", ...D19),
+              sinFecha: guardarEn(hueco({ day: "Sábado" }), { historial: [], fecha: "2026-12-19", hoy: "2026-12-19" }).slotId,
+            },
+            { lunesPorAyer: null, domingo: null, sabado: null, domingoPorAyer: null, delLunes: "m1", deAntes: "m1", viernes: "m1", siguiente: "m1", sinFecha: "m1" }
+          );
+        },
+      },
+      {
+        // El menú A es del día 1. El 8 se generó otro y el 11 (viernes) se deshizo: vuelve A, con su `_g` del 11. La cena del jueves 10 era del
+        // otro. La del viernes, ya de A; y el lunes 14, la del domingo 13 no se sabe (A se puso esa semana, pasado el lunes).
+        nombre: "Después de «Deshacer», el menú cuenta desde que se volvió a poner, no desde que se generó",
+        ejecutar: () => {
+          const de = (day, fecha, hoy) => guardarEn(hueco({ day, _g: [new Date(2026, 11, 11, 9).getTime(), "d"] }), { historial: ANTES, fecha, hoy }).slotId;
+          return comparar({ ayer: de("Jueves", "2026-12-10", "2026-12-11"), hoy: de("Viernes", "2026-12-11", "2026-12-11"), domingo: de("Domingo", "2026-12-13", "2026-12-14"), despues: de("Lunes", "2026-12-14", "2026-12-15") }, { ayer: null, hoy: "m1", domingo: null, despues: "m1" });
+        },
+      },
+      {
+        // Ayer (lunes 7) se marcó con un menú de ese mismo día, y hoy no se sabría de qué comida era: lo guardado ayer lo dice. No vale si era la
+        // cena de otro día, ni si no decía cuál. Si hoy sí se sabe, manda la comida abierta.
+        nombre: "Corregir lo marcado ayer conserva de qué comida era y lo planificado; si no lo decía, sigue sin saberse",
+        ejecutar: () => {
+          const historial = historialDe(local(2026, 11, 7, 9));
+          const antes = { hecha: true, slotId: "viejo", semana: 2, dia: "Lunes", macros: BAJADO, planificado: { kcal: 430 } };
+          const de = (anterior, h = historial) => { const r = registroNoHecha(DATA, BAJADO_EN_EL_MENU, OTRA_COSA, { historial: h, fecha: AYER, hoy: HOY, anterior }); return canon([r.slotId, r.semana, r.dia, r.planificado]); };
+          const nada = canon([null, null, null, null]);
+          return comparar(
+            {
+              hecha: de(antes), noHecha: de({ hecha: false, slotId: "viejo", semana: 2, dia: "Lunes", planificado: null }), otroDia: de({ ...antes, dia: "Jueves" }), vieja: de({ hecha: true }), marca: de(true),
+              sinHueco: de({ hecha: false, otra: true, slotId: null, semana: null, dia: null, planificado: null }), seSabe: de(antes, ANTES),
+              nulo: huecoDeNoHecha(DATA, BAJADO_EN_EL_MENU, { historial, fecha: AYER, hoy: HOY }),
+            },
+            { hecha: canon(["viejo", 2, "Lunes", { kcal: 430 }]), noHecha: canon(["viejo", 2, "Lunes", null]), otroDia: nada, vieja: nada, marca: nada, sinHueco: nada, seSabe: canon(["m1", 1, "Lunes", PROPUESTO]), nulo: null }
           );
         },
       },
@@ -318,9 +398,11 @@ function grupoLectores() {
           const menu = [hueco(), hueco({ id: "m2" })];
           const dia = (r, hoy) => { const x = totalesDiaReal(con(r), menu, 1, "Lunes", hoy); return `${Math.round(x.kcal)}|${x.cambiadas}|${x.noComidas}`; };
           const una = totalesComidaReal(con(NADA), hueco(), indiceRegistros(con(NADA).comidasCompletadas, "2026-12-08"));
+          const x = totalesComidaReal(con(OTRA), hueco(), indiceRegistros(con(OTRA).comidasCompletadas, "2026-12-08"));
+          const deLaOtra = `${Math.round(x.kcal)}|${x.noComida}|${x.cambiada}|${x.otraCosa}`;
           return comparar(
-            { dia0: dia(NADA, "2026-12-07"), dia13: dia(NADA, "2026-12-20"), dia14: dia(NADA, "2026-12-21"), otra: dia(OTRA, "2026-12-08"), una: `${una.kcal}|${una.noComida}|${una.cambiada}` },
-            { dia0: "600|0|1", dia13: "600|0|1", dia14: "1200|0|0", otra: "1200|0|0", una: "0|true|false" }
+            { dia0: dia(NADA, "2026-12-07"), dia13: dia(NADA, "2026-12-20"), dia14: dia(NADA, "2026-12-21"), otra: dia(OTRA, "2026-12-08"), una: `${una.kcal}|${una.noComida}|${una.cambiada}|${una.otraCosa}`, laOtra: deLaOtra },
+            { dia0: "600|0|1", dia13: "600|0|1", dia14: "1200|0|0", otra: "1200|0|0", una: "0|true|false|false", laOtra: "600|false|false|true" }
           );
         },
       },

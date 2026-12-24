@@ -93,7 +93,7 @@ function perfilAlAzar(z) {
 // Un día con una comida hecha y otra que no se hizo («No la hice»): las dos marcas conviven, y ninguna migración puede tomar una
 // `hecha: false` por una comida sin marcar ni completarle lo que no se sabe.
 const diaDeComidas = (z) => ({
-  Comida: z.conNuevos({ hecha: true, slotId: "s1", ...z.trozo({ semana: () => 1, dia: () => "Lunes", macros: () => ({ kcal: 600 }), planificado: () => z.uno([null, { kcal: 700 }]), cambios: () => ({ carbo: { omitido: true, antes: z.uno([null, { foodId: "f_pasta", gramos: 80 }]) } }) }) }),
+  Comida: z.conNuevos({ hecha: true, slotId: "s1", ...z.trozo({ semana: () => 1, dia: () => "Lunes", macros: () => ({ kcal: 600 }), planificado: () => z.uno([null, { kcal: 700 }]), raciones: () => z.uno([null, { carbo: { antes: 1.4, ahora: 0 } }]), cambios: () => ({ carbo: { omitido: true, antes: z.uno([null, { foodId: "f_pasta", gramos: 80 }]) } }) }) }),
   Cena: z.conNuevos({ hecha: false, slotId: z.uno([null, "s2"]), planificado: null, ...(z.si() ? { otra: true } : { macros: { kcal: 0, prot: 0, fat: 0, carb: 0 } }) }),
 });
 

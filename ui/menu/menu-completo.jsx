@@ -5,7 +5,7 @@
 // las comidas completadas descuentan de la despensa (ver useDespensa, ui/estado/despensa.js).
 import React, { useState, useEffect } from "react";
 import { Shuffle, Undo2, Check } from "lucide-react";
-import { registroComida, registroNoHecha, fechaDeNoHecha, estaHecha, indiceRegistros, totalesComidaReal, totalesDiaReal } from "comida-real";
+import { registroComida, registroNoHecha, huecoDeNoHecha, fechaDeNoHecha, estaHecha, indiceRegistros, totalesComidaReal, totalesDiaReal } from "comida-real";
 import { fechaISO } from "peso";
 import { t } from "i18n";
 import { entradaActual } from "menu-operaciones";
@@ -56,6 +56,8 @@ export function MenuView({ menu, onGenerate, generando, onUndo, puedeDeshacer, m
   // «No la hice»: el día (hoy o ayer) sale de la comida abierta (fechaDeNoHecha); null en las demás, y el enlace no sale. Se
   // guarda para el día que dice el texto en pantalla, aunque entre pintarlo y tocarlo haya pasado la medianoche.
   const fechaNoHecha = selectedMeal ? fechaDeNoHecha(selectedMeal, hoyISO, (f) => diaDeHoy(new Date(f + "T12:00:00"))) : null;
+  // Con qué se decide de qué comida es la respuesta, igual para lo que dice el recuadro y para lo que se guarda.
+  const opcionesNoHecha = { historial: history, fecha: fechaNoHecha, hoy: hoyISO, anterior: marcadaEl(fechaNoHecha) };
   const registros = indiceRegistros(data.comidasCompletadas);
 
   // La línea que explica, en el detalle de la comida, qué pasa con la despensa al marcarla.
@@ -263,9 +265,9 @@ export function MenuView({ menu, onGenerate, generando, onUndo, puedeDeshacer, m
                       {t(idioma, "menu.cambiada")}
                     </span>
                   )}
-                  {totales.noComida && (
+                  {(totales.noComida || totales.otraCosa) && (
                     <span style={{ fontSize: 9.5, fontWeight: 700, color: "var(--ink-soft)", background: "var(--paper)", padding: "2px 6px", borderRadius: 20 }}>
-                      {t(idioma, "menu.noComida")}
+                      {t(idioma, totales.noComida ? "menu.noComida" : "menu.otraCosa")}
                     </span>
                   )}
                   {(totales.kcal > 0 || totales.noComida) && (
@@ -308,11 +310,12 @@ export function MenuView({ menu, onGenerate, generando, onUndo, puedeDeshacer, m
           noHecha={fechaNoHecha && {
             dia: selectedMeal.day,
             esHoy: fechaNoHecha === hoyISO,
+            semana: huecoDeNoHecha(data, selectedMeal, opcionesNoHecha)?.semana ?? null,
             registro: marcadaEl(fechaNoHecha),
             // `respuesta` null la quita. Si ese día estaba «Hecha», la sustituye y la despensa devuelve lo descontado.
             onResponder: (respuesta) => despensa.marcarComida(
               selectedMeal,
-              respuesta ? registroNoHecha(data, selectedMeal, respuesta, { historial: history, fecha: fechaNoHecha, hoy: hoyISO }) : null,
+              respuesta ? registroNoHecha(data, selectedMeal, respuesta, opcionesNoHecha) : null,
               fechaNoHecha,
             ),
           }}

@@ -23,7 +23,7 @@ async function marcaEnElEmulador(uid, fecha, tipo) {
   const mes = await leerClave(uid, claveMesComidas(fecha));
   return mes?.comidasCompletadas?.[fecha]?.[tipo] ?? null;
 }
-const recuadro = (pagina) => pagina.getByRole("group", { name: /\((hoy|ayer)\)$/ });
+const recuadro = (pagina) => pagina.getByRole("group", { name: /\((hoy|ayer)\)/ });
 // El día en el selector del menú: «Lunes», o «Lunes (hoy)» si es el de hoy.
 const verDia = (pagina, dia) => pagina.getByRole("button", { name: new RegExp(`^${dia}( \\(hoy\\))?$`) }).click();
 
@@ -67,7 +67,7 @@ test("«No la hice»: hoy y ayer, en dos aparatos, con la despensa y la descarga
   await filaComida(b, "Comida").click();
   await expect(botonMarcar(b)).toHaveText("Completada hoy", { timeout: LLEGA_EN });
   await boton(b, "No la hice").click();
-  await expect(recuadro(b)).toContainText(`Comida del ${nombreDelDia(hoy).toLowerCase()} (hoy)`);
+  await expect(recuadro(b)).toContainText(`Comida del ${nombreDelDia(hoy).toLowerCase()} (hoy) · Semana 1`);
   await expect(recuadro(b)).toContainText("Ese día está marcada como hecha");
   await boton(b, "No comí").click();
   await expect(botonMarcar(b)).toHaveText("Marcar como completada hoy");
@@ -95,6 +95,9 @@ test("«No la hice»: hoy y ayer, en dos aparatos, con la despensa y la descarga
   await filaComida(a, "Cena").click();
   await boton(a, "No la hice").click();
   await expect(recuadro(a)).toContainText(`Cena del ${nombreDelDia(ayer).toLowerCase()} (ayer)`);
+  // El menú es de hoy: ayer tocaba otra cosa, y lo dice.
+  await expect(recuadro(a)).not.toContainText("Semana");
+  await expect(recuadro(a)).toContainText("El menú no tiene fechas");
   await boton(a, "Comí otra cosa").click();
   await expect(boton(a, "Comí otra cosa")).toHaveAttribute("aria-pressed", "true");
   await expect(indicadorGuardado(a)).toHaveText("Se guardará al volver la conexión", { timeout: LLEGA_EN });

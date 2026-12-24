@@ -5,7 +5,8 @@
 // sin marcar, en cambio, no dice ni que se saltara: pudo olvidarse apuntarla.
 //
 // Vale para hoy y para ayer (que no se cenó se sabe al acabar el día), y el día sale de la comida abierta, sin elegirlo
-// (`fechaDeNoHecha`): por eso el recuadro dice siempre qué se está marcando, «Cena del lunes (ayer)». Con una respuesta puesta el
+// (`fechaDeNoHecha`): por eso el recuadro dice siempre qué se está marcando, «Cena del lunes (ayer) · Semana 1». Si no se sabe qué
+// comida del menú era (`semana` null; huecoDeNoHecha), lo dice en vez de la semana. Con una respuesta puesta el
 // recuadro sale ya abierto, y tocarla otra vez la quita. Aquí solo se pinta: qué se guarda lo decide MenuView.
 import React, { useEffect, useRef, useState } from "react";
 import { estaHecha, respuestaDe, NO_COMI, OTRA_COSA } from "comida-real";
@@ -13,30 +14,37 @@ import { t } from "i18n";
 import { FUENTE_TEXTO } from "../estilos.js";
 
 // El nombre de la comida y su día. Cada idioma usa las palabras que le hacen falta, en mayúscula o a media frase.
-function titulo(idioma, { mealType, dia, esHoy }) {
+function titulo(idioma, { mealType, dia, semana, esHoy }) {
   const comida = t(idioma, "mealType." + mealType);
   const nombreDia = t(idioma, "dia." + dia);
-  return t(idioma, "noHecha.titulo", {
+  const nombre = t(idioma, "noHecha.titulo", {
     comida, comidaMinuscula: comida.toLowerCase(), dia: nombreDia, diaMinuscula: nombreDia.toLowerCase(),
     cuando: t(idioma, esHoy ? "menu.dia.hoy" : "noHecha.ayer"),
   });
+  return semana ? `${nombre} · ${t(idioma, "menu.semana", { n: semana })}` : nombre;
 }
 
-// La línea de debajo de las respuestas: con una puesta, cómo quitarla; sin ninguna, que ese día está hecha (y se cambiaría) y qué
+// Las líneas de debajo de las respuestas. Si no se sabe qué comida del menú era, que el menú y la compra no se tocan. Con una puesta, cómo quitarla; sin ninguna, que ese día está hecha (y se cambiaría) y qué
 // pierde «Comí otra cosa». Lo de «Cambié algo» solo se dice hoy: esos dos botones marcan siempre el día de hoy.
-function ayudas(idioma, { registro, respuesta, esHoy }) {
-  if (respuesta) return [t(idioma, "noHecha.quitar")];
-  const aviso = t(idioma, esHoy ? "noHecha.avisoHoy" : "noHecha.avisoAyer");
-  return estaHecha(registro) ? [t(idioma, "noHecha.estaHecha"), aviso] : [aviso];
+function ayudas(idioma, { registro, respuesta, semana, esHoy }) {
+  const sinComida = semana ? [] : [t(idioma, "noHecha.sinComida")];
+  if (respuesta) return [...sinComida, t(idioma, "noHecha.quitar")];
+  const hecha = estaHecha(registro) ? [t(idioma, "noHecha.estaHecha")] : [];
+  return [...hecha, t(idioma, esHoy ? "noHecha.avisoHoy" : "noHecha.avisoAyer"), ...sinComida];
 }
 
-export function NoLaHice({ mealType, dia, esHoy, registro, onResponder, idioma }) {
+export function NoLaHice({ mealType, dia, semana: semanaAbierta, esHoy, registro, onResponder, idioma }) {
   const [abierto, setAbierto] = useState(false);
   const respuesta = respuestaDe(registro);
-  // El enlace es lo último del detalle: en un móvil bajo, al tocarlo, las respuestas quedarían por debajo de lo que se ve.
+  // Con una respuesta puesta, la semana es la que se guardó: puede estar abierta la misma comida de la otra semana.
+  const semana = respuesta ? registro.semana : semanaAbierta;
+  // El enlace es lo último del detalle: en un móvil bajo, al tocarlo, las respuestas quedarían por debajo de lo que se ve. Y como el
+  // enlace desaparece, el foco pasa al recuadro: sin eso, con teclado o lector de pantalla se perdería al principio de la página.
   const recuadro = useRef(null);
   useEffect(() => {
-    if (abierto && recuadro.current) recuadro.current.scrollIntoView({ block: "nearest" });
+    if (!abierto || !recuadro.current) return;
+    recuadro.current.focus({ preventScroll: true });
+    recuadro.current.scrollIntoView({ block: "nearest" });
   }, [abierto]);
 
   if (!abierto && !respuesta) {
@@ -55,7 +63,7 @@ export function NoLaHice({ mealType, dia, esHoy, registro, onResponder, idioma }
     );
   }
 
-  const nombre = titulo(idioma, { mealType, dia, esHoy });
+  const nombre = titulo(idioma, { mealType, dia, semana, esHoy });
   const boton = (valor, texto) => {
     const puesta = respuesta === valor;
     return (
@@ -78,13 +86,13 @@ export function NoLaHice({ mealType, dia, esHoy, registro, onResponder, idioma }
   };
 
   return (
-    <div ref={recuadro} role="group" aria-label={nombre} style={{ marginTop: 12, padding: "11px 12px", borderRadius: 10, border: "1px solid var(--line)", fontFamily: FUENTE_TEXTO }}>
+    <div ref={recuadro} tabIndex={-1} role="group" aria-label={nombre} style={{ marginTop: 12, padding: "11px 12px", borderRadius: 10, border: "1px solid var(--line)", fontFamily: FUENTE_TEXTO }}>
       <div style={{ fontSize: 12.5, fontWeight: 700, color: "var(--ink)", marginBottom: 8 }}>{nombre}</div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         {boton(NO_COMI, t(idioma, "noHecha.noComi"))}
         {boton(OTRA_COSA, t(idioma, "noHecha.otraCosa"))}
       </div>
-      {ayudas(idioma, { registro, respuesta, esHoy }).map((texto) => (
+      {ayudas(idioma, { registro, respuesta, semana, esHoy }).map((texto) => (
         <div key={texto} style={{ fontSize: 11, color: "var(--ink-soft)", marginTop: 8, lineHeight: 1.45 }}>{texto}</div>
       ))}
     </div>
