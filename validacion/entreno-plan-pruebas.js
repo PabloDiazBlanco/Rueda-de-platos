@@ -329,6 +329,29 @@ function grupoComparar() {
         },
       },
       {
+        // El press vuelve con el calentamiento y dos series, y se hacen solo las dos: al calentamiento previsto no se le da una normal.
+        nombre: "En un ejercicio vuelto a añadir, el calentamiento que no se hizo no se da por hecho",
+        ejecutar: () => {
+          const s = empezar();
+          const fin = terminar(hacer(anadirEjercicios(quitarEjercicio(s, inst(s, 0)), [PRESS], conAjustes), 2, [1, 2]));
+          return comparar(emparejarPlan(fin)[0].series.map((x) => x.hecha && x.hecha.kg), [null, 60, 62.5, null]);
+        },
+      },
+      {
+        // Así es un entreno en curso: una serie sin marcar no está hecha. Y con el press del plan sin tocar y otro añadido con una serie
+        // hecha, cuenta el que se hizo, igual que al terminar (que quita lo no hecho).
+        nombre: "Con series sin marcar solo cuentan las hechas, y un ejercicio sin ninguna es como si no estuviera",
+        ejecutar: () => {
+          const s = empezar();
+          const otro = hacer(anadirEjercicios(s, [PRESS], conAjustes), 3, [1]);
+          return comparar({ aMedias: enCorto(hacer(s, 0, [1])), otro: enCorto(otro), terminado: enCorto(terminar(otro)) }, {
+            aMedias: "todo 1/6+0 | press 1/3+0 | jalon 0/0+0 | curl 0/0+0 | falta jalon 2 | falta curl 1",
+            otro: "todo 1/6+0 | press 0/0+0 | jalon 0/0+0 | curl 0/0+0 | press 1/3+0 | falta jalon 2 | falta curl 1",
+            terminado: "todo 1/6+0 | press 1/3+0 | falta jalon 2 | falta curl 1",
+          });
+        },
+      },
+      {
         nombre: "Quitado, vuelto a añadir y sustituido solo hoy: se une por el que sustituía",
         ejecutar: () => {
           let s = empezar();
@@ -482,6 +505,30 @@ function grupoDescarga() {
               },
             ],
           });
+        },
+      },
+      {
+        // «exp_1» es un ejercicio propio; «exp_9» ya no está en el catálogo (sale su id, sin tipo). De las tres series del primero, una está
+        // dañada y otra sin marcar: la hecha es la 1.ª de `series`. Sin hora de fin no hay duración, y no es 0.
+        nombre: "Ejercicios propios, uno que ya no está, series sin marcar y un entreno sin hora de fin",
+        ejecutar: () => {
+          const previsto = (donde, ejercicioId, ids) => ({ inst: donde, ejercicioId, series: ids.map((id) => ({ id, tipo: "normal", kg: 30 })) });
+          const sesion = {
+            id: "v5", inicio: aLas(9), fin: null, plan: { precargado: false, ejercicios: [previsto("i1", "exp_1", ["p0", "p1"]), previsto("i2", "exp_9", ["p2"])] },
+            ejercicios: [{ inst: "i1", ejercicioId: "exp_1", series: [null, { ...hecha("p0", 30, 8), hecha: false }, hecha("p1", 30, 8)] }],
+          };
+          const exp = construirExportacion({
+            ahora: EMPIEZA, idioma: "es", cuenta: {}, datos: {}, menus: {}, cuerpo: {},
+            entreno: { catalogo: { propios: [{ id: "exp_1", nombre: "Mi remo", tipo: "peso_reps" }] }, meses: [{ sesiones: [sesion] }] },
+          });
+          const previstas = filasSeriesPrevistas(exp, "es").map((f) => conNombres(CABECERAS.seriesPrevistas, f));
+          return comparar(
+            {
+              previstas: previstas.map((f) => [f.ejercicio, f.tipo_ejercicio, f.hecha, f.serie_hecha]), series: filasSeries(exp, "es").length,
+              duracion: conNombres(CABECERAS.entrenos, filasEntrenos(exp)[0]).duracion_seg,
+            },
+            { previstas: [["Mi remo", "peso_reps", 0, undefined], ["Mi remo", "peso_reps", 1, 1], ["exp_9", undefined, 0, undefined]], series: 1, duracion: undefined }
+          );
         },
       },
       {
