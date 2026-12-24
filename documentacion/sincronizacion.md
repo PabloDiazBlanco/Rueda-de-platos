@@ -205,8 +205,12 @@ Qué guarda y con qué fecha: `diccionario-datos.md`, 5.7. Las reglas, en `logic
   de su `creada`. Una fecha a más de 24 h por delante se recorta, como los sellos.
 - **La cola junta dos `editarPerfil` solo si son del mismo día** (el día va en sus `datos`): dos pesos puestos sin conexión en días
   distintos quedan los dos.
-- **Abrir la app puede escribir una vez**: `apuntarDecisiones` (`ui/estado/datos.js`) manda `ponerDecisionesAlDia` al cargar y al volver a la
-  app, y solo si `opDecisionesAlDia` dice que falta algo (la foto inicial, un cambio de una copia vieja, otra zona).
+- **Abrir la app puede escribir una vez**: `apuntarDecisiones` (`ui/estado/datos.js`) manda `ponerDecisionesAlDia` al cargar, al volver a la
+  app y al terminar el alta, y solo si `opDecisionesAlDia` dice que falta algo (la foto inicial, un cambio de una copia vieja, otra zona).
+- **Abrir la app nunca reordena ni borra.** Si un dato tiene una entrada o un sello a más de 24 h por delante, uno de los dos relojes va mal
+  y no se sabe cuál: se deja como está. Con el reloj atrasado, «lo del futuro» son los cambios buenos. Solo un cambio de la persona toca
+  esas entradas, solo las del dato que cambia (y las de la zona), y las guarda en `apartadas`.
+- **La zona renueva su sello solo si cambia.**
 - **Nunca se manda al recibir cambios.** Con dos aparatos abiertos en zonas distintas, cada uno contestaría al otro sin fin. Así, apunta
   quien se abre o vuelve a primer plano, y el otro calla.
 

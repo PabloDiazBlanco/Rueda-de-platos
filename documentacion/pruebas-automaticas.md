@@ -393,8 +393,9 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
   último, sin los campos del motor, y sin conexión sin descargar nada; y «Repetir cuestionario» en uno, que lleva a los
   dos al cuestionario.
 - `decisiones.spec.mjs` (el historial de decisiones): el alta y un cambio de etapa quedan con la fecha de hoy, y el otro
-  aparato lo ve en «Tus etapas» sin recargar; volver a la app y recargar no escribe nada; y un aparato en Tokio y otro en
-  Madrid (`aparatos.abrir("B", { timezoneId })`) no se contestan: la zona solo se apunta al abrir o volver.
+  aparato lo ve en «Tus etapas» sin recargar; volver a la app y recargar no escribe nada; un aparato con el reloj 120 días
+  atrasado que solo abre la app no toca el historial; y un aparato en Tokio y otro en
+  Madrid (`aparatos.abrir("B", { timezoneId })`) no se contestan: la zona solo se apunta al terminar el alta, abrir o volver.
 - `menus-despensa.spec.mjs` (la guía de S4, y la prueba 5 de S2b): generar y confirmar el menú en uno y verlo en el otro;
   la lista de la compra tachada sin conexión que entra en la despensa del otro; «Hecha» en uno que descuenta de la
   despensa del otro y desmarcarla que lo devuelve; un recuento sin conexión que llega a la nube después de un descuento

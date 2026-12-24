@@ -329,20 +329,24 @@ ese dato no estaba puesto.
 |---|---|
 | `objetivo`, `calibracionKcal`, `palBase`, `entrenamientos`, `diasEntreno`, `horaEntreno`, `entrenoComida`, `repartoComidas`, `presetComidas`, `peso`, `altura` | El valor del campo de `perfil` del mismo nombre (5.1), con su misma forma. Clase D; salud, la de su campo |
 | `objetivos` | Los objetivos de ese día, como en 5.2 (calculados: clase C) |
-| `zona` | Zona horaria del aparato (nombre IANA, `Europe/Madrid`). Solo se apunta al abrir la app o volver a ella, cuando no es la última. Origen Sis |
+| `zona` | Zona horaria del aparato (nombre IANA, `Europe/Madrid`). Se apunta al terminar el alta y al abrir la app o volver a ella, cuando no es la última. Una misma zona puede salir con dos nombres (`Asia/Calcutta`, `Asia/Kolkata`) según el navegador. Origen Sis |
+| `apartadas` | No es un dato, sino una lista: `[{ dato, desde, valor, apartada }]`, entradas quitadas de su sitio por ser posteriores a mañana cuando la persona cambió ese dato (`apartada`: ese día). Uno de los dos relojes iba mal y no se sabe cuál: **si son muchas y con fechas creíbles, las buenas son estas**. Casi nadie la tiene |
 
 No se siguen el nombre, el sexo, el año de nacimiento, el avatar, el idioma ni los avisos.
 
 **Con qué fecha**: el día local del aparato al hacer el cambio (viaja en la operación). La primera vez se apunta además lo que ya había:
-con la fecha de su sello (`_sellos`), si la hay, o como `inicio`. Lo cambiado desde una copia vieja de la app, que no sabe del historial,
-se apunta con la fecha de su sello la próxima vez que lo toque una nueva; si no hay sello, con la de ese momento, para no perder el valor
-de antes.
+con la fecha de su sello (`_sellos`), si la hay, o como `inicio`. La de los `objetivos` es la del
+último dato que entra en su cálculo (no la del idioma o el nombre). Lo cambiado desde una copia vieja de la app, que no sabe del
+historial, se apunta con la fecha de su sello la próxima vez que se abra una nueva; si no hay sello, o es anterior a lo ya apuntado, con la
+de ese momento, para no perder el valor de antes. Un perfil muy antiguo con `actividad` apunta su `palBase` equivalente.
 
 **Lo que hay que saber antes de usarlo**:
 - la precisión es de **un día**, y de un día queda solo el último valor. Las fechas no retroceden: tras volar hacia el oeste, un
   cambio puede quedar en el día anterior ya apuntado, que es posterior al del calendario de allí;
 - las fechas que salen de un sello o de una operación de antes (sin su día) son días **UTC**, no locales: a medianoche pueden ir un día
   adelante o atrás;
+- con el reloj de un aparato a más de un día de la hora real, sus cambios quedan con esa fecha mala, y puede haber `apartadas`;
+- unos objetivos que cambiaron solo por el cambio de año (la edad: 6-10 kcal) pueden llevar una fecha anterior;
 - de dos cambios seguidos desde una copia vieja queda el último;
 - un cambio que pierde frente a otro más nuevo de otro aparato solo queda en el historial si llegó antes que él;
 - `objetivos` son los que la app tenía guardados, con los que trabajaban los menús. Si se recalibran las fórmulas, los nuevos entran con

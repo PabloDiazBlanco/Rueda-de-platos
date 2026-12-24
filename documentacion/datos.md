@@ -131,7 +131,8 @@ mis datos» y de los estudios: **si cambias la forma de algo guardado, actualíz
 | `rueda-de-platos:push-token-v1` | nadie: `auth-bootstrap.jsx` solo lo borra (texto plano; retirado, R8: las reglas ya no lo aceptan) | — | — | no |
 
 `data-v1` lleva `{ version, foods, ingredients, blocks, rules, perfil, perfilOnboardingDone, objetivos, pesoTracking,
-listaCompra, listaCompraSimple, comidasDesde, comidasHasta }` (los grupos del catálogo, `blocks`, y los números de cada plato de
+listaCompra, listaCompraSimple, comidasDesde, comidasHasta, decisiones }` (`decisiones`, el historial de las decisiones del perfil y la
+zona horaria, es opcional y tampoco sube la versión: `diccionario-datos.md`, 5.7; los grupos del catálogo, `blocks`, y los números de cada plato de
 un grupo semanal, `vecesSemanas`, campo opcional que no sube la versión: `menu.md`, «Grupos del catálogo»). En la versión 1
 (antes de la mudanza) lleva también `comidasCompletadas`, que crecía ≈ 150 KB al año marcando todas las comidas (el límite de
 un documento es 1 MiB); desde la 2 (R4, S5b) las comidas van a un documento por mes, ~20 KB el mes lleno, y `data-v1` deja de

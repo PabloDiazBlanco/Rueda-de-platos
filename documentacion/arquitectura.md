@@ -186,7 +186,7 @@ peso.js                seguimiento de peso: tendencia, cambios atípicos, ciclos
 salud-publica.js       resumenNutrientesSemana: sal, azúcares y fibra contra los umbrales de la OMS
 resumen-mensual.js     calcularResumenMensual, pesoEnMes, cumplimientoMacrosMes, etapaAlAcabarElMes
 decisiones.js          el historial de las decisiones del perfil y de la zona horaria (`decisiones` de data-v1): decisionesTras
-                         (lo que escribe cada operación), y para leerlo valorEnFecha, objetivosDelDia, comidasDelDia y etapasDe
+                         (lo que escribe cada cambio del perfil) y decisionesAlAbrir (al abrir la app), y para leerlo valorEnFecha, objetivosDelDia, comidasDelDia y etapasDe
 i18n.js                diccionario de textos por idioma (es, en, ca, gl, eu) y la función t()
 datos-iniciales.js     FOODS_SEED, CATEGORIAS_ALIMENTOS, initialData (cuenta nueva)
 cuestionario.js        opciones del cuestionario de alta y construirIngredientesDesdeCuestionario (con la
@@ -343,7 +343,7 @@ nada:
 | `entreno-almacen` | entreno-calculo, versiones |
 | `entreno-operaciones` | sincro-sellos, sincro-operaciones (los resultados), entreno-almacen, entreno-ejercicios (`ejercicioPorId`, al rehacer el índice), datos-operaciones (`cambiosEntre`, `cambiosParaEditar`: lo que manda cada pantalla, como en data-v1) |
 | `informes` | entreno-calculo, objetivos (solo lee), resumen-mensual |
-| `decisiones` | sincro-sellos (`selloEfectivo`, `iguales`) |
+| `decisiones` | sincro-sellos (`selloDe`, `iguales`), objetivos (`NIVELES_ACTIVIDAD_LEGACY`) |
 | `resumen-mensual` | decisiones |
 | `cuerpo-series` | entreno-calculo, periodo |
 | `gimnasio` | entreno-calculo (fechas) |
