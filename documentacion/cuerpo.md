@@ -91,7 +91,8 @@ hacen nada. Lo que cambia con dos aparatos, por diseño:
 
 - **La serie de cada día** (`construirSerie`, grupo «Cuerpo: la serie de cada día y la estadística honesta»):
   peso (sin atípicos), kcal y macros **solo de los días con todas las comidas marcadas y sus macros** (como
-  `cumplimientoMacrosMes`), % de comidas hechas, entrenos, volumen (t), esfuerzo, duración, 1RM estimado por
+  `cumplimientoMacrosMes`; una marcada «No comí» son 0 kcal conocidas, y con «Comí otra cosa» ese día no tiene kcal: `menu.md`),
+  % de comidas hechas (las «No la hice» no lo son), entrenos, volumen (t), esfuerzo, duración, 1RM estimado por
   ejercicio, series por músculo, récords (por la fecha del índice), sueño, pasos y la fase del ciclo (**solo
   si se pasa el período**, que vive en el dispositivo: `leerPeriodoLocal`, con perfil de mujer). Como mucho
   dos años hacia atrás (`primerDiaPosible`: el inicio de la semana de hace `DIAS_MAXIMOS` días). Las comidas van por meses
@@ -131,7 +132,8 @@ hacen nada. Lo que cambia con dos aparatos, por diseño:
   `fooddraft:resumen-lado`). Nutrición: comidas hechas y objetivo, **cumplimiento de macros**
   (`cumplimientoMacrosMes`: de los días con todas las comidas marcadas y sus macros guardadas, en cuántos se
   llegó al 90 % del objetivo de proteína, carbohidratos y grasa; **cada día se juzga con los objetivos y el reparto que
-  tenía ese día**, del historial de decisiones, y con los de ahora si no se saben), la etapa con la que acabó un mes pasado (solo si se
+  tenía ese día**, del historial de decisiones, y con los de ahora si no se saben; un día con «Comí otra cosa» no se juzga, y
+  «No comí» sí, con sus 0 kcal), la etapa con la que acabó un mes pasado (solo si se
   sabe su fecha; si no, el objetivo de ahora) y Peso (premium, porque sale del
   seguimiento de peso), con botón «Gráfica» en Nutrición y Peso y la grasa en oliva. Las comidas del mes elegido se
   usan mientras está la pantalla (R4, S5b): hasta tener la foto del servidor, «Cargando…»; si no se pueden leer,

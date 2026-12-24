@@ -68,6 +68,10 @@ casillas en `data.listaCompraSimple`):
   descontado (`despensa.consumos`). Una comida con consumo ya no cuenta como pendiente: nada se cuenta dos
   veces. Si se marca con «Cambié algo», se devuelve lo descontado antes y se descuenta lo comido de verdad
   (`necesidadesComidaReal`). Solo se descuenta con un menú confirmado.
+- **«No la hice» no descuenta nada y devuelve lo que «Hecha» hubiera descontado.** Deja su consumo vacío (`items: []`) con el `slotId`
+  de la comida: ya no está pendiente y sale de la lista de la compra. Si no se sabe qué comida era (`slotId: null`; ver `menu.md`),
+  ninguna sale de la lista. Con el menú sin confirmar y sin nada descontado, no toca la despensa. Lo que se descontó en un menú que
+  ya no es el confirmado no se devuelve: confirmar otro recorta los consumos del anterior (`confirmarMenu`).
 - Las dos listas de la compra tienen el botón Compartir (ver `menu.md`).
 
 **Con el motor de sincronización** (desde R4, S4b; `sincronizacion.md`, «La despensa en el motor»; diseño en
@@ -92,7 +96,10 @@ aunque se cierre la app). Las cantidades, con dos aparatos (decisión D2 de Pabl
   lo comprado entra en casa sin tachar nada en la lista nueva (D3). Destachar en una lista que ya no es la de ahora no
   hace nada. La misma fila tachada en los dos aparatos es una sola compra.
 - **Marcar una comida** es una sola operación con la marca: si la marca no se aplica (un desmarcar más nuevo del otro
-  aparato), no se descuenta nada. «Cambié algo» descuenta lo nuevo con la hora de la comida.
+  aparato), no se descuenta nada. «Cambié algo» descuenta lo nuevo con la hora de la comida. «No la hice» usa las mismas
+  operaciones con una lista vacía, y la manda aunque no vea ningún consumo si el menú está confirmado: otro aparato pudo marcarla
+  «Hecha» sin que este lo sepa. Pasar de «No la hice» a «Hecha» **no** hereda la hora de la primera (`desde: null`): un recuento
+  hecho entre las dos es anterior a la comida, y heredándola no se descontaría nada.
 - Dos «añadir arroz» a la misma zona desde dos aparatos sin verse acaban en una entrada con la suma. La lista de limpieza ya
   no alterna: tachar es «pon».
 

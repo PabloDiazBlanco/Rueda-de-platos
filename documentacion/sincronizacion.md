@@ -975,6 +975,9 @@ Lo que el motor da al registro de errores (`alError`) queda en `errores` de cada
 `validacion/decisiones-pruebas.js` (tres grupos «Historial de decisiones»): con qué fecha se apunta cada cambio, lo que se lee del historial
 y dos aparatos (zonas distintas, uno que vuelve tras días sin conexión, dos cambios de días distintos sin enviar).
 
+`validacion/no-la-hice-pruebas.js` (cinco grupos: lo planificado y «No la hice»): lo que se guarda, quién lo lee (la serie, el mes, el menú,
+la exportación), la despensa con recuentos en medio y dos aparatos que cambian «Hecha» por «No la hice» sin verse.
+
 Para una clave nueva, copia un caso de dos aparatos y cambia las operaciones de prueba por las de verdad (como
 `grupoCuerpoDosAparatos`, con el registro de la app).
 

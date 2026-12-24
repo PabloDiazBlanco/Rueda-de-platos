@@ -396,6 +396,8 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
   aparato lo ve en «Tus etapas» sin recargar; volver a la app y recargar no escribe nada; un aparato con el reloj 120 días
   atrasado que solo abre la app no toca el historial; y un aparato en Tokio y otro en
   Madrid (`aparatos.abrir("B", { timezoneId })`) no se contestan: la zona solo se apunta al terminar el alta, abrir o volver.
+- `no-la-hice.spec.mjs` («No la hice»): una comida «Hecha» en uno pasa a «No comí» en el otro, con lo planificado guardado, la despensa
+  devuelta y 0 kcal en los dos; la cena de ayer, sin conexión, con «Comí otra cosa»; las dos en «Descargar mis datos», y quitarla.
 - `menus-despensa.spec.mjs` (la guía de S4, y la prueba 5 de S2b): generar y confirmar el menú en uno y verlo en el otro;
   la lista de la compra tachada sin conexión que entra en la despensa del otro; «Hecha» en uno que descuenta de la
   despensa del otro y desmarcarla que lo devuelve; un recuento sin conexión que llega a la nube después de un descuento

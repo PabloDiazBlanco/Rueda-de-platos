@@ -244,8 +244,8 @@ demás es configuración (decisión) o estado del ciclo en curso.
 
 ### 5.4 `comidasCompletadas`
 
-`comidasCompletadas.<fecha>.<mealType>`: una entrada por comida marcada como hecha. `<fecha>` es el día local **en
-que se marcó** (la app solo deja marcar hoy) y `<mealType>`, el tipo de comida en español. Salud: S (ingesta real).
+`comidasCompletadas.<fecha>.<mealType>`: una entrada por comida marcada, como hecha o como no hecha. `<fecha>` es el día local
+**de la comida**: hoy, o ayer en las «No la hice» (la app no deja marcar otros), y `<mealType>`, el tipo de comida en español. Salud: S (ingesta real).
 Origen: U (y A para las macros). Clase: M.
 **Dónde vive** (R4, S5b): en `rueda-de-platos:comidas-AAAA-MM-v1`, un documento por mes con `{ version: 1, mes,
 comidasCompletadas, _sellos }` (la misma forma de dentro que aquí; el sello de cada comida, `comidas.<fecha>.<tipo>`). Un mes
@@ -255,10 +255,14 @@ más ~85 KB de sellos (H8, resuelto). La app junta lo que haya en los dos sitios
 
 | Campo | Qué es | Tipo y unidad | Si falta | Para estudios |
 |---|---|---|---|---|
-| `hecha` | Comida hecha | `true` | — | **No existe el «no la hice»**: una comida sin entrada puede ser no comida o no apuntada (H7) |
-| `slotId` | Qué comida del menú era | id del menú | registros antiguos (`{ hecha: true }` a secas) | Apunta a un menú que puede haber desaparecido (H3) |
-| `macros.kcal`, `macros.prot`, `macros.fat`, `macros.carb` | **Lo comido de verdad**, con los cambios aplicados | kcal; g (un decimal) | registros antiguos: sin detalle | No guarda lo planificado al lado (H7) |
-| `cambios.<línea>` | Lo cambiado en cada línea de la comida: `{ foodId, gramos }` o `{ omitido: true }` | objeto; g | solo si hubo cambios | `foodId` apunta al catálogo propio de la cuenta |
+| `hecha` | Si se hizo la comida del menú | `true` (también con cambios) o `false` («No la hice») | — | Una comida **sin entrada** sigue siendo «no se sabe»: ni hecha ni no hecha |
+| `otra` | Con `hecha: false`: comió otra cosa, sin decir cuánto. Sin él, «No comí» | `true` | no aplica, o «No comí» | Ese día no se puede sumar |
+| `slotId` | Qué comida del menú era | id del menú; `null` = no se sabe (la de ayer, con un menú generado ayer u hoy) | registros antiguos (`{ hecha: true }` a secas) | Apunta a un menú que puede haber desaparecido (H3); `semana` y `dia` no |
+| `semana`, `dia` | El hueco del menú: semana del ciclo (1 o 2) y día en español | número; texto; `null` = no se sabe | **no se sabe**: marcada con una versión de la app que no lo apuntaba | `dia` puede no ser el día de `<fecha>`: «Hecha» marca hoy cualquier comida del menú |
+| `macros.kcal`, `macros.prot`, `macros.fat`, `macros.carb` | **Lo comido de verdad**, con los cambios aplicados. Con «No comí», 0 | kcal; g (un decimal) | registros antiguos y «Comí otra cosa»: no se sabe | Se compara con `planificado` |
+| `planificado.kcal`, `.prot`, `.fat`, `.carb` | **Lo que propuso la app** para ese hueco, antes de cambiar raciones con − y + | kcal; g (un decimal); `null` = no se pudo calcular (el menú ya no está, o falta algo del catálogo) | **no se sabe**, como `semana` | Se calcula al marcar, con el catálogo de ese momento |
+| `cambios.<línea>` | Lo cambiado en cada línea de la comida: `{ foodId, gramos, antes }` o `{ omitido: true, antes }` | objeto; g | solo si hubo cambios | `foodId` apunta al catálogo propio de la cuenta |
+| ↳ `antes` | El alimento y los gramos que proponía el menú en esa línea: `{ foodId, gramos }` | objeto; g; `null` = no se sabe | no se sabe, como `semana` | Los gramos propuestos, no los que quedaban tras − y + |
 
 ### 5.5 Catálogo de comidas: `foods`, `ingredients`, `blocks`, `rules`
 
@@ -383,8 +387,8 @@ en curso (se rehace al generar) y M para el historial.
 `generatedAt` es un instante ISO en UTC. Los huecos guardan cómo se generó el menú, sin los cambios de raciones
 posteriores y sin marcas del motor.
 
-Para estudios: lo planificado se identifica por nombres que la persona puede cambiar (H3), y lo comido no lleva al
-lado lo que se planificó (H7).
+Para estudios: lo planificado se identifica por nombres que la persona puede cambiar (H3). Cada comida marcada lleva al lado las
+macros que se planificaron (`planificado`, 5.4); de las no marcadas solo queda el menú, mientras esté en el historial.
 
 ---
 
@@ -596,7 +600,7 @@ hecho · **8** `comidasCompletadas` en `data-v1`. «Nuevo» = no estaba en esa t
 | **H4** «Sin dato» guardado como algo | kcal y macros vacíos de un alimento se guardan como 0; un entreno importado sin hora de fin queda con duración 0; las horas de sueño fuera de 3-11 se guardan como 3 u 11. (Bien resueltos: pasos, RIR, esfuerzo, calidad del sueño, `horaEntreno`.) | 4 |
 | **H5** Sin fuente de la medida | Pesadas, sueño y pasos no dicen si son a mano, de báscula o de un reloj (hoy todo es a mano). `foods[].fuente` existe, pero es texto libre. El entreno sí la tiene (`origen`). | 5 |
 | **H6** Propios sin equivalencia | Un `exp_…` no dice a qué `ex_…` se parece; los importados sin emparejar no tienen músculo. | 6 |
-| **H7** Planificado frente a hecho | **Entreno**: solo se guardan las series hechas; no se copia la plantilla de la rutina; no se sabe si un valor se tecleó o se precargó. **Nutrición**: el registro de una comida guarda lo comido pero no las macros planificadas, y no existe el «no la hice» (una comida sin marcar puede ser no comida o no apuntada). | 7 |
+| **H7** Planificado frente a hecho | **Entreno**: solo se guardan las series hechas; no se copia la plantilla de la rutina; no se sabe si un valor se tecleó o se precargó. **Nutrición, resuelto**: cada comida marcada guarda lo comido y lo planificado, y existe el «No la hice» con sus dos respuestas (5.4). Las de antes no lo llevan, y una sin marcar sigue siendo «no se sabe». | 7 |
 | **H8** Comidas hechas en `data-v1` | **Resuelto** (R4, S5b): las comidas van a un documento por mes (`comidas-AAAA-MM-v1`) y data-v1 se queda en unas decenas de KB. Antes, marcando todas las comidas y con los sellos del motor, el tope de 1 MiB llegaba hacia los 4,9 años de uso. | 8 |
 | **H9** Recortes que pierden pasado | `historialCiclos` guarda 12 ciclos; el historial de menús, 8. | Nuevo (relacionado con 1 y 7) |
 | **H10** Pesadas solo de hoy y sin hora | No se puede apuntar una pesada de un día pasado ni se sabe a qué hora fue (en ayunas o no). | Nuevo (relacionado con 2) |
@@ -654,7 +658,7 @@ no):
 |---|---|---|
 | `pesadas.csv` | pesada | `fecha`, `peso_kg` (`peso`), `atipica`, `motivo`, `ciclo` (`cerrado` si viene de `historial`, `en_curso` si de `entradas`) |
 | `ciclos-peso.csv` | ciclo cerrado | `inicio`, `fin`, `tendencia_pct_semana` (`pctSemana`), `nivel`, `ajuste_kcal_aplicado`, `peso_actualizado` |
-| `comidas-hechas.csv` | comida marcada | `fecha`, `comida` (el `mealType`), `hecha`, `kcal`, `prot_g`, `grasa_g`, `carb_g` (`macros`), `con_cambios`, `id_menu` (`slotId`) |
+| `comidas-hechas.csv` | comida marcada | `fecha`, `comida` (el `mealType`), `hecha`, `kcal`, `prot_g`, `grasa_g`, `carb_g` (`macros`), `con_cambios` (vacío si no se hizo), `id_menu` (`slotId`), `respuesta` (`no_comi`, `otra_cosa` o vacío si se hizo), `semana_menu` (`semana`), `dia_menu` (`dia`), `kcal_prevista`, `prot_prevista_g`, `grasa_prevista_g`, `carb_prevista_g` (`planificado`) |
 | `entrenos.csv` | sesión | `sesion_id`, `inicio_local`, `fin_local`, `inicio_utc`, `fin_utc`, `duracion_seg` (sin pausas), `nombre`, `rutina_id`, `esfuerzo`, `gimnasio`, `origen`, `lote`, `nota` |
 | `series.csv` | serie hecha | `sesion_id`, `inicio_local`, `orden_ejercicio`, `ejercicio_id`, `ejercicio` (nombre en el idioma de la app), `tipo_ejercicio`, `pareja`, `serie`, `tipo_serie`, `kg`, `reps`, `reps_izq`, `reps_der`, `segundos`, `km`, `rir`, `sustituye_a`, `superserie`, `nota_ejercicio` |
 | `sueno-pasos.csv` | día con algo | `fecha`, `sueno_horas`, `sueno_calidad`, `pasos` |

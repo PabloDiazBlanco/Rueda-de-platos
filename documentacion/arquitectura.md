@@ -209,8 +209,10 @@ despensa.js            stock de la despensa: zonas, menú confirmado, descontar 
                          (sellarCambios), migrarDespensa, lo que se manda a «¿Qué cocino?»
                          (resumenDespensaParaIA)
 lista-compra-neta.js   necesidadesComida, calcularListaNeta (lista de la compra menos lo que hay)
-comida-real.js         lo comido de verdad («Cambié algo»): lineasComida, propuestaGramos, comidaReal,
-                         registroComida, totalesDiaReal, necesidadesComidaReal
+comida-real.js         lo comido de verdad («Cambié algo», «No la hice») y lo planificado: lineasComida,
+                         propuestaGramos, comidaReal, registroComida, registroNoHecha, huecoPropuesto,
+                         macrosPlanificadas, totalesDiaReal, necesidadesComidaReal; estaHecha, macrosDe y
+                         respuestaDe, para leer una marca
 periodo.js             período: inicios de regla y predicción del siguiente
 nevera.js              colocación de la nevera dibujada: huecoDe, formaDe, esBebida, repartirEnHuecos,
                          dibujoPropio, frutasDelFrutero
@@ -337,18 +339,18 @@ nada:
 | `migraciones` | datos-iniciales, i18n, objetivos, peso, versiones, sincro-sellos (`normalizarSello`: lo quitado con el motor no vuelve), grupos (los números de cada plato) |
 | `despensa` | comun, datos-iniciales |
 | `lista-compra-neta` | comida-calculo, despensa, macros |
-| `comida-real` | comida-calculo, datos-iniciales, despensa, macros |
+| `comida-real` | comida-calculo, datos-iniciales, despensa, entreno-calculo (`sumarDias`), macros, peso (`fechaISO`) |
 | `entreno-sesion` | comun |
 | `entreno-importar` | comun, entreno-ejercicios |
 | `entreno-almacen` | entreno-calculo, versiones |
 | `entreno-operaciones` | sincro-sellos, sincro-operaciones (los resultados), entreno-almacen, entreno-ejercicios (`ejercicioPorId`, al rehacer el índice), datos-operaciones (`cambiosEntre`, `cambiosParaEditar`: lo que manda cada pantalla, como en data-v1) |
-| `informes` | entreno-calculo, objetivos (solo lee), resumen-mensual |
+| `informes` | comida-real (`estaHecha`), entreno-calculo, objetivos (solo lee), resumen-mensual |
 | `decisiones` | sincro-sellos (`selloDe`, `iguales`), objetivos (`NIVELES_ACTIVIDAD_LEGACY`) |
-| `resumen-mensual` | decisiones |
-| `cuerpo-series` | entreno-calculo, periodo |
+| `resumen-mensual` | comida-real (`estaHecha`, `macrosDe`), decisiones |
+| `cuerpo-series` | comida-real (`estaHecha`, `macrosDe`), entreno-calculo, periodo |
 | `gimnasio` | entreno-calculo (fechas) |
 | `buzon-avisos` | peso (`fechaISO`, `PESO_FRECUENCIAS`) |
-| `exportacion` | decisiones (`entradasDecisiones`), entreno-calculo, entreno-ejercicios, entreno-nombres, i18n, objetivos (`PRESETS_COMIDAS`, solo el orden de las comidas), xlsx, despensa (`despensaVacia`, para una cuenta sin despensa) |
+| `exportacion` | comida-real (`estaHecha`, `respuestaDe`), decisiones (`entradasDecisiones`), entreno-calculo, entreno-ejercicios, entreno-nombres, i18n, objetivos (`PRESETS_COMIDAS`, solo el orden de las comidas), xlsx, despensa (`despensaVacia`, para una cuenta sin despensa) |
 | `xlsx` | zip |
 | `sincro-operaciones` | sincro-sellos |
 | `cuerpo-diario` | versiones, sincro-sellos (`gana`, `conSello`), sincro-operaciones (los resultados) |

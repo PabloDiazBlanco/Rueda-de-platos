@@ -12,7 +12,7 @@ Léelo antes de tocar `ui/menu/`, `ui/estado/menu.js`, `logica/menu-generador.js
   migración, `generarMenu`, `deshacerMenu` y `editarHueco`, el menú actual (`entradaActual`) y lo que manda cada pantalla
   (`opGenerar`, `opDeshacer`, `opHueco`). Abajo, «Con el motor de sincronización».
 - `ui/menu/selector-dia.jsx` (`SelectorDia`, `TarjetaDia`), `estadisticas.jsx` (`DayStatsPanel`),
-  `generando.jsx` (animación de generar), `detalle-comida.jsx`, `cambie-algo.jsx`, `lista-compra.jsx`,
+  `generando.jsx` (animación de generar), `detalle-comida.jsx`, `cambie-algo.jsx`, `no-la-hice.jsx`, `lista-compra.jsx`,
   `historial.jsx`, `exportar.js` (`documentoMenu`).
 - `ui/perfil/preentreno.jsx` y `recomendacionPreentreno` (`logica/objetivos.js`).
 - El motor: `logica/menu-generador.js` (`generateMenu`), `logica/seleccion.js`.
@@ -24,7 +24,7 @@ Léelo antes de tocar `ui/menu/`, `ui/estado/menu.js`, `logica/menu-generador.js
 - **Colores de los macros**, solo con las variables de `Shell`: `--macro-prot`, `--macro-grasa` (oliva, no
   mostaza: mostaza es «objetivo o referencia» en el criterio de gráficas) y `--macro-carb`, con `-texto` y
   `-suave` para las pastillas. Nunca el color a mano.
-- «Cambié algo» y «Hecha» **no reajustan nada** del menú ni del ciclo: solo apuntan lo comido.
+- «Cambié algo», «Hecha» y «No la hice» **no reajustan nada** del menú ni del ciclo: solo apuntan lo comido.
 - El preentreno es una **recomendación** transparente: no toca el reparto de macros.
 - `generateMenu` es aleatorio y no tiene casos con valores fijos en `validacion/` (sí sus piezas deterministas,
   como `allocateCounts`): al tocarlo, prueba aparte (ver «Verificar» en el `CLAUDE.md` raíz).
@@ -91,9 +91,26 @@ más (la fecha del menú, por ejemplo) es ya la versión 2. Las comidas hechas s
   (primero su carpeta, luego el resto; cantidad propuesta con las mismas kcal, redondeada sin pasar del
   ±10 %, editable) o marcar «no lo comí». Se marca para **hoy**, en `data.comidasCompletadas[fecha][tipo]` (desde R4 · S5b, guardado
   en el documento de su mes, `comidas-AAAA-MM-v1`; `data` lo junta: abajo, «Las comidas, por meses»),
-  con un registro `{ hecha: true, slotId, macros, cambios? }` (`registroComida`); los antiguos `true` los
+  con un registro `{ hecha: true, slotId, semana, dia, macros, planificado, cambios? }` (`registroComida`); los antiguos `true` los
   convierte `migrateData` en `{ hecha: true }`. Las kcal del día y de cada comida enseñan lo comido de verdad
   en las comidas con cambios (`totalesDiaReal`). La despensa descuenta lo comido de verdad.
+- **«No la hice»** (`ui/menu/no-la-hice.jsx`; solo Menú completo): un enlace discreto al final del detalle, con dos respuestas, que
+  se quitan tocándolas otra vez. Se guarda en el mismo sitio que «Hecha», con `hecha: false` (`registroNoHecha`):
+  - **«No comí»**: `macros` a 0. El día se puede sumar (500 + 800 + 300 + 0) y en el menú esa comida cuenta 0 kcal;
+  - **«Comí otra cosa»**: `otra: true` y sin `macros`. No se sabe cuánto fue: ese día se queda sin sumar ni juzgar, y en el menú la
+    comida sigue con las kcal del plan. Si lo comido está en el catálogo, «Cambié algo» lo cuenta mejor, y la pantalla lo dice;
+  - vale para **hoy y ayer**, y el día sale de la comida abierta (`fechaDeNoHecha`): la del lunes, abierta el martes, es la de ayer. En
+    las demás no sale el enlace. «Hecha» y «Cambié algo» siguen siendo solo para hoy;
+  - en el menú, un «No comí» pone su comida a 0 solo durante 14 días (`DIAS_DEL_MENU`): el menú son dos semanas, y si se sigue usando
+    después, esa comida es ya la de otra vuelta. Un «No comí» de otra vuelta tampoco deja ver lo cambiado en una anterior.
+- **Qué se lee de una marca: dos preguntas, dos funciones** (`logica/comida-real.js`). ¿Se hizo? `estaHecha`. ¿Cuánto se comió?
+  `macrosDe` (`null` = no se sabe). Nunca se mira a mano si hay un registro: `hecha: false` también lo es.
+- **Lo planificado** (`planificado`, y `antes` en cada cambio): lo que propuso la app, no lo que queda después de tocar − y +
+  (`huecoPropuesto`: la entrada del historial que contiene el hueco, que guarda las raciones propuestas; si no está, el hueco del
+  menú, solo si se sabe que nadie ha cambiado sus raciones). Se calcula con el catálogo del momento de marcar. Si falta cualquier
+  pieza, `null`: una suma a medias parecería un plan más pequeño. Para **ayer**, el hueco solo se apunta si el menú se generó antes
+  de ese día: con uno de hoy (o de ayer mismo, que pudo ser después de esa comida) no se sabe qué tocaba, y `slotId`, `semana`, `dia`
+  y `planificado` quedan `null`.
 - **Con el motor de sincronización** (R4; `sincronizacion.md`):
   - **marcar y desmarcar una comida** (desde S2, `logica/datos-operaciones.js`) son `ponerComida` y `quitarComida` (con el
     día, que decide la pantalla al marcar; gana lo hecho más tarde en el mismo día y tipo; lo que ya está así no hace
