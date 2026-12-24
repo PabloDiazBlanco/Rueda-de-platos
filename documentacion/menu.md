@@ -92,8 +92,11 @@ más es ya la versión 2 (la fecha del menú no lo ha necesitado: va dentro de c
     fecha del mismo menú, para que la pantalla no salte al perderla un instante.
   - **Al acabar las dos semanas** lo dice y ofrece repetirlo. **Repetir es un menú nuevo** (`opRepetir`: `generarMenu` con huecos de id
     nuevo, los mismos platos y las raciones que se ven): moviendo solo la fecha, las comidas de la primera vuelta seguirían como hechas y
-    la compra saldría casi vacía. Por eso poner un lunes 14 días o más posterior al que tiene también repite (`opInicio`), y la ventana lo
-    avisa. No se ofrece si algún plato ya no está en el catálogo.
+    la compra saldría casi vacía. No se ofrece si algún plato ya no está en el catálogo o ha cambiado de nombre, y el recuadro lo dice.
+  - **Cambiar la fecha puede ser empezar otra vuelta** (`esOtraVuelta`), y entonces también repite (`opInicio`) y la ventana lo avisa: si el
+    lunes nuevo va 14 días o más después de cuando se empezó **de verdad**, que sale de las comidas marcadas de ese menú
+    (`inicioDeLoHecho`), no de la última fecha puesta. Así dos cambios seguidos de 7 días repiten, y un error de 14 solo se corrige. Sin
+    nada marcado, hacia atrás o en un menú sin fecha, siempre es corregir. El Menú simple no marca comidas: ahí cuenta la fecha que tiene.
   - Con fecha, la lista de la compra, lo que se comparte y «Ciclos anteriores» la dicen. **La cuenta de la compra no cambia**: una comida
     pasada sin marcar sigue pendiente, porque tampoco se ha descontado de la despensa; quitarla escondería lo que falta a quien no marca.
 - **Tarjeta de macros del Menú completo** (`DayStatsPanel`, la «A sin aro»): el anillo cuenta solo el reparto
@@ -132,7 +135,8 @@ más es ya la versión 2 (la fecha del menú no lo ha necesitado: va dentro de c
   la final.
 - **De qué comida es un «No la hice»** (`huecoDeNoHecha`). Cuando no se sabe si la comida abierta era la de ese día, se guarda la
   respuesta con `slotId`, `semana`, `dia` y `planificado` a `null`, el menú y la compra no se tocan, y el recuadro dice por qué
-  (`motivoSinHueco`; si se sabe, dice la semana). **Con la fecha del menú** no se sabe en dos casos: ese día no es de este menú, o es
+  (`motivoSinHueco`; si se sabe, dice la semana). Si después se corrige la fecha y ya se sabría, lo guardado sigue sin contar: el recuadro
+  dice que se quite y se ponga otra vez (`GUARDADA_SIN_COMIDA`). **Con la fecha del menú** no se sabe en dos casos: ese día no es de este menú, o es
   ayer y el menú se puso ayer u hoy (pudo ser después de esa comida). **Sin fecha**, en estos:
   - **ayer**, si el menú se puso ayer mismo (pudo ser después de esa comida) o ya es de hoy;
   - **sábado y domingo** de la semana en que se puso, si se puso después del lunes: lo normal es hacerlo para la semana siguiente, y
@@ -263,6 +267,11 @@ lo pasó a «X veces» no vuelve a poner el patrón.
   fin de semana quita de la vista el menú que aún se usa sábado y domingo («Deshacer» lo recupera, pero quita el nuevo); generado a mitad
   de semana, la compra de esa semana cuenta también los días de antes de generarlo; cambiar la fecha no rehace el `fechaMenu` de lo ya
   marcado; y un menú repetido conserva las raciones de hace dos semanas, aunque hayan cambiado los objetivos, y su `planificado` parte de ellas.
+- La fecha del menú, apuntado en su revisión y sin hacer (S2-S4):
+  - pasar de día a medianoche con la app abierta (`useDiaDelMenu`) no tiene prueba automática: solo se ha probado a mano;
+  - quitar el mediodía de `desdeElLunes` solo se notaría al oeste de Greenwich, y `validacion/` no se pasa con una zona americana;
+  - si la entrada del historial desaparece con la app abierta (una copia de antes de S4 que lo pisa), la ventana se cierra sin guardar ni
+    decirlo, hasta recargar.
 - Rachas: el motor sortea cada comida por separado y puede repetir el mismo carbohidrato o verdura varias
   veces seguidas (aparcado a propósito; `local/diagnostico-2026-10/07-datos-y-deuda.md`, B2).
 - Grupos (apuntado para Pablo, fuera del diseño 14): «Repetir el cuestionario» sustituye todos los platos del catálogo,
