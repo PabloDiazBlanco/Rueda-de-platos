@@ -130,7 +130,8 @@ hacen nada. Lo que cambia con dos aparatos, por diseño:
   selector **Nutrición / Entreno** (B2; el lado elegido se recuerda en `localStorage`,
   `fooddraft:resumen-lado`). Nutrición: comidas hechas y objetivo, **cumplimiento de macros**
   (`cumplimientoMacrosMes`: de los días con todas las comidas marcadas y sus macros guardadas, en cuántos se
-  llegó al 90 % del objetivo de proteína, carbohidratos y grasa) y Peso (premium, porque sale del
+  llegó al 90 % del objetivo de proteína, carbohidratos y grasa; **cada día se juzga con los objetivos y el reparto que
+  tenía ese día**, del historial de decisiones, y con los de ahora si no se saben), la etapa con la que acabó un mes pasado y Peso (premium, porque sale del
   seguimiento de peso), con botón «Gráfica» en Nutrición y Peso y la grasa en oliva. Las comidas del mes elegido se
   usan mientras está la pantalla (R4, S5b): hasta tener la foto del servidor, «Cargando…»; si no se pueden leer,
   `cuerpo.resumen.mesSinLeer` en vez de un 0 inventado, y el recuadro de las comidas y su gráfica no salen. Entreno

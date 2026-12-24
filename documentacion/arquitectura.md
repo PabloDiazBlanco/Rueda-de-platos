@@ -184,7 +184,9 @@ grupos.js              grupos del catálogo (bloques, diseño 14): la regla com�
                          (lineaDelGrupo, numeroDelPlato, estadoEditorGrupo, totalesDeLaSemana). Sin imports
 peso.js                seguimiento de peso: tendencia, cambios atípicos, ciclos, días sugeridos
 salud-publica.js       resumenNutrientesSemana: sal, azúcares y fibra contra los umbrales de la OMS
-resumen-mensual.js     calcularResumenMensual, pesoEnMes, cumplimientoMacrosMes
+resumen-mensual.js     calcularResumenMensual, pesoEnMes, cumplimientoMacrosMes, etapaAlAcabarElMes
+decisiones.js          el historial de las decisiones del perfil y de la zona horaria (`decisiones` de data-v1): decisionesTras
+                         (lo que escribe cada operación), y para leerlo valorEnFecha, objetivosDelDia, comidasDelDia y etapasDe
 i18n.js                diccionario de textos por idioma (es, en, ca, gl, eu) y la función t()
 datos-iniciales.js     FOODS_SEED, CATEGORIAS_ALIMENTOS, initialData (cuenta nueva)
 cuestionario.js        opciones del cuestionario de alta y construirIngredientesDesdeCuestionario (con la
@@ -341,22 +343,24 @@ nada:
 | `entreno-almacen` | entreno-calculo, versiones |
 | `entreno-operaciones` | sincro-sellos, sincro-operaciones (los resultados), entreno-almacen, entreno-ejercicios (`ejercicioPorId`, al rehacer el índice), datos-operaciones (`cambiosEntre`, `cambiosParaEditar`: lo que manda cada pantalla, como en data-v1) |
 | `informes` | entreno-calculo, objetivos (solo lee), resumen-mensual |
+| `decisiones` | sincro-sellos (`selloEfectivo`, `iguales`) |
+| `resumen-mensual` | decisiones |
 | `cuerpo-series` | entreno-calculo, periodo |
 | `gimnasio` | entreno-calculo (fechas) |
 | `buzon-avisos` | peso (`fechaISO`, `PESO_FRECUENCIAS`) |
-| `exportacion` | entreno-calculo, entreno-ejercicios, entreno-nombres, i18n, objetivos (`PRESETS_COMIDAS`, solo el orden de las comidas), xlsx, despensa (`despensaVacia`, para una cuenta sin despensa) |
+| `exportacion` | decisiones (`entradasDecisiones`), entreno-calculo, entreno-ejercicios, entreno-nombres, i18n, objetivos (`PRESETS_COMIDAS`, solo el orden de las comidas), xlsx, despensa (`despensaVacia`, para una cuenta sin despensa) |
 | `xlsx` | zip |
 | `sincro-operaciones` | sincro-sellos |
 | `cuerpo-diario` | versiones, sincro-sellos (`gana`, `conSello`), sincro-operaciones (los resultados) |
 | `sincro-cola` | versiones, sincro-sellos, sincro-operaciones (`ordenar`) |
 | `sincro-motor` | sincro-sellos, sincro-operaciones, sincro-cola, versiones (`errorVersionMayor`) |
-| `datos-operaciones` | migraciones, datos-iniciales, objetivos, peso, sincro-sellos, sincro-operaciones (los resultados), grupos (`patronesAlDia` y lo que usan las operaciones de los grupos) |
+| `datos-operaciones` | migraciones, datos-iniciales, objetivos, peso, decisiones, sincro-sellos, sincro-operaciones (los resultados), grupos (`patronesAlDia` y lo que usan las operaciones de los grupos) |
 | `menu-operaciones` | sincro-sellos, sincro-operaciones (los resultados), versiones (`exigirVersionConocida`), datos-operaciones (`reiniciarListaEnDatos`: generar y deshacer reinician la lista en la misma operación) |
 | `despensa-operaciones` | sincro-sellos, sincro-operaciones (los resultados), versiones, despensa, lista-compra-neta (`necesidadesComida`), comida-real (`necesidadesComidaReal`), datos-operaciones (`quitarAlimento`, que aplica la de dos claves), comidas-meses (marcar y desmarcar en su sitio, desde S5b) |
 | `sincro-registro` | sincro-operaciones (`crearRegistro`), cuerpo-diario, datos-operaciones, entreno-operaciones, menu-operaciones, despensa-operaciones, comidas-meses |
 | `comidas-meses` | datos-operaciones (`OPERACIONES_COMIDAS`: con data-v1 en la versión 1 se escribe con ellas; `CLAVE_DATOS`, `rutaComida`, `datosNuevos`), versiones, sincro-sellos, sincro-operaciones (los resultados), grupos (`patronesAlDia`) |
 
-No importan nada: `comun`, `macros`, `seleccion`, `objetivos`, `resumen-mensual`, `i18n`, `nevera`,
+No importan nada: `comun`, `macros`, `seleccion`, `objetivos`, `i18n`, `nevera`,
 `periodo`, `mapa-corporal`, `consentimientos`, `zip`, `entreno-ejercicios`, `entreno-nombres`,
 `entreno-calculo`, `sincro-sellos`, `grupos` y `entorno-firebase`. `auth-bootstrap.jsx` carga `sincro-motor` y `sincro-registro` (que trae las
 operaciones de las áreas: `cuerpo-diario`, `datos-operaciones`, `entreno-operaciones`, `menu-operaciones`,

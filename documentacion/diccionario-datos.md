@@ -41,7 +41,8 @@ Cada tabla tiene una fila por campo. La ruta del campo se escribe como en el có
 | Milisegundos | `1772560500000` | `actualizado` del entreno, descanso en curso | Instante exacto, para decidir qué copia es más nueva. |
 | Hora del servidor | marca de tiempo de Firestore | `actualizado` del buzón, `fecha` de las firmas, `premium.updatedAt` | La pone el servidor, no el aparato: no se puede falsear. |
 
-Ningún campo guarda la zona horaria (hueco **H2**).
+La zona horaria del aparato se apunta en data-v1 cuando cambia (`decisiones.zona`, 5.7): con ella se sabe en qué zona estaba la persona cada
+día. Ningún dato lleva la suya propia (hueco **H2**).
 
 ### Ids
 
@@ -165,31 +166,32 @@ documento se crea con la primera (una cuenta que no ha hecho nada todavía no lo
 | `comidasDesde`, `comidasHasta` | El primer y el último mes (`AAAA-MM`) en que se ha escrito alguna comida en un documento por mes; los ponen la mudanza y las comidas que se marcan en un mes. Nunca bajan ni suben al revés. Técnicos (T), pero salen en la descarga | `null` o falta: sin meses (quien lee los meses empieza igualmente en noviembre de 2026, `datos.md`) |
 | `foods`, `ingredients`, `blocks`, `rules` | Catálogo de comidas y reglas del menú (5.5) | `migrateData` completa |
 | `listaCompra`, `listaCompraSimple` | Lo marcado en las dos listas de la compra (5.6) | `migrateData` las crea vacías |
+| `decisiones` | El historial de las decisiones del perfil y de la zona horaria, con sus fechas (5.7) | **No se sabe**: nadie las ha apuntado todavía. `migrateData` no lo crea ni se inventa nada |
 | `_sellos` | **Técnico (T)**: la hora del último cambio de cada dato, `{ "<ruta>": [ms, id de la operación] }` (rutas como `perfil.peso`, `pesadas.<id>`, `comidas.<fecha>.<tipo>`, `foods.<id>.kcal`, `listaCompraSimple.marcados.<fila>`), para decidir qué cambio gana entre dos aparatos (R4, `sincronizacion.md`). Un dato quitado conserva su sello; los de más de 400 días se podan, salvo los que impiden que vuelva un alimento de serie borrado (o un campo suyo) | Sin el campo = ningún cambio por el motor todavía. No es de la persona: **no sale en la exportación** |
 
 ### 5.1 `perfil`
 
 Se **sobrescribe campo a campo** al guardar (Perfil, Actividad diaria, Reparto de comidas, Ajustes, el cierre de un
 ciclo de peso): desde R4 (S2) solo los campos que se han cambiado, cada uno con su hora en `_sellos` (antes, el perfil
-entero). El valor anterior se pierde (H1).
+entero). El valor anterior de los datos que cambian los cálculos queda en el historial (5.7); el de los demás se pierde (H1).
 
 | Campo | Qué es | Tipo y unidad | Si falta | Salud | Origen · clase | Para estudios |
 |---|---|---|---|---|---|---|
 | `perfil.nombre` | Cómo quiere que la llame la app | texto libre | puede ir vacío | — | U · D | Nunca sale a estudios |
 | `perfil.sexo` | Para la fórmula de gasto y para enseñar el período | `mujer`, `hombre` | quien saltó el alta | — | U · D | — |
 | `perfil.anioNacimiento` | Año de nacimiento | número entero | quien saltó el alta (entonces vale el de la firma de edad) | — | U · D | En tramos de 5 años |
-| `perfil.altura` | Altura | número, **cm** (100-230 en el formulario) | quien saltó el alta | S | U · D | Sin historial (H1) |
-| `perfil.peso` | Peso de referencia para los cálculos (no es una pesada) | número, **kg** (30-250, un decimal) | quien saltó el alta | S | U o A · D | Se pisa a mano o al cerrar un ciclo de peso si se acepta (`pesoActualizado`). Las medidas de verdad están en `pesoTracking` |
-| `perfil.palBase` | Gasto del día a día sin contar el entreno | `escritorio`, `de_pie`, `exigente` (`PAL_BASE_NIVELES`) | perfiles muy antiguos usan `perfil.actividad` | s? | U · D | Sin historial (H1) |
+| `perfil.altura` | Altura | número, **cm** (100-230 en el formulario) | quien saltó el alta | S | U · D | Con historial (5.7) |
+| `perfil.peso` | Peso de referencia para los cálculos (no es una pesada) | número, **kg** (30-250, un decimal) | quien saltó el alta | S | U o A · D | Se pisa a mano o al cerrar un ciclo de peso si se acepta (`pesoActualizado`). Las medidas de verdad están en `pesoTracking`. Con historial (5.7) |
+| `perfil.palBase` | Gasto del día a día sin contar el entreno | `escritorio`, `de_pie`, `exigente` (`PAL_BASE_NIVELES`) | perfiles muy antiguos usan `perfil.actividad` | s? | U · D | Con historial (5.7) |
 | `perfil.actividad` | Selector único de antes de separar día a día y entreno | `sedentario`, `ligero`, `moderado`, `alto` | solo perfiles muy antiguos; se deja de usar al guardar con el formulario nuevo | s? | U · D | Heredado: la exportación lo saca tal cual |
-| `perfil.entrenamientos[]` | Entrenos habituales: `tipo` (`TIPOS_ENTRENAMIENTO`: `pesas`, `correr`…), `horas` por sesión, `frecuenciaSemanal` | lista; horas en **h**, frecuencia en sesiones/semana | lista vacía = no entrena; las filas a medias no se guardan | s? | U · D | Es lo que se **declara**, no lo que se hace: lo hecho está en el entreno. Sin historial (H1) |
-| `perfil.objetivo` | La fase | `mantenimiento`, `volumen`, `definicion` | = `mantenimiento` | s? | U · D | **La decisión más importante como contexto** y hoy no tiene historial (H1) |
-| `perfil.calibracionKcal` | Ajuste fino aprobado al cerrar ciclos de peso | número, **kcal/día** | = 0, sin calibrar; se pone a 0 al cambiar de fase | s? | U+A · D | Los cambios quedan en parte en `historialCiclos` (5.3) |
-| `perfil.presetComidas` | Reparto elegido | `clasico-4`, `sin-merienda-3`, `sin-desayuno-3`, `intermitente-2`, `cinco-5` | perfiles de antes: `clasico-4` | — | U · D | Sin historial (H1) |
-| `perfil.repartoComidas` | Peso de cada comida en el día; las claves son los `mealType` en español (`Desayuno`, `Media mañana`, `Comida`, `Merienda`, `Cena`) | objeto, fracciones que suman 1 | perfiles de antes: el clásico | — | U · D | Sin historial (H1) |
-| `perfil.diasEntreno` | Días de la semana en que entrena (nombres de `DAYS`, en español) | lista | lista vacía = no lo ha dicho | — | U · D | Es lo que se declara; sin historial (H1) |
-| `perfil.horaEntreno` | Franja | `manana`, `tarde`, `noche` | `null` = no lo ha dicho (nunca se inventa) | — | U · D | Sin historial (H1) |
-| `perfil.entrenoComida` | Antes o después de qué comida: `{ momento: antes \| despues, comida }` | objeto | `null` = no lo ha dicho | — | U · D | Sin historial (H1) |
+| `perfil.entrenamientos[]` | Entrenos habituales: `tipo` (`TIPOS_ENTRENAMIENTO`: `pesas`, `correr`…), `horas` por sesión, `frecuenciaSemanal` | lista; horas en **h**, frecuencia en sesiones/semana | lista vacía = no entrena; las filas a medias no se guardan | s? | U · D | Es lo que se **declara**, no lo que se hace: lo hecho está en el entreno. Con historial (5.7) |
+| `perfil.objetivo` | La fase | `mantenimiento`, `volumen`, `definicion` | = `mantenimiento` | s? | U · D | **La decisión más importante como contexto**; con historial (5.7) |
+| `perfil.calibracionKcal` | Ajuste fino aprobado al cerrar ciclos de peso | número, **kcal/día** | = 0, sin calibrar; se pone a 0 al cambiar de fase | s? | U+A · D | Con historial (5.7); los de los cierres, también en `historialCiclos` (5.3) |
+| `perfil.presetComidas` | Reparto elegido | `clasico-4`, `sin-merienda-3`, `sin-desayuno-3`, `intermitente-2`, `cinco-5` | perfiles de antes: `clasico-4` | — | U · D | Con historial (5.7) |
+| `perfil.repartoComidas` | Peso de cada comida en el día; las claves son los `mealType` en español (`Desayuno`, `Media mañana`, `Comida`, `Merienda`, `Cena`) | objeto, fracciones que suman 1 | perfiles de antes: el clásico | — | U · D | Con historial (5.7) |
+| `perfil.diasEntreno` | Días de la semana en que entrena (nombres de `DAYS`, en español) | lista | lista vacía = no lo ha dicho | — | U · D | Es lo que se declara; con historial (5.7) |
+| `perfil.horaEntreno` | Franja | `manana`, `tarde`, `noche` | `null` = no lo ha dicho (nunca se inventa) | — | U · D | Con historial (5.7) |
+| `perfil.entrenoComida` | Antes o después de qué comida: `{ momento: antes \| despues, comida }` | objeto | `null` = no lo ha dicho | — | U · D | Con historial (5.7) |
 | `perfil.avatar` | Dibujo del gimnasio | `mujer`, `hombre` | se pone según el sexo | — | U · T | — |
 | `perfil.idioma` | Idioma de la app | `es`, `en`, `ca`, `gl`, `eu` | perfiles de antes: `es` | — | U · T | — |
 | `perfil.notificacionesPush` | Recordatorio de pesaje activado | sí/no | = no | — | U · T | — |
@@ -198,7 +200,7 @@ entero). El valor anterior se pierde (H1).
 ### 5.2 `objetivos`
 
 **Calculado** por `calcularObjetivosPerfil` cada vez que se guarda el perfil o se cierra un ciclo de peso con
-cambios. No se edita a mano. Se sobrescribe entero (H1), y no dice con qué versión de las fórmulas se calculó (H12).
+cambios. No se edita a mano. Se sobrescribe entero; los de antes quedan en el historial (5.7). No dice con qué versión de las fórmulas se calculó (H12).
 Si el perfil está incompleto no hay objetivos (no se calcula «a medias»). Todos son por día.
 
 | Campo | Qué es | Unidad |
@@ -311,6 +313,40 @@ Para estudios: el catálogo no sale (como mucho, sus carpetas). Sin historial (H
 Una por cada menú. Clase T. Sin interés para estudios.
 
 ---
+
+### 5.7 `decisiones`
+
+El historial de lo que decide la persona y cambia los cálculos (`logica/decisiones.js`). Lo escriben las mismas operaciones que
+cambian el perfil, en la misma transacción, y una más al abrir la app (`ponerDecisionesAlDia`, `sincronizacion.md`). Lo leen «Tus
+etapas» (Perfil), el resumen mensual y la exportación. Es un campo **opcional**: no sube la `version`, y una copia vieja de la app lo
+conserva sin tocarlo.
+
+Forma: `{ "<dato>": { "inicio"?: valor, "<AAAA-MM-DD>": valor, … } }`. Cada entrada dice «desde este día, este valor», hasta la siguiente.
+`inicio` = desde antes de que la app lo apuntara: **no se sabe desde cuándo**. Un día sin ninguna entrada delante = no se sabe. `null` =
+ese dato no estaba puesto.
+
+| Dato | Qué es |
+|---|---|
+| `objetivo`, `calibracionKcal`, `palBase`, `entrenamientos`, `diasEntreno`, `horaEntreno`, `entrenoComida`, `repartoComidas`, `presetComidas`, `peso`, `altura` | El valor del campo de `perfil` del mismo nombre (5.1), con su misma forma. Clase D; salud, la de su campo |
+| `objetivos` | Los objetivos de ese día, como en 5.2 (calculados: clase C) |
+| `zona` | Zona horaria del aparato (nombre IANA, `Europe/Madrid`). Solo se apunta al abrir la app o volver a ella, cuando no es la última. Origen Sis |
+
+No se siguen el nombre, el sexo, el año de nacimiento, el avatar, el idioma ni los avisos.
+
+**Con qué fecha**: el día local del aparato al hacer el cambio (viaja en la operación). La primera vez se apunta además lo que ya había:
+con la fecha de su sello (`_sellos`), si la hay, o como `inicio`. Lo cambiado desde una copia vieja de la app, que no sabe del historial,
+se apunta con la fecha de su sello la próxima vez que lo toque una nueva; si no hay sello, con la de ese momento, para no perder el valor
+de antes.
+
+**Lo que hay que saber antes de usarlo**:
+- la precisión es de **un día**, y de un día queda solo el último valor. Las fechas no retroceden: tras volar hacia el oeste, un
+  cambio puede quedar en el día anterior ya apuntado, que es posterior al del calendario de allí;
+- las fechas que salen de un sello o de una operación de antes (sin su día) son días **UTC**, no locales: a medianoche pueden ir un día
+  adelante o atrás;
+- de dos cambios seguidos desde una copia vieja queda el último;
+- un cambio que pierde frente a otro más nuevo de otro aparato solo queda en el historial si llegó antes que él;
+- `objetivos` son los que la app tenía guardados, con los que trabajaban los menús. Si se recalibran las fórmulas, los nuevos entran con
+  el siguiente cambio del perfil, no el día en que se publican.
 
 ## 6. Menús
 
@@ -547,8 +583,8 @@ hecho · **8** `comidasCompletadas` en `data-v1`. «Nuevo» = no estaba en esa t
 
 | Hueco | Qué pasa hoy | §4.3 |
 |---|---|---|
-| **H1** Decisiones sin historial | Se sobrescriben: todo `perfil` (fase, `calibracionKcal`, `palBase`, `entrenamientos`, días y hora de entreno, reparto), `objetivos`, configuración del peso, rutinas, ajustes del entreno, catálogo y reglas del menú, estado premium. Solo `historialCiclos` guarda algo del pasado (las calibraciones aceptadas). | 1 |
-| **H2** Sin zona horaria | Ningún campo la guarda. Los días locales no dicen de qué zona; los instantes UTC del entreno no dicen qué hora local era. Lo importado se interpreta en la zona del aparato. | 2 |
+| **H1** Decisiones sin historial | **Resuelto en parte**: las del perfil que cambian los cálculos y los `objetivos` tienen historial (5.7). Se siguen sobrescribiendo: configuración del peso, rutinas, ajustes del entreno, catálogo y reglas del menú, estado premium. Solo `historialCiclos` guarda algo del pasado (las calibraciones aceptadas). | 1 |
+| **H2** Sin zona horaria | **Resuelto en parte**: `decisiones.zona` (5.7) dice en qué zona estaba el aparato desde cada día, con un día de precisión. Ningún dato lleva la suya: de los instantes UTC del entreno solo se puede deducir la hora local con ese historial. Lo importado se interpreta en la zona del aparato. | 2 |
 | **H3** Menús sin `version` y frágiles | Las cuatro claves de menú se guardan sin `version` ni migración: la app ya sabe leer el sobre con versión, pero no lo escribe hasta el paso 2 de R13. El menú en curso no tiene fecha. Los huecos nombran los ingredientes por **nombre** (renombrar uno rompe el vínculo). `slotId` apunta a un menú que desaparece tras 8 generaciones. | 3 |
 | **H4** «Sin dato» guardado como algo | kcal y macros vacíos de un alimento se guardan como 0; un entreno importado sin hora de fin queda con duración 0; las horas de sueño fuera de 3-11 se guardan como 3 u 11. (Bien resueltos: pasos, RIR, esfuerzo, calidad del sueño, `horaEntreno`.) | 4 |
 | **H5** Sin fuente de la medida | Pesadas, sueño y pasos no dicen si son a mano, de báscula o de un reloj (hoy todo es a mano). `foods[].fuente` existe, pero es texto libre. El entreno sí la tiene (`origen`). | 5 |
@@ -558,7 +594,7 @@ hecho · **8** `comidasCompletadas` en `data-v1`. «Nuevo» = no estaba en esa t
 | **H9** Recortes que pierden pasado | `historialCiclos` guarda 12 ciclos; el historial de menús, 8. | Nuevo (relacionado con 1 y 7) |
 | **H10** Pesadas solo de hoy y sin hora | No se puede apuntar una pesada de un día pasado ni se sabe a qué hora fue (en ayunas o no). | Nuevo (relacionado con 2) |
 | **H11** `data-v1` sin `version` | **Resuelto** (R12): lleva `version: 1`, y una copia de la app que lea una versión mayor que la suya no escribe nada (`datos.md`). | Nuevo (relacionado con 3) |
-| **H12** Fórmulas sin versión | `objetivos` no dice con qué versión de las fórmulas se calculó (cambian cuando se recalibran). | Nuevo (relacionado con 1) |
+| **H12** Fórmulas sin versión | `objetivos` no dice con qué versión de las fórmulas se calculó (cambian cuando se recalibran). El historial (5.7) guarda los números que hubo cada día, así que no hace falta volver a calcularlos. | Nuevo (relacionado con 1) |
 
 Lo que **ya está bien** para estudios: el entreno en kg, km y segundos; ids fijos de la semilla de alimentos y
 ejercicios; los propios archivados en vez de borrados; las pesadas que nunca se borran; `origen` y `lote` en el
@@ -577,7 +613,7 @@ Ajustes → Privacidad descarga un ZIP con todo lo de este documento (`logica/ex
 
 | En `datos.json` | Qué es | Sección |
 |---|---|---|
-| `formato`, `versionFormato` | `fooddraft-exportacion` y la versión de esta forma (`VERSION_EXPORTACION`: 2 desde R4, S1b) | — |
+| `formato`, `versionFormato` | `fooddraft-exportacion` y la versión de esta forma (`VERSION_EXPORTACION`: 3 desde el historial de decisiones) | — |
 | `exportadoEn`, `zonaHorariaDelAparato`, `idioma`, `unidades` | Cuándo (UTC), la zona del aparato **en ese momento** (no la de cada dato), el idioma y las unidades | — |
 | `cuenta.autenticacion` | `email`, `proveedor`, `emailVerificado`, `creada`, `ultimoAcceso` (ISO 8601) | 1 |
 | `cuenta.ficha` | `users/{uid}` tal cual, o `null` | 2 |
@@ -616,6 +652,7 @@ no):
 | `series.csv` | serie hecha | `sesion_id`, `inicio_local`, `orden_ejercicio`, `ejercicio_id`, `ejercicio` (nombre en el idioma de la app), `tipo_ejercicio`, `pareja`, `serie`, `tipo_serie`, `kg`, `reps`, `reps_izq`, `reps_der`, `segundos`, `km`, `rir`, `sustituye_a`, `superserie`, `nota_ejercicio` |
 | `sueno-pasos.csv` | día con algo | `fecha`, `sueno_horas`, `sueno_calidad`, `pasos` |
 | `periodo.csv` | día apuntado | `fecha`, `dato` (`regla` o `relaciones`) |
+| `decisiones.csv` | valor que empezó un día (5.7) | `dato` (los objetivos, en cuatro: `objetivos_kcal`, `objetivos_prot_g`, `objetivos_grasa_g`, `objetivos_carb_g`), `desde` (vacío = no se sabe desde cuándo), `valor` (vacío = sin poner; las listas y los objetos, en JSON) |
 | `alimentos.csv` | alimento del catálogo | `id`, `nombre`, `categoria`, `kcal_100g`, `prot_100g`, `grasa_100g`, `carb_100g`, `grasa_saturada_100g`, `azucares_100g`, `fibra_100g`, `sal_100g`, `fuente` |
 
 Las horas locales de los CSV salen en la zona del aparato que exporta (hueco H2): por eso cada entreno lleva

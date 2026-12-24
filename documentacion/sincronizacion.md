@@ -165,8 +165,9 @@ deciden como hoy: `cambiosEntre` (solo lo cambiado desde que se abrió la pantal
 
 | Hoy (`setData` en `ui/estado/`) | Operación | Lo que cambia con el motor |
 |---|---|---|
-| `savePerfil` (Perfil, Actividad diaria, Reparto, Ajustes) | `editarPerfil {cambios, quitar?, anio}` | Solo los campos cambiados, cada uno con su sello; crea el perfil si falta. Cambiar de fase pone la calibración a 0 siempre; la calibración de la pantalla se ignora. No toca `perfilOnboardingDone` (no terminaría el «Repetir el cuestionario» del otro aparato) |
-| `guardarPerfilInicial` | `guardarPerfilInicial {perfil, anio}` | Solo si no hay perfil; si ya lo puso otro aparato, descartada |
+| `savePerfil` (Perfil, Actividad diaria, Reparto, Ajustes) | `editarPerfil {cambios, quitar?, anio, fecha?}` | Solo los campos cambiados, cada uno con su sello; crea el perfil si falta. Cambiar de fase pone la calibración a 0 siempre; la calibración de la pantalla se ignora. No toca `perfilOnboardingDone` (no terminaría el «Repetir el cuestionario» del otro aparato) |
+| `guardarPerfilInicial` | `guardarPerfilInicial {perfil, anio, fecha?}` | Solo si no hay perfil; si ya lo puso otro aparato, descartada |
+| — (nueva) | `ponerDecisionesAlDia {fecha, zona?}` | El historial de decisiones al día con lo que ya hay, y la zona del aparato con su sello (`decisiones.zona`). No cambia ninguna decisión. Con el alta sin terminar, o sin nada que apuntar, hecha |
 | `skipPerfil` · `saltarCatalogoOnboarding` | `saltarPerfil {}` · `saltarCatalogoAlta {}` | Solo con el alta en marcha (saltar el perfil, además, sin perfil); si no, no hacen nada (no se pierde nada) |
 | `completarOnboardingConCatalogo` | `terminarAltaConCatalogo {ingredientes}` | Solo con el alta en marcha; si no, descartada. La lista entera lleva su sello (`ingredients`) |
 | `repetirCuestionarioCatalogo` | `repetirCuestionario {}` | Sello de `perfilOnboardingDone`, como las demás del alta |
@@ -195,11 +196,25 @@ la app. No es un fallo.
 siempre) hace exactamente lo mismo que antes. Una cuenta sin `data-v1` en el servidor parte de `datosNuevos()` (lo mismo con
 que empieza hoy `useDatos`, ya migrado): la primera operación lo crea.
 
+### El historial de decisiones (`decisiones`)
+
+Qué guarda y con qué fecha: `diccionario-datos.md`, 5.7. Las reglas, en `logica/decisiones.js`. Lo que toca al motor:
+- **Lo escriben las operaciones del perfil** (`editarPerfil`, `guardarPerfilInicial`, `cerrarCiclo`), por `conPerfil`, a partir del documento
+  de antes y del de después: siguen siendo deterministas, y repetir una no añade nada.
+- **El día viaja en `fecha`** (el del aparato). Es opcional: una operación de una versión anterior, que esperaba en la cola, vale el día UTC
+  de su `creada`. Una fecha a más de 24 h por delante se recorta, como los sellos.
+- **La cola junta dos `editarPerfil` solo si son del mismo día** (el día va en sus `datos`): dos pesos puestos sin conexión en días
+  distintos quedan los dos.
+- **Abrir la app puede escribir una vez**: `apuntarDecisiones` (`ui/estado/datos.js`) manda `ponerDecisionesAlDia` al cargar y al volver a la
+  app, y solo si `opDecisionesAlDia` dice que falta algo (la foto inicial, un cambio de una copia vieja, otra zona).
+- **Nunca se manda al recibir cambios.** Con dos aparatos abiertos en zonas distintas, cada uno contestaría al otro sin fin. Así, apunta
+  quien se abre o vuelve a primer plano, y el otro calla.
+
 ## data-v1 en el motor (S2b)
 
 - **`useDatos`** (`ui/estado/datos.js`) carga `data-v1` con `motor.cargar` y lo escucha con `motor.suscribir`, como
   `useCuerpo`. Ya no lo guarda: se acabaron el guardado entero cada 500 ms, el «guardar al abrir si la migración cambió
-  algo» y `saveState` (abrir la app no escribe nada; la migración la hace el motor en cada foto y dentro de cada
+  algo» y `saveState` (abrir la app no escribe nada, con una excepción: el historial de decisiones, abajo; la migración la hace el motor en cada foto y dentro de cada
   transacción). Una cuenta sin `data-v1` en el servidor se ve con los datos de partida (`datosNuevos()`, uno solo y
   congelado) y la primera operación crea el documento. Sin motor, la carga falla como sin conexión y «Reintentar» lo
   arranca. Lo que se ve llega **congelado** del motor: una pantalla que lo cambiara en el sitio lanzaría (se han revisado
@@ -952,6 +967,9 @@ operaciones de verdad de Cuerpo, la cabecera, `porEnviar`, `sinGuardar` y `esper
 
 Lo que el motor da al registro de errores (`alError`) queda en `errores` de cada pestaña de prueba; sus casos están en
 `validacion/registro-errores-pruebas.js`.
+
+`validacion/decisiones-pruebas.js` (tres grupos «Historial de decisiones»): con qué fecha se apunta cada cambio, lo que se lee del historial
+y dos aparatos (zonas distintas, uno que vuelve tras días sin conexión, dos cambios de días distintos sin enviar).
 
 Para una clave nueva, copia un caso de dos aparatos y cambia las operaciones de prueba por las de verdad (como
 `grupoCuerpoDosAparatos`, con el registro de la app).
