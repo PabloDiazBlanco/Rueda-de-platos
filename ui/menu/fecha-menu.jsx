@@ -6,7 +6,7 @@
 // Quien no quiera pensar en fechas no toca nada: el menú sale con la suya puesta. Y para cambiarla no se pide una fecha en un
 // calendario, sino lo que la persona sabe: «¿En qué semana estás?». Es la misma pregunta para un menú de antes, que no tiene ninguna.
 import React, { useState } from "react";
-import { sePuedeRepetir } from "menu-operaciones";
+import { sePuedeRepetir, hechoDesde } from "menu-operaciones";
 import { posicionEn, finDelMenu, fechaDelDia, inicioPorDefecto, opcionesDeInicio } from "menu-fechas";
 import { sumarDias } from "entreno-calculo";
 import { t } from "i18n";
@@ -59,11 +59,12 @@ const enlace = {
 };
 
 // La línea, o el recuadro si el menú ha acabado. Nada si el menú no está en su historial (un caso muy raro): no hay dónde guardarla.
-export function FechaDelMenu({ menu, fecha: { hayEntrada, inicio }, hoy, data, onInicio, onRepetir, idioma }) {
+// `nombre`: «completo» o «simple», como en las operaciones.
+export function FechaDelMenu({ nombre, menu, fecha: { hayEntrada, inicio }, hoy, data, onInicio, onRepetir, idioma }) {
   const [abierta, setAbierta] = useState(false);
   if (!hayEntrada) return null;
   const puedeRepetir = sePuedeRepetir(menu, data);
-  const opciones = opcionesDeInicio(inicio, hoy, puedeRepetir);
+  const opciones = opcionesDeInicio(inicio, hoy, puedeRepetir, hechoDesde(nombre, menu, inicio, data));
   const { estado } = posicionEn(inicio, hoy);
   const abrir = () => setAbierta(true);
   return (
@@ -99,12 +100,14 @@ function textoDeLaFecha(estado, inicio, idioma) {
 }
 
 // Al acabar las dos semanas no pasa nada solo: se dice, y se ofrece repetirlo. «Repetir» hace un menú nuevo con los mismos platos
-// (`opRepetir`), y por eso no sale si alguno ya no está en el catálogo; «Generar otro menú» sigue arriba.
+// (`opRepetir`), y por eso no sale si alguno ya no está en el catálogo (se dice por qué: el menú guarda
+// nombres, así que también pasa al renombrarlo); «Generar otro menú» sigue arriba.
 function MenuAcabado({ inicio, hoy, onRepetir, onCambiar, idioma }) {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 14, background: "var(--mustard-soft)", borderRadius: 10, padding: "10px 12px", fontFamily: FUENTE_TEXTO }}>
       <span style={{ flex: "1 1 200px", fontSize: 12.5, color: "var(--ink)", lineHeight: 1.45 }}>
         {t(idioma, "menu.fecha.acabo", { fecha: fechaDelMenuCorta(finDelMenu(inicio), idioma) })}
+        {!onRepetir && <span style={{ display: "block", fontSize: 12, color: "var(--ink-soft)", marginTop: 3 }}>{t(idioma, "menu.fecha.faltaPlato")}</span>}
       </span>
       {onRepetir && (
         <button

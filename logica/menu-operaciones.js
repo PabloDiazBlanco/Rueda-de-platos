@@ -35,7 +35,7 @@ import { compararSellos, normalizarSello, selloEfectivo, selloDeOperacion, SELLO
 import { APLICADA, HECHA, DESCARTADA } from "sincro-operaciones";
 import { VERSIONES, exigirVersionConocida } from "versiones";
 import { CLAVE_DATOS, reiniciarListaEnDatos } from "datos-operaciones";
-import { inicioValido, inicioDeEntrada, entradaDelMenu, esOtraVuelta } from "menu-fechas";
+import { inicioValido, inicioDeEntrada, entradaDelMenu, inicioDeLoHecho, esOtraVuelta } from "menu-fechas";
 import { platosEnElCatalogo } from "comida-calculo";
 
 // Como mucho, los 8 últimos ciclos en el historial (antes vivía en ui/estado/menu.js: ahora lo necesita la operación).
@@ -361,6 +361,10 @@ export function opRepetir(menu, menuVisto, datos, { id, generatedAt, inicio, idH
   if (!sePuedeRepetir(menuVisto, datos)) return null;
   return opGenerar(menu, menuVisto.map((h) => ({ ...h, id: idHueco() })), { id, generatedAt, inicio });
 }
+// Desde cuándo se cuenta si una fecha nueva es otra vuelta (`esOtraVuelta`): lo que se ha hecho de verdad. En el Menú simple no se marcan
+// comidas, así que no se puede saber: vale la fecha que tiene puesta (si solo se moviera, la lista de la compra seguiría tachada).
+export const hechoDesde = (menu, menuVisto, inicio, datos) =>
+  (menu === "completo" ? inicioDeLoHecho(menuVisto, datos && datos.comidasCompletadas) : inicio);
 // La respuesta a «¿En qué semana estás?»: corregir la fecha del menú que se ve o, si es otra vuelta (`esOtraVuelta`), repetirlo con esa
 // fecha. `nuevo`: lo que necesita un menú nuevo (`id`, `generatedAt`, `idHueco`). null si no cambia nada, si el menú no está en el
 // historial (no hay dónde guardarla) o si tocaría repetirlo y no se puede.
@@ -369,7 +373,7 @@ export function opInicio(menu, menuVisto, historialVisto, inicio, datos, nuevo) 
   if (!menuDe(menu) || !entrada || !inicioValido(inicio)) return null;
   const actual = inicioDeEntrada(entrada);
   if (actual === inicio) return null;
-  if (esOtraVuelta(actual, inicio)) return opRepetir(menu, menuVisto, datos, { ...nuevo, inicio });
+  if (esOtraVuelta(actual, inicio, hechoDesde(menu, menuVisto, actual, datos))) return opRepetir(menu, menuVisto, datos, { ...nuevo, inicio });
   return op("ponerInicioMenu", { menu, idEntrada: entrada.id, inicio });
 }
 // Deshacer: del menú actual (`entradaActual`) a la entrada siguiente del historial. null si no hay a dónde volver (es lo

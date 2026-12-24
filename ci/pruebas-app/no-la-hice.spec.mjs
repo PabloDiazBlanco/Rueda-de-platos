@@ -128,6 +128,17 @@ test("«No la hice»: hoy y ayer, en dos aparatos, con la despensa y la descarga
   await cerrarVentana(b);
   await verDia(a, nombreDelDia(hoy));
   await expect(a.getByText("no comí", { exact: true })).toHaveCount(0, { timeout: LLEGA_EN });
+  // Ni en la cena de hoy de la otra semana: con la fecha del menú, hoy es un solo día de los catorce.
+  await verDia(b, nombreDelDia(hoy));
+  await boton(b, "Semana 2").click();
+  await filaComida(b, "Cena").click();
+  await expect(botonMarcar(b)).toBeVisible();
+  await expect(boton(b, "No la hice")).toHaveCount(0);
+  await cerrarVentana(b);
+  await boton(b, "Semana 1").click();
+  await filaComida(b, "Cena").click();
+  await expect(boton(b, "No la hice")).toBeVisible();
+  await cerrarVentana(b);
   await verDia(b, nombreDelDia(masDias(hoy, 1)));
   await filaComida(b, "Cena").click();
   await expect(botonMarcar(b)).toBeVisible();

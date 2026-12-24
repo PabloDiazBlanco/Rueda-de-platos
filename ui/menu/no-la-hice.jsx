@@ -9,7 +9,7 @@
 // comida del menú era (`semana` null; huecoDeNoHecha), dice por qué (`motivo`) en vez de la semana. Con una respuesta puesta el
 // recuadro sale ya abierto, y tocarla otra vez la quita. Aquí solo se pinta: qué se guarda lo decide MenuView.
 import React, { useEffect, useRef, useState } from "react";
-import { estaHecha, respuestaDe, NO_COMI, OTRA_COSA, SIN_FECHA, OTRO_DIA, PUESTO_DESPUES } from "comida-real";
+import { estaHecha, respuestaDe, NO_COMI, OTRA_COSA, SIN_FECHA, OTRO_DIA, PUESTO_DESPUES, GUARDADA_SIN_COMIDA } from "comida-real";
 import { t } from "i18n";
 import { FUENTE_TEXTO } from "../estilos.js";
 
@@ -24,7 +24,9 @@ function titulo(idioma, { mealType, dia, semana, esHoy }) {
   return semana ? `${nombre} · ${t(idioma, "menu.semana", { n: semana })}` : nombre;
 }
 
-const TEXTO_DEL_MOTIVO = { [SIN_FECHA]: "noHecha.sinComida", [OTRO_DIA]: "noHecha.otroDia", [PUESTO_DESPUES]: "noHecha.puestoDespues" };
+const TEXTO_DEL_MOTIVO = {
+  [SIN_FECHA]: "noHecha.sinComida", [OTRO_DIA]: "noHecha.otroDia", [PUESTO_DESPUES]: "noHecha.puestoDespues", [GUARDADA_SIN_COMIDA]: "noHecha.guardadaSinComida",
+};
 
 // Las líneas de debajo de las respuestas. Si no se sabe qué comida del menú era, que el menú y la compra no se tocan. Con una puesta, cómo quitarla; sin ninguna, que ese día está hecha (y se cambiaría) y qué
 // pierde «Comí otra cosa». Lo de «Cambié algo» solo se dice hoy: esos dos botones marcan siempre el día de hoy.

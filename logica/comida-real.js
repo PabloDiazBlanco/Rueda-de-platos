@@ -256,6 +256,7 @@ function diaDelMenu(meal, historial) {
 export const SIN_FECHA = "sinFecha";
 export const OTRO_DIA = "otroDia";
 export const PUESTO_DESPUES = "puestoDespues";
+export const GUARDADA_SIN_COMIDA = "guardadaSinComida";
 function porQueNoSeSabe(meal, historial, fecha, hoy) {
   const puesto = diaDelMenu(meal, historial);
   const yaSeSeguia = fecha === hoy || (!!puesto && puesto < fecha);
@@ -289,9 +290,16 @@ export function huecoDeNoHecha(data, meal, { historial = null, fecha, hoy, anter
   if (porQueNoSeSabe(meal, historial, fecha, hoy)) return null;
   return { ...delHueco(meal, historial), planificado: macrosPlanificadas(data, huecoPropuesto(meal, historial)) };
 }
-// Para decirlo en pantalla: por qué no se sabe de qué comida es la respuesta, o null si se sabe.
-export const motivoSinHueco = (data, meal, opciones) =>
-  (huecoDeNoHecha(data, meal, opciones) ? null : porQueNoSeSabe(meal, opciones.historial, opciones.fecha, opciones.hoy));
+// Para decirlo en pantalla: por qué no se sabe de qué comida es la respuesta, o null si se sabe. Con una ya puesta (`anterior`) manda lo
+// que se guardó: si se guardó sin saberlo y ahora sí se sabría (se corrigió la fecha del menú), sigue sin contar en el menú hasta que
+// se quite y se ponga otra vez, y hay que decirlo (`GUARDADA_SIN_COMIDA`).
+export function motivoSinHueco(data, meal, opciones) {
+  const { historial, fecha, hoy, anterior } = opciones;
+  const puesta = !!respuestaDe(anterior);
+  if (puesta && anterior.semana) return null;
+  const motivo = huecoDeNoHecha(data, meal, opciones) ? null : porQueNoSeSabe(meal, historial, fecha, hoy);
+  return motivo || (puesta ? GUARDADA_SIN_COMIDA : null);
+}
 
 const SIN_HUECO = Object.freeze({ slotId: null, semana: null, dia: null, planificado: null });
 

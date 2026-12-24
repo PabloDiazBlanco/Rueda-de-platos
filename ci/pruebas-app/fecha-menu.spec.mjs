@@ -101,9 +101,23 @@ test("La fecha del menú: uno que ha acabado se repite como nuevo, uno de antes 
   await filaComida(a, "Comida").click();
   await botonMarcar(a).click();
   await cerrarVentana(a);
+  // La misma comida, hecha también tres semanas antes, en aquella vuelta: «otra vuelta» se cuenta desde lo que se hizo.
+  const mes = claveMesComidas(hoy);
+  await expect.poll(async () => (await leerClave(cuenta.uid, mes))?.comidasCompletadas?.[hoy]?.Comida?.hecha, { timeout: LLEGA_EN }).toBe(true);
+  const marcada = (await leerClave(cuenta.uid, mes)).comidasCompletadas[hoy].Comida;
+  const entonces = masDias(hoy, -21);
+  const mesDeEntonces = claveMesComidas(entonces);
+  const documento = (await leerClave(cuenta.uid, mesDeEntonces)) || { version: 1, mes: entonces.slice(0, 7), comidasCompletadas: {} };
+  await escribirClave(cuenta.uid, mesDeEntonces, { ...documento, comidasCompletadas: { ...documento.comidasCompletadas, [entonces]: { Comida: { ...marcada, fechaMenu: entonces } } } });
   await ponerInicio(masDias(lunes, -21));
   await expect(a.getByText(/^Este menú acabó el domingo /)).toBeVisible({ timeout: LLEGA_EN });
   const antes = await leerClave(cuenta.uid, MENU);
+  // Con un plato que ya no está en el catálogo no se ofrece repetirlo, y se dice por qué.
+  await escribirClave(cuenta.uid, MENU, antes.map((h) => (h.carbo ? { ...h, carbo: "Un plato que ya no está" } : h)));
+  await expect(a.getByText(/No se puede repetir: /)).toBeVisible({ timeout: LLEGA_EN });
+  await expect(a.getByRole("button", { name: /^Repetirlo desde el lunes / })).toHaveCount(0);
+  await escribirClave(cuenta.uid, MENU, antes);
+  await expect(a.getByText(/No se puede repetir: /)).toHaveCount(0, { timeout: LLEGA_EN });
   await a.getByRole("button", { name: /^Repetirlo desde el lunes / }).click();
   await expect(a.getByText(/^Este menú acabó el domingo /)).toHaveCount(0);
   const finde = masDias(lunes, 5) <= hoy;
@@ -124,7 +138,27 @@ test("La fecha del menú: uno que ha acabado se repite como nuevo, uno de antes 
   await expect.poll(() => inicios(cuenta.uid), { timeout: LLEGA_EN }).toEqual([lunes, masDias(lunes, -21)]);
   await elegido(a, nombreDelDia(hoy));
 
-  // 4. El Menú simple: su fecha es suya.
+  // 4. «No comí» en la cena de hoy con un menú que aún no ha empezado: se guarda sin decir de qué comida era. Al corregir la fecha sí se
+  //    sabría, y el recuadro dice que hay que ponerla otra vez para que cuente.
+  await estoyEnLaSemana(a, "Todavía no he empezado");
+  await dia(a, nombreDelDia(hoy)).click();
+  await filaComida(a, "Cena").click();
+  await boton(a, "No la hice").click();
+  await boton(a, "No comí").click();
+  await expect(a.getByText(/^Ese día no es de este menú/)).toBeVisible();
+  await cerrarVentana(a);
+  await estoyEnLaSemana(a, "Semana 1");
+  await expect.poll(() => inicios(cuenta.uid), { timeout: LLEGA_EN }).toEqual([lunes, masDias(lunes, -21)]);
+  await filaComida(a, "Cena").click();
+  await expect(a.getByText(/^Se guardó sin saber qué comida del menú era/)).toBeVisible();
+  await boton(a, "No comí").click();
+  await boton(a, "No la hice").click();
+  await boton(a, "No comí").click();
+  await expect(boton(a, "No comí")).toHaveAttribute("aria-pressed", "true");
+  await expect(a.getByText(/^Se guardó sin saber qué comida del menú era/)).toHaveCount(0);
+  await cerrarVentana(a);
+
+  // 5. El Menú simple: su fecha es suya.
   await irA(a, "Menú simple");
   await generar(a);
   await estoyEnLaSemana(a, "Todavía no he empezado");

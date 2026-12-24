@@ -82,16 +82,33 @@ export function inicioAlGenerar(menu, historial, hoy) {
   return inicio > hoy || esDeHoy ? inicio : inicioPorDefecto(hoy);
 }
 
-// ¿Poner este lunes es empezar otra vuelta del menú? 14 días o más después del que tiene, sí: las dos semanas de antes ya han
-// pasado. Con menos es corregir («empecé una semana más tarde»). Sin saber cuándo empezó, también es corregir.
-export const esOtraVuelta = (inicio, nuevo) => !!inicio && nuevo >= sumarDias(inicio, DIAS_DEL_MENU);
+// El lunes en que se empezó de verdad este menú, según sus comidas marcadas (`comidas`, data.comidasCompletadas), o null si no hay
+// ninguna. De cada marca sale el lunes de la semana 1 contando desde el día en que se marcó y, si se sabe, desde el día para el que
+// era (`fechaMenu`), y vale el más tardío: una comida adelantada (el domingo, la cena del lunes) o marcada con la fecha puesta una
+// semana antes no echa el principio hacia atrás. Entre todas las marcas, el primero. Un «No la hice» sin `slotId` no dice de qué
+// comida era: no cuenta.
+export function inicioDeLoHecho(menu, comidas) {
+  const huecos = new Map((menu || []).map((h) => [h.id, h]));
+  const lunesDesde = (hueco) => (fecha) => sumarDias(lunesDe(fecha), hueco.week === 2 ? -7 : 0);
+  const lunes = Object.entries(comidas || {}).flatMap(([fecha, delDia]) =>
+    Object.values(delDia || {})
+      .filter((r) => r && huecos.has(r.slotId))
+      .map((r) => [fecha, r.fechaMenu].filter(Boolean).map(lunesDesde(huecos.get(r.slotId))).sort().pop()));
+  return lunes.sort()[0] || null;
+}
+
+// ¿Poner este lunes es empezar otra vuelta del menú? Sí, si va 14 días o más después de cuando se empezó de verdad (`hechoDesde`): las
+// dos semanas de antes ya han pasado. No se cuenta desde la fecha puesta (`inicio`), que pudo corregirse: dos pasos de 7 días serían
+// otra vuelta sin que nadie lo notara, y uno de 14 para arreglar un error, un menú nuevo sin motivo. Con menos es corregir
+// («empecé una semana más tarde»), y también hacia atrás, sin nada hecho o sin saber qué fecha tenía.
+export const esOtraVuelta = (inicio, nuevo, hechoDesde) => !!inicio && nuevo > inicio && !!hechoDesde && nuevo >= sumarDias(hechoDesde, DIAS_DEL_MENU);
 
 // Lo que se puede contestar a «¿En qué semana estás?»: el lunes de esta semana (la 1), el anterior (la 2) o el siguiente (aún no).
 // `repite`: elegirlo es otra vuelta; sin `puedeRepetir` (falta algún plato en el catálogo) no se ofrece, porque mover solo la fecha
 // dejaría las comidas de la primera vuelta como hechas y la lista de la compra casi vacía. `empezado`: ese lunes ya ha pasado.
-export function opcionesDeInicio(inicio, hoy, puedeRepetir) {
+export function opcionesDeInicio(inicio, hoy, puedeRepetir, hechoDesde) {
   const lunes = lunesDe(hoy);
   return [["semana1", lunes], ["semana2", sumarDias(lunes, -7)], ["todavia", sumarDias(lunes, 7)]]
-    .map(([clave, fecha]) => ({ clave, inicio: fecha, repite: esOtraVuelta(inicio, fecha), elegida: fecha === inicio, empezado: fecha < hoy }))
+    .map(([clave, fecha]) => ({ clave, inicio: fecha, repite: esOtraVuelta(inicio, fecha, hechoDesde), elegida: fecha === inicio, empezado: fecha < hoy }))
     .filter((o) => !o.repite || puedeRepetir);
 }

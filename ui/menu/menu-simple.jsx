@@ -95,7 +95,7 @@ export function MenuSimpleView({ menu, onGenerate, generando, onUndo, puedeDesha
 
       {menu && !generando && (
         <>
-          <FechaDelMenu menu={menu} fecha={fecha} hoy={hoy} data={data} onInicio={onInicio} onRepetir={onRepetir} idioma={idioma} />
+          <FechaDelMenu nombre="simple" menu={menu} fecha={fecha} hoy={hoy} data={data} onInicio={onInicio} onRepetir={onRepetir} idioma={idioma} />
           <div style={{ display: "flex", gap: 8, marginBottom: 16, alignItems: "center", flexWrap: "wrap" }}>
             {[1, 2].map((w) => (
               <button

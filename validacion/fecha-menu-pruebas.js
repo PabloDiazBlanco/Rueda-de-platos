@@ -8,9 +8,9 @@ import { congelar } from "sincro-sellos";
 import { registroDeLaApp } from "sincro-registro";
 import { CLAVE_DATOS, datosNuevos } from "datos-operaciones";
 import { DAYS } from "comun";
-import { MENUS, CLAVES_MENUS, opGenerar, opRepetir, opInicio, sePuedeRepetir, selloMaximoHistorial, migrarHistorial } from "menu-operaciones";
+import { MENUS, CLAVES_MENUS, opGenerar, opRepetir, opInicio, hechoDesde, sePuedeRepetir, selloMaximoHistorial, migrarHistorial } from "menu-operaciones";
 import {
-  inicioValido, inicioDelMenu, entradaDelMenu, fechaConocida, fechaDelDia, fechaDelHueco, posicionEn, inicioPorDefecto, inicioAlGenerar, opcionesDeInicio, finDelMenu,
+  inicioValido, inicioDelMenu, entradaDelMenu, fechaConocida, fechaDelDia, fechaDelHueco, posicionEn, inicioPorDefecto, inicioAlGenerar, opcionesDeInicio, finDelMenu, inicioDeLoHecho,
 } from "menu-fechas";
 import { registroComida, registroNoHecha, motivoSinHueco, fechaDeNoHecha, NO_COMI, OTRA_COSA } from "comida-real";
 import { calcularListaNeta } from "lista-compra-neta";
@@ -165,15 +165,18 @@ function grupoGenerar() {
       {
         // El martes 12-ene, con M acabado: el 11 y el 18 son otra vuelta (+14 y +21), el 4 corrige (+7). El miércoles 30-dic, con M en marcha:
         // el 28 es el suyo, el 21 (-7) y el 4 (+7) corrigen. El lunes, el de esta semana todavía «empieza».
+        // Sin nada hecho, ninguno es otra vuelta. Corregido al 4-ene con lo hecho desde el 28: el 11 ya son 14 días y repite, como el 18.
         nombre: "¿En qué semana estás?: los tres lunes, cuál está puesto y cuáles son otra vuelta",
         ejecutar: () => {
-          const ver = (inicio, hoy, puede = true) => opcionesDeInicio(inicio, hoy, puede).map((o) => `${o.clave}:${o.inicio}${o.repite ? ":repite" : ""}${o.elegida ? ":puesta" : ""}${o.empezado ? ":empezado" : ""}`).join(" ");
+          const ver = (inicio, hoy, puede = true, hecho = inicio) => opcionesDeInicio(inicio, hoy, puede, hecho).map((o) => `${o.clave}:${o.inicio}${o.repite ? ":repite" : ""}${o.elegida ? ":puesta" : ""}${o.empezado ? ":empezado" : ""}`).join(" ");
           return comparar(
-            { acabado: ver(M, "2027-01-12"), sinPlatos: ver(M, "2027-01-12", false), enMarcha: ver(M, "2026-12-30"), lunes: ver(M, "2026-12-28", false), sinFecha: ver(null, "2026-12-30", false) },
+            { acabado: ver(M, "2027-01-12"), sinPlatos: ver(M, "2027-01-12", false), enMarcha: ver(M, "2026-12-30"), lunes: ver(M, "2026-12-28", false), sinFecha: ver(null, "2026-12-30", false), sinHacer: ver(M, "2027-01-12", false, null), corregido: ver("2027-01-04", "2027-01-12", true, M) },
             {
               acabado: "semana1:2027-01-11:repite:empezado semana2:2027-01-04:empezado todavia:2027-01-18:repite", sinPlatos: "semana2:2027-01-04:empezado",
               enMarcha: "semana1:2026-12-28:puesta:empezado semana2:2026-12-21:empezado todavia:2027-01-04", lunes: "semana1:2026-12-28:puesta semana2:2026-12-21:empezado todavia:2027-01-04",
               sinFecha: "semana1:2026-12-28:empezado semana2:2026-12-21:empezado todavia:2027-01-04",
+              sinHacer: "semana1:2027-01-11:empezado semana2:2027-01-04:empezado todavia:2027-01-18",
+              corregido: "semana1:2027-01-11:repite:empezado semana2:2027-01-04:puesta:empezado todavia:2027-01-18:repite",
             }
           );
         },
@@ -263,6 +266,26 @@ function grupoNoLaHice() {
               ayerPuestoHoy: ver(2, "Jueves", "2027-01-01", deHoy, de("m2-Jueves")), sinFecha: ver(1, "Jueves", "2026-12-31", sinFecha, de("m2-Jueves", { semana: 2, fechaMenu: undefined })),
             },
             { otra: "hoy|m2-Jueves|2026-12-31", viejo: "hoy|viejo|2026-12-24", viejoSinFecha: "hoy|viejo", misma: "hoy|m2-Jueves|2026-12-31", sinHueco: "hoy|m2-Jueves|2026-12-31", ayerPuestoHoy: "ayer|m2-Jueves|2026-12-31", sinFecha: "hoy|m2-Jueves" }
+          );
+        },
+      },
+      {
+        // El menú empieza el lunes 28 y el domingo 27 se dice «No comí»: ese día no es suyo y se guarda sin comida. Al corregir la fecha al 21, el 27
+        // es el domingo de la semana 1: ya se sabría, pero lo guardado sigue sin contar. Si sigue sin saberse, el motivo de siempre. Una «Hecha» no
+        // es una respuesta, y una respuesta con su semana ya dice cuál era.
+        nombre: "Una respuesta guardada sin saber la comida lo dice aunque ahora ya se sepa, hasta que se quita y se pone otra vez",
+        ejecutar: () => {
+          const h = hueco(1, "Domingo");
+          const opciones = (inicio, anterior = null) => ({ historial: [entrada("eM", huecos(), inicio, local(2026, 11, 20, 12))], fecha: "2026-12-27", hoy: "2026-12-27", anterior });
+          const guardada = registroNoHecha(DATA, h, NO_COMI, opciones(M));
+          const motivo = (inicio, anterior) => motivoSinHueco(DATA, h, opciones(inicio, anterior));
+          const otraVez = registroNoHecha(DATA, h, NO_COMI, opciones("2026-12-21"));
+          return comparar(
+            {
+              slotId: guardada.slotId, igual: motivo(M, guardada), corregida: motivo("2026-12-21", guardada), otra: motivo("2026-12-21", { ...guardada, otra: true }), hecha: motivo("2026-12-21", { hecha: true }),
+              quitada: motivo("2026-12-21", null), otraVez: `${otraVez.slotId}|${motivo("2026-12-21", otraVez)}`, conSemana: motivo(M, { ...otraVez, dia: "Lunes" }),
+            },
+            { slotId: null, igual: "otroDia", corregida: "guardadaSinComida", otra: "guardadaSinComida", hecha: null, quitada: null, otraVez: "m1-Domingo|null", conSemana: null }
           );
         },
       },
@@ -374,20 +397,65 @@ function grupoPantalla() {
     grupo: "La fecha del menú: lo que manda la pantalla (cambiar la fecha o repetir)",
     casos: [
       {
-        // M es del 28-dic: el 4-ene son 7 días (corregir); el 11, 14, y el 18, 21 (otra vuelta: un menú nuevo). Hacia atrás siempre es corregir.
+        // M es del 28-dic, con su primera cena hecha ese día: el 4-ene son 7 días (corregir); el 11, 14, y el 18, 21 (otra vuelta: un menú
+        // nuevo). Hacia atrás siempre es corregir.
         nombre: "Menos de 14 días mueve la fecha; 14 o más repite el menú",
         ejecutar: () => {
-          const con = (inicio, h = historialM(), datos = DATA) => que(opInicio("completo", huecos(), h, inicio, datos, nuevo()));
+          const HECHA = { ...DATA, comidasCompletadas: { "2026-12-28": { Cena: { hecha: true, slotId: "m1-Lunes" } } } };
+          const con = (inicio, h = historialM(), datos = HECHA) => que(opInicio("completo", huecos(), h, inicio, datos, nuevo()));
           return comparar(
             {
               mas7: con("2027-01-04"), mas14: con("2027-01-11"), mas21: con("2027-01-18"), menos7: con("2026-12-21"), igual: con(M), martes: con("2026-12-29"),
-              sinFecha: con("2027-01-18", [entrada("eM", huecos())]), sinEntrada: con("2027-01-04", []), sinPlatos: con("2027-01-11", historialM(), { ...DATA, ingredients: [] }), otroMenu: que(opInicio("otro", huecos(), historialM(), "2027-01-04", DATA, nuevo())),
+              sinFecha: con("2027-01-18", [entrada("eM", huecos())]), sinEntrada: con("2027-01-04", []), sinPlatos: con("2027-01-11", historialM(), { ...HECHA, ingredients: [] }), otroMenu: que(opInicio("otro", huecos(), historialM(), "2027-01-04", DATA, nuevo())),
               datos: json(opInicio("completo", huecos(), historialM(), "2027-01-04", DATA, nuevo()).args),
             },
             {
               mas7: "ponerInicioMenu:2027-01-04", mas14: "generarMenu:2027-01-11", mas21: "generarMenu:2027-01-18", menos7: "ponerInicioMenu:2026-12-21", igual: "nada", martes: "nada",
               sinFecha: "ponerInicioMenu:2027-01-18", sinEntrada: "nada", sinPlatos: "nada", otroMenu: "nada", datos: json({ menu: "completo", idEntrada: "eM", inicio: "2027-01-04" }),
             }
+          );
+        },
+      },
+      {
+        // Las 14 cenas de M, hechas cada una en su día. El 12-ene: «Semana 2» (4-ene, +7) corrige y después «Semana 1» (11-ene, otros +7) está a
+        // 14 días de lo hecho: repite. Sin nada hecho, el 11 y el 18 solo corrigen. Con M en marcha y la primera cena hecha el 28: «Semana 2» por
+        // error (21-dic) y «Todavía no» (4-ene) son +14 de fecha, pero 7 desde lo hecho: corrige. El simple no marca comidas: cuenta su fecha.
+        nombre: "Otra vuelta se cuenta desde lo que se hizo, no desde la última fecha puesta",
+        ejecutar: () => {
+          const marcas = (dias) => ({ ...DATA, comidasCompletadas: Object.fromEntries(huecos().slice(0, dias).map((h) => [fechaDelHueco(M, h), { Cena: { hecha: true, slotId: h.id } }])) });
+          const pasar = (menu, desde, hasta, datos) => que(opInicio(menu, huecos(), [entrada("eM", huecos(), desde)], hasta, datos, nuevo()));
+          return comparar(
+            {
+              paso1: pasar("completo", M, "2027-01-04", marcas(14)), paso2: pasar("completo", "2027-01-04", "2027-01-11", marcas(14)),
+              sinHacer14: pasar("completo", M, "2027-01-11", DATA), sinHacer21: pasar("completo", M, "2027-01-18", DATA), sinDatos: pasar("completo", M, "2027-01-11", null),
+              error1: pasar("completo", M, "2026-12-21", marcas(1)), error2: pasar("completo", "2026-12-21", "2027-01-04", marcas(1)),
+              atras: pasar("completo", "2027-01-18", "2027-01-11", marcas(14)),
+              simple7: pasar("simple", M, "2027-01-04", DATA), simple14: pasar("simple", M, "2027-01-11", DATA),
+              desdeSimple: hechoDesde("simple", huecos(), "2027-01-04", marcas(14)), desdeCompleto: hechoDesde("completo", huecos(), "2027-01-04", marcas(14)),
+            },
+            {
+              paso1: "ponerInicioMenu:2027-01-04", paso2: "generarMenu:2027-01-11", sinHacer14: "ponerInicioMenu:2027-01-11", sinHacer21: "ponerInicioMenu:2027-01-18", sinDatos: "ponerInicioMenu:2027-01-11",
+              error1: "ponerInicioMenu:2026-12-21", error2: "ponerInicioMenu:2027-01-04", atras: "ponerInicioMenu:2027-01-11",
+              simple7: "ponerInicioMenu:2027-01-04", simple14: "generarMenu:2027-01-11", desdeSimple: "2027-01-04", desdeCompleto: M,
+            }
+          );
+        },
+      },
+      {
+        // S1 jueves el 31-dic y S2 martes el 5-ene llevan al 28-dic. La cena del lunes 28 adelantada al domingo 27: por el día sería el 21, pero era
+        // para el 28. S1 jueves marcado el 31 con la fecha una semana atrasada (para el 24): el 28, por el día. Sin `fechaMenu`, solo cuenta el día.
+        // No cuentan: sin `slotId`, de otro menú, un `true` de antes ni un día vacío. «No comí» con su comida, sí.
+        nombre: "Cuándo se empezó de verdad: el primer lunes que sale de las comidas marcadas de este menú",
+        ejecutar: () => {
+          const de = (comidas) => inicioDeLoHecho(huecos(), comidas);
+          const m = (slotId, fechaMenu) => ({ Cena: { hecha: true, slotId, ...(fechaMenu ? { fechaMenu } : {}) } });
+          return comparar(
+            {
+              s1: de({ "2026-12-31": m("m1-Jueves") }), s2: de({ "2027-01-05": m("m2-Martes") }), adelantada: de({ "2026-12-27": m("m1-Lunes", M) }), sinSaber: de({ "2026-12-27": m("m1-Lunes") }), atrasada: de({ "2026-12-31": m("m1-Jueves", "2026-12-24") }),
+              primera: de({ "2027-01-14": m("m1-Jueves"), "2026-12-31": m("m1-Jueves") }), noComi: de({ "2026-12-31": { Cena: { hecha: false, slotId: "m1-Jueves" } } }),
+              ninguna: de({ "2026-12-28": { Cena: { hecha: false, slotId: null } }, "2026-12-29": m("viejo"), "2026-12-30": { Cena: true, Comida: null }, "2026-12-31": null }), nada: de(null), sinMenu: inicioDeLoHecho(null, { "2026-12-31": m("m1-Jueves") }),
+            },
+            { s1: M, s2: M, adelantada: M, sinSaber: "2026-12-21", atrasada: M, primera: M, noComi: M, ninguna: null, nada: null, sinMenu: null }
           );
         },
       },
