@@ -51,7 +51,11 @@ const CERO = { kcal: 0, prot: 0, fat: 0, carb: 0 };
 const hueco = (extra = {}) => ({ id: "m1", week: 1, day: "Lunes", mealType: "Cena", protein: "Pollo", carbo: "Arroz", verdura: "Brócoli", raciones: { protein: 1.2, carbo: 1.5 }, ...extra });
 // El mismo hueco en el menú en curso, después de bajar el arroz con el botón −: la ración nueva y la marca del motor (`_t`).
 const BAJADO_EN_EL_MENU = hueco({ raciones: { protein: 1.2, carbo: 0.5 }, _g: [1, "g"], _t: { carbo: [2, "x"] } });
-const historialDe = (generatedAt) => [{ id: "otra", generatedAt: "2026-01-01T10:00:00.000Z", slots: [{ id: "z9" }] }, { id: "e1", generatedAt, slots: [hueco()] }];
+// La entrada lleva más comidas, antes y después (la propuesta es la suya, no la primera), y hay otra entrada con un menú viejo.
+const historialDe = (generatedAt) => [
+  { id: "otra", generatedAt: "2026-01-01T10:00:00.000Z", slots: [{ id: "z9" }] },
+  { id: "e1", generatedAt, slots: [hueco({ id: "m0", raciones: { protein: 3, carbo: 3 } }), hueco(), hueco({ id: "m2", raciones: { protein: 2, carbo: 2 } })] },
+];
 // Un instante en hora local, como `generatedAt` (que se guarda en UTC).
 const local = (...a) => new Date(...a).toISOString();
 const ANTES = historialDe(local(2026, 11, 1, 10));
@@ -331,8 +335,10 @@ function grupoLectores() {
             {
               vieja: de({ "2026-11-01": { Cena: cambiada }, "2026-11-15": { Cena: NADA } }, "2026-12-01"),
               despues: de({ "2026-11-29": { Cena: NADA }, "2026-11-30": { Cena: cambiada } }, "2026-12-01"),
+              // Lo que no dice de qué comida era (de antes de B1+B3, o un «No la hice» de ayer sin saber cuál) no entra.
+              sinHueco: indiceRegistros({ "2026-11-30": { Desayuno: true, Comida: { hecha: true }, Merienda: null, Cena: { ...NADA, slotId: null } } }, "2026-12-01").size,
             },
-            { vieja: "600|0|0", despues: "420|1|0" }
+            { vieja: "600|0|0", despues: "420|1|0", sinHueco: 0 }
           );
         },
       },
