@@ -254,14 +254,15 @@ jobs:
   # verde, y solo sale en rojo si no ha podido medir (validacion/ en rojo sin mutar, o `mutar` mal escrito). Solo en las
   # ramas: lo de main ya se mutó en su rama, y «punta» no lo espera. A mano («Run workflow»), con `mutar`, lo que se
   # pida, también sobre una rama: en main, la ejecución a mano comparte cola con los pushes a main (no se cancela), y
-  # una mutación larga dejaría un arreglo urgente esperando hasta 45 minutos para publicarse.
+  # una mutación larga dejaría un arreglo urgente esperando hasta 90 minutos para publicarse.
   mutacion:
     name: Mutación de lo nuevo (logica/)
     if: github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
-    # Cada mutante es una pasada de validacion/ (~4-5 s; dos navegadores a la vez): una rama corriente son minutos. Si
-    # una rama cambia mucho de logica/, este tope la corta; entonces se mide a mano por partes, con `mutar`.
-    timeout-minutes: 45
+    # Cada mutante es una pasada de validacion/ (~4-5 s; dos navegadores a la vez): una rama corriente son minutos. Una
+    # rama apilada sobre otras sin fusionar lleva lo de todas (se compara con main), y con 45 minutos se cortaba. Si aun
+    # así no cabe, se mide a mano por partes, con `mutar`.
+    timeout-minutes: 90
     defaults:
       run:
         working-directory: ci

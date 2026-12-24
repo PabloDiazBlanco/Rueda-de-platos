@@ -521,7 +521,8 @@ Cómo se hace, por si hay que tocarlo:
   Lo que se pasa a la frase (las variables) sí se muta.
 - **Cuánto tarda**: cada mutante, ~4-5 s (cargar la app y los casos que lo recorren), con dos navegadores a la vez. Una
   rama corriente da decenas de mutantes: un par de minutos. `logica/peso.js` entero son ~300 (unos 7 minutos con tres
-  navegadores). El trabajo tiene 45 minutos: una rama que cambie mucho de `logica/` se mide a mano por partes. Una rama
+  navegadores). El trabajo tiene 90 minutos (una rama apilada sobre otras sin fusionar lleva lo de todas: se compara con
+  `main`); la que no quepa se mide a mano por partes. Una rama
   que no toca `logica/` no instala nada: un primer paso sin dependencias (`mutacion/hay-que-mutar.mjs`) dice «nada que
   mutar» en segundos. Con muchos navegadores a la vez (seis, en el ordenador de la revisión) unos casos de «Entreno:
   almacén» se colgaron una vez, sin poderse repetir; con dos o tres, no se ha visto.
@@ -530,7 +531,7 @@ Cómo se hace, por si hay que tocarlo:
   el nivel de un módulo entero. Se comprueba antes de empezar: una ruta que no existe (con sus mayúsculas), un tramo que
   empieza después del final del archivo, solo comas o algo que no tiene esa forma sale en rojo con el motivo, en vez de
   «no da ningún mutante». En `main` no corre: allí la ejecución a
-  mano comparte cola con los pushes y no se cancela, y una mutación larga dejaría un arreglo urgente esperando hasta 45
+  mano comparte cola con los pushes y no se cancela, y una mutación larga dejaría un arreglo urgente esperando hasta 90
   minutos para publicarse. Para medir lo que hay en `main`, vale una rama que apunte a `main`, sin cambios.
 
 **Qué se hace con lo que sale** (D5 del punto 15b: informa, no bloquea). Cada línea sin caso y cada superviviente de la
@@ -684,7 +685,7 @@ remoto (`git push origin --delete <rama>`).
      sin mutar (se mira primero «En el navegador», que lo dice mejor), que un CDN no responda en la pasada de prueba o
      en casi todos los mutantes, o que el gancho de `validacion/index.html` ya no se llame alrededor de cada caso (el
      resumen da el motivo de la pasada sin mutar; el registro, en la línea `ERROR DryRunExecutor`), que **mutar** esté
-     mal escrito (lo dice el paso «¿Hay algo que mutar?») o que no haya terminado en 45 minutos
+     mal escrito (lo dice el paso «¿Hay algo que mutar?») o que no haya terminado en 90 minutos
      (demasiado que mutar: se mide a mano por partes, con «mutar»). Con supervivientes sigue en
      verde: no es un fallo, es el informe.
    - **ESLint**: `archivo:línea:columna  error  mensaje  (regla)`, agrupado por archivo. Cada mensaje de las reglas
