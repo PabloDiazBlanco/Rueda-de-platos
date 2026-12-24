@@ -94,8 +94,10 @@ const tocable = (onLeer, texto) => (onLeer ? { onClick: () => onLeer(texto), sty
 
 // ---------- Evolución en el tiempo ----------
 // `datos`: [{ etiqueta, larga, valor }]. Con `barras`, barras desde 0 (sumas: entrenos, volumen, récords).
-export function Linea({ datos, color = "var(--green)", referencia = null, refTxt = "", unidad = "", dec = 0, alto = 130, barras = false, onLeer, idioma, bandas = null, minimo = null, maximo = null }) {
+export function Linea({ datos, color = "var(--green)", referencia = null, refTxt = "", unidad = "", dec = 0, alto = 130, barras = false, onLeer, idioma, bandas = null, minimo = null, maximo = null, escribir = null }) {
   const x0 = 34, x1 = 292, y0 = 12, y1 = alto - 18, n = datos.length;
+  // Lo que se lee al tocar. `escribir(valor)`, para lo que no es un número con su unidad («14 h o más»).
+  const lectura = (q) => `${q.larga}: ${escribir ? escribir(q.valor) : conUnidad(q.valor, unidad, idioma, dec)}`;
   const vals = datos.map((q) => q.valor);
   let [a, b] = rango(referencia !== null ? [...vals, referencia] : vals);
   if (barras) a = Math.min(0, a);
@@ -113,16 +115,16 @@ export function Linea({ datos, color = "var(--green)", referencia = null, refTxt
       <line x1={x0} y1={y1} x2={x1} y2={y1} stroke={FONDO} />
       {barras
         ? datos.map((q, i) => (q.valor === null ? null : (
-          <rect key={i} x={X(i) - ancho / 2} y={Math.min(Y(q.valor), Y(0))} width={ancho} height={Math.max(0.5, Math.abs(Y(0) - Y(q.valor)))} rx={2} fill={color} opacity={i === n - 1 ? 1 : 0.6} {...tocable(onLeer, `${q.larga}: ${conUnidad(q.valor, unidad, idioma, dec)}`)} />
+          <rect key={i} x={X(i) - ancho / 2} y={Math.min(Y(q.valor), Y(0))} width={ancho} height={Math.max(0.5, Math.abs(Y(0) - Y(q.valor)))} rx={2} fill={color} opacity={i === n - 1 ? 1 : 0.6} {...tocable(onLeer, lectura(q))} />
         )))
         : (
           <>
             <path d={trazo(vals, X, Y)} fill="none" stroke={color} strokeWidth={2.2} strokeLinejoin="round" strokeLinecap="round" />
             {datos.map((q, i) => (q.valor === null ? null : (
-              <circle key={i} cx={X(i)} cy={Y(q.valor)} r={n > 40 ? 2.2 : i === n - 1 ? 4 : 3} fill={i === n - 1 ? color : "var(--card)"} stroke={color} strokeWidth={n > 40 ? 1.2 : 1.6} {...tocable(onLeer, `${q.larga}: ${conUnidad(q.valor, unidad, idioma, dec)}`)} />
+              <circle key={i} cx={X(i)} cy={Y(q.valor)} r={n > 40 ? 2.2 : i === n - 1 ? 4 : 3} fill={i === n - 1 ? color : "var(--card)"} stroke={color} strokeWidth={n > 40 ? 1.2 : 1.6} {...tocable(onLeer, lectura(q))} />
             )))}
             {/* Zona tocable más ancha que el punto, para el dedo. */}
-            {onLeer && datos.map((q, i) => (q.valor === null ? null : <rect key={"t" + i} x={X(i) - (x1 - x0) / Math.max(1, n) / 2} y={0} width={(x1 - x0) / Math.max(1, n)} height={y1} fill="transparent" {...tocable(onLeer, `${q.larga}: ${conUnidad(q.valor, unidad, idioma, dec)}`)} />))}
+            {onLeer && datos.map((q, i) => (q.valor === null ? null : <rect key={"t" + i} x={X(i) - (x1 - x0) / Math.max(1, n) / 2} y={0} width={(x1 - x0) / Math.max(1, n)} height={y1} fill="transparent" {...tocable(onLeer, lectura(q))} />))}
           </>
         )}
       {referencia !== null && (

@@ -105,9 +105,10 @@ export function SuenoView({ cuerpo, idioma, navegar }) {
   // cuenta eliminada) la pantalla entera cambia sola, y «error» es un fallo del código que ya queda en la consola.
   //
   // Con el «✓ Apuntado» aún en pantalla y nada tocado desde entonces, es un doble toque sin querer: no hace nada. Repetir lo
-  // mismo confirma las horas de una noche de antes (opNoche), y eso no puede pasar por tocar el botón de más.
+  // mismo confirma las horas de una noche de antes (opNoche), y eso no puede pasar por tocar el botón de más. Si la noche ya no
+  // está (la ha borrado otro aparato), sí apunta.
   function apuntar() {
-    if (aviso && !tocado.current) return;
+    if (aviso && deEsaNoche && !tocado.current) return;
     const r = cuerpo.apuntarSueno(horas, calidadDeCara(cara), fecha, horasTocadas.current);
     if (r === "aplicada" || r === "hecha") {
       tocado.current = false;
@@ -196,7 +197,7 @@ export function SuenoView({ cuerpo, idioma, navegar }) {
             <Linea
               datos={aDatos(ult30.map((d) => ({ fecha: d.fecha, valor: d.sueno ? d.sueno.horas : null })), "dia", idioma)}
               unidad="h" dec={2} alto={110} referencia={SUENO_RECOMENDADO} refTxt={t(idioma, "cuerpo.sueno.recomendado")}
-              onLeer={setLectura} idioma={idioma}
+              onLeer={setLectura} idioma={idioma} escribir={(h) => horasDeNoche(h, idioma)}
             />
             <Lectura texto={lectura} idioma={idioma} />
           </>
