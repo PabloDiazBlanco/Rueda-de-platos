@@ -108,6 +108,16 @@ export function mealComponents(data, meal) {
   });
 }
 
+// ¿Siguen en el catálogo todos los platos de este menú? (Para poder repetirlo; el menú los guarda por su nombre.)
+const LO_QUE_LLEVA_NOMBRE = ["protein", "carbo", "verdura", "closedDish", "item"];
+function platosDelHueco(data, hueco) {
+  const porNombre = LO_QUE_LLEVA_NOMBRE.filter((k) => hueco[k]).map((k) => ingredientePorNombre(data, hueco[k], carpetaDeHueco(k, hueco.mealType)));
+  const garbanzos = hueco.garbanzos ? [(data.ingredients || []).find((i) => i.category === "especial")] : [];
+  const grasa = hueco.grasaExtra ? [getFood(data, hueco.grasaExtra.foodId)] : [];
+  return [...porNombre, ...garbanzos, ...grasa];
+}
+export const platosEnElCatalogo = (data, menu) => !!data && (menu || []).every((h) => !!h && platosDelHueco(data, h).every(Boolean));
+
 // Suma los macros de todos los componentes de una comida.
 export function mealTotals(data, meal) {
   return mealComponents(data, meal).reduce((acc, c) => addMacros(acc, c.macros), emptyMacros());

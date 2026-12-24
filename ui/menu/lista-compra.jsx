@@ -16,6 +16,7 @@ import { CATEGORIAS_ALIMENTOS } from "datos-iniciales";
 import { CATEGORY_META, MACRO_CATS, ESPECIALES_CATS } from "../comun/categorias.js";
 import { ModalShell, ModalBtn } from "../comun/modal.jsx";
 import { BotonCompartir } from "../comun/compartir.jsx";
+import { semanaConFechas } from "./fecha-menu.jsx";
 import { FUENTE_TEXTO } from "../estilos.js";
 
 const LISTA_COMPRA_ORDEN_CATS = [...MACRO_CATS, ...ESPECIALES_CATS];
@@ -27,37 +28,42 @@ function formatoCantidad(gramos) {
   return kg >= 1 ? `${Math.round(kg * 10) / 10} kg` : `${Math.round(gramos)} g`;
 }
 
-// Título de la lista compartida: «Semana 1», «Semana 2» o «Ciclo completo».
-function etiquetaAlcance(alcance, idioma) {
-  return alcance === "todo" ? t(idioma, "listaCompra.cicloCompleto") : t(idioma, "menu.semana", { n: alcance });
+// De qué es la lista: «Semana 1», «Semana 2» o «Ciclo completo», con sus fechas si el menú las tiene.
+function etiquetaAlcance(alcance, inicio, idioma) {
+  return semanaConFechas(alcance === "todo" ? t(idioma, "listaCompra.cicloCompleto") : t(idioma, "menu.semana", { n: alcance }), inicio, alcance, idioma);
 }
 
 // Selector de alcance compartido por las dos listas: una semana del ciclo o el ciclo entero.
-function SelectorAlcance({ alcance, setAlcance, idioma }) {
+function SelectorAlcance({ alcance, setAlcance, inicio, idioma }) {
   return (
-    <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
-      {[1, 2, "todo"].map((w) => (
-        <button
-          key={w}
-          onClick={() => setAlcance(w)}
-          style={{
-            flex: 1, padding: "7px 8px", borderRadius: 8, border: "1px solid var(--line)",
-            background: alcance === w ? "var(--green-dark)" : "#fff",
-            color: alcance === w ? "#fff" : "var(--ink)",
-            fontFamily: FUENTE_TEXTO, fontSize: 12, fontWeight: 700,
-          }}
-        >
-          {w === "todo" ? t(idioma, "listaCompra.cicloCompleto") : t(idioma, "menu.semana", { n: w })}
-        </button>
-      ))}
-    </div>
+    <>
+      <div style={{ display: "flex", gap: 8, marginBottom: inicio ? 6 : 12 }}>
+        {[1, 2, "todo"].map((w) => (
+          <button
+            key={w}
+            onClick={() => setAlcance(w)}
+            style={{
+              flex: 1, padding: "7px 8px", borderRadius: 8, border: "1px solid var(--line)",
+              background: alcance === w ? "var(--green-dark)" : "#fff",
+              color: alcance === w ? "#fff" : "var(--ink)",
+              fontFamily: FUENTE_TEXTO, fontSize: 12, fontWeight: 700,
+            }}
+          >
+            {w === "todo" ? t(idioma, "listaCompra.cicloCompleto") : t(idioma, "menu.semana", { n: w })}
+          </button>
+        ))}
+      </div>
+      {inicio && (
+        <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 11.5, color: "var(--ink-soft)", marginBottom: 12 }}>{etiquetaAlcance(alcance, inicio, idioma)}</div>
+      )}
+    </>
   );
 }
 
 // Lista de la compra: agrega el menú (una semana o el ciclo completo) por alimento y lo agrupa por
 // categoría. Las marcas de "ya lo tengo" se guardan en data.listaCompraSimple y sobreviven a cerrar
 // la app — solo se olvidan cuando generas un menú nuevo (ver useMenu, ui/estado/menu.js).
-export function ListaCompraModal({ data, menu, menuWeek, listaCompra, onToggle, onClose, idioma, conCantidades = true }) {
+export function ListaCompraModal({ data, menu, menuWeek, inicio, listaCompra, onToggle, onClose, idioma, conCantidades = true }) {
   const [alcance, setAlcance] = useState(menuWeek || 1);
   const items = calcularListaCompra(data, menu, alcance, { conCantidades });
   const marcados = listaCompra.marcados || {};
@@ -74,7 +80,7 @@ export function ListaCompraModal({ data, menu, menuWeek, listaCompra, onToggle, 
   // lista la lleva. Igual en texto que en imagen.
   const documento = () => ({
     titulo: t(idioma, "listaCompra.titulo"),
-    subtitulo: etiquetaAlcance(alcance, idioma),
+    subtitulo: etiquetaAlcance(alcance, inicio, idioma),
     casillas: true,
     vacio: t(idioma, "listaCompra.todoEnCasa"),
     secciones: categoriasOrdenadas.map((cat) => ({
@@ -85,7 +91,7 @@ export function ListaCompraModal({ data, menu, menuWeek, listaCompra, onToggle, 
 
   return (
     <ModalShell onClose={onClose} title={t(idioma, "listaCompra.titulo")}>
-      <SelectorAlcance alcance={alcance} setAlcance={setAlcance} idioma={idioma} />
+      <SelectorAlcance alcance={alcance} setAlcance={setAlcance} inicio={inicio} idioma={idioma} />
 
       {items.length === 0 ? (
         <p style={{ fontFamily: FUENTE_TEXTO, fontSize: 13, color: "var(--ink-soft)" }}>
@@ -155,7 +161,7 @@ export function ListaCompraModal({ data, menu, menuWeek, listaCompra, onToggle, 
 // sección propia, lo que ya está en casa. Mientras el menú no está confirmado es PROVISIONAL: se
 // calcula igual (contra lo que hay hoy en la despensa) pero sin casillas, porque tachar mete cosas en
 // la despensa y eso solo tiene sentido con un menú decidido (decisión del usuario).
-export function ListaCompraNetaModal({ menu, menuWeek, despensa, onClose, idioma }) {
+export function ListaCompraNetaModal({ menu, menuWeek, inicio, despensa, onClose, idioma }) {
   const [alcance, setAlcance] = useState(menuWeek || 1);
   const [verEnCasa, setVerEnCasa] = useState(false);
   const filas = despensa.listaNeta(alcance);
@@ -178,7 +184,7 @@ export function ListaCompraNetaModal({ menu, menuWeek, despensa, onClose, idioma
   // comprar, y al final la limpieza pendiente. Igual en texto que en imagen.
   const documento = () => ({
     titulo: t(idioma, "listaCompra.titulo"),
-    subtitulo: etiquetaAlcance(alcance, idioma),
+    subtitulo: etiquetaAlcance(alcance, inicio, idioma),
     casillas: true,
     vacio: t(idioma, "listaCompra.todoEnCasa"),
     secciones: [
@@ -192,7 +198,7 @@ export function ListaCompraNetaModal({ menu, menuWeek, despensa, onClose, idioma
 
   return (
     <ModalShell onClose={onClose} title={t(idioma, "listaCompra.titulo")}>
-      <SelectorAlcance alcance={alcance} setAlcance={setAlcance} idioma={idioma} />
+      <SelectorAlcance alcance={alcance} setAlcance={setAlcance} inicio={inicio} idioma={idioma} />
 
       {!confirmado && menu && (
         <div style={{ background: "var(--mustard-soft)", borderRadius: 9, padding: "9px 11px", marginBottom: 12, fontFamily: FUENTE_TEXTO }}>

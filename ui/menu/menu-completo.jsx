@@ -5,7 +5,7 @@
 // las comidas completadas descuentan de la despensa (ver useDespensa, ui/estado/despensa.js).
 import React, { useState, useEffect } from "react";
 import { Shuffle, Undo2, Check } from "lucide-react";
-import { registroComida, registroNoHecha, huecoDeNoHecha, fechaDeNoHecha, estaHecha, indiceRegistros, totalesComidaReal, totalesDiaReal } from "comida-real";
+import { registroComida, registroNoHecha, huecoDeNoHecha, motivoSinHueco, fechaDeNoHecha, estaHecha, indiceRegistros, totalesComidaReal, totalesDiaReal } from "comida-real";
 import { fechaISO } from "peso";
 import { t } from "i18n";
 import { entradaActual } from "menu-operaciones";
@@ -20,9 +20,12 @@ import { BotonCompartir } from "../comun/compartir.jsx";
 import { HistoryPanel } from "./historial.jsx";
 import { GenerandoMenu } from "./generando.jsx";
 import { SelectorDia, TarjetaDia, diaDeHoy } from "./selector-dia.jsx";
+import { FechaDelMenu, useDiaDelMenu } from "./fecha-menu.jsx";
 import { FUENTE_TEXTO } from "../estilos.js";
 
-export function MenuView({ menu, onGenerate, generando, onUndo, puedeDeshacer, menuWeek, setMenuWeek, history, data, datos, onUpdateMeal, objetivos, onUpsertRule, despensa, idioma }) {
+export function MenuView({ menu, onGenerate, generando, onUndo, puedeDeshacer, menuWeek: semanaGuardada, setMenuWeek: guardarSemana, fecha, onInicio, onRepetir, history, data, datos, onUpdateMeal, objetivos, onUpsertRule, despensa, idioma }) {
+  // La semana y el día que se enseñan (uno solo a la vez); al abrir la pantalla, hoy.
+  const { hoy: hoyISO, semana: menuWeek, dia, fechaDe, esHoy, elegirSemana, elegirDia } = useDiaDelMenu({ fecha, semana: semanaGuardada, setSemana: guardarSemana });
   // Las comidas van por meses desde R4 · S5b: lo marcado de cada hueco del menú puede estar en cualquier mes desde que se generó
   // (con «Deshacer» vuelve un menú más viejo). Se usan esos meses mientras se ve el menú (el actual y el anterior ya los tiene
   // useDatos). El mes de `generatedAt` (UTC) se saca en hora local, como las fechas de las comidas: si no, un menú generado en
@@ -31,9 +34,7 @@ export function MenuView({ menu, onGenerate, generando, onUndo, puedeDeshacer, m
   const entrada = (history || []).find((e) => e && e.id === idEntrada);
   const generadoEn = entrada && typeof entrada.generatedAt === "string" ? new Date(entrada.generatedAt) : null;
   const mesGenerado = generadoEn && !Number.isNaN(generadoEn.getTime()) ? mesDeFechaComida(fechaISO(generadoEn)) : null;
-  useMesesDeComidas(datos, mesesDelMenu(mesGenerado, fechaISO(new Date())));
-  // El día que se enseña (uno solo a la vez); al abrir la pantalla, hoy.
-  const [dia, setDia] = useState(diaDeHoy);
+  useMesesDeComidas(datos, mesesDelMenu(mesGenerado, hoyISO));
   const [selectedMealId, setSelectedMealId] = useState(null);
   const [editingObjetivos, setEditingObjetivos] = useState(false);
   const [showStats, setShowStats] = useState(true);
@@ -49,13 +50,12 @@ export function MenuView({ menu, onGenerate, generando, onUndo, puedeDeshacer, m
   }, [selectedMealId, selectedMeal]);
   // Lo marcado hoy para ese tipo de comida (como siempre, la comida se marca para HOY, no para el día del
   // menú) y lo guardado de cada comida del menú, por su id (B1+B3: para enseñar las kcal de verdad).
-  const hoyISO = fechaISO(new Date());
   const marcadaEl = (fecha) => (selectedMeal && fecha ? ((data.comidasCompletadas || {})[fecha] || {})[selectedMeal.mealType] || null : null);
   const registroHoy = marcadaEl(hoyISO);
   const completadaHoy = estaHecha(registroHoy);
   // «No la hice»: el día (hoy o ayer) sale de la comida abierta (fechaDeNoHecha); null en las demás, y el enlace no sale. Se
   // guarda para el día que dice el texto en pantalla, aunque entre pintarlo y tocarlo haya pasado la medianoche.
-  const fechaNoHecha = selectedMeal ? fechaDeNoHecha(selectedMeal, hoyISO, (f) => diaDeHoy(new Date(f + "T12:00:00"))) : null;
+  const fechaNoHecha = selectedMeal ? fechaDeNoHecha(selectedMeal, hoyISO, (f) => diaDeHoy(new Date(f + "T12:00:00")), fecha.inicio) : null;
   // Con qué se decide de qué comida es la respuesta, igual para lo que dice el recuadro y para lo que se guarda.
   const opcionesNoHecha = { historial: history, fecha: fechaNoHecha, hoy: hoyISO, anterior: marcadaEl(fechaNoHecha) };
   const registros = indiceRegistros(data.comidasCompletadas);
@@ -154,12 +154,13 @@ export function MenuView({ menu, onGenerate, generando, onUndo, puedeDeshacer, m
       {menu && !generando && (
         <>
           <AvisoConfirmacion despensa={despensa} idioma={idioma} />
+          <FechaDelMenu menu={menu} fecha={fecha} hoy={hoyISO} data={data} onInicio={onInicio} onRepetir={onRepetir} idioma={idioma} />
 
           <div style={{ display: "flex", gap: 8, marginBottom: 16, alignItems: "center", flexWrap: "wrap" }}>
             {[1, 2].map((w) => (
               <button
                 key={w}
-                onClick={() => setMenuWeek(w)}
+                onClick={() => elegirSemana(w)}
                 style={{
                   fontFamily: FUENTE_TEXTO,
                   fontSize: 12.5,
@@ -176,7 +177,7 @@ export function MenuView({ menu, onGenerate, generando, onUndo, puedeDeshacer, m
             ))}
             <BotonCompartir
               aspecto="pastilla"
-              construirDocumento={(formato) => documentoMenu(data, menu, menuWeek, idioma, { conCantidades: true, formato })}
+              construirDocumento={(formato) => documentoMenu(data, menu, menuWeek, idioma, { conCantidades: true, formato, inicio: fecha.inicio })}
               nombreArchivo={`menu-semana-${menuWeek}.png`}
               idioma={idioma}
             />
@@ -204,11 +205,11 @@ export function MenuView({ menu, onGenerate, generando, onUndo, puedeDeshacer, m
 
           {/* Un solo día a la vez (parte estética, 26-oct-2026): los botones de día cambian a la vez la
               tarjeta de macros y las comidas de debajo. Sal, azúcares y fibra siguen siendo de la semana. */}
-          <SelectorDia dia={dia} onCambiar={setDia} idioma={idioma} />
+          <SelectorDia dia={dia} onCambiar={elegirDia} esHoy={esHoy} idioma={idioma} />
           {showStats && <DayStatsPanel data={data} menu={menu} week={menuWeek} day={dia} objetivos={objetivos} idioma={idioma} />}
 
           {/* D3: en los días de entreno, la tarjeta del día lleva la recomendación de preentreno en una línea. */}
-          <TarjetaDia key={dia} dia={dia} perfil={data.perfil} total={totalesDiaReal(data, menu, menuWeek, dia).kcal} idioma={idioma}>
+          <TarjetaDia key={dia} dia={dia} fecha={fechaDe(dia)} esHoy={esHoy(dia)} perfil={data.perfil} total={totalesDiaReal(data, menu, menuWeek, dia).kcal} idioma={idioma}>
             {menu.filter((s) => s.week === menuWeek && s.day === dia).map((m) => {
               // Las kcal de verdad si la comida se marcó con cambios (B1+B3), 0 con «No comí»; si no, las del menú (0 si se bajó todo a 0).
               const totales = totalesComidaReal(data, m, registros);
@@ -311,6 +312,7 @@ export function MenuView({ menu, onGenerate, generando, onUndo, puedeDeshacer, m
             dia: selectedMeal.day,
             esHoy: fechaNoHecha === hoyISO,
             semana: huecoDeNoHecha(data, selectedMeal, opcionesNoHecha)?.semana ?? null,
+            motivo: motivoSinHueco(data, selectedMeal, opcionesNoHecha),
             registro: marcadaEl(fechaNoHecha),
             // `respuesta` null la quita. Si ese día estaba «Hecha», la sustituye y la despensa devuelve lo descontado.
             onResponder: (respuesta) => despensa.marcarComida(
@@ -337,6 +339,7 @@ export function MenuView({ menu, onGenerate, generando, onUndo, puedeDeshacer, m
         <ListaCompraNetaModal
           menu={menu}
           menuWeek={menuWeek}
+          inicio={fecha.inicio}
           despensa={despensa}
           onClose={() => setShowListaCompra(false)}
           idioma={idioma}

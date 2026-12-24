@@ -27,7 +27,7 @@
 // - Las marcas de tiempo de Firestore (firmas, premium, buzón) salen como texto ISO 8601.
 // - El índice del entreno no va: es una caché que se rehace a partir de las sesiones, que sí van todas.
 // - **Los campos técnicos del motor de sincronización no van** (R4, diseño §5.2): `_sellos` (la hora del último cambio
-//   de cada dato, para decidir qué cambio gana entre dos aparatos), `_aplicadas`, `_t`, `_g` y `_e`. Son de la app, no
+//   de cada dato, para decidir qué cambio gana entre dos aparatos), `_aplicadas`, `_t`, `_g`, `_e` y `_i`. Son de la app, no
 //   de la persona, y no dicen nada de ella. Se quitan en cualquier profundidad de lo que guarda la app (`CAMPOS_TECNICOS`).
 // - **Los cambios de este aparato que no se han podido guardar** en la cuenta (los que el motor ha apartado, o los que
 //   esta copia de la app no sabe enviar) van aparte, en `soloEsteAparato.cambiosSinGuardar`, tal como se hicieron (§5.11):
@@ -56,7 +56,7 @@ export const FORMATO_EXPORTACION = "fooddraft-exportacion";
 export const VERSION_EXPORTACION = 3;
 
 // Los campos técnicos del motor de sincronización (diseño de R4, §5.2), que la exportación no saca.
-export const CAMPOS_TECNICOS = ["_sellos", "_aplicadas", "_t", "_g", "_e"];
+export const CAMPOS_TECNICOS = ["_sellos", "_aplicadas", "_t", "_g", "_e", "_i"];
 
 export const UNIDADES = {
   peso: "kg", altura: "cm", distancia: "km", duracion: "s", sueno: "h", energia: "kcal", nutrientes: "g",

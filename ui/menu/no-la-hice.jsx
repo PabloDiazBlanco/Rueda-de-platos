@@ -6,10 +6,10 @@
 //
 // Vale para hoy y para ayer (que no se cenó se sabe al acabar el día), y el día sale de la comida abierta, sin elegirlo
 // (`fechaDeNoHecha`): por eso el recuadro dice siempre qué se está marcando, «Cena del lunes (ayer) · Semana 1». Si no se sabe qué
-// comida del menú era (`semana` null; huecoDeNoHecha), lo dice en vez de la semana. Con una respuesta puesta el
+// comida del menú era (`semana` null; huecoDeNoHecha), dice por qué (`motivo`) en vez de la semana. Con una respuesta puesta el
 // recuadro sale ya abierto, y tocarla otra vez la quita. Aquí solo se pinta: qué se guarda lo decide MenuView.
 import React, { useEffect, useRef, useState } from "react";
-import { estaHecha, respuestaDe, NO_COMI, OTRA_COSA } from "comida-real";
+import { estaHecha, respuestaDe, NO_COMI, OTRA_COSA, SIN_FECHA, OTRO_DIA, PUESTO_DESPUES } from "comida-real";
 import { t } from "i18n";
 import { FUENTE_TEXTO } from "../estilos.js";
 
@@ -24,16 +24,18 @@ function titulo(idioma, { mealType, dia, semana, esHoy }) {
   return semana ? `${nombre} · ${t(idioma, "menu.semana", { n: semana })}` : nombre;
 }
 
+const TEXTO_DEL_MOTIVO = { [SIN_FECHA]: "noHecha.sinComida", [OTRO_DIA]: "noHecha.otroDia", [PUESTO_DESPUES]: "noHecha.puestoDespues" };
+
 // Las líneas de debajo de las respuestas. Si no se sabe qué comida del menú era, que el menú y la compra no se tocan. Con una puesta, cómo quitarla; sin ninguna, que ese día está hecha (y se cambiaría) y qué
 // pierde «Comí otra cosa». Lo de «Cambié algo» solo se dice hoy: esos dos botones marcan siempre el día de hoy.
-function ayudas(idioma, { registro, respuesta, semana, esHoy }) {
-  const sinComida = semana ? [] : [t(idioma, "noHecha.sinComida")];
+function ayudas(idioma, { registro, respuesta, motivo, esHoy }) {
+  const sinComida = motivo ? [t(idioma, TEXTO_DEL_MOTIVO[motivo])] : [];
   if (respuesta) return [...sinComida, t(idioma, "noHecha.quitar")];
   const hecha = estaHecha(registro) ? [t(idioma, "noHecha.estaHecha")] : [];
   return [...hecha, t(idioma, esHoy ? "noHecha.avisoHoy" : "noHecha.avisoAyer"), ...sinComida];
 }
 
-export function NoLaHice({ mealType, dia, semana: semanaAbierta, esHoy, registro, onResponder, idioma }) {
+export function NoLaHice({ mealType, dia, semana: semanaAbierta, motivo, esHoy, registro, onResponder, idioma }) {
   const [abierto, setAbierto] = useState(false);
   const respuesta = respuestaDe(registro);
   // Con una respuesta puesta, la semana es la que se guardó: puede estar abierta la misma comida de la otra semana.
@@ -92,7 +94,7 @@ export function NoLaHice({ mealType, dia, semana: semanaAbierta, esHoy, registro
         {boton(NO_COMI, t(idioma, "noHecha.noComi"))}
         {boton(OTRA_COSA, t(idioma, "noHecha.otraCosa"))}
       </div>
-      {ayudas(idioma, { registro, respuesta, semana, esHoy }).map((texto) => (
+      {ayudas(idioma, { registro, respuesta, motivo, esHoy }).map((texto) => (
         <div key={texto} style={{ fontSize: 11, color: "var(--ink-soft)", marginTop: 8, lineHeight: 1.45 }}>{texto}</div>
       ))}
     </div>

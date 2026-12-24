@@ -305,8 +305,9 @@ export function protegerVersiones(almacen, alDetectar = () => {}, { versionConoc
 // 2. (cuando esto lleve un tiempo en producción, con el primer cambio de forma de los menús) empieza a guardar el
 //    sobre. Su `version` será la 1 **solo si el sobre no lleva nada más que `version` y `slots` (o `lista`)**: estas
 //    copias lo entienden entero y no hay por qué bloquearlas. Pero guardan la lista suelta, así que cualquier otro
-//    campo del sobre (la fecha que le falta al menú, H3) lo borrarían sin bloquearse: un sobre con algo más tiene
-//    que ser ya la versión 2. Lo de dentro de cada hueco sí lo conservan (updateMeal copia el hueco entero).
+//    campo del sobre lo borrarían sin bloquearse: un sobre con algo más tiene
+//    que ser ya la versión 2. Lo de dentro de cada hueco y de cada entrada del historial sí lo conservan: por eso la
+//    fecha del menú (`inicio`, logica/menu-fechas.js) va en su entrada, y no ha hecho falta el sobre.
 // Como cuando sale un formato de archivo nuevo: primero todos los programas aprenden a abrirlo, y solo después se
 // empieza a guardar en él. Una versión mayor la para antes protegerVersiones; estas funciones solo leen la forma.
 // Desde R4 (S4a) los menús van por el motor de sincronización y los lee su migración (`migrarMenu` y `migrarHistorial`,

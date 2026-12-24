@@ -13,6 +13,7 @@ import React from "react";
 import { DAYS } from "comun";
 import { t } from "i18n";
 import { LineaPreentreno } from "../perfil/preentreno.jsx";
+import { fechaDelMenuCorta } from "./fecha-menu.jsx";
 import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
 
 // El día de la semana de hoy con el nombre del modelo de datos (DAYS empieza en lunes; getDay, en domingo).
@@ -21,9 +22,9 @@ export function diaDeHoy(fecha = new Date()) {
 }
 
 // Los siete botones, del ancho de la pantalla. El de hoy lleva un punto mostaza debajo (mostaza = la
-// referencia, como en el criterio de gráficas): así se ve dónde está hoy aunque se mire otro día.
-export function SelectorDia({ dia, onCambiar, idioma }) {
-  const hoy = diaDeHoy();
+// referencia, como en el criterio de gráficas): así se ve dónde está hoy aunque se mire otro día. `esHoy(día)`: con la fecha del
+// menú, solo lo es el de su semana (useDiaDelMenu, fecha-menu.jsx).
+export function SelectorDia({ dia, onCambiar, esHoy, idioma }) {
   return (
     <div role="group" style={{ display: "flex", gap: 4, marginBottom: 12 }}>
       {DAYS.map((d) => {
@@ -33,7 +34,7 @@ export function SelectorDia({ dia, onCambiar, idioma }) {
             key={d}
             onClick={() => onCambiar(d)}
             aria-pressed={activo}
-            aria-label={t(idioma, "dia." + d) + (d === hoy ? ` (${t(idioma, "menu.dia.hoy")})` : "")}
+            aria-label={t(idioma, "dia." + d) + (esHoy(d) ? ` (${t(idioma, "menu.dia.hoy")})` : "")}
             title={t(idioma, "dia." + d)}
             style={{
               position: "relative", flex: 1, minWidth: 0, padding: "7px 0 8px", borderRadius: 20,
@@ -43,7 +44,7 @@ export function SelectorDia({ dia, onCambiar, idioma }) {
             }}
           >
             {t(idioma, "menu.diaCorto." + d)}
-            {d === hoy && (
+            {esHoy(d) && (
               <span
                 aria-hidden="true"
                 style={{ position: "absolute", left: "50%", bottom: 2, width: 4, height: 4, marginLeft: -2, borderRadius: "50%", background: "var(--mustard)" }}
@@ -56,11 +57,10 @@ export function SelectorDia({ dia, onCambiar, idioma }) {
   );
 }
 
-// La tarjeta del día elegido: su nombre («· hoy» si lo es), la línea de preentreno (D3), las comidas y,
+// La tarjeta del día elegido: su nombre, con su fecha si se sabe («Jueves 31 dic», y «hoy» si lo es), la línea de preentreno (D3), las comidas y,
 // si se pasa `total` (kcal del día, solo el Menú completo), la fila del total. `key={dia}` en quien la
 // pinta hace que la tarjeta entre con un pequeño fundido al cambiar de día (nada con «reducir movimiento»).
-export function TarjetaDia({ dia, perfil, total, idioma, children }) {
-  const esHoy = dia === diaDeHoy();
+export function TarjetaDia({ dia, fecha, esHoy, perfil, total, idioma, children }) {
   return (
     <div className="menu-dia-aparece" style={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 10, padding: "12px 14px", marginBottom: 16 }}>
       <style>{`
@@ -70,7 +70,7 @@ export function TarjetaDia({ dia, perfil, total, idioma, children }) {
         @keyframes menuDiaAparece { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
       `}</style>
       <div style={{ fontFamily: FUENTE_TITULOS, fontSize: 15, marginBottom: 8 }}>
-        {t(idioma, "dia." + dia)}
+        {t(idioma, "dia." + dia)}{fecha && ` ${fechaDelMenuCorta(fecha, idioma)}`}
         {esHoy && <small style={{ fontFamily: FUENTE_TEXTO, fontSize: 10.5, fontWeight: 700, color: "var(--mustard-dark)", marginLeft: 6 }}>{t(idioma, "menu.dia.hoy")}</small>}
       </div>
       <LineaPreentreno perfil={perfil} day={dia} idioma={idioma} />

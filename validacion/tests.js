@@ -110,6 +110,7 @@ import { gruposRegistroErrores } from "./registro-errores-pruebas.js";
 import { gruposPropiedadesMigraciones } from "./migraciones-propiedades-pruebas.js";
 import { gruposDecisiones } from "./decisiones-pruebas.js";
 import { gruposNoLaHice } from "./no-la-hice-pruebas.js";
+import { gruposFechaDelMenu } from "./fecha-menu-pruebas.js";
 import { gruposSuenoPasos } from "./sueno-pasos-pruebas.js";
 import { gruposEntrenoPlan } from "./entreno-plan-pruebas.js";
 import { congelar } from "sincro-sellos";
@@ -1615,6 +1616,7 @@ export function crearGrupos(mod, carga) {
     ...gruposPropiedadesMigraciones(),
     ...gruposDecisiones(),
     ...gruposNoLaHice(),
+    ...gruposFechaDelMenu(),
     ...gruposSuenoPasos(),
     ...gruposEntrenoPlan(),
     ...gruposSincronizacion(),
