@@ -95,8 +95,8 @@ más es ya la versión 2 (la fecha del menú no lo ha necesitado: va dentro de c
     la compra saldría casi vacía. No se ofrece si algún plato ya no está en el catálogo o ha cambiado de nombre, y el recuadro lo dice.
   - **Cambiar la fecha puede ser empezar otra vuelta** (`esOtraVuelta`), y entonces también repite (`opInicio`) y la ventana lo avisa: si el
     lunes nuevo va 14 días o más después de cuando se empezó **de verdad**, que sale de las comidas marcadas de ese menú
-    (`inicioDeLoHecho`), no de la última fecha puesta. Así dos cambios seguidos de 7 días repiten, y un error de 14 solo se corrige. Sin
-    nada marcado, hacia atrás o en un menú sin fecha, siempre es corregir. El Menú simple no marca comidas: ahí cuenta la fecha que tiene.
+    (`inicioDeLoHecho`), no de la última fecha puesta. Así dos cambios seguidos de 7 días repiten, y un error de 14 solo se corrige. Lo
+    marcado más de una semana antes de la fecha puesta es de una vuelta anterior y no cuenta. Sin nada marcado, hacia atrás o en un menú sin fecha, siempre es corregir. El Menú simple no marca comidas: ahí cuenta la fecha que tiene.
   - Con fecha, la lista de la compra, lo que se comparte y «Ciclos anteriores» la dicen. **La cuenta de la compra no cambia**: una comida
     pasada sin marcar sigue pendiente, porque tampoco se ha descontado de la despensa; quitarla escondería lo que falta a quien no marca.
 - **Tarjeta de macros del Menú completo** (`DayStatsPanel`, la «A sin aro»): el anillo cuenta solo el reparto
