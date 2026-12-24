@@ -7,7 +7,7 @@
 //
 // 1. migrar dos veces da lo mismo que una, y lo mismo da siempre lo mismo (el motor migra cada foto y cada transacción);
 // 2. lo que no se conoce se conserva (lo ha puesto una versión más nueva de la app);
-// 3. lo que ya tenía un valor válido no se pisa;
+// 3. lo que ya tenía un valor válido no se pisa (la `version` sí puede subir, y solo a la que conoce esta copia);
 // 4. una versión mayor no se toca: se lanza el error de logica/versiones.js;
 // 5. la migración no cambia lo que recibe (lo comparten la pantalla y las transacciones).
 //
@@ -203,14 +203,15 @@ const GENERADORES = {
     }),
     danos: [["comidasCompletadas", z.roto()], ["comidasCompletadas.2026-11-06", { Comida: true, Cena: { hecha: false } }], ["mes", null], ["version", null]],
   }),
+  // Las horas, de 0 a 24 en cuartos; un 3 o un 11, con su marca o sin ella (los de la versión 1): la migración no la pone nunca.
   "rueda-de-platos:cuerpo-diario-v1": (z) => ({
     limpio: z.conNuevos({
       ...versionAlAzar(z, VERSIONES.cuerpoDiario),
       ...z.trozo({
-        dias: () => Object.fromEntries(z.lista(0, 5, (i) => [`2026-11-0${i + 1}`, z.conNuevos({ pasos: z.entero(0, 100000), ...z.trozo({ sueno: () => z.conNuevos({ horas: z.entero(12, 44) / 4, calidad: z.uno([null, 2, 4, 6, 8, 10]) }) }) })])),
+        dias: () => Object.fromEntries(z.lista(0, 5, (i) => [`2026-11-0${i + 1}`, z.conNuevos({ pasos: z.entero(0, 100000), ...z.trozo({ sueno: () => z.conNuevos({ ...z.uno([{ horas: z.entero(0, 96) / 4 }, { horas: z.uno([3, 11]) }, { horas: z.uno([3, 11]), sinRecorte: true }]), calidad: z.uno([null, 2, 4, 6, 8, 10]) }) }) })])),
       }),
     }),
-    danos: [["dias", z.roto()], ["dias.2026-11-20", z.roto()], ["dias.mal-escrita", { pasos: 5 }], ["dias.2026-11-21", { pasos: -3, sueno: { horas: "ocho" } }], ["dias.2026-11-22", { sueno: { horas: 7.13, calidad: 40 } }], ["version", null]],
+    danos: [["dias", z.roto()], ["dias.2026-11-20", z.roto()], ["dias.mal-escrita", { pasos: 5 }], ["dias.2026-11-21", { pasos: -3, sueno: { horas: "ocho" } }], ["dias.2026-11-22", { sueno: { horas: 7.13, calidad: 40 } }], ["dias.2026-11-23", { pasos: 4000, sueno: { horas: z.uno([-2, 30]) } }], ["version", null]],
   }),
   "rueda-de-platos:informes-favoritos-v1": (z) => ({
     limpio: z.conNuevos({
@@ -292,8 +293,10 @@ const PROPIEDADES = {
     const p = perdidas(limpio, migrar(copia(doc))).filter(esDeLoNuevo);
     return p.length ? `se pierde ${p.join(", ")}` : null;
   },
-  valido({ limpio, doc, migrar }) {
-    const p = perdidas(limpio, migrar(copia(doc))).filter((r) => !esDeLoNuevo(r));
+  valido({ limpio, doc, clave, migrar }) {
+    const m = migrar(copia(doc));
+    const subida = (r) => r === "version" && m.version === (versionConocida(clave) ?? VERSIONES.periodo);
+    const p = perdidas(limpio, m).filter((r) => !esDeLoNuevo(r) && !subida(r));
     return p.length ? `se pisa ${p.join(", ")}` : null;
   },
   versionMayor({ doc, clave, migrar }) {
@@ -366,12 +369,15 @@ export function gruposPropiedadesMigraciones() {
           return comparar(
             {
               repetir: salta("repetir", (d) => ({ ...buena(d), veces: (d.veces || 0) + 1 })),
-              desconocido: salta("desconocido", (d) => ({ version: 1, dias: buena(d).dias })),
+              desconocido: salta("desconocido", (d) => ({ version: 2, dias: buena(d).dias })),
               valido: salta("valido", (d) => ({ ...buena(d), dias: Object.fromEntries(Object.entries(buena(d).dias).map(([f, x]) => [f, { ...x, pasos: 0 }])) })),
+              // La de la versión 1, que recortaba el sueño a 3-11, y una que rebaja la versión.
+              recorta: salta("valido", (d) => ({ ...buena(d), dias: Object.fromEntries(Object.entries(buena(d).dias).map(([f, x]) => [f, x.sueno ? { ...x, sueno: { ...x.sueno, horas: Math.min(11, Math.max(3, x.sueno.horas)) } } : x])) })),
+              rebaja: salta("valido", (d) => ({ ...buena(d), version: 1 })),
               versionMayor: salta("versionMayor", (d) => buena({ ...d, version: 1 })),
               noCambia: salta("noCambia", (d) => { d.version = 1; return buena(d); }),
             },
-            { repetir: true, desconocido: true, valido: true, versionMayor: true, noCambia: true }
+            { repetir: true, desconocido: true, valido: true, recorta: true, rebaja: true, versionMayor: true, noCambia: true }
           );
         },
       },

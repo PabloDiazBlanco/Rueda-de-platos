@@ -6,11 +6,14 @@
 //    entrada por día con lo que se apunta a mano y no sale de ninguna otra parte de la app — el sueño
 //    (horas y calidad) y los pasos. Sueño y pasos comparten documento porque los dos son «una cifra al día»,
 //    los dos son gratis y opcionales, y así una cuenta que los apunta solo escribe un documento. Forma:
-//      { version: 1, dias: { "AAAA-MM-DD": { sueno?: { horas, calidad }, pasos? } } }
+//      { version: 2, dias: { "AAAA-MM-DD": { sueno?: { horas, calidad, sinRecorte? }, pasos? } } }
 //    El sueño se guarda con la fecha del día en que uno **se despierta**: «anoche» de hoy es la entrada de
 //    hoy. Así la noche queda en el mismo día que la comida y el entreno que vienen después, que es lo que
 //    comparan los informes («¿las noches cortas te pasan factura?»).
-//    - Horas: de 3 a 11, de cuarto en cuarto (lo que deja el deslizador de la pantalla Sueño).
+//    - Horas: de 0 a 24, de cuarto en cuarto (el deslizador de la pantalla Sueño va de 1 a 14: una noche en blanco se
+//      apunta como 1 h). **Hasta la versión 1 se recortaban a 3-11**: una noche de 2 h quedaba como 3 y una de 13 como 11,
+//      y ya no se puede saber cuáles. Por eso, desde la 2, una noche de 3 u 11 h justas lleva `sinRecorte: true`
+//      (apuntarNoche): sin esa marca, puede ser un recorte de antes (puedeSerRecorte).
 //    - Calidad: cinco caras que se guardan como 2, 4, 6, 8 y 10 (decisión del 26-oct): la escala de los
 //      informes sigue siendo de 1 a 10 por si algún día se apunta con más detalle, pero hoy solo hay cinco
 //      niveles.
@@ -35,6 +38,10 @@
 //   demás se queda como está. Corregir a mano un sueño sí lo rehace entero (apuntarSueno), sin esos campos: lo
 //   apuntado a mano no viene de ningún aparato. Un tipo de favorito desconocido también se quita: esta copia no
 //   sabría enseñarlo, y una versión que añada uno tiene que subir VERSIONES.informesFavoritos.
+// - **El diario está en la versión 2** (diciembre de 2026, cambios de forma, C4). La forma casi no cambia, pero una copia de
+//   antes aplica su migración a todo el documento cada vez que guarda algo: bastaría con apuntar los pasos en ella para que
+//   una noche de 2 h pasara a 3. Con la 2, esa copia enseña «Actualiza FoodDraft» y no guarda. Pasar de la 1 a la 2 no cambia
+//   ningún valor, y la pone la primera escritura del diario, también la de unos pasos (abrir la app no escribe nada).
 //
 // Desde R4 (subtarea S1b, noviembre de 2026) las dos claves van por el **motor de sincronización entre aparatos**
 // (documentacion/sincronizacion.md; diseño en local/auditoria-2026-11/13-r4-diseno-sincronizacion.md): ya no se guarda
@@ -62,8 +69,14 @@ function desconocidos(objeto, conocidos) {
   return fuera;
 }
 
-export const SUENO_MIN = 3;
-export const SUENO_MAX = 11;
+// Las horas de una noche: lo que se puede guardar y lo que deja elegir el deslizador (hasta la versión 1 eran lo mismo, 3-11).
+export const SUENO_MIN = 0;
+export const SUENO_MAX = 24;
+export const DESLIZADOR_SUENO_MIN = 1;
+export const DESLIZADOR_SUENO_MAX = 14;
+// A lo que recortaba la versión 1, y lo que sigue haciendo `ponerSueno` con lo que quede en una cola.
+const RECORTE_MIN = 3;
+const RECORTE_MAX = 11;
 // Las cinco caras de la calidad, de «fatal» a «genial», con lo que guarda cada una.
 export const CALIDADES = [2, 4, 6, 8, 10];
 export const PASOS_MAX = 100000;
@@ -71,11 +84,12 @@ export const PASOS_MAX = 100000;
 const esFecha = (f) => typeof f === "string" && /^\d{4}-\d{2}-\d{2}$/.test(f);
 const numero = (x) => (typeof x === "number" && Number.isFinite(x) ? x : typeof x === "string" && x.trim() !== "" && Number.isFinite(Number(x)) ? Number(x) : null);
 
-// Horas al cuarto más cercano, dentro de 3-11.
+// Horas al cuarto más cercano, o null si no pueden ser de una noche (0-24). No se llevan al borde: de unas horas imposibles
+// no se sabe cuántas eran, y un 0 inventado sería una noche en blanco.
 export function redondearCuarto(horas) {
   const h = numero(horas);
-  if (h === null) return null;
-  return Math.min(SUENO_MAX, Math.max(SUENO_MIN, Math.round(h * 4) / 4));
+  if (h === null || h < SUENO_MIN || h > SUENO_MAX) return null;
+  return Math.round(h * 4) / 4;
 }
 
 // Cara (0-4) ↔ calidad guardada (2-10). Una calidad de otra escala (una que no sea par, de un futuro
@@ -104,6 +118,12 @@ function limpiarPasos(p) {
 
 export function diarioVacio() {
   return { version: VERSION_DIARIO, dias: {} };
+}
+
+// ¿Puede ser esta noche un recorte de la versión 1? Solo un 3 o un 11 sin la marca (cabecera).
+const enElBorde = (horas) => horas === RECORTE_MIN || horas === RECORTE_MAX;
+export function puedeSerRecorte(sueno) {
+  return !!sueno && enElBorde(sueno.horas) && sueno.sinRecorte !== true;
 }
 
 // Completa lo que falte sin perder nada: fuera fechas mal escritas, valores imposibles y días vacíos.
@@ -138,14 +158,26 @@ function conDia(diario, fecha, cambiar) {
   return { ...diario, dias };
 }
 
-// Apunta (o corrige) la noche que termina en `fecha`.
-export function apuntarSueno(diario, fecha, horas, calidad) {
+// La noche como la guarda la app, o null si las horas no valen.
+function nocheDe(horas, calidad) {
   const s = limpiarSueno({ horas, calidad });
-  return conDia(diario, fecha, (d) => {
-    if (s) d.sueno = s;
-    else delete d.sueno;
-    return d;
-  });
+  return s && enElBorde(s.horas) ? { ...s, sinRecorte: true } : s;
+}
+const conSueno = (diario, fecha, s) => conDia(diario, fecha, (d) => {
+  if (s) d.sueno = s;
+  else delete d.sueno;
+  return d;
+});
+
+// Apunta (o corrige) la noche que termina en `fecha`, con sus horas de verdad.
+export function apuntarNoche(diario, fecha, horas, calidad) {
+  return conSueno(diario, fecha, nocheDe(horas, calidad));
+}
+// Lo mismo como lo hacía la versión 1, recortado a 3-11 y sin marca. Solo para `ponerSueno`: puede quedar en la cola de un
+// aparato, o mandarla una pestaña sin actualizar, y una operación no cambia nunca de significado.
+export function apuntarSueno(diario, fecha, horas, calidad) {
+  const h = numero(horas);
+  return conSueno(diario, fecha, h === null ? null : limpiarSueno({ horas: Math.min(RECORTE_MAX, Math.max(RECORTE_MIN, h)), calidad }));
 }
 export function quitarSueno(diario, fecha) {
   return conDia(diario, fecha, (d) => { delete d.sueno; return d; });
@@ -185,6 +217,13 @@ export function ultimosDias(diario, hasta, n) {
     lista.push({ fecha, sueno: dia.sueno || null, pasos: dia.pasos ?? null });
   }
   return lista;
+}
+
+// El alto de la barra de un día (`alto` es el de una barra llena, con `lleno` o más), o null sin dato. Un 0 es un dato: se
+// ve, aunque sea una raya.
+export function altoDeBarra(valor, lleno, alto) {
+  if (typeof valor !== "number") return null;
+  return Math.max(3, (Math.min(valor, lleno) / lleno) * alto);
 }
 
 // Media de una lista ignorando los huecos (null si no hay ningún dato).
@@ -260,7 +299,7 @@ export function idDeConstructor(spec) {
 // Cada cosa que se puede hacer con el sueño, los pasos y las estrellas es una **operación con nombre**
 // (documentacion/sincronizacion.md, «Cómo pasar una clave al motor»; diseño, §5.1): una función pura que recibe lo
 // último que hay (en el servidor, dentro de la transacción, o en pantalla) y devuelve lo que cambia. El hook
-// (ui/estado/cuerpo.js) ya no guarda el documento entero: llama a `motor.hacer("ponerSueno", { … })`.
+// (ui/estado/cuerpo.js) ya no guarda el documento entero: llama a `motor.hacer("ponerNoche", { … })`.
 //
 // Por qué así (las reglas de §5.1, aplicadas a esta área):
 // - **Deterministas**: la fecha (el día de hoy o la noche que se corrige) la decide la pantalla al hacerlo y viaja en
@@ -306,13 +345,24 @@ const datoFavorito = (id) => [`${CLAVE_FAVORITOS}|${RUTA_FAVORITO(id)}`];
 // toca: una operación nueva que cubre el mismo dato que otra aún sin enviar la sustituye en la cola (tocar +1000 diez
 // veces seguidas sin conexión deja una sola en la cola, la última).
 export const OPERACIONES_CUERPO = {
-  // { fecha, horas, calidad }: apunta o corrige la noche que termina en `fecha` (se rehace entera, como apuntarSueno).
+  // { fecha, horas, calidad }: apunta o corrige la noche que termina en `fecha` (se rehace entera, como apuntarNoche).
+  ponerNoche: {
+    claves: () => [CLAVE_DIARIO],
+    datos: (a) => datoDiario(RUTA_SUENO(a.fecha)),
+    aplicar(estados, a, ctx) {
+      exigir(a && esFecha(a.fecha), "ponerNoche: fecha no válida");
+      exigir(nocheDe(a.horas, a.calidad), "ponerNoche: horas no válidas");
+      return conDatoSellado(estados, CLAVE_DIARIO, RUTA_SUENO(a.fecha), ctx, diarioVacio, (d) => apuntarNoche(d, a.fecha, a.horas, a.calidad));
+    },
+  },
+  // { fecha, horas, calidad }: la de la versión 1, con las horas recortadas a 3-11 (apuntarSueno). Ninguna pantalla la manda
+  // ya. Toca el mismo dato que ponerNoche: entre las dos, gana la hecha más tarde.
   ponerSueno: {
     claves: () => [CLAVE_DIARIO],
     datos: (a) => datoDiario(RUTA_SUENO(a.fecha)),
     aplicar(estados, a, ctx) {
       exigir(a && esFecha(a.fecha), "ponerSueno: fecha no válida");
-      exigir(limpiarSueno({ horas: a.horas, calidad: a.calidad }), "ponerSueno: horas no válidas");
+      exigir(numero(a.horas) !== null, "ponerSueno: horas no válidas");
       return conDatoSellado(estados, CLAVE_DIARIO, RUTA_SUENO(a.fecha), ctx, diarioVacio, (d) => apuntarSueno(d, a.fecha, a.horas, a.calidad));
     },
   },
@@ -364,6 +414,16 @@ export const OPERACIONES_CUERPO = {
     },
   },
 };
+
+// La operación que manda la pantalla Sueño, o null si la noche ya está así: lo que no cambia nada no se manda, porque ganaría
+// con una hora más nueva a un cambio de otro aparato que este aún no ha visto. Volver a apuntar 3 h sobre un 3 que podía ser
+// un recorte sí cambia algo: queda dicho que son de verdad. Con unas horas imposibles tampoco hay operación (lo dice el hook).
+export function opNoche(diario, fecha, horas, calidad) {
+  const nueva = nocheDe(horas, calidad);
+  const ya = ((diario && diario.dias && diario.dias[fecha]) || {}).sueno;
+  if (!nueva || (ya && ya.horas === nueva.horas && ya.calidad === nueva.calidad && !puedeSerRecorte(ya))) return null;
+  return { op: "ponerNoche", args: { fecha, horas: nueva.horas, calidad: nueva.calidad } };
+}
 
 // Las dos claves, para el registro del motor: su migración de siempre, que ya es determinista (no inventa ids) y
 // conserva lo que no conoce (también `_sellos`). Con una versión mayor lanza el error de logica/versiones.js, y el

@@ -29,7 +29,7 @@
 //   const motor = window.motor;
 //   const diario = await motor.cargar(CLAVE);           // espera la primera foto del servidor (como el getDoc de hoy)
 //   const quitar = motor.suscribir(CLAVE, setDiario);   // cada vez que cambia lo que se ve
-//   const { resultado } = motor.hacer("ponerSueno", { fecha, horas, calidad });   // se ve al momento
+//   const { resultado } = motor.hacer("ponerNoche", { fecha, horas, calidad });   // se ve al momento
 //   motor.suscribirEstado(fn);                           // pendientes, apartadas, sin conexión... (la cabecera)
 //   motor.porEnviar(), motor.sinGuardar(), motor.esperarEnvio()   // cerrar sesión y «Descargar mis datos»
 // y, para las claves con plantilla (los meses del entreno, desde S3; diseño en

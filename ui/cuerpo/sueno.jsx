@@ -1,7 +1,7 @@
 // ---------- ui/cuerpo/sueno.jsx ----------
 // «Sueño» (destino `cuerpo-sueno`, en el menú lateral del área Cuerpo, no en la barra; gratis; 26-oct-2026).
-// Es la opción C de la maqueta local/ideas/esteticas/v3-06-sueno-pasos.html: un deslizador de 3 a 11 horas
-// de cuarto en cuarto y cinco caras para la calidad (se guardan como 2, 4, 6, 8 y 10). Una entrada por
+// Es la opción C de la maqueta local/ideas/esteticas/v3-06-sueno-pasos.html: un deslizador de 1 a 14 horas
+// de cuarto en cuarto (lo guardado admite de 0 a 24: logica/cuerpo-diario.js) y cinco caras para la calidad (se guardan como 2, 4, 6, 8 y 10). Una entrada por
 // noche, con la fecha del día en que uno se despierta: lo de «anoche» es la entrada de hoy, y sale ya puesto
 // lo de la última vez, así que si fue igual se apunta de un toque. Tocar una barra de «Últimas 7 noches»
 // corrige esa noche. Debajo, los últimos 30 días y el enlace al constructor (premium) para cruzarlo con
@@ -10,8 +10,9 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Link2, ChevronRight, Trash2 } from "lucide-react";
 import { t } from "i18n";
-import { SUENO_MIN, SUENO_MAX, CALIDADES, calidadDeCara, caraDeCalidad, redondearCuarto, mediaSinHuecos } from "cuerpo-diario";
+import { DESLIZADOR_SUENO_MIN as MIN, DESLIZADOR_SUENO_MAX as MAX, CALIDADES, calidadDeCara, caraDeCalidad, altoDeBarra, mediaSinHuecos } from "cuerpo-diario";
 import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
+import { useHoy } from "../comun/hoy.js";
 import { TextoSuave, fechaDia, DIAS_CORTOS } from "../entreno/comun.jsx";
 import { Linea, Lectura, num, aDatos, FONDO } from "./graficas.jsx";
 
@@ -54,7 +55,7 @@ function Tarjeta({ titulo, sub, children }) {
 }
 
 export function SuenoView({ cuerpo, idioma, navegar }) {
-  const hoy = cuerpo.hoy();
+  const hoy = useHoy(); // a medianoche, el título deja de decir «anoche» si la noche elegida ya no lo es
   const [fecha, setFecha] = useState(hoy); // la noche que se apunta (la del día en que uno se despierta)
   const deEsaNoche = (cuerpo.diario && cuerpo.diario.dias[fecha] && cuerpo.diario.dias[fecha].sueno) || null;
   const ultima = cuerpo.ultimoSueno(fecha);
@@ -96,7 +97,7 @@ export function SuenoView({ cuerpo, idioma, navegar }) {
   // verdad se ha hecho (o ya estaba así). Si no, no se dice nada, a propósito: con la app bloqueada (versión más nueva,
   // cuenta eliminada) la pantalla entera cambia sola, y «error» es un fallo del código que ya queda en la consola.
   function apuntar() {
-    const r = cuerpo.apuntarSueno(redondearCuarto(horas), calidadDeCara(cara), fecha);
+    const r = cuerpo.apuntarSueno(horas, calidadDeCara(cara), fecha);
     if (r === "aplicada" || r === "hecha") {
       tocado.current = false;
       setAviso(t(idioma, "cuerpo.sueno.apuntado", { noche: nocheTexto.toLowerCase() }));
@@ -120,13 +121,15 @@ export function SuenoView({ cuerpo, idioma, navegar }) {
         )}
         <div style={{ textAlign: "center", fontFamily: FUENTE_TITULOS, fontSize: 30, color: "var(--green-dark)", marginTop: 2 }} aria-live="polite">{horasTexto(horas, idioma)}</div>
         <input
-          type="range" min={SUENO_MIN} max={SUENO_MAX} step={0.25} value={horas}
+          type="range" min={MIN} max={MAX} step={0.25} value={horas}
           onChange={(e) => { tocado.current = true; setHoras(Number(e.target.value)); }}
           aria-label={t(idioma, "cuerpo.sueno.horasDormidas")} aria-valuetext={horasTexto(horas, idioma)}
           style={{ width: "100%", accentColor: "var(--green)", margin: "8px 0 2px", minHeight: 32 }}
         />
-        <div style={{ display: "flex", justifyContent: "space-between", fontFamily: FUENTE_TEXTO, fontSize: 10.5, color: "var(--ink-soft)" }}>
-          <span>{horasTexto(SUENO_MIN, idioma)}</span><span>{horasTexto(7, idioma)}</span><span>{horasTexto(SUENO_MAX, idioma)}</span>
+        <div style={{ position: "relative", display: "flex", justifyContent: "space-between", fontFamily: FUENTE_TEXTO, fontSize: 10.5, color: "var(--ink-soft)" }}>
+          <span>{horasTexto(MIN, idioma)}</span>
+          <span style={{ position: "absolute", left: `${((SUENO_RECOMENDADO - MIN) / (MAX - MIN)) * 100}%`, transform: "translateX(-50%)" }}>{horasTexto(SUENO_RECOMENDADO, idioma)}</span>
+          <span>{horasTexto(MAX, idioma)}</span>
         </div>
         <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 12, color: "var(--ink-soft)", margin: "10px 0 4px" }}>{t(idioma, "cuerpo.sueno.calidad")}</div>
         <div role="radiogroup" aria-label={t(idioma, "cuerpo.sueno.calidad")} style={{ display: "flex", gap: 4 }}>
@@ -156,13 +159,14 @@ export function SuenoView({ cuerpo, idioma, navegar }) {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 4, alignItems: "end", height: 112 }}>
           {ult7.map((d) => {
             const h = d.sueno ? d.sueno.horas : null;
+            const barra = altoDeBarra(h, MAX, 70);
             const dow = (new Date(d.fecha + "T12:00:00").getDay() + 6) % 7;
             const activa = d.fecha === fecha;
             return (
               <button key={d.fecha} onClick={() => setFecha(d.fecha)} aria-pressed={activa}
                 aria-label={`${fechaDia(d.fecha + "T12:00:00", idioma)}: ${h === null ? t(idioma, "cuerpo.sueno.sinApuntar") : horasTexto(h, idioma)}. ${t(idioma, "cuerpo.sueno.tocaCorregir")}`}
                 style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", gap: 3, height: "100%", background: activa ? "var(--green-soft)" : "none", border: "none", borderRadius: 8, padding: "2px 0", fontFamily: FUENTE_TEXTO, fontSize: 10, color: "var(--ink-soft)" }}>
-                <div style={{ width: "70%", maxWidth: 26, height: h ? (h / SUENO_MAX) * 70 : 4, borderRadius: "6px 6px 3px 3px", background: h ? "var(--green)" : FONDO, position: "relative" }}>
+                <div style={{ width: "70%", maxWidth: 26, height: barra ?? 4, borderRadius: "6px 6px 3px 3px", background: barra === null ? FONDO : "var(--green)", position: "relative" }}>
                   {d.sueno && d.sueno.calidad && <i style={{ position: "absolute", left: "50%", top: -9, width: 8, height: 8, marginLeft: -4, borderRadius: "50%", border: "1.5px solid var(--card)", background: tonoCalidad(d.sueno.calidad) }} />}
                 </div>
                 <span>{dias[dow]}</span>

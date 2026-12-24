@@ -824,7 +824,7 @@ function grupoOperaciones() {
               nueva: Object.keys(aplicarGrupo({ registro: REG, leidos: { [DIARIO]: null }, claves: [DIARIO], entradas: e, ahora: T0 }).escribir).join(","),
               ilegible: await intentar(() => aplicarGrupo({ registro: REG, leidos: { [DIARIO]: "{roto" }, claves: [DIARIO], entradas: e, ahora: T0 })),
               mayor: await intentar(() => aplicarGrupo({
-                registro: REG, leidos: { [REAL]: JSON.stringify({ version: 2, dias: {} }) }, claves: [REAL],
+                registro: REG, leidos: { [REAL]: JSON.stringify({ version: 3, dias: {} }) }, claves: [REAL],
                 entradas: [entrada("a2", "ponerReal", { fecha: D, valor: 1 }, T0)], ahora: T0,
               })),
             },
@@ -1565,7 +1565,7 @@ function grupoMotorUnAparato() {
         },
       },
       {
-        // R12 en la escucha: el otro aparato (una versión más nueva) pone la clave de verdad en la versión 2. Este aparato
+        // R12 en la escucha: el otro aparato (una versión más nueva) pone la clave de verdad en la versión 3 (esta conoce la 2). Este aparato
         // lo ve en la foto y bloquea al momento: no envía su cambio pendiente ni nada más; la cola se conserva.
         nombre: "Versiones (R12): una foto con una versión mayor bloquea al momento; no se envía nada, la cola se conserva y no queda ninguna escucha abierta",
         ejecutar: async () => {
@@ -1575,12 +1575,12 @@ function grupoMotorUnAparato() {
           const a = await abrir(m, A, {}, [DIARIO, REAL]);
           const escuchasAntes = nube.escuchasActivas(A);
           a.motor.hacer("ponerDia", { fecha: D, valor: 1 });
-          nube.escribirACiegas(REAL, JSON.stringify({ version: 2, dias: {} }));
+          nube.escribirACiegas(REAL, JSON.stringify({ version: 3, dias: {} }));
           await m.avanzar(3000);
           const hacer = a.motor.hacer("ponerDia", { fecha: "d2", valor: 2 }).resultado;
           return comparar(
             { bloqueos: a.bloqueos.map((b) => `${b.clave}|${b.guardada}`).join(","), llamadas: nube.llamadas, cola: estadosCola(a), hacer, estado: a.motor.estado().bloqueado, carga: await resultadoDe(a.motor.cargar(DIARIO)), escuchasAntes, escuchas: nube.escuchasActivas(A) },
-            { bloqueos: `${REAL}|2`, llamadas: 0, cola: "ponerDia:pendiente", hacer: "bloqueado", estado: true, carga: "versionMayor", escuchasAntes: 4, escuchas: 0 }
+            { bloqueos: `${REAL}|3`, llamadas: 0, cola: "ponerDia:pendiente", hacer: "bloqueado", estado: true, carga: "versionMayor", escuchasAntes: 4, escuchas: 0 }
           );
         },
       },
@@ -1594,12 +1594,12 @@ function grupoMotorUnAparato() {
           const A = crearAparato(m, nube);
           const a = await abrir(m, A, {}, [REAL]);
           A.retenerFotos = true;
-          nube.escribirACiegas(REAL, JSON.stringify({ version: 2, dias: { suyo: 1 } }));
+          nube.escribirACiegas(REAL, JSON.stringify({ version: 3, dias: { suyo: 1 } }));
           a.motor.hacer("ponerReal", { fecha: D, valor: 1 });
           await m.avanzar(1500);
           return comparar(
             { bloqueos: a.bloqueos.length, intacto: json(nube.doc(REAL)), cola: estadosCola(a), bloqueado: a.motor.estado().bloqueado },
-            { bloqueos: 1, intacto: json({ version: 2, dias: { suyo: 1 } }), cola: "ponerReal:pendiente", bloqueado: true }
+            { bloqueos: 1, intacto: json({ version: 3, dias: { suyo: 1 } }), cola: "ponerReal:pendiente", bloqueado: true }
           );
         },
       },
@@ -2230,9 +2230,9 @@ function grupoCuerpoOperaciones() {
             {
               r1: "aplicada,hecha,hecha",
               // 7,3 h → 29,2 cuartos → 29 → 7,25 h (redondearCuarto, como siempre).
-              tras1: canon({ version: 1, dias: { [F]: { sueno: { horas: 7.25, calidad: 6 } } }, _sellos: { [`dias.${F}.sueno`]: [T0, "o1"] } }),
+              tras1: canon({ version: 2, dias: { [F]: { sueno: { horas: 7.25, calidad: 6 } } }, _sellos: { [`dias.${F}.sueno`]: [T0, "o1"] } }),
               r2: "aplicada,hecha,aplicada,apartada:lanza,apartada:lanza",
-              fin: canon({ version: 1, dias: {}, _sellos: { [`dias.${F}.sueno`]: [T0 + 9, "o4"] } }),
+              fin: canon({ version: 2, dias: {}, _sellos: { [`dias.${F}.sueno`]: [T0 + 9, "o4"] } }),
             }
           );
         },
@@ -2256,7 +2256,7 @@ function grupoCuerpoOperaciones() {
             {
               resultados: "aplicada,aplicada,hecha,aplicada,apartada:lanza,aplicada",
               doc: canon({
-                version: 1,
+                version: 2,
                 dias: { [F]: { sueno: { horas: 7, calidad: 8 } }, [F2]: { pasos: 0 } },
                 _sellos: { [`dias.${F}.pasos`]: [T0 + 4, "p5"], [`dias.${F}.sueno`]: [T0 + 1, "p2"], [`dias.${F2}.pasos`]: [T0 + 2, "p3"] },
               }),
@@ -2316,7 +2316,7 @@ function grupoCuerpoOperaciones() {
       },
       {
         // Las migraciones de siempre son las del motor: deterministas y conservan lo que no conocen, también `_sellos`
-        // (si no, cada foto los borraría). Los pasos «12» (texto) se limpian a 12, como antes. Una versión mayor lanza el
+        // (si no, cada foto los borraría). Los pasos «12» (texto) se limpian a 12, como antes, y el diario pasa a la 2 (C4). Una versión mayor lanza el
         // error de versiones (el motor bloquea la app, R12).
         nombre: "Las claves en el motor: la migración de siempre conserva _sellos y lo desconocido, da siempre lo mismo y no acepta una versión mayor",
         ejecutar: () => {
@@ -2325,14 +2325,14 @@ function grupoCuerpoOperaciones() {
           const favs = CLAVES_CUERPO[FC].migrar({ version: 1, lista: [{ id: "a", tipo: "pre" }], _sellos: { "lista.a": [1, "a"] } });
           let mayor = "no lanza";
           try {
-            CLAVES_CUERPO[DC].migrar({ version: 2, dias: {} });
+            CLAVES_CUERPO[DC].migrar({ version: 3, dias: {} });
           } catch (e) {
             mayor = e && e.versionMayor ? "versionMayor" : String(e && e.message);
           }
           return comparar(
             { migrado: canon(migrado), igual: iguales(migrado, CLAVES_CUERPO[DC].migrar(guardado)), favs: canon(favs), mayor, claves: REGC.clavesFijas().join(",") },
             {
-              migrado: canon({ version: 1, dias: { [F]: { pasos: 12 } }, _sellos: { x: [1, "a"] }, otro: 3 }), igual: true,
+              migrado: canon({ version: 2, dias: { [F]: { pasos: 12 } }, _sellos: { x: [1, "a"] }, otro: 3 }), igual: true,
               favs: canon({ version: 1, lista: [{ id: "a", tipo: "pre" }], _sellos: { "lista.a": [1, "a"] } }), mayor: "versionMayor",
               claves: `${DC},${FC}`,
             }

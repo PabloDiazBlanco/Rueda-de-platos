@@ -53,7 +53,8 @@
 // delante, con otra versión nueva.
 
 // La versión que conoce esta copia de la app, por clave. Todas son la 1 (lo que se ha guardado siempre), salvo data-v1, que
-// es la 2 desde R4 · S5 (29-nov-2026; la primera que se sube, con la semana de R12 en producción ya pasada).
+// es la 2 desde R4 · S5 (29-nov-2026; la primera que se sube, con la semana de R12 en producción ya pasada), y el diario del
+// cuerpo, que lo es desde los cambios de forma de diciembre de 2026 (C4).
 export const VERSIONES = Object.freeze({
   datos: 2, //             rueda-de-platos:data-v1 (migrateData, logica/migraciones.js). La 2 (R4, S5): las comidas hechas van a
   //                       su mes (comidas-AAAA-MM-v1, logica/comidas-meses.js); la pone solo la mudanza (pasarComidasAMeses) o una
@@ -66,7 +67,8 @@ export const VERSIONES = Object.freeze({
   entrenoBorrador: 1, //   entreno-borrador-v1 (migrarBorrador)
   entrenoMes: 1, //        entreno-AAAA-MM-v1, un documento por mes (migrarMes)
   comidasMes: 1, //        comidas-AAAA-MM-v1, las comidas hechas de un mes (R4, S5; migrarMesComidas, logica/comidas-meses.js)
-  cuerpoDiario: 1, //      cuerpo-diario-v1 (migrarDiario, logica/cuerpo-diario.js)
+  cuerpoDiario: 2, //      cuerpo-diario-v1 (migrarDiario, logica/cuerpo-diario.js). La 2 (C4): el sueño, de 0 a 24 h. Una copia
+  //                       de la 1 recorta todas las noches a 3-11 al guardar cualquier cosa. La pone la primera escritura
   informesFavoritos: 1, // informes-favoritos-v1 (migrarFavoritos)
   periodo: 1, //           solo en el aparato, fooddraft:periodo-v1:<uid> (migrarPeriodo, logica/periodo.js)
   colaSincro: 1, //        solo en el aparato, fooddraft:pendientes:<uid>: la cola del motor de sincronización (R4,

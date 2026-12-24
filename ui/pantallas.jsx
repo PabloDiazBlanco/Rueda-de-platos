@@ -36,7 +36,7 @@ import { InformesView } from "./cuerpo/informes.jsx";
 import { PeriodoView } from "./cuerpo/periodo.jsx";
 import { ConstructorView } from "./cuerpo/constructor.jsx";
 import { SuenoView } from "./cuerpo/sueno.jsx";
-import { PasosHoy } from "./cuerpo/pasos.jsx";
+import { Pasos } from "./cuerpo/pasos.jsx";
 import { AvisoActividad } from "./entreno/aviso-actividad.jsx";
 import { AvisoGrupos } from "./entreno/aviso-grupos.jsx";
 
@@ -240,7 +240,7 @@ const PANTALLAS = {
       onSave={perfil.savePerfil}
       idioma={idioma}
       aviso={<AvisoActividad entreno={entreno} data={data} idioma={idioma} navegar={navegar} enActividad />}
-      pasos={<PasosHoy cuerpo={cuerpo} idioma={idioma} navegar={navegar} />}
+      pasos={<Pasos cuerpo={cuerpo} idioma={idioma} navegar={navegar} />}
     />
   ),
 

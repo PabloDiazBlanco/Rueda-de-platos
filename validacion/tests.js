@@ -110,6 +110,7 @@ import { gruposRegistroErrores } from "./registro-errores-pruebas.js";
 import { gruposPropiedadesMigraciones } from "./migraciones-propiedades-pruebas.js";
 import { gruposDecisiones } from "./decisiones-pruebas.js";
 import { gruposNoLaHice } from "./no-la-hice-pruebas.js";
+import { gruposSuenoPasos } from "./sueno-pasos-pruebas.js";
 import { gruposEntrenoPlan } from "./entreno-plan-pruebas.js";
 import { congelar } from "sincro-sellos";
 import { VERSION_COLA } from "sincro-cola";
@@ -1614,6 +1615,7 @@ export function crearGrupos(mod, carga) {
     ...gruposPropiedadesMigraciones(),
     ...gruposDecisiones(),
     ...gruposNoLaHice(),
+    ...gruposSuenoPasos(),
     ...gruposEntrenoPlan(),
     ...gruposSincronizacion(),
     ...gruposSincronizacionDatos(),
@@ -3282,7 +3284,8 @@ function grupoCuerpoDiario() {
     grupo: "Cuerpo: sueño, pasos y favoritos",
     casos: [
       {
-        nombre: "Sueño: al cuarto más cercano y dentro de 3-11 h; pasos vacíos = sin dato; la última noche y los últimos días",
+        // `apuntarSueno` es la de la versión 1, que queda para `ponerSueno`; la de ahora (0-24 h), en sueno-pasos-pruebas.js.
+        nombre: "Sueño, como lo apuntaba la versión 1: al cuarto más cercano y dentro de 3-11 h; pasos vacíos = sin dato; la última noche y los últimos días",
         ejecutar: () => {
           let d = migrarDiario(null).diario;
           d = apuntarSueno(d, "2026-10-20", 7.3, 6); // 7,3 × 4 = 29,2 → 29 cuartos = 7 h 15
@@ -3309,7 +3312,7 @@ function grupoCuerpoDiario() {
             { caras: [0, 1, 2, 3, 4].map(calidadDeCara).join(","), deCalidad: [2, 6, 10, 3].map(caraDeCalidad).join(","), fechas: Object.keys(m.diario.dias).join(","),
               horas: m.diario.dias["2026-10-01"].sueno.horas, calidad: m.diario.dias["2026-10-01"].sueno.calidad, sinPasos: m.diario.dias["2026-10-01"].pasos === undefined,
               pasos: m.diario.dias["2026-10-03"].pasos, changed: m.changed, version: m.diario.version, vacio: Object.keys(migrarDiario(null).diario.dias).length },
-            { caras: "2,4,6,8,10", deCalidad: "0,2,4,1", fechas: "2026-10-01,2026-10-03", horas: 8, calidad: null, sinPasos: true, pasos: 12000, changed: true, version: 1, vacio: 0 }
+            { caras: "2,4,6,8,10", deCalidad: "0,2,4,1", fechas: "2026-10-01,2026-10-03", horas: 8, calidad: null, sinPasos: true, pasos: 12000, changed: true, version: 2, vacio: 0 }
           );
         },
       },
@@ -4682,7 +4685,8 @@ function grupoExportacion() {
         ejecutar: () => comparar(
           { sueno: unirFilas(filasSuenoPasos(exp)), periodo: unirFilas(filasPeriodo(exp)), alimentos: unirFilas(filasAlimentos(exp)) },
           {
-            sueno: "2026-11-01;;;10234\n2026-11-02;7.25;;0",
+            // La última columna, «posible recorte»: vacía sin noche, 0 en una de 7 h 15.
+            sueno: "2026-11-01;;;10234;\n2026-11-02;7.25;;0;0",
             periodo: "2026-11-02;regla\n2026-11-02;relaciones\n2026-11-03;regla",
             alimentos: "f_x;Pan, integral;panes;250;9;3.5;45;;;;;Etiqueta",
           }
@@ -5174,9 +5178,10 @@ function grupoVersiones(carga) {
         ),
       },
       {
-        // data-v1 es la 2 desde R4 · S5 (las comidas, por meses); las demás, la 1. Los meses de comidas, por su forma, como los del
+        // data-v1 es la 2 desde R4 · S5 (las comidas, por meses) y el diario del cuerpo, desde C4 (el sueño, de 0 a 24 h); las demás,
+        // la 1. Los meses de comidas, por su forma, como los del
         // entreno.
-        nombre: "Cada clave de la nube tiene su versión conocida (todas la 1 salvo data-v1, la 2); los meses del entreno y de comidas, por su forma; una desconocida no se comprueba",
+        nombre: "Cada clave de la nube tiene su versión conocida (todas la 1 salvo data-v1 y el diario del cuerpo, la 2); los meses del entreno y de comidas, por su forma; una desconocida no se comprueba",
         ejecutar: () => {
           const claves = [
             "rueda-de-platos:data-v1", "rueda-de-platos:menu-v1", "rueda-de-platos:menu-simple-v1", "rueda-de-platos:history-v1",
@@ -5190,7 +5195,7 @@ function grupoVersiones(carga) {
               retirada: versionConocida("rueda-de-platos:push-token-v1"), mesMalFormado: versionConocida("rueda-de-platos:entreno-2026-1-v1"),
               otra: versionConocida("fooddraft:idioma"), sinClave: versionConocida(undefined),
             },
-            { conocidas: "2,1,1,1,1,1,1,1,1,1,1,1,1,1", retirada: null, mesMalFormado: null, otra: null, sinClave: null }
+            { conocidas: "2,1,1,1,1,1,1,1,1,2,1,1,1,1", retirada: null, mesMalFormado: null, otra: null, sinClave: null }
           );
         },
       },
@@ -5414,7 +5419,7 @@ function grupoVersiones(carga) {
         // La segunda capa: ninguna migración rebaja una versión mayor a la suya (antes, `version !== 1` la «arreglaba» y
         // el hook la reescribía). Con la versión 1, sin versión o con un valor raro, siguen como siempre.
         // Cada error dice su clave (la de esa migración): así un nombre mal escrito en exigirVersionConocida se nota.
-        // data-v1 conoce la 2 desde R4 · S5: para él, la mayor es la 3.
+        // data-v1 conoce la 2 desde R4 · S5, y el diario del cuerpo desde C4: para ellos, la mayor es la 3.
         nombre: "Las migraciones se niegan a tocar un documento de una versión mayor (cada una con su clave), y con la suya, sin versión o con un valor raro siguen igual",
         ejecutar: () => {
           const v2 = { version: 2 };
@@ -5428,7 +5433,7 @@ function grupoVersiones(carga) {
             claveDe(() => migrarIndice({ ...v2, meses: {} })),
             claveDe(() => migrarMes({ ...v2, sesiones: [] }, "2026-11")),
             claveDe(() => migrarBorrador({ ...v2, sesion: null })),
-            claveDe(() => migrarDiario({ ...v2, dias: {} })),
+            claveDe(() => migrarDiario({ version: 3, dias: {} })),
             claveDe(() => migrarFavoritos({ ...v2, lista: [] })),
             claveDe(() => migrarPeriodo({ ...v2, regla: [] })),
           ];
@@ -5442,6 +5447,7 @@ function grupoVersiones(carga) {
               datosTexto: migrateData({ version: "x" }).data.version,
               datosCero: migrateData({ version: 0 }).data.version,
               datosDos: migrateData({ version: 2 }).data.version,
+              diarioDos: migrarDiario({ version: 2, dias: {} }).diario.version,
             },
             {
               lanzan: [
@@ -5449,7 +5455,7 @@ function grupoVersiones(carga) {
                 "rueda-de-platos:entreno-2026-11-v1", "rueda-de-platos:entreno-borrador-v1", "rueda-de-platos:cuerpo-diario-v1",
                 "rueda-de-platos:informes-favoritos-v1", "fooddraft:periodo-v1",
               ].join(","),
-              despensaSinVersion: 1, mesTexto: 1, catalogoUno: 1, periodoCero: 1, datosTexto: 1, datosCero: 1, datosDos: 2,
+              despensaSinVersion: 1, mesTexto: 1, catalogoUno: 1, periodoCero: 1, datosTexto: 1, datosCero: 1, datosDos: 2, diarioDos: 2,
             }
           );
         },
@@ -5508,7 +5514,7 @@ function grupoVersiones(carga) {
         nombre: "Sueño y pasos conservan lo que no conocen (un día, un sueño, el documento); corregir a mano rehace el sueño",
         ejecutar: () => {
           const guardado = {
-            version: 1, extra: "x",
+            version: 2, extra: "x",
             dias: {
               "2026-11-10": { sueno: { horas: 7, calidad: 6, fuente: "reloj" }, pasos: 5000, peso: 70 },
               "2026-11-11": { nota: "solo esto" },

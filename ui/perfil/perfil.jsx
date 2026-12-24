@@ -98,7 +98,7 @@ export function PerfilView({ perfil, decisiones, onSave, idioma }) {
 // comentario de handleSave en PerfilView, arriba): siempre "...perfil" como base.
 // `aviso` (opcional): el aviso de actividad del módulo de entreno (ui/entreno/aviso-actividad.jsx), que
 // llega ya montado desde ui/pantallas.jsx para que este archivo no dependa del entreno.
-// `pasos` (26-oct-2026): la tarjeta de los pasos de hoy (ui/cuerpo/pasos.jsx), que se guarda sola, sin
+// `pasos` (26-oct-2026): la tarjeta de los pasos (ui/cuerpo/pasos.jsx), que se guarda sola, sin
 // depender del botón de guardar de esta pantalla; va al final.
 export function ActividadDiariaView({ perfil, onSave, idioma, aviso, pasos }) {
   const [palBase, setPalBase] = useState(

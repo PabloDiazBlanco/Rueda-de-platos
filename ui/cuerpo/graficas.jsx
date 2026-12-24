@@ -55,9 +55,11 @@ function rango(vals, pad = 0.08) {
   const xs = vals.filter((v) => v !== null && v !== undefined && Number.isFinite(v));
   if (!xs.length) return [0, 1];
   let a = Math.min(...xs), b = Math.max(...xs);
+  // Lo que nunca es negativo (unas horas, unos pasos) no enseña un eje por debajo de 0 cuando hay un día con 0 o cerca.
+  const suelo = a >= 0 ? 0 : -Infinity;
   if (a === b) { a -= 1; b += 1; }
   const d = (b - a) * pad;
-  return [a - d, b + d];
+  return [Math.max(suelo, a - d), b + d];
 }
 const Txt = ({ x, y, children, a = "start", s = 8.5, c = SUAVE, w = 400, ...resto }) => (
   <text x={x} y={y} fontSize={s} fill={c} textAnchor={a} fontWeight={w} fontFamily={FUENTE_TEXTO} {...resto}>{children}</text>

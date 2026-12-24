@@ -9,7 +9,7 @@
 // documento entero con un pequeño retardo: con dos aparatos abiertos, el último en guardar borraba lo que había apuntado
 // el otro. Ahora:
 // - **se escucha en vivo**: lo que se apunta en otro aparato aparece aquí solo, sin recargar (`motor.suscribir`);
-// - **se guarda lo que se hace, no el estado**: cada toque es una operación con nombre (`ponerSueno`, `quitarPasos`,
+// - **se guarda lo que se hace, no el estado**: cada toque es una operación con nombre (`ponerNoche`, `quitarPasos`,
 //   `ponerFavorito`...) que se ve al momento, espera en la cola del aparato (aunque se cierre la app) y sale cuando hay
 //   conexión. Ya no hay guardado automático ni `window.storage.set` para estas claves;
 // - si dos aparatos cambian el mismo dato (el sueño de anoche), gana el cambio hecho más tarde.
@@ -18,7 +18,7 @@ import { useState, useEffect, useRef } from "react";
 import { fechaISO } from "peso";
 import {
   CLAVE_DIARIO, CLAVE_FAVORITOS, diarioVacio, favoritosVacios, ultimoSueno, ultimosDias, tieneFavorito,
-  redondearCuarto, PASOS_MAX,
+  redondearCuarto, opNoche, PASOS_MAX,
 } from "cuerpo-diario";
 // El motor de la sesión (sin él, la carga falla como sin conexión y «Reintentar» lo vuelve a arrancar) y hacer una
 // operación sin que la pantalla tenga que preocuparse de que el motor se esté cerrando; lo comparte con useDatos.
@@ -71,11 +71,9 @@ export function useCuerpo() {
   // nada. Así tocar «Apuntar» con los mismos valores, o salir del campo de pasos sin cambiarlo, no crea una operación (ni
   // gana, con una hora más nueva, a un cambio que otro aparato hizo mientras tanto sin que este lo haya visto).
   function apuntarSueno(horas, calidad, fecha = hoy()) {
-    const s = diaDe(fecha).sueno;
-    const h = redondearCuarto(horas);
-    if (h === null) return "error";
-    if (s && s.horas === h && s.calidad === calidad) return "hecha";
-    return hacer("ponerSueno", { fecha, horas: h, calidad });
+    if (redondearCuarto(horas) === null) return "error";
+    const op = opNoche(diario, fecha, horas, calidad);
+    return op ? hacer(op.op, op.args) : "hecha";
   }
   function quitarSueno(fecha) {
     if (!diaDe(fecha).sueno) return "hecha";

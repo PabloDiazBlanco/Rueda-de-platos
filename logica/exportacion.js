@@ -43,6 +43,7 @@ import { duracionEfectiva, fechaLocal } from "entreno-calculo";
 import { emparejarPlan, seriesDelPlan, sustituidoPor, tienePlan } from "entreno-plan";
 import { entradasDecisiones } from "decisiones";
 import { estaHecha, respuestaDe } from "comida-real";
+import { puedeSerRecorte } from "cuerpo-diario";
 import { crearXlsx } from "xlsx";
 
 export const FORMATO_EXPORTACION = "fooddraft-exportacion";
@@ -287,7 +288,7 @@ export const CABECERAS = {
     "hecha", "unida_por", "ejercicio_id_hecho", "orden_ejercicio_hecho", "serie_hecha", "tipo_serie_hecha",
     "kg_hecho", "reps_hecho", "segundos_hecho", "km_hecho",
   ],
-  suenoPasos: ["fecha", "sueno_horas", "sueno_calidad", "pasos"],
+  suenoPasos: ["fecha", "sueno_horas", "sueno_calidad", "pasos", "sueno_posible_recorte"],
   periodo: ["fecha", "dato"],
   decisiones: ["dato", "desde", "valor"],
   alimentos: [
@@ -431,12 +432,14 @@ export function filasSeriesPrevistas(exp, idioma) {
   }));
 }
 
+// `sueno_posible_recorte`: 1 en una noche de 3 u 11 h de cuando la app no dejaba apuntar menos ni más (pudieron ser 2 o 13);
+// 0 si las horas son las de verdad; vacío sin noche.
 export function filasSuenoPasos(exp) {
   const dias = (exp.cuerpo && exp.cuerpo.diario && exp.cuerpo.diario.dias) || {};
   return Object.keys(dias).sort().map((fecha) => {
     const d = dias[fecha] || {};
     const s = d.sueno || null;
-    return [fecha, valorNumero(s && s.horas), valorNumero(s && s.calidad), valorNumero(d.pasos)];
+    return [fecha, valorNumero(s && s.horas), valorNumero(s && s.calidad), valorNumero(d.pasos), s ? siNo(puedeSerRecorte(s)) : null];
   });
 }
 

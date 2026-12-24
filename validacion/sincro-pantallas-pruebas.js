@@ -350,7 +350,7 @@ function grupoRegistro() {
                 "rueda-de-platos:menu-v1", "rueda-de-platos:history-v1", "rueda-de-platos:menu-simple-v1", "rueda-de-platos:history-simple-v1",
                 "rueda-de-platos:despensa-v1",
               ].sort().join(","),
-              n: 74, nClaves: 11, cuerpo: 6, datos: 30, deDatos: true, sueno: json([CLAVE_DIARIO]), migra: true,
+              n: 75, nClaves: 11, cuerpo: 7, datos: 30, deDatos: true, sueno: json([CLAVE_DIARIO]), migra: true,
               entreno: 17, mesDePlantilla: true, terminar: json(["rueda-de-platos:entreno-borrador-v1", mes, "rueda-de-platos:entreno-indice-v1"]),
               comidas: 3, mesComidas: true, poner: json([D, KM]), conDespensa: json([D, KM, "rueda-de-platos:despensa-v1"]),
             }
