@@ -7,7 +7,7 @@ import { congelar, conSello } from "sincro-sellos";
 import { registroDeLaApp } from "sincro-registro";
 import { exigirVersionConocida, versionConocida } from "versiones";
 import {
-  CLAVE_DIARIO, OPERACIONES_CUERPO, migrarDiario, apuntarNoche, opNoche, puedeSerRecorte, altoDeBarra, ultimosDias, ultimoSueno, mediaSinHuecos,
+  CLAVE_DIARIO, OPERACIONES_CUERPO, migrarDiario, apuntarNoche, apuntarSueno, opNoche, puedeSerRecorte, altoDeBarra, ultimosDias, ultimoSueno, mediaSinHuecos,
 } from "cuerpo-diario";
 import { construirSerie } from "cuerpo-series";
 import { construirExportacion, filasSuenoPasos, CABECERAS } from "exportacion";
@@ -57,11 +57,11 @@ function grupoNoches() {
         // Unas horas imposibles no se llevan al borde: -1 no es una noche en blanco ni 25 un día entero. Ni operación ni noche.
         nombre: "Horas que no pueden ser de una noche: la pantalla no manda nada y la operación se aparta",
         ejecutar: () => {
-          const malas = [-1, 24.25, "mucho", null, undefined, NaN];
+          const malas = [-1, 24.25, "mucho", null, undefined, NaN, "  "]; // un texto en blanco no es un 0
           const r = pasar(null, malas.map((horas, i) => ["ponerNoche", { fecha: F, horas, calidad: 6 }, i]));
           return comparar(
-            { ops: malas.map((h) => opNoche(null, F, h, 6)).filter(Boolean).length, resultados: r.resultados, doc: r.doc, fecha: pasar(null, [["ponerNoche", { fecha: "ayer", horas: 7, calidad: 6 }]]).resultados },
-            { ops: 0, resultados: Array(6).fill("lanza").join(","), doc: null, fecha: "lanza" }
+            { ops: malas.map((h) => opNoche(null, F, h, 6)).filter(Boolean).length, resultados: r.resultados, doc: r.doc, fecha: pasar(null, ["ayer", `x${F}`, `${F}T08:00`].map((fecha, i) => ["ponerNoche", { fecha, horas: 7, calidad: 6 }, i])).resultados },
+            { ops: 0, resultados: Array(7).fill("lanza").join(","), doc: null, fecha: "lanza,lanza,lanza" }
           );
         },
       },
@@ -84,8 +84,8 @@ function grupoNoches() {
           const d = apuntarNoche({ version: 2, dias: { [F]: { pasos: 4000 } } }, F, 3, 2);
           return comparar(
             // Sin horas que valgan, apuntar es quitar: no se queda la noche de antes.
-            { sin: canon(apuntarNoche(d, F, 25, 2).dias[F]), con3: canon(d.dias[F]), con2: canon(apuntarNoche(d, F, 2, 2).dias[F]), recortes: [{ horas: 3 }, { horas: 11 }, { horas: 3, sinRecorte: true }, { horas: 7 }, null].map((s) => puedeSerRecorte(s)).join(",") },
-            { sin: canon({ pasos: 4000 }), con3: canon({ pasos: 4000, sueno: { horas: 3, calidad: 2, sinRecorte: true } }), con2: canon({ pasos: 4000, sueno: { horas: 2, calidad: 2 } }), recortes: "true,true,false,false,false" }
+            { sin: canon(apuntarNoche(d, F, 25, 2).dias[F]), sinAntes: canon(apuntarSueno(d, F, "", 2).dias[F]), con3: canon(d.dias[F]), con2: canon(apuntarNoche(d, F, 2, 2).dias[F]), recortes: [{ horas: 3 }, { horas: 11 }, { horas: 3, sinRecorte: true }, { horas: 7 }, null].map((s) => puedeSerRecorte(s)).join(",") },
+            { sin: canon({ pasos: 4000 }), sinAntes: canon({ pasos: 4000 }), con3: canon({ pasos: 4000, sueno: { horas: 3, calidad: 2, sinRecorte: true } }), con2: canon({ pasos: 4000, sueno: { horas: 2, calidad: 2 } }), recortes: "true,true,false,false,false" }
           );
         },
       },
@@ -129,7 +129,7 @@ function grupoVersionDos() {
     grupo: "Sueño y pasos: el diario pasa a la versión 2",
     casos: [
       {
-        // Las seis noches son de la 1 (de 3 a 11). Solo cambia la versión: ni un valor ni un campo desconocido, y nadie marca el 3.
+        // Cuatro días de la versión 1, con las horas en sus dos bordes. Solo cambia la versión: ni un valor ni un campo desconocido, y nadie marca el 3.
         nombre: "De la 1 a la 2 no cambia ningún valor: ni los 3 y los 11 de antes, ni lo que no se conoce",
         ejecutar: () => {
           const dias = {
@@ -287,6 +287,28 @@ function grupoCopiaVieja() {
               alVolver: `1|ponerPasos:pendiente,ponerSueno:pendiente|${AYER}`,
               dias: canon({ [ANTEAYER]: { sueno: { horas: 3, calidad: 4 } }, [AYER]: { sueno: { horas: 2, calidad: 2 } }, [F]: { pasos: 4000 } }), cola: "",
             }
+          );
+        },
+      },
+      {
+        // Sin conexión, la misma noche tres veces: 9 h, 2 h y, por último, 1 h. En la cola se queda solo la última; otra noche, aparte.
+        nombre: "Corregir la misma noche varias veces sin conexión deja un solo cambio en la cola, el último",
+        ejecutar: async () => {
+          const m = crearMundo();
+          const nube = crearNube(m);
+          const A = crearAparato(m, nube, { nombre: "a" });
+          const a = await abrir(m, A, { registro: REG }, [K]);
+          A.desconectar();
+          await m.avanzar(0);
+          for (const horas of [9, 2, 1]) a.motor.hacer("ponerNoche", { fecha: F, horas, calidad: 2 });
+          a.motor.hacer("ponerNoche", { fecha: AYER, horas: 13, calidad: 8 });
+          await m.avanzar(1000);
+          const cola = estadosCola(a);
+          A.conectar();
+          await m.avanzar(10000);
+          return comparar(
+            { cola, dias: canon(nube.doc(K).dias) },
+            { cola: "ponerNoche:pendiente,ponerNoche:pendiente", dias: canon({ [F]: { sueno: { horas: 1, calidad: 2 } }, [AYER]: { sueno: { horas: 13, calidad: 8 } } }) }
           );
         },
       },
