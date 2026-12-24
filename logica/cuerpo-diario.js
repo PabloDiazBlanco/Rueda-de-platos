@@ -10,8 +10,8 @@
 //    El sueño se guarda con la fecha del día en que uno **se despierta**: «anoche» de hoy es la entrada de
 //    hoy. Así la noche queda en el mismo día que la comida y el entreno que vienen después, que es lo que
 //    comparan los informes («¿las noches cortas te pasan factura?»).
-//    - Horas: de 0 a 24, de cuarto en cuarto (el deslizador de la pantalla Sueño va de 1 a 14: una noche en blanco se
-//      apunta como 1 h). **Hasta la versión 1 se recortaban a 3-11**: una noche de 2 h quedaba como 3 y una de 13 como 11,
+//    - Horas: de 0 a 24, de cuarto en cuarto (el deslizador de la pantalla Sueño va de 0 a 14, y su 14 dice
+//      «14 h o más»). **Hasta la versión 1 se recortaban a 3-11**: una noche de 2 h quedaba como 3 y una de 13 como 11,
 //      y ya no se puede saber cuáles. Por eso, desde la 2, una noche de 3 u 11 h justas lleva `sinRecorte: true`
 //      (apuntarNoche): sin esa marca, puede ser un recorte de antes (puedeSerRecorte). Cambiar solo la cara de una de esas
 //      noches no la pone: nadie ha dicho nada de las horas (opNoche).
@@ -73,8 +73,8 @@ function desconocidos(objeto, conocidos) {
 // Las horas de una noche: lo que se puede guardar y lo que deja elegir el deslizador (hasta la versión 1 eran lo mismo, 3-11).
 export const SUENO_MIN = 0;
 export const SUENO_MAX = 24;
-export const DESLIZADOR_SUENO_MIN = 1;
-export const DESLIZADOR_SUENO_MAX = 14;
+export const DESLIZADOR_SUENO_MIN = 0;
+export const DESLIZADOR_SUENO_MAX = 14; // quiere decir «14 o más»: así lo escribe la pantalla
 // A lo que recortaba la versión 1, y lo que sigue haciendo `ponerSueno` con lo que quede en una cola.
 const RECORTE_MIN = 3;
 const RECORTE_MAX = 11;
