@@ -140,8 +140,8 @@ function grupoPlanificado() {
         },
       },
       {
-        // Tostada: 60 g de pan (150, 4,8, 1,2, 30) + 40 g de pollo (40, 8, 0,8, 0) = 190, 12,8, 2 y 30. Sin el arroz en el catálogo, sin
-        // el ingrediente o con un alimento de menos en el plato compuesto, la suma de lo que queda sería menos de lo propuesto.
+        // Tostada: 60 g de pan (150, 4,8, 1,2, 30) + 40 g de pollo (40, 8, 0,8, 0) = 190, 12,8, 2 y 30. Sin el arroz en el catálogo, con
+        // el arroz sin gramos, sin el ingrediente o con un alimento de menos en el plato compuesto, la suma de lo que queda sería menos de lo propuesto.
         nombre: "Lo planificado se calcula entero o no se calcula: con algo que falte en el catálogo, null",
         ejecutar: () => {
           const sin = (id) => ({ ...DATA, foods: FOODS.filter((f) => f.id !== id) });
@@ -151,11 +151,12 @@ function grupoPlanificado() {
               tostada: canon(macrosPlanificadas(DATA, tostada)), sinArroz: canon(macrosPlanificadas(sin("arroz"), hueco())),
               sinPollo: canon(macrosPlanificadas(sin("pollo"), tostada)), sinBrocoli: canon(macrosPlanificadas(sin("brocoli"), hueco())),
               renombrado: canon(macrosPlanificadas(DATA, hueco({ protein: "Pavo" }))), vacio: canon(macrosPlanificadas(DATA, { id: "m3", mealType: "Cena" })),
+              sinGramos: canon(macrosPlanificadas({ ...DATA, ingredients: INGREDIENTES.map((i) => (i.id === "i2" ? { ...i, gramos: 0 } : i)) }, hueco())),
               nada: canon(macrosPlanificadas(DATA, null)),
             },
             {
               tostada: canon({ kcal: 190, prot: 12.8, fat: 2, carb: 30 }), sinArroz: "null", sinPollo: "null", sinBrocoli: canon(PROPUESTO), renombrado: "null",
-              vacio: "null", nada: "null",
+              vacio: "null", sinGramos: "null", nada: "null",
             }
           );
         },

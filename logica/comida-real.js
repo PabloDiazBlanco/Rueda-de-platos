@@ -168,10 +168,10 @@ export function huecoPropuesto(meal, historial) {
 }
 
 // Las macros de lo propuesto, o null si no se pueden calcular enteras (un plato o un alimento que ya no está en el catálogo, o
-// que no tiene datos): la suma de lo que queda diría que la app propuso menos de lo que propuso.
+// sin los gramos puestos): la suma de lo que queda diría que la app propuso menos de lo que propuso.
 export function macrosPlanificadas(data, hueco) {
   if (!hueco) return null;
-  const conDatos = (ing) => (Array.isArray(ing.composicion) && ing.composicion.length ? ing.composicion : [ing]).every((x) => getFood(data, x.foodId));
+  const conDatos = (ing) => (Array.isArray(ing.composicion) && ing.composicion.length ? ing.composicion : [ing]).every((x) => getFood(data, x.foodId) && Number(x.gramos) > 0);
   const componentes = mealComponents(data, hueco);
   if (!componentes.length || !componentes.every((c) => c.sinCalculo || (c.ingredient && conDatos(c.ingredient)))) return null;
   return redondearMacros(mealTotals(data, hueco));
