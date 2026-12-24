@@ -21,7 +21,7 @@
 //   `mealType` o los tipos de serie, que salen tal cual se guardan. En las columnas de sí o no, 1 y 0 (se pueden
 //   sumar). El formato de los CSV, más abajo («CSV»).
 // - Las horas de los entrenos salen en hora local («AAAA-MM-DD HH:MM») y también tal cual se guardan (UTC, ISO 8601). La local es
-//   la del sitio donde se empezó el entreno, con la zona que lleva la sesión (columna `zona`): el entreno de las 19:00 de un viaje
+//   la del sitio donde se empezó el entreno (o donde se escribió su fecha a mano), con la zona que lleva (columna `zona`): el entreno de las 19:00 de un viaje
 //   sale a las 19:00 aunque se descargue de vuelta en casa. Los de antes de guardarla (sin `zona`) salen, como siempre, en la del
 //   aparato que exporta, que el JSON apunta (`zonaHorariaDelAparato`, con el nombre avisando de que es la de ahora, no la de cada dato).
 // - Las marcas de tiempo de Firestore (firmas, premium, buzón) salen como texto ISO 8601.
