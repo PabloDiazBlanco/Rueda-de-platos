@@ -400,6 +400,10 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
   acabado se repite como nuevo y se deshace; uno sin fecha sigue sin ella hasta que se dice; y el Menú simple tiene la suya. **Una prueba
   que genera un menú y mira el día de hoy tiene que usar `estoyEnLaSemana(pagina, "Semana 1")`**: en sábado y domingo el menú nuevo
   empieza el lunes que viene, y sin eso fallaría solo los fines de semana.
+- `avisos-pulsados.spec.mjs` (las notificaciones push): cada mensaje se enseña una sola vez, y al pulsarlo se abre su pantalla, con la
+  app cerrada, abierta en otro sitio, en mitad de un entreno, cargando y sin sesión. Con algo a medio escribir (una comida, un alimento, una
+  rutina, la nota de un entreno), espera y no se pierde. El mensaje lo entrega Chromium y lo recibe el `sw.js` de verdad; el envío, la
+  bandeja del aparato y el dedo están simulados, con su porqué en la cabecera.
 - `no-la-hice.spec.mjs` («No la hice»): una comida «Hecha» en uno pasa a «No comí» en el otro, con lo planificado guardado, la despensa
   devuelta y 0 kcal en los dos; la cena de ayer, sin conexión, con «Comí otra cosa»; las dos en «Descargar mis datos», y quitarla.
 - `menus-despensa.spec.mjs` (la guía de S4, y la prueba 5 de S2b): generar y confirmar el menú en uno y verlo en el otro;
@@ -737,7 +741,7 @@ Que todo esté en verde no quiere decir que la app funcione. Hoy no se prueba:
     3): lo decide la migración de cada foto, y `validacion/` prueba justo ese caso («AUTO_LINK no se aplica a un
     documento que ya va por el motor»);
 - **el Firebase real y el móvil** (App Check, latencia, los índices, que el emulador no exige, las funciones de verdad,
-  Gemini, Stripe y los avisos, iPhone, la app instalada): para eso queda la prueba de humo de Pablo;
+  Gemini, Stripe y los avisos: que lleguen, que se vea uno y que al tocarlo el móvil abra la app; iPhone, la app instalada): para eso queda la prueba de humo de Pablo;
 - **las alertas de Google Cloud**: `test:errores` comprueba las líneas que escriben las funciones, no que la alerta las vea
   ni que llegue el correo. Se prueba a mano al crearlas (`backend.md`, «Registro de errores y alertas»);
 - **la web publicada, con sesión**: después de publicar se miran los archivos y que las páginas se pinten sin sesión, una vez.

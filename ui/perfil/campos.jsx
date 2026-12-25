@@ -279,7 +279,7 @@ function DesgloseCaloriasModal({ perfil, onClose, idioma }) {
   const etapa = OBJETIVO_ETAPAS[r?.objetivo];
 
   return (
-    <ModalShell title={t(idioma, "desglose.titulo")} onClose={onClose}>
+    <ModalShell soloVer title={t(idioma, "desglose.titulo")} onClose={onClose}>
       {!r ? (
         <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 13, color: "var(--ink-soft)" }}>
           {t(idioma, "desglose.faltaDatos")}

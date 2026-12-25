@@ -21,6 +21,7 @@ import { inputStyle } from "../comun/modal.jsx";
 import { SectionIntro } from "../comun/tarjetas.jsx";
 import { PensandoCocina, esperaMinimaPensando } from "./cocinando.jsx";
 import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
+import { useAMedias } from "../comun/a-medias.js";
 
 export function SuggestMealsView({ data, despensa, onGuardarComoCerrado, idioma }) {
   const [modo, setModo] = useState("conLoQueTengo");
@@ -32,6 +33,8 @@ export function SuggestMealsView({ data, despensa, onGuardarComoCerrado, idioma 
   const [error, setError] = useState("");
   const [recetas, setRecetas] = useState(null);
   const fileInputRef = useRef(null);
+  // Las recetas solo viven aquí, y pedirlas otra vez gasta cuota.
+  useAMedias(loading || !!recetas || !!photo || !!otrosIngredientes.trim() || !!especias.trim());
 
   // Lo que hay en casa, en una línea por alimento («Arroz · 800 g», «Tomate · sí»).
   const enCasa = resumenDespensaParaIA(despensa && despensa.despensa, data.foods);

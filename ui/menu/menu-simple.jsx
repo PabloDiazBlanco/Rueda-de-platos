@@ -20,10 +20,10 @@ import { FUENTE_TEXTO } from "../estilos.js";
 // motor nuevo: aquí sencillamente no se pide ni se muestra la parte de cantidades. Lleva su propio
 // ciclo, su propio historial y su propia lista de la compra, separados de Menú completo — las dos
 // pantallas conviven sin pisarse.
-export function MenuSimpleView({ menu, onGenerate, generando, onUndo, puedeDeshacer, menuWeek: semanaGuardada, setMenuWeek: guardarSemana, fecha, onInicio, onRepetir, history, data, onToggleMarcadoCompra, idioma }) {
+export function MenuSimpleView({ menu, onGenerate, generando, onUndo, puedeDeshacer, menuWeek: semanaGuardada, setMenuWeek: guardarSemana, fecha, diaPedido, onInicio, onRepetir, history, data, onToggleMarcadoCompra, idioma }) {
   const [showListaCompra, setShowListaCompra] = useState(false);
   // La semana y el día que se enseñan (uno solo a la vez); al abrir la pantalla, hoy.
-  const { hoy, semana: menuWeek, dia, fechaDe, esHoy, elegirSemana, elegirDia } = useDiaDelMenu({ fecha, semana: semanaGuardada, setSemana: guardarSemana });
+  const { hoy, semana: menuWeek, dia, fechaDe, esHoy, elegirSemana, elegirDia } = useDiaDelMenu({ fecha, semana: semanaGuardada, setSemana: guardarSemana, diaPedido });
 
   return (
     <>

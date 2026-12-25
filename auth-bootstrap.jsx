@@ -328,8 +328,8 @@ window.requestPushPermission = async function () {
   return token;
 };
 
-// getToken necesita el registro del service worker para saber a qué archivo (sw.js, con su manejador
-// onBackgroundMessage) asociar los mensajes que lleguen con la app cerrada. Con el permiso ya concedido no
+// getToken necesita el registro del service worker para saber a qué archivo (sw.js, donde la librería de
+// Firebase los enseña) asociar los mensajes que lleguen con la app cerrada. Con el permiso ya concedido no
 // pregunta nada: devuelve el token de este navegador, o uno nuevo si el navegador lo ha renovado. **Ojo**: con el
 // permiso aún sin pedir, getToken lo pide él solo (sale la pregunta del navegador); por eso fuera de
 // requestPushPermission solo se llama con el permiso ya concedido.

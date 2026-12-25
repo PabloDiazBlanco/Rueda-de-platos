@@ -51,8 +51,12 @@ const PANTALLAS = {
     />
   ),
 
-  menu: ({ data, datos, idioma, menuCompleto, catalogo, despensa }) => (
+  // Desde el aviso para descongelar llegan (también al simple) con `params: { dia, visita }`: el día que se enseña al entrar. Se montan
+  // de nuevo en cada visita (key), así que el aviso lleva a ese día aunque el menú ya estuviera abierto en otro.
+  menu: ({ data, datos, idioma, menuCompleto, catalogo, despensa, params }) => (
     <MenuView
+      key={(params && params.visita) || "menu"}
+      diaPedido={params && params.dia}
       datos={datos}
       menu={menuCompleto.menu}
       onGenerate={menuCompleto.generar}
@@ -74,8 +78,10 @@ const PANTALLAS = {
     />
   ),
 
-  "menu-simple": ({ data, idioma, menuSimple }) => (
+  "menu-simple": ({ data, idioma, menuSimple, params }) => (
     <MenuSimpleView
+      key={(params && params.visita) || "menu-simple"}
+      diaPedido={params && params.dia}
       menu={menuSimple.menu}
       onGenerate={menuSimple.generar}
       generando={menuSimple.generando}

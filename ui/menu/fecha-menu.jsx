@@ -7,7 +7,7 @@
 // calendario, sino lo que la persona sabe: «¿En qué semana estás?». Es la misma pregunta para un menú de antes, que no tiene ninguna.
 import React, { useState } from "react";
 import { sePuedeRepetir, hechoDesde } from "menu-operaciones";
-import { posicionEn, finDelMenu, fechaDelDia, inicioPorDefecto, opcionesDeInicio } from "menu-fechas";
+import { posicionEn, posicionDelDiaPedido, finDelMenu, fechaDelDia, inicioPorDefecto, opcionesDeInicio } from "menu-fechas";
 import { sumarDias } from "entreno-calculo";
 import { t } from "i18n";
 import { ModalShell } from "../comun/modal.jsx";
@@ -29,10 +29,14 @@ export function semanaConFechas(nombre, inicio, alcance, idioma) {
 // Qué semana y qué día se enseñan. Con el menú en marcha (o sin empezar) manda la fecha: hoy (o el primer día), hasta que se elige otro;
 // lo elegido vale mientras se esté en la pantalla con el mismo menú y la misma fecha, y si era el de hoy se sigue pasando solo a
 // medianoche. Sin fecha, o ya acabado, como siempre: la semana que se dejó puesta (`semana`, del hook del menú) y el día de hoy.
-export function useDiaDelMenu({ fecha: { hueco, inicio }, semana, setSemana }) {
+// `diaPedido`: al llegar desde un aviso, el día del que habla. Es como haberlo elegido al entrar; si no cae en el menú, no cuenta.
+export function useDiaDelMenu({ fecha: { hueco, inicio }, semana, setSemana, diaPedido }) {
   const hoy = useHoy();
-  const [elegido, setElegido] = useState(null);
   const clave = `${hueco}|${inicio}`;
+  const [elegido, setElegido] = useState(() => {
+    const pedido = posicionDelDiaPedido(inicio, diaPedido);
+    return pedido && { clave, ...pedido };
+  });
   const donde = posicionEn(inicio, hoy);
   const mandaLaFecha = donde.estado === "antes" || donde.estado === "dentro";
   const partida = mandaLaFecha ? donde : { ...donde, semana };

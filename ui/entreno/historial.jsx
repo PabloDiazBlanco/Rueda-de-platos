@@ -16,6 +16,7 @@ import { Field, inputStyle, ModalShell, ModalBtn } from "../comun/modal.jsx";
 import { BackLink } from "../comun/tarjetas.jsx";
 import { BotonCompartir } from "../comun/compartir.jsx";
 import { FUENTE_TEXTO, FUENTE_TITULOS, FUENTE_MONO } from "../estilos.js";
+import { useAMedias } from "../comun/a-medias.js";
 import {
   BotonPrincipal, BotonSecundario, BotonTexto, TextoSuave, duracionTexto, textoPeso, nombreDe, nombreMes, fechaLarga,
   formatoNumero, pesoAPantalla, distanciaAPantalla, fechaDia, DIAS_CORTOS, Chip,
@@ -199,6 +200,7 @@ export function DetalleSesionView({ entreno, idioma, navegar, params, onAbrirEje
   const mes = params && params.inicio ? mesDe(params.inicio) : entreno.mesActual();
   const [cargado, setCargado] = useState(!!entreno.meses[mes]);
   const [editando, setEditando] = useState(null); // copia de la sesión mientras se corrige
+  useAMedias(!!editando);
   // La sesión tal como estaba al empezar a corregirla: se manda solo lo cambiado desde ella (R4, S3b), aunque entretanto otro
   // aparato la haya corregido en otras cosas.
   const antesDeCorregir = useRef(null);

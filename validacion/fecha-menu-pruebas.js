@@ -10,7 +10,7 @@ import { CLAVE_DATOS, datosNuevos } from "datos-operaciones";
 import { DAYS } from "comun";
 import { MENUS, CLAVES_MENUS, opGenerar, opRepetir, opInicio, hechoDesde, sePuedeRepetir, selloMaximoHistorial, migrarHistorial } from "menu-operaciones";
 import {
-  inicioValido, inicioDelMenu, entradaDelMenu, fechaConocida, fechaDelDia, fechaDelHueco, posicionEn, inicioPorDefecto, inicioAlGenerar, opcionesDeInicio, finDelMenu, inicioDeLoHecho,
+  inicioValido, inicioDelMenu, entradaDelMenu, fechaConocida, fechaDelDia, fechaDelHueco, posicionEn, posicionDelDiaPedido, inicioPorDefecto, inicioAlGenerar, opcionesDeInicio, finDelMenu, inicioDeLoHecho,
 } from "menu-fechas";
 import { registroComida, registroNoHecha, motivoSinHueco, fechaDeNoHecha, NO_COMI, OTRA_COSA } from "comida-real";
 import { calcularListaNeta } from "lista-compra-neta";
@@ -93,6 +93,24 @@ function grupoFechas() {
           return comparar(
             { d27: p("2026-12-27"), d28: p("2026-12-28"), d3: p("2027-01-03"), d4: p("2027-01-04"), d10: p("2027-01-10"), d11: p("2027-01-11"), sin: p("2027-01-06", null) },
             { d27: "antes|1|Lunes", d28: "dentro|1|Lunes", d3: "dentro|1|Domingo", d4: "dentro|2|Lunes", d10: "dentro|2|Domingo", d11: "despues|1|Lunes", sin: "sin|1|Miércoles" }
+          );
+        },
+      },
+      {
+        nombre: "El día que pide un aviso: el de este menú, aunque aún no haya empezado; si no es suyo o no se sabe, ninguno",
+        ejecutar: () => {
+          const p = (fecha, i = M) => { const x = posicionDelDiaPedido(i, fecha); return x && Object.entries(x).join("|"); };
+          return comparar(
+            {
+              primero: p("2026-12-28"), d3: p("2027-01-03"), d4: p("2027-01-04"), ultimo: p("2027-01-10"),
+              vispera: p("2026-12-27"), despues: p("2027-01-11"), sinFecha: p("2026-12-28", null), sinPedir: p(undefined), nulo: p(null), vacio: p(""),
+              noExiste: p("2026-12-32"), febrero: p("2027-02-30", "2027-02-22"), texto: p("2026-12-xx"), conHora: p("2026-12-28T10:00"),
+            },
+            {
+              primero: "semana,1|dia,Lunes", d3: "semana,1|dia,Domingo", d4: "semana,2|dia,Lunes", ultimo: "semana,2|dia,Domingo",
+              vispera: null, despues: null, sinFecha: null, sinPedir: null, nulo: null, vacio: null,
+              noExiste: null, febrero: null, texto: null, conHora: null,
+            }
           );
         },
       },

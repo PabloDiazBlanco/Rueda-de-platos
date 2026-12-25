@@ -120,7 +120,7 @@
   // Registro del service worker para que funcione offline y sea instalable como app. Se guarda la
   // promesa en window.swRegistrationPromise para que auth-bootstrap.jsx pueda esperar a que exista
   // el registro antes de pedir un token de notificaciones push (getToken lo necesita para saber a
-  // qué service worker asociar los mensajes en segundo plano — ver el manejador en sw.js).
+  // qué service worker asociar los mensajes en segundo plano, que enseña desde sw.js la librería de Firebase).
   window.swRegistrationPromise = new Promise((resolve) => {
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
@@ -130,6 +130,15 @@
       resolve(null);
     }
   });
+  // El aviso (notificación) que se acaba de pulsar con la app ya abierta: lo manda sw.js. Se escucha aquí, antes de cargar nada, porque
+  // puede llegar con la página a medio cargar o en la pantalla de entrar; la app lo recoge al montarse (ui/estado/avisos.js).
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.addEventListener("message", ({ data }) => {
+      if (!data || data.tipo !== "aviso-pulsado") return;
+      window.avisoPulsado = { aviso: data.aviso, dia: data.dia };
+      window.dispatchEvent(new Event("aviso-pulsado"));
+    });
+  }
 </script>
 
 <script type="text/babel" data-type="module" data-presets="react" src="auth-bootstrap.jsx"></script>

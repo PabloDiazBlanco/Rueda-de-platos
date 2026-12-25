@@ -13,6 +13,7 @@ import { t } from "i18n";
 import { DESLIZADOR_SUENO_MIN as MIN, DESLIZADOR_SUENO_MAX as MAX, CALIDADES, calidadDeCara, caraDeCalidad, altoDeBarra, mediaSinHuecos } from "cuerpo-diario";
 import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
 import { useDiaElegido } from "../comun/hoy.js";
+import { useAMedias } from "../comun/a-medias.js";
 import { TextoSuave, fechaDia, DIAS_CORTOS } from "../entreno/comun.jsx";
 import { Linea, Lectura, num, aDatos, FONDO } from "./graficas.jsx";
 
@@ -69,6 +70,7 @@ export function SuenoView({ cuerpo, idioma, navegar }) {
   const [cara, setCara] = useState(caraDeCalidad(base.calidad) ?? 2);
   const [aviso, setAviso] = useState(null);
   const [lectura, setLectura] = useState(null);
+  useAMedias(horas !== base.horas || cara !== (caraDeCalidad(base.calidad) ?? 2));
 
   // Al cambiar de noche (tocando una barra), se cargan sus valores (o los de la última vez). Desde R4 el diario se
   // escucha en vivo: si otro aparato apunta o corrige esa noche, el formulario también se pone al día (si no, el botón

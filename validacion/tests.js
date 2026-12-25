@@ -82,7 +82,7 @@ import {
 import {
   MAX_DISPOSITIVOS, quiereAvisos, firmaBuzon, buzonAlDia, tokensConSitio, claveFirmaBuzon, claveTokenDeAntesBorrado,
   CLAVE_ESTRENAR_TOKEN, estadoDelPermiso, avisoEsteAparato, planSincronizacion, decidirBuzon, firmaAlQuitarAvisos,
-  decidirAlSalir, datosPesajeBuzon, camposBuzon,
+  decidirAlSalir, datosPesajeBuzon, camposBuzon, avisoDeLaDireccion, destinoDeAviso,
 } from "buzon-avisos";
 import {
   EDAD_MINIMA, EDAD_MAXIMA, VERSIONES, TIPOS, idsConsentimientos, consentimientosPendientes, evaluarAnioNacimiento,
@@ -3715,6 +3715,59 @@ function grupoBuzonAvisos() {
   return {
     grupo: "Avisos: el buzón de las notificaciones",
     casos: [
+      {
+        nombre: "Al pulsar un aviso: el de pesaje abre el peso, y el de descongelar, el menú en el día del que habla",
+        ejecutar: () => {
+          // Hoy, viernes 25. Los menús duran 14 días desde su lunes: el del 21-dic llega al 3-ene; el del 23-nov acabó el 6-dic.
+          const NADA = { hueco: null, inicio: null };
+          const menu = (inicio) => ({ hueco: "h", inicio });
+          const DE_AHORA = menu("2026-12-21");
+          const ACABADO = menu("2026-11-23");
+          const con = (aviso, dia, completo = DE_AHORA, simple = DE_AHORA) => {
+            const r = destinoDeAviso({ aviso, dia }, { hoy: "2026-12-25", completo, simple });
+            return r && `${r.destino}|${r.params === null ? "sin params" : r.params.dia || "hoy"}`;
+          };
+          const D = "aviso-descongelar";
+          const MANANA = "2026-12-26";
+          return comparar(
+            {
+              pesaje: con("recordatorio-pesaje", ""), pesajeConDia: con("recordatorio-pesaje", MANANA),
+              manana: con(D, MANANA), trasMedianoche: con(D, "2026-12-25"), dosDiasDespues: con(D, "2026-12-24"),
+              sinDia: con(D, ""), diaNulo: con(D, null), diaRaro: con(D, 20261226),
+              soloSimple: con(D, MANANA, NADA), sinNinguno: con(D, MANANA, NADA, NADA), soloCompleto: con(D, MANANA, DE_AHORA, NADA),
+              soloSimpleSinFecha: con(D, MANANA, NADA, menu(null)),
+              completoAcabado: con(D, MANANA, ACABADO), completoAcabadoYSinSimple: con(D, MANANA, ACABADO, NADA),
+              losDosAcabados: con(D, MANANA, ACABADO, ACABADO), acabadoYAvisoViejo: con(D, "2026-12-24", ACABADO),
+              completoSinEmpezar: con(D, MANANA, menu("2026-12-28")), completoSinFecha: con(D, MANANA, menu(null)),
+              desconocido: con("aviso-de-otra-version", MANANA),
+            },
+            {
+              pesaje: "perfil-peso|sin params", pesajeConDia: "perfil-peso|sin params",
+              manana: "menu|2026-12-26", trasMedianoche: "menu|2026-12-25", dosDiasDespues: "menu|hoy",
+              sinDia: "menu|hoy", diaNulo: "menu|hoy", diaRaro: "menu|hoy",
+              soloSimple: "menu-simple|2026-12-26", sinNinguno: "menu|2026-12-26", soloCompleto: "menu|2026-12-26",
+              soloSimpleSinFecha: "menu-simple|2026-12-26",
+              completoAcabado: "menu-simple|2026-12-26", completoAcabadoYSinSimple: "menu|2026-12-26",
+              losDosAcabados: "menu|2026-12-26", acabadoYAvisoViejo: "menu-simple|hoy",
+              completoSinEmpezar: "menu-simple|2026-12-26", completoSinFecha: "menu|2026-12-26",
+              desconocido: null,
+            }
+          );
+        },
+      },
+      {
+        nombre: "El aviso que viene en la «#» de la dirección, y nada si no se ha abierto desde uno",
+        ejecutar: () => {
+          const v = (hash) => { const a = avisoDeLaDireccion(hash); return a && `${a.aviso}|${a.dia}`; };
+          return comparar(
+            {
+              conDia: v("#aviso=aviso-descongelar&dia=2026-12-26"), sinDia: v("#aviso=recordatorio-pesaje&dia="), sinCampo: v("#aviso=recordatorio-pesaje"),
+              vacia: v(""), otra: v("#dia=2026-12-26"), nada: v(undefined),
+            },
+            { conDia: "aviso-descongelar|2026-12-26", sinDia: "recordatorio-pesaje|", sinCampo: "recordatorio-pesaje|null", vacia: null, otra: null, nada: null }
+          );
+        },
+      },
       {
         nombre: "Hace falta buzón si hay al menos un aviso activado",
         ejecutar: () => comparar(

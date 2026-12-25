@@ -1,4 +1,4 @@
-const CACHE_NAME = "fooddraft-v51";
+const CACHE_NAME = "fooddraft-v52";
 // Las páginas legales van también: se enlazan desde la app (Ajustes, alta) y tienen que abrirse sin conexión
 // (solo usan logica/i18n.js, que ya está en la lista).
 const FILES_TO_CACHE = [
@@ -17,6 +17,49 @@ const FILES_TO_CACHE = [
   "./logica/sincro-cola.js", "./logica/sincro-motor.js", "./logica/datos-operaciones.js", "./logica/sincro-registro.js", "./logica/comidas-meses.js", "./logica/decisiones.js",
   "./logica/grupos.js", "./logica/entorno-firebase.js",
 ];
+
+// ---------- Al pulsar una notificación ----------
+// Lleva a la app: si ya estaba abierta, la pone delante y le dice qué aviso se ha pulsado; si no, la abre con eso en la «#» de
+// la dirección. A qué pantalla va cada uno lo decide la app (logica/buzon-avisos.js, `destinoDeAviso`, que cuenta también por
+// qué la «#»; ui/estado/avisos.js), que es la que sabe qué pantallas tiene. Hasta diciembre de 2026 nadie escuchaba el toque, y
+// el aviso solo se cerraba.
+//
+// Se escucha antes de cargar Firebase, y a propósito: su librería también escucha el toque de las que enseña ella (abajo) y, sin
+// una dirección en el mensaje, solo las cierra. El primero en escuchar es este, que no deja pasar el toque a los demás.
+self.addEventListener("notificationclick", (event) => {
+  event.stopImmediatePropagation();
+  event.notification.close();
+  event.waitUntil(abrirDesdeAviso(event.notification));
+});
+
+// Las ventanas de la app: su portada, con o sin `index.html`. Las páginas legales y validacion/ cuelgan de la misma dirección,
+// pero no son la app: ponerlas delante no llevaría a ninguna pantalla.
+function esVentanaDeLaApp(cliente) {
+  const { origin, pathname } = new URL(cliente.url);
+  const portada = new URL(self.registration.scope);
+  return origin === portada.origin && (pathname === portada.pathname || pathname === `${portada.pathname}index.html`);
+}
+
+async function abrirDesdeAviso(notificacion) {
+  // Firebase guarda el mensaje entero en `data.FCM_MSG`. Sin etiqueta solo iba el recordatorio de pesaje (hasta que se
+  // desplegaron las funciones que la mandan siempre), así que es la de reserva.
+  const mensaje = (notificacion.data && notificacion.data.FCM_MSG) || {};
+  const datos = mensaje.data || {};
+  const aviso = datos.tag || notificacion.tag || "recordatorio-pesaje";
+  const dia = datos.dia || "";
+  const ventanas = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  const abierta = ventanas.find(esVentanaDeLaApp);
+  if (abierta) {
+    try {
+      const delante = await abierta.focus();
+      (delante || abierta).postMessage({ tipo: "aviso-pulsado", aviso, dia });
+      return;
+    } catch (e) {
+      // El navegador no ha dejado ponerla delante (o se acababa de cerrar): se abre otra.
+    }
+  }
+  await self.clients.openWindow(`./index.html#${new URLSearchParams({ aviso, dia })}`);
+}
 
 // ---------- Notificaciones push en segundo plano (Fase 6) ----------
 // Se usa el SDK "compat" de Firebase por importScripts en vez de los módulos ES que usa el resto
@@ -49,21 +92,12 @@ try {
     appId: "1:477523566905:web:130cdede8cb500cbdac8e8",
   });
 
-  // Se dispara solo cuando la app está cerrada o en segundo plano (con la app abierta y en
-  // primer plano, Firebase entrega el mensaje directo al cliente, sin pasar por aquí) — por eso
-  // hace falta mostrar la notificación a mano con showNotification, cosa que el navegador no hace
-  // solo para un mensaje "data-only"/en segundo plano.
-  firebase.messaging().onBackgroundMessage((payload) => {
-    const { title, body } = payload.notification || {};
-    self.registration.showNotification(title || "FoodDraft", {
-      body: body || "",
-      // Sin icono en PNG todavía (ver la hoja de ruta de publicación, Fase 7) — el navegador usa
-      // su icono por defecto mientras tanto. Cuando exista ./icon-192.png, añadirlo aquí.
-      // La etiqueta la manda la función (C8: «aviso-descongelar»), para que un aviso no sustituya a otro;
-      // sin ella, la de siempre.
-      tag: (payload.data && payload.data.tag) || "recordatorio-pesaje",
-    });
-  });
+  // Con esto basta: con la app cerrada o en segundo plano, la librería enseña ella sola los mensajes que llevan `notification`,
+  // que son todos los de functions/. **No hay que enseñarlos también aquí** (`onBackgroundMessage` con `showNotification`): así
+  // estuvo hasta diciembre de 2026, y cada aviso salía dos veces. Con la app abierta y delante no se enseña nada.
+  // El título, el texto y la etiqueta (para que un aviso no sustituya a otro) los pone la función (functions/buzonAvisos.js). Sin
+  // icono en PNG todavía, el navegador usa el suyo; cuando exista, va también en ese mensaje (`webpush.notification.icon`).
+  firebase.messaging();
 } catch (e) {
   // No pasa nada: el resto del service worker (caché offline) sigue funcionando sin notificaciones.
 }

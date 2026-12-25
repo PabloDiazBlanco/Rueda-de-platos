@@ -10,6 +10,7 @@ import { nombreEjercicio } from "entreno-nombres";
 import { pesoAPantalla, distanciaAPantalla } from "entreno-calculo";
 import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
 import { useBloqueoScroll } from "../comun/bloqueo-scroll.js";
+import { useAMedias } from "../comun/a-medias.js";
 
 // ---------- Meses que enseña una pantalla ----------
 // Desde R4 (S3b) el entreno va por el motor de sincronización: un mes se escucha (lo que se termina o se corrige en otro
@@ -29,8 +30,10 @@ export function useMesesDelEntreno(entreno, lista) {
 // Para lo que no cabe en un modal pequeño (elegir entre 80 ejercicios, crear uno, la sesión en curso):
 // fija sobre todo, con su barra arriba (volver o cerrar y el título), el contenido desplazable y un pie
 // opcional (el botón principal), y la pantalla de debajo inmóvil. `capa`: z-index (45 la sesión, como
-// los paneles de la nevera; 50 lo que se abre encima de ella, como los modales).
-export function CapaCompleta({ titulo, onCerrar, icono = "cerrar", pie, capa = 50, accionesTitulo, children, idioma }) {
+// los paneles de la nevera; 50 lo que se abre encima de ella, como los modales). `soloVer`, como en
+// `ModalShell`: cerrarla no pierde nada.
+export function CapaCompleta({ titulo, onCerrar, icono = "cerrar", pie, capa = 50, accionesTitulo, children, idioma, soloVer = false }) {
+  useAMedias(!soloVer);
   // El bloqueo, aparte y solo al montar: antes iba en el mismo efecto que la tecla Escape, que se repite
   // con cada `onCerrar` nuevo (casi siempre una función escrita en línea), y lo soltaba y retomaba en cada
   // repintado del padre (ver ui/comun/bloqueo-scroll.js).

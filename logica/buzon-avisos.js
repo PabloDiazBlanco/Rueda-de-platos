@@ -19,6 +19,7 @@
 // 3. Como «tarea pendiente»: solo se borra cuando el servidor confirma que el buzón se ha borrado. Si sigue ahí sin
 //    ningún aviso activado, aquel borrado no llegó y se repite (F1).
 import { fechaISO, PESO_FRECUENCIAS } from "peso";
+import { posicionDelDiaPedido } from "menu-fechas";
 
 // El mismo tope que firestore.rules (`datos.tokens.size() <= 10`): un móvil, un ordenador, una tableta y los
 // tokens que el navegador renueva entre medias caben de sobra. Si cambia uno, cambia el otro (una prueba de las
@@ -238,4 +239,39 @@ export function decidirAlSalir(firma) {
   const token = firma && typeof firma === "object" ? firma.token : null;
   if (typeof token !== "string" || token === "") return { quitar: null, firma: null };
   return { quitar: token, firma: { ...firma, token: null } };
+}
+
+// ---------- Al pulsar un aviso ----------
+// Cada aviso abre la pantalla de la que habla. Quien lo pulsa habla con el service worker (sw.js, `notificationclick`),
+// que no puede importar este módulo ni sabe qué pantallas hay: solo pasa a la app la etiqueta del aviso y, si la lleva, su
+// fecha. Si la app ya estaba abierta, con un mensaje; si hay que abrirla, detrás de la «#» de la dirección. Va ahí y no
+// como «?aviso=…» porque lo de detrás de la «#» no viaja al servidor y no cuenta para la caché: con «?», cada aviso
+// guardaría otra copia de index.html y, sin conexión, la app no se abriría desde un aviso.
+
+// Las etiquetas con las que mandan los avisos las funciones (functions/sendWeighInReminders.js y sendDefrostReminders.js).
+export const AVISO_PESAJE = "recordatorio-pesaje";
+export const AVISO_DESCONGELAR = "aviso-descongelar";
+
+// Lo que dice la «#» de la dirección: `{ aviso, dia }`, o null si no se ha abierto desde un aviso.
+export function avisoDeLaDireccion(hash) {
+  const campos = new URLSearchParams(String(hash || "").replace(/^#/, ""));
+  const aviso = campos.get("aviso");
+  return aviso ? { aviso, dia: campos.get("dia") } : null;
+}
+
+// Qué pantalla abre: `{ destino, params }`, o null con un aviso que esta copia no conoce (se queda donde estaba).
+// - El pesaje, la de peso.
+// - El de descongelar habla de las comidas de mañana, así que abre el menú en ese día (`dia`, el que puso la función al
+//   enviarlo: contado desde el envío y no desde que se pulsa, que puede ser pasada la medianoche). Un día que ya ha pasado
+//   no se pide: el menú se abre en hoy, como siempre.
+// - De los dos menús, el completo, salvo que solo haya simple o que ese día sea del simple y ya no del completo (quien lo probó
+//   una vez y usa el simple). `completo` y `simple`: lo que se sabe de la fecha de cada uno (`fechaConocida`,
+//   logica/menu-fechas.js). De un completo sin fecha no se sabe si ese día es suyo: sigue mandando él.
+export function destinoDeAviso({ aviso, dia }, { hoy, completo, simple }) {
+  if (aviso === AVISO_PESAJE) return { destino: "perfil-peso", params: null };
+  if (aviso !== AVISO_DESCONGELAR) return null;
+  const vigente = typeof dia === "string" && dia >= hoy;
+  const esSuyo = (menu) => !!posicionDelDiaPedido(menu.inicio, vigente ? dia : hoy);
+  const alSimple = completo.hueco ? !!completo.inicio && !esSuyo(completo) && esSuyo(simple) : !!simple.hueco;
+  return { destino: alSimple ? "menu-simple" : "menu", params: vigente ? { dia } : {} };
 }

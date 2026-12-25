@@ -157,6 +157,13 @@ beforeEach(async () => {
 });
 
 describe("Aviso para descongelar", () => {
+  it("el día de mañana, a su hora: también en Nochevieja y la víspera de los cambios de hora", async () => {
+    await ponerBuzon("ana", { descongelar: true, tokens: ["ana-movil"] });
+    // Las 21:30 de Madrid: 20:30 en UTC en invierno y 19:30 en verano. En 2027 la hora cambia el 28 de marzo.
+    for (const scheduleTime of ["2026-12-31T20:30:00.000Z", "2027-03-27T20:30:00.000Z", "2027-07-31T19:30:00.000Z"]) await sendDefrostReminders.run({ scheduleTime });
+    assert.deepEqual(enviados.map((m) => m.data.dia), ["2027-01-01", "2027-03-28", "2027-08-01"]);
+  });
+
   it("avisa a todos los aparatos de quien lo tiene activado, en su idioma, sin abrir sus datos", async () => {
     await ponerBuzon("ana", { idioma: "ca", descongelar: true, tokens: ["ana-movil", "ana-portatil"] });
     await ponerDatos("ana", { perfil: { avisoDescongelar: true, idioma: "ca" } });
@@ -170,7 +177,9 @@ describe("Aviso para descongelar", () => {
     assert.equal(enviados.length, 1);
     assert.deepEqual(enviados[0].tokens, ["ana-movil", "ana-portatil"]);
     assert.equal(enviados[0].notification.title, "Res a descongelar?");
-    assert.equal(enviados[0].data.tag, "aviso-descongelar");
+    // La etiqueta, para quien lo enseña y para quien lo abre; y el día de mañana (el 5, jueves), para abrir ahí el menú.
+    assert.deepEqual(enviados[0].webpush, { notification: { tag: "aviso-descongelar", renotify: true } });
+    assert.deepEqual(enviados[0].data, { tag: "aviso-descongelar", dia: "2026-11-05" });
     // Solo los buzones: ni los datos de nadie ni la búsqueda de antes en `keys`.
     assert.deepEqual(lecturas, ["todas las cuentas: avisos"]);
   });
@@ -270,7 +279,8 @@ describe("Recordatorio de pesaje", () => {
     assert.deepEqual(enviados[0].tokens, ["ana-1", "ana-2"]);
     assert.equal(enviados[0].notification.title, "Toca pesarse");
     assert.match(enviados[0].notification.body, /^Hoxe/);
-    assert.equal(enviados[0].data, undefined); // sin etiqueta: sw.js usa la del pesaje
+    assert.deepEqual(enviados[0].webpush, { notification: { tag: "recordatorio-pesaje", renotify: true } });
+    assert.deepEqual(enviados[0].data, { tag: "recordatorio-pesaje" });
 
     const datosLeidos = lecturas.filter((l) => l.startsWith("users/")).map((l) => l.split("/")[1]).sort();
     assert.deepEqual(datosLeidos, ["ana", "bea", "carla", "dani", "eva", "fede"]);

@@ -10,6 +10,7 @@ import { DatosPersonalesFields, ActividadDiariaFields, anioNacimientoValido } fr
 import { MomentoEntrenoFields } from "./preentreno.jsx";
 import { TusEtapas } from "./etapas.jsx";
 import { FUENTE_TEXTO } from "../estilos.js";
+import { useSinGuardar } from "../comun/a-medias.js";
 
 // Pestaña "Perfil": desde la Tanda 2 del rediseño de navegación, solo datos personales — actividad
 // diaria (ActividadDiariaView) y reparto de comidas (RepartoComidasView) son destinos propios en
@@ -28,6 +29,7 @@ export function PerfilView({ perfil, decisiones, onSave, idioma }) {
   // de otro aparato mientras la pantalla está abierta, pero tampoco lo pisan: si aquí no se ha tocado el peso, el que ha
   // puesto el otro aparato (al cerrar un ciclo, por ejemplo) se queda.
   const antes = useRef(perfil);
+  const yaGuardado = useSinGuardar([nombre, sexo, anioNacimiento, altura, peso]);
 
   // El año tiene que ser de alguien con la edad mínima (etapa 2 de la auditoría, L18): antes valía cualquiera.
   const valid = anioNacimientoValido(anioNacimiento) && altura && peso;
@@ -45,7 +47,10 @@ export function PerfilView({ perfil, decisiones, onSave, idioma }) {
       peso: Number(peso),
     };
     const r = onSave(nuevo, antes.current);
-    if (r === "aplicada" || r === "hecha") antes.current = nuevo;
+    if (r === "aplicada" || r === "hecha") {
+      antes.current = nuevo;
+      yaGuardado();
+    }
     setSaved(true);
   }
 
@@ -115,6 +120,7 @@ export function ActividadDiariaView({ perfil, onSave, idioma, aviso, pasos }) {
   const [saved, setSaved] = useState(false);
   // Como en PerfilView: al guardar solo se manda lo cambiado desde la copia de la que parte el formulario.
   const antes = useRef(perfil);
+  const yaGuardado = useSinGuardar([palBase, entrenamientos, objetivo, momentoEntreno]);
 
   function handleSave() {
     const nuevo = {
@@ -127,7 +133,10 @@ export function ActividadDiariaView({ perfil, onSave, idioma, aviso, pasos }) {
       objetivo,
     };
     const r = onSave(nuevo, antes.current);
-    if (r === "aplicada" || r === "hecha") antes.current = nuevo;
+    if (r === "aplicada" || r === "hecha") {
+      antes.current = nuevo;
+      yaGuardado();
+    }
     setSaved(true);
   }
 
