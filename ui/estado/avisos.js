@@ -16,7 +16,7 @@ const delMensaje = () => conHora(window.avisoPulsado || null);
 const deLaDireccion = () => conHora(avisoDeLaDireccion(window.location.hash));
 
 // Al usarlo, y no antes, se borra de donde estaba: si no, recargar volvería a esa pantalla; y si se borrara nada más leerlo, se
-// perdería al recargar para actualizar la app. De la dirección, solo la «#» de un aviso: el resto (`?emulador=1`) se queda.
+// perdería al recargar para actualizar la app (el de un mensaje, que no va en la dirección, sí se pierde al recargar). De la dirección, solo la «#» de un aviso: el resto (`?emulador=1`) se queda.
 function olvidar() {
   window.avisoPulsado = null;
   if (deLaDireccion()) window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
@@ -24,7 +24,8 @@ function olvidar() {
 
 // `listo`: la app ya se ve (con los datos cargados y el alta hecha) y no hay nada a medio escribir (ui/comun/a-medias.js). Hasta
 // entonces, el aviso espera: quien lo pulsa con la sesión cerrada llega a su pantalla después de entrar. `abrir({ aviso, dia })` se
-// llama una vez por cada aviso pulsado; si se pulsan dos mientras se espera, vale el último.
+// llama una vez por cada aviso pulsado; si se pulsan dos mientras se espera, vale el último. Devuelve la función que olvida el que
+// espera, para cuando la persona elige ella otra pantalla: si no, al irse de lo que tenía a medias acabaría en la del aviso.
 export function useAvisoPulsado(listo, abrir) {
   const [pulsado, setPulsado] = useState(() => delMensaje() || deLaDireccion());
 
@@ -49,4 +50,9 @@ export function useAvisoPulsado(listo, abrir) {
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     abrir(pulsado);
   }, [listo, pulsado, abrir]);
+
+  return () => {
+    olvidar();
+    setPulsado(null);
+  };
 }

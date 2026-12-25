@@ -176,6 +176,24 @@ test("Un aviso pulsado con algo a medio escribir espera a que se cierre, y no se
   await rutina.fill(""); // como estaba al abrirla: ya no hay nada que perder
   await enPeso(a);
 
+  // Si es la persona quien se va a otra pantalla, manda ella: el aviso se olvida.
+  await irA(a, "Rutinas");
+  await boton(a, "Nueva rutina").click();
+  await rutina.fill("Pierna");
+  await llegaYSeToca(PESAJE);
+  await rutina.blur(); // la barra se esconde mientras se escribe
+  await boton(a, "Ejercicios").click();
+  await sigueAhi(() => expect(boton(a, "Ejercicios")).toHaveAttribute("aria-current", "page"));
+
+  // El perfil, que sigue en pantalla después de guardar: espera con un cambio sin guardar, y va al guardarlo.
+  await irA(a, "Perfil");
+  const altura = campo(a, /^altura/i);
+  await altura.fill("171");
+  await llegaYSeToca(PESAJE);
+  await sigueAhi(() => expect(altura).toHaveValue("171"));
+  await boton(a, "Guardar cambios").click();
+  await enPeso(a);
+
   // 5. Terminar un entreno, con la nota escrita. Al volver al entreno, va a Peso, y el entreno queda en su pastilla.
   await irA(a, "Entrenar");
   await boton(a, "Lista").click();

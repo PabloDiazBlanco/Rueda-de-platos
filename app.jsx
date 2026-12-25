@@ -185,13 +185,19 @@ export default function RuedaDePlatos() {
   // o se cierre: cambiar de pantalla lo borraría. Lo que solo tapa se aparta: el menú lateral se cierra y un entreno en curso se
   // queda en su pastilla, como al minimizarlo.
   const algoAMedias = useHayAlgoAMedias();
-  useAvisoPulsado(perfilListo && !!data.perfilOnboardingDone && !algoAMedias, (aviso) => {
+  const olvidarAviso = useAvisoPulsado(perfilListo && !!data.perfilOnboardingDone && !algoAMedias, (aviso) => {
     const a = destinoDeAviso(aviso, { hoy: fechaISO(new Date()), completo: menuCompleto.fecha, simple: menuSimple.fecha });
     if (!a) return;
     setDrawerOpen(false);
     entreno.ocultarSesion();
     navegar(a.destino, a.params && { ...a.params, visita: Date.now() });
   });
+  // Elegir pantalla en la barra o en el menú lateral olvida el aviso que espera. No va dentro de `navegar`: guardar una rutina también
+  // navega, y entonces el aviso sí tiene que llegar a su sitio.
+  const eligiendo = (ir) => (destino) => {
+    olvidarAviso();
+    ir(destino);
+  };
 
   // Antes que el error de carga: con datos de una versión más nueva, los cargadores también fallan (su lectura no
   // pasa), pero reintentar no lo arreglaría; lo que hace falta es la versión nueva de la app. Los hooks siguen
@@ -278,7 +284,7 @@ export default function RuedaDePlatos() {
   return (
     <Shell>
       <Header estadoMotor={estadoMotor} idioma={idioma} titulo={area ? areaPorClave(area).titulo : TITULO_COMUN} rotulo={(area && areaPorClave(area).rotulo) || "FoodDraft"} onOpenMenu={() => setDrawerOpen(true)} />
-      <DrawerMenu open={drawerOpen} onClose={() => setDrawerOpen(false)} tab={tab} area={area} setTab={setTab} onIrAArea={irAArea} idioma={idioma} premium={premium} perfil={data.perfil} />
+      <DrawerMenu open={drawerOpen} onClose={() => setDrawerOpen(false)} tab={tab} area={area} setTab={eligiendo(setTab)} onIrAArea={eligiendo(irAArea)} idioma={idioma} premium={premium} perfil={data.perfil} />
 
       {/* Con barra inferior (y con la pastilla del entreno en curso), <main> deja libre abajo lo que
           ocupan, para que lo último de cada pantalla no quede escondido detrás. */}
@@ -288,7 +294,7 @@ export default function RuedaDePlatos() {
         <Pantalla tab={tab} ctx={ctx} />
       </main>
 
-      <BarraInferior area={area} tab={tab} navegar={navegar} idioma={idioma} perfil={data.perfil} />
+      <BarraInferior area={area} tab={tab} navegar={eligiendo(navegar)} idioma={idioma} perfil={data.perfil} />
       <PastillaEntreno entreno={entreno} idioma={idioma} hayBarra={!!area} />
 
       <ModalesCatalogo catalogo={catalogo} data={data} idioma={idioma} />
