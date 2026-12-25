@@ -266,7 +266,8 @@ jobs:
   app:
     name: Pruebas de la app (emuladores)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Tardan entre 13 y 20 minutos, y sin este trabajo en verde no se publica: hace falta margen.
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: ci
