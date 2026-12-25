@@ -401,6 +401,8 @@ alguna, enseña «Antes de empezar» (`ui/onboarding/antes-de-empezar.jsx`) con 
     del servidor; y `periodo-v1` no se puede guardar en una cuenta que **no haya firmado nunca** (`exists(periodo-1)`).
   - **Lo que no garantizan**: que el permiso siga dado ahora. Tras retirarlo, quien lo impide es la operación, en la misma
     transacción que guarda. Las reglas no pueden abrir `value` (es un texto) ni buscar la última firma.
+  - **Un texto posterior también vale**: una copia de la app sin actualizar no pide firmar el suyo, más viejo, encima.
+  - **Hasta la 99**, unas 50 retiradas: desde ahí se puede borrar, pero no volver a firmar.
   - **Cada firma es su propia transacción**: `exists` mira cómo estaba todo antes, así que dos seguidas en una se rechazan.
 - Una lectura de las firmas que falla no es «no ha firmado nada»: no se enseña la pantalla de firma, sino el error
   con «Reintentar», como en la carga de datos.
