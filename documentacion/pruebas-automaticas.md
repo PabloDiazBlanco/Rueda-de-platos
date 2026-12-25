@@ -401,7 +401,8 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
   que genera un menú y mira el día de hoy tiene que usar `estoyEnLaSemana(pagina, "Semana 1")`**: en sábado y domingo el menú nuevo
   empieza el lunes que viene, y sin eso fallaría solo los fines de semana.
 - `avisos-pulsados.spec.mjs` (las notificaciones push): cada mensaje se enseña una sola vez, y al pulsarlo se abre su pantalla, con la
-  app cerrada, abierta en otro sitio y en mitad de un entreno. El mensaje lo entrega Chromium y lo recibe el `sw.js` de verdad; el envío, la
+  app cerrada, abierta en otro sitio, en mitad de un entreno, cargando y sin sesión. Con algo a medio escribir (una comida, un alimento, una
+  rutina, la nota de un entreno), espera y no se pierde. El mensaje lo entrega Chromium y lo recibe el `sw.js` de verdad; el envío, la
   bandeja del aparato y el dedo están simulados, con su porqué en la cabecera.
 - `no-la-hice.spec.mjs` («No la hice»): una comida «Hecha» en uno pasa a «No comí» en el otro, con lo planificado guardado, la despensa
   devuelta y 0 kcal en los dos; la cena de ayer, sin conexión, con «Comí otra cosa»; las dos en «Descargar mis datos», y quitarla.

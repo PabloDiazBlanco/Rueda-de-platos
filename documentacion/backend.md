@@ -286,12 +286,15 @@ repositorio: es un documento interno. Aquí, solo cómo funciona el script.
   o detrás; con la app delante no sale nada. Enseña todo mensaje que lleve `notification`, así que **no hay que enseñarlo también
   a mano** (`onBackgroundMessage` con `showNotification`): cada aviso saldría dos veces, como pasó hasta que se quitó.
 - **El mensaje** (`enviarAlBuzon`, `buzonAvisos.js`): `notification` (título y texto), `webpush.notification.tag` (la etiqueta:
-  un aviso sustituye al anterior del mismo tipo que siga sin mirar, no al del otro) y `data` (`tag` y, en el de descongelar, `dia`,
+  un aviso sustituye al anterior del mismo tipo que siga sin mirar, no al del otro; con `renotify`, para que suene también entonces) y `data` (`tag` y, en el de descongelar, `dia`,
   mañana: lo que lee `sw.js` al pulsarlo).
 - **Al pulsarlo se abre su pantalla.** `sw.js` (`notificationclick`) pone delante la ventana de la app y le manda un mensaje; si no
-  hay ninguna, abre `index.html#aviso=…&dia=…`. La app (`ui/estado/avisos.js`) espera a estar cargada y con el alta hecha, y
-  `destinoDeAviso` (`logica/buzon-avisos.js`) dice adónde: el de pesaje, a Peso; el de descongelar, al menú en el día de mañana (al
-  simple, si es el único que hay). Tres cosas que no se ven:
+  hay ninguna, abre `index.html#aviso=…&dia=…`. La app (`ui/estado/avisos.js`) espera a estar cargada, con el alta hecha y
+  sin nada a medio escribir (`navegacion.md`, «Algo a medias»), y `destinoDeAviso` (`logica/buzon-avisos.js`) dice adónde: el de pesaje, a
+  Peso; el de descongelar, al menú en el día de mañana (al simple, si es el único que hay o el completo no tiene ese día). Cuatro cosas
+  que no se ven:
+  - el mensaje lo escucha `index.html`, antes de cargar nada, y lo deja en `window.avisoPulsado`: puede llegar con la página cargando o en
+    la pantalla de entrar, sin la app montada;
   - `sw.js` escucha el toque **antes** de cargar Firebase, y no deja que le llegue: su librería, sin dirección en el mensaje, solo cierra
     el aviso;
   - va detrás de la «#» y no como «?»: así no viaja al servidor ni crea otra copia de `index.html` en la caché (con «?», sin conexión no

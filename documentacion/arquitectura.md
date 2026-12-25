@@ -147,7 +147,8 @@ ui/estado/              hooks: datos.js (useDatos, usePremium, useCargaInicial, 
                           operaciones de data-v1 por useDatos; motor.js (no es un hook) es lo que comparten los tres: el
                           motor de la sesión y hacer una operación sin que la pantalla se rompa
 ui/comun/               piezas reutilizadas: modal, tarjetas, idioma, categorias (iconos y colores),
-                          cerrar-sesion, compartir (BotonCompartir), bloqueo-scroll (useBloqueoScroll), hoy (useHoy, el
+                          cerrar-sesion, compartir (BotonCompartir), bloqueo-scroll (useBloqueoScroll),
+                          a-medias (useAMedias, useSinGuardar: si hay algo a medio escribir), hoy (useHoy, el
                           día de hoy, que cambia a medianoche con la app abierta; useDiaElegido), error-carga
                           (pantalla de reintento y «Actualiza FoodDraft»), aviso-motor (el aviso discreto de D-R4-2),
                           aviso-politica (la política ha cambiado), registrar (registrarError, al registro de errores),
@@ -353,7 +354,7 @@ nada:
 | `resumen-mensual` | comida-real (`estaHecha`, `macrosDe`), decisiones |
 | `cuerpo-series` | comida-real (`estaHecha`, `macrosDe`), entreno-calculo, periodo |
 | `gimnasio` | entreno-calculo (fechas) |
-| `buzon-avisos` | peso (`fechaISO`, `PESO_FRECUENCIAS`) |
+| `buzon-avisos` | peso (`fechaISO`, `PESO_FRECUENCIAS`), menu-fechas (`posicionDelDiaPedido`) |
 | `exportacion` | comida-real (`estaHecha`, `respuestaDe`), cuerpo-diario (`puedeSerRecorte`), decisiones (`entradasDecisiones`), entreno-calculo, entreno-ejercicios, entreno-nombres, entreno-plan, i18n, objetivos (`PRESETS_COMIDAS`, solo el orden de las comidas), xlsx, despensa (`despensaVacia`, para una cuenta sin despensa) |
 | `xlsx` | zip |
 | `sincro-operaciones` | sincro-sellos |
