@@ -124,7 +124,10 @@ function grupoLugar() {
         nombre: "Solo archivos de la app: lo de fuera se salta, uno desconocido corta, y sin pila, sin base o sin error no hay lugar",
         ejecutar: () => comparar(
           {
-            libreria: lugar(pilaDe(["https://esm.sh/react-dom@19/x.mjs:2:9", "logica/comun.js:5:6"])),
+            libreria: lugar(pilaDe(["https://www.gstatic.com/recaptcha/x.js:2:9", "logica/comun.js:5:6"])),
+            // Las nuestras están en nuestra misma web (librerias/), y se saltan igual. Lo demás de fuera de la app sigue cortando.
+            copia: lugar(pilaDe(["librerias/react-dom-18.3.1/react-dom.production.min.js:2:9", "librerias/firebase-12.19.0/firebase-app.min.js:1:9", "logica/comun.js:5:6"])),
+            soloCopia: lugar(pilaDe(["librerias/react-18.3.1/react.production.min.js:2:9"])), adaptador: lugar(pilaDe(["adaptadores/react.js:2:9", "logica/comun.js:5:6"])),
             extension: lugar(pilaDe(["chrome-extension://abc/contenido.js:1:1"])),
             desconocido: lugar(pilaDe(["ui/inventado.jsx:1:1", "logica/comun.js:5:6"])),
             consulta: lugar(pilaDe(["logica/comun.js?v=2:5:6"])),
@@ -135,7 +138,7 @@ function grupoLugar() {
             sinPila: lugar(falso({ stack: undefined })), texto: lugar("un texto"), nada: lugar(undefined), sinBase: lugarDeLaPila(pilaDe(["logica/comun.js:5:6"]), { base: "", archivos: ARCHIVOS }),
           },
           {
-            libreria: "logica/comun.js:5:6", extension: "", desconocido: "", consulta: "logica/comun.js:5:6", largo: "logica/comun.js", ancho: "logica/comun.js", safariSinArchivo: "",
+            libreria: "logica/comun.js:5:6", copia: "logica/comun.js:5:6", soloCopia: "", adaptador: "", extension: "", desconocido: "", consulta: "logica/comun.js:5:6", largo: "logica/comun.js", ancho: "logica/comun.js", safariSinArchivo: "",
             otraCarpeta: "", sinPila: "", texto: "", nada: "", sinBase: "",
           }
         ),

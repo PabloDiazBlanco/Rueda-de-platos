@@ -178,6 +178,9 @@ function lugarSinPeriodo(archivo, linea, columna) {
 // lo pone la línea `//# sourceURL` con la que acaba.
 export const ARCHIVO_DE_ARRANQUE = "auth-bootstrap.jsx";
 
+// React, Firebase y los iconos: copias de las oficiales (documentacion/arquitectura.md, «Las librerías»).
+const CARPETA_DE_LIBRERIAS = "librerias/";
+
 // La pila de Chrome y Edge («    at funcion (dirección:línea:columna)») empieza con el nombre y el mensaje del error; la
 // de Firefox y Safari («funcion@dirección:línea:columna»), no. El mensaje puede llevar cualquier cosa, también varias
 // líneas con la forma de una pila: si no se quita, «la primera ruta» puede ser una inventada, y su línea y su columna,
@@ -208,8 +211,8 @@ function partesDeLinea(texto) {
 
 // El primer archivo de la app que sale en la pila, como `ui/menu/generando.jsx:443:13`, o "" si no se sabe o no se debe
 // decir (el período, arriba).
-// - `base`: la dirección de la carpeta de la app, acabada en «/». Lo que no cuelga de ahí (las librerías, una extensión del
-//   navegador) se salta;
+// - `base`: la dirección de la carpeta de la app, acabada en «/». Lo que no cuelga de ahí (una extensión del navegador, código
+//   de Google) se salta, y lo de librerias/ también: están en nuestra web, pero el fallo que interesa es el de quien las llamó;
 // - `archivos`: los de la app. El primero que cuelga de `base` tiene que ser uno de ellos; así, ni un texto con la forma de
 //   una dirección nuestra puede acabar en el aviso.
 // **Safari no hace caso de `sourceURL`** (visto con las pilas de verdad que están en validacion/pilas-reales.js): las
@@ -227,6 +230,7 @@ export function lugarDeLaPila(error, { base, archivos }) {
     const suelto = direccion === ARCHIVO_DE_ARRANQUE;
     if (!suelto && !direccion.startsWith(base)) continue;
     const archivo = suelto ? direccion : direccion.slice(base.length).replace(/[?#].*$/, "");
+    if (archivo.startsWith(CARPETA_DE_LIBRERIAS)) continue;
     return suelto || deLaApp.has(archivo) ? lugarSinPeriodo(archivo, linea, columna) : "";
   }
   return "";
