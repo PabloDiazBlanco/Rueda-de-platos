@@ -229,9 +229,13 @@ export const idFirmaPeriodo = (n) => `periodo-${n}`;
 
 const firmaPeriodo = (n, accion, version) => ({ n, datos: { tipo: "periodo", accion, version } });
 
+// ¿Vale lo aceptado para este texto? También si es de uno **posterior**: una copia de la app sin actualizar no puede pedir que se
+// firme su texto viejo encima del nuevo (las versiones son fechas AAAA-MM-DD y se comparan como texto).
+const alDia = (aceptada, version) => typeof aceptada === "string" && aceptada >= version;
+
 // ¿Hay que enseñar la pantalla del permiso? `permiso`: el del documento (`permisoDelPeriodo`).
 export function pidePermisoPeriodo(permiso, version = VERSION_TEXTO_PERIODO) {
-  return !permiso.activo || permiso.version !== version;
+  return !permiso.activo || !alDia(permiso.version, version);
 }
 
 // Una firma «dar» que el documento ya conoce, sin permiso activo: se borró y no se llegó a firmar la retirada. Con un número
@@ -239,16 +243,17 @@ export function pidePermisoPeriodo(permiso, version = VERSION_TEXTO_PERIODO) {
 const retiradaSinFirmar = (ultima, permiso) => !!ultima && ultima.accion === "dar" && !permiso.activo && ultima.n <= permiso.firma;
 
 // Al dar permiso. `ultima`: la última firma del libro (`{ n, accion, version }`) o null. Se repite hasta que da null; entonces
-// se activa con el número de la última (`activarPeriodo`).
+// se activa con el número **y la versión** de la última (`activarPeriodo`), que puede ser de un texto posterior al de esta copia.
+// La 99 es la última que aceptan las reglas: son unas 50 retiradas, y desde ahí se puede borrar pero no volver a firmar.
 export function siguienteFirmaAlDar(ultima, permiso, version = VERSION_TEXTO_PERIODO) {
   if (!ultima) return firmaPeriodo(1, "dar", version);
   if (retiradaSinFirmar(ultima, permiso)) return firmaPeriodo(ultima.n + 1, "retirar", ultima.version);
-  if (ultima.accion === "dar" && ultima.version === version) return null;
+  if (ultima.accion === "dar" && alDia(ultima.version, version)) return null;
   return firmaPeriodo(ultima.n + 1, "dar", version);
 }
 
-// Después de borrar, y al abrir Ajustes → Privacidad por si se quedó a medias. `permiso`: el del documento ya borrado. Si entre
-// tanto otro aparato ha vuelto a dar permiso, no toca firmar nada: esa retirada dejaría sin valor el permiso nuevo.
+// Después de borrar, y al abrir Ajustes → Privacidad por si se quedó a medias. `permiso`: el del documento ya borrado
+// (recién borrado desde aquí, `permisoTrasBorrar` de logica/periodo.js: lo que se ve aún es lo de antes). Si entre tanto otro aparato ha vuelto a dar permiso, no toca firmar nada: esa retirada dejaría sin valor el permiso nuevo.
 export function siguienteFirmaAlRetirar(ultima, permiso) {
   return retiradaSinFirmar(ultima, permiso) ? firmaPeriodo(ultima.n + 1, "retirar", ultima.version) : null;
 }

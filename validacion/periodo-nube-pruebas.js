@@ -10,7 +10,7 @@ import { cubre } from "sincro-cola";
 import { congelar } from "sincro-sellos";
 import { registroDeLaApp } from "sincro-registro";
 import {
-  CLAVE_PERIODO, migrarPeriodoCuenta, listasDelPeriodo, opDiaPeriodo, queHacerConLaCopia, permisoDelPeriodo, prediccionPeriodo,
+  CLAVE_PERIODO, migrarPeriodoCuenta, listasDelPeriodo, opDiaPeriodo, queHacerConLaCopia, permisoDelPeriodo, permisoTrasBorrar, prediccionPeriodo,
 } from "periodo";
 import {
   VERSION_TEXTO_PERIODO, idFirmaPeriodo, pidePermisoPeriodo, siguienteFirmaAlDar, siguienteFirmaAlRetirar,
@@ -227,12 +227,39 @@ function grupoPermiso() {
         },
       },
       {
+        // Activar con una firma ya conocida: «hecha» si el permiso sigue activo, «descartada» si se ha retirado (la pantalla no puede
+        // decir que está guardado).
         nombre: "Un borrado o una activación atrasados no tocan el permiso nuevo ni reactivan uno retirado",
         ejecutar: () => {
           const nuevo = pasar(conDatos(), borrar(), activar(3), poner(MIO, "regla", 3)).doc;
           const x = pasar(nuevo, borrar(1), activar(1), activar(3));
           const retirado = pasar(conDatos(), borrar(), activar(1));
-          return comparar({ r: x.resultados, igual: x.doc === nuevo, retirado: retirado.resultados, activo: retirado.doc.permiso.activo }, { r: "descartada,hecha,hecha", igual: true, retirado: "aplicada,hecha", activo: false });
+          return comparar({ r: x.resultados, igual: x.doc === nuevo, retirado: retirado.resultados, activo: retirado.doc.permiso.activo }, { r: "descartada,hecha,hecha", igual: true, retirado: "aplicada,descartada", activo: false });
+        },
+      },
+      {
+        // Un documento con días y sin `activo` (o con el permiso roto): borrar tiene que vaciarlo, no decir que ya estaba.
+        nombre: "Borrar vacía también un documento estropeado, con días y el permiso sin activar",
+        ejecutar: () => {
+          const { activo, ...sinActivo } = conDatos().permiso;
+          const x = pasar(migrarPeriodoCuenta({ ...conDatos(), permiso: sinActivo }), borrar());
+          const y = pasar(migrarPeriodoCuenta({ ...conDatos(), permiso: 5 }), borrar());
+          return comparar(
+            { antes: activo, x: x.resultados, docX: canon(x.doc), y: y.resultados, docY: canon(y.doc) },
+            {
+              antes: true, x: "aplicada", docX: canon({ version: 1, permiso: { activo: false, version: V, firma: 1, desde: 1 }, dias: {} }),
+              y: "aplicada", docY: canon({ version: 1, permiso: { activo: false, version: null, firma: 1, desde: 0 }, dias: {} }),
+            }
+          );
+        },
+      },
+      {
+        // Borrado con la última firma en 1; otro aparato firma la 2 («dar») y no la activa; se repite el borrado leyendo ya la 2. El
+        // documento se queda con la 2, y activarla no vale: hay que firmar otra vez.
+        nombre: "Repetir un borrado apunta la firma más alta: un «dar» sin activar no reactiva después",
+        ejecutar: () => {
+          const x = pasar(conDatos(), borrar(1, 1), borrar(1, 2), activar(2));
+          return comparar({ r: x.resultados, permiso: canon(x.doc.permiso) }, { r: "aplicada,aplicada,descartada", permiso: canon({ activo: false, version: V, firma: 2, desde: 1 }) });
         },
       },
       {
@@ -291,8 +318,17 @@ function grupoFirmas() {
       {
         nombre: "La pantalla del permiso sale sin permiso, retirado o con el texto de antes",
         ejecutar: () => comparar(
-          { nunca: pidePermisoPeriodo(NUNCA, V), activo: pidePermisoPeriodo(permiso(true, 1), V), retirado: pidePermisoPeriodo(permiso(false, 1), V), textoNuevo: pidePermisoPeriodo(permiso(true, 1), V2) },
-          { nunca: true, activo: false, retirado: true, textoNuevo: true }
+          { nunca: pidePermisoPeriodo(NUNCA, V), activo: pidePermisoPeriodo(permiso(true, 1), V), retirado: pidePermisoPeriodo(permiso(false, 1), V), textoNuevo: pidePermisoPeriodo(permiso(true, 1), V2), sinVersion: pidePermisoPeriodo(permiso(true, 1, null), V) },
+          { nunca: true, activo: false, retirado: true, textoNuevo: true, sinVersion: true }
+        ),
+      },
+      {
+        // Aceptado el texto de marzo (V2), en una copia de la app que solo conoce el de enero (V): ni lo pide ni firma encima. Si
+        // después se retira, volver a dar desde esa copia sí firma el suyo, que es el que enseña.
+        nombre: "Una copia sin actualizar no pide firmar su texto viejo encima de uno posterior",
+        ejecutar: () => comparar(
+          { pide: pidePermisoPeriodo(permiso(true, 2, V2), V), activo: dar(u(2, "dar", V2), permiso(true, 2, V2)), sinActivar: dar(u(2, "dar", V2), permiso(true, 1)), retirado: dar(u(3, "retirar", V2), permiso(false, 2, V2)) },
+          { pide: false, activo: null, sinActivar: null, retirado: `4 dar ${V}` }
         ),
       },
       {
@@ -415,6 +451,21 @@ function grupoAparatos() {
           await directa(a, borrar());
           await a.motor.cerrar({ borrarCola: true });
           return comparar({ antes, despues: listas(nube.doc(K)), sellos: sellosDe(nube.doc(K)), activo: nube.doc(K).permiso.activo }, { antes: `|${OTRO}`, despues: "|", sellos: "", activo: false });
+        },
+      },
+      {
+        // `directa` no devuelve el documento, y lo que se ve cambia cuando llega la foto. Para firmar la retirada en ese momento, el
+        // permiso sale de `permisoTrasBorrar`, y es el mismo que ha quedado en el servidor.
+        nombre: "Recién borrado, antes de que llegue la foto, ya se sabe qué retirada firmar",
+        ejecutar: async () => {
+          const { mundo, nube, a, directa } = await abrirDos();
+          await directa(a, activar(1));
+          await mundo.avanzar(MIN);
+          const antes = permisoDelPeriodo(a.motor.valor(K));
+          const r = await directa(a, borrar(antes.desde, 1));
+          const queda = permisoTrasBorrar(antes, 1);
+          const firma = siguienteFirmaAlRetirar({ n: 1, accion: "dar", version: V }, queda);
+          return comparar({ r, igual: canon(queda) === canon(nube.doc(K).permiso), firma: `${firma.n} ${firma.datos.accion}` }, { r: "aplicada", igual: true, firma: "2 retirar" });
         },
       },
       {

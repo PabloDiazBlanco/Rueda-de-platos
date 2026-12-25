@@ -142,6 +142,14 @@ export function migrarPeriodoCuenta(guardado) {
 // El permiso tal como lo ve la app, también sin documento.
 export const permisoDelPeriodo = (doc) => limpiarPermiso(doc && doc.permiso);
 
+// Cómo queda el permiso al retirarlo. `ultima`: el número de la última firma del libro, leído justo antes; se guarda el mayor de
+// los dos para que una firma «dar» que no llegó a activarse no valga después para reactivar sin firmar otra vez. Lo usan
+// `borrarPeriodo` y la pantalla, que tiene que firmar la retirada en cuanto el servidor contesta: `motor.directa` no devuelve el
+// documento, y lo que se ve sigue siendo lo de antes hasta que llega la foto (`siguienteFirmaAlRetirar`, con esto).
+export function permisoTrasBorrar({ version, firma, desde }, ultima) {
+  return { activo: false, version, firma: Math.max(firma, numeroDeFirma(ultima)), desde };
+}
+
 // Las dos listas de siempre, en orden: lo que reciben la previsión, los informes y la descarga.
 export function listasDelPeriodo(doc) {
   const dias = (doc && doc.dias) || {};
@@ -193,7 +201,8 @@ export const OPERACIONES_PERIODO = {
     }),
   },
   // { version, firma }: pone el permiso, con el texto aceptado y el número de su firma. Con un número que el documento ya
-  // conoce no hace nada: es una repetición, o algo que otro aparato ya ha dejado atrás. Sin documento, `desde` es siempre 1
+  // conoce no cambia nada: «hecha» si el permiso está activo (una repetición) y «descartada» si no (otro aparato lo ha retirado
+  // entre la firma y esto), para que la pantalla no diga «guardado» sin haber permiso. Sin documento, `desde` es siempre 1
   // aunque la firma sea la 2 (una primera vez que se cortó y se repitió con otro texto): nunca se ha retirado nada.
   activarPeriodo: {
     claves,
@@ -203,7 +212,7 @@ export const OPERACIONES_PERIODO = {
       const guardado = estados[CLAVE_PERIODO];
       const doc = guardado || migrarPeriodoCuenta(null);
       const antes = permisoDelPeriodo(doc);
-      if (a.firma <= antes.firma) return { resultado: HECHA };
+      if (a.firma <= antes.firma) return { resultado: antes.activo ? HECHA : DESCARTADA };
       let desde = a.firma;
       if (!guardado) desde = 1;
       else if (antes.activo) desde = antes.desde;
@@ -235,17 +244,17 @@ export const OPERACIONES_PERIODO = {
   },
   // { desde, firma }: quita el permiso, los días, los sellos y **cualquier otra cosa** que hubiera en el documento, también
   // lo que esta copia no conozca: aquí se borra todo, y conservar un campo de una versión más nueva sería dejar un rastro.
-  // Con un `desde` de antes no borra: alguien ha vuelto a dar permiso. `firma` es el número de la última firma del libro,
-  // leído justo antes: el documento se queda con el mayor de los dos, y así una firma «dar» que no llegó a activarse no
-  // vale después para reactivar sin firmar otra vez.
+  // Con el permiso activo y un `desde` de antes no borra: alguien ha vuelto a darlo. Sin permiso activo vacía igual, sin mirar
+  // `desde`: en un documento estropeado podrían quedar días, y al repetir un borrado la firma puede ser ya otra
+  // (`permisoTrasBorrar`). Si no cambia nada, el motor lo da por «hecha».
   borrarPeriodo: {
     claves,
     soloDirecta: true,
     aplicar(estados, a) {
-      const { activo, version, firma, desde } = permisoDelPeriodo(estados[CLAVE_PERIODO]);
-      if (!activo) return { resultado: HECHA };
-      if (!a || a.desde !== desde) return { resultado: DESCARTADA };
-      const permiso = { activo: false, version, firma: Math.max(firma, numeroDeFirma(a.firma)), desde };
+      if (!estados[CLAVE_PERIODO]) return { resultado: HECHA };
+      const antes = permisoDelPeriodo(estados[CLAVE_PERIODO]);
+      if (antes.activo && a.desde !== antes.desde) return { resultado: DESCARTADA };
+      const permiso = permisoTrasBorrar(antes, a.firma);
       return { resultado: APLICADA, estados: { [CLAVE_PERIODO]: { version: VERSION_PERIODO_CUENTA, permiso, dias: {} } } };
     },
   },
