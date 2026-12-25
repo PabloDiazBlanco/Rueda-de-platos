@@ -339,7 +339,7 @@ export function MenuView({ menu, onGenerate, generando, onUndo, puedeDeshacer, m
         <ListaCompraNetaModal
           menu={menu}
           menuWeek={menuWeek}
-          inicio={fecha.inicio}
+          fecha={fecha}
           despensa={despensa}
           onClose={() => setShowListaCompra(false)}
           idioma={idioma}

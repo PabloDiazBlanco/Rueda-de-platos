@@ -33,16 +33,18 @@ export function entradaDelMenu(menu, historial) {
 export const inicioDeEntrada = (entrada) => (entrada && inicioValido(entrada.inicio) ? entrada.inicio : null);
 export const inicioDelMenu = (menu, historial) => inicioDeEntrada(entradaDelMenu(menu, historial));
 
-// Lo que se sabe de la fecha del menú que se ve: `{ hueco, hayEntrada, inicio }`. El menú y su historial son dos documentos y sus
-// fotos pueden llegar por separado: recién generado, si llega antes la del menú, durante un instante no hay entrada. Si el menú
-// es el mismo que en `antes`, vale lo que ya se sabía; si no, la pantalla volvería a hoy de golpe al ir y venir la fecha.
+// Lo que se sabe de la fecha del menú que se ve: `{ hueco, hayEntrada, inicio, generatedAt }`. El menú y su historial son dos documentos
+// y sus fotos pueden llegar por separado: recién generado, si llega antes la del menú, durante un instante no hay entrada. Si el menú
+// es el mismo que en `antes`, vale lo que ya se sabía; si no, la pantalla volvería a hoy de golpe al ir y venir la fecha. Cuándo se
+// generó va aquí por lo mismo: lo usa la compra (abajo), y sin recordarlo su lista saltaría un instante de 4 días a 7.
 export function fechaConocida(antes, menu, historial) {
   const hueco = Array.isArray(menu) && menu[0] ? menu[0].id : null;
   const entrada = entradaDelMenu(menu, historial);
   if (!entrada && antes && antes.hueco === hueco) return antes;
   const inicio = inicioDeEntrada(entrada);
-  const igual = antes && antes.hueco === hueco && antes.hayEntrada === !!entrada && antes.inicio === inicio;
-  return igual ? antes : { hueco, hayEntrada: !!entrada, inicio };
+  const generatedAt = (entrada && entrada.generatedAt) || null;
+  const igual = antes && antes.hueco === hueco && antes.hayEntrada === !!entrada && antes.inicio === inicio && antes.generatedAt === generatedAt;
+  return igual ? antes : { hueco, hayEntrada: !!entrada, inicio, generatedAt };
 }
 
 // El último día del menú, un domingo.
@@ -55,6 +57,45 @@ export function fechaDelDia(inicio, semana, dia) {
   return inicioValido(inicio) && (semana === 1 || semana === 2) && i >= 0 ? sumarDias(inicio, (semana - 1) * 7 + i) : null;
 }
 export const fechaDelHueco = (inicio, hueco) => (hueco ? fechaDelDia(inicio, hueco.week, hueco.day) : null);
+
+// ---------- La compra: sin los días de antes del menú ----------
+// **La regla, y este es su único sitio: una comida no entra en la compra si su día es anterior al día en que se generó el menú.** Un menú
+// son dos semanas de lunes a domingo; generado un jueves, lo del lunes al miércoles ya ha pasado y nunca se va a cocinar, así que pedirlo
+// es comprar de más. Diseño: local/auditoria-2026-11/23-compra-dias-anteriores.md (no está en el repositorio).
+// - El día en que se genera cuenta entero, también de noche: la app no sabe a qué hora se come.
+// - Los días que pasan **después** de generar el menú y se quedan sin marcar siguen contando: tampoco se han descontado de la despensa,
+//   y quitarlos escondería lo que falta a quien no marca lo que come.
+// `fecha`: lo que da `fechaConocida`. Si falta alguna de las dos (qué lunes empieza o cuándo se generó), no se sabe: cuenta todo.
+
+// El primer día que cuenta, o null si el menú no tiene fecha. Un día de generar posterior al último del menú solo puede ser de un reloj
+// mal puesto: se cuenta todo, porque si no la lista saldría vacía.
+function primerDiaDeCompra({ inicio, generatedAt }) {
+  if (!inicio) return null;
+  const generado = new Date(generatedAt || NaN);
+  if (Number.isNaN(generado.getTime())) return inicio;
+  const dia = fechaISO(generado);
+  return dia > inicio && dia <= finDelMenu(inicio) ? dia : inicio;
+}
+
+// Los huecos del menú que entran en la compra (de las dos semanas: la lista elige después la suya).
+export function huecosDeLaCompra(menu, fecha) {
+  const desde = primerDiaDeCompra(fecha);
+  if (!menu || !desde) return menu;
+  return menu.filter((h) => { const dia = fechaDelHueco(fecha.inicio, h); return !dia || dia >= desde; });
+}
+
+// De qué días es la lista de una semana (1, 2) o de las dos ("todo"): `{ desde, hasta, recortada, pasada }`, o null si el menú no tiene
+// fecha. `recortada`: se le ha quitado algún día por delante. `pasada`: era anterior entera (se genera hoy y se dice «voy por la semana
+// 2»), así que no hay nada que comprar; lleva sus fechas de siempre, porque «desde el primer día que cuenta» acabaría antes de empezar.
+export function diasDeLaCompra(fecha, alcance) {
+  const primero = primerDiaDeCompra(fecha);
+  if (!primero) return null;
+  const desde = alcance === 2 ? sumarDias(fecha.inicio, 7) : fecha.inicio;
+  const hasta = alcance === 1 ? sumarDias(fecha.inicio, 6) : finDelMenu(fecha.inicio);
+  const pasada = primero > hasta;
+  const recortada = !pasada && primero > desde;
+  return { desde: recortada ? primero : desde, hasta, recortada, pasada };
+}
 
 // Dónde cae hoy: `{ estado, semana, dia }`, lo que se enseña al abrir. «antes», el primer día; «despues» y «sin» (sin fecha), la
 // semana 1 y el día de la semana de hoy, como se ha abierto siempre: seguir contando semanas sería inventarse otra vuelta.
