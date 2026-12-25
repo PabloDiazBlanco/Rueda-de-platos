@@ -46,13 +46,13 @@ fuera del despliegue. `functions/borrarCuenta.js` no es una función sino lo com
   llega a producción hasta el siguiente `firebase deploy --only functions`. **Aquí no se apunta cuántos avisos
   hay**: el número caduca solo, porque los fallos se descubren en librerías que no han cambiado. Lo vigilan las
   **alertas de Dependabot** (pestaña de seguridad del repositorio en GitHub): fallos conocidos en los
-  `package-lock.json` de `functions/` y de `ci/` y en las acciones de los workflows, y librerías maliciosas en los
+  `package-lock.json` de `functions/`, de `ci/` y de `ci/librerias/` (este, las librerías que lleva la app) y en las acciones de los workflows, y librerías maliciosas en los
   `package-lock.json`, mirando `main`. **Por correo solo llegan los fallos altos y críticos y las librerías
   maliciosas, y solo si la cuenta sigue el repositorio** (Watch, con los avisos de seguridad); los demás se ven en
   la pestaña. Solo avisan: las PR automáticas están apagadas a propósito, porque cada cambio va en su rama con su
-  revisión. **No ven** las librerías que la app pide a un CDN (React, Firebase, lucide y Babel, en `index.html`);
-  de Firebase queda una pista, el `firebase` de las pruebas de `functions/`, mientras sea la misma versión: si el
-  aviso es de `firebase` o de `@firebase/…`, se mira si afecta a la app. Tampoco ven el `firebase` instalado en el
+  revisión. **Un aviso de `ci/librerias/` es de lo que reciben los usuarios** (React, Firebase, lucide y Babel, copiados en
+  `librerias/`): se mira si afecta a la app y, si hace falta, se cambia de versión (`arquitectura.md`, «Las
+  librerías»). **No ven** el `firebase` instalado en el
   ordenador, con el que se despliega: los avisos de `firebase-tools` en `ci/` sirven de pista, y se pone al día
   con `npm install -g firebase-tools`. Antes de cada despliegue se lanza también la orden a mano. El `npm audit`
   completo enseña además los de las herramientas de prueba (`@grpc/grpc-js`, por `firebase` y
@@ -492,7 +492,9 @@ devuelve nada y no lanza nunca. Va **al lado** del `console.warn` de cada sitio,
   `registrarError("…")` que no esté (`codigo-de-error`).
 - **`lugar`**: el primer archivo de la app que sale en la pila. **En Safari (iPhone, iPad, Mac) solo se sabe si es de `logica/`**:
   no hace caso de `sourceURL`, que es lo que da nombre al código que transforma Babel. Por eso, un error de una pantalla
-  (`app.excepcion`) no llega desde Safari; los demás códigos, sí, sin lugar.
+  (`app.excepcion`) no llega desde Safari; los demás códigos, sí, sin lugar. Las librerías (`librerias/`) se saltan, aunque
+  estén en nuestra web: el lugar es el archivo nuestro que las llamó. Safari además quita de la pila una función que acaba en
+  `return otra()`: entonces sale el archivo que la llamó a ella, o ninguno.
 - **Un fallo de una operación del período no se cuenta de ninguna forma** (`OPERACIONES_SIN_AVISO`), ni quitándole el nombre: las
   demás operaciones sí lo llevan, y un aviso del motor sin él señalaría a estas. A cambio, si guardar el período fallara a todo
   el mundo, esta alarma no lo diría. Una operación nueva del período se añade a esa lista (un caso compara las dos).
@@ -536,7 +538,7 @@ devuelve nada y no lanza nunca. Va **al lado** del `console.warn` de cada sitio,
 
 **Lo que no se ve** (puntos ciegos): que App Check falle a todo el mundo o que alguien lo tenga cortado (se ve en Firebase → App
 Check); un cambio que no sale nunca con un fallo que parece pasajero (el motor lo reintenta sin fin y la cabecera lo dice); que la
-app no llegue a arrancar (un CDN caído, un error de sintaxis en `auth-bootstrap.jsx`: al publicar, «Web publicada»); y los errores
+app no llegue a arrancar (un error de sintaxis en `auth-bootstrap.jsx`: al publicar, «Web publicada»); y los errores
 de pantalla en Safari.
 
 **Las dos alertas** (Google Cloud → Monitoring → Alertas; se crean a mano, no están en el repositorio):

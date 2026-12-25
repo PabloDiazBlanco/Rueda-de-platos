@@ -22,14 +22,18 @@ ci/package.json                 proyecto Node aparte (como functions/), con vers
                                 Stryker (core y api)
 ci/package-lock.json
 ci/comprobaciones-fijas.mjs     las comprobaciones sin navegador (solo Node y git, sin dependencias)
+ci/librerias/                   otro proyecto Node: las librerías de la app con sus versiones exactas, y comparar.mjs, que mira que
+                                las copias de librerias/ son las de npm
 ci/archivos-de-la-app.mjs       qué archivos son de la app y tienen que llegar a la web tal cual (una sola lista)
 ci/web-publicada.mjs            compara la web de verdad con el commit publicado y abre sus páginas
 ci/que-habia-publicado.mjs      qué commit estaba publicado a una hora
 ci/web-publicada.test.mjs       las pruebas de estos tres, con una web y un GitHub de mentira
-ci/playwright.config.mjs        Playwright: sus dos grupos («navegador» y «app») y el de la web de verdad («publicada»),
-                                Chromium, el servidor de Python, de una prueba en una, informe y trazas
+ci/playwright.config.mjs        Playwright: sus grupos («navegador», «webkit» y «app») y el de la web de verdad («publicada»),
+                                el servidor de Python, de una prueba en una, informe y trazas
 ci/pruebas/validacion.spec.mjs  validacion/ sin pantalla
 ci/pruebas/arranque.spec.mjs    index.html, privacidad.html y terminos.html arrancan sin errores
+ci/pruebas/interfaz.spec.mjs    la interfaz entera, y el lugar de un fallo que lanza una librería
+ci/pruebas/librerias.spec.mjs   el service worker y las librerías: con copias viejas, sin la que hace falta y sin conexión
 ci/pruebas/ayudas.mjs           lo común: vigilar la consola, esperar sin colgarse, escribir en el resumen
 ci/pruebas-app/*.spec.mjs       las pruebas de la app con sesión, contra los emuladores de Firebase
 ci/pruebas-app/ayudas-app.mjs   lo común de esas pruebas: cuentas, aparatos (con su vídeo y su traza), leer y
@@ -54,9 +58,8 @@ ci/mutacion/corredor-validacion.mjs  el corredor de Stryker para validacion/ (y 
 
 ## Qué se comprueba en cada push
 
-Siete trabajos en paralelo (se ven en la pestaña **Actions** de GitHub, en la ejecución «Calidad» de cada push).
-Los cuatro primeros son de 15b-1; ESLint, el quinto, de 15b-2; las pruebas de la app, el sexto, de 15b-3, y la
-mutación, el séptimo (solo en las ramas), de 15b-4. Los tres últimos tienen su apartado propio («ESLint», «Las pruebas
+Nueve trabajos en paralelo (se ven en la pestaña **Actions** de GitHub, en la ejecución «Calidad» de cada push).
+ESLint, las pruebas de la app y la mutación (solo en las ramas) tienen su apartado propio («ESLint», «Las pruebas
 de la app» y «Cobertura y mutación», abajo):
 
 1. **Comprobaciones fijas** (`node ci/comprobaciones-fijas.mjs`, unos segundos):
@@ -76,15 +79,19 @@ de la app» y «Cobertura y mutación», abajo):
    - **Cada módulo de `logica/`, registrado en sus tres sitios**: los dos importmaps (`./logica/x.js` y
      `../logica/x.js`) y `FILES_TO_CACHE`.
    - **Todo `.js`/`.jsx` de `ui/` está en `ui/archivos.json`**, sin repetidos.
-   - **Las librerías, las mismas en todas partes**: lo que comparten los dos importmaps apunta a lo mismo, Babel es
-     el mismo (dirección e `integrity`) en `index.html` y `validacion/index.html`, y Firebase va en una sola versión
-     (importmap y `importScripts` de `sw.js`). Así `validacion/` prueba lo mismo que se publica.
+   - **Las librerías** (`arquitectura.md`, «Las librerías»):
+     - las mismas en todas partes: lo que comparten los dos importmaps apunta a lo mismo, Babel es el mismo en `index.html` y
+       `validacion/index.html`, y Firebase va en una sola versión (importmap, `importScripts` de `sw.js` y lo que sus archivos
+       importan entre sí). Así `validacion/` prueba lo mismo que se publica;
+     - **nada se carga de otras webs**: ni en los importmaps, ni en un `<script>`, un `<link>`, un `import` o un `importScripts`;
+     - `LIBRERIAS` de `sw.js` es exactamente lo que hay en `librerias/`, los adaptadores están en `FILES_TO_CACHE` y no
+       sobra ninguna copia;
+     - cada icono que importa la app existe en la librería (si no, esa pantalla se quedaría en blanco);
+     - **una copia que ya se publicó no cambia**: los aparatos no la vuelven a pedir, así que otra versión va en otra carpeta.
    - **`sw.js` es JavaScript válido** (`node --check`). Nada más lo carga en las pruebas, y la página que lo registra
      se traga el fallo: con un error así, la app deja de actualizarse sola para quien la tiene instalada.
    - **`CACHE_NAME` sube si se añade un archivo que guarda el service worker** (de `FILES_TO_CACHE` o de
-     `ui/archivos.json`), y **`CACHE_CDN`, si deja de usarse alguna dirección de los CDN** (otra versión de una
-     librería: si no, las copias viejas se quedan en cada aparato; añadir una librería sin quitar nada no lo pide,
-     porque no hay nada que podar y subirlo vacía la caché). Se compara con una base:
+     `ui/archivos.json`). Se compara con una base (y con la misma, lo de que las copias no cambian):
      - en una rama, el punto donde sale de `main`;
      - en `main`, **lo que está publicado ahora** en Pages (la última publicación correcta del entorno
        `github-pages`), no el push anterior: si un push se quedó en rojo y otro lo tapa, el archivo nuevo sigue
@@ -95,7 +102,7 @@ de la app» y «Cobertura y mutación», abajo):
    - Y también aquí, porque necesita la historia de git, **la lista de lo viejo de ESLint solo encoge**
      (`npm run supresiones:comprobar`; «Las reglas de Sonar», abajo).
 2. **En el navegador** (`npm run validacion`: el grupo «navegador» de Playwright, con Chromium, sin pantalla, de una
-   prueba en una, menos de un minuto): sirve el repositorio con el servidor de Python en Linux (que distingue
+   prueba en una, un minuto largo): sirve el repositorio con el servidor de Python en Linux (que distingue
    mayúsculas, como Pages). Es el mismo `http.server` que `.claude/launch.json`, con la cola de conexiones más larga
    (la de serie, de 5, rechaza conexiones cuando dos ventanas de la app cargan a la vez).
    - **`validacion/`**: espera al contador. Falla si no carga, si no dice «X / X» con los dos números iguales, o si la
@@ -106,7 +113,12 @@ de la app» y «Cobertura y mutación», abajo):
    - **El arranque**: abre `index.html` como alguien sin sesión y espera a que la pantalla de bienvenida sustituya al
      marcador de arranque; abre `privacidad.html` y `terminos.html` y espera a sus textos. Las tres, con la consola
      sin errores. Sin sesión, la app no lee ni escribe nada en Firebase. Así sale un error de sintaxis en
-     `auth-bootstrap.jsx` o un import de algo que no existe, que dejarían la app en blanco para todos.
+     `auth-bootstrap.jsx` o un import de algo que no existe, que dejarían la app en blanco para todos. De paso mira que no se
+     pida nada a otras webs que no sean de Google, y de Google, ninguna librería.
+   - **La interfaz entera**: la carga como al entrar en la app, pinta una pantalla con iconos y comprueba que un fallo lanzado
+     dentro de React dice qué archivo nuestro lo llamó.
+   - **El service worker con las librerías**: abrir con copias de antes en el aparato, con un adaptador viejo, sin la copia que hace
+     falta (la pide y la guarda; si le contestan mal, no la guarda) y sin conexión.
    - **La cobertura de lo nuevo**: en la misma pasada, qué líneas nuevas o cambiadas de `logica/` no ejecuta ningún
      caso. Informa y no bloquea («Cobertura y mutación», abajo).
    - No hace falta desregistrar el service worker: cada prueba abre un navegador nuevo, sin nada guardado.
@@ -129,9 +141,12 @@ de la app» y «Cobertura y mutación», abajo):
 7. **Mutación de lo nuevo** (`npm run mutacion`, solo en las ramas; de segundos a unos minutos, según lo que cambie la
    rama en `logica/`): Stryker cambia a propósito las líneas nuevas y pasa `validacion/` con cada cambio. Informa y no
    bloquea; solo sale en rojo si no ha podido medir. Lo que mira, abajo.
+8. **Las librerías, iguales que las de npm** (`ci/librerias/`, menos de un minuto): «Las copias de las librerías», abajo.
+9. **En el motor de Safari** (`npm run webkit`, un par de minutos): el arranque de las páginas y la interfaz entera, las mismas
+   pruebas de «En el navegador», en WebKit. No es un iPhone, pero es su motor.
 
 Después, solo en `main`:
-- **¿Sigue siendo lo último de main?** Espera a los seis primeros y no corre si alguno falla (la mutación no corre en
+- **¿Sigue siendo lo último de main?** Espera a todos menos la mutación y no corre si alguno falla (la mutación no corre en
   `main`, y aunque se lance a mano allí, no la espera: informa, no decide si se publica). Comprueba que el commit de
   esta ejecución sigue siendo la punta de `main`. Si no lo es (una ejecución vieja que se vuelve a lanzar, o una que
   esperaba mientras llegaba otro push), no se publica, y lo dice con un aviso: publicar un commit anterior encima
@@ -146,6 +161,21 @@ Dos pushes seguidos a una rama: el segundo cancela el primero. En `main` nunca s
 mientras tanto llegan varios pushes, GitHub deja en espera solo el último y cancela los de en medio sin correrlos (el
 último los lleva dentro, y se compara con lo publicado).
 
+## Las copias de las librerías
+
+Los archivos de `librerias/` se ejecutan con la sesión abierta, y nadie va a leer 5 MB de código comprimido en una revisión. Por
+eso un trabajo descarga en cada push los paquetes oficiales (`npm ci --ignore-scripts` en `ci/librerias/`: con las versiones exactas y las
+huellas de su `package-lock.json`, y sin ejecutar nada de lo descargado) y `comparar.mjs` mira que cada copia es igual **byte a byte**. También
+falla si en `librerias/` hay un archivo que no sale de ningún paquete.
+
+- **Los textos de licencia que el paquete no trae** (el de Firebase y los de lo que Firebase y Babel llevan dentro) son lo único que no
+  se compara. Están apuntados uno a uno en `SIN_PAREJA`.
+- **Si falla**, no se arregla la copia a mano: se vuelve a copiar del paquete. Un editor que cambia los finales de línea basta para que
+  falle; `.gitattributes` evita que lo haga git.
+- **De paso**, Dependabot lee ese `package-lock.json` y avisa si una de esas versiones tiene un fallo conocido (`backend.md`).
+- **A mano**: copiar `ci/librerias/` fuera de OneDrive, `npm ci --ignore-scripts` (unos 260 MB) y `RAIZ_APP=<ruta del repositorio> node
+  comparar.mjs`.
+
 ## ESLint
 
 Lee el código **sin ejecutarlo** y señala lo que casi seguro es un fallo. Así ve también lo que ninguna prueba
@@ -155,7 +185,7 @@ formateador (Prettier) y sin reglas de estilo.
 
 Mira todo el JavaScript del repositorio, cada parte con lo suyo: la app y `validacion/` (navegador, módulos, JSX),
 `sw.js` (service worker, con el `firebase` de `importScripts`), `functions/` (Node, CommonJS) y `ci/` (Node). Fuera
-quedan `local/`, `.claude/` y lo que generan las herramientas.
+quedan `local/`, `.claude/`, `librerias/` (copias que no se tocan) y lo que generan las herramientas.
 
 **Reglas generales** (`eslint.config.mjs`):
 - las recomendadas de ESLint: un nombre sin declarar, código que nunca se ejecuta, una clave repetida en un objeto
@@ -505,9 +535,8 @@ cambio es un «mutante»:
 - **sobrevive** si todo sigue en verde. Ese cambio en el código pasaría sin que nada lo notara, y casi siempre falta un
   caso. El ejemplo: con casos de 30 y 10 años, `edad >= 18` y `edad > 18` dan lo mismo; falta el de 18 justos;
 - **sin caso que lo recorra** si ningún caso pasa por esa línea (lo mismo que dice la cobertura, por otro lado);
-- **error al ejecutar** si no se ha podido probar (un CDN no ha respondido tras tres intentos de 9 s): no cuenta en la
-  puntuación, y el resumen lo dice. Si son más que los probados (un navegador con el CDN caído se lleva enseguida un
-  mutante tras otro), la puntuación no mediría casi nada: la ejecución sale en rojo, «no se ha podido medir», y se
+- **error al ejecutar** si no se ha podido probar (el navegador no ha llegado a abrirse): no cuenta en la
+  puntuación, y el resumen lo dice. Si son más que los probados, la puntuación no mediría casi nada: la ejecución sale en rojo, «no se ha podido medir», y se
   vuelve a lanzar.
 
 El resumen trae la puntuación (los que mueren entre los que mueren y los que no), cuántos hay de cada clase y una tabla
@@ -521,9 +550,7 @@ Cómo se hace, por si hay que tocarlo:
   con un servidor propio en un puerto libre, abre `validacion/` en Chromium sin pantalla y **enciende el interruptor
   antes de que cargue nada**: así vale también para lo que se ejecuta al cargar un módulo.
 - Cada mutante, en una página recién abierta, sin nada guardado: un mutante puede dejar datos o temporizadores rotos.
-  React, lucide-react y Babel se piden a los CDN una vez y se sirven de memoria después (cargar la página cuesta ~2 s, y
-  un CDN lento no debe parecer un mutante colgado). Si el CDN falla, esa pasada sale como «error al ejecutar», no como
-  un muerto.
+  Cargar la página cuesta ~2 s y no pide nada a internet, así que una web lenta no puede parecer un mutante colgado.
 - Si un mutante rompe la carga de un módulo (lanza al evaluarlo), `validacion/` se queda en «Cargando…»: tras una
   excepción sin capturar, la pasada se corta a los 5 s sin casos nuevos (como «En el navegador») y el mutante muere por
   «la página carga», sin esperar el tiempo entero.
@@ -584,7 +611,8 @@ regular que se puede colgar o un flujo de Actions que da permisos de más.
 
 **No hay ningún archivo suyo en el repositorio**: se enciende en los ajustes de GitHub (configuración por defecto, con
 JavaScript y GitHub Actions). Mira la app, `functions/`, `ci/`, `validacion/`, las páginas y los flujos de
-`.github/workflows/`. No mira `firestore.rules` ni las librerías (de las de `functions/` y `ci/` se encargan las
+`.github/workflows/`. No mira `firestore.rules` ni las librerías: las de
+`librerias/` acaban en `.min.js`, que CodeQL se salta (de sus fallos conocidos, y de los de `functions/` y `ci/`, se encargan las
 alertas de Dependabot: `backend.md`, «Dependencias al día»).
 
 **Cuándo mira**: en cada push a `main`, en cada PR hacia `main` y una vez por semana (GitHub quita el repaso semanal
@@ -694,18 +722,21 @@ remoto (`git push origin --delete <rama>`).
    - **Web publicada** (su propio flujo): si la web sigue siendo la de antes, qué archivos no son los del commit y por qué
      (otro contenido, un 404...), o qué página no arranca, con el informe en el artefacto **informe-publicada**. Lo que
      falla ya está publicado, así que se mira primero la app real. Si allí va bien, suele ser algo pasajero (una copia
-     vieja de Pages que ha durado más de lo normal, o un CDN lento): «Re-run failed jobs». Si no, se arregla hacia delante, con otro push.
+     vieja de Pages que ha durado más de lo normal): «Re-run failed jobs». Si no, se arregla hacia delante, con otro push.
    - **Pruebas de la app**: la prueba y la línea del paso que falla, con lo esperado y lo que había (el texto de un
      botón, por ejemplo), y una captura de cada pestaña abierta. «No se ha podido hablar con los emuladores» es que no
      estaban en marcha; «peticiones a la nube de Firebase», la red de seguridad: algo ha intentado hablar con el
      Firebase de verdad.
    - **Mutación de lo nuevo**: en rojo solo si no ha podido medir. Lo normal es que `validacion/` no esté en verde
-     sin mutar (se mira primero «En el navegador», que lo dice mejor), que un CDN no responda en la pasada de prueba o
+     sin mutar (se mira primero «En el navegador», que lo dice mejor), que el navegador no se abra
      en casi todos los mutantes, o que el gancho de `validacion/index.html` ya no se llame alrededor de cada caso (el
      resumen da el motivo de la pasada sin mutar; el registro, en la línea `ERROR DryRunExecutor`), que **mutar** esté
      mal escrito (lo dice el paso «¿Hay algo que mutar?») o que no haya terminado en 90 minutos
      (demasiado que mutar: se mide a mano por partes, con «mutar»). Con supervivientes sigue en
      verde: no es un fallo, es el informe.
+   - **Las librerías, iguales que las de npm**: qué copia no es igual o qué archivo sobra («Las copias de las librerías», arriba).
+   - **En el motor de Safari**: lo mismo que el arranque. Si «En el navegador» está en verde, es algo que Safari hace distinto; el
+     informe, en el artefacto **informe-safari**.
    - **ESLint**: `archivo:línea:columna  error  mensaje  (regla)`, agrupado por archivo. Cada mensaje de las reglas
      propias dice qué hacer. En GitHub, cada error sale además como anotación en la página de la ejecución (GitHub
      enseña las 10 primeras de cada paso), y el resumen trae los errores uno a uno y los avisos contados por regla,
@@ -719,7 +750,7 @@ remoto (`git push origin --delete <rama>`).
 4. Para ver qué pasó en el navegador: el artefacto **informe-navegador** (solo si falla) o **informe-app** (siempre,
    con los vídeos) de la ejecución (14 días) trae el informe de Playwright con una captura y la **traza** (`npx playwright show-trace trace.zip`, o arrastrarla a
    `trace.playwright.dev`), que deja ver la página paso a paso.
-5. Un fallo de un CDN (esm.sh, unpkg) o de una descarga sale como error de red y no tiene que ver con el cambio:
+5. Un fallo de una descarga (npm, el navegador de Playwright, los emuladores) sale como error de red y no tiene que ver con el cambio:
    se vuelve a lanzar con «Re-run failed jobs». En `main` también se puede: si mientras tanto llegó otro push, no
    publica (y lo dice; si lo que se vuelve a lanzar es «Publicar», falla con el motivo). Si el fallo se repite, ya
    no es casualidad.
@@ -751,12 +782,12 @@ Que todo esté en verde no quiere decir que la app funcione. Hoy no se prueba:
 - **las alertas de Google Cloud**: `test:errores` comprueba las líneas que escriben las funciones, no que la alerta las vea
   ni que llegue el correo. Se prueba a mano al crearlas (`backend.md`, «Registro de errores y alertas»);
 - **la web publicada, con sesión**: después de publicar se miran los archivos y que las páginas se pinten sin sesión, una vez.
-  No se entra en ninguna cuenta, y no hay una comprobación diaria: un CDN que se cae otro día no avisa. Tampoco se vigila
+  No se entra en ninguna cuenta, y no hay una comprobación diaria: si GitHub Pages se cae otro día, nadie avisa. Tampoco se vigila
   App Check: sus errores no cuentan, así que si se rompiera para todos (la clave, el dominio) seguiría en verde;
-- **otros navegadores**: solo Chromium. WebKit (parecido a Safari, no es un iPhone) queda como opción si da pocos falsos
-  fallos;
-- **el service worker** más allá de recargar una pestaña sin conexión (la prueba 6 de S2b): ni instalarlo, ni
-  actualizarlo, ni la app instalada;
+- **otros navegadores**: en WebKit (el motor de Safari, no es un iPhone), solo el arranque y la interfaz: ni `validacion/`, ni la app
+  con sesión, ni el service worker. En Firefox, nada;
+- **del service worker**, pasar de una versión publicada a otra (se prueba con copias viejas puestas a mano en el aparato, no con el
+  `sw.js` de antes) ni la app instalada;
 - **un `import` que no empieza la línea** o uno dinámico con una variable: el lector de las comprobaciones fijas no
   los ve (la app no escribe así, y el arranque y `validacion/` cubren lo que cargan);
 - **que un import por nombre corto exista**: ESLint no conoce el importmap (lo cubren las comprobaciones fijas y
@@ -791,7 +822,7 @@ Por eso `CLAUDE.md` mantiene que nada se sube sin verificarlo antes.
   ```
   # una carpeta fuera de OneDrive, con una copia de ci/
   npm ci
-  npx playwright install chromium
+  npx playwright install chromium   # y webkit, para el grupo «webkit»
   RAIZ_APP=<ruta del repositorio> PUERTO_PRUEBAS=8431 npx playwright test --project navegador
   ```
   `RAIZ_APP` dice qué carpeta servir y `PUERTO_PRUEBAS` qué puerto usar. Playwright arranca siempre su propio

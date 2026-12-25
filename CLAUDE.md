@@ -26,7 +26,8 @@ parecieran perdidos.
   nada de `functions/` ni al revés.
 - Otra excepción: `ci/` (las pruebas automáticas de GitHub Actions, con su `package.json`), igual: la app nunca
   importa nada de `ci/` ni al revés, y `ci/` no se publica.
-- Ninguna librería externa fuera de las del importmap (React, Firebase, lucide-react) y Babel.
+- Ninguna librería externa fuera de las que hay (React, Firebase, lucide-react y Babel). Son copias en `librerias/` que **no se
+  editan** ni se piden a otras webs; `adaptadores/` las entrega (`documentacion/arquitectura.md`, «Las librerías»).
 
 ## Dónde va cada cosa
 - `logica/`: cálculo puro, sin JSX ni React. Solo importa otros módulos de `logica/` (por nombre corto),
@@ -48,7 +49,7 @@ Mapa completo de módulos e imports reales: `documentacion/arquitectura.md`.
 | Módulo de `logica/` | `index.html` → `"x": "./logica/x.js"` · `validacion/index.html` → `"x": "../logica/x.js"` · `FILES_TO_CACHE` de `sw.js` |
 | Archivo de `ui/` | `ui/archivos.json` (no se toca ningún importmap) |
 | Cualquiera de los dos | Sube en uno `CACHE_NAME` de `sw.js` (una vez por push que añada archivos) |
-| Otra versión de una librería (importmaps, Babel, Firebase de `sw.js`) | Los dos importmaps a la vez y sube en uno `CACHE_CDN` de `sw.js` (si no, las copias viejas se quedan en cada dispositivo) |
+| Otra versión de una librería | Carpeta nueva en `librerias/` y sus rutas en las dos páginas, `adaptadores/` y `sw.js`: los pasos, en `documentacion/arquitectura.md`, «Las librerías» |
 | Pantalla nueva | Su destino en `PANTALLAS` (`ui/pantallas.jsx`) y su sitio en `ui/marco/navegacion.js` |
 | Pestaña nueva | Entrada en `pestanas` con icono de `lucide-react` y etiqueta `barra.*` en los 5 idiomas (máx. 5 por área) |
 
@@ -56,7 +57,7 @@ Mapa completo de módulos e imports reales: `documentacion/arquitectura.md`.
 archivo de `ui/` fuera de `archivos.json`, el grupo «Carga de la interfaz»; una pantalla huérfana, el grupo
 «Navegación por áreas»). Lo demás lo marcan las comprobaciones fijas de cada push
 (`node ci/comprobaciones-fijas.mjs`, también a mano): rutas con mayúsculas mal puestas, registros que faltan,
-librerías distintas entre páginas y `CACHE_NAME` o `CACHE_CDN` sin subir. Mover un archivo de `logica/` solo obliga
+librerías distintas entre páginas o pedidas a otra web y `CACHE_NAME` sin subir. Mover un archivo de `logica/` solo obliga
 a cambiar esas entradas (y su nombre en `ci/eslint-suppressions.json`, si está): dentro, todo se importa por nombre
 corto. Y ESLint, en cada push, lee el código: lo que casi seguro es un fallo (un nombre sin declarar, un hook en un
 `if`...), una función nueva demasiado enrevesada (complejidad cognitiva por encima de 15: se parte) y las reglas de

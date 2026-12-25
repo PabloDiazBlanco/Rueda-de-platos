@@ -46,7 +46,7 @@ La app no tiene bundler, ni `npm install`, ni `package.json`. El navegador hace 
 ```
 index.html
   │  <script type="importmap">  → react, firebase y los módulos de logica/ por nombre corto
-  │  Babel Standalone (CDN)     → transforma JSX al vuelo, sin paso de compilación
+  │  Babel Standalone           → transforma JSX al vuelo, sin paso de compilación
   ▼
 auth-bootstrap.jsx   (login, Firestore, App Check, puente con las Cloud Functions)
   │  cargador-ui.js: descarga, pasa por Babel y enlaza app.jsx + ui/ (import/export normales)
@@ -162,7 +162,7 @@ cambio, se despliegan a mano.
 
 | Pieza | Uso |
 |---|---|
-| **React 18** | UI, vía [esm.sh](https://esm.sh) — sin instalar nada |
+| **React 18** | UI. Como las demás librerías, una copia del archivo oficial en `librerias/`: ni se instala nada ni se pide a otra web |
 | **Babel Standalone** | transforma JSX en el navegador, en tiempo real |
 | **Firebase Auth** | login (email/contraseña y Google) |
 | **Firestore** | guardado de datos, un documento por usuario y clave |
