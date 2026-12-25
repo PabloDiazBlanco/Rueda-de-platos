@@ -117,6 +117,19 @@ function grupoDias() {
         },
       },
       {
+        // El 1-dic ya está en la cuenta, sin sello y con el detalle de una versión más nueva: subir la copia del móvil no lo vacía.
+        nombre: "Subir lo del móvil no toca un día que ya estaba, con su detalle",
+        ejecutar: () => {
+          const base = { ...pasar(null, activar(1)).doc, dias: { [MIO]: { regla: { flujo: 3 } } } };
+          const solo = pasar(base, importar([MIO]));
+          const conOtro = pasar(base, importar([MIO, "2026-11-02"], [MIO]));
+          return comparar(
+            { solo: solo.resultados, igual: solo.doc === base, conOtro: canon(conOtro.doc.dias) },
+            { solo: "hecha", igual: true, conOtro: canon({ [MIO]: { regla: { flujo: 3 }, relaciones: {} }, "2026-11-02": { regla: {} } }) }
+          );
+        },
+      },
+      {
         nombre: "Un día o un dato mal escritos, o una firma que no es un número, apartan la operación sin tocar nada",
         ejecutar: () => {
           const base = pasar(null, activar(1)).doc;
@@ -308,6 +321,14 @@ function grupoFirmas() {
             activo: retirar(u(1, "dar"), permiso(true, 1)), nunca: retirar(null, NUNCA), sinActivar: retirar(u(1, "dar"), NUNCA),
           },
           { normal: `2 retirar ${V}`, yaFirmada: null, otroAparato: null, activo: null, nunca: null, sinActivar: null }
+        ),
+      },
+      {
+        // El documento conoce ya la retirada (firma 2): no hay nada a medias. No se firma otra, y volver a dar es la 3.
+        nombre: "Con la última firma en «retirar» no se firma otra retirada, aunque el documento ya la conozca",
+        ejecutar: () => comparar(
+          { retirar: retirar(u(2, "retirar"), permiso(false, 2)), dar: dar(u(2, "retirar"), permiso(false, 2)) },
+          { retirar: null, dar: `3 dar ${V}` }
         ),
       },
       {
