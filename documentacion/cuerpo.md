@@ -27,7 +27,8 @@ gráficas, `local/ideas/esteticas/09-graficas.html`. El mapa corporal tiene su p
   |r| < 0,2 sin relación, 0,2-0,4 débil, 0,4-0,6 pista, ≥ 0,6 clara. La interfaz siempre dice que no implica
   causa.
 - **Un hueco es `null`, nunca un 0 inventado** (pasos vacíos = sin dato).
-- **El período solo vive en el dispositivo** (`localStorage`), nunca en la nube.
+- **El período, hoy, solo vive en el dispositivo** (`localStorage`). La lógica para llevarlo a la cuenta ya está escrita, sin
+  que ninguna pantalla la use todavía (abajo, «El período en la cuenta»).
 - **Criterio de gráficas**: verde = lo tuyo, mostaza = referencia, óxido = fuera de rango, gris = sin dato;
   varias variables, en verde, naranja, ciruela y café. Tocar escribe el valor en una línea fija (`Lectura`);
   botón verde «Gráfica»; un solo selector de rango (1 mes · 3 meses · 1 año · Todo).
@@ -63,6 +64,7 @@ gráficas, `local/ideas/esteticas/09-graficas.html`. El mapa corporal tiene su p
 |---|---|
 | `rueda-de-platos:cuerpo-diario-v1` | `{ version, dias: { "AAAA-MM-DD": { sueno?: { horas, calidad, sinRecorte? }, pasos? } }, _sellos? }`, en la versión 2 (abajo, «El sueño y la versión 2») |
 | `rueda-de-platos:informes-favoritos-v1` | `{ version, lista: [{ id, tipo: "pre" \| "cons", spec? }], _sellos? }` (las estrellas, en la cuenta) |
+| `rueda-de-platos:periodo-v1` | `{ version, permiso: { activo, version, firma, desde }, dias: { "AAAA-MM-DD": { regla?: {}, relaciones?: {} } }, _sellos? }` (abajo, «El período en la cuenta»; ninguna pantalla lo escribe todavía) |
 | `localStorage` `fooddraft:periodo-v1:<uid>` | `{ version, regla[], relaciones[] }` (con el `window.cuentaId` que pone `auth-bootstrap.jsx`, para que otra cuenta del mismo móvil no lo vea) |
 
 El peso vive en `data.pesoTracking` (clave principal, ver `datos.md`). `_sellos` es el campo técnico del motor de
@@ -184,6 +186,27 @@ Desde la versión 2 se guardan las de verdad:
   el perfil tiene sexo femenino** (`soloMujer`, ver `navegacion.md`). Calendario del mes para marcar días de
   regla y de relaciones, y siguiente inicio previsto = último inicio + distancia entre los dos últimos (28
   días con uno solo), sin más cálculo (`logica/periodo.js`). Aviso de que no es un método anticonceptivo.
+- **El período en la cuenta** (`logica/periodo.js`, desde «El período en la cuenta», y el libro de firmas de
+  `logica/consentimientos.js`; grupos «Período en la cuenta» de `validacion/periodo-nube-pruebas.js`). Reglas, operaciones y
+  firmas, **sin conectar**: falta la parte de las pantallas, y las dos se publican juntas.
+  - **Una ficha por día**, con cada dato como objeto y no como sí/no: hoy va vacío, y el día que se apunte el flujo será
+    `regla: { flujo: 2 }`. Un día sin nada no existe: quiere decir «no se apuntó», no «no hubo».
+  - **Permiso propio**, aparte del de salud: sin él no se guarda nada, y negarlo o retirarlo no cuesta la cuenta. El estado
+    vivo va dentro del documento (`permiso`), para que llegue a la vez a todos los aparatos; la prueba es el libro de firmas
+    (`datos.md`, «El permiso del período»).
+  - **Se comparan números de firma, no horas.** Lo que marca un aparato lleva el `desde` que veía; si el permiso se ha
+    retirado o es otro, se descarta. Con horas, un reloj adelantado traería de vuelta lo que se pidió borrar.
+  - **Marcar y quitar van por la cola**; dar el permiso, subir lo del móvil y borrar son directas (`sincronizacion.md`,
+    `motor.directa`): la cola se borra al cerrar sesión, y un borrado que solo estuviera ahí se podría perder.
+  - **Retirar vacía el documento, no lo borra**: el motor toma una clave que desaparece por una cuenta eliminada. Se van los
+    días, los sellos (llevan la fecha en el nombre) y cualquier campo que esta copia no conozca. Al quitar **un** día suelto,
+    su sello sí se queda hasta 400 días: sin él, otro aparato lo volvería a poner.
+  - **No se marca un día que no ha llegado** (`opDiaPeriodo`); quitar uno futuro que ya estuviera, sí.
+  - **La copia del móvil** (`queHacerConLaCopia`) se sube si el permiso nunca se ha retirado, y se quita sin subirla si se
+    retiró alguna vez. Subir no pisa: solo entran los días que no están y que nadie ha quitado.
+  - **Si crece** (síntomas, notas, flujo): con mucho detalle por día habrá que partirlo por años, como las comidas por meses
+    (un documento no pasa de 1 MiB); y si dos aparatos pueden cambiar a la vez dos detalles del mismo dato, cada detalle
+    necesitará su propio sello, porque hoy el sello es del dato entero y ganaría uno de los dos.
 - **Grupos sin entrenar** (G8; `ui/entreno/aviso-grupos.jsx`, solo en Entrenar; regla en `gruposSinEntrenar`,
   grupo «Aviso de actividad»): pecho, espalda, pierna, hombros y brazos (`GRUPO_DE_MUSCULO`; cuenta solo el
   músculo principal; abdomen y cardio, ninguno). Sale un grupo que se entrenaba y lleva 21 días o más sin

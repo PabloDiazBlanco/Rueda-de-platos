@@ -128,6 +128,7 @@ mis datos» y de los estudios: **si cambias la forma de algo guardado, actualíz
 | `rueda-de-platos:comidas-AAAA-MM-v1` | `useDatos`, **por el motor de sincronización** (R4, S5b): las comidas hechas de un mes, con la misma forma de dentro que `data-v1.comidasCompletadas`. Las escriben `ponerComida`/`quitarComida`, las dos de la despensa que marcan una comida y la mudanza (`pasarComidasAMeses`), todas en `logica/comidas-meses.js`; también las lee «Descargar mis datos» (`sincronizacion.md`, «Las comidas por meses en la app (S5b)») | 1 (`VERSIONES.comidasMes`; por su forma en `versionConocida`) | `migrarMesComidas` (con la clave) | sí, «Comidas por meses (R4, S5a/S5b)» |
 | `rueda-de-platos:cuerpo-diario-v1` | `useCuerpo`, **por el motor de sincronización** (R4, S1b: operaciones, cola y escucha en vivo; `sincronizacion.md`) | 2 | `migrarDiario` (`logica/cuerpo-diario.js`; de la 1 a la 2 no cambia ningún valor) | sí |
 | `rueda-de-platos:informes-favoritos-v1` | `useCuerpo`, por el motor de sincronización | 1 | `migrarFavoritos` | sí |
+| `rueda-de-platos:periodo-v1` | el motor de sincronización (`logica/periodo.js`); ninguna pantalla lo usa todavía (`cuerpo.md`, «El período en la cuenta») | 1 (`periodoCuenta`) | `migrarPeriodoCuenta` | sí, «Período en la cuenta» |
 | `rueda-de-platos:push-token-v1` | nadie: `auth-bootstrap.jsx` solo lo borra (texto plano; retirado, R8: las reglas ya no lo aceptan) | — | — | no |
 
 `data-v1` lleva `{ version, foods, ingredients, blocks, rules, perfil, perfilOnboardingDone, objetivos, pesoTracking,
@@ -391,6 +392,16 @@ alguna, enseña «Antes de empezar» (`ui/onboarding/antes-de-empezar.jsx`) con 
 - **Retirar el consentimiento de salud equivale a eliminar la cuenta** (sin esos datos la app no funciona): el botón
   de «Privacidad» lo explica, ofrece descargar antes una copia de los datos y abre la misma ventana de «Eliminar
   cuenta» de Ajustes, que borra `users/{uid}` entero, firmas incluidas. No hay un borrado aparte.
+- **El permiso del período** no es una de esas tres firmas: no se pide al entrar y se puede dar, retirar y volver a dar sin
+  perder la cuenta. Es un **libro numerado**, `periodo-1` a `periodo-99`: `{ tipo: "periodo", accion: "dar" | "retirar",
+  version, fecha }`. Qué toca firmar lo deciden `siguienteFirmaAlDar` y `siguienteFirmaAlRetirar`, comparando la última firma
+  con el `permiso` del documento (los dos pasos van por separado y uno puede quedarse a medias). Ninguna pantalla lo usa
+  todavía.
+  - **Lo que garantizan las reglas**: el libro empieza por «dar», no tiene huecos, no se reescribe ni se borra y lleva la hora
+    del servidor; y `periodo-v1` no se puede guardar en una cuenta que **no haya firmado nunca** (`exists(periodo-1)`).
+  - **Lo que no garantizan**: que el permiso siga dado ahora. Tras retirarlo, quien lo impide es la operación, en la misma
+    transacción que guarda. Las reglas no pueden abrir `value` (es un texto) ni buscar la última firma.
+  - **Cada firma es su propia transacción**: `exists` mira cómo estaba todo antes, así que dos seguidas en una se rechazan.
 - Una lectura de las firmas que falla no es «no ha firmado nada»: no se enseña la pantalla de firma, sino el error
   con «Reintentar», como en la carga de datos.
 - Pruebas: reglas en `functions/pruebas-reglas/` (`npm run test:reglas`) y decisiones de la app en `validacion/`
@@ -445,7 +456,7 @@ en el dispositivo desde el que se elimina, las claves de esa cuenta (las que aca
 | Clave | Qué es | ¿Por cuenta? |
 |---|---|---|
 | `fooddraft:entreno-borrador:<uid>`, `fooddraft:entreno-pendientes:<uid>` | Copias del entreno de antes de R4 · S3b (el borrador y la cola de sesiones sin confirmar en la nube). Ya no se escriben: la primera carga con S3b las pasa a la cola del motor y las borra en cuanto sus operaciones no están solo en memoria; cerrar sesión también las borra (`entreno.md`, regla de guardado 9) | sí |
-| `fooddraft:periodo-v1:<uid>` | Período (`migrarPeriodo`, `logica/periodo.js`); nunca va a la nube | sí |
+| `fooddraft:periodo-v1:<uid>` | Período (`migrarPeriodo`, `logica/periodo.js`): lo que usa hoy la pantalla | sí |
 | `fooddraft:pendientes:<uid>` | Cola del motor de sincronización: cambios aún sin confirmar en la nube, confirmados aún no vistos y apartados (`sincronizacion.md`; versión en `VERSIONES.colaSincro`). Sin cerrojos, una por pestaña, `fooddraft:pendientes:<pestaña>:<uid>` (la pestaña, en `sessionStorage`, `fooddraft:pestana`); una ilegible se guarda en `fooddraft:pendientes-ilegible:<uid>`. Se borra al cerrar sesión | sí |
 | `rueda-de-platos:migrated:<uid>` | Marca de la migración única desde `localStorage` | sí |
 | `fooddraft:verificacion-enviada:<uid>` | Cuándo se mandó desde aquí el último correo de verificación (`VerificarCorreoScreen`) | sí |

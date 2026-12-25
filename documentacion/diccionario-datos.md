@@ -68,7 +68,7 @@ día. De los datos, solo los entrenos llevan la suya propia, desde que se guarda
 |---|---|---|
 | Firebase Authentication | Email, contraseña cifrada, proveedor, uid | [1](#1-authentication) |
 | `users/{uid}` (Firestore) | Premium y cuotas de IA | [2](#2-usersuid-la-ficha-de-la-cuenta) |
-| `users/{uid}/consentimientos/` | Firmas: edad, términos, salud | [3](#3-usersuidconsentimientos-las-firmas) |
+| `users/{uid}/consentimientos/` | Firmas: edad, términos, salud y período | [3](#3-usersuidconsentimientos-las-firmas) |
 | `users/{uid}/avisos/push` | Buzón de las notificaciones | [4](#4-usersuidavisospush-el-buzón-de-avisos) |
 | `users/{uid}/keys/rueda-de-platos:data-v1` | Perfil, objetivos, peso, catálogo de comidas, listas (y las comidas hechas, hasta su mudanza a los meses) | [5](#5-data-v1-los-datos-principales) |
 | `keys/…comidas-AAAA-MM-v1` | Las comidas hechas de un mes (desde R4, S5b) | [5.4](#54-comidascompletadas) |
@@ -76,6 +76,7 @@ día. De los datos, solo los entrenos llevan la suya propia, desde que se guarda
 | `keys/…despensa-v1` | Lo que hay en casa | [7](#7-despensa-v1) |
 | `keys/…entreno-catalogo-v1`, `entreno-indice-v1`, `entreno-borrador-v1`, `entreno-AAAA-MM-v1` | Todo el entreno | [8](#8-entreno) |
 | `keys/…cuerpo-diario-v1`, `informes-favoritos-v1` | Sueño, pasos y favoritos de los informes | [9](#9-cuerpo) |
+| `keys/…periodo-v1` | Período, con su permiso (ninguna pantalla lo escribe todavía) | [9.3](#93-periodo-v1) |
 | `localStorage` del aparato | Período, cola del motor de sincronización, copias del entreno de antes de S3b, firma del buzón, comodidades | [10](#10-solo-en-el-aparato-localstorage) |
 
 Todas las claves de `keys/` llevan delante `rueda-de-platos:` (nombre histórico). Las acepta `firestore.rules`
@@ -125,6 +126,7 @@ retirar el consentimiento de salud se borra la cuenta entera, firmas incluidas.
 | `terminos-AAAA-MM-DD`, `salud-AAAA-MM-DD` · `tipo` | `terminos` o `salud` | texto | — | — | Sis · M | — |
 | ídem · `version` | Versión del texto aceptado (`VERSIONES`); también va en el nombre del documento | texto `AAAA-MM-DD` | nunca | — | Sis · M | La futura firma de estudios irá igual |
 | ídem · `fecha` | Cuándo firmó | hora del servidor | nunca | — | Sis · M | — |
+| `periodo-1` a `periodo-99` · `tipo`, `accion`, `version`, `fecha` | El libro del permiso del período, numerado y sin huecos: `periodo`; `dar` o `retirar`; la versión del texto; cuándo | textos y hora del servidor | sin `periodo-1` = nunca lo ha dado | s? (dice que se usa Período) | U y Sis · M | — |
 
 ## 4. `users/{uid}/avisos/push`: el buzón de avisos
 
@@ -580,6 +582,20 @@ mano. Salud: S. Migración `migrarDiario`. Va por el motor de sincronización en
 `{ version, lista, _sellos? }`: informes con estrella, `{ id, tipo: pre | cons, spec? }`, con `spec` = `{ pregunta,
 huecos, periodo, vista }` en los montados en el constructor. Preferencia (T); sin interés para estudios. Va por el motor
 de sincronización; `_sellos` (`{ "lista.<id>": [ms, id] }`) es técnico (T), como en 9.1, y no sale en la exportación.
+
+### 9.3 `periodo-v1`
+
+`{ version, permiso, dias, _sellos? }`. Ninguna pantalla lo escribe todavía: el período sigue en el aparato (sección 10).
+
+| Campo | Qué es | Tipo y unidad | Si falta | Salud |
+|---|---|---|---|---|
+| `permiso.activo`, `permiso.version` | Si hay permiso ahora y para qué texto | sí/no; texto `AAAA-MM-DD` | sin permiso | s? |
+| `permiso.firma`, `permiso.desde` | La firma más alta del libro que conoce el documento, y con cuál se abrió el permiso actual (1 = nunca se ha retirado) | número entero | 0 = ninguna | Técnico (T) |
+| `dias.<día local>.regla` | Día de regla. Objeto vacío; ahí irá el detalle (flujo) | objeto | no se apuntó, que **no es «no hubo»** | **S** |
+| `dias.<día local>.relaciones` | Día con relaciones sexuales | objeto | ídem | **VS** |
+| `_sellos` | Técnico (T), como en 9.1: `{ "dias.<fecha>.<dato>": [ms, id] }`. **Dice qué día y qué dato aunque ya se haya quitado**, hasta 400 días; retirar el permiso los borra todos | objeto | ningún cambio | **VS** |
+
+Para estudios, lo mismo que en la sección 10: la regla, solo con un consentimiento propio; `relaciones`, nunca.
 
 ---
 
