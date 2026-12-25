@@ -726,7 +726,9 @@ remoto (`git push origin --delete <rama>`).
    - **Pruebas de la app**: la prueba y la línea del paso que falla, con lo esperado y lo que había (el texto de un
      botón, por ejemplo), y una captura de cada pestaña abierta. «No se ha podido hablar con los emuladores» es que no
      estaban en marcha; «peticiones a la nube de Firebase», la red de seguridad: algo ha intentado hablar con el
-     Firebase de verdad.
+     Firebase de verdad. **Si fallan de golpe unas quince y en las capturas sale «Hemos actualizado la política de privacidad»**, es
+     que `POLITICA_ACTUALIZADA` (`logica/consentimientos.js`) es un día que aún no ha llegado (en la hora de GitHub, la UTC): para la
+     app, las cuentas recién creadas firmaron la política de antes. A la gente le pasaría lo mismo: no se publica antes de ese día.
    - **Mutación de lo nuevo**: en rojo solo si no ha podido medir. Lo normal es que `validacion/` no esté en verde
      sin mutar (se mira primero «En el navegador», que lo dice mejor), que el navegador no se abra
      en casi todos los mutantes, o que el gancho de `validacion/index.html` ya no se llame alrededor de cada caso (el
