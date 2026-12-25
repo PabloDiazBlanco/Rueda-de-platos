@@ -397,7 +397,8 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
   atrasado que solo abre la app no toca el historial; y un aparato en Tokio y otro en
   Madrid (`aparatos.abrir("B", { timezoneId })`) no se contestan: la zona solo se apunta al terminar el alta, abrir o volver.
 - `fecha-menu.spec.mjs` (la fecha del menú): se cambia en un aparato y se ve en el otro, también sin conexión y cerrando la pestaña; uno
-  acabado se repite como nuevo y se deshace; uno sin fecha sigue sin ella hasta que se dice; y el Menú simple tiene la suya. **Una prueba
+  acabado se repite como nuevo y se deshace; uno sin fecha sigue sin ella hasta que se dice; y el Menú simple tiene la suya. Y la compra sin los
+  días de antes del menú, con un menú y unas fechas fijas: lo que piden las dos listas, lo que se comparte, y que el menú sigue confirmado. **Una prueba
   que genera un menú y mira el día de hoy tiene que usar `estoyEnLaSemana(pagina, "Semana 1")`**: en sábado y domingo el menú nuevo
   empieza el lunes que viene, y sin eso fallaría solo los fines de semana.
 - `avisos-pulsados.spec.mjs` (las notificaciones push): cada mensaje se enseña una sola vez, y al pulsarlo se abre su pantalla, con la

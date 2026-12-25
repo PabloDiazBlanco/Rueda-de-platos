@@ -98,8 +98,21 @@ más es ya la versión 2 (la fecha del menú no lo ha necesitado: va dentro de c
     lunes nuevo va 14 días o más después de cuando se empezó **de verdad**, que sale de las comidas marcadas de ese menú
     (`inicioDeLoHecho`), no de la última fecha puesta. Así dos cambios seguidos de 7 días repiten, y un error de 14 solo se corrige. Lo
     marcado más de una semana antes de la fecha puesta es de una vuelta anterior y no cuenta. Sin nada marcado, hacia atrás o en un menú sin fecha, siempre es corregir. El Menú simple no marca comidas: ahí cuenta la fecha que tiene.
-  - Con fecha, la lista de la compra, lo que se comparte y «Ciclos anteriores» la dicen. **La cuenta de la compra no cambia**: una comida
-    pasada sin marcar sigue pendiente, porque tampoco se ha descontado de la despensa; quitarla escondería lo que falta a quien no marca.
+  - Con fecha, la lista de la compra, lo que se comparte y «Ciclos anteriores» la dicen.
+- **La compra no cuenta los días anteriores al día en que se generó el menú** (`huecosDeLaCompra`, `diasDeLaCompra`,
+  `logica/menu-fechas.js`: el único sitio con la regla; las dos listas). Generado un jueves, lo del lunes al miércoles ya ha pasado y nunca
+  se va a cocinar: pedirlo era comprar de más, sobre todo al hacer otro menú a mitad de semana.
+  - El día en que se genera cuenta entero, también de noche: la app no sabe a qué hora se come. Se lee en la hora del aparato.
+  - Lo que pasa **después** de generarlo y se queda sin marcar sigue contando: tampoco se ha descontado de la despensa, y quitarlo
+    escondería lo que falta a quien no marca.
+  - Hacen falta las dos fechas, `inicio` y el `generatedAt` de su entrada del historial. Si falta una, cuenta todo. También si se generó
+    después del último día del menú: es un reloj mal puesto, y si no la lista saldría vacía. Repetir un menú es generarlo ese día.
+  - `fechaConocida` recuerda y compara también `generatedAt`: sin eso, la lista saltaría un instante de 4 días a 7 al llegar el menú antes
+    que su historial.
+  - En pantalla (`lista-compra.jsx`): las fechas empiezan en el primer día que cuenta («Semana 1 · 24 dic – 27 dic»), también al compartir;
+    debajo, solo si se ha quitado algún día, «No cuenta los días anteriores a este menú» (no va en lo que se comparte). Una semana entera
+    de antes (se genera hoy y se dice «voy por la semana 2») conserva sus fechas y dice que ya había pasado, en vez de «No hace falta
+    comprar nada» o «No hay ningún menú». Compartir el **menú** sigue diciendo la semana entera (`semanaConFechas`).
 - **Tarjeta de macros del Menú completo** (`DayStatsPanel`, la «A sin aro»): el anillo cuenta solo el reparto
   de kcal entre macros; debajo, la pastilla del % de kcal; a la derecha, una barra por macro contra su
   objetivo (raya mostaza en el 100 %, escala hasta el 130 %, óxido por encima del 110 %). Sin objetivos, las
@@ -265,9 +278,14 @@ lo pasó a «X veces» no vuelve a poner el patrón.
 ## Limitaciones conocidas
 
 - La fecha del menú: la que se pone sola es una suposición (quien genera un jueves para la semana siguiente tiene que cambiarla); generar en
-  fin de semana quita de la vista el menú que aún se usa sábado y domingo («Deshacer» lo recupera, pero quita el nuevo); generado a mitad
-  de semana, la compra de esa semana cuenta también los días de antes de generarlo; cambiar la fecha no rehace el `fechaMenu` de lo ya
+  fin de semana quita de la vista el menú que aún se usa sábado y domingo («Deshacer» lo recupera, pero quita el nuevo); cambiar la fecha no rehace el `fechaMenu` de lo ya
   marcado; y un menú repetido conserva las raciones de hace dos semanas, aunque hayan cambiado los objetivos, y su `planificado` parte de ellas.
+- La compra sin los días de antes del menú: **a quien tacha la compra pero no marca lo que come, un menú nuevo a mitad de semana le puede
+  pedir de menos** (aceptado por Pablo). Con 100 g de arroz al día: el lunes compra 700, come 300 sin marcarlos y el jueves genera otro
+  menú, que necesita 1100. La despensa dice 700 y hay 400, así que el ciclo pide 400 cuando faltan 700. Antes acertaba por casualidad (los
+  300 de más que pedía eran los 300 sin marcar), y a quien sí marca le pedía 300 de más. En el Menú simple no pasa: no resta lo de casa.
+  Además, un reloj adelantado que no pase del final del menú puede quitar algún día de más (las fechas y la línea gris lo enseñan), y al
+  cambiar de zona horaria el día de generarlo puede bailar uno.
 - La fecha del menú, apuntado en su revisión y sin hacer (S2-S4):
   - pasar de día a medianoche con la app abierta (`useDiaDelMenu`) no tiene prueba automática: solo se ha probado a mano;
   - quitar el mediodía de `desdeElLunes` solo se notaría al oeste de Greenwich, y `validacion/` no se pasa con una zona americana;
