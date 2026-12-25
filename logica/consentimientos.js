@@ -253,7 +253,9 @@ export function siguienteFirmaAlDar(ultima, permiso, version = VERSION_TEXTO_PER
 }
 
 // Después de borrar, y al abrir Ajustes → Privacidad por si se quedó a medias. `permiso`: el del documento ya borrado
-// (recién borrado desde aquí, `permisoTrasBorrar` de logica/periodo.js: lo que se ve aún es lo de antes). Si entre tanto otro aparato ha vuelto a dar permiso, no toca firmar nada: esa retirada dejaría sin valor el permiso nuevo.
+// (recién borrado desde aquí, `permisoTrasBorrar` de logica/periodo.js: lo que se ve aún es lo de antes; si el borrado ha dado
+// «descartada», no se llama). Si entre tanto otro aparato ha vuelto a dar permiso, no toca firmar nada: esa retirada dejaría sin
+// valor el permiso nuevo.
 export function siguienteFirmaAlRetirar(ultima, permiso) {
   return retiradaSinFirmar(ultima, permiso) ? firmaPeriodo(ultima.n + 1, "retirar", ultima.version) : null;
 }

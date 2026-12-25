@@ -206,13 +206,13 @@ function grupoPermiso() {
     casos: [
       {
         // Los sellos llevan la fecha en el nombre: si quedara uno, seguiría escrito qué día hubo algo. Un campo que esta copia no
-        // conoce, también fuera.
+        // conoce, también fuera. Sin documento no hay nada que retirar: «descartada», y así no se firma una retirada.
         nombre: "Retirar vacía el documento: ni días, ni sellos, ni campos de una versión más nueva; solo queda el permiso",
         ejecutar: () => {
           const x = pasar({ ...conDatos(), sintomas: { [OTRO]: 1 } }, borrar(), borrar());
           return comparar(
             { r: x.resultados, doc: canon(x.doc), fechas: /2026-12/.test(JSON.stringify(x.doc)), sinDoc: pasar(null, borrar()).resultados },
-            { r: "aplicada,hecha", doc: canon({ version: 1, permiso: { activo: false, version: V, firma: 1, desde: 1 }, dias: {} }), fechas: false, sinDoc: "hecha" }
+            { r: "aplicada,hecha", doc: canon({ version: 1, permiso: { activo: false, version: V, firma: 1, desde: 1 }, dias: {} }), fechas: false, sinDoc: "descartada" }
           );
         },
       },
@@ -466,6 +466,32 @@ function grupoAparatos() {
           const queda = permisoTrasBorrar(antes, 1);
           const firma = siguienteFirmaAlRetirar({ n: 1, accion: "dar", version: V }, queda);
           return comparar({ r, igual: canon(queda) === canon(nube.doc(K).permiso), firma: `${firma.n} ${firma.datos.accion}` }, { r: "aplicada", igual: true, firma: "2 retirar" });
+        },
+      },
+      {
+        // Libro: dar (1), retirar (2), dar (3), con el permiso activo desde la 3. B se quedó sin red viendo el de la 1; al volver, manda
+        // retirar con lo que veía antes de que le llegue nada. Se descarta, el permiso nuevo y su día siguen, y la firma que le toca al
+        // documento de verdad es ninguna.
+        nombre: "Retirar con un permiso que ya no es el de ahora se descarta: ni borra ni deja nada que firmar",
+        ejecutar: async () => {
+          const { mundo, nube, B, a, b, directa, hacer } = await abrirDos();
+          await directa(a, activar(1));
+          await mundo.avanzar(MIN);
+          B.desconectar();
+          await directa(a, borrar());
+          await directa(a, activar(3));
+          await mundo.avanzar(MIN); // hasta que le llega la foto, A aún no ve el permiso nuevo y no puede marcar
+          hacer(a, poner(OTRO, "regla", 3));
+          await mundo.avanzar(MIN);
+          const vista = permisoDelPeriodo(b.motor.valor(K)).desde;
+          B.conectar();
+          const r = await directa(b, borrar(vista, 3));
+          await mundo.avanzar(MIN);
+          const ahora = permisoDelPeriodo(nube.doc(K));
+          return comparar(
+            { vista, r, listas: listas(nube.doc(K)), activo: ahora.activo, firma: siguienteFirmaAlRetirar({ n: 3, accion: "dar", version: V }, ahora) },
+            { vista: 1, r: "descartada", listas: `${OTRO}|`, activo: true, firma: null }
+          );
         },
       },
       {

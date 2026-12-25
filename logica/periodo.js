@@ -146,6 +146,8 @@ export const permisoDelPeriodo = (doc) => limpiarPermiso(doc && doc.permiso);
 // los dos para que una firma «dar» que no llegó a activarse no valga después para reactivar sin firmar otra vez. Lo usan
 // `borrarPeriodo` y la pantalla, que tiene que firmar la retirada en cuanto el servidor contesta: `motor.directa` no devuelve el
 // documento, y lo que se ve sigue siendo lo de antes hasta que llega la foto (`siguienteFirmaAlRetirar`, con esto).
+// **Solo vale si el borrado se ha hecho** («aplicada» o «hecha»): dice cómo queda, no si ha pasado. Con «descartada» no se firma
+// nada: el permiso que hay es otro, y una retirada encima lo dejaría activo con el libro diciendo que no.
 export function permisoTrasBorrar({ version, firma, desde }, ultima) {
   return { activo: false, version, firma: Math.max(firma, numeroDeFirma(ultima)), desde };
 }
@@ -246,12 +248,13 @@ export const OPERACIONES_PERIODO = {
   // lo que esta copia no conozca: aquí se borra todo, y conservar un campo de una versión más nueva sería dejar un rastro.
   // Con el permiso activo y un `desde` de antes no borra: alguien ha vuelto a darlo. Sin permiso activo vacía igual, sin mirar
   // `desde`: en un documento estropeado podrían quedar días, y al repetir un borrado la firma puede ser ya otra
-  // (`permisoTrasBorrar`). Si no cambia nada, el motor lo da por «hecha».
+  // (`permisoTrasBorrar`). Si no cambia nada, el motor lo da por «hecha». Sin documento, «descartada»: no hay permiso que
+  // retirar, y si otro aparato lo acaba de firmar y aún no lo ha activado, una retirada en medio lo estropearía.
   borrarPeriodo: {
     claves,
     soloDirecta: true,
     aplicar(estados, a) {
-      if (!estados[CLAVE_PERIODO]) return { resultado: HECHA };
+      if (!estados[CLAVE_PERIODO]) return { resultado: DESCARTADA };
       const antes = permisoDelPeriodo(estados[CLAVE_PERIODO]);
       if (antes.activo && a.desde !== antes.desde) return { resultado: DESCARTADA };
       const permiso = permisoTrasBorrar(antes, a.firma);
