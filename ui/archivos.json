@@ -10,6 +10,7 @@
   "ui/catalogo/modales.jsx",
   "ui/catalogo/platos.jsx",
   "ui/catalogo/reglas.jsx",
+  "ui/comun/a-medias.js",
   "ui/comun/avatar.jsx",
   "ui/comun/aviso-motor.jsx",
   "ui/comun/aviso-politica.jsx",

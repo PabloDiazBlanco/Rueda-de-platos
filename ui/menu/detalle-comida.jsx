@@ -162,7 +162,7 @@ export function MealDetailModal({ meal, data, onUpdateMeal, onUpsertRule, onClos
   const anyChanged = components.some((c) => c.raciones !== 1);
 
   return (
-    <ModalShell onClose={onClose} title={titulo}>
+    <ModalShell soloVer onClose={onClose} title={titulo}>
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         {components.map((c) => (
           <div

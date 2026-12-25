@@ -9,6 +9,7 @@ import { PesoLineChart, documentoSeguimiento } from "./grafica.jsx";
 import { Bascula } from "./bascula.jsx";
 import { BotonCompartir } from "../comun/compartir.jsx";
 import { FUENTE_TEXTO } from "../estilos.js";
+import { useAMedias } from "../comun/a-medias.js";
 
 // DIAS_SEMANA_CORTO (logica/peso.js) ya viene abreviado en español ("Dom","Lun"...) — para
 // traducirlo reusamos las claves "dia.X" (nombre completo) ya existentes: primero se pasa a
@@ -19,7 +20,7 @@ const DIA_CORTO_A_COMPLETO = {
 
 function RecordatorioPesoModal({ onClose, idioma }) {
   return (
-    <ModalShell onClose={onClose} title={t(idioma, "recordatorioPeso.titulo")}>
+    <ModalShell soloVer onClose={onClose} title={t(idioma, "recordatorioPeso.titulo")}>
       <p style={{ fontFamily: FUENTE_TEXTO, fontSize: 13, color: "var(--ink-soft)", lineHeight: 1.5, marginTop: 0 }}>
         {t(idioma, "recordatorioPeso.texto")}
       </p>
@@ -90,6 +91,7 @@ export function PesoView({ perfil, pesoTracking, onAddPeso, onUpdateConfig, onDi
   const [actualizarPesoToggle, setActualizarPesoToggle] = useState(true);
   const [pausando, setPausando] = useState(false);
   const [motivoPausa, setMotivoPausa] = useState("");
+  useAMedias(!!pesoInput.trim() || pausando);
 
   const hoy = new Date();
   const hoyISO = fechaISO(hoy);

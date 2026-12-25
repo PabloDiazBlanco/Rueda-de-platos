@@ -19,6 +19,7 @@ import { grupoDe, unirSuperserie, separarSuperserie, superserieCon } from "entre
 import { Field, inputStyle } from "../comun/modal.jsx";
 import { BackLink } from "../comun/tarjetas.jsx";
 import { FUENTE_TEXTO, FUENTE_TITULOS, FUENTE_MONO } from "../estilos.js";
+import { useSinGuardar } from "../comun/a-medias.js";
 import { BotonPrincipal, BotonTexto, TextoSuave, nombreDe, pesoAPantalla, formatoNumero, HojaInferior, OpcionHoja } from "./comun.jsx";
 import { HojaSuperserieCon } from "./superserie.jsx";
 import { SelectorEjercicio } from "./selector-ejercicio.jsx";
@@ -64,6 +65,7 @@ export function EditorRutinaView({ entreno, idioma, navegar, params }) {
   const [menu, setMenu] = useState(null); // índice del ejercicio con el ⋮ abierto
   const [superserieDe, setSuperserieDe] = useState(null); // índice del que busca pareja de superserie
   const [error, setError] = useState("");
+  useSinGuardar(rutina); // al guardar se sale de aquí
   const ajustes = entreno.ajustes;
 
   const cambiarEjercicio = (i, fn) => setRutina((r) => ({ ...r, ejercicios: r.ejercicios.map((re, k) => (k === i ? fn(re) : re)) }));

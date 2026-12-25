@@ -178,7 +178,7 @@ describe("Aviso para descongelar", () => {
     assert.deepEqual(enviados[0].tokens, ["ana-movil", "ana-portatil"]);
     assert.equal(enviados[0].notification.title, "Res a descongelar?");
     // La etiqueta, para quien lo enseña y para quien lo abre; y el día de mañana (el 5, jueves), para abrir ahí el menú.
-    assert.deepEqual(enviados[0].webpush, { notification: { tag: "aviso-descongelar" } });
+    assert.deepEqual(enviados[0].webpush, { notification: { tag: "aviso-descongelar", renotify: true } });
     assert.deepEqual(enviados[0].data, { tag: "aviso-descongelar", dia: "2026-11-05" });
     // Solo los buzones: ni los datos de nadie ni la búsqueda de antes en `keys`.
     assert.deepEqual(lecturas, ["todas las cuentas: avisos"]);
@@ -279,7 +279,7 @@ describe("Recordatorio de pesaje", () => {
     assert.deepEqual(enviados[0].tokens, ["ana-1", "ana-2"]);
     assert.equal(enviados[0].notification.title, "Toca pesarse");
     assert.match(enviados[0].notification.body, /^Hoxe/);
-    assert.deepEqual(enviados[0].webpush, { notification: { tag: "recordatorio-pesaje" } });
+    assert.deepEqual(enviados[0].webpush, { notification: { tag: "recordatorio-pesaje", renotify: true } });
     assert.deepEqual(enviados[0].data, { tag: "recordatorio-pesaje" });
 
     const datosLeidos = lecturas.filter((l) => l.startsWith("users/")).map((l) => l.split("/")[1]).sort();

@@ -20,6 +20,7 @@ import { estaPausada, siguienteSerie, grupoDe, ordenDeSeries } from "entreno-ses
 import { pasoEntreEjercicios } from "gimnasio";
 import { inputStyle } from "../comun/modal.jsx";
 import { useBloqueoScroll } from "../comun/bloqueo-scroll.js";
+import { useAMedias } from "../comun/a-medias.js";
 import { FUENTE_TEXTO, FUENTE_TITULOS, FUENTE_MONO } from "../estilos.js";
 import {
   reloj, duracionTexto, formatoNumero, textoPeso, nombreDe, HojaInferior, OpcionHoja, BotonPrincipal, BotonTexto,
@@ -107,6 +108,7 @@ export function SesionEnCurso({ entreno, idioma, onGuardado, navegar }) {
 
   usePantallaEncendida();
   useBloqueoScroll();
+  useAMedias(!!nota); // las series se guardan solas; la nota, solo con su botón
 
   if (!s) return null;
   const resumen = resumenSesion(s, entreno.ejercicioDe, entreno.pesoCorporal);

@@ -3718,26 +3718,38 @@ function grupoBuzonAvisos() {
       {
         nombre: "Al pulsar un aviso: el de pesaje abre el peso, y el de descongelar, el menú en el día del que habla",
         ejecutar: () => {
-          const con = (aviso, dia, cual = {}) => {
-            const r = destinoDeAviso({ aviso, dia }, { hoy: "2026-12-25", hayCompleto: true, haySimple: true, ...cual });
-            return r && `${r.destino}|${r.params ? r.params.dia : "-"}`;
+          // Hoy, viernes 25. Los menús duran 14 días desde su lunes: el del 21-dic llega al 3-ene; el del 23-nov acabó el 6-dic.
+          const NADA = { hueco: null, inicio: null };
+          const menu = (inicio) => ({ hueco: "h", inicio });
+          const DE_AHORA = menu("2026-12-21");
+          const ACABADO = menu("2026-11-23");
+          const con = (aviso, dia, completo = DE_AHORA, simple = DE_AHORA) => {
+            const r = destinoDeAviso({ aviso, dia }, { hoy: "2026-12-25", completo, simple });
+            return r && `${r.destino}|${r.params === null ? "sin params" : r.params.dia || "hoy"}`;
           };
           const D = "aviso-descongelar";
-          const soloSimple = { hayCompleto: false };
+          const MANANA = "2026-12-26";
           return comparar(
             {
-              pesaje: con("recordatorio-pesaje", ""), pesajeConDia: con("recordatorio-pesaje", "2026-12-26"),
-              manana: con(D, "2026-12-26"), trasMedianoche: con(D, "2026-12-25"), dosDiasDespues: con(D, "2026-12-24"),
+              pesaje: con("recordatorio-pesaje", ""), pesajeConDia: con("recordatorio-pesaje", MANANA),
+              manana: con(D, MANANA), trasMedianoche: con(D, "2026-12-25"), dosDiasDespues: con(D, "2026-12-24"),
               sinDia: con(D, ""), diaNulo: con(D, null), diaRaro: con(D, 20261226),
-              simple: con(D, "2026-12-26", soloSimple), sinNinguno: con(D, "2026-12-26", { hayCompleto: false, haySimple: false }),
-              soloCompleto: con(D, "2026-12-26", { haySimple: false }),
-              desconocido: con("aviso-de-otra-version", "2026-12-26"),
+              soloSimple: con(D, MANANA, NADA), sinNinguno: con(D, MANANA, NADA, NADA), soloCompleto: con(D, MANANA, DE_AHORA, NADA),
+              soloSimpleSinFecha: con(D, MANANA, NADA, menu(null)),
+              completoAcabado: con(D, MANANA, ACABADO), completoAcabadoYSinSimple: con(D, MANANA, ACABADO, NADA),
+              losDosAcabados: con(D, MANANA, ACABADO, ACABADO), acabadoYAvisoViejo: con(D, "2026-12-24", ACABADO),
+              completoSinEmpezar: con(D, MANANA, menu("2026-12-28")), completoSinFecha: con(D, MANANA, menu(null)),
+              desconocido: con("aviso-de-otra-version", MANANA),
             },
             {
-              pesaje: "perfil-peso|-", pesajeConDia: "perfil-peso|-",
-              manana: "menu|2026-12-26", trasMedianoche: "menu|2026-12-25", dosDiasDespues: "menu|-",
-              sinDia: "menu|-", diaNulo: "menu|-", diaRaro: "menu|-",
-              simple: "menu-simple|2026-12-26", sinNinguno: "menu|2026-12-26", soloCompleto: "menu|2026-12-26",
+              pesaje: "perfil-peso|sin params", pesajeConDia: "perfil-peso|sin params",
+              manana: "menu|2026-12-26", trasMedianoche: "menu|2026-12-25", dosDiasDespues: "menu|hoy",
+              sinDia: "menu|hoy", diaNulo: "menu|hoy", diaRaro: "menu|hoy",
+              soloSimple: "menu-simple|2026-12-26", sinNinguno: "menu|2026-12-26", soloCompleto: "menu|2026-12-26",
+              soloSimpleSinFecha: "menu-simple|2026-12-26",
+              completoAcabado: "menu-simple|2026-12-26", completoAcabadoYSinSimple: "menu|2026-12-26",
+              losDosAcabados: "menu|2026-12-26", acabadoYAvisoViejo: "menu-simple|hoy",
+              completoSinEmpezar: "menu-simple|2026-12-26", completoSinFecha: "menu|2026-12-26",
               desconocido: null,
             }
           );

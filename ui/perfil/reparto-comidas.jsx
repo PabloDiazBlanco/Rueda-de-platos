@@ -5,6 +5,7 @@ import { PRESETS_COMIDAS, repartoUniforme } from "objetivos";
 import { t } from "i18n";
 import { inputStyle } from "../comun/modal.jsx";
 import { FUENTE_TEXTO } from "../estilos.js";
+import { useSinGuardar } from "../comun/a-medias.js";
 
 // Reparto de comidas: destino propio en el menú lateral desde la Tanda 2, dentro de "Configuración
 // de comidas" — antes vivía al final de Perfil. Mismo contenido y misma lógica de siempre (Fase 4),
@@ -25,6 +26,7 @@ export function RepartoComidasView({ perfil, onSave, idioma }) {
   // solo se manda lo cambiado desde ella (R4, S2b; ui/estado/perfil.js). Lo demás del perfil puede haberlo cambiado otro
   // aparato mientras esta pantalla estaba abierta, y no se toca.
   const antes = useRef(perfil);
+  const yaGuardado = useSinGuardar([presetId, pesos]);
 
   function selectPreset(preset) {
     if (preset.id === presetId) return;
@@ -41,7 +43,10 @@ export function RepartoComidasView({ perfil, onSave, idioma }) {
     presetActual.meals.forEach((m) => { repartoComidas[m] = (Number(pesos[m]) || 0) / 100; });
     const nuevo = { ...perfil, presetComidas: presetId, repartoComidas };
     const r = onSave(nuevo, antes.current);
-    if (r === "aplicada" || r === "hecha") antes.current = nuevo;
+    if (r === "aplicada" || r === "hecha") {
+      antes.current = nuevo;
+      yaGuardado();
+    }
     setSaved(true);
   }
 

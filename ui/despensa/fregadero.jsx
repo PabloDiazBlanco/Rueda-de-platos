@@ -9,6 +9,7 @@ import React, { useState } from "react";
 import { Trash2, Plus } from "lucide-react";
 import { t } from "i18n";
 import { inputStyle, IconBtn } from "../comun/modal.jsx";
+import { useAMedias } from "../comun/a-medias.js";
 import { FUENTE_TEXTO } from "../estilos.js";
 import { MarcoPanel } from "./panel.jsx";
 import { TuberiaFregadero, BotellaFregadero, BOCA_BOTELLA } from "./dibujos.jsx";
@@ -24,6 +25,7 @@ const SUGERENCIAS = [
 // sugerencias que todavía no están pendientes.
 export function ListaLimpieza({ despensa, idioma }) {
   const [texto, setTexto] = useState("");
+  useAMedias(!!texto.trim());
   const lista = despensa.limpieza;
   const pendientes = new Set(lista.filter((c) => !c.comprado).map((c) => c.nombre.toLowerCase()));
   const ideas = SUGERENCIAS.map((k) => t(idioma, "despensa.limpieza.sug." + k)).filter((n) => !pendientes.has(n.toLowerCase()));

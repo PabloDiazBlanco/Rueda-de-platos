@@ -63,6 +63,7 @@ export function SelectorEjercicio({ entreno, idioma, titulo, multiple = true, on
       titulo={titulo || t(idioma, "entreno.ejercicios.elegirTitulo")}
       onCerrar={onCerrar}
       idioma={idioma}
+      soloVer={!elegidos.length}
       pie={multiple && (
         <BotonPrincipal disabled={!elegidos.length} onClick={() => onElegir(elegidos)}>
           {elegidos.length ? t(idioma, "entreno.ejercicios.anadirN", { n: elegidos.length }) : t(idioma, "entreno.ejercicios.anadir")}

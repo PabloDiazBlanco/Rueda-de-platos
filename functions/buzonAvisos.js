@@ -219,8 +219,8 @@ async function enviarAlBuzon(buzon, { titulo, cuerpo, etiqueta, dia }) {
     tokens: buzon.tokens,
     notification: { title: titulo, body: cuerpo },
     // La enseña la librería de Firebase, con esta etiqueta: un aviso sustituye al anterior del mismo tipo que siga sin mirar, no
-    // al del otro.
-    webpush: { notification: { tag: etiqueta } },
+    // al del otro. `renotify`: que suene también al sustituirlo; si no, el de hoy llegaría en silencio a quien no quitó el de ayer.
+    webpush: { notification: { tag: etiqueta, renotify: true } },
     // Lo que lee sw.js al pulsarla, para que la app abra la pantalla del aviso (logica/buzon-avisos.js, `destinoDeAviso`: si
     // cambia una etiqueta aquí, cambia allí). `dia`, el día del que habla («AAAA-MM-DD»), solo si habla de uno.
     data: dia ? { tag: etiqueta, dia } : { tag: etiqueta },

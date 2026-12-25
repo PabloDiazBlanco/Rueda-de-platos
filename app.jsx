@@ -22,6 +22,7 @@ import { useDespensa } from "./ui/estado/despensa.js";
 import { useEntreno } from "./ui/estado/entreno.js";
 import { useCuerpo } from "./ui/estado/cuerpo.js";
 import { useAvisoPulsado } from "./ui/estado/avisos.js";
+import { useHayAlgoAMedias } from "./ui/comun/a-medias.js";
 import { Shell, Header } from "./ui/marco/cabecera.jsx";
 import { DrawerMenu } from "./ui/marco/menu-lateral.jsx";
 import { BarraInferior, RELLENO_BARRA } from "./ui/marco/barra-inferior.jsx";
@@ -180,10 +181,12 @@ export default function RuedaDePlatos() {
     window.sincronizarBuzonAvisos({ idioma, pesaje: avisoPesaje, descongelar: avisoDescongelar, pesoVecesSemana, pesoPausado, ultimaPesada });
   }, [perfilListo, idioma, avisoPesaje, avisoDescongelar, pesoVecesSemana, pesoPausado, ultimaPesada]);
 
-  // Al pulsar una notificación, a la pantalla de la que habla (ui/estado/avisos.js). Lo que tape esa pantalla se aparta sin perder
-  // nada: el menú lateral se cierra y un entreno en curso se queda en su pastilla, como al minimizarlo.
-  useAvisoPulsado(perfilListo && !!data.perfilOnboardingDone, (aviso) => {
-    const a = destinoDeAviso(aviso, { hoy: fechaISO(new Date()), hayCompleto: !!menuCompleto.menu, haySimple: !!menuSimple.menu });
+  // Al pulsar una notificación, a la pantalla de la que habla (ui/estado/avisos.js). Con algo a medio escribir, espera a que se guarde
+  // o se cierre: cambiar de pantalla lo borraría. Lo que solo tapa se aparta: el menú lateral se cierra y un entreno en curso se
+  // queda en su pastilla, como al minimizarlo.
+  const algoAMedias = useHayAlgoAMedias();
+  useAvisoPulsado(perfilListo && !!data.perfilOnboardingDone && !algoAMedias, (aviso) => {
+    const a = destinoDeAviso(aviso, { hoy: fechaISO(new Date()), completo: menuCompleto.fecha, simple: menuSimple.fecha });
     if (!a) return;
     setDrawerOpen(false);
     entreno.ocultarSesion();

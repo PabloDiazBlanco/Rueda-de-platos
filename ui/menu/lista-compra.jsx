@@ -90,7 +90,7 @@ export function ListaCompraModal({ data, menu, menuWeek, inicio, listaCompra, on
   });
 
   return (
-    <ModalShell onClose={onClose} title={t(idioma, "listaCompra.titulo")}>
+    <ModalShell soloVer onClose={onClose} title={t(idioma, "listaCompra.titulo")}>
       <SelectorAlcance alcance={alcance} setAlcance={setAlcance} inicio={inicio} idioma={idioma} />
 
       {items.length === 0 ? (
@@ -197,7 +197,7 @@ export function ListaCompraNetaModal({ menu, menuWeek, inicio, despensa, onClose
   });
 
   return (
-    <ModalShell onClose={onClose} title={t(idioma, "listaCompra.titulo")}>
+    <ModalShell soloVer onClose={onClose} title={t(idioma, "listaCompra.titulo")}>
       <SelectorAlcance alcance={alcance} setAlcance={setAlcance} inicio={inicio} idioma={idioma} />
 
       {!confirmado && menu && (
