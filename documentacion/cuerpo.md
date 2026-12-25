@@ -120,7 +120,7 @@ Desde la versión 2 se guardan las de verdad:
   `cumplimientoMacrosMes`; una marcada «No comí» son 0 kcal conocidas, y con «Comí otra cosa» ese día no tiene kcal: `menu.md`),
   % de comidas hechas (las «No la hice» no lo son), entrenos, volumen (t), esfuerzo, duración, 1RM estimado por
   ejercicio, series por músculo, récords (por la fecha del índice), sueño, pasos y la fase del ciclo (**solo
-  si se pasa el período**, que vive en el dispositivo: `leerPeriodoLocal`, con perfil de mujer). Como mucho
+  si se pasa el período**, el de la cuenta y con perfil de mujer: `listasDelPeriodo`). Como mucho
   dos años hacia atrás (`primerDiaPosible`: el inicio de la semana de hace `DIAS_MAXIMOS` días). Las comidas van por meses
   (R4, S5b; `sincronizacion.md`): con premium, los informes y el constructor leen una vez los meses de esa ventana al entrar (y
   si cambia `comidasDesde`; sin premium no leen nada), y si alguno no se puede leer lo dice el aviso `cuerpo.mesesSinLeer`. Con comidas de antes de la ventana
