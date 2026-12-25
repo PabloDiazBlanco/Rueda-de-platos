@@ -20,12 +20,16 @@ const FILES_TO_CACHE = [
 ];
 
 // ---------- Las librerías (React, los iconos, Firebase y Babel) ----------
+// **Si algún día hubiera que hacer que todos los aparatos las descarguen otra vez** (una copia mala guardada), se cambia el nombre de
+// CACHE_LIBRERIAS: subir CACHE_NAME no basta, porque esta caché no se vacía con él.
+//
 // Son copias de las oficiales, en carpetas con la versión en el nombre: con ese nombre, el contenido no cambia nunca (lo
 // comprueba ci/ en cada push). Por eso van en una caché aparte y al revés que lo demás: se sirven del aparato sin preguntar.
 // Así, subir CACHE_NAME no vuelve a descargar 5 MB, y no hay ningún otro número que acordarse de subir: qué tiene que haber
 // lo dice esta lista. Al instalarse se pide lo que falte; al activarse se borra lo que ya no esté (`podarLibrerias`).
 //
-// La lista es exactamente los `.js` de librerias/ (lo comprueba ci/comprobaciones-fijas.mjs). Los adaptadores
+// La lista es exactamente los `.js` de librerias/ que se usan; los de la versión anterior, si siguen en el repositorio, no
+// (lo comprueba ci/comprobaciones-fijas.mjs). Los adaptadores
 // (adaptadores/) **no** van aquí, sino arriba: son código nuestro, y pueden cambiar sin que cambie la versión.
 const CACHE_LIBRERIAS = "fooddraft-librerias";
 const LIBRERIAS = [
@@ -219,8 +223,12 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(
     fetch(event.request, { cache: "no-cache" })
       .then((response) => {
-        const clone = response.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+        // Una respuesta de error (un 503, un 404 en mitad de una publicación) llega a la página, pero no se guarda: borraría la copia
+        // buena, y la app no abriría sin conexión. Con un adaptador (adaptadores/) sería React entero.
+        if (response.ok) {
+          const clone = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+        }
         return response;
       })
       .catch(() => caches.match(event.request))

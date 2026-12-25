@@ -4,7 +4,7 @@
 //   el fallo que obligó a separar adaptadores/ de librerias/: con un adaptador viejo la pantalla se queda en blanco;
 // - abrir cuando falta justo la copia que hace falta (el día que se cambia de versión, en la primera apertura manda todavía
 //   el service worker de antes, que no la conoce), y que una respuesta mala no se quede guardada para siempre;
-// - abrir sin conexión.
+// - abrir sin conexión, también después de que el servidor haya contestado con un error en un archivo nuestro.
 // Sin sesión y sin Firebase, como arranque.spec.mjs. La bienvenida no usa iconos, así que además se carga la interfaz entera con
 // `cargarApp`, que es lo que hace la app al entrar.
 import fs from "node:fs";
@@ -134,4 +134,26 @@ test("sin conexión: abre y carga la interfaz con lo guardado", async ({ context
   await bienvenida(page);
   expect(await cargarInterfaz(page)).toEqual(CARGADA);
   expect(vigilancia.errores.filter((e) => !/ERR_INTERNET_DISCONNECTED/.test(e))).toEqual([]);
+});
+
+test("un error del servidor en un archivo nuestro no borra la copia buena; lo nuevo y correcto, sí la sustituye", async ({ context }) => {
+  await (await conServiceWorker(context)).close();
+  const page = await context.newPage();
+  // Un adaptador, porque sin él no hay React: con el error guardado, la app no abriría sin conexión. El otro, uno que ha cambiado.
+  const NUEVO = fs.readFileSync(path.join(RAIZ, "logica/comun.js"), "utf8") + "\n// lo nuevo";
+  await context.route("**/adaptadores/react.js", (ruta) => ruta.fulfill({ status: 503, contentType: "text/html", body: "Vuelve luego" }));
+  await context.route("**/logica/comun.js", (ruta) => ruta.fulfill({ status: 200, contentType: "text/javascript", body: NUEVO }));
+  await page.goto("./manifest.json");
+  const estados = await page.evaluate(() => Promise.all(["adaptadores/react.js", "logica/comun.js"].map(async (r) => (await fetch(r)).status)));
+  expect(estados, "la página recibe lo que contesta el servidor").toEqual([503, 200]);
+  const deLaCopia = (ruta) => page.evaluate(async (r) => (await caches.match(r)).text(), ruta);
+  await expect.poll(() => deLaCopia("logica/comun.js")).toBe(NUEVO);
+  await page.waitForTimeout(500);
+  expect(await deLaCopia("adaptadores/react.js")).toContain("export default React");
+
+  await context.unrouteAll();
+  await context.setOffline(true);
+  await page.goto("./index.html");
+  await bienvenida(page);
+  expect(await cargarInterfaz(page)).toEqual(CARGADA);
 });
