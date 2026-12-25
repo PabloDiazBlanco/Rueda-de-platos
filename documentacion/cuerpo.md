@@ -212,7 +212,8 @@ Desde la versión 2 se guardan las de verdad:
     ve sigue siendo lo de antes hasta que llega la foto. **Si borrar da «descartada», no se firma nada**: el permiso que hay es
     otro. Activar da «descartada» si otro aparato ha retirado entre tanto: la pantalla no puede decir «guardado». Y recién
     activado, hasta que llega la foto, marcar un día se descarta: el calendario sale cuando el permiso **se ve**, no cuando
-    contesta el servidor. Mientras, sigue en «Guardando…».
+    contesta el servidor. Mientras, sigue en «Guardando…», y pasados 20 s dice además que está tardando (no que ha fallado: el
+    permiso puede estar ya guardado).
   - **Se retira en Ajustes → Privacidad** (`PermisoPeriodo`, `ui/ajustes/privacidad.jsx`), también con perfil de hombre: la pestaña
     ya no se ve, y sería la única forma de borrarlo. La ventana guarda el permiso que había al abrirla: si otro aparato lo ha
     vuelto a dar, no borra y lo dice. Al abrir Ajustes se firma la retirada que se quedara a medias. Si el
