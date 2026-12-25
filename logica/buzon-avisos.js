@@ -239,3 +239,33 @@ export function decidirAlSalir(firma) {
   if (typeof token !== "string" || token === "") return { quitar: null, firma: null };
   return { quitar: token, firma: { ...firma, token: null } };
 }
+
+// ---------- Al pulsar un aviso ----------
+// Cada aviso abre la pantalla de la que habla. Quien lo pulsa habla con el service worker (sw.js, `notificationclick`),
+// que no puede importar este módulo ni sabe qué pantallas hay: solo pasa a la app la etiqueta del aviso y, si la lleva, su
+// fecha. Si la app ya estaba abierta, con un mensaje; si hay que abrirla, detrás de la «#» de la dirección. Va ahí y no
+// como «?aviso=…» porque lo de detrás de la «#» no viaja al servidor y no cuenta para la caché: con «?», cada aviso
+// guardaría otra copia de index.html y, sin conexión, la app no se abriría desde un aviso.
+
+// Las etiquetas con las que mandan los avisos las funciones (functions/sendWeighInReminders.js y sendDefrostReminders.js).
+export const AVISO_PESAJE = "recordatorio-pesaje";
+export const AVISO_DESCONGELAR = "aviso-descongelar";
+
+// Lo que dice la «#» de la dirección: `{ aviso, dia }`, o null si no se ha abierto desde un aviso.
+export function avisoDeLaDireccion(hash) {
+  const campos = new URLSearchParams(String(hash || "").replace(/^#/, ""));
+  const aviso = campos.get("aviso");
+  return aviso ? { aviso, dia: campos.get("dia") } : null;
+}
+
+// Qué pantalla abre: `{ destino, params }`, o null con un aviso que esta copia no conoce (se queda donde estaba).
+// - El pesaje, la de peso.
+// - El de descongelar habla de las comidas de mañana, así que abre el menú en ese día (`dia`, el que puso la función al
+//   enviarlo: contado desde el envío y no desde que se pulsa, que puede ser pasada la medianoche). Un día que ya ha pasado
+//   no se pide: el menú se abre en hoy, como siempre. Quien solo usa el Menú simple va al simple.
+export function destinoDeAviso({ aviso, dia }, { hoy, hayCompleto, haySimple }) {
+  if (aviso === AVISO_PESAJE) return { destino: "perfil-peso", params: null };
+  if (aviso !== AVISO_DESCONGELAR) return null;
+  const vigente = typeof dia === "string" && dia >= hoy;
+  return { destino: !hayCompleto && haySimple ? "menu-simple" : "menu", params: vigente ? { dia } : null };
+}

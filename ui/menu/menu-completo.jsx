@@ -23,9 +23,9 @@ import { SelectorDia, TarjetaDia, diaDeHoy } from "./selector-dia.jsx";
 import { FechaDelMenu, useDiaDelMenu } from "./fecha-menu.jsx";
 import { FUENTE_TEXTO } from "../estilos.js";
 
-export function MenuView({ menu, onGenerate, generando, onUndo, puedeDeshacer, menuWeek: semanaGuardada, setMenuWeek: guardarSemana, fecha, onInicio, onRepetir, history, data, datos, onUpdateMeal, objetivos, onUpsertRule, despensa, idioma }) {
+export function MenuView({ menu, onGenerate, generando, onUndo, puedeDeshacer, menuWeek: semanaGuardada, setMenuWeek: guardarSemana, fecha, diaPedido, onInicio, onRepetir, history, data, datos, onUpdateMeal, objetivos, onUpsertRule, despensa, idioma }) {
   // La semana y el día que se enseñan (uno solo a la vez); al abrir la pantalla, hoy.
-  const { hoy: hoyISO, semana: menuWeek, dia, fechaDe, esHoy, elegirSemana, elegirDia } = useDiaDelMenu({ fecha, semana: semanaGuardada, setSemana: guardarSemana });
+  const { hoy: hoyISO, semana: menuWeek, dia, fechaDe, esHoy, elegirSemana, elegirDia } = useDiaDelMenu({ fecha, semana: semanaGuardada, setSemana: guardarSemana, diaPedido });
   // Las comidas van por meses desde R4 · S5b: lo marcado de cada hueco del menú puede estar en cualquier mes desde que se generó
   // (con «Deshacer» vuelve un menú más viejo). Se usan esos meses mientras se ve el menú (el actual y el anterior ya los tiene
   // useDatos). El mes de `generatedAt` (UTC) se saca en hora local, como las fechas de las comidas: si no, un menú generado en

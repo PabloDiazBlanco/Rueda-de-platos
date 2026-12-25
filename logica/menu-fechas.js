@@ -66,6 +66,14 @@ export function posicionEn(inicio, hoy) {
   return { estado: "dentro", semana: hoy < sumarDias(inicio, 7) ? 1 : 2, dia: deHoy };
 }
 
+// Dónde cae un día que se pide desde fuera (el de un aviso, ui/estado/avisos.js): `{ semana, dia }`, o null si no es una fecha, si el
+// menú no tiene la suya o si ese día no es de este menú.
+export function posicionDelDiaPedido(inicio, fecha) {
+  if (!inicio || !fecha || sumarDias(fecha, 0) !== fecha || !estaEnElMenu(inicio, fecha)) return null;
+  const { semana, dia } = posicionEn(inicio, fecha);
+  return { semana, dia };
+}
+
 // La fecha de un menú nuevo si nadie dice otra: esta semana o, en sábado y domingo, la que viene, que es para la que se suele hacer
 // (el mismo criterio con que «No la hice» trata un menú sin fecha, logica/comida-real.js).
 export const inicioPorDefecto = (hoy) => (desdeElLunes(hoy) >= 5 ? sumarDias(lunesDe(hoy), 7) : lunesDe(hoy));

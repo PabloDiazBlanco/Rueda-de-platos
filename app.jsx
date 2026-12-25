@@ -11,7 +11,7 @@ import { fechaISO, esDiaSugeridoPeso, esCambioRadical, calcularTendenciaPeso, ev
 import { resumenNutrientesSemana } from "salud-publica";
 import { calcularResumenMensual, pesoEnMes } from "resumen-mensual";
 import { t, guardarIdiomaLocal } from "i18n";
-import { datosPesajeBuzon } from "buzon-avisos";
+import { datosPesajeBuzon, destinoDeAviso } from "buzon-avisos";
 import { anioDeclarado } from "consentimientos";
 import { useDatos, usePremium, useCargaInicial, useVersionMayor, useEstadoMotor } from "./ui/estado/datos.js";
 import { useMenu, MENU_COMPLETO, MENU_SIMPLE } from "./ui/estado/menu.js";
@@ -21,6 +21,7 @@ import { usePeso } from "./ui/estado/peso.js";
 import { useDespensa } from "./ui/estado/despensa.js";
 import { useEntreno } from "./ui/estado/entreno.js";
 import { useCuerpo } from "./ui/estado/cuerpo.js";
+import { useAvisoPulsado } from "./ui/estado/avisos.js";
 import { Shell, Header } from "./ui/marco/cabecera.jsx";
 import { DrawerMenu } from "./ui/marco/menu-lateral.jsx";
 import { BarraInferior, RELLENO_BARRA } from "./ui/marco/barra-inferior.jsx";
@@ -178,6 +179,16 @@ export default function RuedaDePlatos() {
     if (!perfilListo || typeof window.sincronizarBuzonAvisos !== "function") return;
     window.sincronizarBuzonAvisos({ idioma, pesaje: avisoPesaje, descongelar: avisoDescongelar, pesoVecesSemana, pesoPausado, ultimaPesada });
   }, [perfilListo, idioma, avisoPesaje, avisoDescongelar, pesoVecesSemana, pesoPausado, ultimaPesada]);
+
+  // Al pulsar una notificación, a la pantalla de la que habla (ui/estado/avisos.js). Lo que tape esa pantalla se aparta sin perder
+  // nada: el menú lateral se cierra y un entreno en curso se queda en su pastilla, como al minimizarlo.
+  useAvisoPulsado(perfilListo && !!data.perfilOnboardingDone, (aviso) => {
+    const a = destinoDeAviso(aviso, { hoy: fechaISO(new Date()), hayCompleto: !!menuCompleto.menu, haySimple: !!menuSimple.menu });
+    if (!a) return;
+    setDrawerOpen(false);
+    entreno.ocultarSesion();
+    navegar(a.destino, a.params && { ...a.params, visita: Date.now() });
+  });
 
   // Antes que el error de carga: con datos de una versión más nueva, los cargadores también fallan (su lectura no
   // pasa), pero reintentar no lo arreglaría; lo que hace falta es la versión nueva de la app. Los hooks siguen

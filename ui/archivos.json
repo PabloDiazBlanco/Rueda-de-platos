@@ -75,6 +75,7 @@
   "ui/entreno/sesion.jsx",
   "ui/entreno/superserie.jsx",
   "ui/entreno/terminar.jsx",
+  "ui/estado/avisos.js",
   "ui/estado/catalogo.js",
   "ui/estado/cuerpo.js",
   "ui/estado/datos.js",

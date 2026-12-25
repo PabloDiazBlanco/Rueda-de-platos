@@ -172,8 +172,7 @@ exports.sendWeighInReminders = onSchedule(
 
         const { titulo, cuerpo } = TEXTOS_PUSH[buzon.idioma] || TEXTOS_PUSH.es;
         try {
-          // Sin etiqueta: sw.js usa «recordatorio-pesaje» por defecto.
-          const { enviados, fallidos } = await enviarAlBuzon(buzon, { titulo, cuerpo });
+          const { enviados, fallidos } = await enviarAlBuzon(buzon, { titulo, cuerpo, etiqueta: "recordatorio-pesaje" });
           pasada.enviados += enviados;
           pasada.fallidos += fallidos;
           logger.info(`${uid}: recordatorio enviado a ${enviados} de ${buzon.tokens.length} aparato(s) (${segun})`);

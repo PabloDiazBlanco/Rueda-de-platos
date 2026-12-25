@@ -214,10 +214,17 @@ async function recorrerBuzones(campo, nombre, tratar) {
 // siguiente aviso, y una línea `ERROR` manda un correo a quien mantiene la app. Lo que sí hay que ver es que no salga
 // ninguno: eso se mira al acabar la pasada (avisarSiNoHaSalidoNinguno).
 // Devuelve cuántos aparatos lo recibieron, cuántos se quitaron y a cuántos no se ha podido enviar.
-async function enviarAlBuzon(buzon, { titulo, cuerpo, etiqueta }) {
-  const mensaje = { tokens: buzon.tokens, notification: { title: titulo, body: cuerpo } };
-  // `data.tag` le dice a sw.js con qué etiqueta mostrarla, para que un aviso no sustituya al otro.
-  if (etiqueta) mensaje.data = { tag: etiqueta };
+async function enviarAlBuzon(buzon, { titulo, cuerpo, etiqueta, dia }) {
+  const mensaje = {
+    tokens: buzon.tokens,
+    notification: { title: titulo, body: cuerpo },
+    // La enseña la librería de Firebase, con esta etiqueta: un aviso sustituye al anterior del mismo tipo que siga sin mirar, no
+    // al del otro.
+    webpush: { notification: { tag: etiqueta } },
+    // Lo que lee sw.js al pulsarla, para que la app abra la pantalla del aviso (logica/buzon-avisos.js, `destinoDeAviso`: si
+    // cambia una etiqueta aquí, cambia allí). `dia`, el día del que habla («AAAA-MM-DD»), solo si habla de uno.
+    data: dia ? { tag: etiqueta, dia } : { tag: etiqueta },
+  };
   const respuesta = await getMessaging().sendEachForMulticast(mensaje);
 
   const caducados = [];

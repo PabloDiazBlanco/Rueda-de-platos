@@ -38,14 +38,18 @@ exports.sendDefrostReminders = onSchedule(
     timeoutSeconds: 540,
     memory: "512MiB",
   },
-  async () => {
+  async (evento) => {
+    // Mañana, para que al pulsar el aviso el menú se abra en ese día. Desde la hora programada y no desde la del reloj, como en
+    // sendWeighInReminders.js. Las 21:30 de Madrid caen siempre en el mismo día en UTC (20:30 en invierno, 19:30 en verano).
+    const programado = evento && evento.scheduleTime ? new Date(evento.scheduleTime) : new Date();
+    const manana = new Date(programado.getTime() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
     let avisados;
     const pasada = { enviados: 0, fallidos: 0 }; // aparatos, sumando todas las cuentas
     try {
       avisados = await recorrerBuzones("descongelar", "Aviso para descongelar", async (buzon) => {
         const { titulo, cuerpo } = TEXTOS_PUSH[buzon.idioma] || TEXTOS_PUSH.es;
         try {
-          const { enviados, fallidos } = await enviarAlBuzon(buzon, { titulo, cuerpo, etiqueta: "aviso-descongelar" });
+          const { enviados, fallidos } = await enviarAlBuzon(buzon, { titulo, cuerpo, etiqueta: "aviso-descongelar", dia: manana });
           pasada.enviados += enviados;
           pasada.fallidos += fallidos;
           logger.info(`${buzon.uid}: aviso para descongelar enviado a ${enviados} de ${buzon.tokens.length} aparato(s)`);

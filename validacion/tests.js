@@ -82,7 +82,7 @@ import {
 import {
   MAX_DISPOSITIVOS, quiereAvisos, firmaBuzon, buzonAlDia, tokensConSitio, claveFirmaBuzon, claveTokenDeAntesBorrado,
   CLAVE_ESTRENAR_TOKEN, estadoDelPermiso, avisoEsteAparato, planSincronizacion, decidirBuzon, firmaAlQuitarAvisos,
-  decidirAlSalir, datosPesajeBuzon, camposBuzon,
+  decidirAlSalir, datosPesajeBuzon, camposBuzon, avisoDeLaDireccion, destinoDeAviso,
 } from "buzon-avisos";
 import {
   EDAD_MINIMA, EDAD_MAXIMA, VERSIONES, TIPOS, idsConsentimientos, consentimientosPendientes, evaluarAnioNacimiento,
@@ -3715,6 +3715,47 @@ function grupoBuzonAvisos() {
   return {
     grupo: "Avisos: el buzón de las notificaciones",
     casos: [
+      {
+        nombre: "Al pulsar un aviso: el de pesaje abre el peso, y el de descongelar, el menú en el día del que habla",
+        ejecutar: () => {
+          const con = (aviso, dia, cual = {}) => {
+            const r = destinoDeAviso({ aviso, dia }, { hoy: "2026-12-25", hayCompleto: true, haySimple: true, ...cual });
+            return r && `${r.destino}|${r.params ? r.params.dia : "-"}`;
+          };
+          const D = "aviso-descongelar";
+          const soloSimple = { hayCompleto: false };
+          return comparar(
+            {
+              pesaje: con("recordatorio-pesaje", ""), pesajeConDia: con("recordatorio-pesaje", "2026-12-26"),
+              manana: con(D, "2026-12-26"), trasMedianoche: con(D, "2026-12-25"), dosDiasDespues: con(D, "2026-12-24"),
+              sinDia: con(D, ""), diaNulo: con(D, null), diaRaro: con(D, 20261226),
+              simple: con(D, "2026-12-26", soloSimple), sinNinguno: con(D, "2026-12-26", { hayCompleto: false, haySimple: false }),
+              soloCompleto: con(D, "2026-12-26", { haySimple: false }),
+              desconocido: con("aviso-de-otra-version", "2026-12-26"),
+            },
+            {
+              pesaje: "perfil-peso|-", pesajeConDia: "perfil-peso|-",
+              manana: "menu|2026-12-26", trasMedianoche: "menu|2026-12-25", dosDiasDespues: "menu|-",
+              sinDia: "menu|-", diaNulo: "menu|-", diaRaro: "menu|-",
+              simple: "menu-simple|2026-12-26", sinNinguno: "menu|2026-12-26", soloCompleto: "menu|2026-12-26",
+              desconocido: null,
+            }
+          );
+        },
+      },
+      {
+        nombre: "El aviso que viene en la «#» de la dirección, y nada si no se ha abierto desde uno",
+        ejecutar: () => {
+          const v = (hash) => { const a = avisoDeLaDireccion(hash); return a && `${a.aviso}|${a.dia}`; };
+          return comparar(
+            {
+              conDia: v("#aviso=aviso-descongelar&dia=2026-12-26"), sinDia: v("#aviso=recordatorio-pesaje&dia="), sinCampo: v("#aviso=recordatorio-pesaje"),
+              vacia: v(""), otra: v("#dia=2026-12-26"), nada: v(undefined),
+            },
+            { conDia: "aviso-descongelar|2026-12-26", sinDia: "recordatorio-pesaje|", sinCampo: "recordatorio-pesaje|null", vacia: null, otra: null, nada: null }
+          );
+        },
+      },
       {
         nombre: "Hace falta buzón si hay al menos un aviso activado",
         ejecutar: () => comparar(
