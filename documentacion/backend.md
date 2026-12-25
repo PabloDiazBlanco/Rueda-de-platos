@@ -196,7 +196,7 @@ repositorio: es un documento interno. Aquí, solo cómo funciona el script.
   sale como objeto y las marcas de tiempo como texto ISO 8601; lo demás, tal cual se guarda (los nombres, los de
   `diccionario-datos.md`, que es la explicación que se entrega; el archivo lleva al principio un texto en español e
   inglés que lo enlaza). Los campos técnicos del motor (`_sellos`...) no se quitan; el texto dice qué son. El período
-  no está (vive solo en el aparato), ni los datos de pago, que guarda Stripe (el texto dice que se pueden pedir). A quien **pueda entrar** en la app, «Descargar mis datos» le da lo mismo en un
+  sale como las demás claves; no están los datos de pago, que guarda Stripe (el texto dice que se pueden pedir). A quien **pueda entrar** en la app, «Descargar mis datos» le da lo mismo en un
   formato más cómodo (con tablas y Excel): el script es para quien no puede.
 - **`borrar`** hace lo mismo que «Eliminar cuenta» (`borrarCuenta.js`): cancela en Stripe lo vivo (si falla, o si la
   cuenta guarda datos de Stripe y no hay clave, **no borra nada**), borra `users/{uid}` entero, la cuenta de Auth y otra

@@ -31,8 +31,9 @@ no queda ninguna clave de la nube fuera del motor. El motor lo hizo S1a. **Y las
 aprobado por Pablo el 29-nov). Fue en dos partes: **S5a**, la lógica sin conectar (abajo, «Las comidas por meses (S5a)»), y
 **S5b**, conectarla (abajo, «Las comidas por meses en la app (S5b)»). Cada clave va por
 un solo camino; lo que toca a la vez `data-v1` y la despensa (marcar una comida, borrar un alimento) son, desde S4b, operaciones
-de las dos claves. **Y el período (`periodo-v1`)** está en el registro, con sus cinco operaciones, pero ninguna pantalla las
-manda todavía (`cuerpo.md`, «El período en la cuenta»). Al estar en el registro, ya se escucha al abrir la app.
+de las dos claves. **Y el período (`periodo-v1`)** está en el registro con sus cinco operaciones: marcar y quitar un día van por la
+cola; activar el permiso, subir lo del móvil y borrar son directas (`cuerpo.md`, «El período en la cuenta»). Es la única clave cuya
+lectura ilegible no impide abrir la app (`usePeriodo`).
 
 **S4 va en dos partes, por área** (diseño en `local/auditoria-2026-11/16-r4-s4-menus-despensa.md`, aprobado por Pablo el
 28-nov): S4a, los menús (abajo, «Los menús en el motor»); S4b, la despensa y lo que toca a la vez `data-v1` y la despensa
@@ -986,8 +987,8 @@ la exportación), la despensa con recuentos en medio y dos aparatos que cambian 
 versión 2, una copia de la app sin actualizar (con su migración y sus operaciones de antes: otro aparato, uno sin conexión que se actualiza
 después y otra pestaña del mismo) y los pasos de otros días.
 
-`validacion/periodo-nube-pruebas.js` (cuatro grupos «Período en la cuenta»): los días, dar y retirar el permiso, el libro de firmas y
-dos aparatos (uno sin conexión mientras el otro retira y vuelve a dar, con el reloj en hora, adelantado y atrasado).
+`validacion/periodo-nube-pruebas.js` (cinco grupos «Período en la cuenta»): los días, dar y retirar el permiso, el libro de firmas, los pasos de dar,
+retirar y subir la copia cortados en cada punto, y dos aparatos (uno sin conexión mientras el otro retira y vuelve a dar, con el reloj en hora, adelantado y atrasado).
 
 `validacion/entreno-plan-pruebas.js` (cuatro grupos «Lo planificado del entreno»): lo que se guarda al empezar, 300 entrenos al azar en los que
 el plan no cambia y las cuentas cuadran, el camino por el borrador, el mes y una corrección, lo que se compara y la descarga.

@@ -217,7 +217,8 @@ comida-real.js         lo comido de verdad («Cambié algo», «No la hice») y 
                          macrosPlanificadas, totalesDiaReal, necesidadesComidaReal; estaHecha, macrosDe y
                          respuestaDe, para leer una marca
 periodo.js             período: inicios de regla y predicción del siguiente; y el de la cuenta: su forma, su
-                         migración, sus operaciones y qué hacer con la copia del móvil
+                         migración, sus operaciones, qué hacer con la copia del móvil y los pasos de dar y
+                         retirar el permiso
 nevera.js              colocación de la nevera dibujada: huecoDe, formaDe, esBebida, repartirEnHuecos,
                          dibujoPropio, frutasDelFrutero
 entreno-ejercicios.js  tipos de ejercicio y de serie, músculos, equipos, biblioteca semilla (80),
@@ -355,9 +356,9 @@ nada:
 | `resumen-mensual` | comida-real (`estaHecha`, `macrosDe`), decisiones |
 | `cuerpo-series` | comida-real (`estaHecha`, `macrosDe`), entreno-calculo, periodo |
 | `gimnasio` | entreno-calculo (fechas) |
-| `periodo` | versiones, sincro-sellos (`gana`, `conSello`), sincro-operaciones (los resultados) |
+| `periodo` | versiones, sincro-sellos (`gana`, `conSello`), sincro-operaciones (los resultados), consentimientos (qué firma toca) |
 | `buzon-avisos` | peso (`fechaISO`, `PESO_FRECUENCIAS`), menu-fechas (`posicionDelDiaPedido`) |
-| `exportacion` | comida-real (`estaHecha`, `respuestaDe`), cuerpo-diario (`puedeSerRecorte`), decisiones (`entradasDecisiones`), entreno-calculo, entreno-ejercicios, entreno-nombres, entreno-plan, i18n, objetivos (`PRESETS_COMIDAS`, solo el orden de las comidas), xlsx, despensa (`despensaVacia`, para una cuenta sin despensa) |
+| `exportacion` | comida-real (`estaHecha`, `respuestaDe`), cuerpo-diario (`puedeSerRecorte`), decisiones (`entradasDecisiones`), entreno-calculo, entreno-ejercicios, entreno-nombres, entreno-plan, i18n, objetivos (`PRESETS_COMIDAS`, solo el orden de las comidas), xlsx, despensa (`despensaVacia`, para una cuenta sin despensa), periodo (`listasDelPeriodo`) |
 | `xlsx` | zip |
 | `sincro-operaciones` | sincro-sellos |
 | `cuerpo-diario` | versiones, sincro-sellos (`gana`, `conSello`), sincro-operaciones (los resultados) |
