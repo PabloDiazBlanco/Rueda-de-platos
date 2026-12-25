@@ -258,10 +258,10 @@ const PANTALLAS = {
 
   // Con `params: { seccion: "entreno" }` se abre ya en los ajustes de entreno (que viven aquí desde el
   // 25-oct-2026; antes eran el destino `entreno-ajustes`, que ya no existe).
-  ajustes: ({ data, idioma, perfil, entreno, cuerpo, olvidarPantalla, params }) => (
+  ajustes: ({ data, idioma, perfil, entreno, cuerpo, params }) => (
     <SettingsView
       perfil={data.perfil} data={data} onSave={perfil.savePerfil} onRepetirCuestionario={perfil.repetirCuestionarioCatalogo}
-      entreno={entreno} periodo={cuerpo.periodo} onPeriodoBorrado={() => olvidarPantalla("cuerpo-periodo")} params={params} idioma={idioma}
+      entreno={entreno} periodo={cuerpo.periodo} params={params} idioma={idioma}
     />
   ),
 

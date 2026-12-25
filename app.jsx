@@ -58,6 +58,7 @@ export { PantallaAntesDeEmpezar };
 // al tocar un área en el menú lateral se vuelva adonde se estaba. Es una comodidad del dispositivo (como
 // la vista elegida de la despensa), no un dato de la cuenta: va en localStorage y, si falla, no pasa nada.
 const CLAVE_ULTIMA_PANTALLA = "fooddraft:ultima-pantalla";
+const PANTALLA_PERIODO = "cuerpo-periodo";
 function leerUltimaPantalla() {
   try {
     const guardado = JSON.parse(localStorage.getItem(CLAVE_ULTIMA_PANTALLA) || "{}");
@@ -96,18 +97,10 @@ export default function RuedaDePlatos() {
       return { tab: destino, params: nuevosParams, volver };
     });
     const area = areaDe(destino);
-    if (!area) return;
+    if (!area || (destino === PANTALLA_PERIODO && periodoRetirado)) return;
     setUltimaPantalla((prev) => {
       if (prev[area] === destino) return prev;
       const siguiente = { ...prev, [area]: destino };
-      guardarUltimaPantalla(siguiente);
-      return siguiente;
-    });
-  }
-  // Al retirar el permiso del período, el aparato olvida también que lo último que se abrió en Cuerpo fue eso.
-  function olvidarPantalla(destino) {
-    setUltimaPantalla((prev) => {
-      const siguiente = Object.fromEntries(Object.entries(prev).filter(([, d]) => d !== destino));
       guardarUltimaPantalla(siguiente);
       return siguiente;
     });
@@ -162,6 +155,18 @@ export default function RuedaDePlatos() {
   const peso = usePeso(datos);
   const entreno = useEntreno(data);
   const cuerpo = useCuerpo();
+  // Con el permiso del período retirado, el aparato olvida también que lo último que se abrió en Cuerpo fue eso, y no lo vuelve a
+  // apuntar (`navegar`). Se mira el documento y no el botón de retirar: así vale igual si se retiró en otro aparato, o si aquí se
+  // cortó justo después de borrar.
+  const periodoRetirado = cuerpo.periodo.permiso.firma > 0 && !cuerpo.periodo.permiso.activo;
+  useEffect(() => {
+    if (!periodoRetirado) return;
+    setUltimaPantalla((prev) => {
+      const siguiente = Object.fromEntries(Object.entries(prev).filter(([, d]) => d !== PANTALLA_PERIODO));
+      guardarUltimaPantalla(siguiente);
+      return siguiente;
+    });
+  }, [periodoRetirado]);
   const reintentarCarga = useCargaInicial(
     [cargarDatos, menuCompleto.cargar, menuSimple.cargar, despensa.cargar, entreno.cargar, cuerpo.cargar],
     (fallos, { ilegible }) => {
@@ -291,7 +296,7 @@ export default function RuedaDePlatos() {
   const area = areaDe(tab);
   const hayPastilla = !!entreno.borrador && !entreno.sesionVisible;
   // `datos` (el hook): las pantallas que leen comidas de meses que no son el actual ni el anterior los piden con él (R4, S5b).
-  const ctx = { data, datos, idioma, premium, setTab, navegar, olvidarPantalla, params, menuCompleto, menuSimple, catalogo, perfil, peso, despensa, entreno, cuerpo };
+  const ctx = { data, datos, idioma, premium, setTab, navegar, params, menuCompleto, menuSimple, catalogo, perfil, peso, despensa, entreno, cuerpo };
 
   return (
     <Shell>

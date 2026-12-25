@@ -5,7 +5,7 @@
 // antes de guardarlos como referencia (agosto de 2026).
 import { DAYS, primerEmoji } from "comun";
 import { cumplimientoMacrosMes } from "resumen-mensual";
-import { migrarPeriodo, alternarDia, iniciosDeRegla, prediccionPeriodo } from "periodo";
+import { migrarPeriodo, iniciosDeRegla, prediccionPeriodo } from "periodo";
 import { objetivosPorComida, recomendacionPreentreno } from "objetivos";
 import { migrateData } from "migraciones";
 import { FOODS_SEED } from "datos-iniciales";
@@ -556,15 +556,12 @@ export function crearGrupos(mod, carga) {
           },
         },
         {
-          nombre: "Marcar y desmarcar un día; la migración quita fechas mal escritas y repetidas y ordena",
+          nombre: "La migración de la copia del móvil quita fechas mal escritas y repetidas y ordena",
           ejecutar: () => {
-            const p1 = alternarDia(migrarPeriodo(null), "regla", "2026-10-10");
-            const p2 = alternarDia(p1, "relaciones", "2026-10-12");
-            const p3 = alternarDia(p2, "regla", "2026-10-10");
             const m = migrarPeriodo({ regla: ["2026-10-09", "x", "2026-10-02", "2026-10-09"], relaciones: "no" });
             return comparar(
-              { regla1: p1.regla.join(","), relaciones2: p2.relaciones.join(","), regla3: p3.regla.length, migrada: m.regla.join(","), relacionesMigradas: m.relaciones.length, version: m.version },
-              { regla1: "2026-10-10", relaciones2: "2026-10-12", regla3: 0, migrada: "2026-10-02,2026-10-09", relacionesMigradas: 0, version: 1 }
+              { migrada: m.regla.join(","), relacionesMigradas: m.relaciones.length, version: m.version },
+              { migrada: "2026-10-02,2026-10-09", relacionesMigradas: 0, version: 1 }
             );
           },
         },
@@ -3452,10 +3449,11 @@ function grupoCuerpoInformes() {
           const vecinos = [{ peso: 80 }, { peso: null }, { peso: 81 }, { peso: 80.5 }, { peso: null }, { peso: 79.5 }];
           const ids = INFORMES.map((it) => it.id);
           return comparar(
-            { total: INFORMES.length, distintos: new Set(ids).size, sinCiclo: informesVisibles(false).length, conCiclo: informesVisibles(true).length,
+            // Los id, uno a uno: con ellos se buscan los textos y se guardan las estrellas en la cuenta, así que cambiar uno pierde favoritos.
+            { total: INFORMES.length, ids: ids.join(" "), sinCiclo: informesVisibles(false).length, conCiclo: informesVisibles(true).length,
               finde: pesoFinDeSemana({ dias }, Infinity).map((q) => `${q.fecha}:${q.valor}`).join(","), desv: desviacionPeso(vecinos, 2), sinVecinos: desviacionPeso([{ peso: 80 }, { peso: 81 }], 0) },
             // vecinos del índice 2 (81): 80, 80,5 y 79,5 → media 80 → +1
-            { total: 15, distintos: 15, sinCiclo: 11, conCiclo: 15, finde: "2026-10-19:1", desv: 1, sinVecinos: null }
+            { total: 15, ids: "ce-prot ce-hidr ce-hechas pc-balance pc-finde pc-siguiente pe-fuerza pe-relativa pe-volumen ci-peso ci-comida ci-rinde m-sueno m-ciclo m-prot", sinCiclo: 11, conCiclo: 15, finde: "2026-10-19:1", desv: 1, sinVecinos: null }
           );
         },
       },
@@ -5616,19 +5614,18 @@ function grupoVersiones(carga) {
             lista: [{ id: "a", tipo: "pre", color: "verde" }, { id: "b", tipo: "cons", spec: { pregunta: "libre" }, nota: "x" }, { id: "c", tipo: "nuevo" }],
           });
           const p = migrarPeriodo({ version: 1, regla: ["2026-11-01"], relaciones: [], ciclos: { media: 28 } });
-          const marcado = alternarDia(p, "regla", "2026-11-02");
           // Una lista guardada (nunca ha pasado) se toma por vacía, sin copiar sus posiciones como campos «0», «1»...
           const campos = (o) => Object.keys(o).join(",");
           return comparar(
             {
               orden: favoritos.orden, ids: favoritos.lista.map((f) => f.id).join(","), color: favoritos.lista[0].color, nota: favoritos.lista[1].nota,
               pregunta: favoritos.lista[1].spec.pregunta, changed,
-              ciclos: p.ciclos.media, regla: p.regla.join(","), version: p.version, marcadoCiclos: marcado.ciclos.media, marcadoRegla: marcado.regla.join(","),
+              ciclos: p.ciclos.media, regla: p.regla.join(","), version: p.version,
               diarioLista: campos(migrarDiario([1, 2]).diario), favoritosLista: campos(migrarFavoritos([1]).favoritos), periodoLista: campos(migrarPeriodo([1])),
             },
             {
               orden: "manual", ids: "a,b", color: "verde", nota: "x", pregunta: "libre", changed: true,
-              ciclos: 28, regla: "2026-11-01", version: 1, marcadoCiclos: 28, marcadoRegla: "2026-11-01,2026-11-02",
+              ciclos: 28, regla: "2026-11-01", version: 1,
               diarioLista: "version,dias", favoritosLista: "version,lista", periodoLista: "version,regla,relaciones",
             }
           );

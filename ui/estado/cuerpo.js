@@ -15,7 +15,7 @@
 //   conexión. Ya no hay guardado automático ni `window.storage.set` para estas claves;
 // - si dos aparatos cambian el mismo dato (el sueño de anoche), gana el cambio hecho más tarde.
 // Sigue sin crearse ningún documento hasta que se apunta algo: lo crea la primera operación.
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { fechaISO } from "peso";
 import {
   CLAVE_DIARIO, CLAVE_FAVORITOS, diarioVacio, favoritosVacios, ultimoSueno, ultimosDias, tieneFavorito,
@@ -41,6 +41,7 @@ function usePeriodo() {
   const motorRef = useRef(null);
   const quitarEscucha = useRef(null);
   const copias = useRef(Promise.resolve());
+  const [copiaSinSubir, setCopiaSinSubir] = useState(false); // la copia del móvil no ha podido subir, con el permiso ya dado
 
   const poner = (v) => {
     if (v === undefined) return;
@@ -70,14 +71,35 @@ function usePeriodo() {
   const permiso = permisoDelPeriodo(doc);
 
   // La copia del móvil se mira al abrir la app y cada vez que cambia el permiso, que puede venir de otro aparato con esta app
-  // abierta. De una en una, y siempre con el documento de ese momento. Si falla, se prueba la próxima vez.
+  // abierta. De una en una, y siempre con el documento de ese momento.
   const cambio = doc ? `${permiso.activo}|${permiso.firma}|${permiso.desde}` : "";
-  useEffect(() => {
-    if (!cambio) return;
+  const atenderCopia = useCallback(() => {
     copias.current = copias.current
-      .then(() => atenderCopiaPeriodo({ doc: motorRef.current.valor(CLAVE_PERIODO), leerCopia: leerCopiaPeriodo, quitarCopia: quitarCopiaPeriodo, directa }))
-      .catch((e) => console.warn("La copia de este aparato se queda donde estaba:", (e && (e.code || e.message)) || e));
-  }, [cambio]);
+      .then(() => atenderCopiaPeriodo({
+        doc: motorRef.current.valor(CLAVE_PERIODO), leerCopia: leerCopiaPeriodo, quitarCopia: quitarCopiaPeriodo,
+        directa: (op, args) => motorRef.current.directa(op, args),
+      }))
+      .then(() => setCopiaSinSubir(false))
+      .catch((e) => {
+        console.warn("La copia de este aparato se queda donde estaba:", (e && (e.code || e.message)) || e);
+        setCopiaSinSubir(true);
+      });
+  }, []);
+  useEffect(() => {
+    if (cambio) atenderCopia();
+  }, [cambio, atenderCopia]);
+  // Si no ha podido subir, se prueba otra vez al volver la red o la app. Mientras, las pantallas lo dicen: la del permiso acaba de
+  // prometer que esos días se guardarían, y un calendario vacío parecería que se han perdido.
+  useEffect(() => {
+    if (!copiaSinSubir) return undefined;
+    const alVolver = () => { if (document.visibilityState === "visible") atenderCopia(); };
+    window.addEventListener("online", atenderCopia);
+    document.addEventListener("visibilitychange", alVolver);
+    return () => {
+      window.removeEventListener("online", atenderCopia);
+      document.removeEventListener("visibilitychange", alVolver);
+    };
+  }, [copiaSinSubir, atenderCopia]);
 
   // Lo que se toca en el calendario. `null` de `opDiaPeriodo` es que no hay nada que mandar: sin permiso o un día que no ha llegado.
   function tocar(fecha, dato, hoy) {
@@ -86,7 +108,9 @@ function usePeriodo() {
   }
 
   return {
-    doc, ilegible, permiso, cargar, tocar,
+    doc, ilegible, permiso, copiaSinSubir, cargar, tocar,
+    // El motor contesta con el error que ya tiene, sin leer otra vez: lo que arregla la pantalla es la escucha, que sigue viva y
+    // trae el documento en cuanto está bien. Se deja porque el texto pide volver a intentarlo, y no hace daño.
     reintentar: () => cargar(motorRef.current),
     dar: () => darPermisoPeriodo({ permiso, firmar, directa }),
     // `visto`: el permiso que había al abrir la ventana de retirar, no el de ahora: si entretanto otro aparato lo ha vuelto a dar,

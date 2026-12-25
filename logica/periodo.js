@@ -39,13 +39,6 @@ export function migrarPeriodo(guardado) {
   return { ...guardado, version: VERSION_PERIODO, regla: limpia(guardado.regla), relaciones: limpia(guardado.relaciones) };
 }
 
-// Pone o quita un día de una de las dos listas («regla» o «relaciones»).
-export function alternarDia(periodo, lista, fecha) {
-  const actual = periodo[lista] || [];
-  const nueva = actual.includes(fecha) ? actual.filter((f) => f !== fecha) : [...actual, fecha].sort();
-  return { ...periodo, [lista]: nueva };
-}
-
 // Días entre dos fechas «AAAA-MM-DD» (b − a), en UTC para que el cambio de hora no reste un día.
 function dias(a, b) {
   const utc = (f) => Date.UTC(Number(f.slice(0, 4)), Number(f.slice(5, 7)) - 1, Number(f.slice(8, 10)));

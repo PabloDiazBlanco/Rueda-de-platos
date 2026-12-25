@@ -232,6 +232,8 @@ function Calendario({ periodo, idioma, soloVer }) {
 
   return (
     <div style={{ maxWidth: 480 }}>
+      {/* Lo que había en el móvil aún no ha subido (se prueba solo otra vez, ui/estado/cuerpo.js): sin decirlo, parecería perdido. */}
+      {periodo.copiaSinSubir && <p role="status" style={{ ...estiloTexto, color: "var(--rust)" }}>{t(idioma, "ajustes.privacidad.periodoCopia")}</p>}
       <div style={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 12, padding: "14px 16px", marginBottom: 12, fontFamily: FUENTE_TEXTO }}>
         <div style={{ fontSize: 12, color: "var(--ink-soft)" }}>{t(idioma, "periodo.siguiente")}</div>
         {prediccion ? (

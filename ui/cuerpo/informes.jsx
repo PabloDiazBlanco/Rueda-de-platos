@@ -9,7 +9,7 @@
 //
 // La honestidad de siempre: una relación es una pista, nunca un hecho; con pocos datos, «aún no hay
 // suficiente»; sin causa ni consejo, y nada de esto cambia los objetivos. Los del ciclo solo salen con
-// perfil de mujer y con días de regla apuntados; se calculan en el aparato con el período de la cuenta.
+// perfil de mujer, haya o no días de regla apuntados; se calculan en el aparato con el período de la cuenta.
 // Los cálculos están en logica/informes.js (INFORMES) y logica/cuerpo-series.js.
 import React, { useState } from "react";
 import { Star, Wrench, ChevronRight } from "lucide-react";

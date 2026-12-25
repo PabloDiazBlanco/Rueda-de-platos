@@ -243,7 +243,7 @@ export function gruposSinEntrenar({ ultimaVez, hoy, aviso }) {
 // Todo se calcula con la serie real de logica/cuerpo-series.js (construirSerie) y con la honestidad
 // estadística de allí (pista / aún no hay suficiente). Cada informe devuelve solo números y qué dibujar
 // (`grafica`); las frases las escribe la interfaz (ui/cuerpo/informes.jsx) con logica/i18n.js. Los del ciclo
-// solo existen si la serie trae la fase (perfil de mujer, con el período del dispositivo).
+// solo existen si la serie trae la fase (perfil de mujer, con el período de la cuenta).
 //
 // Cada `calc(serie, ctx)` recibe ctx = { semanas, periodo, objetivos } y devuelve:
 //   { suficiente, cifras: {...}, mini: { datos, barras }, pista?, pista2?, grafica: { tipo, ... } }.
@@ -542,7 +542,7 @@ export const INFORMES = [
   },
 ];
 
-// Los informes que se ven: los del ciclo, solo si hay fase (perfil de mujer con días de regla apuntados).
+// Los informes que se ven: los del ciclo, solo con perfil de mujer, haya o no días de regla apuntados.
 export function informesVisibles(conCiclo) {
   return INFORMES.filter((it) => !it.delCiclo || conCiclo);
 }
