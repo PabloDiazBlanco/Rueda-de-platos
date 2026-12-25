@@ -18,7 +18,7 @@
 // propósito: daría la misma garantía (una app modificada podría llamarla igual que escribe el documento) y no se
 // podría probar en `localhost`, cuyo proyecto de pruebas no tiene funciones. Forma y límites, en firestore.rules.
 //
-// Tres firmas, independientes entre sí:
+// Tres firmas para usar la app, independientes entre sí (el período lleva la suya aparte, al final de este archivo):
 // - `edad`: la declaración del año de nacimiento. Una sola vez por cuenta. El asistente de perfil reutiliza ese año
 //   en vez de volver a preguntarlo.
 // - `terminos-<versión>`: aceptar los términos (y haber tenido delante la política de privacidad).
@@ -203,4 +203,52 @@ export function fechaDeFirma(fecha, idioma) {
 // eso ya se le preguntó en la pantalla «Antes de empezar».
 export function rangoAnioNacimiento(anioActual) {
   return { min: anioActual - EDAD_MAXIMA, max: anioActual - EDAD_MINIMA };
+}
+
+// ---------- El permiso del período: un libro numerado ----------
+// Los días de regla y de relaciones llevan su propio consentimiento explícito (diseño en
+// local/auditoria-2026-11/21-periodo-en-la-nube.md): la ley nombra la vida sexual aparte (RGPD, art. 9.1) y apuntarlos es
+// opcional, así que decir que no, o retirarlo, no puede costar la cuenta. No está en `TIPOS`: no se pide al entrar, sino la
+// primera vez que se abre Período.
+//
+// Las firmas de arriba van por versión del texto y no se repiten. Esta se puede dar, retirar y volver a dar, y hay que poder
+// demostrar cada paso (art. 7.1), así que es una lista numerada sin huecos: `periodo-1`, `periodo-2`..., cada una con su
+// `accion` («dar» o «retirar»). firestore.rules exige que la 1 sea «dar» y que cada una siga a la anterior, hasta la 99.
+//
+// El estado vivo (¿hay permiso ahora?) está en el documento del período (`permiso`, logica/periodo.js), que llega solo a todos
+// los aparatos. El libro solo se lee al firmar, en Ajustes y en la descarga. Las dos cosas se guardan en pasos distintos y uno
+// puede fallar; estas funciones comparan la última firma con el documento y dicen **la siguiente** que toca, o null.
+// Se llaman **dentro de cada transacción**, con la última firma recién leída (otro aparato puede haber firmado hace un
+// segundo), y cada firma es su propia transacción: las reglas miran cómo estaba todo antes y rechazarían dos juntas.
+
+// La versión del texto que se acepta para guardar el período, con las mismas normas que `VERSIONES`: la fecha en que cambió de
+// fondo, que es la del día en que se publica. Al subirla, la pantalla vuelve a pedir el permiso antes de seguir apuntando.
+export const VERSION_TEXTO_PERIODO = "2026-12-25";
+
+export const idFirmaPeriodo = (n) => `periodo-${n}`;
+
+const firmaPeriodo = (n, accion, version) => ({ n, datos: { tipo: "periodo", accion, version } });
+
+// ¿Hay que enseñar la pantalla del permiso? `permiso`: el del documento (`permisoDelPeriodo`).
+export function pidePermisoPeriodo(permiso, version = VERSION_TEXTO_PERIODO) {
+  return !permiso.activo || permiso.version !== version;
+}
+
+// Una firma «dar» que el documento ya conoce, sin permiso activo: se borró y no se llegó a firmar la retirada. Con un número
+// mayor que el del documento es lo contrario, un permiso firmado que no se llegó a activar.
+const retiradaSinFirmar = (ultima, permiso) => !!ultima && ultima.accion === "dar" && !permiso.activo && ultima.n <= permiso.firma;
+
+// Al dar permiso. `ultima`: la última firma del libro (`{ n, accion, version }`) o null. Se repite hasta que da null; entonces
+// se activa con el número de la última (`activarPeriodo`).
+export function siguienteFirmaAlDar(ultima, permiso, version = VERSION_TEXTO_PERIODO) {
+  if (!ultima) return firmaPeriodo(1, "dar", version);
+  if (retiradaSinFirmar(ultima, permiso)) return firmaPeriodo(ultima.n + 1, "retirar", ultima.version);
+  if (ultima.accion === "dar" && ultima.version === version) return null;
+  return firmaPeriodo(ultima.n + 1, "dar", version);
+}
+
+// Después de borrar, y al abrir Ajustes → Privacidad por si se quedó a medias. `permiso`: el del documento ya borrado. Si entre
+// tanto otro aparato ha vuelto a dar permiso, no toca firmar nada: esa retirada dejaría sin valor el permiso nuevo.
+export function siguienteFirmaAlRetirar(ultima, permiso) {
+  return retiradaSinFirmar(ultima, permiso) ? firmaPeriodo(ultima.n + 1, "retirar", ultima.version) : null;
 }

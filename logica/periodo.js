@@ -1,14 +1,20 @@
 // ---------- Período (I1, 25-oct-2026) ----------
 // Módulo de lógica pura (sin JSX, sin React) de la pestaña «Período» del área Cuerpo, que solo ve quien tiene
-// sexo femenino en el perfil. Es gratis y sus datos **solo viven en el dispositivo** (localStorage, en
-// ui/cuerpo/periodo.jsx), nunca en la nube: decisión del usuario, que acepta que se pierdan al cambiar de móvil
-// a cambio de no subir datos tan íntimos. Se apuntan los días de regla y los días con relaciones, y se predice
+// sexo femenino en el perfil. Es gratis. Se apuntan los días de regla y los días con relaciones, y se predice
 // el siguiente inicio de la forma más sencilla posible, sin «estimaciones inteligentes» (también decisión del
 // usuario): último inicio + la distancia entre los dos últimos inicios; con un solo inicio, 28 días. Es
 // informativo: no sirve como método anticonceptivo, y así se dice en pantalla.
 //
-// Forma de lo guardado: { version: 1, regla: ["AAAA-MM-DD", ...], relaciones: ["AAAA-MM-DD", ...] }.
+// Hay dos formas de lo guardado:
+// - **la de la cuenta** (`rueda-de-platos:periodo-v1`, al final de este archivo): una ficha por día, por el motor de
+//   sincronización y con un permiso propio. Decisión de Pablo del 25-dic-2026: sube todo, relaciones incluidas (diseño en
+//   local/auditoria-2026-11/21-periodo-en-la-nube.md);
+// - **la del móvil** (`fooddraft:periodo-v1:<uid>`, en localStorage), la única que hubo hasta entonces:
+//   { version: 1, regla: ["AAAA-MM-DD", ...], relaciones: ["AAAA-MM-DD", ...] }. Se queda para poder leer lo que hubiera
+//   apuntado y subirlo. Las dos listas siguen siendo lo que reciben la previsión y los informes (`listasDelPeriodo`).
 import { VERSIONES, exigirVersionConocida } from "versiones";
+import { gana, conSello } from "sincro-sellos";
+import { APLICADA, HECHA, DESCARTADA } from "sincro-operaciones";
 
 // La versión vive en logica/versiones.js, con las de las claves de la nube (R12): subirla es cambiarla allí.
 export const VERSION_PERIODO = VERSIONES.periodo;
@@ -64,4 +70,208 @@ export function prediccionPeriodo(periodo) {
   if (inicios.length === 1) return { fecha: sumar(ultimo, CICLO_POR_DEFECTO), ciclo: CICLO_POR_DEFECTO, base: "uno" };
   const ciclo = dias(inicios[inicios.length - 2], ultimo);
   return { fecha: sumar(ultimo, ciclo), ciclo, base: "dos" };
+}
+
+// ---------- El período en la cuenta ----------
+// Forma:
+//   { version: 1,
+//     permiso: { activo, version, firma, desde },
+//     dias: { "AAAA-MM-DD": { regla?: {}, relaciones?: {} } },
+//     _sellos: { "dias.AAAA-MM-DD.regla": [ms, id], ... } }
+//
+// - **Cada dato del día es un objeto, no un sí/no.** Hoy va vacío; cuando se pueda apuntar el flujo, será
+//   `regla: { flujo: 2 }`, y un dato nuevo (síntomas, ánimo) irá al lado. La migración conserva lo que no conoce, así que
+//   añadirlos no obliga a subir la versión. Quitar la regla de un día se lleva también su detalle.
+// - **Un día sin nada no existe**, y eso no quiere decir «ese día no hubo», sino «no se apuntó».
+// - **`permiso` va dentro del documento** para que todos los aparatos se enteren a la vez de que se ha dado o retirado. La
+//   prueba legal es otra cosa: el libro de firmas numerado (logica/consentimientos.js). `version` es la del texto aceptado;
+//   `firma`, el número más alto del libro que el documento conoce; `desde`, con qué firma se abrió el permiso actual: vale 1
+//   mientras no se haya retirado nunca, y aceptar un texto nuevo sin retirar no lo toca.
+//
+// Marcar y quitar días van por la cola, sin conexión. Dar el permiso, subir lo del móvil y borrar son **directas**
+// (`motor.directa`): necesitan conexión y esperan al servidor. La cola se borra al cerrar sesión, y un «borrado» que solo
+// estuviera ahí podría perderse con la pantalla diciendo que ya no hay nada.
+//
+// **Números de firma y no horas.** Un móvil sin conexión puede seguir marcando días después de que en otro se retire el
+// permiso. Lo que marca lleva el `desde` que veía; si el del documento ya es otro, se descarta. Con las horas de los sellos,
+// uno con el reloj adelantado le ganaría al borrado y traería de vuelta lo que se pidió borrar.
+//
+// Dos cosas del motor que explican `borrarPeriodo`:
+// - la clave no se borra, se vacía: el motor toma una clave que desaparece por «esta cuenta se ha eliminado» y para la app;
+// - los sellos llevan la fecha y el dato en su nombre (`dias.2026-12-09.relaciones`) y duran 400 días: vaciar solo los días
+//   dejaría escrito cuáles eran. Se van todos. Al quitar **un** día suelto su sello sí se queda: sin él, otro aparato lo
+//   volvería a poner.
+export const VERSION_PERIODO_CUENTA = VERSIONES.periodoCuenta;
+export const CLAVE_PERIODO = "rueda-de-platos:periodo-v1";
+export const DATOS_PERIODO = Object.freeze(["regla", "relaciones"]);
+
+const esObjeto = (x) => !!x && typeof x === "object" && !Array.isArray(x);
+const numeroDeFirma = (n) => (Number.isInteger(n) && n > 0 ? n : 0);
+
+function limpiarPermiso(p) {
+  const permiso = esObjeto(p) ? p : {};
+  return {
+    ...permiso,
+    activo: permiso.activo === true,
+    version: typeof permiso.version === "string" ? permiso.version : null,
+    firma: numeroDeFirma(permiso.firma),
+    desde: numeroDeFirma(permiso.desde),
+  };
+}
+
+// Un día sin los datos conocidos que estén mal escritos; lo que no se conoce se queda. null si no queda nada.
+function limpiarDia(dia) {
+  if (!esObjeto(dia)) return null;
+  const limpio = Object.fromEntries(Object.entries(dia).filter(([dato, v]) => !DATOS_PERIODO.includes(dato) || esObjeto(v)));
+  return Object.keys(limpio).length ? limpio : null;
+}
+
+// Completa lo que falte sin perder nada, como las demás migraciones: fuera las fechas mal escritas y los días vacíos, y lo
+// desconocido se conserva a cualquier altura. Sin documento (o con uno que no lo es), un período sin permiso.
+export function migrarPeriodoCuenta(guardado) {
+  const doc = esObjeto(guardado) ? guardado : {};
+  exigirVersionConocida(doc, VERSION_PERIODO_CUENTA, CLAVE_PERIODO);
+  const dias = {};
+  for (const [fecha, dia] of Object.entries(esObjeto(doc.dias) ? doc.dias : {})) {
+    const limpio = esFecha(fecha) ? limpiarDia(dia) : null;
+    if (limpio) dias[fecha] = limpio;
+  }
+  return { ...doc, version: VERSION_PERIODO_CUENTA, permiso: limpiarPermiso(doc.permiso), dias };
+}
+
+// El permiso tal como lo ve la app, también sin documento.
+export const permisoDelPeriodo = (doc) => limpiarPermiso(doc && doc.permiso);
+
+// Las dos listas de siempre, en orden: lo que reciben la previsión, los informes y la descarga.
+export function listasDelPeriodo(doc) {
+  const dias = (doc && doc.dias) || {};
+  const conDato = (dato) => Object.keys(dias).filter((f) => dias[f][dato]).sort();
+  return { regla: conDato("regla"), relaciones: conDato("relaciones") };
+}
+
+// ---------- Las operaciones ----------
+export const RUTA_PERIODO = (fecha, dato) => `dias.${fecha}.${dato}`;
+
+function exigir(condicion, texto) {
+  if (!condicion) throw new Error(texto);
+}
+
+// Marca o quita un dato de un día. `dato` y `fecha` mal escritos son un fallo del código: lanza y no se guarda nada.
+function cambiarDia(estados, a, ctx, cambiar) {
+  exigir(a && esFecha(a.fecha) && DATOS_PERIODO.includes(a.dato), "período: día o dato no válidos");
+  const doc = estados[CLAVE_PERIODO];
+  const permiso = permisoDelPeriodo(doc);
+  if (!permiso.activo || a.desde !== permiso.desde) return { resultado: DESCARTADA };
+  const ruta = RUTA_PERIODO(a.fecha, a.dato);
+  if (!gana(ctx, doc, ruta)) return { resultado: HECHA };
+  const dia = cambiar({ ...doc.dias[a.fecha] });
+  const dias = { ...doc.dias };
+  if (Object.keys(dia).length) dias[a.fecha] = dia;
+  else delete dias[a.fecha];
+  return { resultado: APLICADA, estados: { [CLAVE_PERIODO]: conSello({ ...doc, dias }, ruta, ctx) } };
+}
+
+const claves = () => [CLAVE_PERIODO];
+const datos = (a) => [`${CLAVE_PERIODO}|${RUTA_PERIODO(a.fecha, a.dato)}`];
+
+// Un fallo de cualquiera de estas no se cuenta en el registro de errores: **una operación nueva se añade también a
+// `OPERACIONES_SIN_AVISO`** (logica/registro-errores.js; un caso de validacion/ compara las dos listas).
+export const OPERACIONES_PERIODO = {
+  // { fecha, dato, desde }: marca un día. Si ya estaba, conserva su detalle.
+  ponerDiaPeriodo: {
+    claves,
+    datos,
+    aplicar: (estados, a, ctx) => cambiarDia(estados, a, ctx, (dia) => ({ ...dia, [a.dato]: dia[a.dato] || {} })),
+  },
+  // { fecha, dato, desde }: lo quita, y deja su sello aunque ya no estuviera.
+  quitarDiaPeriodo: {
+    claves,
+    datos,
+    aplicar: (estados, a, ctx) => cambiarDia(estados, a, ctx, (dia) => {
+      delete dia[a.dato];
+      return dia;
+    }),
+  },
+  // { version, firma }: pone el permiso, con el texto aceptado y el número de su firma. Con un número que el documento ya
+  // conoce no hace nada: es una repetición, o algo que otro aparato ya ha dejado atrás. Sin documento, `desde` es siempre 1
+  // aunque la firma sea la 2 (una primera vez que se cortó y se repitió con otro texto): nunca se ha retirado nada.
+  activarPeriodo: {
+    claves,
+    soloDirecta: true,
+    aplicar(estados, a) {
+      exigir(a && numeroDeFirma(a.firma) && typeof a.version === "string", "activarPeriodo: firma o versión no válidas");
+      const guardado = estados[CLAVE_PERIODO];
+      const doc = guardado || migrarPeriodoCuenta(null);
+      const antes = permisoDelPeriodo(doc);
+      if (a.firma <= antes.firma) return { resultado: HECHA };
+      let desde = a.firma;
+      if (!guardado) desde = 1;
+      else if (antes.activo) desde = antes.desde;
+      return { resultado: APLICADA, estados: { [CLAVE_PERIODO]: { ...doc, permiso: { ...antes, activo: true, version: a.version, firma: a.firma, desde } } } };
+    },
+  },
+  // { regla, relaciones }: sube lo que había en un móvil. Solo pone los días que no están y que nadie ha decidido (los que
+  // tienen sello se marcaron o se quitaron ya en la cuenta), sin dejar sello. Y solo si el permiso no se ha retirado nunca:
+  // si se retiró, esa copia es lo que se pidió borrar.
+  importarPeriodo: {
+    claves,
+    soloDirecta: true,
+    aplicar(estados, a) {
+      const doc = estados[CLAVE_PERIODO];
+      const permiso = permisoDelPeriodo(doc);
+      if (!permiso.activo || permiso.desde !== 1) return { resultado: DESCARTADA };
+      const sellos = doc._sellos || {};
+      const dias = { ...doc.dias };
+      let puestos = 0;
+      for (const dato of DATOS_PERIODO) {
+        for (const fecha of limpia(a && a[dato])) {
+          if ((dias[fecha] && dias[fecha][dato]) || sellos[RUTA_PERIODO(fecha, dato)]) continue;
+          dias[fecha] = { ...dias[fecha], [dato]: {} };
+          puestos++;
+        }
+      }
+      return puestos ? { resultado: APLICADA, estados: { [CLAVE_PERIODO]: { ...doc, dias } } } : { resultado: HECHA };
+    },
+  },
+  // { desde, firma }: quita el permiso, los días, los sellos y **cualquier otra cosa** que hubiera en el documento, también
+  // lo que esta copia no conozca: aquí se borra todo, y conservar un campo de una versión más nueva sería dejar un rastro.
+  // Con un `desde` de antes no borra: alguien ha vuelto a dar permiso. `firma` es el número de la última firma del libro,
+  // leído justo antes: el documento se queda con el mayor de los dos, y así una firma «dar» que no llegó a activarse no
+  // vale después para reactivar sin firmar otra vez.
+  borrarPeriodo: {
+    claves,
+    soloDirecta: true,
+    aplicar(estados, a) {
+      const { activo, version, firma, desde } = permisoDelPeriodo(estados[CLAVE_PERIODO]);
+      if (!activo) return { resultado: HECHA };
+      if (!a || a.desde !== desde) return { resultado: DESCARTADA };
+      const permiso = { activo: false, version, firma: Math.max(firma, numeroDeFirma(a.firma)), desde };
+      return { resultado: APLICADA, estados: { [CLAVE_PERIODO]: { version: VERSION_PERIODO_CUENTA, permiso, dias: {} } } };
+    },
+  },
+};
+
+// Para el registro del motor (logica/sincro-registro.js).
+export const CLAVES_PERIODO = { [CLAVE_PERIODO]: { migrar: migrarPeriodoCuenta } };
+
+// ---------- Lo que decide la pantalla ----------
+
+// La operación de tocar un día: lo marca o, si ya estaba, lo quita. null si no hay nada que mandar: sin permiso, o un día que
+// aún no ha llegado (`hoy`, el del aparato). Marcar el futuro estropearía la previsión; quitar uno de antes, sí se puede.
+export function opDiaPeriodo(doc, fecha, dato, hoy) {
+  const { activo, desde } = permisoDelPeriodo(doc);
+  if (!activo) return null;
+  const puesto = !!(doc.dias[fecha] && doc.dias[fecha][dato]);
+  if (!puesto && fecha > hoy) return null;
+  return { op: puesto ? "quitarDiaPeriodo" : "ponerDiaPeriodo", args: { fecha, dato, desde } };
+}
+
+// Qué hacer con la copia que quede en el móvil, según el permiso de la cuenta:
+// - «esperar»: nunca se ha dado (o aún no se ha leído el documento). Se queda como está;
+// - «subir»: activo y nunca retirado. Se manda con `importarPeriodo` y se quita del móvil cuando contesta el servidor;
+// - «borrar»: se retiró alguna vez, aunque se haya vuelto a dar. Se quita del móvil sin subirla.
+export function queHacerConLaCopia(doc) {
+  const { activo, firma, desde } = permisoDelPeriodo(doc);
+  if (!firma) return "esperar";
+  return activo && desde === 1 ? "subir" : "borrar";
 }

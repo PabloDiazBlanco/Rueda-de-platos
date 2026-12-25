@@ -314,20 +314,21 @@ function grupoRegistro() {
     grupo: "Sincronización (R4, S2b): el registro de la app",
     casos: [
       {
-        // Lleva las once claves fijas (data-v1, el diario, los favoritos; desde S3b, el catálogo, el índice y el borrador del
+        // Lleva las doce claves fijas (el período; data-v1, el diario, los favoritos; desde S3b, el catálogo, el índice y el borrador del
         // entreno; desde S4a, los dos menús y sus dos historiales; y desde S4b, la despensa), el patrón de los meses del entreno
-        // y las 74 operaciones: 6 de Cuerpo (poner y quitar sueño, pasos y favorito), 30 de data-v1 (7 del perfil y el alta, con la del historial de decisiones, 6
+        // y las 81 operaciones: 7 de Cuerpo (poner y quitar sueño, pasos y favorito, y la de sueño de antes), 30 de data-v1 (7 del perfil y el alta, con la del historial de decisiones, 6
         // del peso, 15 del catálogo —10 de antes y las 5 de los grupos del diseño 14— y 2 de listas; las 2 de comidas pasaron en
         // S5b al área de las comidas por meses, con el mismo nombre), 3 de las comidas por meses (poner y quitar una comida, y la
         // mudanza, directa), 17 del
         // entreno (9 del catálogo, 3 del entreno en curso y terminar, y 5 directas), 3 de los menús (generar, deshacer y las
         // raciones de un hueco) y 15 de la despensa (12 suyas —añadir, editar, mover, quitar, confirmar, quitar la
         // confirmación, comprar, destachar y 4 de la limpieza— y 3 que tocan también data-v1: marcar y desmarcar una comida,
-        // y borrar un alimento). Cada operación de data-v1 toca solo data-v1, y las de Cuerpo, solo la suya; un mes del entreno es de
+        // y borrar un alimento); y desde la etapa 6 de la auditoría, el período, con su clave y sus 5 (marcar y quitar un día, dar el
+        // permiso, subir lo del móvil y borrar). Cada operación de data-v1 toca solo data-v1, y las de Cuerpo, solo la suya; un mes del entreno es de
         // plantilla, y terminar un entreno toca el borrador, su mes y el índice; un mes de comidas también es de plantilla, poner una
         // comida toca data-v1 y su mes, y marcarla con la despensa, además la despensa. Es un caso de inventario: cuenta lo que hay en
-        // el registro, y por eso cambia cuando una subtarea pasa claves al motor (S3b, S4a, S4b, S5b), con el valor nuevo contado a mano.
-        nombre: "registroDeLaApp: las claves y las operaciones de Cuerpo, de data-v1, del entreno, de los menús y de la despensa",
+        // el registro, y por eso cambia cuando una subtarea pasa claves al motor (S3b, S4a, S4b, S5b, el período), con el valor nuevo contado a mano.
+        nombre: "registroDeLaApp: las claves y las operaciones de Cuerpo, de data-v1, del entreno, de los menús, de la despensa y del período",
         ejecutar: () => {
           const { claves, operaciones } = juntarAreas(AREAS_DEL_MOTOR);
           const deDatos = Object.keys(OPERACIONES_DATOS).every((n) => json(REG.clavesDe({ op: n, args: {} })) === json([D]));
@@ -348,9 +349,9 @@ function grupoRegistro() {
               claves: [
                 CLAVE_DIARIO, D, CLAVE_FAVORITOS, "rueda-de-platos:entreno-catalogo-v1", "rueda-de-platos:entreno-indice-v1", "rueda-de-platos:entreno-borrador-v1",
                 "rueda-de-platos:menu-v1", "rueda-de-platos:history-v1", "rueda-de-platos:menu-simple-v1", "rueda-de-platos:history-simple-v1",
-                "rueda-de-platos:despensa-v1",
+                "rueda-de-platos:despensa-v1", "rueda-de-platos:periodo-v1",
               ].sort().join(","),
-              n: 76, nClaves: 11, cuerpo: 7, datos: 30, deDatos: true, sueno: json([CLAVE_DIARIO]), migra: true,
+              n: 81, nClaves: 12, cuerpo: 7, datos: 30, deDatos: true, sueno: json([CLAVE_DIARIO]), migra: true,
               entreno: 17, mesDePlantilla: true, terminar: json(["rueda-de-platos:entreno-borrador-v1", mes, "rueda-de-platos:entreno-indice-v1"]),
               comidas: 3, mesComidas: true, poner: json([D, KM]), conDespensa: json([D, KM, "rueda-de-platos:despensa-v1"]),
             }

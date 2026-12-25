@@ -51,7 +51,9 @@ service cloud.firestore {
         'rueda-de-platos:entreno-indice-v1',
         'rueda-de-platos:entreno-borrador-v1',
         'rueda-de-platos:cuerpo-diario-v1',
-        'rueda-de-platos:informes-favoritos-v1'
+        'rueda-de-platos:informes-favoritos-v1',
+        // El período (logica/periodo.js): además de estar aquí, pide su firma (`hayFirmaDePeriodo`, abajo).
+        'rueda-de-platos:periodo-v1'
         // Sin `rueda-de-platos:push-token-v1`, el token de notificaciones de antes del buzón de avisos (R8): ya no
         // lo lee ninguna función ni lo escribe la app, que solo lo borra (una vez por cuenta y aparato; borrar
         // cualquier clave propia sigue permitido, abajo). Una copia vieja de la app que aún lo escribiera al
@@ -105,7 +107,10 @@ service cloud.firestore {
       allow get: if esSuCuenta(userId);
       allow create, update: if esSuCuenta(userId)
         && esClaveConocida(clave)
-        && esDocumentoValido();
+        && esDocumentoValido()
+        // El período, solo si la cuenta ha firmado alguna vez su permiso. El `exists` (una lectura más) solo se hace
+        // con esta clave.
+        && (clave != 'rueda-de-platos:periodo-v1' || hayFirmaDePeriodo(userId));
       // Borrar cualquier clave propia, también una desconocida: así se puede limpiar lo que hubiera quedado
       // de antes de existir la lista, o de una clave que ya salió de ella (el token de antes, R8).
       allow delete: if esSuCuenta(userId);
@@ -259,13 +264,48 @@ service cloud.firestore {
         && datos.fecha == request.time;
     }
 
+    // ---------- El permiso del período: un libro numerado ----------
+    // La regla y las relaciones sexuales son datos de salud y de vida sexual (RGPD, art. 9.1), y apuntarlos es opcional:
+    // llevan su propio consentimiento explícito, aparte del de salud. A diferencia de las otras firmas, este se puede dar,
+    // retirar y volver a dar, y hay que poder demostrar cada paso. Por eso no va por versión del texto, sino numerado:
+    // `periodo-1`, `periodo-2`... hasta `periodo-99`, cada uno `{ tipo: 'periodo', accion: 'dar' | 'retirar', version, fecha }`.
+    // Qué toca firmar en cada momento, en logica/consentimientos.js.
+    // - La 1 solo puede ser «dar», y cada una exige que ya exista la anterior: ni huecos ni saltos. `exists` mira cómo
+    //   estaba todo **antes** de la escritura, así que dos firmas seguidas necesitan dos transacciones.
+    // - Lo que esto garantiza al guardar el período es que **quien nunca ha firmado no puede subir nada**. Después de
+    //   retirar, quien impide guardar es la app (las operaciones de logica/periodo.js): el contenido de la clave es un texto
+    //   que estas reglas no saben leer, y exigir aquí el permiso vigente obligaría a leer el libro entero en cada guardado.
+    //   Borrar y leer no piden firma: nadie puede quedarse sin poder quitar sus datos.
+    function rutaFirma(userId, id) {
+      return /databases/$(database)/documents/users/$(userId)/consentimientos/$(id);
+    }
+    function hayFirmaDePeriodo(userId) {
+      return exists(rutaFirma(userId, 'periodo-1'));
+    }
+    function esNumeroDeFirmaDePeriodo(id) {
+      return id.matches('periodo-[1-9][0-9]?');
+    }
+    function esFirmaDePeriodoValida(userId, id) {
+      let datos = request.resource.data;
+      let n = int(id.split('-')[1]);
+      return datos.keys().hasOnly(['tipo', 'accion', 'version', 'fecha'])
+        && datos.keys().hasAll(['tipo', 'accion', 'version', 'fecha'])
+        && datos.tipo == 'periodo'
+        && datos.accion in ['dar', 'retirar']
+        && esVersionDeTexto(datos.version)
+        && datos.fecha == request.time
+        && (n == 1 ? datos.accion == 'dar' : exists(rutaFirma(userId, 'periodo-' + string(n - 1))));
+    }
+
     match /users/{userId}/consentimientos/{id} {
       // Leer una firma suelta por su nombre, sí (la app lee las tres vigentes al entrar). Listar, no, como `keys`.
       allow get: if esSuCuenta(userId);
       // Solo crear: ni `update` ni `delete` desde la app. Reescribir una firma que ya existe es un `update` y se
       // rechaza aunque traiga lo mismo.
       allow create: if esSuCuenta(userId)
-        && ((id == 'edad' && esDeclaracionDeEdadValida()) || esFirmaDeTextoValida(id));
+        && ((id == 'edad' && esDeclaracionDeEdadValida())
+            || esFirmaDeTextoValida(id)
+            || (esNumeroDeFirmaDePeriodo(id) && esFirmaDePeriodoValida(userId, id)));
     }
   }
 }

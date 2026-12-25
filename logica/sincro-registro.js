@@ -12,6 +12,7 @@
 // - los menús completo y simple y sus historiales (logica/menu-operaciones.js, desde S4a);
 // - la despensa, y lo que toca a la vez data-v1 y la despensa (logica/despensa-operaciones.js, desde S4b);
 // - las comidas hechas por meses, con plantilla, y la mudanza de las de data-v1 (logica/comidas-meses.js, desde S5b).
+// - el período, con su permiso propio (logica/periodo.js, desde la etapa 6 de la auditoría).
 // Con S4b ya no queda ninguna clave de la nube fuera del motor. Este módulo se carga con un import dinámico junto con el motor
 // (auth-bootstrap.jsx, `cargarModulosMotor`), y con él los de las áreas.
 import { crearRegistro } from "sincro-operaciones";
@@ -21,6 +22,7 @@ import { CLAVES_ENTRENO, PATRONES_ENTRENO, OPERACIONES_ENTRENO } from "entreno-o
 import { CLAVES_MENUS, OPERACIONES_MENUS } from "menu-operaciones";
 import { CLAVES_DESPENSA, OPERACIONES_DESPENSA } from "despensa-operaciones";
 import { PATRONES_COMIDAS, OPERACIONES_COMIDAS_MESES } from "comidas-meses";
+import { CLAVES_PERIODO, OPERACIONES_PERIODO } from "periodo";
 
 // Las áreas que van por el motor, cada una con sus claves y sus operaciones.
 export const AREAS_DEL_MOTOR = Object.freeze([
@@ -30,6 +32,7 @@ export const AREAS_DEL_MOTOR = Object.freeze([
   { area: "menus", claves: CLAVES_MENUS, operaciones: OPERACIONES_MENUS },
   { area: "despensa", claves: CLAVES_DESPENSA, operaciones: OPERACIONES_DESPENSA },
   { area: "comidas", claves: {}, patrones: PATRONES_COMIDAS, operaciones: OPERACIONES_COMIDAS_MESES },
+  { area: "periodo", claves: CLAVES_PERIODO, operaciones: OPERACIONES_PERIODO },
 ]);
 
 // Junta las áreas en un registro. Una clave o una operación con el mismo nombre en dos áreas es un fallo del código:

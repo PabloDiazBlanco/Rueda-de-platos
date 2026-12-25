@@ -16,7 +16,8 @@
 // tiene sus propias pruebas: forma exacta, hasta 10 dispositivos, la hora puesta por el servidor y los
 // datos opcionales del seguimiento de peso (tanda B, M2). Las firmas de consentimiento (`consentimientos/`, etapa 2)
 // tienen las suyas al final: solo crear, la hora del servidor, 18 años según el año del servidor y la misma edad
-// mínima y forma de versión que la app.
+// mínima y forma de versión que la app. Y el permiso del período, al final del todo: su libro numerado (dar, retirar y
+// volver a dar) y que su clave no se puede guardar sin haber firmado nunca.
 
 const { describe, it, before, after, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
@@ -40,6 +41,7 @@ const {
   arrayUnion,
   arrayRemove,
   Timestamp,
+  runTransaction,
   writeBatch,
   setLogLevel,
 } = require("firebase/firestore");
@@ -65,6 +67,7 @@ const CLAVES_FIJAS = [
   "rueda-de-platos:entreno-borrador-v1",
   "rueda-de-platos:cuerpo-diario-v1",
   "rueda-de-platos:informes-favoritos-v1",
+  "rueda-de-platos:periodo-v1",
 ];
 
 const DATOS = "rueda-de-platos:data-v1";
@@ -97,6 +100,11 @@ async function preparar(ruta, datos) {
     await setDoc(doc(contexto.firestore(), ...ruta), datos);
   });
 }
+
+// La clave del período no se puede guardar sin la primera firma de su permiso: las pruebas que recorren todas las claves la
+// dejan puesta antes.
+const firmarPeriodo = (uid) =>
+  preparar(["users", uid, "consentimientos", "periodo-1"], { tipo: "periodo", accion: "dar", version: "2026-12-25", fecha: Timestamp.now() });
 
 // Claves que el código de la app escribe en la nube, sacadas de los propios archivos: `ui/`, `logica/`,
 // `app.jsx` y `auth-bootstrap.jsx`. Se quedan fuera:
@@ -267,6 +275,7 @@ describe("Ficha de la cuenta (premium y cuotas): solo lectura", () => {
 
 describe("Solo las claves que usa la app", () => {
   it("acepta cada una de las claves fijas", async () => {
+    await firmarPeriodo("alicia");
     const db = de("alicia");
     for (const clave of CLAVES_FIJAS) {
       await assertSucceeds(setDoc(doc(db, "users", "alicia", "keys", clave), { value: "{}" }));
@@ -277,6 +286,7 @@ describe("Solo las claves que usa la app", () => {
     const claves = clavesDelCodigo();
     // Si el regex dejara de encontrar claves (archivos movidos, otro formato), la prueba no probaría nada.
     assert.ok(claves.length >= CLAVES_FIJAS.length, `solo se han encontrado ${claves.length} claves en el código`);
+    await firmarPeriodo("alicia");
     const db = de("alicia");
     for (const clave of claves) {
       try {
@@ -928,5 +938,124 @@ describe("Consentimientos y edad mínima (etapa 2): un libro de firmas", () => {
     const db = de("alicia");
     await assertSucceeds(setDoc(ref(db, `terminos-${terminos}`), firma("terminos", { version: terminos })));
     await assertSucceeds(setDoc(ref(db, `salud-${salud}`), firma("salud", { version: salud })));
+  });
+});
+
+describe("El permiso del período: un libro numerado, y la clave que depende de él", () => {
+  const CLAVE = "rueda-de-platos:periodo-v1";
+  const V = "2026-12-25";
+  const ref = (db, n, uid = "alicia") => doc(db, "users", uid, "consentimientos", `periodo-${n}`);
+  const refClave = (db, uid = "alicia") => doc(db, "users", uid, "keys", CLAVE);
+  const firma = (accion, cambios = {}) => ({ tipo: "periodo", accion, version: V, fecha: serverTimestamp(), ...cambios });
+  const ACTIVO = { value: JSON.stringify({ version: 1, permiso: { activo: true, version: V, firma: 1, desde: 1 }, dias: { "2026-12-01": { regla: {} } } }) };
+  const VACIO = { value: JSON.stringify({ version: 1, permiso: { activo: false, version: V, firma: 1, desde: 1 }, dias: {} }) };
+
+  it("sin firma no se guarda nada del período; con la firma de salud tampoco; leer y borrar, siempre", async () => {
+    const db = de("alicia");
+    await assertFails(setDoc(refClave(db), ACTIVO));
+    await assertSucceeds(setDoc(doc(db, "users", "alicia", "consentimientos", `salud-${V}`), { tipo: "salud", version: V, fecha: serverTimestamp() }));
+    await assertFails(setDoc(refClave(db), ACTIVO));
+    assert.equal((await assertSucceeds(getDoc(refClave(db)))).exists(), false);
+    await preparar(["users", "alicia", "keys", CLAVE], ACTIVO);
+    await assertFails(setDoc(refClave(db), VACIO));
+    await assertSucceeds(deleteDoc(refClave(db)));
+  });
+
+  it("las demás claves no dependen de esa firma", async () => {
+    await assertSucceeds(setDoc(doc(de("alicia"), "users", "alicia", "keys", DATOS), { value: "{}" }));
+  });
+
+  it("dar, guardar, retirar y volver a dar: cada paso queda en el libro, y la clave se puede vaciar", async () => {
+    const db = de("alicia");
+    await assertSucceeds(setDoc(ref(db, 1), firma("dar")));
+    await assertSucceeds(setDoc(refClave(db), ACTIVO));
+    // Como lo hace la app al retirar: primero vacía la clave y después firma.
+    await assertSucceeds(runTransaction(db, async (t) => {
+      await t.get(refClave(db));
+      t.set(refClave(db), VACIO);
+    }));
+    await assertSucceeds(setDoc(ref(db, 2), firma("retirar")));
+    await assertSucceeds(setDoc(ref(db, 3), firma("dar")));
+    const acciones = [];
+    for (const n of [1, 2, 3]) acciones.push((await assertSucceeds(getDoc(ref(db, n)))).data().accion);
+    assert.deepEqual(acciones, ["dar", "retirar", "dar"]);
+  });
+
+  it("la firma de otra cuenta no abre la mía, y nadie lee ni firma por otra persona", async () => {
+    await firmarPeriodo("bruno");
+    const db = de("alicia");
+    await assertFails(setDoc(refClave(db), ACTIVO));
+    await assertFails(getDoc(ref(db, 1, "bruno")));
+    await assertFails(setDoc(ref(db, 2, "bruno"), firma("retirar")));
+    await assertFails(setDoc(refClave(db, "bruno"), ACTIVO));
+  });
+
+  it("sin sesión o sin el email verificado, ni firmar ni guardar", async () => {
+    await firmarPeriodo("alicia");
+    for (const db of [sinSesion(), sinVerificar("alicia")]) {
+      await assertFails(getDoc(ref(db, 1)));
+      await assertFails(setDoc(ref(db, 2), firma("retirar")));
+      await assertFails(setDoc(refClave(db), ACTIVO));
+    }
+  });
+
+  it("el libro empieza por «dar» y no tiene huecos", async () => {
+    const db = de("alicia");
+    await assertFails(setDoc(ref(db, 1), firma("retirar")));
+    await assertFails(setDoc(ref(db, 2), firma("dar")));
+    await assertSucceeds(setDoc(ref(db, 1), firma("dar")));
+    await assertFails(setDoc(ref(db, 3), firma("dar")));
+  });
+
+  it("una firma no se reescribe, no se retoca y no se borra", async () => {
+    const db = de("alicia");
+    await assertSucceeds(setDoc(ref(db, 1), firma("dar")));
+    await assertFails(setDoc(ref(db, 1), firma("dar")));
+    await assertFails(updateDoc(ref(db, 1), { accion: "retirar" }));
+    await assertFails(deleteDoc(ref(db, 1)));
+  });
+
+  it("dos firmas seguidas: en una sola transacción se rechazan, en dos se aceptan", async () => {
+    // Es lo que pasa al volver a dar permiso si la retirada se quedó sin firmar. Si alguien las juntara en la app, fallaría.
+    await firmarPeriodo("alicia");
+    const db = de("alicia");
+    const firmar = (...cuales) => runTransaction(db, async (t) => {
+      await t.get(ref(db, 1));
+      cuales.forEach(([n, accion]) => t.set(ref(db, n), firma(accion)));
+    });
+    await assertFails(firmar([2, "retirar"], [3, "dar"]));
+    await assertSucceeds(firmar([2, "retirar"]));
+    await assertSucceeds(firmar([3, "dar"]));
+  });
+
+  it("el nombre: periodo-1 a periodo-99, sin ceros delante ni nada más", async () => {
+    await preparar(["users", "alicia", "consentimientos", "periodo-98"], { tipo: "periodo", accion: "retirar", version: V, fecha: Timestamp.now() });
+    await preparar(["users", "alicia", "consentimientos", "periodo-0"], { tipo: "periodo", accion: "dar", version: V, fecha: Timestamp.now() });
+    const db = de("alicia");
+    await assertSucceeds(setDoc(ref(db, 99), firma("dar")));
+    for (const n of ["100", "01", "", "x", "1-2", V]) await assertFails(setDoc(ref(db, n), firma("dar")));
+    await assertFails(setDoc(doc(db, "users", "alicia", "consentimientos", "periodo"), firma("dar")));
+  });
+
+  it("el contenido: exactamente tipo, acción, versión y la hora del servidor", async () => {
+    const db = de("alicia");
+    const malas = [
+      { tipo: "salud" }, { accion: "Dar" }, { accion: null }, { version: "v2" }, { version: 20261225 },
+      { fecha: Timestamp.now() }, { fecha: Timestamp.fromDate(new Date("2020-01-01")) }, { nota: "x" },
+    ];
+    for (const cambios of malas) await assertFails(setDoc(ref(db, 1), firma("dar", cambios)));
+    for (const campo of ["tipo", "accion", "version", "fecha"]) {
+      const datos = firma("dar");
+      delete datos[campo];
+      await assertFails(setDoc(ref(db, 1), datos));
+    }
+    await assertSucceeds(setDoc(ref(db, 1), firma("dar")));
+  });
+
+  it("la versión vigente del texto del período en la app se puede firmar", async () => {
+    const texto = fs.readFileSync(path.join(RAIZ, "logica", "consentimientos.js"), "utf8");
+    const version = (texto.match(/VERSION_TEXTO_PERIODO\s*=\s*"([^"]+)"/) || [])[1];
+    assert.ok(version, "no se ha encontrado VERSION_TEXTO_PERIODO en logica/consentimientos.js");
+    await assertSucceeds(setDoc(ref(de("alicia"), 1), firma("dar", { version })));
   });
 });

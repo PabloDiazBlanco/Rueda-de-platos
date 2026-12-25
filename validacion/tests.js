@@ -53,7 +53,7 @@ import { CLAVE_DATOS } from "datos-operaciones";
 import { initialData } from "datos-iniciales";
 import { DESPENSA_VERSION } from "despensa";
 import { VERSION_DIARIO, VERSION_FAVORITOS } from "cuerpo-diario";
-import { VERSION_PERIODO } from "periodo";
+import { VERSION_PERIODO, VERSION_PERIODO_CUENTA, migrarPeriodoCuenta } from "periodo";
 import {
   lineasComida, redondearRazonable, propuestaGramos, opcionesCambio, comidaReal, registroComida, necesidadesComidaReal,
   estaHecha, registroDeSlot, totalesDiaReal,
@@ -112,6 +112,7 @@ import { gruposDecisiones } from "./decisiones-pruebas.js";
 import { gruposNoLaHice } from "./no-la-hice-pruebas.js";
 import { gruposFechaDelMenu } from "./fecha-menu-pruebas.js";
 import { gruposSuenoPasos } from "./sueno-pasos-pruebas.js";
+import { gruposPeriodoNube } from "./periodo-nube-pruebas.js";
 import { gruposEntrenoPlan } from "./entreno-plan-pruebas.js";
 import { congelar } from "sincro-sellos";
 import { VERSION_COLA } from "sincro-cola";
@@ -1618,6 +1619,7 @@ export function crearGrupos(mod, carga) {
     ...gruposNoLaHice(),
     ...gruposFechaDelMenu(),
     ...gruposSuenoPasos(),
+    ...gruposPeriodoNube(),
     ...gruposEntrenoPlan(),
     ...gruposSincronizacion(),
     ...gruposSincronizacionDatos(),
@@ -5242,7 +5244,7 @@ function grupoVersiones(carga) {
             "rueda-de-platos:data-v1", "rueda-de-platos:menu-v1", "rueda-de-platos:menu-simple-v1", "rueda-de-platos:history-v1",
             "rueda-de-platos:history-simple-v1", "rueda-de-platos:despensa-v1", "rueda-de-platos:entreno-catalogo-v1",
             "rueda-de-platos:entreno-indice-v1", "rueda-de-platos:entreno-borrador-v1", "rueda-de-platos:cuerpo-diario-v1",
-            "rueda-de-platos:informes-favoritos-v1", MES_NOV, claveMes("1999-01"), "rueda-de-platos:comidas-2026-11-v1",
+            "rueda-de-platos:informes-favoritos-v1", "rueda-de-platos:periodo-v1", MES_NOV, claveMes("1999-01"), "rueda-de-platos:comidas-2026-11-v1",
           ];
           return comparar(
             {
@@ -5250,7 +5252,7 @@ function grupoVersiones(carga) {
               retirada: versionConocida("rueda-de-platos:push-token-v1"), mesMalFormado: versionConocida("rueda-de-platos:entreno-2026-1-v1"),
               otra: versionConocida("fooddraft:idioma"), sinClave: versionConocida(undefined),
             },
-            { conocidas: "2,1,1,1,1,1,1,1,1,2,1,1,1,1", retirada: null, mesMalFormado: null, otra: null, sinClave: null }
+            { conocidas: "2,1,1,1,1,1,1,1,1,2,1,1,1,1,1", retirada: null, mesMalFormado: null, otra: null, sinClave: null }
           );
         },
       },
@@ -5269,10 +5271,11 @@ function grupoVersiones(carga) {
             diario: VERSION_DIARIO === VERSIONES_DATOS.cuerpoDiario && migrarDiario(null).diario.version === VERSIONES_DATOS.cuerpoDiario,
             favoritos: VERSION_FAVORITOS === VERSIONES_DATOS.informesFavoritos && migrarFavoritos(null).favoritos.version === VERSIONES_DATOS.informesFavoritos,
             periodo: VERSION_PERIODO === VERSIONES_DATOS.periodo && migrarPeriodo(null).version === VERSIONES_DATOS.periodo,
+            periodoCuenta: VERSION_PERIODO_CUENTA === VERSIONES_DATOS.periodoCuenta && migrarPeriodoCuenta(null).version === VERSIONES_DATOS.periodoCuenta,
             cola: VERSION_COLA === VERSIONES_DATOS.colaSincro && VERSION_COLA === 1,
             congelada: Object.isFrozen(VERSIONES_DATOS),
           },
-          { datos: true, despensa: true, catalogo: true, indice: true, borrador: true, mes: true, diario: true, favoritos: true, periodo: true, cola: true, congelada: true }
+          { datos: true, despensa: true, catalogo: true, indice: true, borrador: true, mes: true, diario: true, favoritos: true, periodo: true, periodoCuenta: true, cola: true, congelada: true }
         ),
       },
       {
@@ -5491,6 +5494,7 @@ function grupoVersiones(carga) {
             claveDe(() => migrarDiario({ version: 3, dias: {} })),
             claveDe(() => migrarFavoritos({ ...v2, lista: [] })),
             claveDe(() => migrarPeriodo({ ...v2, regla: [] })),
+            claveDe(() => migrarPeriodoCuenta({ ...v2, dias: {} })),
           ];
           return comparar(
             {
@@ -5508,7 +5512,7 @@ function grupoVersiones(carga) {
               lanzan: [
                 "rueda-de-platos:data-v1", "rueda-de-platos:despensa-v1", "rueda-de-platos:entreno-catalogo-v1", "rueda-de-platos:entreno-indice-v1",
                 "rueda-de-platos:entreno-2026-11-v1", "rueda-de-platos:entreno-borrador-v1", "rueda-de-platos:cuerpo-diario-v1",
-                "rueda-de-platos:informes-favoritos-v1", "fooddraft:periodo-v1",
+                "rueda-de-platos:informes-favoritos-v1", "fooddraft:periodo-v1", "rueda-de-platos:periodo-v1",
               ].join(","),
               despensaSinVersion: 1, mesTexto: 1, catalogoUno: 1, periodoCero: 1, datosTexto: 1, datosCero: 1, datosDos: 2, diarioDos: 2,
             }
