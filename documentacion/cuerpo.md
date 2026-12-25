@@ -202,8 +202,10 @@ Desde la versión 2 se guardan las de verdad:
     días, los sellos (llevan la fecha en el nombre) y cualquier campo que esta copia no conozca. Al quitar **un** día suelto,
     su sello sí se queda hasta 400 días: sin él, otro aparato lo volvería a poner.
   - **Firmar la retirada, justo después de borrar**, con `permisoTrasBorrar`: `motor.directa` no devuelve el documento, y lo que se
-    ve sigue siendo lo de antes hasta que llega la foto. Activar da «descartada» si otro aparato ha retirado entre tanto: la
-    pantalla no puede decir «guardado».
+    ve sigue siendo lo de antes hasta que llega la foto. **Si borrar da «descartada», no se firma nada**: el permiso que hay es
+    otro. Activar da «descartada» si otro aparato ha retirado entre tanto: la pantalla no puede decir «guardado». Y recién
+    activado, hasta que llega la foto, marcar un día se descarta: el calendario sale cuando el permiso **se ve**, no cuando
+    contesta el servidor.
   - **No se marca un día que no ha llegado** (`opDiaPeriodo`); quitar uno futuro que ya estuviera, sí.
   - **La copia del móvil** (`queHacerConLaCopia`) se sube si el permiso nunca se ha retirado, y se quita sin subirla si se
     retiró alguna vez. Subir no pisa: solo entran los días que no están y que nadie ha quitado.
