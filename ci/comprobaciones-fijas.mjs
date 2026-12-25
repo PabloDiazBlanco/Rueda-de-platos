@@ -218,7 +218,10 @@ function importmapDe(pagina, html) {
   const m = html.match(/<script type="importmap">([\s\S]*?)<\/script>/);
   if (!m) return {};
   try {
-    return JSON.parse(m[1]).imports || {};
+    const { imports, scopes } = JSON.parse(m[1]);
+    // «scopes» cambia a dónde lleva un nombre según qué archivo lo pida: aquí no se sigue, así que esconderría a dónde va.
+    if (scopes) error(pagina, "el importmap lleva «scopes», y estas comprobaciones solo siguen «imports»: podría llevar un nombre a otra web sin que se viera");
+    return imports || {};
   } catch (e) {
     error(pagina, `el importmap no es JSON válido: ${e.message}`);
     return {};
@@ -251,10 +254,13 @@ const CLAVE_DE_CADA_PAGINA = {
   "terminos.html": ["logica/i18n.js"],
 };
 
-// Comillas dobles o simples: `src="x"` y `src='x'`. Y en mayúsculas (`<SCRIPT SRC="x">`): para el navegador es lo mismo, y
-// sin la «i» lo escrito así no se miraría.
-const reSrcHref = /\s(?:src|href)=(["'])([^"']+)\1/gi;
-const reScriptSrc = /<script[^>]*\ssrc=(["'])([^"']+)\1/gi;
+// Con comillas dobles, simples o sin ellas: `src="x"`, `src='x'` y `src=x`. Y en mayúsculas (`<SCRIPT SRC="x">`): para el navegador
+// es lo mismo, y lo escrito así no se miraría.
+const VALOR = String.raw`(?:"([^"]+)"|'([^']+)'|([^\s"'>]+))`;
+const reSrcHref = new RegExp(String.raw`\s(?:src|href)=${VALOR}`, "gi");
+const reScriptSrc = new RegExp(String.raw`<script\b[^>]*\ssrc\s*=\s*${VALOR}`, "gi");
+const reLinkHref = new RegExp(String.raw`\shref\s*=\s*${VALOR}`, "gi");
+const direccionesDe = (texto, re) => [...texto.matchAll(re)].map((m) => m[1] || m[2] || m[3]);
 
 const importmaps = {};
 const htmls = {};
@@ -280,7 +286,7 @@ for (const pagina of PAGINAS) {
   // Las rutas locales del HTML (src, href y el registro del service worker), fuera del importmap.
   const sinImportmap = html.replace(/<script type="importmap">[\s\S]*?<\/script>/, "");
   const rutasHtml = [
-    ...[...sinImportmap.matchAll(reSrcHref)].map((m) => m[2]),
+    ...direccionesDe(sinImportmap, reSrcHref),
     ...[...sinImportmap.matchAll(/serviceWorker\.register\(\s*["']([^"']+)["']/g)].map((m) => m[1]),
   ];
   for (const ruta of rutasHtml) {
@@ -299,7 +305,7 @@ for (const pagina of PAGINAS) {
   };
   // Los <script type="module"> escritos en la propia página: sus imports se miran como si fueran un archivo más.
   const modulosEnLinea = [...sinImportmap.matchAll(/<script type="module">([\s\S]*?)<\/script>/g)].map((m) => m[1]);
-  const deScripts = [...sinImportmap.matchAll(reScriptSrc)].map((m) => m[2]).filter((r) => !esExterna(r));
+  const deScripts = direccionesDe(sinImportmap, reScriptSrc).filter((r) => !esExterna(r));
   for (const ruta of deScripts) {
     const rel = resolver(pagina, ruta);
     if (rel !== null && existeExacto(rel)) encolar(rel);
@@ -406,12 +412,13 @@ function filesToCacheDe(codigo) {
   const m = codigo.match(/const FILES_TO_CACHE = \[([\s\S]*?)\];/);
   return m ? [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]) : null;
 }
+function libreriasDe(codigo) {
+  const m = codigo.match(/const LIBRERIAS = \[([\s\S]*?)\];/);
+  return m ? [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]) : null;
+}
 const CACHE_NAME = cacheNameDe(SW);
 const FILES_TO_CACHE = filesToCacheDe(SW);
-const LIBRERIAS = (() => {
-  const m = SW.match(/const LIBRERIAS = \[([\s\S]*?)\];/);
-  return m ? [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]) : null;
-})();
+const LIBRERIAS = libreriasDe(SW);
 if (!SW) error("sw.js", "no existe");
 else {
   if (!CACHE_NAME) error("sw.js", "no se encuentra `const CACHE_NAME = \"…\"` (esta comprobación lo lee así)");
@@ -472,15 +479,23 @@ function archivosDe(carpeta) {
   }
   return lista;
 }
-const COPIAS = archivosDe("librerias").filter((r) => r.endsWith(".js"));
 const ADAPTADORES = archivosDe("adaptadores").filter((r) => r.endsWith(".js"));
 const DEL_SW = [...SW.matchAll(/importScripts\(\s*["']([^"']+)["']\s*\)/g)].map((m) => m[1]);
+const USADAS = new Set([...loQueSeCarga, ...DEL_SW.map((r) => resolver("sw.js", r))]);
+// Al cambiar de versión, la carpeta de antes se queda una publicación más: durante unos minutos GitHub Pages puede dar a alguien la
+// página de antes, y sin su carpeta no arrancaría. De una carpeta que ya no usa nadie solo se pide que no esté en LIBRERIAS y que sea
+// de lo ya publicado, sin cambiar (abajo, con la base); lo demás se mira en las que se usan (COPIAS).
+const carpetaDe = (rel) => rel.split("/").slice(0, 2).join("/");
+const EN_USO = new Set([...USADAS].filter((r) => r && r.startsWith("librerias/")).map(carpetaDe));
+const TODAS_LAS_COPIAS = archivosDe("librerias").filter((r) => r.endsWith(".js"));
+const COPIAS = TODAS_LAS_COPIAS.filter((r) => EN_USO.has(carpetaDe(r)));
+const CARPETAS_ANTERIORES = [...new Set(archivosDe("librerias").map(carpetaDe))].filter((c) => !EN_USO.has(c));
 if (!COPIAS.length) error("librerias", "no hay ninguna copia: la app no arrancaría");
 
 // Las mismas en todas partes. Si validacion/ cargara otra versión que la app, probaría otra cosa que lo que se publica; si
 // sw.js usara otro Firebase que la página, las notificaciones irían con una versión que nadie ha probado.
 function babelDe(pagina) {
-  const rutas = [...(htmls[pagina] || "").matchAll(reScriptSrc)].map((m) => m[2]).filter((r) => /babel/i.test(r));
+  const rutas = direccionesDe(htmls[pagina] || "", reScriptSrc).filter((r) => /babel/i.test(r));
   if (rutas.length !== 1) {
     error(pagina, `tiene que haber un <script src> de Babel (librerias/babel-standalone-<versión>/babel.min.js), y hay ${rutas.length}`);
     return null;
@@ -559,34 +574,34 @@ function babelDe(pagina) {
   };
   for (const pagina of Object.keys(htmls)) {
     for (const [nombre, valor] of Object.entries(importmaps[pagina])) fuera(pagina, valor, `importmap, «${nombre}»`);
-    for (const m of htmls[pagina].matchAll(reScriptSrc)) fuera(pagina, m[2], "<script>");
+    for (const src of direccionesDe(htmls[pagina], reScriptSrc)) fuera(pagina, src, "<script>");
     for (const [etiqueta] of htmls[pagina].matchAll(/<link\b[^>]*>/gi)) {
-      const href = etiqueta.match(/\shref=(["'])([^"']+)\1/i);
-      if (href && /\srel=["']?[^"'>]*(?:stylesheet|preload|prefetch)/i.test(etiqueta)) fuera(pagina, href[2], "<link>");
+      const [href] = direccionesDe(etiqueta, reLinkHref);
+      if (href && /\srel\s*=\s*["']?[^"'>]*(?:stylesheet|preload|prefetch)/i.test(etiqueta)) fuera(pagina, href, "<link>");
     }
   }
   for (const ruta of DEL_SW) fuera("sw.js", ruta, "importScripts");
   hechas.push("nada se carga de otras webs (importmaps, <script>, <link>, import e importScripts)");
 }
 
-// Las listas de sw.js. LIBRERIAS, exactamente los `.js` de librerias/: uno de menos no abriría sin conexión, y uno de más haría
-// fallar la instalación del service worker nuevo. Los adaptadores, en FILES_TO_CACHE. Y ninguna copia que ya no use nadie:
+// Las listas de sw.js. LIBRERIAS, exactamente los `.js` de las carpetas de librerias/ que se usan: uno de menos no abriría sin conexión, y uno de más haría
+// que cada aparato lo descargara (o, si no existe, que el service worker nuevo no se instalara). Los adaptadores, en FILES_TO_CACHE. Y ninguna copia que ya no use nadie:
 // cada aparato la descargaría igual.
 if (LIBRERIAS && FILES_TO_CACHE) {
   const enLista = LIBRERIAS.map((r) => resolver("sw.js", r));
   for (const rel of COPIAS) if (!enLista.includes(rel)) error("sw.js", `LIBRERIAS: falta «./${rel}»`);
   enLista.forEach((rel, i) => {
-    if (!COPIAS.includes(rel)) error("sw.js", `LIBRERIAS: «${LIBRERIAS[i]}» no es un .js de librerias/`);
+    if (!TODAS_LAS_COPIAS.includes(rel)) error("sw.js", `LIBRERIAS: «${LIBRERIAS[i]}» no es un .js de librerias/`);
+    else if (!COPIAS.includes(rel)) error("sw.js", `LIBRERIAS: «${LIBRERIAS[i]}» es de una carpeta que ya no usa ninguna página: cada aparato la descargaría para nada`);
     if (enLista.indexOf(rel) !== i) error("sw.js", `LIBRERIAS: «${LIBRERIAS[i]}» está repetido`);
   });
   const deLaApp = FILES_TO_CACHE.map((r) => resolver("sw.js", r));
   for (const rel of ADAPTADORES) if (!deLaApp.includes(rel)) error("sw.js", `FILES_TO_CACHE: falta «./${rel}»`);
   for (const rel of deLaApp) if (rel.startsWith("librerias/")) error("sw.js", `FILES_TO_CACHE: «./${rel}» va en LIBRERIAS, que se guarda aparte`);
-  const usadas = new Set([...loQueSeCarga, ...DEL_SW.map((r) => resolver("sw.js", r))]);
   for (const rel of [...COPIAS, ...ADAPTADORES]) {
-    if (!usadas.has(rel)) error(rel, "no lo carga ninguna página ni sw.js: si es de una versión anterior, se borra (y de las listas de sw.js)");
+    if (!USADAS.has(rel)) error(rel, "no lo carga ninguna página ni sw.js: se borra (y de las listas de sw.js)");
   }
-  hechas.push(`LIBRERIAS de sw.js: los ${COPIAS.length} archivos de librerias/, y los ${ADAPTADORES.length} adaptadores en FILES_TO_CACHE`);
+  hechas.push(`LIBRERIAS de sw.js: los ${COPIAS.length} archivos de librerias/ que se usan, y los ${ADAPTADORES.length} adaptadores en FILES_TO_CACHE`);
 }
 
 // Los iconos. `cargador-ui.js` saca cada uno de la librería por su nombre: uno que no exista no da error al cargar, y al pintarlo
@@ -634,6 +649,8 @@ if (LIBRERIAS && FILES_TO_CACHE) {
 // ---------- CACHE_NAME y las copias de las librerías, comparados con la base ----------
 // - CACHE_NAME sube si se añade un archivo que guarda el service worker: «una vez por push que añada archivos»
 //   (CLAUDE.md). Da igual cuántos se añadan: basta con que sea distinto del de la base.
+// - Una carpeta de librerias/ que ya no usa ninguna página solo se admite si está igual que en la base (la de la versión anterior, que
+//   se queda una publicación más): aviso, para acordarse de borrarla. Si no, nadie la necesita ni la ha comparado con npm.
 // - Un `.js` de librerias/ no cambia: cada aparato lo sirve de su copia sin preguntar, así que un cambio con el mismo nombre no
 //   llegaría nunca a quien ya lo tiene. Otra versión va en otra carpeta (documentacion/arquitectura.md, «Las librerías»).
 // La base:
@@ -719,6 +736,14 @@ if (baseValida) {
     const cambiadas = git("diff", "--name-only", "--no-renames", "--diff-filter=MT", comparacion.base, "--", "librerias").split("\n").filter((r) => r.endsWith(".js"));
     for (const rel of cambiadas) {
       error(rel, `ha cambiado respecto a ${comparacion.como}: los aparatos que ya lo tienen no volverían a pedirlo. Una copia no se toca; otra versión va en otra carpeta, con su versión en el nombre`);
+    }
+    const lineas = (...args) => git(...args).split("\n").filter(Boolean);
+    const enUsoAntes = new Set((libreriasDe(git("show", `${comparacion.base}:sw.js`)) || []).map((r) => carpetaDe(resolver("sw.js", r))));
+    for (const carpeta of CARPETAS_ANTERIORES) {
+      const tocados = [...lineas("diff", "--name-only", "--no-renames", comparacion.base, "--", carpeta), ...lineas("ls-files", "--others", "--exclude-standard", "--", carpeta)];
+      if (tocados.length) error(carpeta, `no la usa ninguna página ni sw.js, y no está igual que en ${comparacion.como} (${tocados[0]}): solo se puede quedar, tal cual, la carpeta de una versión ya publicada`);
+      else if (enUsoAntes.has(carpeta)) aviso(carpeta, "ya no la usa ninguna página. Se queda esta publicación, para quien reciba todavía la página de antes, y se borra en la siguiente");
+      else aviso(carpeta, "ya no la usa ninguna página, y en lo publicado tampoco: se puede borrar");
     }
     hechas.push(`librerias/: ${cambiadas.length ? `${cambiadas.length} copia(s) cambiada(s)` : "ninguna copia cambia"} (comparado con ${comparacion.como})`);
   } catch (e) {

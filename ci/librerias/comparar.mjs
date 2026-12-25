@@ -57,16 +57,23 @@ for (const [paquete, version] of Object.entries(versiones)) {
 }
 for (const paquete of Object.keys(COPIAS)) if (!versiones[paquete]) errores.push(`ci/librerias/package.json: falta «${paquete}», así que nadie compararía su copia`);
 
-// Y nada más que eso: un archivo de más (o una carpeta de otra versión) no lo compararía nadie.
+// Y nada más que eso: un archivo de más no lo compararía nadie. Salvo la carpeta de una versión anterior, que se queda una publicación más
+// (documentacion/arquitectura.md, «Las librerías»): se comparó cuando se usaba, y que siga igual lo mira ci/comprobaciones-fijas.mjs. Es
+// anterior si sw.js no la nombra: con la carpeta nueva en uso y la versión sin cambiar en package.json, sería un error.
+const SW = fs.readFileSync(path.join(RAIZ, "sw.js"), "utf8");
+const anteriores = new Set();
 for (const entrada of fs.readdirSync(path.join(RAIZ, "librerias"), { recursive: true, withFileTypes: true })) {
   if (entrada.isDirectory()) continue;
   const rel = path.relative(RAIZ, path.join(entrada.parentPath, entrada.name)).split(path.sep).join("/");
-  if (!esperados.has(rel)) errores.push(`${rel}: no sale de ningún paquete de ci/librerias/package.json`);
+  const carpeta = rel.split("/").slice(0, 2).join("/");
+  if (!esperados.has(rel) && !SW.includes(`${carpeta}/`) && ![...esperados].some((e) => e.startsWith(`${carpeta}/`))) anteriores.add(carpeta);
+  else if (!esperados.has(rel)) errores.push(`${rel}: no sale de ningún paquete de ci/librerias/package.json`);
 }
 for (const rel of esperados) if (!fs.existsSync(path.join(RAIZ, rel)) && !errores.some((e) => e.startsWith(`${rel}:`))) errores.push(`${rel}: no existe`);
 
 const resumen = errores.length ? `${errores.length} error(es).` : `Las ${iguales} copias de librerias/ son iguales, byte a byte, que las de npm.`;
 for (const e of errores) console.log(process.env.GITHUB_ACTIONS === "true" ? `::error::${e}` : `ERROR  ${e}`);
+for (const c of anteriores) console.log(`  · ${c}: no se compara (sw.js ya no la usa: es de una versión anterior)`);
 console.log(resumen);
 if (process.env.GITHUB_STEP_SUMMARY) {
   fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, ["### Las copias de las librerías", "", ...errores.map((e) => `- ❌ ${e}`), "", `**${resumen}**`, ""].join("\n"));
