@@ -48,7 +48,7 @@ La app son tres **áreas** y una zona **común** sin área:
   las que solo enseñan algo o guardan cada cosa al tocarla (el detalle de una comida, la lista de la compra). Una pantalla o una hoja con un
   formulario propio lo dice con `useAMedias(condición)` o, si sigue en pantalla después de guardar, con `useSinGuardar(valores)`. Lo que se
   guarda al salir del campo se guarda al irse. No cuentan los filtros, las búsquedas ni el montaje del constructor de informes. La barra y el
-  menú lateral no esperan: siguen cambiando de pantalla al momento.
+  menú lateral no esperan: siguen cambiando de pantalla al momento, y elegir una olvida el aviso que esperaba.
 - **Última pantalla de cada área**: al tocar un área en el menú lateral se vuelve adonde se estaba
   (`localStorage`, `fooddraft:ultima-pantalla`); si no hay, a su primera pestaña. Una última pantalla
   recordada que ya no sea de su área se ignora. La app abre siempre en `menu`.
