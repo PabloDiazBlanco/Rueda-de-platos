@@ -86,13 +86,15 @@ const estiloBotones = { display: "flex", justifyContent: "flex-end", gap: 8, mar
 //
 // Mientras espera, la ventana no se cierra, pero **no para siempre**: con una red que ni contesta ni falla, el SDK puede esperar
 // minutos. Pasado `ESPERA_BORRADO` se dice que no se ha podido confirmar, que es la verdad, y se deja cerrar o repetir (repetirlo no
-// hace daño). Aquel intento sigue: si acaba bien, sale «borrado», también con la ventana cerrada; si acaba mal, solo se dice si no
-// hay otro después.
+// hace daño, aunque si lo que no contesta es una escritura, la nueva espera a que esa termine). Aquel intento sigue: si acaba bien,
+// sale «borrado», también con la ventana cerrada; si acaba mal, solo se dice si no hay otro después. Por eso mientras quede uno en
+// marcha el botón dice «Cerrar» y no «Cancelar»: ya no se puede parar, y el período se borrará cuando conteste la red.
 const ESPERA_BORRADO = 20 * 1000;
 function VentanaRetirarPeriodo({ periodo, idioma, onCerrar, onHecho }) {
   const [visto, setVisto] = useState(periodo.permiso); // null: el de ahora
   const [borrando, setBorrando] = useState(false);
   const [error, setError] = useState(null); // la clave del texto, o null
+  const [enMarcha, setEnMarcha] = useState(0); // intentos que aún no han terminado, también los que ya no se esperan
   const intento = useRef(0);
   const reloj = useRef(null);
   useEffect(() => () => clearTimeout(reloj.current), []);
@@ -107,6 +109,7 @@ function VentanaRetirarPeriodo({ periodo, idioma, onCerrar, onHecho }) {
     const este = ++intento.current;
     setError(null);
     setBorrando(true);
+    setEnMarcha((n) => n + 1);
     reloj.current = setTimeout(() => acabar("ajustes.privacidad.periodoSinRespuesta"), ESPERA_BORRADO);
     try {
       if (await periodo.retirar(visto || periodo.permiso)) {
@@ -119,6 +122,8 @@ function VentanaRetirarPeriodo({ periodo, idioma, onCerrar, onHecho }) {
     } catch (e) {
       console.warn("No se ha podido confirmar el borrado:", (e && (e.code || e.message)) || e);
       if (este === intento.current) acabar("ajustes.privacidad.periodoSinRespuesta");
+    } finally {
+      setEnMarcha((n) => n - 1);
     }
   }
 
@@ -130,7 +135,7 @@ function VentanaRetirarPeriodo({ periodo, idioma, onCerrar, onHecho }) {
       <DescargarMisDatos idioma={idioma} />
       {error && <p role="alert" style={{ ...estiloVentana, fontSize: 12.5, color: "var(--rust)", margin: "12px 0 0" }}>{t(idioma, error)}</p>}
       <div style={estiloBotones}>
-        <ModalBtn onClick={cerrar} variant="ghost" disabled={borrando}>{t(idioma, "common.cancelar")}</ModalBtn>
+        <ModalBtn onClick={cerrar} variant="ghost" disabled={borrando}>{t(idioma, enMarcha && !borrando ? "common.cerrar" : "common.cancelar")}</ModalBtn>
         <ModalBtn onClick={borrar} variant="danger" disabled={borrando}>
           {t(idioma, borrando ? "ajustes.privacidad.periodoBorrando" : "ajustes.privacidad.periodoBorrar")}
         </ModalBtn>

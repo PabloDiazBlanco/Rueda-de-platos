@@ -35,6 +35,10 @@ export { CLAVE_DIARIO, CLAVE_FAVORITOS };
 // que subiera (documentacion/cuerpo.md, «El período en la cuenta»). Qué se hace y en qué orden lo dice logica/periodo.js; aquí se
 // le da el motor, el libro de firmas (auth-bootstrap.jsx) y la copia. **Ningún fallo de aquí se cuenta en el registro de errores**:
 // solo con llegar diría que en ese aparato se lleva el período. Se queda en la consola.
+// Si subir la copia del móvil tarda más que esto, se dice que sigue sin subir: con una red que ni contesta ni falla, el calendario
+// vacío estaría minutos sin explicación. La subida sigue, y al terminar el aviso se quita.
+const ESPERA_COPIA = 20 * 1000;
+
 function usePeriodo() {
   const [doc, setDoc] = useState(undefined); // undefined: sin leer; null: nadie ha dado permiso nunca
   const [ilegible, setIlegible] = useState(false);
@@ -75,10 +79,13 @@ function usePeriodo() {
   const cambio = doc ? `${permiso.activo}|${permiso.firma}|${permiso.desde}` : "";
   const atenderCopia = useCallback(() => {
     copias.current = copias.current
-      .then(() => atenderCopiaPeriodo({
-        doc: motorRef.current.valor(CLAVE_PERIODO), leerCopia: leerCopiaPeriodo, quitarCopia: quitarCopiaPeriodo,
-        directa: (op, args) => motorRef.current.directa(op, args),
-      }))
+      .then(() => {
+        const reloj = setTimeout(() => setCopiaSinSubir(true), ESPERA_COPIA);
+        return atenderCopiaPeriodo({
+          doc: motorRef.current.valor(CLAVE_PERIODO), leerCopia: leerCopiaPeriodo, quitarCopia: quitarCopiaPeriodo,
+          directa: (op, args) => motorRef.current.directa(op, args),
+        }).finally(() => clearTimeout(reloj));
+      })
       .then(() => setCopiaSinSubir(false))
       .catch((e) => {
         console.warn("La copia de este aparato se queda donde estaba:", (e && (e.code || e.message)) || e);

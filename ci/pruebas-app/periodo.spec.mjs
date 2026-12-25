@@ -182,6 +182,18 @@ async function cortar(pagina, patron) {
   });
   return corte;
 }
+// Lo mismo, pero con una red que ni contesta ni falla: lo deja esperando hasta que se llama a lo que devuelve.
+async function retener(pagina, patron) {
+  let soltar;
+  const suelta = new Promise((r) => { soltar = r; });
+  await pagina.route(/documents:commit/, async (ruta) => {
+    if (patron.test(ruta.request().postData() || "")) await suelta;
+    await ruta.fallback();
+  });
+  return soltar;
+}
+const SUBIR_DIAS = /periodo-v1".*regla/;
+const QUEDAN = "En este dispositivo quedan días de período de antes que no están en tu cuenta.";
 const ultimaDeCuerpo = (pagina) => pagina.evaluate(() => JSON.parse(localStorage.getItem("fooddraft:ultima-pantalla") || "{}").cuerpo);
 
 test("Período: con la red cortada en medio, la copia del móvil lo dice y sube al volver, y un borrado a medias se firma al abrir Ajustes", async ({ aparatos }) => {
@@ -195,8 +207,7 @@ test("Período: con la red cortada en medio, la copia del móvil lo dice y sube 
   expect(await ultimaDeCuerpo(b)).toBe("cuerpo-periodo");
 
   // 1. El permiso entra y la copia no: el calendario sale vacío, pero dice que esos días siguen en el móvil.
-  const QUEDAN = "En este dispositivo quedan días de período de antes que no están en tu cuenta.";
-  const subida = await cortar(a, /periodo-v1".*regla/);
+  const subida = await cortar(a, SUBIR_DIAS);
   await darPermiso(a);
   await expect(a.getByText(QUEDAN)).toBeVisible({ timeout: ABRE_EN });
   expect(subida.veces).toBeGreaterThan(0);
@@ -262,17 +273,34 @@ test("Período: con la ventana de borrar abierta mientras otro aparato lo retira
 
   // La segunda vez, con una red que ni contesta ni falla: a los 20 s lo dice y deja cerrar la ventana. Aquel intento sigue, y al
   // contestar el servidor sale «borrado» con la ventana ya cerrada.
-  let soltar;
-  const suelta = new Promise((r) => { soltar = r; });
-  await a.route(/documents:commit/, async (ruta) => { await suelta; await ruta.fallback(); });
+  const soltar = await retener(a, /./);
   await boton(a, "Borrar el período").click();
   await expect(boton(a, "Borrando…")).toBeDisabled();
   await expect(a.getByText(/^No hemos podido confirmar que se haya borrado\./)).toBeVisible({ timeout: 25 * 1000 });
-  await boton(a, "Cancelar").click();
+  await expect(boton(a, "Cancelar")).toHaveCount(0); // ya no se puede cancelar: se borrará cuando conteste
+  await a.getByText("Cerrar", { exact: true }).click();
   await expect(a.getByText("¿Borrar tu período?")).toHaveCount(0);
   expect((await leerClave(cuenta.uid, PERIODO)).dias).toEqual({ [hoy]: { regla: {} } });
   soltar();
   await expect(a.getByText("Listo: tu período se ha borrado y tu permiso está retirado.")).toBeVisible({ timeout: LLEGA_EN });
   expect((await leerClave(cuenta.uid, PERIODO)).dias).toEqual({});
+  await aparatos.comprobarAlFinal({ admitidos: { A: ERRORES_SIN_CONEXION } });
+});
+
+test("Período: si la subida de lo del móvil ni contesta ni falla, a los 20 s se dice, y el aviso se quita al subir", async ({ aparatos }) => {
+  await noCruzarMedianoche();
+  const { cuenta, a } = await cuentaEnDosAparatos(aparatos);
+  const hoy = hoyEnEspana();
+  await ponerSexo(cuenta.uid, "mujer");
+  await ponerCopia(a, cuenta.uid, [hoy]);
+  await expect(async () => irA(a, "Período")).toPass({ timeout: LLEGA_EN });
+  const soltar = await retener(a, SUBIR_DIAS);
+  await darPermiso(a);
+  await expect(dia(a, hoy)).toBeVisible({ timeout: LLEGA_EN });
+  await expect(a.getByText(QUEDAN)).toBeVisible({ timeout: 25 * 1000 });
+  soltar();
+  await expect(dia(a, hoy, "Regla")).toBeVisible({ timeout: LLEGA_EN });
+  await expect(a.getByText(QUEDAN)).toHaveCount(0);
+  expect(await copiaDelMovil(a, cuenta.uid)).toBeNull();
   await aparatos.comprobarAlFinal({ admitidos: { A: ERRORES_SIN_CONEXION } });
 });
