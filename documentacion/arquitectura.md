@@ -141,7 +141,8 @@ ui/estilos.js           tipografías (FUENTE_TEXTO, FUENTE_TITULOS, FUENTE_MONO)
 ui/pantallas.jsx        tabla destino (`tab`) → pantalla (PANTALLAS)
 ui/estado/              hooks: datos.js (useDatos, usePremium, useCargaInicial, useVersionMayor, useEstadoMotor), menu.js (useMenu, el mismo
                           para Menú completo y simple), catalogo.js, perfil.js, peso.js, despensa.js
-                          (useDespensa), entreno.js (useEntreno), cuerpo.js (useCuerpo). useDatos, useCuerpo y useEntreno
+                          (useDespensa), entreno.js (useEntreno), cuerpo.js (useCuerpo),
+                          avisos.js (useAvisoPulsado: el aviso push que se acaba de pulsar). useDatos, useCuerpo y useEntreno
                           van por el motor de sincronización (sincronizacion.md), y perfil, peso, catálogo y menús mandan
                           operaciones de data-v1 por useDatos; motor.js (no es un hook) es lo que comparten los tres: el
                           motor de la sesión y hacer una operación sin que la pantalla se rompa
@@ -451,5 +452,6 @@ propio importmap, con las rutas un nivel arriba (`"../logica/x.js"`), y carga la
 - Si no se sube `CACHE_NAME` al añadir archivos, el service worker instalado no se reinstala y el archivo
   nuevo solo queda disponible sin conexión después de haberse pedido con conexión una vez (falla si alguien
   instala la PWA estando ya sin conexión). Basta una subida de versión por push que añada archivos.
-- Muestra las notificaciones push con la app cerrada (`onBackgroundMessage`, ver `backend.md`), con el proyecto
-  de Firebase que toca según el host (el de pruebas en `localhost`).
+- Carga la librería de Firebase que enseña las notificaciones push con la app cerrada, con el proyecto que toca según el host (el de
+  pruebas en `localhost`), y al pulsar una abre su pantalla (`notificationclick`, escuchado antes de cargarla: `backend.md`,
+  «Notificaciones push»).

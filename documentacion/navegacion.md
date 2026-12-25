@@ -40,6 +40,9 @@ La app son tres **áreas** y una zona **común** sin área:
   la cabecera.
 - `navegar(destino, params)` abre una pantalla con datos (la ficha de un ejercicio concreto...);
   `setTab(destino)` navega sin datos. Las dos van en `ctx`, junto con `params`.
+- **Desde una notificación** (`useAvisoPulsado` en `app.jsx`; el recorrido entero, en `backend.md`, «Notificaciones push»): se navega a la
+  pantalla de la que habla, cerrando el menú lateral y dejando un entreno en curso en su pastilla, sin terminarlo. `params.visita` cambia
+  en cada toque y es la `key` de los menús: así el aviso lleva a su día aunque el menú ya estuviera abierto en otro.
 - **Última pantalla de cada área**: al tocar un área en el menú lateral se vuelve adonde se estaba
   (`localStorage`, `fooddraft:ultima-pantalla`); si no hay, a su primera pestaña. Una última pantalla
   recordada que ya no sea de su área se ignora. La app abre siempre en `menu`.

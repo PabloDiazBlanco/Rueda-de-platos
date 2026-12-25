@@ -89,7 +89,8 @@ más es ya la versión 2 (la fecha del menú no lo ha necesitado: va dentro de c
   - **Se abre en hoy**: la semana y el día de verdad, y «hoy» solo sale en ese día. Aún sin empezar, en su primer lunes. Lo que se elige
     vale mientras no cambien el menú ni la fecha (`useDiaDelMenu`); a medianoche pasa solo al día nuevo si se estaba en hoy. Sin fecha, o
     ya acabado, en la semana 1 y el día de la semana de hoy. El menú y su historial llegan por separado: `fechaConocida` recuerda la
-    fecha del mismo menú, para que la pantalla no salte al perderla un instante.
+    fecha del mismo menú, para que la pantalla no salte al perderla un instante. Desde el aviso para descongelar se abre en mañana, el día
+    del que habla (`diaPedido`, como si se hubiera elegido al entrar; si no cae en el menú o no tiene fecha, no cuenta).
   - **Al acabar las dos semanas** lo dice y ofrece repetirlo. **Repetir es un menú nuevo** (`opRepetir`: `generarMenu` con huecos de id
     nuevo, los mismos platos y las raciones que se ven): moviendo solo la fecha, las comidas de la primera vuelta seguirían como hechas y
     la compra saldría casi vacía. No se ofrece si algún plato ya no está en el catálogo o ha cambiado de nombre, y el recuadro lo dice.

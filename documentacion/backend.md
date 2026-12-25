@@ -282,8 +282,24 @@ repositorio: es un documento interno. Aquí, solo cómo funciona el script.
     registrar `/firebase-messaging-sw.js` (que no existe) y falla. Por eso la revocación llama antes a
     `getToken` con el nuestro (solo con el permiso concedido: si no, `getToken` lanzaría la pregunta del
     navegador) y, si FCM no contesta, se da de baja de la suscripción push del navegador.
-- `sw.js` muestra la notificación con la app cerrada (`onBackgroundMessage`, con la etiqueta que mande la
-  función en `data.tag`).
+- **La enseña la librería de Firebase**, ella sola, desde `sw.js` (con `firebase.messaging()` basta), cuando la app está cerrada
+  o detrás; con la app delante no sale nada. Enseña todo mensaje que lleve `notification`, así que **no hay que enseñarlo también
+  a mano** (`onBackgroundMessage` con `showNotification`): cada aviso saldría dos veces, como pasó hasta que se quitó.
+- **El mensaje** (`enviarAlBuzon`, `buzonAvisos.js`): `notification` (título y texto), `webpush.notification.tag` (la etiqueta:
+  un aviso sustituye al anterior del mismo tipo que siga sin mirar, no al del otro) y `data` (`tag` y, en el de descongelar, `dia`,
+  mañana: lo que lee `sw.js` al pulsarlo).
+- **Al pulsarlo se abre su pantalla.** `sw.js` (`notificationclick`) pone delante la ventana de la app y le manda un mensaje; si no
+  hay ninguna, abre `index.html#aviso=…&dia=…`. La app (`ui/estado/avisos.js`) espera a estar cargada y con el alta hecha, y
+  `destinoDeAviso` (`logica/buzon-avisos.js`) dice adónde: el de pesaje, a Peso; el de descongelar, al menú en el día de mañana (al
+  simple, si es el único que hay). Tres cosas que no se ven:
+  - `sw.js` escucha el toque **antes** de cargar Firebase, y no deja que le llegue: su librería, sin dirección en el mensaje, solo cierra
+    el aviso;
+  - va detrás de la «#» y no como «?»: así no viaja al servidor ni crea otra copia de `index.html` en la caché (con «?», sin conexión no
+    abriría);
+  - las funciones y la app se pueden desplegar en cualquier orden: sin la etiqueta nueva, `sw.js` entiende que es el de pesaje, y sin
+    `dia` el menú se abre en hoy.
+- **Un aviso nuevo**: su etiqueta en la función, y la misma en `logica/buzon-avisos.js` con su destino. Con una etiqueta que no conoce,
+  la app se abre donde siempre.
 - Dos avisos comparten permiso, cada uno con su interruptor en Ajustes: el recordatorio de pesaje
   (`perfil.notificacionesPush`) y el aviso para descongelar (`perfil.avisoDescongelar`). Son de la cuenta: el
   buzón lleva los dos y la lista de aparatos, y llegan a todos los aparatos con el permiso concedido. Un aparato
