@@ -151,7 +151,7 @@ const GENERADORES = {
   // Los menús son listas sueltas (el sobre con versión no lo escribe nadie todavía): lo desconocido va en cada hueco.
   "rueda-de-platos:menu-v1": (z) => ({ limpio: z.lista(0, 6, (i) => hueco(z, `h${i}`)), danos: [["+", z.roto()], ["+", { week: 1, day: "Martes", mealType: "Comida" }]] }),
   "rueda-de-platos:history-v1": (z) => ({
-    limpio: z.lista(0, 4, (i) => z.conNuevos({ id: `m${i}`, generatedAt: "2026-11-01T10:00:00.000Z", slots: z.lista(1, 3, (j) => hueco(z, `h${i}_${j}`)) })),
+    limpio: z.lista(0, 4, (i) => z.conNuevos({ id: `m${i}`, generatedAt: "2026-11-01T10:00:00.000Z", ...z.trozo({ inicio: () => "2026-11-02", _i: () => [5, "a"] }), slots: z.lista(1, 3, (j) => hueco(z, `h${i}_${j}`)) })),
     danos: [["+", z.roto()], ["+", { id: "sinHuecos" }], ["+", { id: "vacia", slots: [] }]],
   }),
   "rueda-de-platos:despensa-v1": (z) => ({

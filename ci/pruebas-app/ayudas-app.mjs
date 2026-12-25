@@ -192,6 +192,11 @@ export function hoyEnEspana(ahora = new Date()) {
   return `${partes.year}-${partes.month}-${partes.day}`;
 }
 
+// El día `n` días después de una fecha «AAAA-MM-DD» (en UTC, para que el cambio de hora no lo mueva), y su nombre.
+const DIAS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+export const masDias = (fecha, n) => new Date(Date.parse(fecha + "T12:00:00Z") + n * 86400000).toISOString().slice(0, 10);
+export const nombreDelDia = (fecha) => DIAS[new Date(fecha + "T12:00:00Z").getUTCDay()];
+
 // La clave del documento del mes de una fecha: `rueda-de-platos:comidas-AAAA-MM-v1` (R4, S5).
 export const claveMesComidas = (fecha) => `rueda-de-platos:comidas-${fecha.slice(0, 7)}-v1`;
 
@@ -539,6 +544,15 @@ export function pendientesEnLaCola(pagina) {
 // La fila de una comida de hoy en el Menú completo (el día de hoy es el que sale al abrirlo), por su tipo: «Desayuno»,
 // «Comida», «Merienda» o «Cena». Al pulsarla se abre su detalle, con «Marcar como completada hoy».
 export const filaComida = (pagina, tipo) => pagina.getByText(tipo, { exact: true }).first();
+
+// Contesta a «¿En qué semana estás?» del menú abierto (la ventana de «Cambiar»; el botón «Semana 1» de la pantalla solo enseña esa
+// semana, no cambia la fecha). Una prueba que genera un menú y luego mira el día de hoy tiene que decir «Semana 1»: en sábado y domingo
+// el menú nuevo empieza el lunes que viene y se abre en ese lunes, y la prueba fallaría solo los fines de semana.
+export async function estoyEnLaSemana(pagina, respuesta) {
+  await boton(pagina, "Cambiar").click();
+  await pagina.getByRole("button", { name: new RegExp(`^${respuesta} El menú `) }).click();
+  await expect(pagina.getByText("¿En qué semana estás?")).toHaveCount(0);
+}
 
 // El botón de marcar del detalle de una comida: dice «Marcar como completada hoy» o «Completada hoy».
 export const botonMarcar = (pagina) => pagina.getByRole("button", { name: /^(Marcar como completada hoy|Completada hoy|Completada hoy con cambios)$/ });

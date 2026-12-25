@@ -475,22 +475,23 @@ Lo que ve la persona y las reglas del área, en `menu.md` («Con el motor de sin
 - **Las cuatro claves siguen siendo listas sueltas** (no se escribe el sobre de R13). Las marcas van **dentro de cada hueco**,
   que las copias de antes conservan (`updateMeal` copia el hueco entero): `_g`, el sello de la operación que puso ese menú
   (igual en todos los huecos: el sello del menú es el mayor), y `_t`, un sello por ración (`{ protein: sello, "*": sello }`).
-  El historial no lleva marcas: sus huecos se guardan como se generaron. `selloMaximo` del menú mira `_g` y `_t`; el del
-  historial, nada. La migración es determinista (un hueco sin id recibiría uno derivado de su posición y de los campos del
+  Los huecos del historial no llevan marcas: se guardan como se generaron. Cada entrada puede llevar la fecha del menú, `inicio`, y su
+  sello, `_i`. `selloMaximo` del menú mira `_g` y `_t`; el del historial, `_i`. La migración es determinista (un hueco sin id recibiría uno derivado de su posición y de los campos del
   generador, nunca de las raciones ni de las marcas) y `siIlegible` da una lista vacía.
 
 | Operación | Claves | Qué hace |
 |---|---|---|
-| `generarMenu {menu, entrada: {id, generatedAt, slots}}` | menú, historial, `data-v1` | Repetida (el `_g` del menú es el suyo) → hecha, salvo que lo que se ve aún no tenga su lista: entonces la vuelve a poner (las fotos del menú y de `data-v1` llegan por separado, y si no, la lista que se ve volvería un instante a la de antes). Más vieja que el menú → hecha (**sin entrar en el historial**). Si gana: pone el menú con su `_g`, la entrada la primera del historial (si no estaba; recortado a 8) y reinicia la lista de la compra de `data-v1` (`reiniciarListaEnDatos`: la lógica de `reiniciarLista`, si gana al sello de la lista) |
+| `generarMenu {menu, entrada: {id, generatedAt, slots, inicio?}}` | menú, historial, `data-v1` | Repetida (el `_g` del menú es el suyo) → hecha, salvo que lo que se ve aún no tenga su lista: entonces la vuelve a poner (las fotos del menú y de `data-v1` llegan por separado, y si no, la lista que se ve volvería un instante a la de antes). Más vieja que el menú → hecha (**sin entrar en el historial**). Si gana: pone el menú con su `_g`, la entrada la primera del historial (si no estaba; recortado a 8) y reinicia la lista de la compra de `data-v1` (`reiniciarListaEnDatos`: la lógica de `reiniciarLista`, si gana al sello de la lista) |
 | `deshacerMenu {menu, idEntrada, idAnterior}` | menú, historial, `data-v1` | En orden: repetida → hecha (con la lista, como al generar); más vieja que el menú → hecha; `idEntrada` ya no está en el historial → hecha (ya deshecho, sin aviso); el menú actual ya no es `idEntrada` → descartada (aviso); `idAnterior` no está → descartada. Si no: quita `idEntrada`, pone los huecos de `idAnterior` con su `_g` (sin `_t`) y reinicia la lista |
 | `editarHueco {menu, slotId, raciones: {clave: valor \| null}, todas?}` | menú | Más vieja que el menú → hecha (exista o no el hueco). Hueco que no está → descartada (aviso). Cada ración, si gana a su sello y al de `*`; `todas` quita las que tengan un sello más viejo y sella `*`. Se compacta por ración |
+| `ponerInicioMenu {menu, idEntrada, inicio}` | menú (solo lo lee), historial | Qué lunes empieza ese menú (`menu.md`, «La fecha del menú»). Si gana al `_i` de su entrada, pone `inicio` y `_i`; si no, hecha. Si la entrada ya no está: más vieja que el menú puesto → hecha (se deshizo después, o es una confirmada que se vuelve a aplicar); más nueva → descartada (aviso). Un `inicio` que no sea un lunes lanza. Se compacta por entrada |
 
 - **Por qué una `generarMenu` que pierde no entra en el historial** (diseño de S4, §2): si entrara, una `generarMenu` ya
   **confirmada** aplicada sobre una foto en la que ese menú ya se ha deshecho lo volvería a meter («cambia algo»), no saldría
   nunca de la cola y a los 3 minutos lo volvería a escribir en el servidor. Un historial en lista suelta no puede guardar
   «esta entrada se quitó». Con la regla, la marca del menú basta (caso «La confirmada de un menú ya deshecho…»).
 - **`useMenu`** (`ui/estado/menu.js`) carga el menú y su historial con `motor.cargar`, los escucha con `motor.suscribir` y
-  manda `opGenerar`, `opDeshacer` y `opHueco` con lo que se ve **en ese momento** (el menú se genera tras la espera de C11
+  manda `opGenerar`, `opDeshacer`, `opHueco`, `opInicio` y `opRepetir` con lo que se ve **en ese momento** (el menú se genera tras la espera de C11
   con `datos.actual()` y el historial del motor). Se fueron `window.storage.set`, `leidoBien` y el guardado con retardo de
   las raciones. `puedeDeshacer` dice si hay a dónde volver. Lo que llega está congelado (se ha comprobado que las pantallas
   y la lógica que reciben el menú y el historial no los cambian en el sitio).

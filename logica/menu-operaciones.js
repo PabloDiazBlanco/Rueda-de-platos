@@ -16,7 +16,8 @@
 //   sello del menú es el mayor `_g` de sus huecos; sin ninguno (lo guardado antes de S4, o por una copia de antes), «hora 0»;
 // - `_t`: `{ "<clave de ración>": sello, "*": sello }`, un sello por ración que se ha cambiado («*» es «restablecer»: todas
 //   las del hueco). Uno por ración y no uno por hueco: cambiar el arroz en un aparato y el pollo en el otro se quedan los dos.
-// El historial no lleva marcas: sus huecos se guardan como se generaron (sin `_g` ni `_t`), igual que antes.
+// Los huecos del historial no llevan marcas: se guardan como se generaron (sin `_g` ni `_t`), igual que antes. Cada entrada puede
+// llevar la fecha del menú, `inicio` (logica/menu-fechas.js), y `_i`, el sello del último cambio de esa fecha.
 //
 // Las reglas que lo hacen funcionar (diseño de S4, §2 y §3.3):
 // - **una `generarMenu` que no es más nueva que el menú actual no hace nada** (ni historial ni lista). Si añadiera igualmente
@@ -34,6 +35,8 @@ import { compararSellos, normalizarSello, selloEfectivo, selloDeOperacion, SELLO
 import { APLICADA, HECHA, DESCARTADA } from "sincro-operaciones";
 import { VERSIONES, exigirVersionConocida } from "versiones";
 import { CLAVE_DATOS, reiniciarListaEnDatos } from "datos-operaciones";
+import { inicioValido, inicioDeEntrada, entradaDelMenu, inicioDeLoHecho, esOtraVuelta } from "menu-fechas";
+import { platosEnElCatalogo } from "comida-calculo";
 
 // Como mucho, los 8 últimos ciclos en el historial (antes vivía en ui/estado/menu.js: ahora lo necesita la operación).
 export const HISTORY_MAX = 8;
@@ -80,19 +83,12 @@ const conMarca = (huecos, ctx) => huecos.map((h) => ({ ...sinMarcas(h), _g: sell
 
 // La hora más alta de las marcas de un menú, para el reloj del motor (`selloMaximo` del registro): los `_g` y los `_t` de
 // sus huecos, sin las que van más de 24 h por delante (como `selloMaximo` de sincro-sellos.js con `_sellos`).
-export function selloMaximoMenu(menu, ahora) {
-  let max = 0;
-  const mirar = (s) => {
-    const n = normalizarSello(s);
-    if (n[0] > max && n[0] <= ahora + TOPE_FUTURO_MS) max = n[0];
-  };
-  for (const h of lista(menu)) {
-    if (!esObjeto(h)) continue;
-    mirar(h._g);
-    if (esObjeto(h._t)) Object.values(h._t).forEach(mirar);
-  }
-  return max;
-}
+const horaMaxima = (sellos, ahora) =>
+  sellos.map((s) => normalizarSello(s)[0]).reduce((max, ms) => (ms > max && ms <= ahora + TOPE_FUTURO_MS ? ms : max), 0);
+export const selloMaximoMenu = (menu, ahora) =>
+  horaMaxima(lista(menu).filter(esObjeto).flatMap((h) => [h._g, ...(esObjeto(h._t) ? Object.values(h._t) : [])]), ahora);
+// La del historial: los cambios de fecha (`_i`). Sin ella, un aparato con el reloj atrasado no podría corregir la que puso otro.
+export const selloMaximoHistorial = (historial, ahora) => horaMaxima(lista(historial).filter(esObjeto).map((e) => e._i), ahora);
 
 // ---------- La migración, para el motor ----------
 // Determinista y sin `uid()` (la pantalla y la transacción tienen que dar lo mismo). Conserva lo que no conoce de cada hueco
@@ -154,7 +150,7 @@ export function migrarHistorial(guardado, clave = MENUS.completo.historial) {
 // Las claves, para el registro del motor (logica/sincro-registro.js). `siIlegible`: un menú o un historial con el JSON roto
 // no bloquea la app (logica/sincro-operaciones.js, `leerDocumento`), como antes.
 const DEF_MENU = Object.freeze({ migrar: migrarMenu, selloMaximo: selloMaximoMenu, siIlegible: () => [] });
-const DEF_HISTORIAL = Object.freeze({ migrar: migrarHistorial, selloMaximo: () => 0, siIlegible: () => [] });
+const DEF_HISTORIAL = Object.freeze({ migrar: migrarHistorial, selloMaximo: selloMaximoHistorial, siIlegible: () => [] });
 export const CLAVES_MENUS = Object.freeze({
   [MENUS.completo.menu]: DEF_MENU,
   [MENUS.completo.historial]: DEF_HISTORIAL,
@@ -316,6 +312,31 @@ const OPERACIONES = {
       return { resultado: APLICADA, estados: { [m.menu]: menu.map((h, j) => (j === i ? nuevo : h)) } };
     },
   },
+  // { menu, idEntrada, inicio }: qué lunes empieza la semana 1 de un menú. Se guarda en su entrada del historial, con su sello
+  // (`_i`): gana el cambio hecho más tarde. Si la entrada ya no está, hay que mirar el menú para saber por qué: si se puso después de
+  // esta operación (se deshizo, o es una confirmada que se vuelve a aplicar), hecha y sin aviso; si no, otro aparato lo había
+  // deshecho antes sin que este lo viera, y se descarta con el aviso de D-R4-2.
+  ponerInicioMenu: {
+    claves: (a) => {
+      const m = menuDe(a && a.menu);
+      return m ? [m.menu, m.historial] : [];
+    },
+    // Con las dos claves: la compactación pide que lo que pone cubra todas las de la operación.
+    datos: (a) => {
+      const m = menuDe(a && a.menu);
+      return m && esTexto(a.idEntrada) ? [m.menu, m.historial].map((clave) => `${clave}|${a.idEntrada}.inicio`) : null;
+    },
+    aplicar(estados, a, ctx) {
+      const m = menuDe(a && a.menu);
+      exigir(m && esTexto(a.idEntrada) && inicioValido(a.inicio), "ponerInicioMenu: datos no válidos");
+      const historial = lista(estados[m.historial]);
+      const entrada = historial.find((e) => esObjeto(e) && e.id === a.idEntrada);
+      if (!entrada) return ganaAl(ctx, selloDelMenu(estados[m.menu])) ? descartada() : hecha();
+      if (!ganaAl(ctx, entrada._i)) return hecha();
+      const nueva = { ...entrada, inicio: a.inicio, _i: selloDeOperacion(ctx) };
+      return { resultado: APLICADA, estados: { [m.historial]: historial.map((e) => (e === entrada ? nueva : e)) } };
+    },
+  },
 };
 // Todas, por nombre, para el registro del motor. Una operación nunca se quita ni cambia de significado.
 export const OPERACIONES_MENUS = Object.freeze(OPERACIONES);
@@ -326,10 +347,34 @@ export const OPERACIONES_MENUS = Object.freeze(OPERACIONES);
 const op = (nombre, args) => ({ nombre, args });
 
 // Generar: el menú ya generado (`generateMenu`, con los datos y el historial que se ven), con el id de su entrada (`uid()`)
-// y la hora real (`generatedAt`), decididos al generarlo.
-export function opGenerar(menu, slots, { id, generatedAt }) {
+// y la hora real (`generatedAt`), decididos al generarlo. `inicio`: qué lunes empieza (logica/menu-fechas.js); sin él, no se sabe.
+export function opGenerar(menu, slots, { id, generatedAt, inicio }) {
   if (!menuDe(menu) || !Array.isArray(slots) || !slots.length) return null;
-  return op("generarMenu", { menu, entrada: { id, generatedAt, slots: slots.map(sinMarcas) } });
+  return op("generarMenu", { menu, entrada: { id, generatedAt, ...(inicioValido(inicio) ? { inicio } : {}), slots: slots.map(sinMarcas) } });
+}
+// ¿Se puede repetir el menú que se ve? Solo si sus platos siguen en el catálogo: con uno que falte, el menú «nuevo» nacería con
+// comidas sin kcal y sin nada que comprar.
+export const sePuedeRepetir = (menuVisto, datos) => lista(menuVisto).length > 0 && platosEnElCatalogo(datos, menuVisto);
+// Otra vuelta del mismo menú: uno **nuevo** (`generarMenu`), con los mismos platos y las raciones que se ven, pero con huecos de id nuevo
+// (`idHueco()`). Moviendo solo la fecha, las comidas de la primera vuelta seguirían como hechas y no se compraría nada para ellas.
+export function opRepetir(menu, menuVisto, datos, { id, generatedAt, inicio, idHueco }) {
+  if (!sePuedeRepetir(menuVisto, datos)) return null;
+  return opGenerar(menu, menuVisto.map((h) => ({ ...h, id: idHueco() })), { id, generatedAt, inicio });
+}
+// Desde cuándo se cuenta si una fecha nueva es otra vuelta (`esOtraVuelta`): lo que se ha hecho de verdad. En el Menú simple no se marcan
+// comidas, así que no se puede saber: vale la fecha que tiene puesta (si solo se moviera, la lista de la compra seguiría tachada).
+export const hechoDesde = (menu, menuVisto, inicio, datos) =>
+  (menu === "completo" ? inicioDeLoHecho(menuVisto, datos && datos.comidasCompletadas, inicio) : inicio);
+// La respuesta a «¿En qué semana estás?»: corregir la fecha del menú que se ve o, si es otra vuelta (`esOtraVuelta`), repetirlo con esa
+// fecha. `nuevo`: lo que necesita un menú nuevo (`id`, `generatedAt`, `idHueco`). null si no cambia nada, si el menú no está en el
+// historial (no hay dónde guardarla) o si tocaría repetirlo y no se puede.
+export function opInicio(menu, menuVisto, historialVisto, inicio, datos, nuevo) {
+  const entrada = entradaDelMenu(menuVisto, historialVisto);
+  if (!menuDe(menu) || !entrada || !inicioValido(inicio)) return null;
+  const actual = inicioDeEntrada(entrada);
+  if (actual === inicio) return null;
+  if (esOtraVuelta(actual, inicio, hechoDesde(menu, menuVisto, actual, datos))) return opRepetir(menu, menuVisto, datos, { ...nuevo, inicio });
+  return op("ponerInicioMenu", { menu, idEntrada: entrada.id, inicio });
 }
 // Deshacer: del menú actual (`entradaActual`) a la entrada siguiente del historial. null si no hay a dónde volver (es lo
 // que dice si se puede pulsar «Deshacer»).

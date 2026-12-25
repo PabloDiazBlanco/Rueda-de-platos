@@ -227,10 +227,10 @@ hook la reescribía (auditoría de noviembre de 2026, R12 y el primer paso de R1
   `leerHistorialGuardado`), pero no lo escribe todavía: una copia anterior a esta protección no sabría abrirlo.
   **Paso 2, pendiente**: escribir el sobre, con el primer cambio de forma de los menús y cuando esta protección
   lleve su tiempo en producción. Su versión puede ser la 1 **solo si el sobre no lleva nada más que `version` y
-  `slots` (o `lista`)**: estas copias guardan la lista suelta, así que cualquier otro campo del sobre (la fecha
-  que le falta al menú, H3) lo borrarían sin bloquearse; un sobre con algo más es ya la versión 2. Lo de dentro de
+  `slots` (o `lista`)**: estas copias guardan la lista suelta, así que cualquier otro campo del sobre
+  lo borrarían sin bloquearse; un sobre con algo más es ya la versión 2. Lo de dentro de
   cada hueco sí lo conservan: por eso las marcas del motor de sincronización (S4a: `_g` y `_t`) van dentro de cada hueco y
-  no en un sobre. Desde S4a la migración de los menús en el motor (`migrarMenu`, `migrarHistorial`) lee las dos formas y
+  no en un sobre. Las entradas del historial se conservan enteras, y ahí va la fecha del menú (`inicio`, `_i`). Desde S4a la migración de los menús en el motor (`migrarMenu`, `migrarHistorial`) lee las dos formas y
   se sigue guardando la lista suelta.
 - **Lo que no cubre**: una copia vieja que ya leyó los datos antes de que la nueva los cambiara y guarda desde
   la memoria (una pestaña o una PWA abierta en segundo plano desde antes de actualizar, en un segundo aparato).

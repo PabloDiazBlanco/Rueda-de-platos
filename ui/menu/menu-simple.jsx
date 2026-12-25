@@ -9,7 +9,8 @@ import { documentoMenu } from "./exportar.js";
 import { BotonCompartir } from "../comun/compartir.jsx";
 import { HistoryPanel } from "./historial.jsx";
 import { GenerandoMenu } from "./generando.jsx";
-import { SelectorDia, TarjetaDia, diaDeHoy } from "./selector-dia.jsx";
+import { SelectorDia, TarjetaDia } from "./selector-dia.jsx";
+import { FechaDelMenu, useDiaDelMenu } from "./fecha-menu.jsx";
 import { FUENTE_TEXTO } from "../estilos.js";
 
 // Menú simple (Tanda 3 del rediseño): la misma idea de "organizar la semana" que Menú completo,
@@ -19,10 +20,10 @@ import { FUENTE_TEXTO } from "../estilos.js";
 // motor nuevo: aquí sencillamente no se pide ni se muestra la parte de cantidades. Lleva su propio
 // ciclo, su propio historial y su propia lista de la compra, separados de Menú completo — las dos
 // pantallas conviven sin pisarse.
-export function MenuSimpleView({ menu, onGenerate, generando, onUndo, puedeDeshacer, menuWeek, setMenuWeek, history, data, onToggleMarcadoCompra, idioma }) {
+export function MenuSimpleView({ menu, onGenerate, generando, onUndo, puedeDeshacer, menuWeek: semanaGuardada, setMenuWeek: guardarSemana, fecha, onInicio, onRepetir, history, data, onToggleMarcadoCompra, idioma }) {
   const [showListaCompra, setShowListaCompra] = useState(false);
-  // El día que se enseña (uno solo a la vez); al abrir la pantalla, hoy.
-  const [dia, setDia] = useState(diaDeHoy);
+  // La semana y el día que se enseñan (uno solo a la vez); al abrir la pantalla, hoy.
+  const { hoy, semana: menuWeek, dia, fechaDe, esHoy, elegirSemana, elegirDia } = useDiaDelMenu({ fecha, semana: semanaGuardada, setSemana: guardarSemana });
 
   return (
     <>
@@ -94,11 +95,12 @@ export function MenuSimpleView({ menu, onGenerate, generando, onUndo, puedeDesha
 
       {menu && !generando && (
         <>
+          <FechaDelMenu nombre="simple" menu={menu} fecha={fecha} hoy={hoy} data={data} onInicio={onInicio} onRepetir={onRepetir} idioma={idioma} />
           <div style={{ display: "flex", gap: 8, marginBottom: 16, alignItems: "center", flexWrap: "wrap" }}>
             {[1, 2].map((w) => (
               <button
                 key={w}
-                onClick={() => setMenuWeek(w)}
+                onClick={() => elegirSemana(w)}
                 style={{
                   fontFamily: FUENTE_TEXTO,
                   fontSize: 12.5,
@@ -115,7 +117,7 @@ export function MenuSimpleView({ menu, onGenerate, generando, onUndo, puedeDesha
             ))}
             <BotonCompartir
               aspecto="pastilla"
-              construirDocumento={(formato) => documentoMenu(data, menu, menuWeek, idioma, { conCantidades: false, formato })}
+              construirDocumento={(formato) => documentoMenu(data, menu, menuWeek, idioma, { conCantidades: false, formato, inicio: fecha.inicio })}
               nombreArchivo={`menu-semana-${menuWeek}.png`}
               idioma={idioma}
             />
@@ -132,8 +134,8 @@ export function MenuSimpleView({ menu, onGenerate, generando, onUndo, puedeDesha
           </div>
 
           {/* Un solo día a la vez, como en el Menú completo (parte estética, 26-oct-2026), sin kcal. */}
-          <SelectorDia dia={dia} onCambiar={setDia} idioma={idioma} />
-          <TarjetaDia key={dia} dia={dia} perfil={data.perfil} idioma={idioma}>
+          <SelectorDia dia={dia} onCambiar={elegirDia} esHoy={esHoy} idioma={idioma} />
+          <TarjetaDia key={dia} dia={dia} fecha={fechaDe(dia)} esHoy={esHoy(dia)} perfil={data.perfil} idioma={idioma}>
             {menu.filter((s) => s.week === menuWeek && s.day === dia).map((m) => {
               const combinacion = m.closedDish
                 ? m.closedDish
@@ -168,6 +170,7 @@ export function MenuSimpleView({ menu, onGenerate, generando, onUndo, puedeDesha
           data={data}
           menu={menu}
           menuWeek={menuWeek}
+          inicio={fecha.inicio}
           listaCompra={data.listaCompraSimple || { marcados: {}, generadoEn: null }}
           onToggle={onToggleMarcadoCompra}
           onClose={() => setShowListaCompra(false)}

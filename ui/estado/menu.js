@@ -26,7 +26,9 @@ import { useState, useRef, useEffect } from "react";
 import { uid } from "comun";
 import { generateMenu, lastPicksFromHistory } from "menu-generador";
 import { opFila } from "datos-operaciones";
-import { MENUS, HISTORY_MAX as MAX_HISTORIAL, opGenerar, opDeshacer, opHueco } from "menu-operaciones";
+import { MENUS, HISTORY_MAX as MAX_HISTORIAL, opGenerar, opDeshacer, opHueco, opInicio, opRepetir } from "menu-operaciones";
+import { fechaConocida, inicioAlGenerar, inicioPorDefecto } from "menu-fechas";
+import { fechaISO } from "peso";
 import { motorDeLaSesion, hacerConMotor } from "./motor.js";
 
 // Vive en logica/menu-operaciones.js (lo necesita la operación); se sigue exportando aquí por quien lo importe.
@@ -68,8 +70,14 @@ const comoHistorial = (v) => (Array.isArray(v) ? v : []);
 
 export function useMenu({ menu: nombreMenu, claveMenu, claveHistorial, campoLista }, data, datos) {
   const [menu, setMenu] = useState(null);
+  // La semana que se enseña cuando no la decide la fecha del menú (sin fecha, o ya acabado: useDiaDelMenu, ui/menu/fecha-menu.jsx).
   const [semana, setSemana] = useState(1);
   const [historial, setHistorial] = useState([]);
+  // La fecha del menú que se ve (`{ hueco, hayEntrada, inicio }`, logica/menu-fechas.js), recordando la última: el menú y su historial
+  // son dos documentos y sus fotos pueden llegar por separado. Se guarda al pintar (lo que React permite para lo que sale de lo de antes).
+  const [fechaAntes, setFechaAntes] = useState(null);
+  const fecha = fechaConocida(fechaAntes, menu, historial);
+  if (fecha !== fechaAntes) setFechaAntes(fecha);
   // null | { inicio, duracion } (ms) mientras dura la espera de C11.
   const [generando, setGenerando] = useState(null);
   const temporizadorGenerar = useRef(null);
@@ -123,14 +131,25 @@ export function useMenu({ menu: nombreMenu, claveMenu, claveHistorial, campoList
 
   // Con lo que se ve ahora (`datos.actual()` y el historial del motor), no con lo del pintado en que se pidió: entre medias
   // han pasado los segundos de la espera, y puede haber llegado un cambio del catálogo o un menú desde otro aparato. El
-  // menú es aleatorio: se genera aquí y viaja entero en la operación, con el id de su entrada y la hora real.
+  // menú es aleatorio: se genera aquí y viaja entero en la operación, con el id de su entrada, la hora real y qué lunes empieza
+  // (sin preguntar: inicioAlGenerar; se cambia después).
   function generarYa() {
     const actuales = datos.actual() || data;
     const avoid = lastPicksFromHistory(comoHistorial(historialAhora()), actuales);
     const result = generateMenu(actuales, avoid);
     setSemana(1);
     setGenerando(null);
-    hacer(opGenerar(nombreMenu, result, { id: uid(), generatedAt: new Date().toISOString() }));
+    const ahora = new Date();
+    hacer(opGenerar(nombreMenu, result, { id: uid(), generatedAt: ahora.toISOString(), inicio: inicioAlGenerar(menuAhora(), historialAhora(), fechaISO(ahora)) }));
+  }
+
+  // Lo que necesita un menú que se repite: es uno nuevo, con los mismos platos (opRepetir).
+  const menuNuevo = () => ({ id: uid(), generatedAt: new Date().toISOString(), idHueco: uid });
+  // La respuesta a «¿En qué semana estás?»: corrige la fecha o, si es otra vuelta, repite el menú (lo decide la lógica).
+  const ponerInicio = (inicio) => hacer(opInicio(nombreMenu, menuAhora(), historialAhora(), inicio, datos.actual() || data, menuNuevo()));
+  function repetir() {
+    setSemana(1);
+    return hacer(opRepetir(nombreMenu, menuAhora(), datos.actual() || data, { ...menuNuevo(), inicio: inicioPorDefecto(fechaISO(new Date())) }));
   }
 
   // Deshacer: vuelve al ciclo que había antes del menú que se ve (`opDeshacer`: del menú actual a la entrada siguiente del
@@ -162,7 +181,7 @@ export function useMenu({ menu: nombreMenu, claveMenu, claveHistorial, campoList
     return hacer(opHueco(nombreMenu, menuAhora(), mealId, patch));
   }
 
-  return { menu, semana, setSemana, historial, cargar, generar, generando, deshacer, puedeDeshacer, toggleMarcadoCompra, updateMeal };
+  return { menu, semana, setSemana, historial, fecha, ponerInicio, repetir, cargar, generar, generando, deshacer, puedeDeshacer, toggleMarcadoCompra, updateMeal };
 }
 
 // Marcar o desmarcar una comida como hecha **hoy** (no para el día abstracto «semana 1, lunes» del menú, que no tiene fecha

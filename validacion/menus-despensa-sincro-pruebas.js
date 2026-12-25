@@ -388,8 +388,8 @@ function grupoMenusPantallas() {
         },
       },
       {
-        // Las tres operaciones de los menús están en el registro de la app y tocan las claves de su menú: generar y deshacer,
-        // el menú, el historial y data-v1; las raciones, solo el menú. Las del simple, las suyas.
+        // Las cuatro operaciones de los menús están en el registro de la app y tocan las claves de su menú: generar y deshacer,
+        // el menú, el historial y data-v1; la fecha, los dos primeros; las raciones, solo el menú. Las del simple, las suyas.
         nombre: "El registro: las claves de cada operación de los menús",
         ejecutar: () => {
           const c = (op, args) => json(REG.clavesDe({ op, args }));
@@ -397,9 +397,9 @@ function grupoMenusPantallas() {
           return comparar(
             {
               n: Object.keys(OPERACIONES_MENUS).length, claves: Object.keys(CLAVES_MENUS).length, generar: c("generarMenu", { menu: "completo" }),
-              deshacerSimple: c("deshacerMenu", { menu: "simple" }), hueco: c("editarHueco", { menu: "completo" }), otro: c("generarMenu", { menu: "otro" }),
+              deshacerSimple: c("deshacerMenu", { menu: "simple" }), hueco: c("editarHueco", { menu: "completo" }), fecha: c("ponerInicioMenu", { menu: "completo" }), otro: c("generarMenu", { menu: "otro" }),
             },
-            { n: 3, claves: 4, generar: json([MK, HK, D]), deshacerSimple: json([S.menu, S.historial, D]), hueco: json([MK]), otro: "null" }
+            { n: 4, claves: 4, generar: json([MK, HK, D]), fecha: json([MK, HK]), deshacerSimple: json([S.menu, S.historial, D]), hueco: json([MK]), otro: "null" }
           );
         },
       },

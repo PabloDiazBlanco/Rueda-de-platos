@@ -20,6 +20,7 @@
 //   { hecha: true,
 //     slotId,            // id de la comida del menú que se comió (para enseñar sus kcal reales)
 //     semana, dia,       // los de ese hueco del menú: dicen si un martes se hizo la cena del jueves, aunque el menú ya no exista
+//     fechaMenu,         // para qué día era ese hueco, si el menú tiene fecha (logica/menu-fechas.js); sin el campo, no se sabe
 //     macros: { kcal, prot, fat, carb },  // lo comido, redondeado: sirve aunque ese menú ya no exista
 //     planificado: { kcal, prot, fat, carb } | null,   // lo que propuso la app para esa comida (abajo, «Lo planificado»)
 //     cambios: { [clave de la línea]: ({ foodId, gramos } | { omitido: true }) + antes } }   // solo si hubo cambios
@@ -37,6 +38,7 @@ import { usaCantidad } from "despensa";
 import { CATEGORIAS_ALIMENTOS } from "datos-iniciales";
 import { fechaISO } from "peso";
 import { sumarDias } from "entreno-calculo";
+import { inicioDeEntrada, fechaDelHueco, estaEnElMenu } from "menu-fechas";
 
 // Carpetas que el menú no cuenta en las kcal: la verdura de Comida y Cena sale sin ingrediente a
 // propósito (ver mealComponents). Si se cambia la verdura por otra verdura o por fruta, sigue sin contar;
@@ -179,8 +181,14 @@ export function macrosPlanificadas(data, hueco) {
   return redondearMacros(mealTotals(data, hueco));
 }
 
-// De qué comida del menú habla un registro.
-const delHueco = (meal) => ({ slotId: meal.id, semana: meal.week ?? null, dia: meal.day ?? null });
+// Para qué día era este hueco, según la fecha de su menú, o null si no se sabe.
+const fechaDeComida = (meal, historial) => fechaDelHueco(inicioDeEntrada(entradaDelHueco(historial, meal)), meal);
+// De qué comida del menú habla un registro. `fechaMenu` solo va si se sabe: el historial guarda 8 menús, y después «semana 2, jueves»
+// ya no se podría convertir en un día. Es lo que se creía al marcar: cambiar luego la fecha del menú no rehace lo ya marcado.
+function delHueco(meal, historial) {
+  const fechaMenu = fechaDeComida(meal, historial);
+  return { slotId: meal.id, semana: meal.week ?? null, dia: meal.day ?? null, ...(fechaMenu ? { fechaMenu } : {}) };
+}
 
 // Las raciones cambiadas con − y +, por componente: `{ carbo: { antes: 1.4, ahora: 0 } }` (antes, la propuesta). `{}` si no se cambió
 // ninguna y null si no se sabe qué se propuso. Sin esto, de un arroz bajado a 0 solo quedaría que se comieron menos kcal: el menú
@@ -214,7 +222,7 @@ export function registroComida(data, meal, cambios = null, historial = null) {
     }
   });
   const real = comidaReal(data, meal, limpios);
-  const registro = { hecha: true, ...delHueco(meal), macros: redondearMacros(real.macros), planificado: macrosPlanificadas(data, propuesto) };
+  const registro = { hecha: true, ...delHueco(meal, historial), macros: redondearMacros(real.macros), planificado: macrosPlanificadas(data, propuesto) };
   // Como `cambios`: solo si hay algo que decir (null también lo es: no se sabe).
   const raciones = racionesCambiadas(data, meal, propuesto);
   if (!raciones || Object.keys(raciones).length) registro.raciones = raciones;
@@ -235,31 +243,62 @@ function diaDelMenu(meal, historial) {
   return ms.length ? fechaISO(new Date(Math.max(...ms))) : null;
 }
 
-// ¿Este hueco es el del día `fecha`? El menú no tiene fechas, solo semana 1 o 2 y día, así que a veces no se sabe:
+// Por qué no se sabe si este hueco es el del día `fecha` (cada motivo se explica con su texto), o null si se sabe que lo es.
+//
+// Con la fecha del menú se sabe, salvo que ayer aún no se siguiera: uno puesto hoy, o ayer mismo, pudo ponerse después de esa comida.
+// Un menú sin fecha solo dice semana 1 o 2 y día, así que a veces no se sabe:
 // - ayer, con un menú de hoy: tocaba otra cosa. Con uno de ayer mismo no se sabe si es de antes o de después de esa comida, porque
 //   las comidas no tienen hora; tampoco si no se sabe de cuándo es;
 // - un sábado o un domingo con un menú puesto esa misma semana después del lunes: lo normal es hacerlo el fin de semana para la
 //   siguiente, y entonces «domingo» es el que viene.
 // Dándolo por bueno se guardaría como previsto algo que quizá no lo era, y esa comida, que está por llegar, saldría a 0 y fuera de la
 // compra. Entre semana, el de hoy sí: es el que se está viendo.
-function esElDelDia(meal, historial, fecha, hoy) {
+export const SIN_FECHA = "sinFecha";
+export const OTRO_DIA = "otroDia";
+export const PUESTO_DESPUES = "puestoDespues";
+export const GUARDADA_SIN_COMIDA = "guardadaSinComida";
+function porQueNoSeSabe(meal, historial, fecha, hoy) {
   const puesto = diaDelMenu(meal, historial);
-  if (fecha < hoy && !(puesto && puesto < fecha)) return false;
+  const yaSeSeguia = fecha === hoy || (!!puesto && puesto < fecha);
+  const suya = fechaDeComida(meal, historial);
+  if (suya && suya !== fecha) return OTRO_DIA;
+  if (suya) return yaSeSeguia ? null : PUESTO_DESPUES;
   const diaSemana = new Date(fecha + "T12:00:00").getDay();
   const desdeElLunes = (diaSemana + 6) % 7;
-  return desdeElLunes < 5 || !puesto || puesto <= sumarDias(fecha, -desdeElLunes);
+  const esDeEstaSemana = desdeElLunes < 5 || !puesto || puesto <= sumarDias(fecha, -desdeElLunes);
+  return yaSeSeguia && esDeEstaSemana ? null : SIN_FECHA;
 }
 
-// De qué comida del menú es la respuesta para el día `fecha` (hoy o ayer; `hoy`, el de la pantalla): `{ slotId, semana, dia, planificado }`,
-// o null si no se sabe. `anterior`: lo que ya había marcado ese día en esa comida. Si dice de qué comida era y es de este mismo día de la
-// semana, manda ella: se está corrigiendo esa marca, y la comida abierta puede ser la de la otra semana (la pantalla se abre siempre en la
-// 1) o la de un menú generado después. Una «Hecha» de la cena de otro día no sirve.
+// ¿Manda lo ya marcado ese día (`anterior`)? Si dice de qué comida era y es de este mismo día de la semana, sí: se está corrigiendo esa
+// marca, y la comida abierta puede ser la de un menú generado después o, sin fecha, la de la otra semana (la pantalla se abre en la 1).
+// Una «Hecha» de la cena de otro día no sirve. Y si el menú tiene fecha y lo marcado es **otra** comida suya, se marcó con la fecha
+// mal puesta: manda la que toca ese día.
+function mandaLaAnterior(anterior, meal, historial, fecha) {
+  if (!anterior || !anterior.slotId || anterior.dia !== meal.day) return false;
+  if (anterior.slotId === meal.id || fechaDeComida(meal, historial) !== fecha) return true;
+  return !entradaDelHueco(historial, meal).slots.some((x) => x && x.id === anterior.slotId);
+}
+
+// De qué comida del menú es la respuesta para el día `fecha` (hoy o ayer; `hoy`, el de la pantalla): `{ slotId, semana, dia, fechaMenu?,
+// planificado }`, o null si no se sabe. `anterior`: lo que ya había marcado ese día en esa comida.
 export function huecoDeNoHecha(data, meal, { historial = null, fecha, hoy, anterior = null }) {
-  if (anterior && anterior.slotId && anterior.dia === meal.day) {
-    return { slotId: anterior.slotId, semana: anterior.semana ?? null, dia: anterior.dia, planificado: anterior.planificado ?? null };
+  if (mandaLaAnterior(anterior, meal, historial, fecha)) {
+    // Si es esta misma comida, con la fecha de ahora: la del menú pudo corregirse después de marcarla.
+    const fechaMenu = (anterior.slotId === meal.id && fechaDeComida(meal, historial)) || anterior.fechaMenu;
+    return { slotId: anterior.slotId, semana: anterior.semana ?? null, dia: anterior.dia, ...(fechaMenu ? { fechaMenu } : {}), planificado: anterior.planificado ?? null };
   }
-  if (!esElDelDia(meal, historial, fecha, hoy)) return null;
-  return { ...delHueco(meal), planificado: macrosPlanificadas(data, huecoPropuesto(meal, historial)) };
+  if (porQueNoSeSabe(meal, historial, fecha, hoy)) return null;
+  return { ...delHueco(meal, historial), planificado: macrosPlanificadas(data, huecoPropuesto(meal, historial)) };
+}
+// Para decirlo en pantalla: por qué no se sabe de qué comida es la respuesta, o null si se sabe. Con una ya puesta (`anterior`) manda lo
+// que se guardó: si se guardó sin saberlo y ahora sí se sabría (se corrigió la fecha del menú), sigue sin contar en el menú hasta que
+// se quite y se ponga otra vez, y hay que decirlo (`GUARDADA_SIN_COMIDA`).
+export function motivoSinHueco(data, meal, opciones) {
+  const { historial, fecha, hoy, anterior } = opciones;
+  const puesta = !!respuestaDe(anterior);
+  if (puesta && anterior.semana) return null;
+  const motivo = huecoDeNoHecha(data, meal, opciones) ? null : porQueNoSeSabe(meal, historial, fecha, hoy);
+  return motivo || (puesta ? GUARDADA_SIN_COMIDA : null);
 }
 
 const SIN_HUECO = Object.freeze({ slotId: null, semana: null, dia: null, planificado: null });
@@ -273,11 +312,15 @@ export function registroNoHecha(data, meal, respuesta, opciones) {
     : { hecha: false, ...hueco, macros: { kcal: 0, prot: 0, fat: 0, carb: 0 }, planificado };
 }
 
-// Qué día se marca con «No la hice» desde una comida abierta: el menú no tiene fechas, así que sale de su día de la semana. Si
-// es el de hoy, hoy; si es el de ayer, ayer (que no se cenó se sabe al acabar el día); en las demás, null y no se ofrece. Sin
-// elegirlo a mano: marcar «ayer» desde la cena de hoy guardaría la cena equivocada. `diaSemana(fecha)`: el nombre de su día.
-export function fechaDeNoHecha(meal, hoy, diaSemana) {
-  return [hoy, sumarDias(hoy, -1)].find((f) => diaSemana(f) === meal.day) || null;
+// Qué día se marca con «No la hice» desde una comida abierta: hoy, si es la de hoy; ayer, si es la de ayer (que no se cenó se sabe al
+// acabar el día); en las demás, null y no se ofrece. Sin elegirlo a mano: marcar «ayer» desde la cena de hoy guardaría la cena
+// equivocada. `diaSemana(fecha)`: el nombre de su día. Con la fecha del menú (`inicio`), un día suyo solo tiene una comida: la de esa
+// fecha, no la de la otra semana. Un día que no es de este menú (aún no había empezado, o ya ha acabado), o cualquiera en un menú sin
+// fecha, sale de su día de la semana: la respuesta se guarda sin decir de qué comida era, pero no se pierde.
+export function fechaDeNoHecha(meal, hoy, diaSemana, inicio = null) {
+  const suya = fechaDelHueco(inicio, meal);
+  const esLaDe = (f) => (suya && estaEnElMenu(inicio, f) ? suya === f : diaSemana(f) === meal.day);
+  return [hoy, sumarDias(hoy, -1)].find(esLaDe) || null;
 }
 
 // Lo que hay que descontar de la despensa por lo comido: el mismo formato que necesidadesComida
@@ -328,13 +371,15 @@ export function registroDeSlot(comidasCompletadas, slotId, hoy) {
 }
 
 // Las macros de una comida del menú como se comió: las reales si se marcó con cambios; 0 si se marcó «No comí» (`noComida`);
-// si no, las del menú (también con «Comí otra cosa», `otraCosa`: no se sabe qué fue).
+// si no, las del menú (también con «Comí otra cosa», `otraCosa`: no se sabe qué fue). `conCifra`: si hay unas kcal que enseñar,
+// aunque sean 0 (todo bajado a 0 raciones). Un hueco vacío o unos alimentos sin sus datos también suman 0, pero ahí no se sabe.
 export function totalesComidaReal(data, meal, indice = indiceRegistros(data && data.comidasCompletadas)) {
   const r = meal && indice.get(meal.id);
   const respuesta = respuestaDe(r);
   const marcas = { cambiada: !respuesta && !!(r && r.cambios && Object.keys(r.cambios).length), noComida: respuesta === NO_COMI, otraCosa: respuesta === OTRA_COSA };
-  if (marcas.noComida) return { ...emptyMacros(), ...marcas };
-  return { ...(marcas.cambiada ? comidaReal(data, meal, r.cambios).macros : mealTotals(data, meal)), ...marcas };
+  if (marcas.noComida) return { ...emptyMacros(), ...marcas, conCifra: true };
+  const conCifra = mealComponents(data, meal).some((c) => !!c.macros);
+  return { ...(marcas.cambiada ? comidaReal(data, meal, r.cambios).macros : mealTotals(data, meal)), ...marcas, conCifra };
 }
 
 // Lo mismo para un día del menú (semana y día): suma lo comido de verdad en las comidas cambiadas y lo

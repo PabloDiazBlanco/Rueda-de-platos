@@ -258,7 +258,8 @@ más ~85 KB de sellos (H8, resuelto). La app junta lo que haya en los dos sitios
 | `hecha` | Si se hizo la comida del menú | `true` (también con cambios) o `false` («No la hice») | — | Una comida **sin entrada** sigue siendo «no se sabe»: ni hecha ni no hecha |
 | `otra` | Con `hecha: false`: comió otra cosa, sin decir cuánto. Sin él, «No comí» | `true` | no aplica, o «No comí» | Ese día no se puede sumar |
 | `slotId` | Qué comida del menú era | id del menú; `null` = no se sabe («No la hice» de un menú que quizá no era aún el de ese día: `menu.md`) | registros antiguos (`{ hecha: true }` a secas) | Apunta a un menú que puede haber desaparecido (H3); `semana` y `dia` no |
-| `semana`, `dia` | El hueco del menú: la semana del ciclo (1 o 2) **que estaba abierta en pantalla** (el menú no tiene fechas y se abre en la 1: no asegura que fuera la que tocaba) y el día en español | número; texto; `null` = no se sabe | **no se sabe**: marcada con una versión de la app que no lo apuntaba | `dia` puede no ser el día de `<fecha>`: «Hecha» marca hoy cualquier comida del menú |
+| `semana`, `dia` | El hueco del menú: la semana del ciclo (1 o 2) **que estaba abierta en pantalla** (con la fecha del menú, `fechaMenu`, se sabe si era la que tocaba; sin ella, el menú se abre en la 1 y no lo asegura) y el día en español | número; texto; `null` = no se sabe | **no se sabe**: marcada con una versión de la app que no lo apuntaba | `dia` puede no ser el día de `<fecha>`: «Hecha» marca hoy cualquier comida del menú |
+| `fechaMenu` | Para qué día era esa comida, según la fecha que tenía el menú al marcarla | `AAAA-MM-DD` | **no se sabe**: el menú no tenía fecha, o es de antes de guardarla | Distinta de `<fecha>`: se hizo otro día. La fecha del menú se pone sola y puede estar mal; corregirla no rehace lo ya marcado |
 | `macros.kcal`, `macros.prot`, `macros.fat`, `macros.carb` | **Lo comido de verdad**, con los cambios aplicados. Con «No comí», 0 | kcal; g (un decimal) | registros antiguos y «Comí otra cosa»: no se sabe | Se compara con `planificado`. **En los registros sin `semana`**, un alimento bajado a 0 raciones contaba como una ración entera (un fallo ya corregido): esas comidas llevan kcal de más y no se pueden distinguir |
 | `planificado.kcal`, `.prot`, `.fat`, `.carb` | **Lo que propuso la app** para ese hueco, antes de cambiar raciones con − y + | kcal; g (un decimal); `null` = no se pudo calcular (el menú ya no está, o falta algo del catálogo) | **no se sabe**, como `semana` | Se calcula al marcar, con el catálogo de ese momento y el menú que se ve: con uno generado hoy después de esa comida, es lo que propone el nuevo |
 | `raciones.<componente>` | Las raciones cambiadas con − y +: `{ antes, ahora }`, la propuesta y la final. `<componente>`: `protein`, `carbo`, `garbanzos`, `closedDish`, `item`, `grasaExtra` o `aceiteExtra` | objeto; raciones; `null` = no se sabe qué se propuso | con `semana` guardada, no se cambió ninguna; sin ella, no se sabe | Dice qué alimento explica la diferencia con `planificado`. Va en `datos.json`, no en la tabla. Las «No la hice» no lo llevan |
@@ -371,7 +372,7 @@ s? (una dieta). Origen: A (el motor, con lo que decide la persona). Clase: C par
 en curso (se rehace al generar) y M para el historial.
 
 **El menú** es una lista de huecos (dos semanas × los días × las comidas del reparto). No lleva fecha: el
-`generatedAt` está solo en el historial.
+`generatedAt` y el `inicio` están solo en el historial.
 
 | Campo de cada hueco | Qué es | Tipo y unidad | Si falta |
 |---|---|---|---|
@@ -384,8 +385,9 @@ en curso (se rehace al generar) y M para el historial.
 | `_g` | Técnico (T), del motor de sincronización (S4a): el sello `[ms, id]` de la operación que puso ese menú (generar o deshacer), igual en todos los huecos. No se exporta | pareja | menú de antes de S4 («hora 0») |
 | `_t` | Técnico (T), S4a: un sello por ración cambiada (`{ protein: [ms, id], "*": … }`; `*` es «restablecer»). No se exporta | objeto | sin cambios de raciones con el motor |
 
-**El historial**: lista de `{ id, generatedAt, slots }`, el más reciente primero, **con los 8 últimos** (H9).
-`generatedAt` es un instante ISO en UTC. Los huecos guardan cómo se generó el menú, sin los cambios de raciones
+**El historial**: lista de `{ id, generatedAt, slots, inicio?, _i? }`, el más reciente primero, **con los 8 últimos** (H9).
+`inicio` es el lunes en que empieza la semana 1 (día local, `AAAA-MM-DD`); la pone la app al generar (A) y la persona la puede cambiar (U). Si
+falta, no se sabe. `_i`, técnico (T), es el sello de su último cambio y no se exporta. `generatedAt` es un instante ISO en UTC. Los huecos guardan cómo se generó el menú, sin los cambios de raciones
 posteriores y sin marcas del motor.
 
 Para estudios: lo planificado se identifica por nombres que la persona puede cambiar (H3). Cada comida marcada lleva al lado las
@@ -618,7 +620,7 @@ hecho · **8** `comidasCompletadas` en `data-v1`. «Nuevo» = no estaba en esa t
 |---|---|---|
 | **H1** Decisiones sin historial | **Resuelto en parte**: las del perfil que cambian los cálculos y los `objetivos` tienen historial (5.7). Se siguen sobrescribiendo: configuración del peso, rutinas, ajustes del entreno, catálogo y reglas del menú, estado premium. Solo `historialCiclos` guarda algo del pasado (las calibraciones aceptadas). | 1 |
 | **H2** Sin zona horaria | **Resuelto en parte**: `decisiones.zona` (5.7) dice en qué zona estaba el aparato desde cada día, con un día de precisión. Cada entreno lleva la suya (`zona`, 8.2), también los importados (la del aparato que importa). Los de antes no, y ningún otro dato: ahí solo queda ese historial. | 2 |
-| **H3** Menús sin `version` y frágiles | Las cuatro claves de menú se guardan sin `version` ni migración: la app ya sabe leer el sobre con versión, pero no lo escribe hasta el paso 2 de R13. El menú en curso no tiene fecha. Los huecos nombran los ingredientes por **nombre** (renombrar uno rompe el vínculo). `slotId` apunta a un menú que desaparece tras 8 generaciones. | 3 |
+| **H3** Menús sin `version` y frágiles | Las cuatro claves de menú se guardan sin `version` ni migración: la app ya sabe leer el sobre con versión, pero no lo escribe hasta el paso 2 de R13. La fecha del menú (`inicio`) está desde diciembre de 2026 en su entrada del historial, y la de cada comida marcada, en `fechaMenu`; los de antes no la tienen. Los huecos nombran los ingredientes por **nombre** (renombrar uno rompe el vínculo). `slotId` apunta a un menú que desaparece tras 8 generaciones. | 3 |
 | **H4** «Sin dato» guardado como algo | kcal y macros vacíos de un alimento se guardan como 0; un entreno importado sin hora de fin queda con duración 0; las horas de sueño de la versión 1 fuera de 3-11 quedaron como 3 u 11 (**resuelto** desde la 2: se guardan las de verdad, y las dudosas se distinguen, 9.1). (Bien resueltos: pasos, RIR, esfuerzo, calidad del sueño, `horaEntreno`.) | 4 |
 | **H5** Sin fuente de la medida | Pesadas, sueño y pasos no dicen si son a mano, de báscula o de un reloj (hoy todo es a mano). `foods[].fuente` existe, pero es texto libre. El entreno sí la tiene (`origen`). | 5 |
 | **H6** Propios sin equivalencia | Un `exp_…` no dice a qué `ex_…` se parece; los importados sin emparejar no tienen músculo. | 6 |

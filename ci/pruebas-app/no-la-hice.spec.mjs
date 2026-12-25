@@ -9,15 +9,11 @@
 // (no-la-hice-pruebas.js): con un menú al azar aquí no se pueden fijar.
 import {
   test, expect, cuentaEnDosAparatos, irA, boton, filaComida, botonMarcar, cerrarVentana, indicadorGuardado, noCruzarMedianoche,
-  leerClave, hoyEnEspana, claveMesComidas, descargarMisDatos, archivoDelZip, leerCSV, LLEGA_EN, ERRORES_SIN_CONEXION, DATOS,
+  estoyEnLaSemana, masDias, nombreDelDia, leerClave, hoyEnEspana, claveMesComidas, descargarMisDatos, archivoDelZip, leerCSV, LLEGA_EN, ERRORES_SIN_CONEXION, DATOS,
 } from "./ayudas-app.mjs";
 
 const DESPENSA = "rueda-de-platos:despensa-v1";
 const ARROZ = "Arroz basmati (crudo, Hacendado)"; // el único carbohidrato de la cuenta (hacerAlta): la comida siempre lo lleva
-const DIAS = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
-// El día `n` días después de una fecha «AAAA-MM-DD» (en UTC, para que el cambio de hora no lo mueva), y su nombre.
-const masDias = (fecha, n) => new Date(Date.parse(fecha + "T12:00:00Z") + n * 86400000).toISOString().slice(0, 10);
-const nombreDelDia = (fecha) => DIAS[new Date(fecha + "T12:00:00Z").getUTCDay()];
 
 async function marcaEnElEmulador(uid, fecha, tipo) {
   const mes = await leerClave(uid, claveMesComidas(fecha));
@@ -36,6 +32,8 @@ test("«No la hice»: hoy y ayer, en dos aparatos, con la despensa y la descarga
   await irA(a, "Menú completo");
   await boton(a, "Generar menú (2 semanas)").click();
   await expect(filaComida(a, "Comida")).toBeVisible();
+  // Va por la semana 1, sea el día que sea: en sábado y domingo, el menú nuevo empieza el lunes que viene.
+  await estoyEnLaSemana(a, "Semana 1");
   await boton(a, "Confirmar menú").click();
   await expect(boton(a, "Quitar confirmación")).toBeVisible();
   await irA(b, "Menú completo");
@@ -60,7 +58,7 @@ test("«No la hice»: hoy y ayer, en dos aparatos, con la despensa y la descarga
   const hecha = await marcaEnElEmulador(cuenta.uid, hoy, "Comida");
   expect(hecha.planificado).toEqual(hecha.macros);
   expect(hecha.planificado.kcal).toBeGreaterThan(0);
-  expect([hecha.semana, hecha.dia]).toEqual([1, nombreDelDia(hoy)]);
+  expect([hecha.semana, hecha.dia, hecha.fechaMenu]).toEqual([1, nombreDelDia(hoy), hoy]);
   expect(await arroz()).toBeLessThan(comprado);
 
   // 2. En B ya sale hecha. «No la hice» avisa de que se cambia; «No comí» la sustituye, y A lo ve sin recargar.
@@ -75,7 +73,7 @@ test("«No la hice»: hoy y ayer, en dos aparatos, con la despensa y la descarga
   await expect(boton(a, "No comí")).toHaveAttribute("aria-pressed", "true", { timeout: LLEGA_EN });
   await expect(botonMarcar(a)).toHaveText("Marcar como completada hoy");
   await expect.poll(() => marcaEnElEmulador(cuenta.uid, hoy, "Comida"), { timeout: LLEGA_EN }).toEqual({
-    hecha: false, slotId: hecha.slotId, semana: 1, dia: hecha.dia, macros: { kcal: 0, prot: 0, fat: 0, carb: 0 }, planificado: hecha.planificado,
+    hecha: false, slotId: hecha.slotId, semana: 1, dia: hecha.dia, fechaMenu: hoy, macros: { kcal: 0, prot: 0, fat: 0, carb: 0 }, planificado: hecha.planificado,
   });
   // La despensa: vuelve todo el arroz, y el consumo de esa comida se queda, con su hueco (ya no hace falta comprar para ella) y
   // sin nada descontado.
@@ -95,9 +93,9 @@ test("«No la hice»: hoy y ayer, en dos aparatos, con la despensa y la descarga
   await filaComida(a, "Cena").click();
   await boton(a, "No la hice").click();
   await expect(recuadro(a)).toContainText(`Cena del ${nombreDelDia(ayer).toLowerCase()} (ayer)`);
-  // El menú es de hoy: ayer tocaba otra cosa, y lo dice.
+  // El menú se ha generado hoy: ayer aún no se seguía, y lo dice. En lunes, además, ayer no es un día de este menú.
   await expect(recuadro(a)).not.toContainText("Semana");
-  await expect(recuadro(a)).toContainText("El menú no tiene fechas");
+  await expect(recuadro(a)).toContainText(nombreDelDia(hoy) === "Lunes" ? "Ese día no es de este menú" : "Este menú se puso ayer u hoy");
   await boton(a, "Comí otra cosa").click();
   await expect(boton(a, "Comí otra cosa")).toHaveAttribute("aria-pressed", "true");
   await expect(indicadorGuardado(a)).toHaveText("Se guardará al volver la conexión", { timeout: LLEGA_EN });
@@ -130,6 +128,17 @@ test("«No la hice»: hoy y ayer, en dos aparatos, con la despensa y la descarga
   await cerrarVentana(b);
   await verDia(a, nombreDelDia(hoy));
   await expect(a.getByText("no comí", { exact: true })).toHaveCount(0, { timeout: LLEGA_EN });
+  // Ni en la cena de hoy de la otra semana: con la fecha del menú, hoy es un solo día de los catorce.
+  await verDia(b, nombreDelDia(hoy));
+  await boton(b, "Semana 2").click();
+  await filaComida(b, "Cena").click();
+  await expect(botonMarcar(b)).toBeVisible();
+  await expect(boton(b, "No la hice")).toHaveCount(0);
+  await cerrarVentana(b);
+  await boton(b, "Semana 1").click();
+  await filaComida(b, "Cena").click();
+  await expect(boton(b, "No la hice")).toBeVisible();
+  await cerrarVentana(b);
   await verDia(b, nombreDelDia(masDias(hoy, 1)));
   await filaComida(b, "Cena").click();
   await expect(botonMarcar(b)).toBeVisible();
