@@ -1,0 +1,12 @@
+{
+  "name": "fooddraft-librerias",
+  "private": true,
+  "description": "Solo para comparar: los paquetes oficiales de npm de los que salen las copias de librerias/ (documentacion/pruebas-automaticas.md, «Las copias de las librerías»). La app no instala nada ni importa nada de aquí.",
+  "dependencies": {
+    "@babel/standalone": "7.29.11",
+    "firebase": "12.19.0",
+    "lucide-react": "0.383.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  }
+}

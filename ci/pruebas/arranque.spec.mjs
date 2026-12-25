@@ -4,11 +4,12 @@
 // auth-bootstrap.jsx, o un import de algo que otro módulo no exporta, deja la app en blanco para todos y pasaría todo
 // lo demás. Aquí se abre cada página como la abriría alguien sin sesión y se mira que llegue a pintarse:
 // - index.html: React sustituye el marcador de arranque (`.marcador-arranque`) por la pantalla de bienvenida. Sin
-//   sesión, la app no lee ni escribe nada en Firebase (solo se cargan sus librerías desde gstatic): ningún dato y
+//   sesión, la app no lee ni escribe nada en Firebase (solo se cargan sus librerías, de nuestra copia): ningún dato y
 //   ninguna cuenta. Lo de dentro de la app, con sesión, lo prueban validacion/ y, más adelante, las pruebas con los
 //   emuladores (15b-3);
 // - privacidad.html y terminos.html: su script pone los botones de idioma y los textos de logica/i18n.js.
-// Y en las tres, la consola sin errores, como en validacion/ (ayudas.mjs).
+// Y en las tres, la consola sin errores, como en validacion/ (ayudas.mjs), y nada pedido a otras webs que no sean de Google:
+// las librerías son copias nuestras (documentacion/arquitectura.md, «Las librerías»), también las de Firebase.
 //
 // Esta misma prueba abre después las páginas en la web de verdad, tras cada publicación (web-publicada.mjs, grupo
 // «publicada» de playwright.config.mjs). Ahí hay una diferencia: index.html carga App Check con reCAPTCHA (en local no),
@@ -17,9 +18,17 @@
 import { test, expect } from "@playwright/test";
 import { vigilarErrores, esperar, alResumen, esDeAppCheck } from "./ayudas.mjs";
 
-// Cuándo se da por pintada cada página. Si en este rato no lo está, algo ha fallado (o un CDN va muy lento). Tras una
+// Cuándo se da por pintada cada página. Si en este rato no lo está, algo ha fallado. Tras una
 // excepción sin capturar se corta a los pocos segundos (ayudas.mjs, `esperar`).
 const LIMITE = 60 * 1000;
+
+// De fuera solo puede venir lo de Google que no se puede copiar (reCAPTCHA, «Entrar con Google», los servidores de Firebase).
+// Sus librerías de gstatic, no: sería que un archivo de Firebase no encuentra nuestra copia.
+const DE_GOOGLE = /(?:^|\.)(?:google\.com|gstatic\.com|googleapis\.com|recaptcha\.net|firebaseapp\.com)$/;
+const noDeberiaPedirse = (url) => {
+  const { protocol, hostname, pathname } = new URL(url);
+  return protocol.startsWith("http") && (!DE_GOOGLE.test(hostname) || pathname.startsWith("/firebasejs/"));
+};
 
 const PAGINAS = [
   {
@@ -49,6 +58,10 @@ const PAGINAS = [
 for (const { ruta, que, pintada } of PAGINAS) {
   test(`arranque de ${ruta}: ${que}, sin errores`, async ({ page }, info) => {
     const vigilancia = vigilarErrores(page);
+    const deFuera = new Set();
+    page.on("request", (p) => {
+      if (new URL(p.url()).origin !== new URL(info.project.use.baseURL).origin && noDeberiaPedirse(p.url())) deFuera.add(p.url());
+    });
     // «./index.html»: dentro de la carpeta de la app. Con «/index.html», en la web de verdad saldría de ella.
     await page.goto("." + ruta);
     const espera = await esperar(page, pintada, vigilancia, { limite: LIMITE });
@@ -76,5 +89,6 @@ for (const { ruta, que, pintada } of PAGINAS) {
 
     expect(llega, informe).toBe(true);
     expect(errores, informe).toEqual([]);
+    expect([...deFuera], "pedido a otras webs").toEqual([]);
   });
 }

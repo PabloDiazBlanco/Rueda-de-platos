@@ -11,11 +11,14 @@
 // - CACHE_NAME, que hasta ahora «no lo comprueba nadie» (CLAUDE.md). Si un push añade un archivo que guarda el
 //   service worker y no sube CACHE_NAME, el aparato que ya tiene la app no reinstala el service worker y el archivo
 //   nuevo no queda guardado para abrir sin conexión (documentacion/arquitectura.md, «Service worker»).
+// - Las librerías, que son copias en librerias/: que nadie las cambie sin que se note y que no se cuele ninguna de otra web. Que
+//   cada copia es la oficial lo mira ci/librerias/comparar.mjs, que necesita los paquetes de npm.
 //
 // Enseña todos los errores (no para en el primero), para arreglarlos de una vez, y sale con código 1 si hay alguno.
 
 import fs from "node:fs";
 import path from "node:path";
+import vm from "node:vm";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
@@ -242,8 +245,8 @@ const ARCHIVOS_UI = leerArchivosUi();
 // (y entonces la app no arrancaría), o este script no ha sabido leer algún import: en los dos casos hay que mirarlo,
 // porque el resto de la comprobación de esa página se habría saltado en silencio.
 const CLAVE_DE_CADA_PAGINA = {
-  "index.html": ["auth-bootstrap.jsx", "cargador-ui.js", "app.jsx", "logica/versiones.js"],
-  "validacion/index.html": ["validacion/tests.js", "cargador-ui.js", "app.jsx"],
+  "index.html": ["auth-bootstrap.jsx", "cargador-ui.js", "app.jsx", "logica/versiones.js", "adaptadores/lucide-react.js"],
+  "validacion/index.html": ["validacion/tests.js", "cargador-ui.js", "app.jsx", "adaptadores/lucide-react.js"],
   "privacidad.html": ["logica/i18n.js"],
   "terminos.html": ["logica/i18n.js"],
 };
@@ -255,6 +258,7 @@ const reScriptSrc = /<script[^>]*\ssrc=(["'])([^"']+)\1/gi;
 
 const importmaps = {};
 const htmls = {};
+const loQueSeCarga = new Set(); // todos los archivos a los que se llega desde alguna página (para las librerías que sobran)
 let rutasDeImportmaps = 0;
 for (const pagina of PAGINAS) {
   if (!existeExacto(pagina)) {
@@ -266,7 +270,7 @@ for (const pagina of PAGINAS) {
   const mapa = importmapDe(pagina, html);
   importmaps[pagina] = mapa;
 
-  // Las rutas del importmap (las locales; las de los CDN no se pueden mirar aquí).
+  // Las rutas del importmap. Una de otra web se marca más abajo («Nada de otras webs»).
   for (const [nombre, ruta] of Object.entries(mapa)) {
     if (esExterna(ruta)) continue;
     rutasDeImportmaps++;
@@ -303,7 +307,11 @@ for (const pagina of PAGINAS) {
 
   const revisarImports = (archivo, codigo) => {
     for (const { esp, linea } of importsDe(codigo)) {
-      if (esExterna(esp)) continue;
+      // Una dirección entera solo vale si el importmap la lleva a un archivo nuestro: así se buscan entre ellos los de Firebase.
+      if (esExterna(esp) && !(esp in mapa)) {
+        error(archivo, `import (línea ${linea}): «${esp}» se pide a otra web. Las librerías son copias en librerias/ (documentacion/arquitectura.md, «Las librerías»); si es un archivo de Firebase, falta su línea en el importmap de ${pagina}`);
+        continue;
+      }
       if (esRelativa(esp)) {
         const rel = comprobarRuta(archivo, esp, `import (línea ${linea})`);
         if (rel !== null && esArchivo(rel)) encolar(rel);
@@ -332,6 +340,7 @@ for (const pagina of PAGINAS) {
       for (const ruta of ARCHIVOS_UI) if (typeof ruta === "string" && existeExacto(ruta)) encolar(ruta);
     }
   }
+  for (const archivo of vistos) loQueSeCarga.add(archivo);
   for (const clave of CLAVE_DE_CADA_PAGINA[pagina] || []) {
     if (!vistos.has(clave)) {
       error(pagina, `siguiendo lo que carga la página no se llega a «${clave}»: o la página ya no lo carga (y no arrancaría), o ci/comprobaciones-fijas.mjs no ha sabido leer algún import y se ha saltado parte de la comprobación`);
@@ -399,16 +408,15 @@ function filesToCacheDe(codigo) {
 }
 const CACHE_NAME = cacheNameDe(SW);
 const FILES_TO_CACHE = filesToCacheDe(SW);
-function cacheCdnDe(codigo) {
-  const m = codigo.match(/const CACHE_CDN = "([^"]+)"/);
-  return m ? m[1] : null;
-}
-const CACHE_CDN = cacheCdnDe(SW);
+const LIBRERIAS = (() => {
+  const m = SW.match(/const LIBRERIAS = \[([\s\S]*?)\];/);
+  return m ? [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]) : null;
+})();
 if (!SW) error("sw.js", "no existe");
 else {
   if (!CACHE_NAME) error("sw.js", "no se encuentra `const CACHE_NAME = \"…\"` (esta comprobación lo lee así)");
   if (!FILES_TO_CACHE) error("sw.js", "no se encuentra `const FILES_TO_CACHE = [ … ];` (esta comprobación lo lee así)");
-  if (!CACHE_CDN) error("sw.js", "no se encuentra `const CACHE_CDN = \"…\"` (esta comprobación lo lee así)");
+  if (!LIBRERIAS) error("sw.js", "no se encuentra `const LIBRERIAS = [ … ];` (esta comprobación lo lee así)");
   // sw.js es el único archivo de la app que es un script normal (no un módulo ni JSX), así que Node puede mirar su
   // sintaxis sin ejecutarlo. Ninguna otra prueba lo carga: la página que lo registra se traga el fallo
   // (index.html, `.catch(() => resolve(null))`). Con un error de sintaxis, el service worker nuevo no se instala y
@@ -452,76 +460,181 @@ if (FILES_TO_CACHE) hechas.push(`FILES_TO_CACHE de sw.js (${FILES_TO_CACHE.lengt
   hechas.push(`registro de los ${modulos.length} módulos de logica/ (dos importmaps y FILES_TO_CACHE)`);
 }
 
-// ---------- Las librerías de los CDN: las mismas en todas partes ----------
-// CLAUDE.md, «Otra versión de una librería»: los dos importmaps a la vez (y Babel y el Firebase de sw.js), y sube
-// CACHE_CDN. Si validacion/ cargara otra versión que la app, probaría otra cosa que lo que se publica; si sw.js usara
-// otro Firebase que la página, las notificaciones irían con una versión que nadie ha probado.
-function importmapCallado(html) {
-  const m = html.match(/<script type="importmap">([\s\S]*?)<\/script>/);
-  try {
-    return (m && JSON.parse(m[1]).imports) || {};
-  } catch {
-    return {};
+// ---------- Las librerías ----------
+// documentacion/arquitectura.md, «Las librerías»: copias de las oficiales en librerias/<nombre>-<versión>/, y los archivos
+// nuestros que las convierten en módulos, en adaptadores/.
+function archivosDe(carpeta) {
+  const lista = [];
+  for (const nombre of nombresEn(carpeta) || []) {
+    const rel = `${carpeta}/${nombre}`;
+    if (esArchivo(rel)) lista.push(rel);
+    else lista.push(...archivosDe(rel));
   }
+  return lista;
 }
-function babelDe(html) {
-  for (const m of html.matchAll(/<script\b[^>]*>/gi)) {
-    const src = m[0].match(/\ssrc=(["'])([^"']+)\1/i);
-    if (!src || !src[2].includes("@babel/standalone")) continue;
-    const integrity = m[0].match(/\sintegrity=(["'])([^"']+)\1/i);
-    return { src: src[2], integrity: integrity ? integrity[2] : null };
+const COPIAS = archivosDe("librerias").filter((r) => r.endsWith(".js"));
+const ADAPTADORES = archivosDe("adaptadores").filter((r) => r.endsWith(".js"));
+const DEL_SW = [...SW.matchAll(/importScripts\(\s*["']([^"']+)["']\s*\)/g)].map((m) => m[1]);
+if (!COPIAS.length) error("librerias", "no hay ninguna copia: la app no arrancaría");
+
+// Las mismas en todas partes. Si validacion/ cargara otra versión que la app, probaría otra cosa que lo que se publica; si
+// sw.js usara otro Firebase que la página, las notificaciones irían con una versión que nadie ha probado.
+function babelDe(pagina) {
+  const rutas = [...(htmls[pagina] || "").matchAll(reScriptSrc)].map((m) => m[2]).filter((r) => /babel/i.test(r));
+  if (rutas.length !== 1) {
+    error(pagina, `tiene que haber un <script src> de Babel (librerias/babel-standalone-<versión>/babel.min.js), y hay ${rutas.length}`);
+    return null;
   }
-  return null;
-}
-const reImportScripts = /importScripts\(\s*["']([^"']+)["']\s*\)/g;
-// Todas las direcciones de los CDN que usa la app: las de los importmaps, los <script> de fuera y los importScripts.
-function direccionesCdn(paginas, sw) {
-  const dirs = new Set();
-  for (const html of Object.values(paginas)) {
-    for (const valor of Object.values(importmapCallado(html))) if (esExterna(valor)) dirs.add(valor);
-    for (const m of html.matchAll(reScriptSrc)) if (esExterna(m[2])) dirs.add(m[2]);
-  }
-  for (const m of sw.matchAll(reImportScripts)) dirs.add(m[1]);
-  return dirs;
+  return esExterna(rutas[0]) ? rutas[0] : resolver(pagina, rutas[0]);
 }
 {
   const enIndex = importmaps["index.html"] || {};
   const enValidacion = importmaps["validacion/index.html"] || {};
+  for (const nombre of ["react", "lucide-react"]) {
+    // Lo que usa la interfaz. Sin estas dos líneas no habría nada que comparar, y la comprobación pasaría sin mirar.
+    if (!(nombre in enIndex)) error("index.html", `importmap: falta «${nombre}»`);
+    if (!(nombre in enValidacion)) error("validacion/index.html", `importmap: falta «${nombre}»`);
+  }
   for (const [nombre, valor] of Object.entries(enValidacion)) {
-    if (esExterna(valor) && nombre in enIndex && enIndex[nombre] !== valor) {
-      error("validacion/index.html", `importmap: «${nombre}» es «${valor}» y en index.html es «${enIndex[nombre]}»: validacion/ tiene que probar las mismas librerías que la app`);
+    if (!(nombre in enIndex) || valor.startsWith("../logica/")) continue; // los de logica/, arriba
+    const aqui = esExterna(valor) ? valor : resolver("validacion/index.html", valor);
+    const alli = esExterna(enIndex[nombre]) ? enIndex[nombre] : resolver("index.html", enIndex[nombre]);
+    if (aqui !== alli) error("validacion/index.html", `importmap: «${nombre}» es «${aqui}» y en index.html es «${alli}»: validacion/ tiene que probar las mismas librerías que la app`);
+  }
+  const babelIndex = babelDe("index.html");
+  const babelValidacion = babelDe("validacion/index.html");
+  if (babelIndex && babelValidacion && babelIndex !== babelValidacion) {
+    error("validacion/index.html", `Babel no es el mismo que en index.html: «${babelValidacion}» frente a «${babelIndex}». Se cambian los dos a la vez`);
+  }
+
+  // Un solo Firebase: la versión, del nombre de la carpeta.
+  const versiones = new Map();
+  const apuntar = (archivo, ruta, que) => {
+    const m = ruta.match(/(?:^|\/)librerias\/firebase-([^/]+)\//);
+    if (!m) {
+      error(archivo, `${que}: «${ruta}» no es de librerias/firebase-<versión>/`);
+      return;
     }
-  }
-  const babelIndex = htmls["index.html"] && babelDe(htmls["index.html"]);
-  const babelValidacion = htmls["validacion/index.html"] && babelDe(htmls["validacion/index.html"]);
-  if (!babelIndex) error("index.html", "no se encuentra el <script> de Babel (@babel/standalone)");
-  if (!babelValidacion) error("validacion/index.html", "no se encuentra el <script> de Babel (@babel/standalone)");
-  if (babelIndex && babelValidacion && babelIndex.src !== babelValidacion.src) {
-    error("validacion/index.html", `Babel no es el mismo que en index.html: «${babelValidacion.src}» frente a «${babelIndex.src}». Se cambian los dos a la vez`);
-  } else if (babelIndex && babelValidacion && babelIndex.integrity !== babelValidacion.integrity) {
-    error("validacion/index.html", `el integrity de Babel no es el mismo que en index.html («${babelValidacion.integrity}» frente a «${babelIndex.integrity}»). Se cambian los dos a la vez`);
-  }
-  const versionesFirebase = new Map();
-  const apuntarFirebase = (direccion, donde) => {
-    const m = direccion.match(/firebasejs\/([^/]+)\//);
-    if (!m) return;
-    if (!versionesFirebase.has(m[1])) versionesFirebase.set(m[1], []);
-    versionesFirebase.get(m[1]).push(donde);
+    versiones.set(m[1], [...(versiones.get(m[1]) || []), `${archivo} (${que})`]);
   };
-  for (const [nombre, valor] of Object.entries(enIndex)) apuntarFirebase(valor, `index.html («${nombre}»)`);
-  for (const m of SW.matchAll(reImportScripts)) apuntarFirebase(m[1], "sw.js (importScripts)");
-  if (versionesFirebase.size > 1) {
-    const detalle = [...versionesFirebase].map(([v, donde]) => `${v} en ${donde.join(", ")}`).join("; ");
+  const deFirebase = Object.entries(enIndex).filter(([nombre]) => nombre.startsWith("firebase/") || nombre.includes("/firebasejs/"));
+  if (!deFirebase.length) error("index.html", "importmap: no se encuentra ninguna línea de Firebase");
+  for (const [nombre, valor] of deFirebase) apuntar("index.html", valor, `«${nombre}»`);
+  if (!DEL_SW.length) error("sw.js", "no se encuentra ningún `importScripts(\"…\")` de Firebase: sin él no se enseñan los avisos");
+  for (const ruta of DEL_SW) {
+    apuntar("sw.js", ruta, "importScripts");
+    if (!esExterna(ruta)) comprobarRuta("sw.js", ruta, "importScripts");
+  }
+  if (versiones.size > 1) {
+    const detalle = [...versiones].map(([v, donde]) => `${v} en ${donde.join(", ")}`).join("; ");
     error("sw.js", `Firebase va en versiones distintas: ${detalle}. Tienen que ser la misma`);
   }
-  hechas.push("librerías de los CDN: las mismas en index.html y validacion/ (también Babel), y un solo Firebase");
+
+  // Los archivos de Firebase se buscan entre ellos por la dirección completa de firebase-app.js en Google, con su versión, y el
+  // importmap la lleva a nuestra copia. Si al cambiar de versión se olvidara esa línea, el navegador cargaría un segundo Firebase
+  // desde Google: la app fallaría, y además volvería a ejecutar código de otra web.
+  let internas = 0;
+  for (const rel of COPIAS.filter((r) => r.startsWith("librerias/firebase-"))) {
+    const carpeta = path.posix.dirname(rel);
+    for (const m of leer(rel).matchAll(/\b(?:from|import)\s*\(?\s*["'](https?:\/\/[^"']+)["']/g)) {
+      internas++;
+      const esperada = `${carpeta}/${m[1].split("/").pop().replace(/\.js$/, ".min.js")}`;
+      const valor = enIndex[m[1]];
+      const real = valor && (esExterna(valor) ? valor : resolver("index.html", valor));
+      if (real !== esperada) {
+        error("index.html", `importmap: ${rel} importa «${m[1]}», y esa dirección ${real ? `lleva a «${real}»` : "no está"}: tiene que llevar a «./${esperada}», o se cargaría un segundo Firebase desde Google`);
+      }
+    }
+  }
+  if (!internas) error("librerias", "ningún archivo de Firebase importa firebase-app.js por su dirección: o ya no hace falta la línea del importmap, o ci/comprobaciones-fijas.mjs no la ha sabido leer");
+  hechas.push(`librerías: las mismas en index.html y validacion/ (también Babel), y un solo Firebase (${[...versiones.keys()].join(", ")}; ${internas} imports entre sus archivos)`);
 }
 
-// ---------- CACHE_NAME y CACHE_CDN, comparados con la base ----------
+// Nada de otras webs: ni el lado derecho de un importmap, ni un <script>, ni una hoja de estilos o una precarga, ni un
+// importScripts (los `import`, arriba, siguiendo lo que carga cada página). Lo que sí puede apuntar fuera: el lado izquierdo del
+// importmap (la dirección que se cambia por la nuestra), un enlace (`<a>`) y los `preconnect` a Google, que no ejecutan nada.
+{
+  const fuera = (archivo, direccion, que) => {
+    if (esExterna(direccion)) error(archivo, `${que}: «${direccion}» se carga de otra web. Las librerías son copias en librerias/ (documentacion/arquitectura.md, «Las librerías»)`);
+  };
+  for (const pagina of Object.keys(htmls)) {
+    for (const [nombre, valor] of Object.entries(importmaps[pagina])) fuera(pagina, valor, `importmap, «${nombre}»`);
+    for (const m of htmls[pagina].matchAll(reScriptSrc)) fuera(pagina, m[2], "<script>");
+    for (const [etiqueta] of htmls[pagina].matchAll(/<link\b[^>]*>/gi)) {
+      const href = etiqueta.match(/\shref=(["'])([^"']+)\1/i);
+      if (href && /\srel=["']?[^"'>]*(?:stylesheet|preload|prefetch)/i.test(etiqueta)) fuera(pagina, href[2], "<link>");
+    }
+  }
+  for (const ruta of DEL_SW) fuera("sw.js", ruta, "importScripts");
+  hechas.push("nada se carga de otras webs (importmaps, <script>, <link>, import e importScripts)");
+}
+
+// Las listas de sw.js. LIBRERIAS, exactamente los `.js` de librerias/: uno de menos no abriría sin conexión, y uno de más haría
+// fallar la instalación del service worker nuevo. Los adaptadores, en FILES_TO_CACHE. Y ninguna copia que ya no use nadie:
+// cada aparato la descargaría igual.
+if (LIBRERIAS && FILES_TO_CACHE) {
+  const enLista = LIBRERIAS.map((r) => resolver("sw.js", r));
+  for (const rel of COPIAS) if (!enLista.includes(rel)) error("sw.js", `LIBRERIAS: falta «./${rel}»`);
+  enLista.forEach((rel, i) => {
+    if (!COPIAS.includes(rel)) error("sw.js", `LIBRERIAS: «${LIBRERIAS[i]}» no es un .js de librerias/`);
+    if (enLista.indexOf(rel) !== i) error("sw.js", `LIBRERIAS: «${LIBRERIAS[i]}» está repetido`);
+  });
+  const deLaApp = FILES_TO_CACHE.map((r) => resolver("sw.js", r));
+  for (const rel of ADAPTADORES) if (!deLaApp.includes(rel)) error("sw.js", `FILES_TO_CACHE: falta «./${rel}»`);
+  for (const rel of deLaApp) if (rel.startsWith("librerias/")) error("sw.js", `FILES_TO_CACHE: «./${rel}» va en LIBRERIAS, que se guarda aparte`);
+  const usadas = new Set([...loQueSeCarga, ...DEL_SW.map((r) => resolver("sw.js", r))]);
+  for (const rel of [...COPIAS, ...ADAPTADORES]) {
+    if (!usadas.has(rel)) error(rel, "no lo carga ninguna página ni sw.js: si es de una versión anterior, se borra (y de las listas de sw.js)");
+  }
+  hechas.push(`LIBRERIAS de sw.js: los ${COPIAS.length} archivos de librerias/, y los ${ADAPTADORES.length} adaptadores en FILES_TO_CACHE`);
+}
+
+// Los iconos. `cargador-ui.js` saca cada uno de la librería por su nombre: uno que no exista no da error al cargar, y al pintarlo
+// React falla y la pantalla se queda en blanco. Se mira contra la propia librería, que se ejecuta aparte con un React de mentira
+// (solo usa estas dos funciones para preparar los iconos).
+{
+  const rutaLucide = COPIAS.find((r) => /^librerias\/lucide-react-[^/]+\/lucide-react\.min\.js$/.test(r));
+  let piezas = {};
+  if (!rutaLucide) error("librerias", "no se encuentra lucide-react-<versión>/lucide-react.min.js");
+  else {
+    const mundo = vm.createContext({ react: { forwardRef: (f) => f, createElement: () => null } });
+    try {
+      vm.runInContext(leer(rutaLucide), mundo, { filename: rutaLucide });
+      piezas = mundo.LucideReact || {};
+    } catch (e) {
+      error(rutaLucide, `no se ha podido ejecutar para saber qué iconos tiene: ${e.message}`);
+    }
+  }
+  const usados = new Set();
+  const conCargador = new Set(["app.jsx", ...ARCHIVOS_UI]);
+  for (const rel of loQueSeCarga) {
+    if (!/\.(js|jsx)$/.test(rel) || rel.startsWith("librerias/")) continue;
+    for (const m of leer(rel).matchAll(/^[ \t]*(?:import|export)\b([^;"'`]*?)\bfrom\s*["']lucide-react["']/gm)) {
+      if (!conCargador.has(rel)) {
+        error(rel, "importa «lucide-react», y solo pueden app.jsx y ui/: el adaptador no lleva los iconos sueltos, los saca cargador-ui.js");
+        continue;
+      }
+      const llaves = m[1].match(/^\s*\{([\s\S]*)\}\s*$/);
+      if (!llaves) {
+        error(rel, "los iconos se importan sueltos: import { Nombre } from \"lucide-react\"");
+        continue;
+      }
+      for (const trozo of llaves[1].split(",").map((x) => x.trim()).filter(Boolean)) {
+        const nombre = trozo.split(/\s+as\s+/)[0];
+        usados.add(nombre);
+        if (rutaLucide && !(nombre in piezas)) error(rel, `el icono «${nombre}» no existe en ${path.posix.dirname(rutaLucide)}: la pantalla se quedaría en blanco al pintarlo`);
+      }
+    }
+  }
+  if (!usados.size) error("ci/comprobaciones-fijas.mjs", "no se ha encontrado ningún icono de lucide-react en la interfaz: esta comprobación no ha sabido leer los import");
+  hechas.push(`los ${usados.size} iconos que usa la app existen en la librería`);
+}
+
+// ---------- CACHE_NAME y las copias de las librerías, comparados con la base ----------
 // - CACHE_NAME sube si se añade un archivo que guarda el service worker: «una vez por push que añada archivos»
 //   (CLAUDE.md). Da igual cuántos se añadan: basta con que sea distinto del de la base.
-// - CACHE_CDN sube si cambia alguna dirección de los CDN: si no, las copias de la versión vieja se quedan para siempre
-//   en cada aparato (documentacion/arquitectura.md, «Service worker»).
+// - Un `.js` de librerias/ no cambia: cada aparato lo sirve de su copia sin preguntar, así que un cambio con el mismo nombre no
+//   llegaría nunca a quien ya lo tiene. Otra versión va en otra carpeta (documentacion/arquitectura.md, «Las librerías»).
 // La base:
 // - en una rama, el punto donde sale de main: todo lo que la rama trae;
 // - en main (lo pone el flujo de GitHub en BASE_COMPARACION, con BASE_OBLIGATORIA), lo que está publicado ahora en
@@ -550,25 +663,24 @@ function baseDeComparacion() {
   }
   return null;
 }
-const comparacion = CACHE_NAME && FILES_TO_CACHE && CACHE_CDN ? baseDeComparacion() : null;
+const comparacion = baseDeComparacion();
 let baseValida = false;
-if (CACHE_NAME && FILES_TO_CACHE && CACHE_CDN) {
-  if (!comparacion) {
-    sinBase(
-      BASE_OBLIGATORIA
-        ? "no se sabe qué está publicado (BASE_COMPARACION vacía): sin eso no se pueden comprobar CACHE_NAME ni CACHE_CDN"
-        : "no se han podido comparar CACHE_NAME ni CACHE_CDN: no hay una rama main con la que comparar"
-    );
-  } else {
-    try {
-      git("cat-file", "-e", `${comparacion.base}^{commit}`);
-      baseValida = true;
-    } catch {
-      sinBase(`no se pueden comparar CACHE_NAME ni CACHE_CDN: el commit de ${comparacion.como} no está en este clon`);
-    }
+if (!comparacion) {
+  sinBase(
+    BASE_OBLIGATORIA
+      ? "no se sabe qué está publicado (BASE_COMPARACION vacía): sin eso no se pueden comprobar CACHE_NAME ni las copias de librerias/"
+      : "no se han podido comparar CACHE_NAME ni las copias de librerias/: no hay una rama main con la que comparar"
+  );
+} else {
+  try {
+    git("cat-file", "-e", `${comparacion.base}^{commit}`);
+    baseValida = true;
+  } catch {
+    sinBase(`no se pueden comparar CACHE_NAME ni las copias de librerias/: el commit de ${comparacion.como} no está en este clon`);
   }
 }
-if (baseValida) {
+// Sin CACHE_NAME o sin la lista ya hay un error arriba, y no queda nada que comparar.
+if (baseValida && CACHE_NAME && FILES_TO_CACHE) {
   const enBase = (rel) => {
     try {
       return git("show", `${comparacion.base}:${rel}`);
@@ -600,23 +712,16 @@ if (baseValida) {
     sinBase(`no se ha podido comparar CACHE_NAME con ${comparacion.como}: ${String(e.message).split("\n")[0]}`);
   }
 
-  const paginasAntes = {};
-  for (const pagina of PAGINAS) paginasAntes[pagina] = enBase(pagina);
-  const antes = direccionesCdn(paginasAntes, swAntes);
-  const ahora = direccionesCdn(htmls, SW);
-  // Solo cuenta lo que desaparece: es lo que deja copias viejas en cada aparato, y un cambio de versión siempre quita la
-  // dirección vieja. Añadir una librería sin quitar nada no deja nada que podar, y subir CACHE_CDN tiene su coste: vacía
-  // la caché de los CDN, y la primera apertura sin conexión tras la actualización falla (comentario de sw.js).
-  const quitadas = [...antes].filter((d) => !ahora.has(d));
-  if (quitadas.length) {
-    const cdnAntes = cacheCdnDe(swAntes);
-    if (cdnAntes === CACHE_CDN) {
-      const muestra = quitadas.slice(0, 6).join(", ") + (quitadas.length > 6 ? `… (${quitadas.length} en total)` : "");
-      error("sw.js", `dejan de usarse direcciones de los CDN (${muestra}), seguramente por otra versión de una librería, y CACHE_CDN sigue en «${CACHE_CDN}», como en ${comparacion.como}: súbelo en uno para que cada aparato borre las copias viejas`);
+}
+if (baseValida) {
+  try {
+    const cambiadas = git("diff", "--name-only", "--no-renames", "--diff-filter=MT", comparacion.base, "--", "librerias").split("\n").filter((r) => r.endsWith(".js"));
+    for (const rel of cambiadas) {
+      error(rel, `ha cambiado respecto a ${comparacion.como}: los aparatos que ya lo tienen no volverían a pedirlo. Una copia no se toca; otra versión va en otra carpeta, con su versión en el nombre`);
     }
-    hechas.push(`CACHE_CDN: dejan de usarse ${quitadas.length} dirección(es) de los CDN, y CACHE_CDN ${cdnAntes === CACHE_CDN ? "sin subir" : `pasa de «${cdnAntes}» a «${CACHE_CDN}»`}`);
-  } else {
-    hechas.push(`CACHE_CDN: no deja de usarse ninguna dirección de los CDN (comparado con ${comparacion.como})`);
+    hechas.push(`librerias/: ${cambiadas.length ? `${cambiadas.length} copia(s) cambiada(s)` : "ninguna copia cambia"} (comparado con ${comparacion.como})`);
+  } catch (e) {
+    sinBase(`no se han podido comparar las copias de librerias/ con ${comparacion.como}: ${String(e.message).split("\n")[0]}`);
   }
 }
 

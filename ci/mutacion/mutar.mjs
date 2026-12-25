@@ -142,14 +142,14 @@ async function principal() {
 
   const mutantes = await stryker.runMutationTest();
   console.log(informe(mutantes, plan));
-  // Si los que no se han podido probar (un CDN caído en un navegador, que se lleva enseguida un mutante tras otro) son
-  // más que los probados, la puntuación de arriba casi no mide nada: es el «no se ha podido medir» de D5, en rojo.
+  // Si los que no se han podido probar (un navegador que no llega a abrirse, que se lleva enseguida un mutante tras otro)
+  // son más que los probados, la puntuación de arriba casi no mide nada: es el «no se ha podido medir» de D5, en rojo.
   const sinProbar = mutantes.filter((m) => m.status === "RuntimeError").length;
   const probados = mutantes.filter((m) => ["Killed", "Timeout", "Survived"].includes(m.status)).length;
   if (sinProbar > probados) {
     const texto =
       `Mutación de lo nuevo: no se ha podido medir: ${sinProbar} mutantes no se han podido probar y solo ${probados} sí ` +
-      "(casi siempre, un CDN que no responde). Se vuelve a lanzar.";
+      "(el navegador no ha llegado a abrirse). Se vuelve a lanzar.";
     console.error(texto);
     alResumen(`❌ ${texto}\n\n`);
     return 1;
@@ -195,7 +195,7 @@ function informe(mutantes, { como, pedido, huecos }) {
     `### Mutación de lo nuevo en logica/\n\n${sobreviven.length || (pedido && !validos) ? "⚠️" : "✅"} ${cabecera}\n\n` +
       (desglose ? `${desglose}.\n\n` : "") +
       (cuenta.RuntimeError
-        ? `⚠️ ${cuenta.RuntimeError} mutante(s) no se han podido probar (un CDN no ha respondido, o validacion/ no ha ` +
+        ? `⚠️ ${cuenta.RuntimeError} mutante(s) no se han podido probar (validacion/ no ha ` +
           "podido abrirse): no cuentan en la puntuación. Si son muchos, se vuelve a lanzar.\n\n"
         : "") +
       (sobreviven.length

@@ -1,7 +1,10 @@
 // Configuración de Playwright para las pruebas en el navegador de FoodDraft (documentacion/pruebas-automaticas.md).
-// Dos grupos («proyectos» de Playwright), que se lanzan por separado:
-// - «navegador» (15b-1): validacion/ sin pantalla y el arranque de las páginas que abre la gente (pruebas/). Sin sesión y
-//   sin Firebase: `npx playwright test --project navegador`.
+// Tres grupos («proyectos» de Playwright), que se lanzan por separado:
+// - «navegador» (15b-1): validacion/ sin pantalla, el arranque de las páginas que abre la gente, la interfaz y las librerías con
+//   el service worker (pruebas/). Sin sesión y sin Firebase: `npx playwright test --project navegador`.
+// - «webkit»: de esas, el arranque y la interfaz en WebKit, el motor de Safari. No sustituye a un iPhone, pero las librerías
+//   salen de archivos nuestros y de direcciones del importmap, y Safari podría tratarlos de otra manera. Solo en GitHub: en el
+//   ordenador hay que descargar WebKit antes (`npx playwright install webkit`).
 // - «app» (15b-3): la app con sesión, contra los emuladores de Firebase (pruebas-app/): dos ventanas, sin conexión,
 //   recargar... lo que Pablo hacía a mano. Necesita los emuladores en marcha, así que se lanza dentro de
 //   `firebase emulators:exec` (`npm run app`, o el trabajo «Pruebas de la app» de GitHub).
@@ -42,11 +45,11 @@ const SERVIDOR = [
 export default defineConfig({
   outputDir: "test-results",
   // validacion/ pasa ~600 casos, algunos asíncronos; en la máquina de GitHub tarda menos de un minuto. El margen es
-  // para un CDN lento (React y Babel vienen de esm.sh y unpkg), no para casos lentos. Una prueba de la app (alta por la
+  // para una máquina lenta, no para casos lentos. Una prueba de la app (alta por la
   // interfaz, dos ventanas, quitar y devolver la red) tarda alrededor de un minuto.
   timeout: 5 * 60 * 1000,
   // Sin reintentos: validacion/ no depende del azar, y un caso que falla «a veces» es un fallo que hay que ver, no
-  // esconder. Si el que falla es un CDN, se vuelve a lanzar la ejecución a mano desde GitHub. Las pruebas de la app
+  // esconder. Las pruebas de la app
   // tampoco: si una falla a veces, hay que saber por qué (el punto de decisión de 15b-3a es justo eso).
   retries: 0,
   // De una en una: el servidor de Python es pequeño, y dos pruebas de la app a la vez serían cuatro ventanas. Son pocas:
@@ -66,6 +69,7 @@ export default defineConfig({
   // lance por descuido las pruebas con cuentas (las de «app») contra producción.
   projects: PUBLICADA ? [{ name: "publicada", testDir: "pruebas", testMatch: "arranque.spec.mjs", use: { ...devices["Desktop Chrome"] } }] : [
     { name: "navegador", testDir: "pruebas", use: { ...devices["Desktop Chrome"] } },
+    { name: "webkit", testDir: "pruebas", testMatch: ["arranque.spec.mjs", "interfaz.spec.mjs"], use: { ...devices["Desktop Safari"] } },
     {
       name: "app",
       testDir: "pruebas-app",
