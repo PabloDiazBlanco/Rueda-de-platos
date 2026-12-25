@@ -83,9 +83,11 @@ de la app» y «Cobertura y mutación», abajo):
      - las mismas en todas partes: lo que comparten los dos importmaps apunta a lo mismo, Babel es el mismo en `index.html` y
        `validacion/index.html`, y Firebase va en una sola versión (importmap, `importScripts` de `sw.js` y lo que sus archivos
        importan entre sí). Así `validacion/` prueba lo mismo que se publica;
-     - **nada se carga de otras webs**: ni en los importmaps, ni en un `<script>`, un `<link>`, un `import` o un `importScripts`;
-     - `LIBRERIAS` de `sw.js` es exactamente lo que hay en `librerias/`, los adaptadores están en `FILES_TO_CACHE` y no
-       sobra ninguna copia;
+     - **nada se carga de otras webs**: ni en los importmaps, ni en un `<script>`, un `<link>`, un `import` o un `importScripts`
+       (y el importmap no puede llevar `scopes`, que cambiaría a dónde va un nombre sin que se viera aquí);
+     - `LIBRERIAS` de `sw.js` es exactamente lo que se usa de `librerias/`, los adaptadores están en `FILES_TO_CACHE` y no
+       sobra ninguna copia. Una carpeta que ya no usa ninguna página **solo da un aviso** si está igual que en lo publicado: es la de la
+       versión anterior, que se queda una publicación más. El aviso dice si ya se puede borrar;
      - cada icono que importa la app existe en la librería (si no, esa pantalla se quedaría en blanco);
      - **una copia que ya se publicó no cambia**: los aparatos no la vuelven a pedir, así que otra versión va en otra carpeta.
    - **`sw.js` es JavaScript válido** (`node --check`). Nada más lo carga en las pruebas, y la página que lo registra
@@ -118,7 +120,8 @@ de la app» y «Cobertura y mutación», abajo):
    - **La interfaz entera**: la carga como al entrar en la app, pinta una pantalla con iconos y comprueba que un fallo lanzado
      dentro de React dice qué archivo nuestro lo llamó.
    - **El service worker con las librerías**: abrir con copias de antes en el aparato, con un adaptador viejo, sin la copia que hace
-     falta (la pide y la guarda; si le contestan mal, no la guarda) y sin conexión.
+     falta (la pide y la guarda; si le contestan mal, no la guarda) y sin conexión, también después de que un archivo nuestro haya
+     contestado con un error.
    - **La cobertura de lo nuevo**: en la misma pasada, qué líneas nuevas o cambiadas de `logica/` no ejecuta ningún
      caso. Informa y no bloquea («Cobertura y mutación», abajo).
    - No hace falta desregistrar el service worker: cada prueba abre un navegador nuevo, sin nada guardado.
@@ -166,7 +169,8 @@ mientras tanto llegan varios pushes, GitHub deja en espera solo el último y can
 Los archivos de `librerias/` se ejecutan con la sesión abierta, y nadie va a leer 5 MB de código comprimido en una revisión. Por
 eso un trabajo descarga en cada push los paquetes oficiales (`npm ci --ignore-scripts` en `ci/librerias/`: con las versiones exactas y las
 huellas de su `package-lock.json`, y sin ejecutar nada de lo descargado) y `comparar.mjs` mira que cada copia es igual **byte a byte**. También
-falla si en `librerias/` hay un archivo que no sale de ningún paquete.
+falla si en `librerias/` hay un archivo que no sale de ningún paquete. La carpeta de una versión anterior (la que `sw.js` ya no nombra) no la
+compara: se comparó cuando se usaba, y que siga igual lo miran las comprobaciones fijas.
 
 - **Los textos de licencia que el paquete no trae** (el de Firebase y los de lo que Firebase y Babel llevan dentro) son lo único que no
   se compara. Están apuntados uno a uno en `SIN_PAREJA`.

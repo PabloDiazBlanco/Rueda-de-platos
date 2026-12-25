@@ -445,15 +445,32 @@ escrita dentro, y una línea del importmap la lleva a nuestra copia. Sin esa lí
 **Cambiar de versión** (una librería cada vez, en su rama):
 1. La versión nueva, exacta, en `ci/librerias/package.json`, y `npm install --package-lock-only --ignore-scripts` en esa carpeta (fuera de
    OneDrive).
-2. La carpeta nueva en `librerias/`, con el archivo de npm y sus licencias, y se borra la vieja. La correspondencia entre cada copia y
-   su archivo de npm está en `ci/librerias/comparar.mjs`.
+2. La carpeta nueva en `librerias/`, con el archivo de npm y sus licencias. La correspondencia entre cada copia y su archivo de npm está
+   en `ci/librerias/comparar.mjs`. **La carpeta vieja se queda, sin tocar, hasta la publicación siguiente**: durante unos minutos GitHub Pages puede
+   dar a alguien la página de antes, y sin sus archivos no arrancaría. De `LIBRERIAS` sí se quita. Las comprobaciones fijas avisan de que
+   está ahí, y cuándo se puede borrar.
 3. Las rutas: los dos importmaps, el `<script>` de Babel de las dos páginas, los adaptadores, y en `sw.js`, `LIBRERIAS` y los `importScripts`.
    En Firebase, también la línea de gstatic del importmap, que lleva la versión.
-4. `CACHE_NAME`, uno más, y la versión que dice `ui/ajustes/licencias.jsx`.
+4. `CACHE_NAME`, uno más, y la versión que dice `ui/ajustes/licencias.jsx`. Si es React, también la que espera
+   `validacion/librerias-pruebas.js`.
 5. `node ci/comprobaciones-fijas.mjs`, que marca casi todo lo que se olvide, y lo de siempre.
 
 React 19 y las últimas versiones de lucide **ya no publican el archivo UMD**: subir a ellas pide otra forma de cargarlas, no solo
 cambiar la carpeta. Los fallos de seguridad de estas versiones los avisa Dependabot (`backend.md`, «Dependencias al día»).
+
+**Al publicar, `cargador-ui.js` y los adaptadores pueden llegar de versiones distintas**: Pages guarda cada archivo por separado, hasta 10
+minutos. Si un cambio hace que un adaptador entregue algo que el cargador de antes no entiende (así pasó con `piezas`: la pantalla se queda en
+blanco al pintar un icono), se publica primero solo el cargador, que tiene que entender las dos formas, y lo demás al menos 10 minutos después.
+
+**Volver atrás, a cuando venían de otras webs** (al código de `c361a90`): se deshace todo **menos `librerias/`, `adaptadores/` y
+`cargador-ui.js`**, que se quedan una publicación más. Los piden los aparatos que reciban todavía la página de antes, y ese cargador funciona también
+con la vieja. Además:
+- `CACHE_NAME`, uno más que el publicado (no el que tenía aquel código);
+- `"librerias/**"` en los `ignores` de `ci/eslint.config.mjs`, que al deshacer se va y ESLint se quejaría de las copias;
+- la política de privacidad: vuelve la frase que nombra `esm.sh` y `unpkg.com`, con la fecha del día en que se publique
+  (`POLITICA_ACTUALIZADA` y los cinco idiomas).
+
+Lo guardado en la cuenta no cambia en ninguno de los dos sentidos. El service worker de entonces borra `fooddraft-librerias` él solo.
 
 ## Cómo usa `validacion/tests.js` las funciones
 
@@ -467,13 +484,18 @@ propio importmap, con las rutas un nivel arriba (`"../logica/x.js"`), y carga la
 
 - Estrategia «red primero con cacheo de paso», con `fetch(..., { cache: "no-cache" })`: siempre pregunta al
   servidor, pero un archivo sin cambios vuelve como 304. `FILES_TO_CACHE` lleva los archivos de arranque,
-  las páginas legales y todos los módulos de `logica/`; los de `ui/` los lee de `ui/archivos.json`.
+  las páginas legales y todos los módulos de `logica/`; los de `ui/` los lee de `ui/archivos.json`. Solo guarda las respuestas
+  correctas: un error del servidor llega a la página, pero no sustituye a la copia buena.
 - **Las librerías, al revés: primero la copia del aparato**, sin preguntar al servidor. La carpeta lleva la versión, así que una
   dirección de `librerias/` tiene siempre lo mismo dentro. Van a su propia caché, `fooddraft-librerias`, que no se vacía al subir
-  `CACHE_NAME`: la lista `LIBRERIAS` dice cuáles tiene que haber, y al activarse se piden las que faltan y se borran las que ya no
+  `CACHE_NAME`: la lista `LIBRERIAS` dice cuáles tiene que haber; al instalarse se piden las que faltan, y al activarse se borran las que ya no
   están. Si falta una (el día que cambia de versión, la primera apertura la lleva todavía el `sw.js` de antes), se pide a la red y se
   guarda. **Solo se guarda una respuesta buena** (200, sin redirección y de JavaScript): como no se vuelve a preguntar, una página de
   error guardada ahí dejaría la app rota en ese aparato. Las pruebas, en `ci/pruebas/librerias.spec.mjs`.
+  - **Para obligar a todos los aparatos a descargarlas otra vez** (si alguna vez se guardara una copia mala), se cambia el nombre de
+    `CACHE_LIBRERIAS`. Subir `CACHE_NAME` no sirve: esa caché no se vacía con él.
+  - **Si la red se corta justo en la primera apertura tras cambiar de versión**, la app no abre, y sin conexión tampoco, hasta que vuelve la red:
+    la página nueva ya está guardada y sus librerías no. Se acepta: solo pasa en esa apertura, y al volver la red arranca sola.
 - Lo de otras webs (Firestore, Authentication, reCAPTCHA) no pasa por el service worker. Sin conexión, con la sesión ya iniciada, lo
   esperable es la pantalla «No se han podido cargar tus datos» (Firestore no tiene caché persistente).
 - Para probar el arranque sin conexión: DevTools → Network → «Disable cache» (simula la caché HTTP caducada) y
