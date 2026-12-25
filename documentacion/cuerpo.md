@@ -215,15 +215,18 @@ Desde la versión 2 se guardan las de verdad:
     contesta el servidor. Mientras, sigue en «Guardando…».
   - **Se retira en Ajustes → Privacidad** (`PermisoPeriodo`, `ui/ajustes/privacidad.jsx`), también con perfil de hombre: la pestaña
     ya no se ve, y sería la única forma de borrarlo. La ventana guarda el permiso que había al abrirla: si otro aparato lo ha
-    vuelto a dar, no borra y lo dice. Al abrir Ajustes se firma la retirada que se quedara a medias. Al borrar, el aparato olvida
-    que la última pantalla de Cuerpo fue Período.
+    vuelto a dar, no borra y lo dice. Al abrir Ajustes se firma la retirada que se quedara a medias. Si el
+    servidor no contesta en 20 s, la ventana dice que no se ha podido confirmar y se puede cerrar; aquel intento sigue, y si acaba
+    bien sale «borrado». Con el permiso retirado, también desde otro aparato, este olvida que la última pantalla de Cuerpo fue
+    Período y no lo vuelve a recordar (`periodoRetirado`, `app.jsx`).
   - **Con un texto nuevo** (`VERSION_TEXTO_PERIODO`), el permiso sale encima del calendario, que se ve y no se toca hasta aceptarlo.
   - **Un documento dañado solo deja sin Período** (`periodo.errorLectura`), no la app. «Descargar mis datos» sí falla, como con
     cualquier otra clave: un archivo incompleto no se puede dar por completo.
   - **No se marca un día que no ha llegado** (`opDiaPeriodo`); quitar uno futuro que ya estuviera, sí.
   - **La copia del móvil** (`queHacerConLaCopia`) se sube si el permiso nunca se ha retirado, y se quita sin subirla si se
     retiró alguna vez. Subir no pisa: solo entran los días que no están y que nadie ha quitado. Se mira al abrir la app y cada vez que
-    cambia el permiso, y se quita solo si sigue igual que cuando se leyó. Sin permiso dado, se puede borrar en Ajustes.
+    cambia el permiso, y se quita solo si sigue igual que cuando se leyó. Si no ha podido subir (`copiaSinSubir`), lo dicen el
+    calendario y Ajustes, y se prueba otra vez al volver la red o la app. Sin permiso dado, se puede borrar en Ajustes.
   - **Si crece** (síntomas, notas, flujo): con mucho detalle por día habrá que partirlo por años, como las comidas por meses
     (un documento no pasa de 1 MiB), y **ese día hay que subir la versión**: retirar vacía una sola clave, y una copia sin
     actualizar quitaría el permiso dejando los años sin borrar. Y si dos aparatos pueden cambiar a la vez dos detalles del mismo dato, cada detalle
