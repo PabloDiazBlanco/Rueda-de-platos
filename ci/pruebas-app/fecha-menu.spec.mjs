@@ -192,6 +192,8 @@ test("La compra no pide los días anteriores a generar el menú, y el menú sigu
   const JUEVES_24 = "2026-12-24T11:00:00.000Z";
   // La ventana de la lista: la caja que tiene los botones de elegir semana («Semana 1» y «Compartir» están también en el menú de detrás).
   const enLaLista = a.getByRole("button", { name: "Ciclo completo", exact: true }).locator("xpath=../..");
+  // Su «Cerrar», y no el del aviso de que la política de privacidad ha cambiado, que puede estar en la pantalla de detrás.
+  const cerrarLista = () => enLaLista.getByRole("button", { name: "Cerrar", exact: true }).click();
   // La fila del arroz en la lista abierta: lo que necesita y lo que hay en casa.
   const necesita = (n, tengo = "0 g") => expect(a.getByText(`necesitas ${cenas(n)} · tienes ${tengo}`, { exact: true })).toBeVisible({ timeout: LLEGA_EN });
   const compartido = async () => {
@@ -231,8 +233,11 @@ test("La compra no pide los días anteriores a generar el menú, y el menú sigu
   await a.getByRole("checkbox", { name: ARROZ }).check();
   await expect.poll(async () => ((await despensa())?.items || []).find((i) => i.foodId === alimento)?.gramos, { timeout: LLEGA_EN }).toBe(4 * plato.gramos);
   await a.getByRole("checkbox", { name: ARROZ }).uncheck();
-  expect(await compartido()).toContain("Semana 1 · 24 dic – 27 dic");
-  await boton(a, "Cerrar").click();
+  const recortado = await compartido();
+  expect(recortado).toContain("Semana 1 · 24 dic – 27 dic");
+  expect(recortado).toContain(ARROZ);
+  expect(recortado).not.toContain(LINEA); // en la pantalla sí; en lo que se comparte, no
+  await cerrarLista();
 
   // 3. «Voy por la semana 2»: la 1 ya había pasado entera. Se dice, con sus fechas de siempre, y también al compartirla. Es el mismo menú, así
   //    que sigue confirmado aunque ahora se le quiten otros días.
@@ -247,7 +252,13 @@ test("La compra no pide los días anteriores a generar el menú, y el menú sigu
   const texto = await compartido();
   expect(texto).toContain("Semana 1 · 14 dic – 20 dic");
   expect(texto).toContain(PASADA);
-  await boton(a, "Cerrar").click();
+  // Con algo de limpieza pendiente la lista ya no está vacía del todo: el mismo texto sale en otro sitio, encima de esas filas. Antes de
+  // escribir la despensa en el emulador, que haya llegado lo de destachar.
+  await expect.poll(async () => Object.keys((await despensa()).compras || {}).length, { timeout: LLEGA_EN }).toBe(0);
+  await escribirClave(cuenta.uid, "rueda-de-platos:despensa-v1", { ...(await despensa()), limpieza: [{ id: "l1", nombre: "Lavavajillas", comprado: false }] });
+  await expect(a.getByRole("checkbox", { name: "Lavavajillas" })).toBeVisible({ timeout: LLEGA_EN });
+  await expect(a.getByText(PASADA)).toBeVisible();
+  await cerrarLista();
 
   // 4. El Menú simple, con la misma regla: sin nada que pedir en la semana pasada, y desde el jueves en la otra.
   await ponerMenu("rueda-de-platos:menu-simple-v1", "rueda-de-platos:history-simple-v1", "2026-12-14", JUEVES_24);
