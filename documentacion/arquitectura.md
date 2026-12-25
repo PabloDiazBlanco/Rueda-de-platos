@@ -460,12 +460,14 @@ cambiar la carpeta. Los fallos de seguridad de estas versiones los avisa Dependa
 
 **Al publicar, `cargador-ui.js` y los adaptadores pueden llegar de versiones distintas**: Pages guarda cada archivo por separado, hasta 10
 minutos. Si un cambio hace que un adaptador entregue algo que el cargador de antes no entiende (así pasó con `piezas`: la pantalla se queda en
-blanco al pintar un icono), se publica primero solo el cargador, que tiene que entender las dos formas, y lo demás al menos 10 minutos después.
+blanco al pintar un icono), se publica primero solo el cargador, que tiene que entender las dos formas, y lo demás al menos 10 minutos
+después. Se cuentan desde que «Publicar en GitHub Pages» sale en verde, no desde el push: «Calidad» tarda por sí sola unos 20.
 
-**Volver atrás, a cuando venían de otras webs** (al código de `c361a90`): se deshace todo **menos `librerias/`, `adaptadores/` y
-`cargador-ui.js`**, que se quedan una publicación más. Los piden los aparatos que reciban todavía la página de antes, y ese cargador funciona también
-con la vieja. Además:
-- `CACHE_NAME`, uno más que el publicado (no el que tenía aquel código);
+**Volver atrás, a cuando venían de otras webs**: se deshacen los cambios que trajeron las librerías a casa (se revierte la fusión de su rama, o sus commits
+si entró sin fusión), y nada más. Lo publicado aparte, antes o después, se queda: `c361a90` es el código del que salió esa rama y sirve para
+comparar, no para dejar los archivos como estaban allí. Al revertir, **se conservan `librerias/`, `adaptadores/` y `cargador-ui.js`** una publicación más:
+los piden los aparatos que reciban todavía la página de antes, y ese cargador funciona también con la vieja. Además:
+- `CACHE_NAME`, uno más que el publicado (no el que deja la reversión);
 - `"librerias/**"` en los `ignores` de `ci/eslint.config.mjs`, que al deshacer se va y ESLint se quejaría de las copias;
 - la política de privacidad: vuelve la frase que nombra `esm.sh` y `unpkg.com`, con la fecha del día en que se publique
   (`POLITICA_ACTUALIZADA` y los cinco idiomas).
