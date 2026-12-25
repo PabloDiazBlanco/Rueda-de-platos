@@ -70,9 +70,13 @@ const estiloTexto = { fontFamily: FUENTE_TEXTO, fontSize: 13, lineHeight: 1.5, c
 // botón no funciona. Sale también con el permiso dado, encima del calendario, si el texto ha cambiado de fondo desde entonces.
 // Tras aceptar **sigue en «Guardando…» hasta que el permiso se ve** en el documento, y entonces la quita quien la pinta: si el
 // calendario saliera al contestar el servidor, los primeros días que se tocaran se perderían (logica/periodo.js, `darPermisoPeriodo`).
+// Si pasa de `ESPERA_PERMISO`, se dice que está tardando y se sigue esperando. No se dice que ha fallado, porque el permiso puede estar
+// ya guardado y faltar solo que se vea aquí; en cuanto vuelva la red, sale el calendario.
+const ESPERA_PERMISO = 20 * 1000;
 function PedirPermiso({ periodo, idioma }) {
   const [acepta, setAcepta] = useState(false);
   const [guardando, setGuardando] = useState(false);
+  const [tarda, setTarda] = useState(false);
   const [error, setError] = useState(null); // la clave del texto, o null
   const [firmada, setFirmada] = useState(0); // la firma que se ha activado y se espera ver
   useAMedias(acepta);
@@ -85,6 +89,15 @@ function PedirPermiso({ periodo, idioma }) {
     setGuardando(false);
     setError("periodo.permiso.retiradoEnOtro");
   }, [firmada, firma]);
+
+  useEffect(() => {
+    if (!guardando) return undefined;
+    const reloj = setTimeout(() => setTarda(true), ESPERA_PERMISO);
+    return () => {
+      clearTimeout(reloj);
+      setTarda(false);
+    };
+  }, [guardando]);
 
   async function guardar() {
     if (!acepta || guardando) return;
@@ -130,6 +143,7 @@ function PedirPermiso({ periodo, idioma }) {
         <span style={{ fontFamily: FUENTE_TEXTO, fontSize: 13, lineHeight: 1.45, color: "var(--ink)", fontWeight: 600 }}>{t(idioma, "periodo.permiso.casilla")}</span>
       </label>
       {error && <p role="alert" style={{ ...estiloTexto, fontSize: 12.5, color: "var(--rust)", margin: "8px 0 0" }}>{t(idioma, error)}</p>}
+      {tarda && <p role="status" style={{ ...estiloTexto, fontSize: 12.5, color: "var(--ink-soft)", margin: "8px 0 0" }}>{t(idioma, "queCocino.pensando.tarda")}</p>}
       <button
         onClick={guardar}
         disabled={!listo}

@@ -304,3 +304,22 @@ test("Período: si la subida de lo del móvil ni contesta ni falla, a los 20 s s
   expect(await copiaDelMovil(a, cuenta.uid)).toBeNull();
   await aparatos.comprobarAlFinal({ admitidos: { A: ERRORES_SIN_CONEXION } });
 });
+
+test("Período: si al dar permiso la red ni contesta ni falla, a los 20 s se dice que tarda, y al contestar sale el calendario", async ({ aparatos }) => {
+  await noCruzarMedianoche();
+  const { cuenta, a } = await cuentaEnDosAparatos(aparatos);
+  const TARDA = "Está tardando un poco más de lo normal…";
+  await ponerSexo(cuenta.uid, "mujer");
+  await expect(async () => irA(a, "Período")).toPass({ timeout: LLEGA_EN });
+  const soltar = await retener(a, /./);
+  await darPermiso(a);
+  await expect(boton(a, "Guardando…")).toBeDisabled();
+  await expect(a.getByText(TARDA)).toHaveCount(0); // recién pulsado, todavía no
+  await expect(a.getByText(TARDA)).toBeVisible({ timeout: 25 * 1000 });
+  await expect(boton(a, "Guardando…")).toBeDisabled(); // se sigue esperando: no se da por fallado
+  soltar();
+  await expect(dia(a, hoyEnEspana())).toBeVisible({ timeout: LLEGA_EN });
+  await expect(a.getByText(TARDA)).toHaveCount(0);
+  expect(await firmasDelPeriodo(cuenta.uid)).toBe("periodo-1");
+  await aparatos.comprobarAlFinal({ admitidos: { A: ERRORES_SIN_CONEXION } });
+});
