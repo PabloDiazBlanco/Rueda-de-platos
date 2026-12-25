@@ -215,7 +215,7 @@ test("S2b, prueba 8: «Descargar mis datos» lleva lo último, sin los campos de
   const zip = await descargarMisDatos(a);
   const texto = archivoDelZip(zip, "datos.json").toString("utf8");
   const exportado = JSON.parse(texto);
-  expect(exportado.versionFormato).toBe(3);
+  expect(exportado.versionFormato).toBe(4);
   expect(Object.values(exportado.datos.decisiones.peso)).toEqual([75]);
   expect(archivoDelZip(zip, "decisiones.csv").toString("utf8")).toMatch(/\npeso,\d{4}-\d{2}-\d{2},75\r\n/);
   expect(exportado.datos.perfil.nombre).toBe("Para descargar");

@@ -4896,8 +4896,10 @@ function grupoExportacion() {
               repetida: idsFirmasGuardadas(V, { terminos: ["2026-11-10"], salud: [] }).length,
               listas: Array.isArray(VERSIONES_ANTERIORES.terminos) && Array.isArray(VERSIONES_ANTERIORES.salud),
               porDefecto: idsFirmasGuardadas()[0],
+              // La firma de salud de cuando el período se quedaba en el móvil: se guarda como prueba y sale en la descarga.
+              saludDeAntes: idsFirmasGuardadas().includes("salud-2026-11-10"), terminosDeAntes: VERSIONES_ANTERIORES.terminos.length,
             },
-            { conAnterior: "edad,terminos-2026-11-10,salud-2026-11-10,terminos-2026-01-01", repetida: 3, listas: true, porDefecto: "edad" }
+            { conAnterior: "edad,terminos-2026-11-10,salud-2026-11-10,terminos-2026-01-01", repetida: 3, listas: true, porDefecto: "edad", saludDeAntes: true, terminosDeAntes: 0 }
           );
         },
       },

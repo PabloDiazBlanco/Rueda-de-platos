@@ -16,7 +16,7 @@ import {
 import {
   VERSION_TEXTO_PERIODO, idFirmaPeriodo, pidePermisoPeriodo, siguienteFirmaAlDar, siguienteFirmaAlRetirar,
 } from "consentimientos";
-import { construirSerie } from "cuerpo-series";
+import { construirSerie, variable } from "cuerpo-series";
 import { comparar, T0, MIN, HORA, crearMundo, crearNube, crearAparato, abrir, estadosCola, resultadoDe, canon } from "./sincro-pruebas.js";
 
 const K = CLAVE_PERIODO;
@@ -177,8 +177,8 @@ function grupoDias() {
           const serie = (periodo) => construirSerie({ periodo, hoy: OTRO });
           const nueva = listasDelPeriodo(doc);
           return comparar(
-            { listas: listas(doc), fecha: prediccionPeriodo(nueva).fecha, igual: canon(serie(nueva)) === canon(serie({ version: 1, regla, relaciones: [OTRO] })), sinDoc: listas(null) },
-            { listas: `${regla.join(" ")}|${OTRO}`, fecha: "2026-12-29", igual: true, sinDoc: "|" }
+            { listas: listas(doc), fecha: prediccionPeriodo(nueva).fecha, igual: canon(serie(nueva)) === canon(serie({ version: 1, regla, relaciones: [OTRO] })), sinDoc: listas(null), fase: variable("fase").dia(serie(nueva).dias.find((d) => d.fecha === MIO)) },
+            { listas: `${regla.join(" ")}|${OTRO}`, fecha: "2026-12-29", igual: true, sinDoc: "|", fase: "regla" }
           );
         },
       },
