@@ -7,8 +7,9 @@ import { vigilarErrores } from "./ayudas.mjs";
 
 // Un fallo dentro de React provocado desde un archivo nuestro: `Children.only` lanza si no recibe un elemento. Se añade a la copia
 // de logica/comun.js que recibe esta prueba, no al archivo. En logica/ y no en una pantalla porque Safari no dice el archivo de
-// las pantallas (documentacion/backend.md, «Registro de errores y alertas»).
-const QUE_FALLA = "\nexport function fallaDentroDeReact(React) { return React.Children.only(null); }\n";
+// las pantallas (documentacion/backend.md, «Registro de errores y alertas»). Y sin `return` delante de la llamada: Safari quita
+// de la pila una función que acaba en `return otra()`, venga el fallo de una librería o de un archivo nuestro.
+const QUE_FALLA = "\nexport function fallaDentroDeReact(React) { React.Children.only(null); }\n";
 
 test("la interfaz se carga con sus iconos y se pinta, y un fallo dentro de una librería dice qué archivo nuestro la llamó", async ({ page }) => {
   await page.route("**/logica/comun.js", async (ruta) => {

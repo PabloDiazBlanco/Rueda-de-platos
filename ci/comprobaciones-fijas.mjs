@@ -611,7 +611,8 @@ if (LIBRERIAS && FILES_TO_CACHE) {
     if (!/\.(js|jsx)$/.test(rel) || rel.startsWith("librerias/")) continue;
     for (const m of leer(rel).matchAll(/^[ \t]*(?:import|export)\b([^;"'`]*?)\bfrom\s*["']lucide-react["']/gm)) {
       if (!conCargador.has(rel)) {
-        error(rel, "importa «lucide-react», y solo pueden app.jsx y ui/: el adaptador no lleva los iconos sueltos, los saca cargador-ui.js");
+        // La librería entera sí: es lo que entrega el adaptador (la usan las pruebas de validacion/).
+        if (!/^\s*\{\s*piezas\s*\}\s*$/.test(m[1])) error(rel, "importa iconos sueltos de «lucide-react», y solo pueden app.jsx y ui/: el adaptador no los lleva, los saca cargador-ui.js");
         continue;
       }
       const llaves = m[1].match(/^\s*\{([\s\S]*)\}\s*$/);
