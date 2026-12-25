@@ -12,12 +12,13 @@
 // Los valores esperados se han sacado a mano: los lugares, leyendo cada pila; lo demás, de las reglas.
 
 import {
-  CAUSAS, CAUSA_DESCONOCIDA, CODIGOS, CODIGO_DESCONOCIDO, ARCHIVOS_SIN_LUGAR, ARCHIVOS_SIN_LINEA, AVISOS_POR_VISITA,
+  CAUSAS, CAUSA_DESCONOCIDA, CODIGOS, CODIGO_DESCONOCIDO, ARCHIVOS_SIN_LUGAR, ARCHIVOS_SIN_LINEA, OPERACIONES_SIN_AVISO, AVISOS_POR_VISITA,
   lugarDeLaPila, causaDe, esSinConexion, publicacionDe, navegadorDe, sistemaDe, prepararAviso, crearRegistroErrores,
 } from "registro-errores";
 import { esFalloDeConexion, claveCola } from "sincro-cola";
 import { MOTIVOS } from "sincro-operaciones";
 import { registroDeLaApp } from "sincro-registro";
+import { OPERACIONES_PERIODO } from "periodo";
 import { BASE, MENSAJE, PILAS, AGENTES } from "./pilas-reales.js";
 import {
   comparar, json, T0, MIN, crearMundo, crearNube, crearAparato, abrir, resultadoDe, UID, DIARIO_PRUEBA as DIARIO, LISTA_PRUEBA as LISTA,
@@ -169,7 +170,7 @@ function grupoLugar() {
           await Promise.all(rutas.map(async (r) => {
             const res = await fetch("../" + r, { cache: "no-cache" });
             if (!res.ok) throw new Error(`${r}: ${res.status}`);
-            if (/\b(?:leerPeriodoLocal|cicloDia|iniciosDeRegla)\b/.test(await res.text())) usan.push(r);
+            if (/\b(?:leerCopiaPeriodo|quitarCopiaPeriodo|darPermisoPeriodo|retirarPermisoPeriodo|completarRetiradaPeriodo|atenderCopiaPeriodo|cicloDia|iniciosDeRegla|listasDelPeriodo|permisoDelPeriodo|queHacerConLaCopia|opDiaPeriodo|CLAVE_PERIODO|pidePermisoPeriodo|siguienteFirmaAlDar|siguienteFirmaAlRetirar)\b/.test(await res.text())) usan.push(r);
           }));
           const libres = usan.filter((r) => !ARCHIVOS_SIN_LUGAR.includes(r) && !ARCHIVOS_SIN_LINEA.includes(r) && !r.startsWith("ui/cuerpo/"));
           return comparar({ libres: libres.join(","), encuentra: usan.includes("logica/periodo.js") && usan.includes("ui/cuerpo/periodo.jsx"), existen: [...ARCHIVOS_SIN_LUGAR, ...ARCHIVOS_SIN_LINEA].filter((r) => !rutas.includes(r)).join(",") }, { libres: "", encuentra: true, existen: "" });
@@ -341,6 +342,19 @@ function grupoAviso() {
         ejecutar: () => {
           const con = (codigo, archivo) => (prepararAviso(codigo, falso({ archivo }), {}, ENTORNO) || {}).lugar || "";
           return comparar({ suyo: con("app.cargar", "ui/menu/generando.jsx"), otro: con("app.cargar", "ui/82,4.jsx"), otroCodigo: con("datos.cargar", "ui/menu/generando.jsx") }, { suyo: "ui/menu/generando.jsx", otro: "", otroCodigo: "" });
+        },
+      },
+      {
+        // Quitar solo el nombre no vale: el aviso de la pesada lo lleva, y el del período, al no llevarlo, se señalaría solo. Con
+        // todos los códigos del motor y con los dos tipos de error que llegan (un motivo y un error del servidor).
+        nombre: "El período: si falla una de sus operaciones no sale ningún aviso, ni sin nombre; la lista es la del motor",
+        ejecutar: () => {
+          const delMotor = Object.keys(CODIGOS).filter((c) => c.startsWith("motor."));
+          const salen = (operacion) => delMotor.flatMap((c) => ["lanza", falso({ code: "permission-denied" })].map((e) => prepararAviso(c, e, { operacion }, ENTORNO))).filter(Boolean).length;
+          return comparar(
+            { lista: [...OPERACIONES_SIN_AVISO].sort().join(","), motor: Object.keys(OPERACIONES_PERIODO).filter((n) => REGISTRO.operacion(n)).sort().join(","), periodo: OPERACIONES_SIN_AVISO.map(salen).join(","), pesada: salen("ponerPesada") === delMotor.length * 2 },
+            { lista: "activarPeriodo,borrarPeriodo,importarPeriodo,ponerDiaPeriodo,quitarDiaPeriodo", motor: "activarPeriodo,borrarPeriodo,importarPeriodo,ponerDiaPeriodo,quitarDiaPeriodo", periodo: "0,0,0,0,0", pesada: true }
+          );
         },
       },
       {

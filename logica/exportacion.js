@@ -44,6 +44,7 @@ import { emparejarPlan, seriesDelPlan, sustituidoPor, tienePlan } from "entreno-
 import { entradasDecisiones } from "decisiones";
 import { estaHecha, respuestaDe } from "comida-real";
 import { puedeSerRecorte } from "cuerpo-diario";
+import { listasDelPeriodo } from "periodo";
 import { crearXlsx } from "xlsx";
 
 export const FORMATO_EXPORTACION = "fooddraft-exportacion";
@@ -53,7 +54,9 @@ export const FORMATO_EXPORTACION = "fooddraft-exportacion";
 // - 2: `soloEsteAparato.cambiosSinGuardar` (R4, S1b) y sin los campos técnicos del motor de sincronización.
 // - 3: la tabla `decisiones` (el historial del perfil, logica/decisiones.js) y, en `comidas-hechas`, la respuesta de «No la
 //   hice», la semana y el día del menú y lo previsto; la tabla `series-previstas`, y en `entrenos` y `series`, la zona y si había plan.
-export const VERSION_EXPORTACION = 3;
+// - 4: el período de la cuenta, en `cuerpo.periodo`. `soloEsteAparato.periodo` se queda para lo que haya en el aparato sin subir
+//   (`null` si no hay), y `periodo.csv` junta los dos sin cambiar de forma.
+export const VERSION_EXPORTACION = 4;
 
 // Los campos técnicos del motor de sincronización (diseño de R4, §5.2), que la exportación no saca.
 export const CAMPOS_TECNICOS = ["_sellos", "_aplicadas", "_t", "_g", "_e", "_i"];
@@ -205,7 +208,8 @@ export function sesionesParaExportar(meses, cola) {
 //             consentimientos: { <id del documento>: contenido } }  (lo leído de Firebase, con sus marcas de tiempo)
 //   datos (data-v1; desde R4 · S5b, con las comidas de sus meses juntas en `comidasCompletadas`, donde siempre: lo hace
 //   ui/ajustes/exportar.js, y aquí no cambia nada), menus: { completo: { menu, historial }, simple: { menu, historial } }, despensa,
-//   entreno: { catalogo, meses (documentos de mes), cola, enCurso }, cuerpo: { diario, favoritos }, periodo,
+//   entreno: { catalogo, meses (documentos de mes), cola, enCurso }, cuerpo: { diario, favoritos, periodo },
+//   copiaPeriodo ({ regla, relaciones }: lo que quede en el aparato de antes de subir a la cuenta, o null),
 //   cambiosSinGuardar (las entradas de `motor.sinGuardar()`)
 // No modifica nada de lo que recibe. Lo que guarda la app sale sin los campos técnicos del motor (`sinCamposTecnicos`).
 export function construirExportacion(f) {
@@ -245,8 +249,12 @@ export function construirExportacion(f) {
       pendientesDeSubir: cola.map((s) => s && s.id).filter(Boolean),
       enCurso: limpio(entreno.enCurso),
     },
-    cuerpo: { diario: limpio(f.cuerpo && f.cuerpo.diario), favoritos: limpio(f.cuerpo && f.cuerpo.favoritos) },
-    soloEsteAparato: { periodo: f.periodo || null, cambiosSinGuardar: cambiosSinGuardarParaExportar(f.cambiosSinGuardar) },
+    cuerpo: {
+      diario: limpio(f.cuerpo && f.cuerpo.diario),
+      favoritos: limpio(f.cuerpo && f.cuerpo.favoritos),
+      periodo: limpio(f.cuerpo && f.cuerpo.periodo),
+    },
+    soloEsteAparato: { periodo: f.copiaPeriodo || null, cambiosSinGuardar: cambiosSinGuardarParaExportar(f.cambiosSinGuardar) },
   };
 }
 
@@ -443,12 +451,13 @@ export function filasSuenoPasos(exp) {
   });
 }
 
+// Lo de la cuenta y lo que quede solo en el aparato, juntos: un día que esté en los dos sale una vez.
 export function filasPeriodo(exp) {
-  const p = (exp.soloEsteAparato && exp.soloEsteAparato.periodo) || {};
-  const filas = [
-    ...(p.regla || []).map((fecha) => [String(fecha), "regla"]),
-    ...(p.relaciones || []).map((fecha) => [String(fecha), "relaciones"]),
-  ];
+  const cuenta = listasDelPeriodo(exp.cuerpo && exp.cuerpo.periodo);
+  const copia = (exp.soloEsteAparato && exp.soloEsteAparato.periodo) || {};
+  const filas = ["regla", "relaciones"].flatMap((dato) => (
+    [...new Set([...cuenta[dato], ...(copia[dato] || [])])].map((fecha) => [String(fecha), dato])
+  ));
   return filas.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0));
 }
 

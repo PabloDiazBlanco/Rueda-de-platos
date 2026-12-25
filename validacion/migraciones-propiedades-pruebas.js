@@ -220,7 +220,18 @@ const GENERADORES = {
     }),
     danos: [["lista", z.roto()], ["lista+", null], ["lista+", { id: "x", tipo: "raro" }], ["lista+", { id: "y", tipo: "cons" }], ["version", null]],
   }),
-  // El período solo vive en el aparato y no va por el motor, pero su migración promete lo mismo.
+  "rueda-de-platos:periodo-v1": (z) => ({
+    limpio: z.conNuevos({
+      ...versionAlAzar(z, VERSIONES.periodoCuenta),
+      ...z.trozo({
+        permiso: () => z.conNuevos(z.trozo({ activo: () => z.si(), version: () => "2027-01-05", firma: () => z.entero(0, 9), desde: () => z.entero(0, 9) })),
+        dias: () => Object.fromEntries(z.lista(0, 5, (i) => [`2026-11-0${i + 1}`, z.conNuevos({ regla: z.conNuevos({}), ...z.trozo({ relaciones: () => z.conNuevos({}) }) })])),
+        _sellos: () => ({ "dias.2026-11-01.regla": [5, "a"] }),
+      }),
+    }),
+    danos: [["dias", z.roto()], ["dias.2026-11-20", z.roto()], ["dias.mal-escrita", { regla: {} }], ["dias.2026-11-21", { regla: true, relaciones: null }], ["dias.2026-11-22", {}], ["permiso", z.roto()], ["permiso.activo", "sí"], ["permiso.firma", -2], ["permiso.desde", "1"], ["permiso.version", 3], ["version", null]],
+  }),
+  // Lo que quede del período en el aparato no va por el motor, pero su migración promete lo mismo.
   "fooddraft:periodo-v1": (z) => ({
     limpio: z.conNuevos({ ...versionAlAzar(z, VERSIONES.periodo), ...z.trozo({ regla: () => ["2026-11-01", "2026-11-02"], relaciones: () => ["2026-11-09"] }) }),
     danos: [["regla", z.roto()], ["relaciones", z.roto()], ["regla+", "ayer"], ["version", null]],

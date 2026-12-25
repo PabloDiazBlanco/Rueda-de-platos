@@ -243,7 +243,7 @@ export function gruposSinEntrenar({ ultimaVez, hoy, aviso }) {
 // Todo se calcula con la serie real de logica/cuerpo-series.js (construirSerie) y con la honestidad
 // estadística de allí (pista / aún no hay suficiente). Cada informe devuelve solo números y qué dibujar
 // (`grafica`); las frases las escribe la interfaz (ui/cuerpo/informes.jsx) con logica/i18n.js. Los del ciclo
-// solo existen si la serie trae la fase (perfil de mujer, con el período del dispositivo).
+// solo existen si la serie trae la fase (perfil de mujer, con el período de la cuenta).
 //
 // Cada `calc(serie, ctx)` recibe ctx = { semanas, periodo, objetivos } y devuelve:
 //   { suficiente, cifras: {...}, mini: { datos, barras }, pista?, pista2?, grafica: { tipo, ... } }.
@@ -445,7 +445,7 @@ export const INFORMES = [
   },
   // ---- Ciclo (solo con perfil de mujer; calculado en el móvil) ----
   {
-    id: "ci-peso", grupo: GRUPO_CI, local: true,
+    id: "ci-peso", grupo: GRUPO_CI, delCiclo: true,
     calc(serie, { semanas }) {
       const dias = serie.dias;
       const desde = Number.isFinite(semanas) ? Math.max(0, dias.length - semanas * 7) : 0;
@@ -468,7 +468,7 @@ export const INFORMES = [
     },
   },
   {
-    id: "ci-comida", grupo: GRUPO_CI, local: true,
+    id: "ci-comida", grupo: GRUPO_CI, delCiclo: true,
     calc(serie, { semanas, objetivos }) {
       const g = porCategoria(serie, "fase", "kcal", semanas);
       return {
@@ -480,7 +480,7 @@ export const INFORMES = [
     },
   },
   {
-    id: "ci-rinde", grupo: GRUPO_CI, local: true,
+    id: "ci-rinde", grupo: GRUPO_CI, delCiclo: true,
     calc(serie, { semanas }) {
       const g = porCategoria(serie, "fase", "esfuerzo", semanas);
       const total = g.reduce((t, x) => t + x.n, 0);
@@ -514,7 +514,7 @@ export const INFORMES = [
     },
   },
   {
-    id: "m-ciclo", grupo: GRUPO_MAS, local: true,
+    id: "m-ciclo", grupo: GRUPO_MAS, delCiclo: true,
     calc(serie, { semanas }) {
       const s = Math.min(semanas, 8);
       const dias = diasDelRango(serie, s);
@@ -542,7 +542,7 @@ export const INFORMES = [
   },
 ];
 
-// Los informes que se ven: los del ciclo, solo si hay fase (perfil de mujer con el período del dispositivo).
+// Los informes que se ven: los del ciclo, solo con perfil de mujer, haya o no días de regla apuntados.
 export function informesVisibles(conCiclo) {
-  return INFORMES.filter((it) => !it.local || conCiclo);
+  return INFORMES.filter((it) => !it.delCiclo || conCiclo);
 }

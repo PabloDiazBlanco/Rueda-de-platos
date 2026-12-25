@@ -10,7 +10,7 @@ gráficas, `local/ideas/esteticas/09-graficas.html`. El mapa corporal tiene su p
 ## Archivos
 
 - `ui/cuerpo/`: `informes.jsx` (`textosInforme`), `constructor.jsx`, `graficas.jsx`, `sueno.jsx`,
-  `pasos.jsx`, `periodo.jsx` (`leerPeriodoLocal`).
+  `pasos.jsx`, `periodo.jsx` (el permiso y el calendario; `leerCopiaPeriodo`).
 - `ui/peso/`: `seguimiento.jsx` (seguimiento de peso, premium), `bascula.jsx`, `grafica.jsx` (la gráfica y
   `documentoSeguimiento`, para compartir), `resumen-mensual.jsx`, `medidas.jsx` (solo el aviso de
   «próximamente»).
@@ -27,7 +27,9 @@ gráficas, `local/ideas/esteticas/09-graficas.html`. El mapa corporal tiene su p
   |r| < 0,2 sin relación, 0,2-0,4 débil, 0,4-0,6 pista, ≥ 0,6 clara. La interfaz siempre dice que no implica
   causa.
 - **Un hueco es `null`, nunca un 0 inventado** (pasos vacíos = sin dato).
-- **El período solo vive en el dispositivo** (`localStorage`), nunca en la nube.
+- **El período va a la cuenta con un permiso propio** (abajo, «El período en la cuenta»). No sale a la IA, ni a las estadísticas,
+  ni al registro de errores: un fallo suyo se queda en la consola (nunca `registrarError`), y un archivo nuevo que lo use no lleva
+  «periodo» en el nombre sin añadirlo antes a los filtros del registro, los de la app y los del servidor (`backend.md`).
 - **Criterio de gráficas**: verde = lo tuyo, mostaza = referencia, óxido = fuera de rango, gris = sin dato;
   varias variables, en verde, naranja, ciruela y café. Tocar escribe el valor en una línea fija (`Lectura`);
   botón verde «Gráfica»; un solo selector de rango (1 mes · 3 meses · 1 año · Todo).
@@ -63,7 +65,8 @@ gráficas, `local/ideas/esteticas/09-graficas.html`. El mapa corporal tiene su p
 |---|---|
 | `rueda-de-platos:cuerpo-diario-v1` | `{ version, dias: { "AAAA-MM-DD": { sueno?: { horas, calidad, sinRecorte? }, pasos? } }, _sellos? }`, en la versión 2 (abajo, «El sueño y la versión 2») |
 | `rueda-de-platos:informes-favoritos-v1` | `{ version, lista: [{ id, tipo: "pre" \| "cons", spec? }], _sellos? }` (las estrellas, en la cuenta) |
-| `localStorage` `fooddraft:periodo-v1:<uid>` | `{ version, regla[], relaciones[] }` (con el `window.cuentaId` que pone `auth-bootstrap.jsx`, para que otra cuenta del mismo móvil no lo vea) |
+| `rueda-de-platos:periodo-v1` | `{ version, permiso: { activo, version, firma, desde }, dias: { "AAAA-MM-DD": { regla?: {}, relaciones?: {} } }, _sellos? }` (abajo, «El período en la cuenta») |
+| `localStorage` `fooddraft:periodo-v1:<uid>` | La copia de antes de que subiera a la cuenta: `{ version, regla[], relaciones[] }`. Ya no se escribe; se sube o se quita (abajo). La clave lleva el `window.cuentaId` que pone `auth-bootstrap.jsx`, para que otra cuenta del mismo móvil no la vea |
 
 El peso vive en `data.pesoTracking` (clave principal, ver `datos.md`). `_sellos` es el campo técnico del motor de
 sincronización (la hora del último cambio de cada dato; opcional, sin subir versión): las migraciones lo conservan y
@@ -117,7 +120,7 @@ Desde la versión 2 se guardan las de verdad:
   `cumplimientoMacrosMes`; una marcada «No comí» son 0 kcal conocidas, y con «Comí otra cosa» ese día no tiene kcal: `menu.md`),
   % de comidas hechas (las «No la hice» no lo son), entrenos, volumen (t), esfuerzo, duración, 1RM estimado por
   ejercicio, series por músculo, récords (por la fecha del índice), sueño, pasos y la fase del ciclo (**solo
-  si se pasa el período**, que vive en el dispositivo: `leerPeriodoLocal`, con perfil de mujer). Como mucho
+  si se pasa el período**, el de la cuenta y con perfil de mujer: `listasDelPeriodo`). Como mucho
   dos años hacia atrás (`primerDiaPosible`: el inicio de la semana de hace `DIAS_MAXIMOS` días). Las comidas van por meses
   (R4, S5b; `sincronizacion.md`): con premium, los informes y el constructor leen una vez los meses de esa ventana al entrar (y
   si cambia `comidasDesde`; sin premium no leen nada), y si alguno no se puede leer lo dice el aviso `cuerpo.mesesSinLeer`. Con comidas de antes de la ventana
@@ -183,7 +186,52 @@ Desde la versión 2 se guardan las de verdad:
 - **Período** (I1; `ui/cuerpo/periodo.jsx`, destino `cuerpo-periodo`, gratis): pestaña de Cuerpo **solo si
   el perfil tiene sexo femenino** (`soloMujer`, ver `navegacion.md`). Calendario del mes para marcar días de
   regla y de relaciones, y siguiente inicio previsto = último inicio + distancia entre los dos últimos (28
-  días con uno solo), sin más cálculo (`logica/periodo.js`). Aviso de que no es un método anticonceptivo.
+  días con uno solo), sin más cálculo (`logica/periodo.js`). Aviso de que no es un método anticonceptivo. Sin permiso, en su
+  lugar sale la pantalla que lo pide.
+- **El período en la cuenta** (`logica/periodo.js`, desde «El período en la cuenta», y el libro de firmas de
+  `logica/consentimientos.js`; grupos «Período en la cuenta» de `validacion/periodo-nube-pruebas.js`; con dos
+  aparatos, `ci/pruebas-app/periodo.spec.mjs`). El estado, en `usePeriodo` (`ui/estado/cuerpo.js`, sale como `cuerpo.periodo`); el
+  libro se lee y se firma con `window.firmarPeriodo` (`auth-bootstrap.jsx`).
+  - **Una ficha por día**, con cada dato como objeto y no como sí/no: hoy va vacío, y el día que se apunte el flujo será
+    `regla: { flujo: 2 }`. Un día sin nada no existe: quiere decir «no se apuntó», no «no hubo».
+  - **Permiso propio**, aparte del de salud: sin él no se guarda nada, y negarlo o retirarlo no cuesta la cuenta. El estado
+    vivo va dentro del documento (`permiso`), para que llegue a la vez a todos los aparatos; la prueba es el libro de firmas
+    (`datos.md`, «El permiso del período»).
+  - **Se comparan números de firma, no horas.** Lo que marca un aparato lleva el `desde` que veía; si el permiso se ha
+    retirado o es otro, se descarta. Con horas, un reloj adelantado traería de vuelta lo que se pidió borrar.
+  - **Marcar y quitar van por la cola**; dar el permiso, subir lo del móvil y borrar son directas (`sincronizacion.md`,
+    `motor.directa`): la cola se borra al cerrar sesión, y un borrado que solo estuviera ahí se podría perder.
+  - **Retirar vacía el documento, no lo borra**: el motor toma una clave que desaparece por una cuenta eliminada. Se van los
+    días, los sellos (llevan la fecha en el nombre) y cualquier campo que esta copia no conozca. Al quitar **un** día suelto,
+    su sello sí se queda: sin él, otro aparato lo volvería a poner. Se poda pasados 400 días, **al guardar algo**; si no se
+    guarda nada más, sigue ahí.
+  - **Los pasos** (`darPermisoPeriodo`, `retirarPermisoPeriodo`, `completarRetiradaPeriodo`, `atenderCopiaPeriodo`) están en
+    `logica/periodo.js` con todo lo de fuera pasado como argumento, para probarlos cortados en cada punto. Dar: firmar y activar.
+    Retirar: borrar y firmar. Los dos necesitan conexión, y repetirlos sigue donde se quedaron.
+  - **Firmar la retirada, justo después de borrar**, con `permisoTrasBorrar`: `motor.directa` no devuelve el documento, y lo que se
+    ve sigue siendo lo de antes hasta que llega la foto. **Si borrar da «descartada», no se firma nada**: el permiso que hay es
+    otro. Activar da «descartada» si otro aparato ha retirado entre tanto: la pantalla no puede decir «guardado». Y recién
+    activado, hasta que llega la foto, marcar un día se descarta: el calendario sale cuando el permiso **se ve**, no cuando
+    contesta el servidor. Mientras, sigue en «Guardando…», y pasados 20 s dice además que está tardando (no que ha fallado: el
+    permiso puede estar ya guardado).
+  - **Se retira en Ajustes → Privacidad** (`PermisoPeriodo`, `ui/ajustes/privacidad.jsx`), también con perfil de hombre: la pestaña
+    ya no se ve, y sería la única forma de borrarlo. La ventana guarda el permiso que había al abrirla: si otro aparato lo ha
+    vuelto a dar, no borra y lo dice. Al abrir Ajustes se firma la retirada que se quedara a medias. Si el
+    servidor no contesta en 20 s, la ventana dice que no se ha podido confirmar y se puede cerrar (el botón pasa de
+    «Cancelar» a «Cerrar», porque aquel intento sigue y ya no se puede parar); si acaba bien, sale «borrado». Con el permiso retirado, también desde otro aparato, este olvida que la última pantalla de Cuerpo fue
+    Período y no lo vuelve a recordar (`periodoRetirado`, `app.jsx`).
+  - **Con un texto nuevo** (`VERSION_TEXTO_PERIODO`), el permiso sale encima del calendario, que se ve y no se toca hasta aceptarlo.
+  - **Un documento dañado solo deja sin Período** (`periodo.errorLectura`), no la app. «Descargar mis datos» sí falla, como con
+    cualquier otra clave: un archivo incompleto no se puede dar por completo.
+  - **No se marca un día que no ha llegado** (`opDiaPeriodo`); quitar uno futuro que ya estuviera, sí.
+  - **La copia del móvil** (`queHacerConLaCopia`) se sube si el permiso nunca se ha retirado, y se quita sin subirla si se
+    retiró alguna vez. Subir no pisa: solo entran los días que no están y que nadie ha quitado. Se mira al abrir la app y cada vez que
+    cambia el permiso, y se quita solo si sigue igual que cuando se leyó. Si no ha podido subir, o tarda más de 20 s (`copiaSinSubir`), lo dicen el
+    calendario y Ajustes, y se prueba otra vez al volver la red o la app. Sin permiso dado, se puede borrar en Ajustes.
+  - **Si crece** (síntomas, notas, flujo): con mucho detalle por día habrá que partirlo por años, como las comidas por meses
+    (un documento no pasa de 1 MiB), y **ese día hay que subir la versión**: retirar vacía una sola clave, y una copia sin
+    actualizar quitaría el permiso dejando los años sin borrar. Y si dos aparatos pueden cambiar a la vez dos detalles del mismo dato, cada detalle
+    necesitará su propio sello, porque hoy el sello es del dato entero y ganaría uno de los dos.
 - **Grupos sin entrenar** (G8; `ui/entreno/aviso-grupos.jsx`, solo en Entrenar; regla en `gruposSinEntrenar`,
   grupo «Aviso de actividad»): pecho, espalda, pierna, hombros y brazos (`GRUPO_DE_MUSCULO`; cuenta solo el
   músculo principal; abdomen y cardio, ninguno). Sale un grupo que se entrenaba y lleva 21 días o más sin

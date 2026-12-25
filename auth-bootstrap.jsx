@@ -39,7 +39,7 @@ import {
   quiereAvisos, tokensConSitio, claveFirmaBuzon, claveTokenDeAntesBorrado, CLAVE_ESTRENAR_TOKEN, estadoDelPermiso,
   planSincronizacion, decidirBuzon, firmaAlQuitarAvisos, decidirAlSalir, camposBuzon,
 } from "buzon-avisos";
-import { TIPOS, idsConsentimientos, idsFirmasGuardadas, consentimientosPendientes, documentosAFirmar } from "consentimientos";
+import { TIPOS, idsConsentimientos, idsFirmasGuardadas, idFirmaPeriodo, consentimientosPendientes, documentosAFirmar } from "consentimientos";
 import { protegerVersiones, EVENTO_VERSION_MAYOR } from "versiones";
 import { vigilarTamano } from "tamano-datos";
 import { entornoFirebase, PROYECTO_EMULADOR, EMULADORES } from "entorno-firebase";
@@ -1852,27 +1852,81 @@ async function leerConsentimientos(uid) {
   return registro;
 }
 
+// ---------- El libro de firmas del período ----------
+// `periodo-1`, `periodo-2`...: el permiso aparte para guardar la regla y las relaciones, que se puede dar y retirar
+// (logica/consentimientos.js, que decide qué toca firmar; los pasos, en logica/periodo.js). Aquí solo se lee y se escribe. **Ningún
+// fallo de aquí se cuenta en el registro de errores**: su línea diría que en ese aparato se lleva el período.
+
+// Las firmas del libro, en orden, hasta la primera que falta (las reglas no dejan listar). De cuatro en cuatro: casi nadie pasa
+// de dos, y de una en una cada retirada sería una espera más.
+const FIRMAS_DE_GOLPE = 4;
+async function leerLibroPeriodo(leer) {
+  const firmas = [];
+  for (;;) {
+    const desde = firmas.length + 1;
+    const fotos = await Promise.all(Array.from({ length: FIRMAS_DE_GOLPE }, (_, i) => leer(idFirmaPeriodo(desde + i))));
+    for (const foto of fotos) {
+      if (!foto.exists()) return firmas;
+      firmas.push(foto.data());
+    }
+  }
+}
+
+function cuentaParaElPeriodo() {
+  const user = auth.currentUser;
+  if (!user || !esLaCuentaDeAhora(window.cuentaId)) throw new Error("No hay una sesión iniciada.");
+  return user.uid;
+}
+
+// Una firma, en su transacción: `decidir(ultima)` recibe la última del libro recién leída (`{ n, accion, version }` o null) y
+// devuelve la que toca (`{ n, datos }`) o null. Da `{ firmada, ultima }`. Con una transacción y no con un lote, como las de «Antes
+// de empezar»: un lote sin conexión no falla, se queda esperando y firmaría solo al volver la red, quizá cuando la persona ya ha
+// cambiado de idea. La transacción falla (en unos 8 s); si el navegador ya dice que no hay red, ni se intenta.
+window.firmarPeriodo = async function (decidir) {
+  const uid = cuentaParaElPeriodo();
+  if (navigator.onLine === false) throw Object.assign(new Error("Sin conexión"), { code: "unavailable" });
+  return runTransaction(db, async (tx) => {
+    const libro = await leerLibroPeriodo((id) => tx.get(refConsentimiento(uid, id)));
+    const n = libro.length;
+    const ultima = n ? { n, accion: libro[n - 1].accion, version: libro[n - 1].version } : null;
+    const toca = decidir(ultima);
+    if (!toca) return { firmada: false, ultima };
+    tx.set(refConsentimiento(uid, idFirmaPeriodo(toca.n)), { ...toca.datos, fecha: serverTimestamp() });
+    return { firmada: true, ultima: { n: toca.n, accion: toca.datos.accion, version: toca.datos.version } };
+  });
+};
+
+// El contenido de una firma, para decir en Ajustes cuándo se dio el permiso, o null si no existe.
+window.leerFirmaPeriodo = async function (n) {
+  const foto = await getDoc(refConsentimiento(cuentaParaElPeriodo(), idFirmaPeriodo(n)));
+  return foto.exists() ? foto.data() : null;
+};
+
 // ---------- «Descargar mis datos»: lo que no pasa por window.storage ----------
 // La exportación completa (Ajustes → Privacidad; ui/ajustes/exportar.js y logica/exportacion.js) saca casi todo de
 // lo que la app ya tiene cargado, pero hay datos de la cuenta que solo viven aquí: lo que guarda Authentication, la
 // ficha `users/{uid}` (premium y cuotas, que escriben las funciones), las firmas y el buzón de avisos. Se leen en el
 // momento, del servidor, y se devuelven tal cual (las marcas de tiempo las pasa a texto logica/exportacion.js).
 // Las firmas, por su nombre (las reglas no dejan listar): las vigentes y las de versiones anteriores
-// (`idsFirmasGuardadas`). Un documento que no existe no es un error (nunca ha pagado, no tiene avisos); una lectura
+// (`idsFirmasGuardadas`), y el libro del período entero. Un documento que no existe no es un error (nunca ha pagado, no tiene avisos); una lectura
 // que falla, sí: se lanza, y la descarga se para entera en vez de entregar un archivo incompleto como si fuera todo.
 window.leerCuentaParaExportar = async function () {
   const user = auth.currentUser;
   if (!user || !esLaCuentaDeAhora(window.cuentaId)) throw new Error("No hay una sesión iniciada.");
   const uid = user.uid;
   const ids = idsFirmasGuardadas();
-  const [ficha, buzon, ...firmas] = await Promise.all([
+  const [ficha, buzon, libroPeriodo, ...firmas] = await Promise.all([
     getDoc(doc(db, "users", uid)),
     getDoc(refBuzon(uid)),
+    leerLibroPeriodo((id) => getDoc(refConsentimiento(uid, id))),
     ...ids.map((id) => getDoc(refConsentimiento(uid, id))),
   ]);
   const consentimientos = {};
   firmas.forEach((snap, i) => {
     if (snap.exists()) consentimientos[ids[i]] = snap.data();
+  });
+  libroPeriodo.forEach((firma, i) => {
+    consentimientos[idFirmaPeriodo(i + 1)] = firma;
   });
   return {
     autenticacion: {
@@ -2021,7 +2075,7 @@ async function entrarEnLaApp(user) {
     window.dispatchEvent(new CustomEvent(EVENTO_VERSION_MAYOR, { detail: info }));
   });
   // Identificador de la cuenta para lo que se guarda solo en el dispositivo y no debe ver otra cuenta que
-  // inicie sesión en el mismo móvil (hoy, el período: ui/cuerpo/periodo.jsx).
+  // inicie sesión en el mismo móvil (lo del período de antes de subir a la cuenta: ui/cuerpo/periodo.jsx).
   window.cuentaId = user.uid;
   // La copia única de los datos antiguos del navegador, antes del motor: así la primera foto que vea el motor ya trae lo
   // copiado (migrateLocalDataIfNeeded). Para casi todas las cuentas no hace nada y no espera a la red.

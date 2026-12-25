@@ -216,7 +216,9 @@ comida-real.js         lo comido de verdad («Cambié algo», «No la hice») y 
                          propuestaGramos, comidaReal, registroComida, registroNoHecha, huecoPropuesto,
                          macrosPlanificadas, totalesDiaReal, necesidadesComidaReal; estaHecha, macrosDe y
                          respuestaDe, para leer una marca
-periodo.js             período: inicios de regla y predicción del siguiente
+periodo.js             período: inicios de regla y predicción del siguiente; y el de la cuenta: su forma, su
+                         migración, sus operaciones, qué hacer con la copia del móvil y los pasos de dar y
+                         retirar el permiso
 nevera.js              colocación de la nevera dibujada: huecoDe, formaDe, esBebida, repartirEnHuecos,
                          dibujoPropio, frutasDelFrutero
 entreno-ejercicios.js  tipos de ejercicio y de serie, músculos, equipos, biblioteca semilla (80),
@@ -354,8 +356,9 @@ nada:
 | `resumen-mensual` | comida-real (`estaHecha`, `macrosDe`), decisiones |
 | `cuerpo-series` | comida-real (`estaHecha`, `macrosDe`), entreno-calculo, periodo |
 | `gimnasio` | entreno-calculo (fechas) |
+| `periodo` | versiones, sincro-sellos (`gana`, `conSello`), sincro-operaciones (los resultados), consentimientos (qué firma toca) |
 | `buzon-avisos` | peso (`fechaISO`, `PESO_FRECUENCIAS`), menu-fechas (`posicionDelDiaPedido`) |
-| `exportacion` | comida-real (`estaHecha`, `respuestaDe`), cuerpo-diario (`puedeSerRecorte`), decisiones (`entradasDecisiones`), entreno-calculo, entreno-ejercicios, entreno-nombres, entreno-plan, i18n, objetivos (`PRESETS_COMIDAS`, solo el orden de las comidas), xlsx, despensa (`despensaVacia`, para una cuenta sin despensa) |
+| `exportacion` | comida-real (`estaHecha`, `respuestaDe`), cuerpo-diario (`puedeSerRecorte`), decisiones (`entradasDecisiones`), entreno-calculo, entreno-ejercicios, entreno-nombres, entreno-plan, i18n, objetivos (`PRESETS_COMIDAS`, solo el orden de las comidas), xlsx, despensa (`despensaVacia`, para una cuenta sin despensa), periodo (`listasDelPeriodo`) |
 | `xlsx` | zip |
 | `sincro-operaciones` | sincro-sellos |
 | `cuerpo-diario` | versiones, sincro-sellos (`gana`, `conSello`), sincro-operaciones (los resultados) |
@@ -364,14 +367,14 @@ nada:
 | `datos-operaciones` | migraciones, datos-iniciales, objetivos, peso, decisiones, sincro-sellos, sincro-operaciones (los resultados), grupos (`patronesAlDia` y lo que usan las operaciones de los grupos) |
 | `menu-operaciones` | sincro-sellos, sincro-operaciones (los resultados), versiones (`exigirVersionConocida`), datos-operaciones (`reiniciarListaEnDatos`: generar y deshacer reinician la lista en la misma operación) |
 | `despensa-operaciones` | sincro-sellos, sincro-operaciones (los resultados), versiones, despensa, lista-compra-neta (`necesidadesComida`), comida-real (`necesidadesComidaReal`), datos-operaciones (`quitarAlimento`, que aplica la de dos claves), comidas-meses (marcar y desmarcar en su sitio, desde S5b) |
-| `sincro-registro` | sincro-operaciones (`crearRegistro`), cuerpo-diario, datos-operaciones, entreno-operaciones, menu-operaciones, despensa-operaciones, comidas-meses |
+| `sincro-registro` | sincro-operaciones (`crearRegistro`), cuerpo-diario, datos-operaciones, entreno-operaciones, menu-operaciones, despensa-operaciones, comidas-meses, periodo |
 | `comidas-meses` | datos-operaciones (`OPERACIONES_COMIDAS`: con data-v1 en la versión 1 se escribe con ellas; `CLAVE_DATOS`, `rutaComida`, `datosNuevos`), versiones, sincro-sellos, sincro-operaciones (los resultados), grupos (`patronesAlDia`) |
 
 No importan nada: `comun`, `macros`, `seleccion`, `objetivos`, `i18n`, `nevera`,
-`periodo`, `mapa-corporal`, `consentimientos`, `zip`, `entreno-ejercicios`, `entreno-nombres`,
+`mapa-corporal`, `consentimientos`, `zip`, `entreno-ejercicios`, `entreno-nombres`,
 `entreno-calculo`, `sincro-sellos`, `grupos` y `entorno-firebase`. `auth-bootstrap.jsx` carga `sincro-motor` y `sincro-registro` (que trae las
 operaciones de las áreas: `cuerpo-diario`, `datos-operaciones`, `entreno-operaciones`, `menu-operaciones`,
-`despensa-operaciones` y `comidas-meses`) con un `import()` dinámico al entrar en la app; si fallaran, la carga de todas las claves de la
+`despensa-operaciones`, `comidas-meses` y `periodo`) con un `import()` dinámico al entrar en la app; si fallaran, la carga de todas las claves de la
 cuenta falla como sin conexión y
 «Reintentar» lo vuelve a intentar (`sincronizacion.md`). Ojo: `sincro-sellos`, `sincro-operaciones`, `sincro-cola`,
 `cuerpo-diario`, `datos-operaciones`, `entreno-operaciones`, `menu-operaciones`, `despensa-operaciones` y `comidas-meses` ya

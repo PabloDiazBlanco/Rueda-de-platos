@@ -68,7 +68,7 @@ día. De los datos, solo los entrenos llevan la suya propia, desde que se guarda
 |---|---|---|
 | Firebase Authentication | Email, contraseña cifrada, proveedor, uid | [1](#1-authentication) |
 | `users/{uid}` (Firestore) | Premium y cuotas de IA | [2](#2-usersuid-la-ficha-de-la-cuenta) |
-| `users/{uid}/consentimientos/` | Firmas: edad, términos, salud | [3](#3-usersuidconsentimientos-las-firmas) |
+| `users/{uid}/consentimientos/` | Firmas: edad, términos, salud y período | [3](#3-usersuidconsentimientos-las-firmas) |
 | `users/{uid}/avisos/push` | Buzón de las notificaciones | [4](#4-usersuidavisospush-el-buzón-de-avisos) |
 | `users/{uid}/keys/rueda-de-platos:data-v1` | Perfil, objetivos, peso, catálogo de comidas, listas (y las comidas hechas, hasta su mudanza a los meses) | [5](#5-data-v1-los-datos-principales) |
 | `keys/…comidas-AAAA-MM-v1` | Las comidas hechas de un mes (desde R4, S5b) | [5.4](#54-comidascompletadas) |
@@ -76,7 +76,8 @@ día. De los datos, solo los entrenos llevan la suya propia, desde que se guarda
 | `keys/…despensa-v1` | Lo que hay en casa | [7](#7-despensa-v1) |
 | `keys/…entreno-catalogo-v1`, `entreno-indice-v1`, `entreno-borrador-v1`, `entreno-AAAA-MM-v1` | Todo el entreno | [8](#8-entreno) |
 | `keys/…cuerpo-diario-v1`, `informes-favoritos-v1` | Sueño, pasos y favoritos de los informes | [9](#9-cuerpo) |
-| `localStorage` del aparato | Período, cola del motor de sincronización, copias del entreno de antes de S3b, firma del buzón, comodidades | [10](#10-solo-en-el-aparato-localstorage) |
+| `keys/…periodo-v1` | Período, con su permiso | [9.3](#93-periodo-v1) |
+| `localStorage` del aparato | Lo del período sin subir a la cuenta, cola del motor de sincronización, copias del entreno de antes de S3b, firma del buzón, comodidades | [10](#10-solo-en-el-aparato-localstorage) |
 
 Todas las claves de `keys/` llevan delante `rueda-de-platos:` (nombre histórico). Las acepta `firestore.rules`
 (`esClaveConocida`); no hay ninguna más.
@@ -125,6 +126,7 @@ retirar el consentimiento de salud se borra la cuenta entera, firmas incluidas.
 | `terminos-AAAA-MM-DD`, `salud-AAAA-MM-DD` · `tipo` | `terminos` o `salud` | texto | — | — | Sis · M | — |
 | ídem · `version` | Versión del texto aceptado (`VERSIONES`); también va en el nombre del documento | texto `AAAA-MM-DD` | nunca | — | Sis · M | La futura firma de estudios irá igual |
 | ídem · `fecha` | Cuándo firmó | hora del servidor | nunca | — | Sis · M | — |
+| `periodo-1` a `periodo-99` · `tipo`, `accion`, `version`, `fecha` | El libro del permiso del período, numerado y sin huecos: `periodo`; `dar` o `retirar`; la versión del texto; cuándo | textos y hora del servidor | sin `periodo-1` = nunca lo ha dado | s? (dice que se usa Período) | U y Sis · M | — |
 
 ## 4. `users/{uid}/avisos/push`: el buzón de avisos
 
@@ -581,6 +583,21 @@ mano. Salud: S. Migración `migrarDiario`. Va por el motor de sincronización en
 huecos, periodo, vista }` en los montados en el constructor. Preferencia (T); sin interés para estudios. Va por el motor
 de sincronización; `_sellos` (`{ "lista.<id>": [ms, id] }`) es técnico (T), como en 9.1, y no sale en la exportación.
 
+### 9.3 `periodo-v1`
+
+`{ version, permiso, dias, _sellos? }`. Solo existe si se ha dado el permiso aparte del período (sección 3); al retirarlo quedan `permiso`
+y ningún día. Lo que quede en un aparato de antes de que subiera a la cuenta, en la sección 10.
+
+| Campo | Qué es | Tipo y unidad | Si falta | Salud |
+|---|---|---|---|---|
+| `permiso.activo`, `permiso.version` | Si hay permiso ahora y para qué texto | sí/no; texto `AAAA-MM-DD` | sin permiso | s? |
+| `permiso.firma`, `permiso.desde` | La firma más alta del libro que conoce el documento, y con cuál se abrió el permiso actual (1 = nunca se ha retirado) | número entero | 0 = ninguna | Técnico (T) |
+| `dias.<día local>.regla` | Día de regla. Objeto vacío; ahí irá el detalle (flujo) | objeto | no se apuntó, que **no es «no hubo»** | **S** |
+| `dias.<día local>.relaciones` | Día con relaciones sexuales | objeto | ídem | **VS** |
+| `_sellos` | Técnico (T), como en 9.1: `{ "dias.<fecha>.<dato>": [ms, id] }`. **Dice qué día y qué dato aunque ya se haya quitado**; se poda al guardar algo pasados 400 días, no antes. Retirar el permiso los borra todos | objeto | ningún cambio | **VS** |
+
+Para estudios, lo mismo que en la sección 10: la regla, solo con un consentimiento propio; `relaciones`, nunca.
+
 ---
 
 ## 10. Solo en el aparato (`localStorage`)
@@ -590,7 +607,7 @@ cuenta y se borran con «Eliminar cuenta» en ese aparato.
 
 | Clave | Qué es | Salud | Para estudios |
 |---|---|---|---|
-| `fooddraft:periodo-v1:<uid>` | Período: `{ version, regla, relaciones }`, dos listas de días locales (`migrarPeriodo`) | **S** (regla) y **VS** (`relaciones`: días con relaciones sexuales) | La regla, solo con un consentimiento propio; `relaciones`, nunca |
+| `fooddraft:periodo-v1:<uid>` | Los días del período de antes de que subiera a la cuenta: `{ version, regla, relaciones }`, dos listas de días locales (`migrarPeriodo`). Ya no se escribe: se sube al dar permiso y se quita | **S** (regla) y **VS** (`relaciones`: días con relaciones sexuales) | La regla, solo con un consentimiento propio; `relaciones`, nunca |
 | `fooddraft:entreno-borrador:<uid>` | Copia del borrador del entreno de antes de S3b. Ya no se escribe: la primera carga con S3b la pasa a la cola del motor y la borra (también al cerrar sesión) | s? | Copia |
 | `fooddraft:entreno-pendientes:<uid>` | Sesiones terminadas sin confirmar en la nube, de antes de S3b (misma forma que 8.2). Se pasan a la cola del motor y se borran, como la de arriba | s? | Copia: lo que haya aquí aún no está en la nube |
 | `fooddraft:pendientes:<uid>` (y sus variantes por pestaña e ilegible, `datos.md`) | Cola del motor de sincronización (`sincronizacion.md`): `{ version, ops, tocada }`, cada operación `{ id, op, args, creada, claves, estado, ... }` con sus datos en `args`. Desde S1b lleva el sueño, los pasos y las estrellas mientras no llegan a la cuenta, desde S2 los cambios de los datos principales (perfil, pesadas, comidas hechas, catálogo, listas), desde S3 los del entreno (el entreno en curso, los terminados, rutinas y ajustes), desde S4a los de los menús y desde S4b los de la despensa | **S** (el sueño, los pasos, las pesadas, las comidas hechas, el perfil, los entrenos) | Copia: lo pendiente aún no está en la nube; lo apartado no llegará (la exportación lo saca aparte, `soloEsteAparato.cambiosSinGuardar`) |
@@ -648,7 +665,7 @@ Ajustes → Privacidad descarga un ZIP con todo lo de este documento (`logica/ex
 
 | En `datos.json` | Qué es | Sección |
 |---|---|---|
-| `formato`, `versionFormato` | `fooddraft-exportacion` y la versión de esta forma (`VERSION_EXPORTACION`: 3 desde el historial de decisiones, con lo planificado de comidas y entrenos) | — |
+| `formato`, `versionFormato` | `fooddraft-exportacion` y la versión de esta forma (`VERSION_EXPORTACION`: 3 desde el historial de decisiones, con lo planificado de comidas y entrenos; 4 desde que el período va en `cuerpo.periodo`) | — |
 | `exportadoEn`, `zonaHorariaDelAparato`, `idioma`, `unidades` | Cuándo (UTC), la zona del aparato **en ese momento** (no la de cada dato), el idioma y las unidades | — |
 | `cuenta.autenticacion` | `email`, `proveedor`, `emailVerificado`, `creada`, `ultimoAcceso` (ISO 8601) | 1 |
 | `cuenta.ficha` | `users/{uid}` tal cual, o `null` | 2 |
@@ -661,8 +678,8 @@ Ajustes → Privacidad descarga un ZIP con todo lo de este documento (`logica/ex
 | `entreno.sesiones` | Todas las sesiones de todos los meses, más los entrenos terminados en este aparato que no van a llegar a la cuenta (en la cola del motor, apartados o de una versión más nueva), por inicio | 8.2 |
 | `entreno.pendientesDeSubir` | Ids de esos entrenos de este aparato que no han llegado a la cuenta (van también en `soloEsteAparato.cambiosSinGuardar`) | 10 |
 | `entreno.enCurso` | El entreno a medias (la `sesion` del borrador), o `null`; también `null` si esa sesión ya está en su mes | 8.5 |
-| `cuerpo.diario`, `cuerpo.favoritos` | `cuerpo-diario-v1` e `informes-favoritos-v1` | 9 |
-| `soloEsteAparato.periodo` | El período de este aparato (`regla`, `relaciones`) | 10 |
+| `cuerpo.diario`, `cuerpo.favoritos`, `cuerpo.periodo` | `cuerpo-diario-v1`, `informes-favoritos-v1` y `periodo-v1` (`null` si nunca se ha dado permiso), sin `_sellos` | 9 |
+| `soloEsteAparato.periodo` | Los días del período que queden en este aparato sin subir a la cuenta (`regla`, `relaciones`), o `null` | 10 |
 | `soloEsteAparato.cambiosSinGuardar` | Cambios de este aparato que no se han podido guardar en la cuenta, tal como se hicieron: `[{ id, operacion, datos, hechoEn (ISO), motivo }]`, del más antiguo al más reciente. `motivo`: el de un cambio apartado por el motor (`rechazada`, `lanza`, `vieja`, `malFormada`), `desconocida` (de una versión más nueva de la app), `parado` (retenido porque el envío se paró por un ritmo anormal) o `copiaVieja` (una copia del entreno de antes de R4 · S3b que no se ha podido pasar a la cola del motor, como una sesión con fecha imposible: `operacion` `terminarSesion` o `ponerBorrador`, `datos` `{ sesion }`, sin `id` ni `hechoEn`). No están en el resto del archivo | 10 |
 
 Las marcas de tiempo de Firestore salen como texto ISO 8601. No van: el índice del entreno (se rehace a partir de
@@ -687,7 +704,7 @@ no):
 | `series.csv` | serie hecha | `sesion_id`, `inicio_local`, `orden_ejercicio`, `ejercicio_id`, `ejercicio` (nombre en el idioma de la app), `tipo_ejercicio`, `pareja`, `serie`, `tipo_serie`, `kg`, `reps`, `reps_izq`, `reps_der`, `segundos`, `km`, `rir`, `sustituye_a`, `superserie`, `nota_ejercicio`, `prevista` (1 = estaba en el plan; 0 = se añadió o el entreno era libre; vacío = no se sabe) |
 | `series-previstas.csv` | serie del `plan` (8.2) | De la rutina: `sesion_id`, `inicio_local`, `rutina`, `orden_ejercicio`, `ejercicio_id`, `ejercicio`, `tipo_ejercicio`, `superserie`, `descanso_seg`, `nota_rutina`, `serie`, `tipo_serie`, `kg`, `reps`, `segundos`, `km`. Lo que la app dejó en la casilla (vacío = nada): `precargado`, `kg_escrito`, `reps_escrito`, `reps_izq_escrito`, `reps_der_escrito`, `segundos_escrito`, `km_escrito`. Lo que se hizo: `hecha`, `unida_por` (`id` = consta que es esa; `orden` = el ejercicio se quitó y se volvió a añadir), `ejercicio_id_hecho` (otro si se sustituyó), `orden_ejercicio_hecho` y `serie_hecha` (su fila en `series.csv`), `tipo_serie_hecha`, `kg_hecho`, `reps_hecho`, `segundos_hecho`, `km_hecho` |
 | `sueno-pasos.csv` | día con algo | `fecha`, `sueno_horas`, `sueno_calidad`, `pasos`, `sueno_posible_recorte` (1 = noche de 3 u 11 h de antes, que pudo ser un recorte; 0 = horas de verdad; vacío = sin noche) |
-| `periodo.csv` | día apuntado | `fecha`, `dato` (`regla` o `relaciones`) |
+| `periodo.csv` | día apuntado, en la cuenta o solo en este aparato (sin repetir) | `fecha`, `dato` (`regla` o `relaciones`) |
 | `decisiones.csv` | valor que empezó un día (5.7) | `dato` (los objetivos, en cuatro: `objetivos_kcal`, `objetivos_prot_g`, `objetivos_grasa_g`, `objetivos_carb_g`), `desde` (vacío = no se sabe desde cuándo), `valor` (vacío = sin poner; las listas y los objetos, en JSON) |
 | `alimentos.csv` | alimento del catálogo | `id`, `nombre`, `categoria`, `kcal_100g`, `prot_100g`, `grasa_100g`, `carb_100g`, `grasa_saturada_100g`, `azucares_100g`, `fibra_100g`, `sal_100g`, `fuente` |
 

@@ -109,7 +109,7 @@ export function DeleteAccountModal({ onClose, idioma }) {
 // Los ajustes de entreno van como sección propia antes de lo de la cuenta (cerrar sesión, eliminarla), que
 // queda siempre lo último. Con `params.seccion === "entreno"` (el enlace «Ajustes de entreno» de la
 // pantalla Entrenar) la pantalla se abre ya desplazada hasta esa sección.
-export function SettingsView({ perfil, data, onSave, onRepetirCuestionario, entreno, params, idioma }) {
+export function SettingsView({ perfil, data, onSave, onRepetirCuestionario, entreno, periodo, params, idioma }) {
   const refEntreno = useRef(null);
   const irAEntreno = params && params.seccion === "entreno";
   useEffect(() => {
@@ -360,8 +360,9 @@ export function SettingsView({ perfil, data, onSave, onRepetirCuestionario, entr
       )}
 
       {/* Privacidad (etapa 2 de la auditoría): lo firmado en «Antes de empezar», «Descargar mis datos» (etapa 4) y
-          retirar el consentimiento de salud, que lleva a la misma ventana de «Eliminar cuenta» de abajo. */}
-      <SeccionPrivacidad idioma={idioma} onEliminarCuenta={() => setShowDeleteAccount(true)} />
+          retirar el consentimiento de salud, que lleva a la misma ventana de «Eliminar cuenta» de abajo. El permiso del período
+          (`cuerpo.periodo`), aparte: se retira sin perder la cuenta. */}
+      <SeccionPrivacidad idioma={idioma} periodo={periodo} onEliminarCuenta={() => setShowDeleteAccount(true)} />
 
       {/* Licencias de terceros (26-oct-2026): al final, justo antes de cerrar sesión. */}
       <SeccionLicencias idioma={idioma} />

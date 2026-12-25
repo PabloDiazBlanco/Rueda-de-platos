@@ -141,9 +141,17 @@ export const CODIGOS = Object.freeze({
 export const CODIGO_DESCONOCIDO = "registro.codigoDesconocido";
 const esCodigo = (codigo) => typeof codigo === "string" && Object.prototype.hasOwnProperty.call(CODIGOS, codigo);
 
-// ---------- El período no sale del aparato ----------
+// ---------- El período no sale en ningún aviso ----------
 // La política de privacidad lo promete, y un fallo en su pantalla, o en la línea de otro archivo que solo se ejecuta si se
 // usa, contaría que ahí se lleva.
+
+// Las operaciones del motor de las que no se cuenta **nada**, ni sin decir su nombre: todas las demás lo llevan, y un aviso del
+// motor sin él señalaría justo a estas. El precio, aceptado: si guardar el período fallara a todo el mundo, esta alarma no
+// lo diría; lo tienen que notar las pruebas. Son las de `OPERACIONES_PERIODO` (logica/periodo.js), repetidas a mano porque
+// este archivo no importa nada; un caso de validacion/ compara las dos listas.
+export const OPERACIONES_SIN_AVISO = Object.freeze([
+  "ponerDiaPeriodo", "quitarDiaPeriodo", "activarPeriodo", "importarPeriodo", "borrarPeriodo",
+]);
 
 // De estos no se manda el lugar, ni se busca otro más abajo en la pila (diría lo mismo dando un rodeo). Como
 // `app.excepcion` exige lugar, un error suelto de aquí no llega nunca: es lo que se quiere.
@@ -152,7 +160,8 @@ export const ARCHIVOS_SIN_LUGAR = Object.freeze(["logica/periodo.js", "ui/cuerpo
 // sabe que ha fallado un informe pero no cuál. Una lista de líneas se quedaría vieja al primer cambio; para que no se
 // quede vieja esta, un caso de validacion/ busca quién usa los datos del período y falla si falta alguno.
 export const ARCHIVOS_SIN_LINEA = Object.freeze([
-  "logica/cuerpo-series.js", "logica/informes.js", "logica/exportacion.js", "ui/ajustes/exportar.js",
+  "logica/cuerpo-series.js", "logica/informes.js", "logica/exportacion.js", "logica/consentimientos.js",
+  "ui/ajustes/exportar.js", "ui/ajustes/privacidad.jsx", "ui/estado/cuerpo.js",
 ]);
 const CARPETA_SIN_LINEA = "ui/cuerpo/";
 
@@ -303,6 +312,7 @@ export function sistemaDe(agente, puntosTactiles = 0) {
 // aparato }`, con `aparato` = `{ publicacion, navegador, sistema, instalada }`.
 export function prepararAviso(codigo, error, { operacion } = {}, entorno = {}) {
   const { base = "", archivos = [], enLinea = true, esOperacion = () => false, aparato = {} } = entorno;
+  if (OPERACIONES_SIN_AVISO.includes(operacion)) return null;
   const conocido = esCodigo(codigo);
   const suCodigo = conocido ? codigo : CODIGO_DESCONOCIDO; // sin decir cuál era: podría ser cualquier texto
   const reglas = CODIGOS[suCodigo];

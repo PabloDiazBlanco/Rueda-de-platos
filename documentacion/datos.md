@@ -31,7 +31,7 @@ mis datos» y de los estudios: **si cambias la forma de algo guardado, actualíz
 - **Nunca `window.storage.list()`**: en Firestore lee la colección entera, con contenido.
 - Todas las claves de la cuenta empiezan por `rueda-de-platos:` (nombre histórico, no se cambia). Las
   comodidades del dispositivo, por `fooddraft:` en `localStorage`, siempre con try/catch.
-- Un dato de una cuenta que se guarde en el dispositivo lleva el uid en la clave (como el período), para que
+- Un dato de una cuenta que se guarde en el dispositivo lleva el uid en la clave (como la copia del período), para que
   otra cuenta del mismo móvil no lo vea.
 - **Clave nueva en la nube**: añádela a la lista de `esClaveConocida` en `firestore.rules`, pasa
   `npm run test:reglas` y **publica las reglas antes de subir la app** (primero en pruebas, luego en
@@ -128,6 +128,7 @@ mis datos» y de los estudios: **si cambias la forma de algo guardado, actualíz
 | `rueda-de-platos:comidas-AAAA-MM-v1` | `useDatos`, **por el motor de sincronización** (R4, S5b): las comidas hechas de un mes, con la misma forma de dentro que `data-v1.comidasCompletadas`. Las escriben `ponerComida`/`quitarComida`, las dos de la despensa que marcan una comida y la mudanza (`pasarComidasAMeses`), todas en `logica/comidas-meses.js`; también las lee «Descargar mis datos» (`sincronizacion.md`, «Las comidas por meses en la app (S5b)») | 1 (`VERSIONES.comidasMes`; por su forma en `versionConocida`) | `migrarMesComidas` (con la clave) | sí, «Comidas por meses (R4, S5a/S5b)» |
 | `rueda-de-platos:cuerpo-diario-v1` | `useCuerpo`, **por el motor de sincronización** (R4, S1b: operaciones, cola y escucha en vivo; `sincronizacion.md`) | 2 | `migrarDiario` (`logica/cuerpo-diario.js`; de la 1 a la 2 no cambia ningún valor) | sí |
 | `rueda-de-platos:informes-favoritos-v1` | `useCuerpo`, por el motor de sincronización | 1 | `migrarFavoritos` | sí |
+| `rueda-de-platos:periodo-v1` | `useCuerpo` (`usePeriodo`), por el motor de sincronización (`logica/periodo.js`; `cuerpo.md`, «El período en la cuenta») | 1 (`periodoCuenta`) | `migrarPeriodoCuenta` | sí, «Período en la cuenta» |
 | `rueda-de-platos:push-token-v1` | nadie: `auth-bootstrap.jsx` solo lo borra (texto plano; retirado, R8: las reglas ya no lo aceptan) | — | — | no |
 
 `data-v1` lleva `{ version, foods, ingredients, blocks, rules, perfil, perfilOnboardingDone, objetivos, pesoTracking,
@@ -206,9 +207,9 @@ hook la reescribía (auditoría de noviembre de 2026, R12 y el primer paso de R1
   rebajarla. Con la capa 1 no les llega ninguna; están por si alguna vez se lee por otro camino, y entonces
   `useCargaInicial` (y el motor, con lo que lee a mitad de uso) bloquean igual
   (`bloquearPorVersion`) para que salga la misma pantalla.
-- **El período**, que vive en `localStorage` y no pasa por `window.storage`: `ui/cuerpo/periodo.jsx` mira la
-  versión al leer y otra vez justo antes de escribir, y bloquea con `window.storage.bloquearPorVersion`.
-  «Descargar mis datos» lo lee en modo estricto: con una versión mayor, falla en vez de exportarlo vacío.
+- **La copia del período** que quede en `localStorage` de antes de que subiera a la cuenta, y que no pasa por `window.storage`:
+  `leerCopiaPeriodo` (`ui/cuerpo/periodo.jsx`) mira la versión al leer y bloquea con `window.storage.bloquearPorVersion`.
+  «Descargar mis datos» la lee en modo estricto: con una versión mayor, falla en vez de dejarla fuera.
 - **Lo que no se conoce, se conserva**: sueño y pasos, favoritos y período ya no rehacen el documento solo con
   lo que conocen (las demás claves ya copiaban el documento entero). Así, añadir un campo opcional no obliga a
   subir la versión.
@@ -391,6 +392,19 @@ alguna, enseña «Antes de empezar» (`ui/onboarding/antes-de-empezar.jsx`) con 
 - **Retirar el consentimiento de salud equivale a eliminar la cuenta** (sin esos datos la app no funciona): el botón
   de «Privacidad» lo explica, ofrece descargar antes una copia de los datos y abre la misma ventana de «Eliminar
   cuenta» de Ajustes, que borra `users/{uid}` entero, firmas incluidas. No hay un borrado aparte.
+- **El permiso del período** no es una de esas tres firmas: no se pide al entrar y se puede dar, retirar y volver a dar sin
+  perder la cuenta. Es un **libro numerado**, `periodo-1` a `periodo-99`: `{ tipo: "periodo", accion: "dar" | "retirar",
+  version, fecha }`. Qué toca firmar lo deciden `siguienteFirmaAlDar` y `siguienteFirmaAlRetirar`, comparando la última firma
+  con el `permiso` del documento (los dos pasos van por separado y uno puede quedarse a medias). Se da en Período y se
+  retira en Ajustes → Privacidad (`cuerpo.md`). `window.firmarPeriodo` lo lee entero y firma en la misma transacción: sin
+  conexión falla, no se queda esperando para firmar solo más tarde.
+  - **Lo que garantizan las reglas**: el libro empieza por «dar», no tiene huecos, no se reescribe ni se borra y lleva la hora
+    del servidor; y `periodo-v1` no se puede guardar en una cuenta que **no haya firmado nunca** (`exists(periodo-1)`).
+  - **Lo que no garantizan**: que el permiso siga dado ahora. Tras retirarlo, quien lo impide es la operación, en la misma
+    transacción que guarda. Las reglas no pueden abrir `value` (es un texto) ni buscar la última firma.
+  - **Un texto posterior también vale**: una copia de la app sin actualizar no pide firmar el suyo, más viejo, encima.
+  - **Hasta la 99**, unas 50 retiradas: desde ahí se puede borrar, pero no volver a firmar.
+  - **Cada firma es su propia transacción**: `exists` mira cómo estaba todo antes, así que dos seguidas en una se rechazan.
 - Una lectura de las firmas que falla no es «no ha firmado nada»: no se enseña la pantalla de firma, sino el error
   con «Reintentar», como en la carga de datos.
 - Pruebas: reglas en `functions/pruebas-reglas/` (`npm run test:reglas`) y decisiones de la app en `validacion/`
@@ -408,8 +422,8 @@ en cualquier Excel) y en un CSV por tabla (formato internacional: comas y punto 
 (`auth-bootstrap.jsx`).
 
 - **De dónde sale**: todo lo de la cuenta que va por el motor de sincronización (desde S4b, todas las claves), del
-  servidor tras enviar lo pendiente; la ficha `users/{uid}`, las firmas, el buzón y lo de Authentication,
-  del servidor en el momento; el período, de este aparato. El índice del entreno no va (es una caché): solo dice qué
+  servidor tras enviar lo pendiente; la ficha `users/{uid}`, las firmas (también el libro del período), el buzón y lo de Authentication,
+  del servidor en el momento; y lo que quede del período en este aparato sin subir (`soloEsteAparato.periodo`). El índice del entreno no va (es una caché): solo dice qué
   meses leer.
 - **Si una lectura falla, no se descarga nada** y la pantalla lo dice: una copia incompleta presentada como completa
   es peor que un error. Antes de entregar el ZIP se relee entero (cada CRC-32) y se compara con lo que se quería meter.
@@ -417,7 +431,7 @@ en cualquier Excel) y en un CSV por tabla (formato internacional: comas y punto 
 - **Lo que va por el motor de sincronización** (R4, S1b): antes de leer nada se envía lo que espera en la cola del aparato
   y se espera a que salga (`motor.esperarEnvio`, 15 s como mucho); si no sale (sin conexión), no se descarga nada, para no
   presentar como guardado lo que no lo está. Después, sus claves (los datos principales, el sueño, los pasos, los
-  favoritos y, desde S3b, el entreno: el catálogo, el borrador, el índice y todos los meses que dice, en una sola
+  favoritos, el período y, desde S3b, el entreno: el catálogo, el borrador, el índice y todos los meses que dice, en una sola
   transacción que se repite si el índice trae un mes sin leer) se leen del servidor, con su migración, no de lo que tiene
   cargado el hook: sale lo que hay en la cuenta. Los entrenos terminados que no van a salir van en `entreno.sesiones` y
   sus ids en `pendientesDeSubir`, como antes con la cola del aparato. Lo que no puede salir (apartado, de una versión más nueva de la
@@ -445,7 +459,7 @@ en el dispositivo desde el que se elimina, las claves de esa cuenta (las que aca
 | Clave | Qué es | ¿Por cuenta? |
 |---|---|---|
 | `fooddraft:entreno-borrador:<uid>`, `fooddraft:entreno-pendientes:<uid>` | Copias del entreno de antes de R4 · S3b (el borrador y la cola de sesiones sin confirmar en la nube). Ya no se escriben: la primera carga con S3b las pasa a la cola del motor y las borra en cuanto sus operaciones no están solo en memoria; cerrar sesión también las borra (`entreno.md`, regla de guardado 9) | sí |
-| `fooddraft:periodo-v1:<uid>` | Período (`migrarPeriodo`, `logica/periodo.js`); nunca va a la nube | sí |
+| `fooddraft:periodo-v1:<uid>` | Los días del período de antes de que subiera a la cuenta (`migrarPeriodo`, `logica/periodo.js`). Ya no se escribe: se sube al dar permiso y se quita (`cuerpo.md`) | sí |
 | `fooddraft:pendientes:<uid>` | Cola del motor de sincronización: cambios aún sin confirmar en la nube, confirmados aún no vistos y apartados (`sincronizacion.md`; versión en `VERSIONES.colaSincro`). Sin cerrojos, una por pestaña, `fooddraft:pendientes:<pestaña>:<uid>` (la pestaña, en `sessionStorage`, `fooddraft:pestana`); una ilegible se guarda en `fooddraft:pendientes-ilegible:<uid>`. Se borra al cerrar sesión | sí |
 | `rueda-de-platos:migrated:<uid>` | Marca de la migración única desde `localStorage` | sí |
 | `fooddraft:verificacion-enviada:<uid>` | Cuándo se mandó desde aquí el último correo de verificación (`VerificarCorreoScreen`) | sí |

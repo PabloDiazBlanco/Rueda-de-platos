@@ -222,7 +222,6 @@ export function ConstructorView({ data, datos, premium, entreno, cuerpo, idioma,
   const idFav = idDeConstructor(specFav);
   const fav = cuerpo.esFavorito(idFav);
   const nNum = resolverMontaje(montaje).ids.length;
-  const conFase = forma === "categoria" && montaje.huecos.c === "fase";
 
   return (
     <div style={{ maxWidth: 520 }}>
@@ -266,7 +265,6 @@ export function ConstructorView({ data, datos, premium, entreno, cuerpo, idioma,
         </div>
         <div>
           <Chapa tipo="premium">{t(idioma, "cuerpo.chapa.premium")}</Chapa>
-          {conFase && <Chapa tipo="local">{t(idioma, "cuerpo.chapa.local")}</Chapa>}
           {resultado && resultado.frase && <Chapa tipo={resultado.frase.tipo}>{resultado.frase.corto}</Chapa>}
         </div>
         <SelectorRango semanas={semanas} onCambiar={(s) => { setSemanas(s); setLectura(null); }} idioma={idioma} />

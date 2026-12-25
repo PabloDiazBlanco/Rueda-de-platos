@@ -70,7 +70,9 @@ export const VERSIONES = Object.freeze({
   cuerpoDiario: 2, //      cuerpo-diario-v1 (migrarDiario, logica/cuerpo-diario.js). La 2 (C4): el sueño, de 0 a 24 h. Una copia
   //                       de la 1 recorta todas las noches a 3-11 al guardar cualquier cosa. La pone la primera escritura
   informesFavoritos: 1, // informes-favoritos-v1 (migrarFavoritos)
-  periodo: 1, //           solo en el aparato, fooddraft:periodo-v1:<uid> (migrarPeriodo, logica/periodo.js)
+  periodo: 1, //           solo en el aparato, fooddraft:periodo-v1:<uid>, lo que quede de antes de subir a la cuenta
+  //                       (migrarPeriodo, logica/periodo.js)
+  periodoCuenta: 1, //     periodo-v1, el de la cuenta (migrarPeriodoCuenta, ídem)
   colaSincro: 1, //        solo en el aparato, fooddraft:pendientes:<uid>: la cola del motor de sincronización (R4,
   //                       logica/sincro-cola.js). Guarda cambios aún sin enviar: una copia vieja no la toca si es mayor
 });
@@ -91,6 +93,7 @@ const CLAVES = new Map([
   ["rueda-de-platos:entreno-borrador-v1", "entrenoBorrador"],
   ["rueda-de-platos:cuerpo-diario-v1", "cuerpoDiario"],
   ["rueda-de-platos:informes-favoritos-v1", "informesFavoritos"],
+  ["rueda-de-platos:periodo-v1", "periodoCuenta"],
 ]);
 // Los meses del entreno se forman con una plantilla (claveMes, logica/entreno-almacen.js), y los de las comidas también (R4,
 // S5: claveMesComidas, logica/comidas-meses.js). Por su forma, como las reglas de Firestore.

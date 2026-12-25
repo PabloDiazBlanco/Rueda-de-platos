@@ -6,9 +6,8 @@
 //
 // Lo manda el motor de sincronización (logica/sincro-motor.js, `alAviso`) como el evento `fooddraft:motor` con
 // `tipo: "descartada"` (auth-bootstrap.jsx lo reenvía), tanto si lo descarta el servidor como si lo descarta este
-// aparato al hacerlo. Una respuesta perdida que se repite **no** llega aquí: sale «hecha», en silencio (R3-M4). Hoy
-// ninguna operación de las que van por el motor puede descartarse (el sueño, los pasos y las estrellas son de la cuenta,
-// no se borran); el aviso queda listo para las de S2-S4.
+// aparato al hacerlo. Una respuesta perdida que se repite **no** llega aquí: sale «hecha», en silencio (R3-M4). Los
+// días del período se descartan por otro motivo, y lo dicen con su propio texto (`textoDe`, abajo).
 //
 // Va abajo, encima de la barra, y no tapa nada que se pueda tocar (`pointer-events: none`). Sin animación: aparece y se
 // va, así que no necesita versión para «reducir movimiento». `z-index` 60: por encima de los modales y de las capas a
@@ -16,19 +15,24 @@
 import React, { useState, useEffect } from "react";
 import { Info } from "lucide-react";
 import { t } from "i18n";
+import { OPERACIONES_PERIODO } from "periodo";
 import { FUENTE_TEXTO } from "../estilos.js";
 
 const DURACION_MS = 6000;
 
+// Un día del período se descarta por otra cosa: el permiso se ha retirado en otro aparato (logica/periodo.js). Decir que «se había
+// borrado lo que editabas» no explicaría nada.
+const textoDe = (op) => (Object.hasOwn(OPERACIONES_PERIODO, op) ? "avisoMotor.periodoDescartado" : "avisoMotor.descartada");
+
 export function AvisoMotor({ idioma }) {
-  const [visible, setVisible] = useState(false);
+  const [texto, setTexto] = useState(null); // la clave de lo que se dice, o null
   useEffect(() => {
     let temporizador = null;
     const alAviso = (e) => {
       if (!e || !e.detail || e.detail.tipo !== "descartada") return;
-      setVisible(true);
+      setTexto(textoDe(e.detail.op));
       clearTimeout(temporizador);
-      temporizador = setTimeout(() => setVisible(false), DURACION_MS);
+      temporizador = setTimeout(() => setTexto(null), DURACION_MS);
     };
     window.addEventListener("fooddraft:motor", alAviso);
     return () => {
@@ -36,7 +40,7 @@ export function AvisoMotor({ idioma }) {
       clearTimeout(temporizador);
     };
   }, []);
-  if (!visible) return null;
+  if (!texto) return null;
   return (
     <div
       role="status"
@@ -54,7 +58,7 @@ export function AvisoMotor({ idioma }) {
         }}
       >
         <Info size={15} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
-        <span>{t(idioma, "avisoMotor.descartada")}</span>
+        <span>{t(idioma, texto)}</span>
       </div>
     </div>
   );

@@ -196,7 +196,7 @@ repositorio: es un documento interno. Aquí, solo cómo funciona el script.
   sale como objeto y las marcas de tiempo como texto ISO 8601; lo demás, tal cual se guarda (los nombres, los de
   `diccionario-datos.md`, que es la explicación que se entrega; el archivo lleva al principio un texto en español e
   inglés que lo enlaza). Los campos técnicos del motor (`_sellos`...) no se quitan; el texto dice qué son. El período
-  no está (vive solo en el aparato), ni los datos de pago, que guarda Stripe (el texto dice que se pueden pedir). A quien **pueda entrar** en la app, «Descargar mis datos» le da lo mismo en un
+  sale como las demás claves; no están los datos de pago, que guarda Stripe (el texto dice que se pueden pedir). A quien **pueda entrar** en la app, «Descargar mis datos» le da lo mismo en un
   formato más cómodo (con tablas y Excel): el script es para quien no puede.
 - **`borrar`** hace lo mismo que «Eliminar cuenta» (`borrarCuenta.js`): cancela en Stripe lo vivo (si falla, o si la
   cuenta guarda datos de Stripe y no hay clave, **no borra nada**), borra `users/{uid}` entero, la cuenta de Auth y otra
@@ -493,7 +493,10 @@ devuelve nada y no lanza nunca. Va **al lado** del `console.warn` de cada sitio,
 - **`lugar`**: el primer archivo de la app que sale en la pila. **En Safari (iPhone, iPad, Mac) solo se sabe si es de `logica/`**:
   no hace caso de `sourceURL`, que es lo que da nombre al código que transforma Babel. Por eso, un error de una pantalla
   (`app.excepcion`) no llega desde Safari; los demás códigos, sí, sin lugar.
-- **El período no sale del aparato**: de sus dos archivos no se manda el lugar, y de los que usan sus datos (`ARCHIVOS_SIN_LINEA` y
+- **Un fallo de una operación del período no se cuenta de ninguna forma** (`OPERACIONES_SIN_AVISO`), ni quitándole el nombre: las
+  demás operaciones sí lo llevan, y un aviso del motor sin él señalaría a estas. A cambio, si guardar el período fallara a todo
+  el mundo, esta alarma no lo diría. Una operación nueva del período se añade a esa lista (un caso compara las dos).
+- **El período tampoco sale por el lugar**: de sus dos archivos no se manda el lugar, y de los que usan sus datos (`ARCHIVOS_SIN_LINEA` y
   todo `ui/cuerpo/`), solo el archivo. Un caso busca quién los usa y falla si falta alguno en la lista.
 - **Límites**: cada código con su lugar y su operación, una vez por visita, y 10 en total. Un mismo error que pasa por dos sitios
   cuenta en el primero. Sin conexión, esperan en la memoria; si se cierra la app, se pierden.

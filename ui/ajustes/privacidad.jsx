@@ -14,10 +14,15 @@
 // «Descargar mis datos» vive aquí y en ningún otro sitio de la app (etapa 4 de la auditoría, punto 12b): un ZIP con
 // todo lo de la cuenta (ui/ajustes/exportar.js). El mismo botón sale también dentro de la ventana de retirar el
 // consentimiento, que ofrece guardar una copia antes de borrarlo todo: es el mismo sitio y la misma descarga.
-import React, { useState } from "react";
+//
+// El permiso del período también se retira aquí (`PermisoPeriodo`), y ese no cuesta la cuenta: borra los días y ya está. Los
+// fallos de esa parte se quedan en la consola, sin registro de errores (logica/registro-errores.js).
+import React, { useState, useEffect, useRef } from "react";
 import { ShieldCheck, Download } from "lucide-react";
 import { t } from "i18n";
 import { resumenFirmas, fechaDeFirma } from "consentimientos";
+import { queHacerConLaCopia } from "periodo";
+import { leerCopiaPeriodo, quitarCopiaPeriodo } from "../cuerpo/periodo.jsx";
 import { ModalShell, ModalBtn } from "../comun/modal.jsx";
 import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
 import { descargarTodosMisDatos } from "./exportar.js";
@@ -68,8 +73,166 @@ function DescargarMisDatos({ idioma }) {
   );
 }
 
-// `onEliminarCuenta`: abre la ventana de «Eliminar cuenta» de Ajustes.
-export function SeccionPrivacidad({ idioma, onEliminarCuenta }) {
+const estiloBotonRojo = {
+  fontFamily: FUENTE_TEXTO, fontSize: 12.5, fontWeight: 700, color: "var(--rust)", background: "var(--rust-soft)",
+  border: "none", borderRadius: 7, padding: "8px 12px", cursor: "pointer",
+};
+const estiloVentana = { fontFamily: FUENTE_TEXTO, fontSize: 13.5, lineHeight: 1.5, color: "var(--ink)", margin: "0 0 10px" };
+const estiloBotones = { display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 18 };
+
+// La ventana de retirar el permiso del período. `visto` es el permiso que había al abrirla: si entretanto otro aparato lo ha vuelto a
+// dar, no se borra lo nuevo sin decirlo, y solo al pulsar otra vez se retira el de ahora. «Borrado» sale solo cuando ha contestado
+// el servidor.
+//
+// Mientras espera, la ventana no se cierra, pero **no para siempre**: con una red que ni contesta ni falla, el SDK puede esperar
+// minutos. Pasado `ESPERA_BORRADO` se dice que no se ha podido confirmar, que es la verdad, y se deja cerrar o repetir (repetirlo no
+// hace daño, aunque si lo que no contesta es una escritura, la nueva espera a que esa termine). Aquel intento sigue: si acaba bien,
+// sale «borrado», también con la ventana cerrada; si acaba mal, solo se dice si no hay otro después. Por eso mientras quede uno en
+// marcha el botón dice «Cerrar» y no «Cancelar»: ya no se puede parar, y el período se borrará cuando conteste la red.
+const ESPERA_BORRADO = 20 * 1000;
+function VentanaRetirarPeriodo({ periodo, idioma, onCerrar, onHecho }) {
+  const [visto, setVisto] = useState(periodo.permiso); // null: el de ahora
+  const [borrando, setBorrando] = useState(false);
+  const [error, setError] = useState(null); // la clave del texto, o null
+  const [enMarcha, setEnMarcha] = useState(0); // intentos que aún no han terminado, también los que ya no se esperan
+  const intento = useRef(0);
+  const reloj = useRef(null);
+  useEffect(() => () => clearTimeout(reloj.current), []);
+
+  function acabar(claveError) {
+    clearTimeout(reloj.current);
+    setError(claveError);
+    setBorrando(false);
+  }
+  async function borrar() {
+    if (borrando) return;
+    const este = ++intento.current;
+    setError(null);
+    setBorrando(true);
+    setEnMarcha((n) => n + 1);
+    reloj.current = setTimeout(() => acabar("ajustes.privacidad.periodoSinRespuesta"), ESPERA_BORRADO);
+    try {
+      if (await periodo.retirar(visto || periodo.permiso)) {
+        onHecho();
+        return;
+      }
+      if (este !== intento.current) return;
+      setVisto(null);
+      acabar("ajustes.privacidad.periodoOtroPermiso");
+    } catch (e) {
+      console.warn("No se ha podido confirmar el borrado:", (e && (e.code || e.message)) || e);
+      if (este === intento.current) acabar("ajustes.privacidad.periodoSinRespuesta");
+    } finally {
+      setEnMarcha((n) => n - 1);
+    }
+  }
+
+  const cerrar = () => { if (!borrando) onCerrar(); };
+  return (
+    <ModalShell onClose={cerrar} title={t(idioma, "ajustes.privacidad.periodoTitulo")}>
+      <p style={estiloVentana}>{t(idioma, "ajustes.privacidad.periodoTexto")}</p>
+      <p style={{ ...estiloVentana, fontSize: 12.5, color: "var(--ink-soft)", margin: "0 0 8px" }}>{t(idioma, "ajustes.privacidad.retirarCopia")}</p>
+      <DescargarMisDatos idioma={idioma} />
+      {error && <p role="alert" style={{ ...estiloVentana, fontSize: 12.5, color: "var(--rust)", margin: "12px 0 0" }}>{t(idioma, error)}</p>}
+      <div style={estiloBotones}>
+        <ModalBtn onClick={cerrar} variant="ghost" disabled={borrando}>{t(idioma, enMarcha && !borrando ? "common.cerrar" : "common.cancelar")}</ModalBtn>
+        <ModalBtn onClick={borrar} variant="danger" disabled={borrando}>
+          {t(idioma, borrando ? "ajustes.privacidad.periodoBorrando" : "ajustes.privacidad.periodoBorrar")}
+        </ModalBtn>
+      </div>
+    </ModalShell>
+  );
+}
+
+// Cuándo se dio el permiso: la fecha de su firma, con la hora del servidor. `undefined` mientras se lee; null si no se ha podido
+// (sale «—», sin inventarla).
+function useFechaDelPermiso({ activo, firma }) {
+  const [fecha, setFecha] = useState(undefined);
+  useEffect(() => {
+    if (!activo) return undefined;
+    let vigente = true;
+    window.leerFirmaPeriodo(firma)
+      .then((f) => (f && f.fecha && typeof f.fecha.toDate === "function" ? f.fecha.toDate() : null))
+      .catch((e) => {
+        console.warn("No se ha podido leer la fecha de una firma:", (e && (e.code || e.message)) || e);
+        return null;
+      })
+      .then((f) => { if (vigente) setFecha(f); });
+    return () => { vigente = false; };
+  }, [activo, firma]);
+  return fecha;
+}
+
+// El permiso del período: cuándo se dio y retirarlo. Sale siempre que esté activo, **también si el perfil ya no es de mujer**: la
+// pestaña ya no se ve, y si no saliera aquí no habría forma de borrarlo. Si nunca se ha dado y en este aparato queda una copia de
+// antes, deja borrarla: va aquí y no en Período por lo mismo. Con el permiso dado, si esa copia no ha podido subir, solo lo dice.
+function PermisoPeriodo({ periodo, idioma }) {
+  const { permiso, doc } = periodo;
+  const fecha = useFechaDelPermiso(permiso);
+  const [ventana, setVentana] = useState(null); // null | "retirar" | "copia"
+  const [hecho, setHecho] = useState(false);
+  const copia = queHacerConLaCopia(doc) === "esperar" ? leerCopiaPeriodo() : null;
+  const hayCopia = !!copia && copia.regla.length + copia.relaciones.length > 0;
+
+  // Un borrado que se cortó antes de firmar la retirada: se firma al abrir Ajustes.
+  useEffect(() => {
+    periodo.completarRetirada().catch((e) => console.warn("Queda una firma por completar:", (e && (e.code || e.message)) || e));
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- una vez, al abrir Ajustes; lo que se retira desde aquí ya se firma
+  }, []);
+
+  if (!permiso.activo && !hayCopia && !hecho && !ventana) return null;
+  return (
+    <div style={{ borderTop: "1px solid var(--line)", padding: "12px 0 14px" }}>
+      {permiso.activo && (
+        <>
+          {fecha !== undefined && (
+            <p style={estiloLinea}>{t(idioma, "ajustes.privacidad.periodo", { fecha: fechaDeFirma(fecha, idioma) || "—", version: permiso.version || "—" })}</p>
+          )}
+          {periodo.copiaSinSubir && <p style={estiloLinea}>{t(idioma, "ajustes.privacidad.periodoCopia")}</p>}
+          <button onClick={() => { setHecho(false); setVentana("retirar"); }} style={estiloBotonRojo}>{t(idioma, "ajustes.privacidad.periodoRetirar")}</button>
+        </>
+      )}
+      {hecho && !permiso.activo && <p role="status" style={{ ...estiloLinea, margin: 0 }}>{t(idioma, "ajustes.privacidad.periodoHecho")}</p>}
+      {hayCopia && (
+        <>
+          <p style={estiloLinea}>{t(idioma, "ajustes.privacidad.periodoCopia")}</p>
+          <button onClick={() => setVentana("copia")} style={estiloBotonRojo}>{t(idioma, "ajustes.privacidad.periodoCopiaBorrar")}</button>
+        </>
+      )}
+      {ventana === "retirar" && (
+        <VentanaRetirarPeriodo
+          periodo={periodo}
+          idioma={idioma}
+          onCerrar={() => setVentana(null)}
+          onHecho={() => {
+            setVentana(null);
+            setHecho(true);
+          }}
+        />
+      )}
+      {ventana === "copia" && (
+        <ModalShell onClose={() => setVentana(null)} title={t(idioma, "ajustes.privacidad.periodoCopiaBorrar")}>
+          <p style={estiloVentana}>{t(idioma, "ajustes.privacidad.periodoCopiaTexto")}</p>
+          <div style={estiloBotones}>
+            <ModalBtn onClick={() => setVentana(null)} variant="ghost">{t(idioma, "common.cancelar")}</ModalBtn>
+            <ModalBtn
+              onClick={() => {
+                if (copia) quitarCopiaPeriodo(copia.texto);
+                setVentana(null);
+              }}
+              variant="danger"
+            >
+              {t(idioma, "ajustes.privacidad.periodoBorrar")}
+            </ModalBtn>
+          </div>
+        </ModalShell>
+      )}
+    </div>
+  );
+}
+
+// `onEliminarCuenta`: abre la ventana de «Eliminar cuenta» de Ajustes. `periodo`: `cuerpo.periodo`.
+export function SeccionPrivacidad({ idioma, periodo, onEliminarCuenta }) {
   const [retirando, setRetirando] = useState(false);
   const firmas = resumenFirmas(window.consentimientos);
   // Una fecha que faltara (no debería: las firmas se releen del servidor al entrar) sale como «—», sin inventarla.
@@ -107,14 +270,9 @@ export function SeccionPrivacidad({ idioma, onEliminarCuenta }) {
         </p>
       </div>
 
-      <button
-        onClick={() => setRetirando(true)}
-        style={{
-          fontFamily: FUENTE_TEXTO, fontSize: 12.5, fontWeight: 700,
-          color: "var(--rust)", background: "var(--rust-soft)", border: "none", borderRadius: 7,
-          padding: "8px 12px", cursor: "pointer",
-        }}
-      >
+      <PermisoPeriodo periodo={periodo} idioma={idioma} />
+
+      <button onClick={() => setRetirando(true)} style={estiloBotonRojo}>
         {t(idioma, "ajustes.privacidad.retirar")}
       </button>
 
