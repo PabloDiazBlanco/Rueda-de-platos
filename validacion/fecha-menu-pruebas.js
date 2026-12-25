@@ -399,7 +399,7 @@ function grupoOperaciones() {
           const x = exp.menus.completo.historial[0];
           return comparar(
             { inicio: x.inicio, marca: "_i" in x, comida: exp.datos.comidasCompletadas["2027-01-07"].Cena.fechaMenu, version: exp.versionFormato, migrada: migrarHistorial(e[HK])[0] === e[HK][0] },
-            { inicio: "2027-01-04", marca: false, comida: "2027-01-07", version: 3, migrada: true }
+            { inicio: "2027-01-04", marca: false, comida: "2027-01-07", version: 4, migrada: true }
           );
         },
       },

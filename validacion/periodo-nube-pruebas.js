@@ -11,6 +11,7 @@ import { congelar } from "sincro-sellos";
 import { registroDeLaApp } from "sincro-registro";
 import {
   CLAVE_PERIODO, migrarPeriodoCuenta, listasDelPeriodo, opDiaPeriodo, queHacerConLaCopia, permisoDelPeriodo, permisoTrasBorrar, prediccionPeriodo,
+  darPermisoPeriodo, retirarPermisoPeriodo, completarRetiradaPeriodo, atenderCopiaPeriodo,
 } from "periodo";
 import {
   VERSION_TEXTO_PERIODO, idFirmaPeriodo, pidePermisoPeriodo, siguienteFirmaAlDar, siguienteFirmaAlRetirar,
@@ -51,7 +52,7 @@ const listas = (doc) => {
 const sellosDe = (doc) => Object.keys((doc && doc._sellos) || {}).sort().join(" ");
 
 export function gruposPeriodoNube() {
-  return [grupoDias(), grupoPermiso(), grupoFirmas(), grupoAparatos()];
+  return [grupoDias(), grupoPermiso(), grupoFirmas(), grupoPasos(), grupoAparatos()];
 }
 
 function grupoDias() {
@@ -384,6 +385,239 @@ function grupoFirmas() {
 }
 
 // Dos aparatos con el motor de verdad y la nube falsa.
+// Una cuenta de mentira para los pasos: el documento, el libro de firmas y la copia del móvil, con cortes donde se quiera.
+// `cortes`: lo que falla, por turno: "antes" (no llega al servidor), "despues" (llega y se pierde la respuesta) o null (va bien).
+function cuentaDePasos({ doc = null, libro = [], copia = null } = {}) {
+  const c = { doc, libro: [...libro], copia, cortes: [], hecho: [], antesDeDirecta: null };
+  let minuto = 100;
+  const conCorte = (hacer) => {
+    const corte = c.cortes.shift() || null;
+    if (corte === "antes") throw Object.assign(new Error("sin red"), { code: "unavailable" });
+    const r = hacer();
+    if (corte === "despues") throw Object.assign(new Error("respuesta perdida"), { code: "unavailable" });
+    return r;
+  };
+  c.aplicar = ([op, args]) => {
+    const r = pasar(c.doc, [op, args, minuto++, `p${minuto}`]);
+    c.doc = r.doc;
+    return r.resultados;
+  };
+  c.firmar = async (decidir) => conCorte(() => {
+    const n = c.libro.length;
+    const ultima = n ? { n, ...c.libro[n - 1] } : null;
+    const toca = decidir(ultima);
+    if (!toca) return { firmada: false, ultima };
+    c.libro.push({ accion: toca.datos.accion, version: toca.datos.version });
+    c.hecho.push(`${toca.datos.accion} ${toca.n}`);
+    return { firmada: true, ultima: { n: toca.n, ...c.libro[toca.n - 1] } };
+  });
+  c.directa = async (op, args) => conCorte(() => {
+    if (c.antesDeDirecta) c.antesDeDirecta();
+    const resultado = c.aplicar([op, args]);
+    c.hecho.push(`${op} ${resultado}`);
+    return { resultado };
+  });
+  c.permiso = () => permisoDelPeriodo(c.doc);
+  c.dar = (version = V, permiso = c.permiso()) => darPermisoPeriodo({ permiso, firmar: c.firmar, directa: c.directa, version });
+  c.retirar = (permiso = c.permiso()) => retirarPermisoPeriodo({ permiso, firmar: c.firmar, directa: c.directa });
+  c.completar = () => completarRetiradaPeriodo({ permiso: c.permiso(), firmar: c.firmar });
+  c.leida = 0;
+  c.atender = (docVisto = c.doc) => atenderCopiaPeriodo({
+    doc: docVisto,
+    leerCopia: () => { c.leida++; return c.copia; },
+    quitarCopia: (texto) => { if (c.copia && c.copia.texto === texto) c.copia = null; },
+    directa: c.directa,
+  });
+  c.enElLibro = () => c.libro.map((f) => f.accion).join(" ");
+  return c;
+}
+const DAR = { accion: "dar", version: V };
+const RETIRAR = { accion: "retirar", version: V };
+const saleBien = async (p) => { try { return await p; } catch { return "falla"; } };
+
+function grupoPasos() {
+  const conDias = () => pasar(null, activar(1), poner(MIO, "regla"), poner(OTRO, "relaciones")).doc;
+  const copiaDe = (regla, relaciones = [], texto = "uno") => ({ texto, regla, relaciones });
+  return {
+    grupo: "Período en la cuenta: dar, retirar y la copia, paso a paso",
+    casos: [
+      {
+        nombre: "Dar: primero la firma y luego el permiso, con su número y su versión",
+        ejecutar: async () => {
+          const c = cuentaDePasos();
+          const r = await c.dar();
+          const { activo, version, firma, desde } = c.permiso();
+          return comparar({ r: canon(r), hecho: c.hecho.join(", "), permiso: `${activo} ${version} ${firma} ${desde}` }, { r: canon({ dado: true, firma: 1 }), hecho: "dar 1, activarPeriodo aplicada", permiso: `true ${V} 1 1` });
+        },
+      },
+      {
+        // El corte, en cada uno de los tres pasos (firmar, ver que ya no falta ninguna, activar), antes y después de llegar.
+        nombre: "Dar, cortado en cualquier paso, y repetir: una sola firma y el permiso dado",
+        ejecutar: async () => {
+          const salen = [];
+          for (const corte of ["antes", "despues"]) {
+            for (let paso = 0; paso < 3; paso++) {
+              const c = cuentaDePasos();
+              c.cortes = [...Array(paso).fill(null), corte];
+              const primera = await saleBien(c.dar());
+              const segunda = await saleBien(c.dar());
+              salen.push(`${primera} ${segunda.dado} ${c.enElLibro()} ${c.permiso().activo}`);
+            }
+          }
+          return comparar({ salen: salen.join(" · ") }, { salen: Array(6).fill("falla true dar true").join(" · ") });
+        },
+      },
+      {
+        // Libro: dar (1). El documento, borrado con esa firma: la retirada se quedó sin firmar.
+        nombre: "Volver a dar con una retirada a medias: firma antes la retirada, cada una por su lado",
+        ejecutar: async () => {
+          const c = cuentaDePasos({ doc: pasar(conDias(), borrar(1, 1)).doc, libro: [DAR] });
+          const r = await c.dar();
+          return comparar({ firma: r.firma, hecho: c.hecho.join(", "), desde: c.permiso().desde }, { firma: 3, hecho: "retirar 2, dar 3, activarPeriodo aplicada", desde: 3 });
+        },
+      },
+      {
+        // Otra copia de la app, más nueva, firmó V2 y no llegó a activar. Esta, con V, no firma, y activa con lo que dice la firma.
+        nombre: "Dar con la última firma de un texto posterior: se activa con esa versión y ese número, no con los de aquí",
+        ejecutar: async () => {
+          const c = cuentaDePasos({ libro: [DAR, { accion: "dar", version: V2 }] });
+          const r = await c.dar(V);
+          return comparar({ firma: r.firma, libro: c.enElLibro(), permiso: `${c.permiso().version} ${c.permiso().firma}` }, { firma: 2, libro: "dar dar", permiso: `${V2} 2` });
+        },
+      },
+      {
+        // Texto nuevo: se firma la 2, y justo antes de activar otro aparato borra y firma su retirada.
+        nombre: "Dar cuando otro aparato lo retira a la vez: no queda dado, y se dice",
+        ejecutar: async () => {
+          const c = cuentaDePasos({ doc: conDias(), libro: [DAR] });
+          c.antesDeDirecta = () => { c.antesDeDirecta = null; c.aplicar(borrar(1, 2)); c.libro.push(RETIRAR); };
+          const r = await c.dar(V2);
+          return comparar({ dado: r.dado, activo: c.permiso().activo, listas: listas(c.doc) }, { dado: false, activo: false, listas: "|" });
+        },
+      },
+      {
+        nombre: "Retirar: primero borrar y luego la firma",
+        ejecutar: async () => {
+          const c = cuentaDePasos({ doc: conDias(), libro: [DAR] });
+          const r = await c.retirar();
+          return comparar({ r, hecho: c.hecho.join(", "), listas: listas(c.doc), activo: c.permiso().activo }, { r: true, hecho: "borrarPeriodo aplicada, retirar 2", listas: "|", activo: false });
+        },
+      },
+      {
+        // Tres pasos: leer la última (0), borrar (1) y firmar (2). Lo que queda borrado se completa al abrir Ajustes; lo que no se
+        // llegó a borrar no se firma, y el permiso sigue como estaba.
+        nombre: "Retirar, cortado en cualquier paso: nunca hay una retirada firmada con los días puestos; Ajustes completa la firma, una vez",
+        ejecutar: async () => {
+          const salen = [];
+          for (const [paso, corte] of [[0, "antes"], [1, "antes"], [1, "despues"], [2, "antes"], [2, "despues"]]) {
+            const c = cuentaDePasos({ doc: conDias(), libro: [DAR] });
+            c.cortes = [...Array(paso).fill(null), corte];
+            const r = await saleBien(c.retirar());
+            const antes = `${c.enElLibro()}/${listas(c.doc) === "|" ? "vacío" : "días"}`;
+            await c.completar();
+            await c.completar();
+            salen.push(`${r} ${antes} → ${c.enElLibro()}`);
+          }
+          return comparar(
+            { salen: salen.join(" · ") },
+            { salen: "falla dar/días → dar · falla dar/días → dar · falla dar/vacío → dar retirar · falla dar/vacío → dar retirar · falla dar retirar/vacío → dar retirar" }
+          );
+        },
+      },
+      {
+        // Libro: dar, retirar, dar; el permiso, activo desde la 3. Aquí se abrió la ventana viendo el de la 1.
+        nombre: "Retirar con un permiso que ya es otro: ni borra ni firma, y lo dice",
+        ejecutar: async () => {
+          const c = cuentaDePasos({ doc: conDias(), libro: [DAR] });
+          const visto = c.permiso();
+          await c.retirar();
+          await c.dar();
+          c.aplicar(poner(OTRO, "regla", 3));
+          const r = await c.retirar(visto);
+          return comparar({ r, libro: c.enElLibro(), listas: listas(c.doc), activo: c.permiso().activo }, { r: false, libro: "dar retirar dar", listas: `${OTRO}|`, activo: true });
+        },
+      },
+      {
+        nombre: "Completar la retirada no lee el libro si el permiso está dado o no se ha dado nunca",
+        ejecutar: async () => {
+          let leido = 0;
+          const firmar = async () => { leido++; return { firmada: false, ultima: null }; };
+          for (const doc of [null, conDias()]) await completarRetiradaPeriodo({ permiso: permisoDelPeriodo(doc), firmar });
+          const sinRetirar = leido;
+          await completarRetiradaPeriodo({ permiso: permisoDelPeriodo(pasar(conDias(), borrar()).doc), firmar });
+          return comparar({ sinRetirar, retirado: leido }, { sinRetirar: 0, retirado: 1 });
+        },
+      },
+      {
+        nombre: "La copia: ni se mira si nunca se ha dado permiso; dado, sube y se quita; retirado, se quita sin subir",
+        ejecutar: async () => {
+          const casos = { nunca: null, dado: pasar(null, activar(1)).doc, retirado: pasar(null, activar(1), borrar()).doc };
+          const salen = {};
+          for (const [nombre, doc] of Object.entries(casos)) {
+            const c = cuentaDePasos({ doc, copia: copiaDe(["2026-11-02"], [MIO]) });
+            await c.atender();
+            salen[nombre] = `${c.leida} ${c.copia ? "queda" : "quitada"} ${c.hecho.join(",")} ${listas(c.doc)}`;
+          }
+          return comparar(salen, { nunca: "0 queda  |", dado: `1 quitada importarPeriodo aplicada 2026-11-02|${MIO}`, retirado: "1 quitada  |" });
+        },
+      },
+      {
+        nombre: "La copia: sin días o sin poder leerse se quita sin llamar al servidor; si no hay, nada",
+        ejecutar: async () => {
+          const doc = pasar(null, activar(1)).doc;
+          const vacia = cuentaDePasos({ doc, copia: copiaDe([]) });
+          await vacia.atender();
+          const sin = cuentaDePasos({ doc });
+          await sin.atender();
+          return comparar({ vacia: vacia.copia, llamadas: vacia.hecho.length + sin.hecho.length }, { vacia: null, llamadas: 0 });
+        },
+      },
+      {
+        // Sin red, o con la respuesta perdida, la copia sigue. La segunda vez el servidor dice «hecha» (ya estaba) y se quita.
+        nombre: "La copia: si la subida falla se queda, y a la siguiente se sube o se da por subida",
+        ejecutar: async () => {
+          const salen = [];
+          for (const corte of ["antes", "despues"]) {
+            const c = cuentaDePasos({ doc: pasar(null, activar(1)).doc, copia: copiaDe([MIO]) });
+            c.cortes = [corte];
+            const primera = await saleBien(c.atender());
+            const queda = !!c.copia;
+            await c.atender();
+            salen.push(`${primera} ${queda} ${c.hecho.at(-1)} ${c.copia} ${listas(c.doc)}`);
+          }
+          return comparar({ salen: salen.join(" · ") }, { salen: `falla true importarPeriodo aplicada null ${MIO}| · falla true importarPeriodo hecha null ${MIO}|` });
+        },
+      },
+      {
+        // Otra pestaña, con la app de antes, apunta un día más mientras sube: ese no ha subido, y la copia se queda.
+        nombre: "La copia: si cambia mientras sube, no se quita; y si el permiso se acaba de retirar, tampoco",
+        ejecutar: async () => {
+          const doc = pasar(null, activar(1)).doc;
+          const cambia = cuentaDePasos({ doc, copia: copiaDe([MIO]) });
+          cambia.antesDeDirecta = () => { cambia.copia = copiaDe([MIO, OTRO], [], "dos"); };
+          await cambia.atender();
+          const retirada = cuentaDePasos({ doc, copia: copiaDe([MIO]) });
+          retirada.aplicar(borrar());
+          await retirada.atender(doc); // aquí aún se ve el permiso dado
+          return comparar(
+            { cambia: cambia.copia && cambia.copia.texto, retirada: retirada.copia && retirada.copia.texto, hecho: retirada.hecho.join(","), listas: listas(retirada.doc) },
+            { cambia: "dos", retirada: "uno", hecho: "importarPeriodo descartada", listas: "|" }
+          );
+        },
+      },
+      {
+        // Lo del 2-nov se marcó y se quitó en la cuenta después de dar permiso; los días futuros de la copia sí suben (se podían marcar).
+        nombre: "La copia no devuelve un día que ya se quitó en la cuenta; uno que aún no ha llegado sí sube",
+        ejecutar: async () => {
+          const c = cuentaDePasos({ doc: pasar(null, activar(1), poner("2026-11-02", "regla"), quitar("2026-11-02", "regla")).doc, copia: copiaDe(["2026-11-02", "2030-01-01"]) });
+          await c.atender();
+          return comparar({ listas: listas(c.doc), copia: c.copia }, { listas: "2030-01-01|", copia: null });
+        },
+      },
+    ],
+  };
+}
+
 function grupoAparatos() {
   const abrirDos = async (desfase = 0) => {
     const mundo = crearMundo();

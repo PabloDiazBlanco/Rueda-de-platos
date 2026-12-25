@@ -239,8 +239,8 @@ const PANTALLAS = {
   // Sueño (gratis): en el menú lateral de Cuerpo, no en la barra.
   "cuerpo-sueno": ({ idioma, cuerpo, navegar }) => <SuenoView cuerpo={cuerpo} idioma={idioma} navegar={navegar} />,
 
-  // Período (I1): solo para perfiles con sexo femenino; los datos, solo en el dispositivo.
-  "cuerpo-periodo": ({ data, idioma }) => <PeriodoView perfil={data.perfil} idioma={idioma} />,
+  // Período (I1): solo para perfiles con sexo femenino; en la cuenta, con su permiso propio.
+  "cuerpo-periodo": ({ data, idioma, cuerpo }) => <PeriodoView perfil={data.perfil} periodo={cuerpo.periodo} idioma={idioma} />,
 
   "perfil-documentos": ({ idioma }) => <DocumentosView idioma={idioma} />,
 
@@ -258,10 +258,10 @@ const PANTALLAS = {
 
   // Con `params: { seccion: "entreno" }` se abre ya en los ajustes de entreno (que viven aquí desde el
   // 25-oct-2026; antes eran el destino `entreno-ajustes`, que ya no existe).
-  ajustes: ({ data, idioma, perfil, entreno, params }) => (
+  ajustes: ({ data, idioma, perfil, entreno, cuerpo, olvidarPantalla, params }) => (
     <SettingsView
       perfil={data.perfil} data={data} onSave={perfil.savePerfil} onRepetirCuestionario={perfil.repetirCuestionarioCatalogo}
-      entreno={entreno} params={params} idioma={idioma}
+      entreno={entreno} periodo={cuerpo.periodo} onPeriodoBorrado={() => olvidarPantalla("cuerpo-periodo")} params={params} idioma={idioma}
     />
   ),
 

@@ -4651,8 +4651,14 @@ function escenarioExportacion() {
       cola: [{ ...s2, actualizado: 5, nota: "corregida" }, s3],
       enCurso: null,
     },
-    cuerpo: { diario: { version: 1, dias: { "2026-11-02": { sueno: { horas: 7.25, calidad: null }, pasos: 0 }, "2026-11-01": { pasos: 10234 } } }, favoritos: { version: 1, lista: [] } },
-    periodo: { version: 1, regla: ["2026-11-03", "2026-11-02"], relaciones: ["2026-11-02"] },
+    cuerpo: { diario: { version: 1, dias: { "2026-11-02": { sueno: { horas: 7.25, calidad: null }, pasos: 0 }, "2026-11-01": { pasos: 10234 } } }, favoritos: { version: 1, lista: [] },
+      periodo: {
+        version: 1, permiso: { activo: true, version: "2026-12-25", firma: 1, desde: 1 },
+        dias: { "2026-11-03": { regla: {} }, "2026-11-02": { regla: {}, relaciones: {} } },
+      },
+    },
+    // Lo que quedaba en el aparato sin subir: el 2-nov está también en la cuenta y sale una vez; el 20-oct, solo aquí.
+    copiaPeriodo: { regla: ["2026-11-02", "2026-10-20"], relaciones: [] },
   };
 }
 const unirFilas = (filas) => filas.map((f) => f.join(";")).join("\n");
@@ -4671,14 +4677,14 @@ function grupoExportacion() {
             zona: exp.zonaHorariaDelAparato, kg: exp.unidades.peso,
             creada: exp.cuenta.autenticacion.creada, ultimo: exp.cuenta.autenticacion.ultimoAcceso, verificado: exp.cuenta.autenticacion.emailVerificado,
             premium: exp.cuenta.ficha.premium.updatedAt, firmaEdad: exp.cuenta.consentimientos.edad.fecha, buzon: exp.cuenta.avisosPush,
-            menuSimple: exp.menus.simple.menu, periodo: exp.soloEsteAparato.periodo.regla.length,
+            menuSimple: exp.menus.simple.menu, periodo: Object.keys(exp.cuerpo.periodo.dias).length, copia: exp.soloEsteAparato.periodo.regla.length,
             originalIntacto: typeof f.cuenta.ficha.premium.updatedAt.toDate === "function" && f.entreno.meses[0].sesiones.length === 2 && f.entreno.meses[0].sesiones[1].nota === "",
           },
           {
             formato: FORMATO_EXPORTACION, version: VERSION_EXPORTACION, exportadoEn: true, zona: "Europe/Madrid", kg: "kg",
             creada: "2026-03-03T17:55:00.000Z", ultimo: null, verificado: true,
             premium: "2026-11-01T10:00:00.000Z", firmaEdad: "2026-11-10T08:30:00.000Z", buzon: null,
-            menuSimple: null, periodo: 2, originalIntacto: true,
+            menuSimple: null, periodo: 2, copia: 2, originalIntacto: true,
           }
         ),
       },
@@ -4744,7 +4750,7 @@ function grupoExportacion() {
           {
             // La última columna, «posible recorte»: vacía sin noche, 0 en una de 7 h 15.
             sueno: "2026-11-01;;;10234;\n2026-11-02;7.25;;0;0",
-            periodo: "2026-11-02;regla\n2026-11-02;relaciones\n2026-11-03;regla",
+            periodo: "2026-10-20;regla\n2026-11-02;regla\n2026-11-02;relaciones\n2026-11-03;regla",
             alimentos: "f_x;Pan, integral;panes;250;9;3.5;45;;;;;Etiqueta",
           }
         ),
@@ -4827,8 +4833,8 @@ function grupoExportacion() {
           const archivos = archivosExportacion(vacia, "es");
           const lineas = archivos.filter((a) => a.nombre.endsWith(".csv")).map((a) => a.contenido.split("\r\n").filter(Boolean).length);
           return comparar(
-            { lineas: lineas.join(","), sesiones: vacia.entreno.sesiones.length, ficha: vacia.cuenta.ficha, periodo: vacia.soloEsteAparato.periodo, libro: leerZip(archivos[2].contenido).length },
-            { lineas: "1,1,1,1,1,1,1,1,1,1", sesiones: 0, ficha: null, periodo: null, libro: 15 }
+            { lineas: lineas.join(","), sesiones: vacia.entreno.sesiones.length, ficha: vacia.cuenta.ficha, periodo: vacia.soloEsteAparato.periodo, deLaCuenta: vacia.cuerpo.periodo, libro: leerZip(archivos[2].contenido).length },
+            { lineas: "1,1,1,1,1,1,1,1,1,1", sesiones: 0, ficha: null, periodo: null, deLaCuenta: null, libro: 15 }
           );
         },
       },
@@ -4875,7 +4881,7 @@ function grupoExportacion() {
                 { id: "b", operacion: "ponerPasos", datos: { fecha: "2026-11-03", pasos: 500 }, hechoEn: "2026-11-03T09:00:00.000Z", motivo: "rechazada" },
                 { id: "c", operacion: "ponerSueno", datos: { fecha: "2026-11-04" }, hechoEn: "2026-11-04T07:00:00.000Z", motivo: "parado" },
               ]),
-              vacio: "[]", version: 3,
+              vacio: "[]", version: 4,
             }
           );
         },

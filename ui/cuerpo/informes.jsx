@@ -9,7 +9,7 @@
 //
 // La honestidad de siempre: una relación es una pista, nunca un hecho; con pocos datos, «aún no hay
 // suficiente»; sin causa ni consejo, y nada de esto cambia los objetivos. Los del ciclo solo salen con
-// perfil de mujer y se calculan en el móvil con el período del dispositivo, que no sale de aquí.
+// perfil de mujer y con días de regla apuntados; se calculan en el aparato con el período de la cuenta.
 // Los cálculos están en logica/informes.js (INFORMES) y logica/cuerpo-series.js.
 import React, { useState } from "react";
 import { Star, Wrench, ChevronRight } from "lucide-react";
@@ -117,7 +117,6 @@ function FilaInforme({ it, r, txt, favorito, onFavorito, onAbrir, idioma }) {
           <small style={{ fontFamily: FUENTE_TEXTO, fontSize: 11, fontWeight: 700, marginLeft: 5, color: "var(--ink-soft)" }}>{txt.sub}</small>
         </div>
         <div>
-          {it.local && <Chapa tipo="local">{t(idioma, "cuerpo.chapa.local")}</Chapa>}
           {txt.frase && <Chapa tipo={txt.frase.tipo}>{txt.frase.corto}</Chapa>}
         </div>
       </div>
@@ -146,7 +145,6 @@ function HojaInforme({ it, serie, objetivos, entreno, cuerpo, idioma, onCerrar }
       <div style={{ fontFamily: FUENTE_TITULOS, fontSize: 24, color: "var(--ink)", margin: "2px 0 4px" }}>
         {txt.cifra}<small style={{ fontFamily: FUENTE_TEXTO, fontSize: 11.5, fontWeight: 700, marginLeft: 6, color: "var(--ink-soft)" }}>{txt.sub}</small>
       </div>
-      {it.local && <Chapa tipo="local">{t(idioma, "cuerpo.chapa.local")}</Chapa>}
       <SelectorRango semanas={semanas} onCambiar={(s) => { setSemanas(s); setLectura(null); }} idioma={idioma} />
       {it.conPeriodo && (
         <Selector etiqueta={t(idioma, "cuerpo.graf.periodo")} opciones={[["dia", t(idioma, "cuerpo.periodo.dia")], ["semana", t(idioma, "cuerpo.periodo.semana")]]} valor={periodo} onCambiar={(p) => { setPeriodo(p); setLectura(null); }} />
@@ -225,7 +223,7 @@ export function InformesView({ data, datos, premium, entreno, cuerpo, idioma, on
           <div key={g}>
             <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 10.5, fontWeight: 700, color: "var(--mustard-dark)", textTransform: "uppercase", letterSpacing: 0.6, margin: "16px 4px 6px", display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
               {t(idioma, "cuerpo.inf.grupo." + g)}
-              {g === "ciclo" && <Chapa tipo="local">{t(idioma, "cuerpo.chapa.soloMujer")}</Chapa>}
+              {g === "ciclo" && <Chapa tipo="ciclo">{t(idioma, "cuerpo.chapa.soloMujer")}</Chapa>}
             </div>
             {items.map((it) => {
               const r = it.calc(serie, { semanas: SEMANAS_POR_DEFECTO, periodo: "dia", objetivos });

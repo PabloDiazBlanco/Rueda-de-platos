@@ -67,6 +67,14 @@ function leerUltimaPantalla() {
   }
 }
 
+function guardarUltimaPantalla(ultimas) {
+  try {
+    localStorage.setItem(CLAVE_ULTIMA_PANTALLA, JSON.stringify(ultimas));
+  } catch (e) {
+    // sin localStorage, el área solo se recuerda mientras la app esté abierta
+  }
+}
+
 export default function RuedaDePlatos() {
   // Destino actual y, opcionalmente, datos para él (la ficha de un ejercicio concreto, la ayuda con un
   // ejercicio ya indicado...). Las pantallas de siempre siguen usando setTab(destino), que es navegar
@@ -92,11 +100,15 @@ export default function RuedaDePlatos() {
     setUltimaPantalla((prev) => {
       if (prev[area] === destino) return prev;
       const siguiente = { ...prev, [area]: destino };
-      try {
-        localStorage.setItem(CLAVE_ULTIMA_PANTALLA, JSON.stringify(siguiente));
-      } catch (e) {
-        // sin localStorage, el área solo se recuerda mientras la app esté abierta
-      }
+      guardarUltimaPantalla(siguiente);
+      return siguiente;
+    });
+  }
+  // Al retirar el permiso del período, el aparato olvida también que lo último que se abrió en Cuerpo fue eso.
+  function olvidarPantalla(destino) {
+    setUltimaPantalla((prev) => {
+      const siguiente = Object.fromEntries(Object.entries(prev).filter(([, d]) => d !== destino));
+      guardarUltimaPantalla(siguiente);
       return siguiente;
     });
   }
@@ -279,7 +291,7 @@ export default function RuedaDePlatos() {
   const area = areaDe(tab);
   const hayPastilla = !!entreno.borrador && !entreno.sesionVisible;
   // `datos` (el hook): las pantallas que leen comidas de meses que no son el actual ni el anterior los piden con él (R4, S5b).
-  const ctx = { data, datos, idioma, premium, setTab, navegar, params, menuCompleto, menuSimple, catalogo, perfil, peso, despensa, entreno, cuerpo };
+  const ctx = { data, datos, idioma, premium, setTab, navegar, olvidarPantalla, params, menuCompleto, menuSimple, catalogo, perfil, peso, despensa, entreno, cuerpo };
 
   return (
     <Shell>

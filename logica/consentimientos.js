@@ -49,14 +49,15 @@ export const EDAD_MAXIMA = 120;
 // interés legítimo) ni llevan datos de salud: no hay nada que volver a firmar, pero sí que contar (`POLITICA_ACTUALIZADA`).
 export const VERSIONES = {
   terminos: "2026-11-10",
-  salud: "2026-11-10",
+  // La de diciembre: su texto decía que el período se quedaba en el móvil, y ahora va a la cuenta con un permiso propio.
+  salud: "2026-12-25",
 };
 
 // El día (`AAAA-MM-DD`) en que la política de privacidad cambió **de forma relevante**: qué sale del aparato, para qué, con
 // quién. La política promete que eso se avisa dentro de la app, y se hace con una línea discreta, una vez en cada aparato
 // (ui/comun/aviso-politica.jsx). Tiene que ser la misma fecha que enseña la política (`privacidad.actualizado`; un caso de
 // validacion/ lo comprueba) y la del día en que se publica: quien se haya dado de alta desde entonces ya leyó la nueva.
-export const POLITICA_ACTUALIZADA = "2026-12-24";
+export const POLITICA_ACTUALIZADA = "2026-12-25";
 
 // ¿Hay que decirle a esta cuenta, en este aparato, que la política ha cambiado? `registro`: sus firmas; `vista`: lo que este
 // aparato apuntó al enseñar el aviso (la fecha de la política de entonces). Con la firma de los términos, que se da con la
@@ -82,8 +83,8 @@ export function idsConsentimientos(versiones = VERSIONES) {
 // Versiones que **dejaron** de estar vigentes. **Al subir una versión de `VERSIONES`, la que había pasa aquí.** Las
 // firmas de antes se quedan en la cuenta como prueba de lo que se aceptó entonces, pero las reglas no dejan listar
 // la colección: sin esta lista nadie sabría su nombre, y «Descargar mis datos» (logica/exportacion.js) no las
-// incluiría. Vacía mientras ningún texto haya cambiado de fondo.
-export const VERSIONES_ANTERIORES = { terminos: [], salud: [] };
+// incluiría.
+export const VERSIONES_ANTERIORES = { terminos: [], salud: ["2026-11-10"] };
 
 // Todas las firmas que puede tener una cuenta, por el nombre de su documento: la edad, las vigentes y las de las
 // versiones anteriores, sin repetir. Las que no existan simplemente no se encuentran al leerlas.

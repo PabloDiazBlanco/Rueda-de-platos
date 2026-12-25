@@ -23,7 +23,7 @@ import { nombreEjercicio } from "entreno-nombres";
 import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
 import { formatoNumero, diaYMes, DIAS_CORTOS } from "../entreno/comun.jsx";
 import { useTodasLasSesiones } from "../entreno/ficha.jsx";
-import { leerPeriodoLocal } from "./periodo.jsx";
+import { listasDelPeriodo } from "periodo";
 
 export const COLORES_SERIE = ["var(--green)", "var(--citrus)", "var(--berry)", "var(--coffee)"];
 const TINTA = "var(--ink)";
@@ -435,7 +435,7 @@ const CHAPAS = {
   pista: ["var(--green-soft)", "var(--green-dark)"],
   nada: ["#efece3", SUAVE],
   poco: ["var(--mustard-soft)", "var(--mustard-dark)"],
-  local: ["var(--berry-soft)", "var(--berry)"],
+  ciclo: ["var(--berry-soft)", "var(--berry)"],
   premium: ["var(--mustard-soft)", "var(--mustard-dark)"],
 };
 export function Chapa({ tipo, children }) {
@@ -497,14 +497,16 @@ export function SelectorRango({ semanas, onCambiar, idioma }) {
 // ---------- La serie con los datos reales ----------
 // Junta todo lo que hace falta para los informes y el constructor: todas las sesiones (se leen todos los
 // meses al abrir, como la ficha de un ejercicio), los datos de la cuenta, el diario del cuerpo y, solo con
-// perfil de mujer, el período **de este dispositivo** (nunca sale de aquí).
+// perfil de mujer, el período de la cuenta (`cuerpo.periodo`; sin su permiso no hay ningún día). Se calcula en el aparato, y un día
+// apuntado en otro llega solo.
 // Las comidas van por meses desde R4 · S5b: se leen una vez los de la ventana de la serie (`useComidasDeLaVentana`, abajo).
 export function useSerieCuerpo({ data, datos, entreno, cuerpo }) {
   const { listo, sesiones, incompleto } = useTodasLasSesiones(entreno);
   const comidas = useComidasDeLaVentana(datos, data, entreno);
   const perfil = (data && data.perfil) || {};
   const esMujer = perfil.sexo === "mujer";
-  const periodo = useMemo(() => (esMujer ? leerPeriodoLocal() : null), [esMujer]);
+  const docPeriodo = cuerpo && cuerpo.periodo && cuerpo.periodo.doc;
+  const periodo = useMemo(() => (esMujer ? listasDelPeriodo(docPeriodo) : null), [esMujer, docPeriodo]);
   const diario = cuerpo && cuerpo.diario;
   // `sesiones` es una lista nueva en cada pintada (useTodasLasSesiones la junta de los meses y de la cola), así que no puede
   // ir en las dependencias: van los meses y la cola de los que sale. Hasta 15b-2 iba su longitud, y una corrección hecha en

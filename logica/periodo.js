@@ -15,6 +15,7 @@
 import { VERSIONES, exigirVersionConocida } from "versiones";
 import { gana, conSello } from "sincro-sellos";
 import { APLICADA, HECHA, DESCARTADA } from "sincro-operaciones";
+import { VERSION_TEXTO_PERIODO, siguienteFirmaAlDar, siguienteFirmaAlRetirar } from "consentimientos";
 
 // La versión vive en logica/versiones.js, con las de las claves de la nube (R12): subirla es cambiarla allí.
 export const VERSION_PERIODO = VERSIONES.periodo;
@@ -286,4 +287,63 @@ export function queHacerConLaCopia(doc) {
   const { activo, firma, desde } = permisoDelPeriodo(doc);
   if (!firma) return "esperar";
   return activo && desde === 1 ? "subir" : "borrar";
+}
+
+// ---------- Dar, retirar y la copia del móvil, paso a paso ----------
+// El orden de los pasos es lo delicado: van contra el servidor y se pueden cortar en cualquiera. Todo les llega de fuera, como al
+// motor su `entorno`, para que validacion/ los corte donde quiera:
+// - `firmar(decidir)`: una transacción sobre el libro de firmas. Lee la última (`{ n, accion, version }` o null), llama a
+//   `decidir(ultima)` y, si devuelve una firma, la escribe. Da `{ firmada, ultima }`, con la que queda como última. Puede
+//   repetir `decidir` si otro aparato firma a la vez. Sin conexión, lanza (auth-bootstrap.jsx, `firmarPeriodo`);
+// - `directa(op, args)`: la del motor;
+// - `permiso`: el del documento que se está viendo (`permisoDelPeriodo`).
+// Los tres lanzan si falta la conexión, y repetirlos no hace daño: cada uno sigue donde se quedó.
+
+// Dar permiso: 1) firmar, cada firma en su transacción, hasta que no falte ninguna; 2) activar, con el número **y la versión** de
+// la última. Subir lo del móvil va aparte (`atenderCopiaPeriodo`), cuando el permiso ya se ve.
+// `dado: false`: otro aparato lo ha retirado entre la firma y la activación, y no hay permiso. Con `dado: true` el calendario
+// tampoco puede salir todavía: marcar se descartaría hasta que el documento con la firma `firma` llegue a este aparato.
+export async function darPermisoPeriodo({ permiso, firmar, directa, version = VERSION_TEXTO_PERIODO }) {
+  let r;
+  do {
+    r = await firmar((ultima) => siguienteFirmaAlDar(ultima, permiso, version));
+  } while (r.firmada);
+  const { resultado } = await directa("activarPeriodo", { version: r.ultima.version, firma: r.ultima.n });
+  return { dado: resultado !== DESCARTADA, firma: r.ultima.n };
+}
+
+// Retirarlo: 1) borrar; 2) firmar la retirada. **En ese orden**: si se corta en medio, los datos ya no están, que es lo que se ha
+// pedido, y la firma la completa `completarRetiradaPeriodo`. Da false si no se ha borrado porque el permiso ya es otro (alguien
+// lo ha vuelto a dar): entonces **no se firma nada**, porque esa retirada dejaría el libro diciendo que no hay permiso con el
+// permiso puesto.
+export async function retirarPermisoPeriodo({ permiso, firmar, directa }) {
+  const { ultima } = await firmar(() => null);
+  const n = ultima ? ultima.n : 0;
+  const { resultado } = await directa("borrarPeriodo", { desde: permiso.desde, firma: n });
+  if (resultado === DESCARTADA) return false;
+  await firmar((u) => siguienteFirmaAlRetirar(u, permisoTrasBorrar(permiso, n)));
+  return true;
+}
+
+// Al abrir Ajustes → Privacidad: si se borró y no se llegó a firmar la retirada, se firma ahora. Sin permiso retirado no hay nada
+// que mirar, y el libro ni se lee.
+export async function completarRetiradaPeriodo({ permiso, firmar }) {
+  if (permiso.activo || !permiso.firma) return;
+  await firmar((ultima) => siguienteFirmaAlRetirar(ultima, permiso));
+}
+
+// La copia que quede en el móvil, según `queHacerConLaCopia`. `leerCopia()` da `{ texto, regla, relaciones }` o null, y
+// `quitarCopia(texto)` la quita **solo si sigue siendo ese texto**: otra pestaña con la app sin actualizar puede haberla cambiado
+// mientras subía, y lo nuevo no se ha subido. Que el servidor conteste basta para quitarla: cada día ha entrado o ya estaba
+// decidido en la cuenta. Si dice «descartada», el permiso acaba de cambiar: se deja, y se decide cuando llegue el documento.
+export async function atenderCopiaPeriodo({ doc, leerCopia, quitarCopia, directa }) {
+  const que = queHacerConLaCopia(doc);
+  const copia = que === "esperar" ? null : leerCopia();
+  if (!copia) return;
+  const { texto, regla, relaciones } = copia;
+  if (que === "subir" && regla.length + relaciones.length) {
+    const { resultado } = await directa("importarPeriodo", { regla, relaciones });
+    if (resultado === DESCARTADA) return;
+  }
+  quitarCopia(texto);
 }

@@ -264,19 +264,19 @@ const EXPLICACION = {
     "Copia de todos los datos que FoodDraft guarda sobre ti en sus servidores, a fecha de «exportadoEl». «cuenta» es tu " +
     "cuenta de acceso; «ficha», el estado de la suscripción premium y los contadores de uso; «documentos», todo lo " +
     "demás: cada «keys/rueda-de-platos:…» es una parte de la app (perfil, catálogo y peso en data-v1, menús, despensa, " +
-    "entreno, sueño y pasos...), y su «value» es lo que guarda. Qué es cada campo: " + URL_DICCIONARIO + ". Los campos " +
+    "entreno, sueño y pasos, período...), y su «value» es lo que guarda. Qué es cada campo: " + URL_DICCIONARIO + ". Los campos " +
     "que empiezan por «_» (_sellos, _aplicadas...) son técnicos: la app los usa para juntar los cambios de varios " +
-    "aparatos y no dicen nada de ti. No incluye lo que la app guarda solo en tu aparato (el período): está en el " +
-    "aparato y se descarga desde la app. Los datos de pago de la suscripción (facturas, tarjeta) los guarda Stripe por " +
+    "aparatos. Pueden llevar en su nombre el día y el dato que cambió. No incluye lo que quede solo en tu aparato, como un " +
+    "cambio que aún no se haya enviado. Los datos de pago de la suscripción (facturas, tarjeta) los guarda Stripe por " +
     "encargo de FoodDraft: si los quieres, pídelo y te los mandamos.",
   en:
     "A copy of all the data FoodDraft keeps about you on its servers, as of «exportadoEl». «cuenta» is your sign-in " +
     "account; «ficha», your premium subscription status and usage counters; «documentos», everything else: each " +
     "«keys/rueda-de-platos:…» is one part of the app (profile, catalogue and weight in data-v1, menus, pantry, training, " +
-    "sleep and steps...), and its «value» is what it stores. What each field means (in Spanish): " + URL_DICCIONARIO +
+    "sleep and steps, period...), and its «value» is what it stores. What each field means (in Spanish): " + URL_DICCIONARIO +
     ". Fields starting with «_» (_sellos, _aplicadas...) are technical: the app uses them to merge changes from several " +
-    "devices and they say nothing about you. It does not include what the app keeps only on your device (the period " +
-    "tracker): download it from the app. Subscription payment data (invoices, card) is kept by Stripe on FoodDraft's " +
+    "devices. Their names may include the day and the item that changed. It does not include what is only on your device, " +
+    "such as a change that hasn't been sent yet. Subscription payment data (invoices, card) is kept by Stripe on FoodDraft's " +
     "behalf: ask us if you want it.",
 };
 

@@ -12,8 +12,8 @@
 //      cada ejercicio (Epley, entreno-calculo.js), series por músculo y récords (los que tiene hoy el índice,
 //      por la fecha en que se hicieron);
 //    - sueño y pasos: el diario del cuerpo (cuerpo-diario.js);
-//    - fase del ciclo: del período, **solo si se pasa** (vive en el dispositivo y solo se pasa con perfil de
-//      mujer; ver ui/cuerpo/periodo.jsx). Nunca se guarda ni se manda a ninguna parte desde aquí.
+//    - fase del ciclo: del período, **solo si se pasa** (vive en la cuenta, con su permiso propio, y solo se pasa con
+//      perfil de mujer; ver ui/cuerpo/graficas.jsx). Desde aquí no se guarda ni se manda a ninguna parte.
 //    Un hueco es `null` («sin dato»), nunca un 0 inventado: 0 solo cuando de verdad fue 0 (0 entrenos una
 //    semana en la que ya se usaba el registro de entreno, 0 comidas marcadas un día en que ya se marcaban).
 //
@@ -189,15 +189,14 @@ export function construirSerie(ctx) {
 
 // ---------- Variables ----------
 // agg: cómo se resume una semana (media de los días con dato, suma, máximo o «delta»: la media de esta semana
-// menos la de la anterior). `cat`: variable de categorías. `local`: solo en el móvil (el ciclo). `ref`: la
-// clave de los objetivos del día que hace de raya mostaza (la referencia del criterio de gráficas).
+// menos la de la anterior). `cat`: variable de categorías. `ref`: la clave de los objetivos del día que hace de raya mostaza (la referencia del criterio de gráficas).
 const BASE = [
   { id: "peso", grupo: "cuerpo", unidad: "kg", dec: 1, agg: "media", dia: (d) => d.peso },
   { id: "dPeso", grupo: "cuerpo", unidad: "kg", dec: 1, agg: "delta", soloSemana: true, dia: (d) => d.peso },
   { id: "sueno", grupo: "cuerpo", unidad: "h", dec: 1, agg: "media", dia: (d) => d.sueno },
   { id: "calidad", grupo: "cuerpo", unidad: "/10", dec: 1, agg: "media", dia: (d) => d.calidad },
   { id: "pasos", grupo: "cuerpo", unidad: "pasos", dec: 0, agg: "media", dia: (d) => d.pasos },
-  { id: "fase", grupo: "cuerpo", cat: FASES, local: true, dia: (d) => d.fase },
+  { id: "fase", grupo: "cuerpo", cat: FASES, dia: (d) => d.fase },
   { id: "kcal", grupo: "comida", unidad: "kcal", dec: 0, agg: "media", ref: "kcal", dia: (d) => d.kcal },
   { id: "prot", grupo: "comida", unidad: "g", dec: 0, agg: "media", ref: "prot", dia: (d) => d.prot },
   { id: "hidr", grupo: "comida", unidad: "g", dec: 0, agg: "media", ref: "carb", dia: (d) => d.hidr },

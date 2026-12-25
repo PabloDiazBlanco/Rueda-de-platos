@@ -170,7 +170,7 @@ function grupoLugar() {
           await Promise.all(rutas.map(async (r) => {
             const res = await fetch("../" + r, { cache: "no-cache" });
             if (!res.ok) throw new Error(`${r}: ${res.status}`);
-            if (/\b(?:leerPeriodoLocal|cicloDia|iniciosDeRegla|listasDelPeriodo|permisoDelPeriodo|queHacerConLaCopia|opDiaPeriodo|CLAVE_PERIODO|pidePermisoPeriodo|siguienteFirmaAlDar|siguienteFirmaAlRetirar)\b/.test(await res.text())) usan.push(r);
+            if (/\b(?:leerCopiaPeriodo|quitarCopiaPeriodo|darPermisoPeriodo|retirarPermisoPeriodo|completarRetiradaPeriodo|atenderCopiaPeriodo|cicloDia|iniciosDeRegla|listasDelPeriodo|permisoDelPeriodo|queHacerConLaCopia|opDiaPeriodo|CLAVE_PERIODO|pidePermisoPeriodo|siguienteFirmaAlDar|siguienteFirmaAlRetirar)\b/.test(await res.text())) usan.push(r);
           }));
           const libres = usan.filter((r) => !ARCHIVOS_SIN_LUGAR.includes(r) && !ARCHIVOS_SIN_LINEA.includes(r) && !r.startsWith("ui/cuerpo/"));
           return comparar({ libres: libres.join(","), encuentra: usan.includes("logica/periodo.js") && usan.includes("ui/cuerpo/periodo.jsx"), existen: [...ARCHIVOS_SIN_LUGAR, ...ARCHIVOS_SIN_LINEA].filter((r) => !rutas.includes(r)).join(",") }, { libres: "", encuentra: true, existen: "" });

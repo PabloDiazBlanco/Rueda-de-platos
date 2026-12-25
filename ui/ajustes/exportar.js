@@ -21,7 +21,8 @@
 //   `datos.comidasCompletadas`, donde siempre (D4 del diseño de S5): el archivo no cambia de forma.
 // - La ficha de la cuenta, las firmas, el buzón y lo de Authentication: `window.leerCuentaParaExportar`
 //   (auth-bootstrap.jsx), leídos del servidor en el momento.
-// - El período, del aparato (`leerPeriodoLocal`, ui/cuerpo/periodo.jsx): nunca sube a la nube.
+// - El período, del servidor, como las demás claves del motor; y aparte, lo que quede en el aparato de antes de que subiera a la
+//   cuenta (`leerCopiaPeriodo`, ui/cuerpo/periodo.jsx).
 // - **Lo que va por el motor de sincronización** (R4, subtarea S1b; diseño §5.11): antes de nada se envía lo que esté
 //   esperando en la cola del aparato y se espera a que salga (`motor.esperarEnvio`), para no exportar como guardado algo
 //   que aún no lo está. Si no sale (sin conexión), la descarga falla como cualquier otra lectura. Después, sus claves (los
@@ -46,11 +47,12 @@ import { claveMes, mesDe, mesesDelIndice, migrarCatalogo, leerCopiasViejasEntren
 import { fechaLocal } from "entreno-calculo";
 import { zonaDelAparato } from "decisiones";
 import { PATRONES_COMIDAS, claveMesComidas, mesDeFechaComida, mesesParaExportar, datosConComidas } from "comidas-meses";
-import { leerPeriodoLocal } from "../cuerpo/periodo.jsx";
+import { CLAVE_PERIODO, CLAVES_PERIODO } from "periodo";
+import { leerCopiaPeriodo } from "../cuerpo/periodo.jsx";
 
 // Las claves del motor que se exportan, con la migración que les aplica el motor (la de los datos principales también pone
 // los ids que falten, derivados del contenido: los mismos que se ven en pantalla).
-const MIGRACIONES = { ...CLAVES_CUERPO, ...CLAVES_DATOS, ...CLAVES_MENUS, ...CLAVES_DESPENSA };
+const MIGRACIONES = { ...CLAVES_CUERPO, ...CLAVES_DATOS, ...CLAVES_MENUS, ...CLAVES_DESPENSA, ...CLAVES_PERIODO };
 
 // Las claves del motor tal como están en el servidor, con su migración de siempre (`null` la que aún no existe). Un JSON
 // roto lanza: la descarga falla en vez de salir sin esos datos. Se leen con una **transacción de solo lectura** y no con
@@ -161,6 +163,14 @@ function descargar(blob, nombre) {
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
+// Lo que quede del período en este aparato sin subir, solo si tiene días. Estricto: una copia de una versión más nueva de la app (R12)
+// hace fallar la descarga en vez de salir vacía.
+function copiaDelAparato() {
+  const copia = leerCopiaPeriodo({ estricto: true });
+  if (!copia || !(copia.regla.length + copia.relaciones.length)) return null;
+  return { regla: copia.regla, relaciones: copia.relaciones };
+}
+
 // Todo se lee del servidor (desde S4b, también la despensa: ningún hook hace falta). Devuelve { nombre } si se ha descargado.
 // Lanza un error con `lectura: true` si no se ha podido leer algo (normalmente, sin conexión); cualquier otro error, tal cual.
 export async function descargarTodosMisDatos(idioma) {
@@ -169,6 +179,7 @@ export async function descargarTodosMisDatos(idioma) {
   let datos;
   let diario;
   let favoritos;
+  let periodo;
   let menus;
   let despensa;
   let cambiosSinGuardar;
@@ -180,10 +191,10 @@ export async function descargarTodosMisDatos(idioma) {
     let delMotor;
     [entreno, cuenta, datos, delMotor] = await Promise.all([
       leerEntrenoDelServidor(delMotorSinGuardar), window.leerCuentaParaExportar(), leerDatosDelServidor(delMotorSinGuardar),
-      leerClavesDelServidor([CLAVE_DIARIO, CLAVE_FAVORITOS, MENUS.completo.menu, MENUS.completo.historial, MENUS.simple.menu, MENUS.simple.historial, CLAVE_DESPENSA]),
+      leerClavesDelServidor([CLAVE_DIARIO, CLAVE_FAVORITOS, MENUS.completo.menu, MENUS.completo.historial, MENUS.simple.menu, MENUS.simple.historial, CLAVE_DESPENSA, CLAVE_PERIODO]),
     ]);
     let completo, historialCompleto, simple, historialSimple, guardada;
-    [diario, favoritos, completo, historialCompleto, simple, historialSimple, guardada] = delMotor;
+    [diario, favoritos, completo, historialCompleto, simple, historialSimple, guardada, periodo] = delMotor;
     despensa = despensaParaExportar(guardada);
     menus = { completo: menuParaExportar(completo, historialCompleto), simple: menuParaExportar(simple, historialSimple) };
     cambiosSinGuardar = [...delMotorSinGuardar, ...copiasViejasDelEntreno(motor)];
@@ -204,9 +215,8 @@ export async function descargarTodosMisDatos(idioma) {
     menus,
     despensa,
     entreno,
-    cuerpo: { diario, favoritos },
-    // Estricto: un período de una versión más nueva de la app (R12) hace fallar la descarga en vez de salir vacío.
-    periodo: leerPeriodoLocal({ estricto: true }),
+    cuerpo: { diario, favoritos, periodo },
+    copiaPeriodo: copiaDelAparato(),
     cambiosSinGuardar,
   });
   const archivos = archivosExportacion(exportacion, idioma);
