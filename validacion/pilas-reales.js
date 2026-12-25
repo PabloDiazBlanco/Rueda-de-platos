@@ -16,6 +16,8 @@ export const MENSAJE = "marca http://127.0.0.1:8420/ui/falso.jsx:1:2\n    at fal
 // En Firefox y Safari la pila no lleva el mensaje, y los que ponía el navegador no se apuntaron.
 const SIN_GUARDAR = "el mensaje del navegador";
 
+const DE_REACT = "React.Children.only expected to receive a single React element child.";
+
 export const PILAS = {
   "chrome · arranque.sinc": { name: "TypeError", message: MENSAJE, stack: "TypeError: " + MENSAJE + "\n    at deDentro (auth-bootstrap.jsx:2558:13)\n    at Object.sinc (auth-bootstrap.jsx:2560:5)\n    at eval (eval at evaluate (:370:30), <anonymous>:5:48)\n    at UtilityScript.evaluate (<anonymous>:372:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)" },
   "chrome · arranque.propio": { name: "Nombre raro", message: MENSAJE, stack: "Nombre raro: " + MENSAJE + "\n    at Object.propio (auth-bootstrap.jsx:2563:15)\n    at eval (eval at evaluate (:370:30), <anonymous>:5:48)\n    at UtilityScript.evaluate (<anonymous>:372:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)" },
@@ -96,6 +98,10 @@ export const PILAS = {
   "chrome · arranque sin sourceURL": { name: "TypeError", message: MENSAJE, stack: "TypeError: " + MENSAJE + "\n    at deDentro (<anonymous>:2558:13)\n    at Object.sinc (<anonymous>:2560:5)\n    at eval (eval at evaluate (:370:30), <anonymous>:5:48)\n    at UtilityScript.evaluate (<anonymous>:372:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)" },
   "firefox · arranque sin sourceURL": { name: "TypeError", message: MENSAJE, stack: "deDentro@http://127.0.0.1:8420/index.html line 3 > injectedScript:2558:13\nsinc@http://127.0.0.1:8420/index.html line 3 > injectedScript:2560:5\n@debugger eval code line 370 > eval:5:48\nevaluate@debugger eval code:372:16\n@debugger eval code:1:44\n@debugger eval code:1:62\n" },
   "safari · arranque sin sourceURL": { name: "TypeError", message: MENSAJE, stack: "deDentro@http://127.0.0.1:8420/index.html:2558:26\nsinc@http://127.0.0.1:8420/index.html:2560:13\n@\nevaluate@\n@" },
+  // De cuando las librerías se sirven desde nuestra web (librerias/): el fallo lo lanza React y lo llama logica/comun.js. Sacadas
+  // igual, con ci/pruebas/interfaz.spec.mjs, que las escribe en su registro (diciembre de 2026, los mismos Chromium y WebKit).
+  "chrome · libreria": { name: "Error", message: DE_REACT, stack: "Error: " + DE_REACT + "\n    at Object.only (http://127.0.0.1:8420/librerias/react-18.3.1/react.production.min.js:25:289)\n    at Module.fallaDentroDeReact (http://127.0.0.1:8420/logica/comun.js:34:60)\n    at eval (eval at evaluate (:370:30), <anonymous>:34:13)\n    at async <anonymous>:381:23" },
+  "safari · libreria": { name: "Error", message: DE_REACT, stack: "only@http://127.0.0.1:8420/librerias/react-18.3.1/react.production.min.js:25:294\nfallaDentroDeReact@http://127.0.0.1:8420/logica/comun.js:34:64\n@\n@" },
 };
 
 // Lo que dice cada uno de sí mismo.

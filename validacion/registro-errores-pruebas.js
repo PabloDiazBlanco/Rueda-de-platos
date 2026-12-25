@@ -94,6 +94,14 @@ function grupoLugar() {
         },
       },
       {
+        // Las librerías se sirven desde nuestra misma web, pero no son archivos nuestros: se saltan y sale quien las llamó.
+        nombre: "Pilas de verdad: un fallo lanzado dentro de React (librerias/) dice el archivo nuestro que lo llamó, en Chrome y en Safari",
+        ejecutar: () => comparar(
+          { chrome: lugar(PILAS["chrome · libreria"]), safari: lugar(PILAS["safari · libreria"]) },
+          { chrome: "logica/comun.js:34:60", safari: "logica/comun.js:34:64" }
+        ),
+      },
+      {
         // El mensaje de las pilas de verdad ya imita una. Aquí, además: cambiado después de crear el error (la pila lleva el de
         // antes, que no se puede quitar), vacío, y uno que empieza como una línea de Firefox. Ninguno da una ruta inventada.
         nombre: "Un mensaje que imita una pila no se confunde con ella, tampoco si se cambia después; ante la duda, sin lugar",
