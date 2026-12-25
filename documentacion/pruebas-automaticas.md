@@ -436,7 +436,7 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
   un toque sin conexión que se descarta y se avisa; sin conexión no se firma ni se borra nada, tampoco al volver la red; con perfil de
   hombre se puede borrar; y un documento estropeado no impide abrir la app. El registro de errores no recibe nada que lo cuente.
   Con la red cortada en un punto concreto (`cortar`, por lo que lleva dentro cada escritura): la copia que no sube lo dice y sube al volver
-  la red, el borrado que se queda sin firmar se firma al abrir Ajustes, el que no contesta deja cerrar la ventana a los 20 s, y con ella
+  la red (o cuando esta contesta por fin, si ni contestaba ni fallaba: `retener`), el borrado que se queda sin firmar se firma al abrir Ajustes, el que no contesta deja cerrar la ventana a los 20 s, y con ella
   abierta mientras el otro aparato vuelve a dar permiso no se borra lo nuevo sin decirlo.
 - `sueno-pasos.spec.mjs` (el sueño de 0 a 24 h y los pasos de otros días): una noche de 2 h y otra de 13 h, guardadas y vistas tal cual en
   los dos aparatos y en la descarga, con un tercero **sin actualizar** (la app de ahora, con la versión 1 del diario en
