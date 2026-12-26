@@ -1,7 +1,8 @@
 // La web de verdad, después de publicar (punto 19 de la etapa 5; documentacion/pruebas-automaticas.md, «La web
 // publicada»). «Calidad» prueba el commit antes de publicarlo, en una copia; esto mira lo que reciben los usuarios:
 // 1. Espera a que index.html traiga una fecha `Last-Modified` de esta publicación.
-// 2. Compara cada archivo de la app que sirve la web con el del commit.
+// 2. Compara cada archivo de la app que sirve la web con el del commit. Uno no está en el commit: codigo-traducido.json, que
+//    se genera al publicar. Se genera aquí otra vez, y tiene que salir idéntico.
 // 3. Abre las tres páginas sin sesión en la dirección real (pruebas/arranque.spec.mjs).
 //
 // Lo lanza .github/workflows/web-publicada.yml tras cada publicación, y a mano `npm run publicada` (en ci/) mira lo que
@@ -16,10 +17,12 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { esDeLaApp } from "./archivos-de-la-app.mjs";
 import { publicacionesConExito, enUTC } from "./que-habia-publicado.mjs";
+import { traducir } from "./traducir.mjs";
 import { alResumen } from "./pruebas/ayudas.mjs";
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
@@ -97,6 +100,38 @@ export function archivosDelCommit(commit, raiz = RAIZ) {
 // con el del commit, los bytes son los mismos.
 export function idDeGit(contenido) {
   return createHash("sha1").update(`blob ${contenido.length}\0`).update(contenido).digest("hex");
+}
+
+// El contenido de esos archivos: { ruta: bytes }. De una vez, porque uno a uno serían ~180 procesos.
+export function contenidosDe(archivos, raiz = RAIZ) {
+  const lote = execFileSync("git", ["cat-file", "--batch"], { cwd: raiz, input: archivos.map((a) => a.id).join("\n") + "\n", maxBuffer: 256 * 1024 * 1024 });
+  const contenidos = {};
+  let desde = 0;
+  for (const { ruta, bytes } of archivos) {
+    const inicio = lote.indexOf("\n", desde) + 1; // cada uno lleva delante una línea con su identificador y su tamaño
+    contenidos[ruta] = lote.subarray(inicio, inicio + bytes);
+    desde = inicio + bytes + 1;
+  }
+  return contenidos;
+}
+
+// Los mismos archivos, pero con codigo-traducido.json como se publica y no como está en el commit (vacío). Las fuentes, el
+// cargador y Babel salen también del commit, en una carpeta temporal: los de esta carpeta pueden tener cambios sin subir.
+export async function comoSePublican(archivos, raiz = RAIZ) {
+  const traducido = archivos.find((a) => a.ruta === "codigo-traducido.json");
+  if (!traducido) return archivos; // un commit de antes de que existiera
+  const carpeta = fs.mkdtempSync(path.join(os.tmpdir(), "commit-"));
+  try {
+    for (const [ruta, contenido] of Object.entries(contenidosDe(archivos, raiz))) {
+      const destino = path.join(carpeta, ruta);
+      fs.mkdirSync(path.dirname(destino), { recursive: true });
+      fs.writeFileSync(destino, contenido);
+    }
+    const generado = Buffer.from(await traducir(carpeta));
+    return archivos.map((a) => (a === traducido ? { ...a, id: idDeGit(generado), bytes: generado.length } : a));
+  } finally {
+    fs.rmSync(carpeta, { recursive: true, force: true });
+  }
 }
 
 // 2. La comparación. Cada archivo tiene su propia copia en Pages, así que pueden llegar unos nuevos y otros viejos: cada
@@ -182,7 +217,7 @@ async function principal() {
   if (relevo) return avisarRelevo(commit, relevo);
   console.log(`Publicado: ${commit.slice(0, 7)}, a las ${enUTC(creada)}. Se comprueba ${WEB}`);
   try {
-    const archivos = archivosDelCommit(commit);
+    const archivos = await comoSePublican(archivosDelCommit(commit));
     const fecha = await esperarPublicacion({ web: WEB, desde: creada, hasta });
     console.log(`1. index.html ya es de esta publicación (${enUTC(fecha)}). ${tardado()}`);
     const cuantos = await compararArchivos({ web: WEB, archivos, hasta });

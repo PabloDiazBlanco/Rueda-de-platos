@@ -2,7 +2,7 @@
 // Tres grupos («proyectos» de Playwright), que se lanzan por separado:
 // - «navegador» (15b-1): validacion/ sin pantalla, el arranque de las páginas que abre la gente, la interfaz y las librerías con
 //   el service worker (pruebas/). Sin sesión y sin Firebase: `npx playwright test --project navegador`.
-// - «webkit»: de esas, el arranque y la interfaz en WebKit, el motor de Safari. No sustituye a un iPhone, pero las librerías
+// - «webkit»: de esas, el arranque, la interfaz y el código ya traducido en WebKit, el motor de Safari. No sustituye a un iPhone, pero las librerías
 //   salen de archivos nuestros y de direcciones del importmap, y Safari podría tratarlos de otra manera. Solo en GitHub: en el
 //   ordenador hay que descargar WebKit antes (`npx playwright install webkit`).
 // - «app» (15b-3): la app con sesión, contra los emuladores de Firebase (pruebas-app/): dos ventanas, sin conexión,
@@ -69,7 +69,7 @@ export default defineConfig({
   // lance por descuido las pruebas con cuentas (las de «app») contra producción.
   projects: PUBLICADA ? [{ name: "publicada", testDir: "pruebas", testMatch: "arranque.spec.mjs", use: { ...devices["Desktop Chrome"] } }] : [
     { name: "navegador", testDir: "pruebas", use: { ...devices["Desktop Chrome"] } },
-    { name: "webkit", testDir: "pruebas", testMatch: ["arranque.spec.mjs", "interfaz.spec.mjs"], use: { ...devices["Desktop Safari"] } },
+    { name: "webkit", testDir: "pruebas", testMatch: ["arranque.spec.mjs", "interfaz.spec.mjs", "traducido.spec.mjs"], use: { ...devices["Desktop Safari"] } },
     {
       name: "app",
       testDir: "pruebas-app",

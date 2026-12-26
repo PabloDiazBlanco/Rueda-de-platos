@@ -13,7 +13,9 @@
 //
 // Esta misma prueba abre después las páginas en la web de verdad, tras cada publicación (web-publicada.mjs, grupo
 // «publicada» de playwright.config.mjs). Ahí hay una diferencia: index.html carga App Check con reCAPTCHA (en local no),
-// y a un navegador automático reCAPTCHA puede negarle el permiso. Sus errores se enseñan, pero no hacen fallar.
+// y a un navegador automático reCAPTCHA puede negarle el permiso. Sus errores se enseñan, pero no hacen fallar. Y ahí se carga además la
+// interfaz (no necesita sesión), para mirar que la web de verdad abre sin Babel (documentacion/arquitectura.md, «Publicar ya
+// traducido»): si dejara de aprovechar lo ya traducido, abriría igual, mucho más despacio y sin ningún error.
 
 import { test, expect } from "@playwright/test";
 import { vigilarErrores, esperar, alResumen, esDeAppCheck } from "./ayudas.mjs";
@@ -68,6 +70,13 @@ for (const { ruta, que, pintada } of PAGINAS) {
     const llega = !!espera.valor;
     // Un momento más, por si algo falla justo después de pintar.
     if (llega) await page.waitForTimeout(1000);
+    const mirarBabel = llega && ruta === "/index.html" && info.project.name === "publicada";
+    const babel = mirarBabel && (await page.evaluate(async () => {
+      const { cargarApp, USAR_TRADUCIDO } = await import("cargador-ui");
+      const enLaBienvenida = !!window.Babel;
+      await cargarApp();
+      return { conTraducido: !!USAR_TRADUCIDO, enLaBienvenida, enLaInterfaz: !!window.Babel };
+    }));
     const tolerados = info.project.name === "publicada" ? vigilancia.errores.filter(esDeAppCheck) : [];
     const errores = vigilancia.errores.filter((e) => !tolerados.includes(e));
 
@@ -90,5 +99,7 @@ for (const { ruta, que, pintada } of PAGINAS) {
     expect(llega, informe).toBe(true);
     expect(errores, informe).toEqual([]);
     expect([...deFuera], "pedido a otras webs").toEqual([]);
+    // Con el interruptor del cargador apagado (la vuelta atrás), traduce Babel, y está bien.
+    if (mirarBabel) expect(babel, "si la web ha cargado Babel").toEqual({ ...babel, enLaBienvenida: !babel.conTraducido, enLaInterfaz: !babel.conTraducido });
   });
 }

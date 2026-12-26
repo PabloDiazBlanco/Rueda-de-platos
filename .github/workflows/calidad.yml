@@ -226,7 +226,7 @@ jobs:
           path: ci/playwright-report/
           retention-days: 14
 
-  # El arranque y la interfaz en WebKit, el motor de Safari: el único navegador de los iPhone. No es un iPhone de verdad, pero
+  # El arranque, la interfaz y el código ya traducido en WebKit, el motor de Safari: el único navegador de los iPhone. No es un iPhone de verdad, pero
   # sí el que lee de otra manera los módulos, el importmap y las pilas de los errores. validacion/ y el service worker, no:
   # corren en Chromium, arriba.
   safari:
@@ -433,7 +433,17 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      # Antes de quitar ci/, que es donde está: qué archivos son de la app, para mirarlos al final.
+      # La misma versión con la que web-publicada.yml lo genera otra vez para comparar. Y las antiguas no saben importar
+      # cargador-ui.js, que es un módulo sin decirlo en su nombre.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      # Rellena codigo-traducido.json, que en el repositorio está vacío (documentacion/arquitectura.md, «Publicar ya
+      # traducido»). Antes de quitar ci/, que es donde está, y antes de Jekyll, que deja `_site` a nombre de root. Si un
+      # archivo falta o no se puede traducir, falla y no se publica. No instala nada: usa el Babel de librerias/.
+      - name: Traducir la interfaz
+        run: node ci/traducir.mjs
+      # También antes de quitar ci/: qué archivos son de la app, para mirarlos al final.
       - name: Qué archivos son de la app
         run: node ci/archivos-de-la-app.mjs > "$RUNNER_TEMP/archivos-de-la-app"
       # ci/ y .github/ no son parte de la web (D3). .github/ ya lo dejaría fuera Jekyll (empieza por punto); ci/ no.

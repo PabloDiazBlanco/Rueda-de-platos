@@ -133,7 +133,8 @@ test("sin conexión: abre y carga la interfaz con lo guardado", async ({ context
   await page.goto("./index.html");
   await bienvenida(page);
   expect(await cargarInterfaz(page)).toEqual(CARGADA);
-  expect(vigilancia.errores.filter((e) => !/ERR_INTERNET_DISCONNECTED/.test(e))).toEqual([]);
+  // Lo ya traducido no se guarda para abrir sin conexión: si no llega, traduce el Babel del aparato.
+  expect(vigilancia.errores.filter((e) => !/ERR_INTERNET_DISCONNECTED|codigo-traducido\.json/.test(e))).toEqual([]);
 });
 
 test("un error del servidor en un archivo nuestro no borra la copia buena; lo nuevo y correcto, sí la sustituye", async ({ context }) => {
