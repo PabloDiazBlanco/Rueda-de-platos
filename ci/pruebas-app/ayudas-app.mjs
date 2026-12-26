@@ -51,9 +51,6 @@ const NUBE_DE_FIREBASE = /gstatic\.com\/firebasejs|googleapis\.com|firebaseio\.c
 // (`comprobarAlFinal({ admitidos })`), y aun así salen en el resumen.
 export const ERRORES_SIN_CONEXION = [/ERR_INTERNET_DISCONNECTED/, /Could not reach Cloud Firestore backend/];
 
-// El único aviso de la consola que no dice nada: el de Babel en el navegador (CLAUDE.md lo admite).
-const AVISO_DE_BABEL = /in-browser Babel transformer/;
-
 // Lo que tarda como mucho en llegar un cambio de un aparato al otro (o al emulador). A mano, «en unos segundos»: el motor
 // envía ~1 s después del cambio y la escucha del otro aparato lo recibe al momento; el margen es para una máquina lenta.
 // Un cambio que no llega en 20 s se ha quedado esperando algo (los avisos de la consola dicen qué), no es lentitud.
@@ -256,7 +253,7 @@ export const test = base.extend({
         contexto,
         paginas: [],
         // Una pestaña nueva en este aparato (comparte la sesión y lo guardado en el navegador con las demás del aparato).
-        // Además de sus errores, apunta los avisos de la app (`console.warn`, menos el de Babel), con los segundos desde
+        // Además de sus errores, apunta los avisos de la app (`console.warn`), con los segundos desde
         // el principio de la prueba: no hacen fallar nada, pero dicen qué esperaba el motor («No se puede escuchar… se
         // reintenta en 5 s», un envío que falla y se reintenta...). Van al informe de cada prueba y, si falla, al resumen
         // (revisión de 15b-3a, S2: un fallo de la prueba 3 se paró ~18 s, y sin ellos no se sabía por qué).
@@ -265,7 +262,7 @@ export const test = base.extend({
           const etiqueta = `${nombre}${aparato.paginas.length ? aparato.paginas.length + 1 : ""}`;
           const avisos = [];
           pagina.on("console", (mensaje) => {
-            if (mensaje.type() !== "warning" || AVISO_DE_BABEL.test(mensaje.text())) return;
+            if (mensaje.type() !== "warning") return;
             avisos.push(`${((Date.now() - inicio) / 1000).toFixed(1)} s · ${mensaje.text()}`);
           });
           aparato.paginas.push({ pagina, etiqueta, vigilancia: vigilarErrores(pagina), avisos });

@@ -16,7 +16,7 @@
 <style>
   html, body { margin: 0; padding: 0; background: #f1ede0; min-height: 100vh; }
   #root { min-height: 100vh; }
-  /* Marcador mientras se descargan Babel, React y Firebase: algo en pantalla desde el primer momento en vez
+  /* Marcador mientras se descargan React y Firebase (y Babel, si hace falta): algo en pantalla desde el primer momento en vez
      de una página en blanco (en un móvil con mala red, varios segundos). Sin texto, para no depender del
      idioma. React lo sustituye en su primer render. */
   #root > .marcador-arranque { min-height: 100vh; display: flex; align-items: center; justify-content: center; }
@@ -106,12 +106,6 @@
 }
 </script>
 
-<!-- Babel Standalone: transforma el JSX de app.jsx a JavaScript normal, en el propio navegador.
-     Copia de la oficial, con la versión en el nombre de la carpeta (la comprueba GitHub en cada push contra npm). Para
-     cambiarla: documentacion/arquitectura.md, «Las librerías»; la misma aquí y en validacion/index.html.
-     `defer`: se descarga sin bloquear la lectura del HTML (así se pinta ya el marcador de #root) y se ejecuta
-     antes de DOMContentLoaded, que es cuando Babel busca y transforma los <script type="text/babel">. -->
-<script defer src="librerias/babel-standalone-7.29.11/babel.min.js"></script>
 </head>
 <body>
 <div id="root"><div class="marcador-arranque"><img src="icon.svg" alt="" /></div></div>
@@ -143,6 +137,31 @@
   }
 </script>
 
-<script type="text/babel" data-type="module" data-presets="react" src="auth-bootstrap.jsx"></script>
+<!-- El arranque. auth-bootstrap.jsx lleva JSX, que el navegador no entiende: lo trae cargador-ui.js, como al resto de la
+     interfaz. Así lo traducido se guarda en el aparato, y Babel solo se carga si hay algo que traducir. -->
+<script type="module">
+  // El módulo entero y no nombres sueltos: con un cargador de antes, importar uno que no tiene impediría arrancar.
+  import * as cargador from "cargador-ui";
+
+  // La reserva para un cargador de antes de diciembre de 2026, que no sabe traer Babel. Le puede tocar a cualquiera: GitHub
+  // Pages guarda cada archivo por separado hasta 10 minutos, y si se corta justo su petición, el service worker da la copia
+  // que tenga, aunque sea de hace semanas. Sin esto la app no abriría. La ruta es la misma que en cargador-ui.js.
+  function traerBabel() {
+    return new Promise((ok, mal) => {
+      const script = document.createElement("script");
+      script.src = "librerias/babel-standalone-7.29.11/babel.min.js";
+      script.onload = ok;
+      script.onerror = () => mal(new Error("No se ha podido cargar Babel"));
+      document.head.appendChild(script);
+    });
+  }
+
+  async function arrancar() {
+    if (!cargador.asegurarBabel) await traerBabel();
+    await cargador.cargarApp({ entrada: "auth-bootstrap.jsx", soloEntrada: true });
+  }
+  // Si falla, el error sale en la consola y se queda el marcador.
+  arrancar();
+</script>
 </body>
 </html>

@@ -6,7 +6,7 @@
 //   import roto en logica/ deja la página en «Cargando…», porque validacion/tests.js importa los módulos al cargarse);
 // - el contador no dice «X / X casos superados» con los dos números iguales;
 // - la consola tiene algún error, hay una excepción sin capturar o algún archivo da 4xx/5xx (ayudas.mjs). Los avisos,
-//   el de Babel incluido, no cuentan.
+//   no cuentan.
 //
 // Lo que no hace falta aquí: desregistrar el service worker y vaciar las cachés. Cada ejecución abre un navegador
 // nuevo, sin nada guardado, y validacion/ no registra el service worker.

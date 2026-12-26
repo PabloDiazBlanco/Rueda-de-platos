@@ -26,7 +26,7 @@ import {
 
 const ARCHIVOS = [
   "ui/menu/generando.jsx", "ui/cuerpo/periodo.jsx", "ui/cuerpo/informes.jsx", "ui/ajustes/exportar.js",
-  "logica/comun.js", "logica/periodo.js", "logica/informes.js", "cargador-ui.js",
+  "logica/comun.js", "logica/periodo.js", "logica/informes.js", "cargador-ui.js", "auth-bootstrap.jsx",
 ];
 const REGISTRO = registroDeLaApp();
 const ENTORNO = { base: BASE, archivos: ARCHIVOS, enLinea: true, esOperacion: (n) => !!REGISTRO.operacion(n), aparato: {} };
@@ -45,22 +45,25 @@ export function gruposRegistroErrores() {
 }
 
 function grupoLugar() {
-  // Lo que se lee en cada pila de verdad. Safari solo da el archivo en lo de logica/.
+  // Lo que se lee en cada pila de verdad. Safari solo da el archivo en lo de logica/. auth-bootstrap.jsx va dos veces: con su
+  // nombre suelto, como salía hasta diciembre de 2026 (`arranque`), y con su dirección entera (`arranqueCargador`).
   const LUGARES = {
     chrome: {
       arranque: ["2558:13", "2563:15", "2570:11", "2573:10", "2576:10", "2579:14", "2582:11"],
+      arranqueCargador: ["2721:13", "2726:15", "2733:11", "2736:10", "2740:10", "2743:14", "2747:13"],
       ui: ["443:13", "448:15", "455:11", "458:10", "461:10", "464:14", "467:11"],
       logica: ["35:40", "36:24", "37:37", "38:19", "39:17", "40:22", "41:39"],
     },
     firefox: {
       arranque: ["2558:13", "2563:15", "2570:11", "2573:10", "2576:5", "2579:14", "2582:11"],
+      arranqueCargador: ["2721:13", "2726:15", "2733:11", "2736:10", "2740:5", "2743:14", "2747:13"],
       ui: ["443:13", "448:15", "455:11", "458:10", "461:5", "464:14", "467:11"],
       logica: ["35:40", "36:24", "37:37", "38:19", "39:12", "40:22", "41:39"],
     },
     safari: { logica: ["35:53", "36:33", "37:51", "38:24", "39:16", "40:35", "41:48"] },
   };
   const ORDEN = ["sinc", "propio", "asinc", "nativo", "nulo", "domex", "flecha"];
-  const ARCHIVO = { arranque: "auth-bootstrap.jsx", ui: "ui/menu/generando.jsx", logica: "logica/comun.js" };
+  const ARCHIVO = { arranque: "auth-bootstrap.jsx", arranqueCargador: "auth-bootstrap.jsx", ui: "ui/menu/generando.jsx", logica: "logica/comun.js" };
   return {
     grupo: "Registro de errores: el lugar (R18)",
     casos: [

@@ -238,7 +238,7 @@ export default [
       sourceType: "module",
       globals: {
         ...globals.browser,
-        // Babel Standalone, que index.html y validacion/index.html cargan con un <script> (lo usa cargador-ui.js).
+        // Babel Standalone, que cargador-ui.js trae con un <script> cuando hay algo que transformar.
         Babel: "readonly",
       },
       parserOptions: { ecmaFeatures: { jsx: true } },

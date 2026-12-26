@@ -2127,8 +2127,3 @@ onAuthStateChanged(auth, async (user) => {
   }
   await entrarEnLaApp(user);
 });
-
-// El nombre de este archivo en la pila de un error. Babel lo mete dentro de la página, y sin esta línea sus errores no dirían
-// de dónde son (saldrían como los de una extensión del navegador) y el registro de errores no los mandaría. Los demás
-// archivos la reciben de cargador-ui.js. Tiene que ser lo último. Safari no le hace caso (logica/registro-errores.js).
-//# sourceURL=auth-bootstrap.jsx

@@ -262,6 +262,16 @@ const reScriptSrc = new RegExp(String.raw`<script\b[^>]*\ssrc\s*=\s*${VALOR}`, "
 const reLinkHref = new RegExp(String.raw`\shref\s*=\s*${VALOR}`, "gi");
 const direccionesDe = (texto, re) => [...texto.matchAll(re)].map((m) => m[1] || m[2] || m[3]);
 
+// ---------- Babel ----------
+// No lo carga ninguna página con un <script src>: lo trae cargador-ui.js cuando hay algo que transformar (`RUTA_BABEL`), y
+// index.html, solo si le ha tocado un cargador de antes, que no sabe (su reserva). Son rutas dentro de un texto, que el recorrido de
+// los <script> y de los imports no ve: se leen aquí. Desde un texto entre comillas que nombre a Babel y acabe en `.js`, para que
+// una de otra web o de otra carpeta también se vea.
+const rutasDeBabel = (codigo) => [...codigo.matchAll(/["'`]([^"'`\s]*babel[^"'`\s]*\.js)["'`]/gi)].map((m) => m[1]);
+const CARGADOR = existeExacto("cargador-ui.js") ? leer("cargador-ui.js") : "";
+const BABEL_DEL_CARGADOR = (CARGADOR.match(/^const RUTA_BABEL = "([^"]+)";$/m) || [])[1];
+if (!BABEL_DEL_CARGADOR) error("cargador-ui.js", "no se encuentra `const RUTA_BABEL = \"…\";` (esta comprobación lo lee así)");
+
 const importmaps = {};
 const htmls = {};
 const loQueSeCarga = new Set(); // todos los archivos a los que se llega desde alguna página (para las librerías que sobran)
@@ -335,13 +345,22 @@ for (const pagina of PAGINAS) {
     }
   };
 
-  for (const codigo of modulosEnLinea) revisarImports(pagina, codigo);
+  for (const codigo of modulosEnLinea) {
+    revisarImports(pagina, codigo);
+    // El arranque lo trae el cargador, con fetch: `cargarApp({ entrada: "auth-bootstrap.jsx" })`. Se sigue como un import más.
+    for (const [, entrada] of codigo.matchAll(/\bentrada:\s*["'`]([^"'`]+)["'`]/g)) {
+      const rel = comprobarRuta(pagina, entrada, "entrada de cargarApp");
+      if (rel !== null && esArchivo(rel)) encolar(rel);
+    }
+  }
   while (pendientes.length) {
     const archivo = pendientes.shift();
     if (!/\.(m?js|jsx)$/.test(archivo)) continue;
     revisarImports(archivo, leer(archivo));
-    // cargador-ui.js trae app.jsx y la interfaz con fetch, no con import: se añaden a lo que carga la página.
+    // cargador-ui.js trae Babel con un <script>, y app.jsx y la interfaz con fetch, no con import: se añaden a lo que carga
+    // la página.
     if (archivo === "cargador-ui.js") {
+      if (BABEL_DEL_CARGADOR && !esExterna(BABEL_DEL_CARGADOR)) encolar(comprobarRuta(archivo, BABEL_DEL_CARGADOR, "RUTA_BABEL"));
       encolar("app.jsx");
       for (const ruta of ARCHIVOS_UI) if (typeof ruta === "string" && existeExacto(ruta)) encolar(ruta);
     }
@@ -494,14 +513,6 @@ if (!COPIAS.length) error("librerias", "no hay ninguna copia: la app no arrancar
 
 // Las mismas en todas partes. Si validacion/ cargara otra versión que la app, probaría otra cosa que lo que se publica; si
 // sw.js usara otro Firebase que la página, las notificaciones irían con una versión que nadie ha probado.
-function babelDe(pagina) {
-  const rutas = direccionesDe(htmls[pagina] || "", reScriptSrc).filter((r) => /babel/i.test(r));
-  if (rutas.length !== 1) {
-    error(pagina, `tiene que haber un <script src> de Babel (librerias/babel-standalone-<versión>/babel.min.js), y hay ${rutas.length}`);
-    return null;
-  }
-  return esExterna(rutas[0]) ? rutas[0] : resolver(pagina, rutas[0]);
-}
 {
   const enIndex = importmaps["index.html"] || {};
   const enValidacion = importmaps["validacion/index.html"] || {};
@@ -516,10 +527,20 @@ function babelDe(pagina) {
     const alli = esExterna(enIndex[nombre]) ? enIndex[nombre] : resolver("index.html", enIndex[nombre]);
     if (aqui !== alli) error("validacion/index.html", `importmap: «${nombre}» es «${aqui}» y en index.html es «${alli}»: validacion/ tiene que probar las mismas librerías que la app`);
   }
-  const babelIndex = babelDe("index.html");
-  const babelValidacion = babelDe("validacion/index.html");
-  if (babelIndex && babelValidacion && babelIndex !== babelValidacion) {
-    error("validacion/index.html", `Babel no es el mismo que en index.html: «${babelValidacion}» frente a «${babelIndex}». Se cambian los dos a la vez`);
+  // Babel: uno solo, el del cargador. La carpeta tiene que decir la versión, que es la que va en la clave de lo ya transformado.
+  if (BABEL_DEL_CARGADOR && !/^librerias\/babel-standalone-[^/]+\/babel\.min\.js$/.test(BABEL_DEL_CARGADOR)) {
+    error("cargador-ui.js", `RUTA_BABEL: «${BABEL_DEL_CARGADOR}» no es librerias/babel-standalone-<versión>/babel.min.js`);
+  }
+  const deLaReserva = rutasDeBabel(htmls["index.html"] || "");
+  if (deLaReserva.length !== 1) {
+    error("index.html", `tiene que nombrar a Babel una vez, en la reserva para un cargador de antes, y lo hace ${deLaReserva.length}: sin ella la app no abre a quien reciba esta página con un cargador-ui.js viejo`);
+  } else if (BABEL_DEL_CARGADOR && deLaReserva[0] !== BABEL_DEL_CARGADOR) {
+    error("index.html", `Babel no es el mismo que en cargador-ui.js: «${deLaReserva[0]}» frente a «${BABEL_DEL_CARGADOR}». Se cambian los dos a la vez`);
+  }
+  // Con un <script> se cargaría en cada apertura, que es lo que se quitó; y validacion/ podría probar con otro.
+  for (const pagina of PAGINAS) {
+    const sueltas = [...direccionesDe(htmls[pagina] || "", reScriptSrc).filter((r) => /babel/i.test(r)), ...(pagina === "index.html" ? [] : rutasDeBabel(htmls[pagina] || ""))];
+    if (sueltas.length) error(pagina, `carga Babel por su cuenta («${sueltas[0]}»): lo trae cargador-ui.js cuando hace falta`);
   }
 
   // Un solo Firebase: la versión, del nombre de la carpeta.
@@ -562,7 +583,7 @@ function babelDe(pagina) {
     }
   }
   if (!internas) error("librerias", "ningún archivo de Firebase importa firebase-app.js por su dirección: o ya no hace falta la línea del importmap, o ci/comprobaciones-fijas.mjs no la ha sabido leer");
-  hechas.push(`librerías: las mismas en index.html y validacion/ (también Babel), y un solo Firebase (${[...versiones.keys()].join(", ")}; ${internas} imports entre sus archivos)`);
+  hechas.push(`librerías: las mismas en index.html y validacion/, un solo Babel (cargador-ui.js y la reserva de index.html) y un solo Firebase (${[...versiones.keys()].join(", ")}; ${internas} imports entre sus archivos)`);
 }
 
 // Nada de otras webs: ni el lado derecho de un importmap, ni un <script>, ni una hoja de estilos o una precarga, ni un
@@ -581,6 +602,9 @@ function babelDe(pagina) {
     }
   }
   for (const ruta of DEL_SW) fuera("sw.js", ruta, "importScripts");
+  for (const [archivo, codigo] of [["cargador-ui.js", CARGADOR], ["index.html", htmls["index.html"] || ""]]) {
+    for (const ruta of rutasDeBabel(codigo)) fuera(archivo, ruta, "Babel");
+  }
   hechas.push("nada se carga de otras webs (importmaps, <script>, <link>, import e importScripts)");
 }
 

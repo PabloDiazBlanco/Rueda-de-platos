@@ -4,8 +4,7 @@
 import fs from "node:fs";
 
 // Apunta todo lo que en la consola cuenta como fallo, con lo necesario para arreglarlo:
-// - los errores de la consola, con su archivo y su línea. Los avisos no cuentan: el de Babel («You are using the
-//   in-browser Babel transformer…») lo es, y CLAUDE.md lo admite («Consola sin errores (solo el aviso de Babel)»);
+// - los errores de la consola, con su archivo y su línea. Los avisos no cuentan;
 // - las excepciones sin capturar (con la hora de la primera, para no esperar en balde a una página que ya no va a
 //   terminar);
 // - las respuestas 4xx y 5xx con su dirección. Un 404 sale en la consola como «Failed to load resource», sin decir

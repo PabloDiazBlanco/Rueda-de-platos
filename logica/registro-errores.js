@@ -174,8 +174,9 @@ function lugarSinPeriodo(archivo, linea, columna) {
 
 // ---------- El lugar: de qué archivo de la app es el error ----------
 
-// El único archivo cuyo nombre sale en la pila sin la dirección delante: Babel lo mete dentro de la página, y el nombre se
-// lo pone la línea `//# sourceURL` con la que acaba.
+// Hasta diciembre de 2026 su nombre salía en la pila suelto, sin la dirección delante: Babel lo metía dentro de la página y
+// el nombre se lo ponía él, con una línea `//# sourceURL`. Ahora lo trae cargador-ui.js y sale con su dirección entera, como
+// los demás. Se entienden las dos formas porque un aparato puede tener todavía una copia de antes.
 export const ARCHIVO_DE_ARRANQUE = "auth-bootstrap.jsx";
 
 // React, Firebase y los iconos: copias de las oficiales (documentacion/arquitectura.md, «Las librerías»).
@@ -216,8 +217,8 @@ function partesDeLinea(texto) {
 // - `archivos`: los de la app. El primero que cuelga de `base` tiene que ser uno de ellos; así, ni un texto con la forma de
 //   una dirección nuestra puede acabar en el aviso.
 // **Safari no hace caso de `sourceURL`** (visto con las pilas de verdad que están en validacion/pilas-reales.js): las
-// líneas de ui/ salen sin archivo («funcion@») y las de auth-bootstrap.jsx, con el de la página. Ahí solo se sabe el
-// lugar de lo de logica/. Al llegar a una línea sin archivo se deja de buscar: puede ser de cualquier pantalla, también de
+// líneas de ui/ y de auth-bootstrap.jsx salen sin archivo («funcion@»; las de un auth-bootstrap.jsx de antes, con el de la
+// página). Ahí solo se sabe el lugar de lo de logica/. Al llegar a una línea sin archivo se deja de buscar: puede ser de cualquier pantalla, también de
 // la del período, y lo que haya debajo no es donde ha fallado.
 export function lugarDeLaPila(error, { base, archivos }) {
   if (!error || typeof error !== "object" || typeof error.stack !== "string" || !base) return "";
