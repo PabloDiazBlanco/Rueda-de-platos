@@ -125,8 +125,9 @@ de la app» y «Cobertura y mutación», abajo):
      el cargador (en Safari no lo mira nadie más: los de la app solo se piden con sesión).
    - **Babel, solo si hace falta** (`babel.spec.mjs`): al reabrir no se carga, tampoco sin conexión, y el arranque sigue guardado; si
      cambia un archivo se transforma solo ese; la página de antes con el cargador de ahora y al revés, también con el cargador viejo que da
-     el service worker cuando se corta esa petición; con otro Babel no se guarda; si Babel no llega, se vuelve a pedir; y un fallo en
-     `auth-bootstrap.jsx` dice su archivo. «Sin Babel» se mira en la página (`window.Babel`) y no en la red: el service worker
+     el service worker cuando se corta esa petición; con otro Babel no se guarda; si Babel no llega, se vuelve a pedir, y el fallo no señala
+     ningún archivo que no tenga la culpa; con una caché que no contesta, abre igual; lo que guardó el cargador de antes sigue valiendo; y un
+     fallo en `auth-bootstrap.jsx` dice su archivo. «Sin Babel» se mira en la página (`window.Babel`) y no en la red: el service worker
      lo descarga al instalarse.
    - **El service worker con las librerías**: abrir con copias de antes en el aparato, con un adaptador viejo, sin la copia que hace
      falta (la pide y la guarda; si le contestan mal, no la guarda) y sin conexión, también después de que un archivo nuestro haya
@@ -418,6 +419,8 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
 - `arranque-oculto.spec.mjs`: abrir la app con la sesión iniciada y ocultar la página justo cuando Firebase la comprueba (la
   petición `accounts:lookup`, que se retiene un momento): la app abre igual, sin recargar. Ocultarla es de mentira
   (`visibilityState` y su evento): una pestaña de Playwright no se oculta de verdad.
+- `carga-fallida.spec.mjs`: si la interfaz no se puede descargar al entrar, el registro de errores dice qué archivo era, y al volver a
+  entrar en la misma pestaña se intenta otra vez.
 - `comidas-dos-aparatos.spec.mjs`: las pruebas 2, 3 y 4 de la guía de S5, y el último paso de la 4 de S2b. La 2: marcar
   en A y verlo en B sin recargar (y en el emulador, y en el CSV de «Descargar mis datos» de B); desmarcar en B y que se
   quite en A. La 3: marcar en A sin conexión («Se guardará al volver la conexión»), que B no la vea, cerrar la pestaña,

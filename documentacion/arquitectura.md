@@ -402,7 +402,8 @@ los módulos de `logica/`) se siguen resolviendo con el importmap; de `lucide-re
 - Un error de sintaxis dice en qué archivo está, y en las herramientas del navegador cada archivo aparece
   con su nombre real (la línea `//# sourceURL`). De ahí saca el registro de errores en qué archivo ha sido un fallo; Safari no le hace caso (`backend.md`).
 - Si falla al traer un archivo, el error lleva cuál era en `archivo`, y `archivosDeLaApp()` da la lista de los que se conocen (los
-  del importmap, sin las librerías ni sus adaptadores, y los pedidos): las dos cosas son para el registro de errores.
+  del importmap, sin las librerías ni sus adaptadores, y los pedidos): las dos cosas son para el registro de errores. Si lo que
+  no llega es Babel, `archivo` es `null`: no es culpa de ninguno de los que lo esperaban.
 - **Caché del código transformado** (IndexedDB `fooddraft-codigo-transformado`): cada archivo se guarda con la
   clave `babel-<versión>|opciones-<VERSION_OPCIONES>|<SHA-256 de la fuente>`. La fuente se pide siempre (la
   caché nunca decide qué versión se usa) y solo se guarda tras ejecutarse sin errores, y si lo ha transformado el Babel que
@@ -415,9 +416,11 @@ los módulos de `logica/`) se siguen resolviendo con el importmap; de `lucide-re
 - **El arranque va aparte**: `index.html` llama a `cargarApp({ entrada: "auth-bootstrap.jsx", soloEntrada: true })`, que no pide
   la lista de la interfaz. Por eso la limpieza de la caché, que borra lo que no está en ella, lo respeta expresamente (`ARRANQUE`).
 - **La reserva de `index.html`**: con un `cargador-ui.js` de antes, que no sabe traer Babel, lo trae la página. Pasa cuando los dos
-  archivos llegan de publicaciones distintas: por las copias de 10 minutos de Pages o, semanas después, porque se corta esa petición y el
-  service worker da la que tiene guardada. Por eso la página importa el módulo entero (`import * as`): un nombre que el cargador
+  archivos llegan de publicaciones distintas: por las copias de 10 minutos de Pages o, más tarde, porque se corta esa petición y el
+  service worker da la que tiene guardada. Vale para los cargadores desde `a68cc52`, que ya entienden los iconos de `adaptadores/`; con uno
+  anterior abre la bienvenida, pero una pantalla con iconos no se pinta hasta recargar con red. Por eso la página importa el módulo entero (`import * as`): un nombre que el cargador
   no tuviera impediría arrancar. Si se cambia cómo llama la página al cargador, hay que pensar en las dos mezclas.
+- **Una caché que no contesta no para la app**: a los 3 s (`TOPE_ALMACEN`) se sigue como si no hubiera nada guardado.
 - Si falla la carga del arranque, el error sale en la consola y se queda el marcador.
 - **Coste de arranque** (escritorio, 8 núcleos): sin caché, 1,1-1,2 s; con la caché llena, ~0,2 s. En frío
   (primera visita o tras cambiar todos los archivos) cuesta lo mismo que sin caché (las huellas SHA-256 de los
