@@ -2,7 +2,7 @@
 #
 # En cada push, a cualquier rama, comprueba lo mismo que se comprobaba a mano antes de subir, y algo más:
 # validacion/ en verde y con la consola limpia, que las páginas que abre la gente arrancan, las rutas con sus
-# mayúsculas, el registro de cada archivo nuevo, CACHE_NAME y CACHE_CDN, las pruebas de functions/ (reglas de
+# mayúsculas, el registro de cada archivo nuevo, CACHE_NAME, las copias de las librerías (iguales que las de npm), las pruebas de functions/ (reglas de
 # Firestore, avisos, premium, el registro de errores y el script de administración), ESLint (el código leído sin ejecutarlo, con las reglas de CLAUDE.md que se pueden
 # mirar así), la app con sesión contra los emuladores de Firebase (dos aparatos, sin conexión...) y, en las ramas, la
 # cobertura y la mutación de lo nuevo de logica/ (que informan y no bloquean). Solo un push a
@@ -39,7 +39,7 @@ permissions:
 # Dos pushes seguidos a la misma rama: el segundo cancela el primero, que ya no interesa. En main, la ejecución que
 # está en marcha nunca se cancela; si mientras tanto llegan varios pushes, GitHub deja en espera solo el último y
 # cancela los de en medio sin correrlos. No se pierde nada: el último lleva dentro los anteriores, y se compara con lo
-# publicado, no con el push anterior (ci/comprobaciones-fijas.mjs, «CACHE_NAME y CACHE_CDN»).
+# publicado, no con el push anterior (ci/comprobaciones-fijas.mjs, «CACHE_NAME»).
 concurrency:
   group: calidad-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
@@ -54,7 +54,7 @@ jobs:
       # Para saber qué commit está publicado ahora en Pages (solo en main).
       deployments: read
     steps:
-      # Con toda la historia: CACHE_NAME y CACHE_CDN se comparan con main (o, en main, con lo publicado).
+      # Con toda la historia: CACHE_NAME y las copias de librerias/ se comparan con main (o, en main, con lo publicado).
       # `persist-credentials: false` en todos los checkout: el token no se queda en .git/config, al alcance de lo que
       # se ejecute después (los scripts de instalación de npm, por ejemplo). Nada aquí necesita escribir en git.
       - uses: actions/checkout@v7
@@ -90,7 +90,7 @@ jobs:
             git fetch --no-tags --quiet origin "$sha" || echo "::warning::No se ha podido traer el commit publicado ($sha)."
           fi
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
-      - name: Rutas, registros, librerías, CACHE_NAME y CACHE_CDN
+      - name: Rutas, registros, librerías y CACHE_NAME
         env:
           # En main es obligatorio saber qué está publicado: si no se sabe, es un error (no se publica a ciegas). En
           # una rama, el script busca dónde sale de main.
@@ -110,6 +110,31 @@ jobs:
       - name: La comprobación de la web publicada, con sus casos
         if: ${{ !cancelled() }}
         run: node --test ci/web-publicada.test.mjs
+
+  # Las librerías que se publican (React, los iconos, Firebase y Babel) son copias guardadas en librerias/, y nadie lee sus
+  # miles de líneas en una revisión. Aquí se descargan otra vez de npm, con las versiones y las huellas de
+  # ci/librerias/package-lock.json, y se comparan byte a byte: una copia cambiada, a propósito o por un editor, no se
+  # publica. `--ignore-scripts`: solo hacen falta los archivos, no se ejecuta nada de lo descargado.
+  copias:
+    name: Las librerías, iguales que las de npm
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: ci/librerias
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ci/librerias/package-lock.json
+      - name: Descargar los paquetes oficiales
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Comparar byte a byte
+        run: node comparar.mjs
 
   # ESLint (punto 15b-2; documentacion/pruebas-automaticas.md, «ESLint»): primero las pruebas de las reglas (que las propias
   # y las de Sonar marcan lo que deben y nada más), y después ESLint sobre todo el repositorio. Los errores lo ponen en
@@ -190,7 +215,7 @@ jobs:
       - name: Instalar Chromium
         run: npx playwright install --with-deps chromium
       # Solo el grupo «navegador»: el de la app necesita los emuladores y tiene su trabajo («app», abajo).
-      - name: validacion/ y el arranque de las páginas, sin pantalla
+      - name: validacion/, el arranque, la interfaz y el service worker, sin pantalla
         run: npm run validacion
       # Si falla, el informe de Playwright (con la captura y la traza) se puede descargar desde la ejecución.
       - name: Guardar el informe
@@ -201,6 +226,39 @@ jobs:
           path: ci/playwright-report/
           retention-days: 14
 
+  # El arranque y la interfaz en WebKit, el motor de Safari: el único navegador de los iPhone. No es un iPhone de verdad, pero
+  # sí el que lee de otra manera los módulos, el importmap y las pilas de los errores. validacion/ y el service worker, no:
+  # corren en Chromium, arriba.
+  safari:
+    name: En el motor de Safari (arranque e interfaz)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: ci
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ci/package-lock.json
+      - name: Instalar ci/
+        run: npm ci --no-audit --no-fund
+      - name: Instalar WebKit
+        run: npx playwright install --with-deps webkit
+      - name: El arranque de las páginas y la interfaz, sin pantalla
+        run: npm run webkit
+      - name: Guardar el informe
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: informe-safari
+          path: ci/playwright-report/
+          retention-days: 14
+
   # La app con sesión, contra los emuladores de Auth y Firestore (punto 15b-3a; documentacion/pruebas-automaticas.md,
   # «Las pruebas de la app»): lo que Pablo hacía a mano con dos ventanas, sin conexión, recargando... Con el proyecto
   # demo-rueda-de-platos y la dirección con `?emulador=1` (logica/entorno-firebase.js): ni claves ni nube de verdad, y
@@ -208,6 +266,7 @@ jobs:
   app:
     name: Pruebas de la app (emuladores)
     runs-on: ubuntu-latest
+    # Tardan entre 13 y 20 minutos, y sin este trabajo en verde no se publica: hace falta margen.
     timeout-minutes: 30
     defaults:
       run:
@@ -417,7 +476,7 @@ jobs:
   punta:
     name: ¿Sigue siendo lo último de main?
     if: github.ref == 'refs/heads/main'
-    needs: [comprobaciones, eslint, navegador, app, functions, pages]
+    needs: [comprobaciones, copias, eslint, navegador, safari, app, functions, pages]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -446,7 +505,7 @@ jobs:
 
   desplegar:
     name: Publicar en GitHub Pages
-    # Solo main, solo con todo en verde (`needs` de «punta», que a su vez espera a los seis) y solo si este commit
+    # Solo main, solo con todo en verde (`needs` de «punta», que a su vez espera a los ocho) y solo si este commit
     # sigue siendo lo último de main (lo dice «punta» y, al volver a lanzar, lo vuelve a mirar el primer paso).
     needs: punta
     if: needs.punta.outputs.publicar == 'true'

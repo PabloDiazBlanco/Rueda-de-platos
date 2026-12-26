@@ -9,7 +9,8 @@
 // cambiar de versión) en el archivo LICENSE / package.json de la versión que carga index.html, en su importmap (React 18.3.1 y react-dom: MIT, Facebook;
 // lucide-react 0.383.0: ISC, Lucide Contributors y Cole Bemis por Feather; Firebase JS SDK 12.19.0:
 // Apache-2.0, Google) o en su <script> de Babel (Babel Standalone 7.29.11: MIT, Sebastian McKenzie y
-// colaboradores). Todas se cargan desde su CDN, no se copian al repositorio.
+// colaboradores). Son copias sin cambiar que se publican con la app, en librerias/, cada una con el texto de su licencia al
+// lado y los de lo que lleva dentro (documentacion/arquitectura.md, «Las librerías»).
 import React, { useState } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { t } from "i18n";

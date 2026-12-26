@@ -25,26 +25,30 @@
   @media (prefers-reduced-motion: reduce) { #root > .marcador-arranque img { animation: none; } }
 </style>
 
-<!-- Conexiones que hacen falta en el arranque: se abren ya, mientras se lee el resto. -->
-<link rel="preconnect" href="https://unpkg.com" crossorigin />
-<link rel="preconnect" href="https://esm.sh" crossorigin />
+<!-- Conexiones que hacen falta en el arranque: se abren ya, mientras se lee el resto. Las librerías salen de esta misma web
+     (librerias/); de gstatic, los archivos de reCAPTCHA (App Check). -->
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
 <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
 
 <!-- Mapa de importaciones: permite usar "import React from 'react'" tal cual en el navegador,
-     sin necesidad de instalar nada ni montar un proceso de build. -->
+     sin necesidad de instalar nada ni montar un proceso de build.
+     Las librerías son copias de las oficiales, en librerias/<nombre>-<versión>/, y ninguna se pide a otra web
+     (documentacion/arquitectura.md, «Las librerías»). La línea que empieza por https://www.gstatic.com/ no carga nada de
+     allí, al revés: los archivos de Firebase se buscan entre ellos por esa dirección, y así usan nuestra copia sin tener que
+     cambiarlos. Sin ella se cargaría un segundo Firebase, desde Google. -->
 <script type="importmap">
 {
   "imports": {
-    "react": "https://esm.sh/react@18.3.1",
-    "react-dom/client": "https://esm.sh/react-dom@18.3.1/client",
-    "lucide-react": "https://esm.sh/lucide-react@0.383.0?deps=react@18.3.1",
-    "firebase/app": "https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js",
-    "firebase/auth": "https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js",
-    "firebase/firestore": "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js",
-    "firebase/functions": "https://www.gstatic.com/firebasejs/12.19.0/firebase-functions.js",
-    "firebase/app-check": "https://www.gstatic.com/firebasejs/12.19.0/firebase-app-check.js",
-    "firebase/messaging": "https://www.gstatic.com/firebasejs/12.19.0/firebase-messaging.js",
+    "react": "./adaptadores/react.js",
+    "react-dom/client": "./adaptadores/react-dom-client.js",
+    "lucide-react": "./adaptadores/lucide-react.js",
+    "firebase/app": "./librerias/firebase-12.19.0/firebase-app.min.js",
+    "https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js": "./librerias/firebase-12.19.0/firebase-app.min.js",
+    "firebase/auth": "./librerias/firebase-12.19.0/firebase-auth.min.js",
+    "firebase/firestore": "./librerias/firebase-12.19.0/firebase-firestore.min.js",
+    "firebase/functions": "./librerias/firebase-12.19.0/firebase-functions.min.js",
+    "firebase/app-check": "./librerias/firebase-12.19.0/firebase-app-check.min.js",
+    "firebase/messaging": "./librerias/firebase-12.19.0/firebase-messaging.min.js",
     "macros": "./logica/macros.js",
     "seleccion": "./logica/seleccion.js",
     "comida-calculo": "./logica/comida-calculo.js",
@@ -103,13 +107,11 @@
 </script>
 
 <!-- Babel Standalone: transforma el JSX de app.jsx a JavaScript normal, en el propio navegador.
-     Versión exacta y con integrity: con «@7», unpkg redirigía (302, válido solo 60 s: una ida y vuelta más,
-     bloqueante, en casi cada apertura) a la última 7.x, que podía cambiar sin ningún push nuestro; y el
-     navegador no comprobaba qué recibía. Para cambiar de versión: nueva URL, su sha384 (sobre el archivo
-     descargado) y el mismo cambio en validacion/index.html.
+     Copia de la oficial, con la versión en el nombre de la carpeta (la comprueba GitHub en cada push contra npm). Para
+     cambiarla: documentacion/arquitectura.md, «Las librerías»; la misma aquí y en validacion/index.html.
      `defer`: se descarga sin bloquear la lectura del HTML (así se pinta ya el marcador de #root) y se ejecuta
      antes de DOMContentLoaded, que es cuando Babel busca y transforma los <script type="text/babel">. -->
-<script defer src="https://unpkg.com/@babel/standalone@7.29.11/babel.min.js" integrity="sha384-WLl8kKG54INe3zxB+zrpQr6Z1cgCoBg+ZirrqnCcjzA5sjvtSirQ11bgyU91deI+" crossorigin="anonymous"></script>
+<script defer src="librerias/babel-standalone-7.29.11/babel.min.js"></script>
 </head>
 <body>
 <div id="root"><div class="marcador-arranque"><img src="icon.svg" alt="" /></div></div>

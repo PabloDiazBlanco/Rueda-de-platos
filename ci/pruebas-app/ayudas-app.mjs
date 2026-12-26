@@ -42,9 +42,9 @@ const COMO_ADMINISTRADOR = { Authorization: "Bearer owner", "Content-Type": "app
 // app iría al proyecto de pruebas de verdad (y la red de seguridad de abajo la pararía).
 export const APP = "/index.html?emulador=1";
 
-// Los servidores de Firebase de verdad. Una petición a cualquiera de ellos que no vaya a 127.0.0.1 es una fuga. Las
-// librerías (www.gstatic.com/firebasejs) no cuentan: son código, no datos, y la app las necesita.
-const NUBE_DE_FIREBASE = /googleapis\.com|firebaseio\.com|cloudfunctions\.net|firebaseapp\.com|web\.app|recaptcha/;
+// Los servidores de Firebase de verdad. Una petición a cualquiera de ellos que no vaya a 127.0.0.1 es una fuga. Tampoco se
+// pide ya ninguna librería a gstatic: son copias nuestras (documentacion/arquitectura.md, «Las librerías»).
+const NUBE_DE_FIREBASE = /gstatic\.com\/firebasejs|googleapis\.com|firebaseio\.com|cloudfunctions\.net|firebaseapp\.com|web\.app|recaptcha/;
 
 // Lo que en la consola no es un fallo **cuando un aparato está sin conexión a propósito**: las peticiones que el navegador
 // corta por no tener red, y los avisos de Firestore de que no llega al servidor. Solo se admiten si la prueba lo dice

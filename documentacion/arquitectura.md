@@ -7,9 +7,10 @@ archivo nuevo, cómo se escribe en `ui/`) están en el `CLAUDE.md` de la raíz y
 ## Archivos de arranque (en la raíz)
 
 ```
-index.html             → importmap + carga auth-bootstrap.jsx (Babel Standalone 7.29.11 desde unpkg, versión
-                          exacta con integrity y `defer`; validacion/index.html usa la misma URL y el mismo
-                          hash). #root trae un marcador sin texto que React sustituye; preconnect a los CDN
+index.html             → importmap + carga auth-bootstrap.jsx (con Babel Standalone, de librerias/ y con `defer`;
+                          validacion/index.html usa el mismo archivo). #root trae un marcador sin texto que
+                          React sustituye
+librerias/, adaptadores/ → React, los iconos, Firebase y Babel, copiados («Las librerías», abajo)
 auth-bootstrap.jsx     → login, Firestore, App Check, puente con las Cloud Functions (window.*),
                           notificaciones, buzón de avisos y el motor de sincronización (window.motor,
                           sincronizacion.md); luego carga la interfaz con cargador-ui.js
@@ -394,7 +395,7 @@ dónde está un archivo, no lo transforma). Las alternativas descartadas eran en
 `cargador-ui.js` descarga `app.jsx` y los archivos de `ui/archivos.json`, los pasa por Babel con el plugin
 `transform-modules-commonjs` (incluido en Babel Standalone), que convierte sus `import`/`export` en llamadas
 a un registro propio, y los enlaza entre sí en el navegador. Los nombres cortos (`react`, `lucide-react`,
-los módulos de `logica/`) se siguen resolviendo con el importmap. Lo usan `auth-bootstrap.jsx` y
+los módulos de `logica/`) se siguen resolviendo con el importmap; de `lucide-react` se saca cada icono por su nombre («Las librerías», abajo). Lo usan `auth-bootstrap.jsx` y
 `validacion/index.html`, así que las pruebas cargan exactamente la misma interfaz que la app.
 
 - Pide los archivos con `cache: "no-cache"` para no mezclar archivos nuevos y viejos tras un despliegue.
@@ -402,7 +403,7 @@ los módulos de `logica/`) se siguen resolviendo con el importmap. Lo usan `auth
   con su nombre real (la línea `//# sourceURL`; `auth-bootstrap.jsx`, que Babel mete dentro de la página, la lleva escrita al
   final). De ahí saca el registro de errores en qué archivo ha sido un fallo; Safari no le hace caso (`backend.md`).
 - Si falla al traer un archivo, el error lleva cuál era en `archivo`, y `archivosDeLaApp()` da la lista de los que se conocen (los
-  del importmap y los pedidos): las dos cosas son para el registro de errores.
+  del importmap, sin las librerías ni sus adaptadores, y los pedidos): las dos cosas son para el registro de errores.
 - **Caché del código transformado** (IndexedDB `fooddraft-codigo-transformado`): cada archivo se guarda con la
   clave `babel-<versión>|opciones-<VERSION_OPCIONES>|<SHA-256 de la fuente>`. La fuente se pide siempre (la
   caché nunca decide qué versión se usa) y solo se guarda tras ejecutarse la interfaz sin errores; sin
@@ -417,6 +418,62 @@ los módulos de `logica/`) se siguen resolviendo con el importmap. Lo usan `auth
   rendimiento sin aplicar (traducciones por idioma, trazados del mapa y iconos bajo demanda...), con ahorro,
   riesgo y esfuerzo de cada una, están en `rendimiento-pendiente.md`.
 
+## Las librerías (`librerias/` y `adaptadores/`)
+
+React, react-dom, lucide-react, Firebase y Babel se sirven desde nuestra web. No se pide ninguna librería a otras: si una se
+caía o cambiaba un archivo, la app no arrancaba. De fuera solo llega lo de Google que no se puede copiar: reCAPTCHA (App Check)
+y la ventana de «Entrar con Google».
+
+**`librerias/<nombre>-<versión>/`** lleva los archivos oficiales de npm, **sin cambiar un byte**, con su licencia al lado y las de lo
+que llevan dentro (`idb` y `RE2JS` en Firebase; las 37 piezas de Babel, en un solo archivo). No se editan nunca, ni para quitar un
+comentario: `ci/librerias/` los compara con npm en cada push. Los de Firebase se llaman `.min.js` y no como en npm porque así CodeQL
+los deja fuera.
+
+**`adaptadores/`** son tres archivos nuestros. React 18 y lucide no publican nada que el navegador pueda importar desde un importmap: su
+archivo (UMD) deja la librería en una global. El adaptador lo carga y lo entrega con los nombres de siempre, así que ninguna
+pantalla se entera. Van fuera de `librerias/` porque sí pueden cambiar: una copia vieja guardada en un aparato dejaría la pantalla en
+blanco, y por eso el service worker los trata como el resto de la app.
+- `react.js`: `React` entero y cada nombre suelto. Un caso de `validacion/` comprueba que no falta ninguno.
+- `react-dom-client.js`: `createRoot` y `hydrateRoot`.
+- `lucide-react.js`: entrega la librería entera (`piezas`), **sin lista de iconos**: `cargador-ui.js` saca cada uno por su nombre. Usar un
+  icono nuevo es importarlo y nada más; que existe lo miran las comprobaciones fijas. Por eso `lucide-react` solo se importa desde
+  `app.jsx` y `ui/`.
+
+**Firebase no necesita adaptador**: sus archivos ya son módulos. Pero los suyos importan `firebase-app.js` con su dirección de gstatic
+escrita dentro, y una línea del importmap la lleva a nuestra copia. Sin esa línea habría dos Firebase a medias y no se podría entrar.
+
+**Cambiar de versión** (una librería cada vez, en su rama):
+1. La versión nueva, exacta, en `ci/librerias/package.json`, y `npm install --package-lock-only --ignore-scripts` en esa carpeta (fuera de
+   OneDrive).
+2. La carpeta nueva en `librerias/`, con el archivo de npm y sus licencias. La correspondencia entre cada copia y su archivo de npm está
+   en `ci/librerias/comparar.mjs`. **La carpeta vieja se queda, sin tocar, hasta la publicación siguiente**: durante unos minutos GitHub Pages puede
+   dar a alguien la página de antes, y sin sus archivos no arrancaría. De `LIBRERIAS` sí se quita. Las comprobaciones fijas avisan de que
+   está ahí, y cuándo se puede borrar.
+3. Las rutas: los dos importmaps, el `<script>` de Babel de las dos páginas, los adaptadores, y en `sw.js`, `LIBRERIAS` y los `importScripts`.
+   En Firebase, también la línea de gstatic del importmap, que lleva la versión.
+4. `CACHE_NAME`, uno más, y la versión que dice `ui/ajustes/licencias.jsx`. Si es React, también la que espera
+   `validacion/librerias-pruebas.js`.
+5. `node ci/comprobaciones-fijas.mjs`, que marca casi todo lo que se olvide, y lo de siempre.
+
+React 19 y las últimas versiones de lucide **ya no publican el archivo UMD**: subir a ellas pide otra forma de cargarlas, no solo
+cambiar la carpeta. Los fallos de seguridad de estas versiones los avisa Dependabot (`backend.md`, «Dependencias al día»).
+
+**Al publicar, `cargador-ui.js` y los adaptadores pueden llegar de versiones distintas**: Pages guarda cada archivo por separado, hasta 10
+minutos. Si un cambio hace que un adaptador entregue algo que el cargador de antes no entiende (así pasó con `piezas`: la pantalla se queda en
+blanco al pintar un icono), se publica primero solo el cargador, que tiene que entender las dos formas, y lo demás al menos 10 minutos
+después. Se cuentan desde que «Publicar en GitHub Pages» sale en verde, no desde el push: «Calidad» tarda por sí sola unos 20.
+
+**Volver atrás, a cuando venían de otras webs**: se deshacen los cambios que trajeron las librerías a casa (se revierte la fusión de su rama, o sus commits
+si entró sin fusión), y nada más. Lo publicado aparte, antes o después, se queda: `c361a90` es el código del que salió esa rama y sirve para
+comparar, no para dejar los archivos como estaban allí. Al revertir, **se conservan `librerias/`, `adaptadores/` y `cargador-ui.js`** una publicación más:
+los piden los aparatos que reciban todavía la página de antes, y ese cargador funciona también con la vieja. Además:
+- `CACHE_NAME`, uno más que el publicado (no el que deja la reversión);
+- `"librerias/**"` en los `ignores` de `ci/eslint.config.mjs`, que al deshacer se va y ESLint se quejaría de las copias;
+- la política de privacidad: vuelve la frase que nombra `esm.sh` y `unpkg.com`, con la fecha del día en que se publique
+  (`POLITICA_ACTUALIZADA` y los cinco idiomas).
+
+Lo guardado en la cuenta no cambia en ninguno de los dos sentidos. El service worker de entonces borra `fooddraft-librerias` él solo.
+
 ## Cómo usa `validacion/tests.js` las funciones
 
 Lo más directo es importar la función en `tests.js` por su nombre corto (así lo hacen los casos de
@@ -429,17 +486,20 @@ propio importmap, con las rutas un nivel arriba (`"../logica/x.js"`), y carga la
 
 - Estrategia «red primero con cacheo de paso», con `fetch(..., { cache: "no-cache" })`: siempre pregunta al
   servidor, pero un archivo sin cambios vuelve como 304. `FILES_TO_CACHE` lleva los archivos de arranque,
-  las páginas legales y todos los módulos de `logica/`; los de `ui/` los lee de `ui/archivos.json`.
-- Las librerías de los CDN (`esm.sh`, `unpkg.com` y `www.gstatic.com/firebasejs/`) van a una caché aparte,
-  `CACHE_CDN`, con la misma estrategia (red primero, la copia solo sin conexión) pero sin `no-cache`: sus
-  direcciones llevan la versión. Esa caché no se vacía al subir `CACHE_NAME`; **al cambiar la versión de una
-  librería (importmaps, Babel, Firebase de `sw.js`) se sube `CACHE_CDN`**, y activate borra la anterior (si
-  no, cada versión dejaría sus copias para siempre en cada dispositivo). Solo GET y solo respuestas CORS
-  correctas; Firestore, Authentication y reCAPTCHA (App Check) no pasan por ahí, porque necesitan red. Hace
-  falta porque la caché HTTP no basta: `esm.sh/scheduler@^0.23.2` (lo pide `react-dom` con un rango) caduca a
-  los 10 minutos y, sin copia, la app se quedaba en el marcador de arranque. Sin conexión, con la sesión ya
-  iniciada, lo esperable es la pantalla «No se han podido cargar tus datos» (Firestore no tiene caché
-  persistente).
+  las páginas legales y todos los módulos de `logica/`; los de `ui/` los lee de `ui/archivos.json`. Solo guarda las respuestas
+  correctas: un error del servidor llega a la página, pero no sustituye a la copia buena.
+- **Las librerías, al revés: primero la copia del aparato**, sin preguntar al servidor. La carpeta lleva la versión, así que una
+  dirección de `librerias/` tiene siempre lo mismo dentro. Van a su propia caché, `fooddraft-librerias`, que no se vacía al subir
+  `CACHE_NAME`: la lista `LIBRERIAS` dice cuáles tiene que haber; al instalarse se piden las que faltan, y al activarse se borran las que ya no
+  están. Si falta una (el día que cambia de versión, la primera apertura la lleva todavía el `sw.js` de antes), se pide a la red y se
+  guarda. **Solo se guarda una respuesta buena** (200, sin redirección y de JavaScript): como no se vuelve a preguntar, una página de
+  error guardada ahí dejaría la app rota en ese aparato. Las pruebas, en `ci/pruebas/librerias.spec.mjs`.
+  - **Para obligar a todos los aparatos a descargarlas otra vez** (si alguna vez se guardara una copia mala), se cambia el nombre de
+    `CACHE_LIBRERIAS`. Subir `CACHE_NAME` no sirve: esa caché no se vacía con él.
+  - **Si la red se corta justo en la primera apertura tras cambiar de versión**, la app no abre, y sin conexión tampoco, hasta que vuelve la red:
+    la página nueva ya está guardada y sus librerías no. Se acepta: solo pasa en esa apertura, y al volver la red arranca sola.
+- Lo de otras webs (Firestore, Authentication, reCAPTCHA) no pasa por el service worker. Sin conexión, con la sesión ya iniciada, lo
+  esperable es la pantalla «No se han podido cargar tus datos» (Firestore no tiene caché persistente).
 - Para probar el arranque sin conexión: DevTools → Network → «Disable cache» (simula la caché HTTP caducada) y
   «Offline», tras haber cargado la app con red con el service worker ya activo. El navegador del panel de
   Claude no registra service workers: esta prueba se hace en Chrome.
@@ -447,12 +507,11 @@ propio importmap, con las rutas un nivel arriba (`"../logica/x.js"`), y carga la
   cambiar enseguida a otra), la inicialización de Auth fallaba («Database is closing/hidden»), `onAuthStateChanged` no
   avisaba nunca y la app se quedaba en «Cargando…» hasta recargar (lo comprueba `ci/pruebas-app/arranque-oculto.spec.mjs`).
   También impedía entrar con Google si la app se ocultaba con su ventana abierta («Ha ocurrido un error (undefined)»; sin
-  prueba automática: hace falta la ventana de Google). Se arregló en la 12.18.0. Al cambiar de versión, la misma en `index.html` y en `sw.js`.
+  prueba automática: hace falta la ventana de Google). Se arregló en la 12.18.0.
 - **Si a alguien «se le cierra la sesión sola» al abrir la app**: desde la 12.19.0, si Firebase no consigue volver a guardar la
   sesión en el navegador al arrancar (por ejemplo, sin sitio en el aparato), la cierra, y con ella la de las demás pestañas.
   Deja en la consola «Failed to initialize current user». Lo que estuviera sin enviar sigue en la cola del aparato y sale al
   volver a entrar con la misma cuenta.
-- Para cambiar la versión de Babel: URL nueva y su `sha384` en `index.html` y `validacion/index.html` a la vez.
 - Si no se sube `CACHE_NAME` al añadir archivos, el service worker instalado no se reinstala y el archivo
   nuevo solo queda disponible sin conexión después de haberse pedido con conexión una vez (falla si alguien
   instala la PWA estando ya sin conexión). Basta una subida de versión por push que añada archivos.
