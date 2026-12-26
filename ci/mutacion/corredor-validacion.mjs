@@ -1,6 +1,6 @@
 // El «corredor de pruebas» de Stryker para validacion/ (15b-4; documentacion/pruebas-automaticas.md, «Cobertura y
 // mutación»). Stryker no sabe pasar validacion/: es una página que carga la app en el navegador (con el importmap,
-// Babel y React de los CDN) y pinta sus casos. Este complemento hace de puente: por cada cambio («mutante») abre la
+// Babel y React) y pinta sus casos. Este complemento hace de puente: por cada cambio («mutante») abre la
 // página en Chromium sin pantalla, con ese cambio activo, y le dice a Stryker qué casos han fallado.
 //
 // Cómo se activa un mutante en el navegador. Stryker no cambia el archivo una vez por mutante: escribe todos los cambios
@@ -10,9 +10,8 @@
 // mutante activo desde el principio: vale también para los que se ejecutan al cargar el módulo (los «estáticos»).
 //
 // Cada mutante, en una página recién abierta (un contexto nuevo de Chromium, sin nada guardado): un mutante puede dejar
-// datos o temporizadores rotos, y el siguiente no debe heredarlos. Cargar la página cuesta ~2 s; para no pedir a los CDN
-// las mismas librerías cientos de veces (y que un CDN lento no parezca un mutante colgado), se guardan en memoria la
-// primera vez y se sirven de ahí (`servirCdnDeMemoria`).
+// datos o temporizadores rotos, y el siguiente no debe heredarlos. Cargar la página cuesta ~2 s, y no pide
+// nada a internet: las librerías están en librerias/, así que una web lenta no puede parecer un mutante colgado.
 //
 // Lo que cuenta como «el mutante muere» es lo mismo que pone en rojo «En el navegador» (pruebas/validacion.spec.mjs):
 // un caso que falla, la página que no carga, o un error en la consola, una excepción sin capturar o un archivo con 4xx/5xx.
@@ -115,7 +114,6 @@ class CorredorValidacion {
 
   constructor(log) {
     this.log = log;
-    this.cdn = new Map();
   }
 
   // Puede recargar la página: es lo que hace con cada mutante.
@@ -134,49 +132,12 @@ class CorredorValidacion {
     await new Promise((resolver) => (this.servidor ? this.servidor.close(resolver) : resolver()));
   }
 
-  // React, lucide-react y Babel vienen de esm.sh y unpkg. La primera vez se piden de verdad y se guardan; después se
-  // sirven de memoria, con su estado y sus cabeceras (las de CORS hacen falta: Babel lleva `integrity` y `crossorigin`).
-  // Una redirección también se guarda tal cual: el navegador la sigue y la siguiente dirección pasa otra vez por aquí.
-  // Si el CDN falla (no contesta en 9 s, o contesta con un error), se reintenta dos veces más, y si sigue fallando se apunta en
-  // `estado.cdnFallido`: esa pasada no dice nada del mutante (la página se quedaría colgada o con un error en la consola,
-  // y se contaría como muerto sin serlo), así que sale como «error al ejecutar», que no cuenta en la puntuación.
-  async servirCdnDeMemoria(contexto, estado) {
-    await contexto.route(/^https:\/\/(esm\.sh|unpkg\.com)\//, async (ruta) => {
-      const url = ruta.request().url();
-      let guardada = this.cdn.get(url);
-      let motivo = "";
-      for (let intento = 1; !guardada && intento <= 3; intento++) {
-        try {
-          // 9 s por intento: los tres caben en el tiempo de un mutante (30 s más lo de sus casos). Con 30 s cada uno, un CDN
-          // que no contesta acababa antes en «tiempo agotado» que aquí, y contaba como muerto.
-          const respuesta = await ruta.fetch({ maxRedirects: 0, timeout: 9000 });
-          const datos = { status: respuesta.status(), headers: respuesta.headers(), body: await respuesta.body() };
-          if (datos.status < 400) {
-            guardada = datos;
-            this.cdn.set(url, guardada);
-          } else {
-            motivo = `respuesta ${datos.status}`;
-          }
-        } catch (e) {
-          motivo = e.message.split("\n")[0];
-        }
-      }
-      if (!guardada) {
-        estado.cdnFallido = estado.cdnFallido || `${url} (${motivo})`;
-        await ruta.abort().catch(() => {});
-        return;
-      }
-      await ruta.fulfill(guardada).catch(() => {});
-    });
-  }
-
   // Abre validacion/ con el mutante (o sin ninguno, en la pasada de prueba) y espera a que acabe, como mucho `limite` ms.
   async pasar({ activo, topeEjecuciones, filtro, limite }) {
     const contexto = await this.navegador.newContext();
     const errores = [];
-    const estado = { cdnFallido: null, primeraExcepcion: null };
+    const estado = { primeraExcepcion: null };
     try {
-      await this.servirCdnDeMemoria(contexto, estado);
       await contexto.addInitScript(prepararPagina, { activo, topeEjecuciones, filtro });
       const pagina = await contexto.newPage();
       pagina.on("pageerror", (e) => {
@@ -214,7 +175,6 @@ class CorredorValidacion {
           if (estado.primeraExcepcion !== null && Date.now() - Math.max(estado.primeraExcepcion, desdeProgreso) > 5000) {
             return "excepcion";
           }
-          if (estado.cdnFallido) return "cdn";
           await new Promise((resolver) => setTimeout(resolver, 200));
         }
       })();
@@ -225,7 +185,6 @@ class CorredorValidacion {
         new Promise((resolver) => (temporizador = setTimeout(() => resolver("tiempo"), limite))),
       ]);
       clearTimeout(temporizador);
-      if (estado.cdnFallido) return { cdnFallido: estado.cdnFallido, ms: Date.now() - inicio };
       if (final === "tiempo") return { tiempo: true, ms: Date.now() - inicio };
       if (final && final.fallo) return { cargaFallida: `la página no ha llegado a abrirse: ${final.fallo.message}`, errores, ms: Date.now() - inicio };
 
@@ -238,7 +197,6 @@ class CorredorValidacion {
         casosPintados: document.querySelectorAll(".caso").length,
         cobertura: window.__stryker__ ? window.__stryker__.mutantCoverage : undefined,
       }));
-      if (estado.cdnFallido) return { cdnFallido: estado.cdnFallido, ms: Date.now() - inicio };
       return {
         resultados: datos.resultados,
         casosPintados: datos.casosPintados,
@@ -282,7 +240,6 @@ class CorredorValidacion {
 
   async pasadaDePrueba(opciones) {
     const pasada = await this.pasar({ limite: opciones.timeout });
-    if (pasada.cdnFallido) return { status: DryRunStatus.Error, errorMessage: `un CDN no ha respondido: ${pasada.cdnFallido}` };
     if (pasada.tiempo) return { status: DryRunStatus.Timeout, reason: `validacion/ no ha terminado en ${Math.round(opciones.timeout / 1000)} s` };
     if (pasada.cargaFallida) return { status: DryRunStatus.Error, errorMessage: `validacion/ no ha llegado a terminar: ${pasada.cargaFallida}` };
     // Sin el gancho alrededor de cada caso (un cambio en cómo pinta validacion/index.html), la pasada saldría «sin casos»:
@@ -319,9 +276,6 @@ class CorredorValidacion {
       filtro: opciones.testFilter,
       limite: opciones.timeout,
     });
-    if (pasada.cdnFallido) {
-      return { status: MutantRunStatus.Error, errorMessage: `un CDN no ha respondido, y este mutante no se ha podido probar: ${pasada.cdnFallido}` };
-    }
     if (pasada.tiempo) return { status: MutantRunStatus.Timeout, reason: `validacion/ no ha terminado en ${Math.round(opciones.timeout / 1000)} s`, duration: pasada.ms };
 
     const mensajes = [

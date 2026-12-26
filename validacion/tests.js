@@ -107,6 +107,7 @@ import { gruposEntrenoSincro } from "./entreno-sincro-pruebas.js";
 import { gruposMenusDespensaSincro } from "./menus-despensa-sincro-pruebas.js";
 import { gruposComidasMeses } from "./comidas-meses-pruebas.js";
 import { gruposRegistroErrores } from "./registro-errores-pruebas.js";
+import { gruposLibrerias } from "./librerias-pruebas.js";
 import { gruposPropiedadesMigraciones } from "./migraciones-propiedades-pruebas.js";
 import { gruposDecisiones } from "./decisiones-pruebas.js";
 import { gruposNoLaHice } from "./no-la-hice-pruebas.js";
@@ -1611,6 +1612,7 @@ export function crearGrupos(mod, carga) {
     grupoVersiones(carga),
     grupoTamanoDatos(),
     ...gruposRegistroErrores(),
+    ...gruposLibrerias(),
     ...gruposPropiedadesMigraciones(),
     ...gruposDecisiones(),
     ...gruposNoLaHice(),

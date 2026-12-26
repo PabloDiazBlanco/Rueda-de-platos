@@ -18,8 +18,8 @@ import { test, expect } from "@playwright/test";
 import { vigilarErrores, esperar, alResumen } from "./ayudas.mjs";
 import { coberturaDeLaRama, informeDeCobertura, anotacionDeGitHub } from "../cobertura.mjs";
 
-// Lo más que se espera al contador. En la máquina de GitHub tarda unos segundos; el margen es para un CDN lento
-// (React y Babel vienen de esm.sh y unpkg), no para casos lentos. Tras una excepción sin capturar se corta a los
+// Lo más que se espera al contador. En la máquina de GitHub tarda unos segundos; el margen es para una máquina lenta, no
+// para casos lentos. Tras una excepción sin capturar se corta a los
 // pocos segundos (ayudas.mjs, `esperar`).
 const LIMITE = 4 * 60 * 1000;
 

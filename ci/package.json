@@ -9,6 +9,7 @@
   "scripts": {
     "comprobaciones": "node comprobaciones-fijas.mjs",
     "validacion": "playwright test --project navegador",
+    "webkit": "playwright test --project webkit",
     "app": "firebase emulators:exec --only auth,firestore --project demo-rueda-de-platos \"playwright test --project app\"",
     "publicada": "node web-publicada.mjs",
     "test:publicada": "node --test web-publicada.test.mjs",

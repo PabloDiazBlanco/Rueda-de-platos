@@ -1,4 +1,4 @@
-const CACHE_NAME = "fooddraft-v52";
+const CACHE_NAME = "fooddraft-v53";
 // Las páginas legales van también: se enlazan desde la app (Ajustes, alta) y tienen que abrirse sin conexión
 // (solo usan logica/i18n.js, que ya está en la lista).
 const FILES_TO_CACHE = [
@@ -16,7 +16,74 @@ const FILES_TO_CACHE = [
   "./logica/exportacion.js", "./logica/versiones.js", "./logica/tamano-datos.js", "./logica/registro-errores.js", "./logica/sincro-sellos.js", "./logica/sincro-operaciones.js",
   "./logica/sincro-cola.js", "./logica/sincro-motor.js", "./logica/datos-operaciones.js", "./logica/sincro-registro.js", "./logica/comidas-meses.js", "./logica/decisiones.js",
   "./logica/grupos.js", "./logica/entorno-firebase.js",
+  "./adaptadores/react.js", "./adaptadores/react-dom-client.js", "./adaptadores/lucide-react.js",
 ];
+
+// ---------- Las librerías (React, los iconos, Firebase y Babel) ----------
+// **Si algún día hubiera que hacer que todos los aparatos las descarguen otra vez** (una copia mala guardada), se cambia el nombre de
+// CACHE_LIBRERIAS: subir CACHE_NAME no basta, porque esta caché no se vacía con él.
+//
+// Son copias de las oficiales, en carpetas con la versión en el nombre: con ese nombre, el contenido no cambia nunca (lo
+// comprueba ci/ en cada push). Por eso van en una caché aparte y al revés que lo demás: se sirven del aparato sin preguntar.
+// Así, subir CACHE_NAME no vuelve a descargar 5 MB, y no hay ningún otro número que acordarse de subir: qué tiene que haber
+// lo dice esta lista. Al instalarse se pide lo que falte; al activarse se borra lo que ya no esté (`podarLibrerias`).
+//
+// La lista es exactamente los `.js` de librerias/ que se usan; los de la versión anterior, si siguen en el repositorio, no
+// (lo comprueba ci/comprobaciones-fijas.mjs). Los adaptadores
+// (adaptadores/) **no** van aquí, sino arriba: son código nuestro, y pueden cambiar sin que cambie la versión.
+const CACHE_LIBRERIAS = "fooddraft-librerias";
+const LIBRERIAS = [
+  "./librerias/react-18.3.1/react.production.min.js",
+  "./librerias/react-dom-18.3.1/react-dom.production.min.js",
+  "./librerias/lucide-react-0.383.0/lucide-react.min.js",
+  "./librerias/babel-standalone-7.29.11/babel.min.js",
+  "./librerias/firebase-12.19.0/firebase-app.min.js",
+  "./librerias/firebase-12.19.0/firebase-auth.min.js",
+  "./librerias/firebase-12.19.0/firebase-firestore.min.js",
+  "./librerias/firebase-12.19.0/firebase-functions.min.js",
+  "./librerias/firebase-12.19.0/firebase-app-check.min.js",
+  "./librerias/firebase-12.19.0/firebase-messaging.min.js",
+  "./librerias/firebase-12.19.0/firebase-app-compat.min.js",
+  "./librerias/firebase-12.19.0/firebase-messaging-compat.min.js",
+];
+const CARPETA_LIBRERIAS = new URL("./librerias/", self.location.href).href;
+
+// Lo que se guarda aquí no se vuelve a pedir, así que una respuesta mala (un 404 en mitad de una publicación, un 503, una
+// página de error que contesta 200) se quedaría para siempre y la app no volvería a arrancar en ese aparato.
+function esCopiaBuena(respuesta) {
+  return respuesta.status === 200 && !respuesta.redirected && /javascript/.test(respuesta.headers.get("Content-Type") || "");
+}
+
+async function guardarLibrerias() {
+  const cache = await caches.open(CACHE_LIBRERIAS);
+  await Promise.all(LIBRERIAS.map(async (ruta) => {
+    if (await cache.match(ruta, { ignoreVary: true })) return;
+    const respuesta = await fetch(ruta);
+    // Falla la instalación entera, y sigue el service worker de antes: como con los demás archivos (`install`, abajo).
+    if (!esCopiaBuena(respuesta)) throw new Error(`${ruta}: respuesta ${respuesta.status}`);
+    await cache.put(ruta, respuesta);
+  }));
+}
+
+async function podarLibrerias() {
+  const vigentes = new Set(LIBRERIAS.map((ruta) => new URL(ruta, self.location.href).href));
+  const cache = await caches.open(CACHE_LIBRERIAS);
+  await Promise.all((await cache.keys()).filter(({ url }) => !vigentes.has(url)).map((peticion) => cache.delete(peticion)));
+}
+
+// Del aparato, sin preguntar. Si no está, de la red, y se guarda. No es un caso raro: al cambiar de versión una librería, en la
+// primera apertura todavía manda el service worker de antes, y la página nueva le pide una carpeta que él no conoce. También
+// se guarda, y el nuevo, al instalarse, ya la encuentra.
+async function servirLibreria(evento) {
+  const { request } = evento;
+  // Si el almacén del navegador falla (sin sitio, bloqueado), como si no estuviera guardada: la app tiene que abrir igual.
+  const cache = await caches.open(CACHE_LIBRERIAS).catch(() => null);
+  const copia = cache && (await cache.match(request, { ignoreVary: true }).catch(() => undefined));
+  if (copia) return copia;
+  const respuesta = await fetch(request);
+  if (cache && esCopiaBuena(respuesta)) evento.waitUntil(cache.put(request, respuesta.clone()).catch(() => {}));
+  return respuesta;
+}
 
 // ---------- Al pulsar una notificación ----------
 // Lleva a la app: si ya estaba abierta, la pone delante y le dice qué aviso se ha pulsado; si no, la abre con eso en la «#» de
@@ -69,8 +136,8 @@ async function abrirDesdeAviso(notificacion) {
 // el navegador soporta FCM — si falla la carga (sin conexión la primera vez, navegador sin
 // soporte), el resto del service worker (caché offline de arriba) sigue funcionando igual.
 try {
-  importScripts("https://www.gstatic.com/firebasejs/12.19.0/firebase-app-compat.js");
-  importScripts("https://www.gstatic.com/firebasejs/12.19.0/firebase-messaging-compat.js");
+  importScripts("./librerias/firebase-12.19.0/firebase-app-compat.min.js");
+  importScripts("./librerias/firebase-12.19.0/firebase-messaging-compat.min.js");
 
   // El mismo proyecto que la página (auth-bootstrap.jsx): en el ordenador de desarrollo, el de pruebas, para que
   // las notificaciones se puedan probar en `localhost` con cuentas inventadas (R8); en cualquier otro host,
@@ -107,52 +174,31 @@ try {
 // archivo de la lista no existe, la instalación falla entera y se queda la versión anterior del
 // service worker — mejor eso que una versión nueva que no funcione sin conexión.
 self.addEventListener("install", (event) => {
-  event.waitUntil(
+  event.waitUntil(Promise.all([
     caches.open(CACHE_NAME).then(async (cache) => {
       await cache.addAll(FILES_TO_CACHE);
       const lista = await (await fetch("./ui/archivos.json", { cache: "no-store" })).json();
       await cache.addAll(lista.map((ruta) => "./" + ruta));
-    })
-  );
+    }),
+    guardarLibrerias(),
+  ]));
   self.skipWaiting();
 });
 
+// Se borran las cachés de las versiones anteriores, también la de cuando las librerías venían de otras webs
+// (`fooddraft-cdn-v2`, hasta diciembre de 2026), y las librerías que ya no se usan.
 self.addEventListener("activate", (event) => {
-  event.waitUntil(
+  event.waitUntil(Promise.all([
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME && k !== CACHE_CDN).map((k) => caches.delete(k)))
-    )
-  );
+      Promise.all(keys.filter((k) => k !== CACHE_NAME && k !== CACHE_LIBRERIAS).map((k) => caches.delete(k)))
+    ),
+    podarLibrerias(),
+  ]));
   self.clients.claim();
 });
 
-// ---------- Librerías de los CDN (React, lucide, Babel, Firebase) ----------
-// La app no arranca sin React, Babel y Firebase, que no son archivos nuestros: los sirven esm.sh, unpkg y
-// gstatic. Hasta octubre de 2026 este service worker los dejaba pasar sin guardar copia, y solo estaban en la
-// caché HTTP del navegador, que caduca: esm.sh sirve algunas piezas intermedias (p. ej. el `scheduler` que
-// importa react-dom) con max-age=600. Comprobado a mano el 29-oct-2026: con la app abierta por última vez hacía
-// más de 10 minutos y sin red, esa pieza fallaba y la app se quedaba en el marcador de arranque, sin llegar
-// siquiera a la pantalla de «No se han podido cargar tus datos».
-//
-// Ahora se guardan en una caché propia, con la misma estrategia que lo nuestro (red primero, la copia solo sin
-// conexión), así que con red nada cambia. Va aparte de CACHE_NAME para que subir de versión no la vacíe: sus
-// direcciones llevan la versión de la librería, así que una copia vieja nunca se confunde con una nueva.
-// Lo que sí hace falta es podarla: nadie más sabe qué copias han dejado de usarse, y cada versión nueva de una
-// librería añadiría las suyas para siempre. **Al cambiar la versión de una librería en los importmaps (o la de
-// Babel o la de Firebase de este archivo), sube CACHE_CDN**: activate borra entonces la caché anterior entera
-// y la nueva se rellena sola en la siguiente apertura con red (una apertura sin red justo después de ese cambio
-// no tendría copias: el mismo caso que la primera vez que se abre la app). Solo
-// los hosts de la lista (nunca Firestore, Authentication ni App Check, que son datos y llamadas en vivo), solo
-// GET y solo respuestas correctas y legibles (CORS: las de módulos y la de Babel con `crossorigin` lo son; el
-// `integrity` de Babel se sigue comprobando igual sobre la copia).
-const CACHE_CDN = "fooddraft-cdn-v2";
-function esLibreriaDeCDN(url) {
-  if (url.hostname === "esm.sh" || url.hostname === "unpkg.com") return true;
-  return url.hostname === "www.gstatic.com" && url.pathname.startsWith("/firebasejs/");
-}
-
-// Estrategia "red primero": si hay conexión, siempre coge la versión más reciente del servidor
-// (y la guarda en caché de paso). Solo usa la copia guardada si no hay conexión.
+// Estrategia "red primero", para todo lo nuestro menos las librerías: si hay conexión, siempre coge la versión más
+// reciente del servidor (y la guarda en caché de paso). Solo usa la copia guardada si no hay conexión.
 // Así, cada vez que actualices los archivos en GitHub, se refleja solo la próxima vez que abras
 // la app con internet, sin tener que borrar nada a mano.
 // { cache: "no-cache" } es la parte que hace esto de verdad "red primero": sin esto, un fetch()
@@ -164,33 +210,25 @@ function esLibreriaDeCDN(url) {
 // era «no-store», que también iba siempre al servidor pero sin preguntar nada: cada apertura descargaba
 // enteros los ~140 archivos propios (~2,3 MB), aunque no hubiera cambiado ninguno.
 self.addEventListener("fetch", (event) => {
+  // Lo de otras webs (Firestore, Authentication, reCAPTCHA) son datos y llamadas en vivo: no pasa por aquí.
   const url = new URL(event.request.url);
-  if (url.origin !== self.location.origin) {
-    if (event.request.method !== "GET" || !esLibreriaDeCDN(url)) return;
-    // Sin `cache: "no-cache"`: estas direcciones llevan la versión, así que la caché HTTP del navegador
-    // puede servirlas mientras le dure (como hasta ahora). `ignoreVary`: esm.sh varía la respuesta por
-    // cabeceras que el service worker no ve (User-Agent, Origin), y sin esto la copia podría no encontrarse.
-    event.respondWith(
-      fetch(event.request)
-        .then((response) => {
-          if (response.ok && response.type === "cors") {
-            const clone = response.clone();
-            caches.open(CACHE_CDN).then((cache) => cache.put(event.request, clone));
-          }
-          return response;
-        })
-        .catch(() =>
-          caches.match(event.request, { ignoreVary: true }).then((copia) => copia || Promise.reject(new Error("sin red y sin copia")))
-        )
-    );
+  if (url.origin !== self.location.origin) return;
+
+  // Solo los `.js`: los textos de las licencias, si alguien los abre, van como cualquier otro archivo.
+  if (event.request.method === "GET" && url.href.startsWith(CARPETA_LIBRERIAS) && url.pathname.endsWith(".js")) {
+    event.respondWith(servirLibreria(event));
     return;
   }
 
   event.respondWith(
     fetch(event.request, { cache: "no-cache" })
       .then((response) => {
-        const clone = response.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+        // Una respuesta de error (un 503, un 404 en mitad de una publicación) llega a la página, pero no se guarda: borraría la copia
+        // buena, y la app no abriría sin conexión. Con un adaptador (adaptadores/) sería React entero.
+        if (response.ok) {
+          const clone = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+        }
         return response;
       })
       .catch(() => caches.match(event.request))

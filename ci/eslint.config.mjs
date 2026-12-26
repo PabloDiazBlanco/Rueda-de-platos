@@ -93,7 +93,7 @@ const fooddraft = crearPlugin({ diccionarios, coloresTema, fuentes, textosQueNoS
 
 // ---------- Qué archivos son qué ----------
 
-const APP = ["*.js", "*.jsx", "logica/**/*.js", "ui/**/*.js", "ui/**/*.jsx"]; // lo que llega al navegador
+const APP = ["*.js", "*.jsx", "adaptadores/**/*.js", "logica/**/*.js", "ui/**/*.js", "ui/**/*.jsx"]; // lo que llega al navegador
 const VALIDACION = ["validacion/**/*.js"];
 const SW = ["sw.js"];
 const FUNCTIONS = ["functions/**/*.js"];
@@ -180,10 +180,10 @@ const EXPECT_SIN_AWAIT = [
 export default [
   {
     // Lo que no es código del repositorio o no se publica: local/ no está en git (en GitHub no existe), y lo demás
-    // lo generan las herramientas.
+    // lo generan las herramientas. librerias/ sí se publica, pero no es nuestro: son copias que no se tocan.
     ignores: [
       "local/**", ".claude/**", "**/node_modules/**", "_site/**", "ci/test-results/**", "ci/playwright-report/**",
-      "ci/informe-mutacion/**",
+      "ci/informe-mutacion/**", "librerias/**",
     ],
   },
   {

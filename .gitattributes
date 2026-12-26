@@ -10,3 +10,8 @@
 *.jpeg binary
 *.docx binary
 *.zip binary
+
+# Las copias oficiales de las librerías: ni un byte distinto del paquete de npm (documentacion/arquitectura.md, «Las
+# librerías»). Hoy ninguna trae saltos de línea de Windows, pero si una versión futura los trajera, git los cambiaría y
+# la comparación con npm fallaría sin motivo aparente.
+librerias/** -text

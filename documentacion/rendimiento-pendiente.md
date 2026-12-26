@@ -25,9 +25,9 @@ ocupada, la transformación con Babel llegó a pasar de 6 s en el escritorio.
 |---|---|
 | Caché del código ya transformado en IndexedDB (`cargador-ui.js`) | Arranque en caliente: de ~1,2 s de Babel a ~0,2 s |
 | Carga inicial de Firestore en paralelo (`useCargaInicial`, y dentro de menús y entreno) | De ~11 idas y vueltas en serie a una sola antes de pintar: de ~840 ms a ~125 ms con 80 ms por lectura |
-| Babel fijado (`7.29.11` con `integrity`), `defer`, marcador en `#root` y `preconnect` | El HTML se pinta antes (de 29-67 ms a 13-15 ms hasta poder interactuar) y no hay redirección bloqueante |
+| Babel fijado (`7.29.11`), `defer` y marcador en `#root` | El HTML se pinta antes (de 29-67 ms a 13-15 ms hasta poder interactuar) y no hay redirección bloqueante |
 | El service worker pide con `no-cache` (revalida; los archivos sin cambios vuelven como 304) | Ya no se descargan enteros ~140 archivos propios en cada apertura |
-| El service worker guarda una copia de las librerías de los CDN (`CACHE_CDN`) | La app arranca sin conexión aunque la caché del navegador haya caducado |
+| Las librerías, copiadas en `librerias/`, y el service worker las sirve del aparato sin preguntar | La app arranca sin conexión y no depende de otras webs. Abrir por segunda vez: de 378 a 295 ms. La primera vez se baja lo mismo (~1,3 MB) |
 
 ## Pendiente, de más a menos recomendable
 
@@ -85,11 +85,8 @@ Check, Firestore y la transformación.
   transformar toda la interfaz; podría lanzar cada `import()` en cuanto se descubre y guardar la promesa.
 - Pide `ui/archivos.json` y espera a tenerlo antes de pedir `app.jsx`: una ida y vuelta en serie que se puede
   solapar pidiendo la entrada a la vez.
-- `modulepreload` en `index.html` para `cargador-ui.js`, `logica/i18n.js`, los seis de Firebase y las URL
-  finales de esm.sh. Sin soporte (Safari antiguo) se ignora sin daño.
-- `?deps=scheduler@0.23.2` en el importmap de `react-dom/client` quitaría la pieza con rango que caduca a los
-  10 minutos y un nivel de la cascada; con `CACHE_CDN` ya no hace falta para arrancar sin red, pero acorta la
-  cascada.
+- `modulepreload` en `index.html` para `cargador-ui.js`, `logica/i18n.js`, los seis de Firebase, los adaptadores y
+  los archivos de React y lucide. Sin soporte (Safari antiguo) se ignora sin daño.
 
 ### 6. `firebase/messaging` y `firebase/functions` bajo demanda · ahorro mínimo · riesgo bajo · S
 Se cargan siempre y solo se usan al pedir notificaciones o llamar a una función. `await import(...)` dentro de
@@ -97,18 +94,17 @@ Se cargan siempre y solo se usan al pedir notificaciones o llamar a una función
 (~16 KB por la red) menos en el camino crítico.
 
 ### 7. Un `iconos.js` propio en lugar de `lucide-react` entero · ahorro medio · riesgo medio · esfuerzo M
-La app usa 91 iconos y descarga el paquete de 1.464 (558 KB, ~130 KB por la red); `?exports=` de esm.sh no lo
-recorta. Idea: un archivo propio con los nodos SVG de esos 91, apuntado por el **mismo nombre corto**
-`lucide-react` en los importmaps, de modo que ninguna pantalla cambia. Ahorro estimado ~520 KB sin comprimir
-(~100 KB por la red) y no crear 1.464 componentes al evaluar.
-- Exige un caso de `validacion/` que compruebe que todo nombre importado existe (si falta uno, esa pantalla
-  falla al pintar) y añadir la licencia de lucide (ISC) a «Licencias de terceros».
+La app usa 92 iconos y descarga el paquete entero (478 KB, ~124 KB por la red). Idea: un archivo propio con los nodos SVG de esos 92, apuntado por el **mismo nombre corto**
+`lucide-react` en los importmaps, de modo que ninguna pantalla cambia. Ahorro estimado ~440 KB sin comprimir
+(~115 KB por la red) y no crear todos los componentes al evaluar.
+- Que todo nombre importado existe ya lo miran las comprobaciones fijas (ahora, contra la librería entera; habría que mirarlo
+  contra ese archivo): si falta uno, esa pantalla falla al pintar.
 
 ## Cosas que no se pueden quitar
 
 - **reCAPTCHA (App Check)**: ~850 KB de JavaScript de Google (~354 KB por la red) más un iframe. Con App Check
   aplicado no se puede evitar; solo se puede solapar con otras descargas (puntos 4 y 5).
-- **Firestore**: el módulo pesa ~683 KB sin comprimir; no hay una versión más pequeña en el CDN que se use.
+- **Firestore**: el módulo pesa ~683 KB sin comprimir; no hay una versión más pequeña que sirva.
 
 ## Cómo comprobar cualquiera de estas mejoras
 
