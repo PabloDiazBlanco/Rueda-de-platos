@@ -1822,11 +1822,15 @@ const root = ReactDOM.createRoot(document.getElementById("root"));
 root.render(React.createElement(LoadingScreen));
 
 // La interfaz (app.jsx y los archivos de ui/) se descarga y se prepara una sola vez, con
-// cargador-ui.js, y solo se ejecuta cuando window.storage ya está listo (tras iniciar sesión).
+// cargador-ui.js, y solo se ejecuta cuando window.storage ya está listo (tras iniciar sesión). Si falla, se olvida: al volver
+// a entrar se intenta otra vez, en lugar de repetir el mismo fallo hasta recargar.
 let mainAppModulePromise = null;
 function loadMainApp() {
   if (!mainAppModulePromise) {
-    mainAppModulePromise = cargarApp({ base: "./" });
+    mainAppModulePromise = cargarApp({ base: "./" }).catch((e) => {
+      mainAppModulePromise = null;
+      throw e;
+    });
   }
   return mainAppModulePromise;
 }

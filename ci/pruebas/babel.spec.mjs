@@ -4,7 +4,8 @@
 // - al reabrir, ni la bienvenida ni la interfaz cargan Babel, tampoco sin conexión;
 // - las mezclas de una publicación: la página de antes con el cargador de ahora, y al revés, también con el cargador viejo
 //   que da el service worker cuando se corta esa petición;
-// - lo que no se debe guardar (lo traducido con otro Babel) y lo que tiene que volver a intentarse (Babel, si se corta).
+// - lo que no se debe guardar (lo traducido con otro Babel) y lo que tiene que volver a intentarse (Babel, si se corta);
+// - lo que guardó el cargador de antes sigue valiendo, y una caché que no contesta no deja la app sin abrir.
 //
 // «Sin Babel» es que no exista `window.Babel`. En la red no se puede mirar sin más: el service worker lo descarga al instalarse,
 // para poder abrir sin conexión.
@@ -148,17 +149,39 @@ test("la página de antes con el cargador de ahora: abre, y lo que se guarda sir
   expect(vigilancia.errores).toEqual([]);
 });
 
-test("la página de ahora con un cargador de antes: abre y carga la interfaz", async ({ context }) => {
+// Con una pantalla de verdad, que lleva iconos: el cargador de a68cc52 en adelante los entiende, y uno anterior no.
+test("la página de ahora con un cargador de antes: abre y pinta la interfaz, y lo que ese guardó vale para el de ahora", async ({ context }) => {
   await context.route("**/cargador-ui.js", comoScript(CARGADOR_DE_ANTES));
   const page = await context.newPage();
   const vigilancia = vigilarErrores(page);
   await abrir(page);
   expect(await page.evaluate(async () => typeof (await import("cargador-ui")).asegurarBabel), "es el de antes").toBe("undefined");
   expect(await cargarInterfaz(page)).toBe("function");
+  // El arranque no: el de antes lo borra al limpiar.
+  await expect.poll(() => rutasTraducidas(page)).toEqual(TODOS.filter((r) => r !== ARRANQUE));
+  const deAntes = await traducido(page);
+  await page.evaluate(async () => {
+    const [{ default: React }, { createRoot }, { cargarApp }] = await Promise.all(["react", "react-dom/client", "cargador-ui"].map((n) => import(n)));
+    const { SeccionLicencias } = await cargarApp({ entrada: "ui/ajustes/licencias.jsx" });
+    const caja = document.body.appendChild(document.createElement("div"));
+    caja.id = "caja";
+    createRoot(caja).render(React.createElement(SeccionLicencias, { idioma: "es" }));
+  });
+  await expect(page.locator("#caja button svg")).toBeVisible();
+
+  // Si el de ahora calculara otra clave, cada móvil lo traduciría todo otra vez al llegarle, sin ningún error.
+  await context.unroute("**/cargador-ui.js");
+  await abrir(page);
+  expect(await cargarInterfaz(page)).toBe("function");
+  await expect.poll(() => rutasTraducidas(page)).toEqual(TODOS);
+  const { [ARRANQUE]: nueva, ...lasDemas } = await traducido(page);
+  expect(nueva).toBeTruthy();
+  expect(lasDemas).toEqual(deAntes);
   expect(vigilancia.errores).toEqual([]);
 });
 
-// Lo que le pasa a quien no abre la app en semanas y, al abrirla, se le corta justo esa petición (revisión del diseño, I1).
+// Lo que le pasa a quien no ha abierto la app desde antes de publicarse esto y, al abrirla, se le corta justo esa petición
+// (revisión del diseño, I1).
 test("se corta la petición del cargador y el service worker da uno de antes: abre, también sin conexión, y se arregla al volver", async ({ context }) => {
   const page = await conTodoGuardado(context);
   await abrir(page);
@@ -224,6 +247,73 @@ test("sin IndexedDB abre igual, con Babel", async ({ page }) => {
   await abrir(page);
   expect(await cargarInterfaz(page)).toBe("function");
   expect(await hayBabel(page)).toBe(true);
+});
+
+// Una base que no contesta: ni al abrirla, ni al leerla, o cuando ya no se la espera (y entonces hay que cerrarla).
+for (const como of ["no se abre", "se abre tarde", "no se deja leer"]) {
+  test(`si la caché de lo traducido no contesta (${como}), la app abre igual, con Babel`, async ({ page }) => {
+    await page.addInitScript((cual) => {
+      const LA_NUESTRA = "fooddraft-codigo-transformado";
+      const abrirDeVerdad = IDBFactory.prototype.open;
+      const leerDeVerdad = IDBObjectStore.prototype.getAll;
+      window.abiertas = [];
+      IDBFactory.prototype.open = function (nombre, ...resto) {
+        if (nombre !== LA_NUESTRA || cual === "no se deja leer") return abrirDeVerdad.call(this, nombre, ...resto);
+        const peticion = {};
+        if (cual === "se abre tarde") {
+          setTimeout(() => {
+            const real = abrirDeVerdad.call(this, nombre, ...resto);
+            const avisar = (que) => { peticion.result = real.result; peticion[que](); };
+            real.onupgradeneeded = () => avisar("onupgradeneeded");
+            real.onsuccess = () => { window.abiertas.push(real.result); avisar("onsuccess"); };
+          }, 5000);
+        }
+        return peticion;
+      };
+      IDBObjectStore.prototype.getAll = function (...resto) {
+        if (this.transaction.db.name !== LA_NUESTRA || cual !== "no se deja leer") return leerDeVerdad.apply(this, resto);
+        window.abiertas.push(this.transaction.db);
+        return {};
+      };
+    }, como);
+    const vigilancia = vigilarErrores(page);
+    await abrir(page);
+    expect(await hayBabel(page)).toBe(true);
+    if (como === "no se abre") expect(await cargarInterfaz(page)).toBe("function");
+    else {
+      // Una base cerrada no admite más transacciones.
+      const estado = () => page.evaluate(() => window.abiertas.map((db) => {
+        try {
+          db.transaction("codigo");
+          return "abierta";
+        } catch (e) {
+          return e.name;
+        }
+      }));
+      await expect.poll(estado, { timeout: 20 * 1000 }).toEqual(["InvalidStateError"]);
+    }
+    expect(vigilancia.errores).toEqual([]);
+  });
+}
+
+test.describe("sin service worker, que daría su copia de Babel", () => {
+  test.use({ serviceWorkers: "block" });
+
+  test("si Babel no llega al cargar la interfaz, el fallo no señala a ningún archivo que lo esperaba, y se puede repetir", async ({ page }) => {
+    await abrir(page);
+    await expect.poll(() => rutasTraducidas(page)).toEqual([ARRANQUE]);
+    await page.route(`**/${RUTA_BABEL}`, (ruta) => ruta.abort());
+    await abrir(page); // con el arranque guardado, llega a la bienvenida sin Babel
+    const fallo = await page.evaluate(async () => {
+      const [{ cargarApp, archivosDeLaApp }, { prepararAviso }] = await Promise.all([import("cargador-ui"), import("registro-errores")]);
+      const e = await cargarApp().then(() => null, (x) => x);
+      const entorno = { base: new URL("./", document.baseURI).href, archivos: archivosDeLaApp() };
+      return { mensaje: e.message, archivo: e.archivo, lugar: prepararAviso("app.cargar", e, {}, entorno).lugar };
+    });
+    expect(fallo).toEqual({ mensaje: "No se ha podido cargar Babel", archivo: null, lugar: expect.stringMatching(/^cargador-ui\.js:\d+:\d+$/) });
+    await page.unroute(`**/${RUTA_BABEL}`);
+    expect(await cargarInterfaz(page)).toBe("function");
+  });
 });
 
 // El registro de errores solo cuenta un fallo suelto si sabe de qué archivo nuestro es, y lo saca de la pila.

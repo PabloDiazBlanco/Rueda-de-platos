@@ -47,7 +47,8 @@ export function asegurarBabel() {
       const fallar = () => {
         cargaDeBabel = null;
         script.remove();
-        mal(new Error("No se ha podido cargar Babel"));
+        // `archivo: null`: lo reciben todos los archivos que esperaban, y ninguno tiene la culpa (`senalando`, abajo).
+        mal(Object.assign(new Error("No se ha podido cargar Babel"), { archivo: null }));
       };
       // Una página de error que contesta 200 también cuenta como cargada: se mira que Babel esté.
       script.onload = () => (globalThis.Babel ? ok() : fallar());
@@ -82,12 +83,12 @@ export function archivosDeLaApp() {
 }
 
 // Si algo falla al traer un archivo, el error dice cuál era (`archivo`): así el registro de errores puede contarlo sin leer el
-// mensaje, que nunca se manda.
+// mensaje, que nunca se manda. Un error que ya trae `archivo` se queda como está, también con `null` (Babel, arriba).
 async function senalando(archivo, trabajo) {
   try {
     return await trabajo();
   } catch (e) {
-    if (archivo && e && typeof e === "object" && !e.archivo) e.archivo = archivo;
+    if (archivo && e && typeof e === "object" && !("archivo" in e)) e.archivo = archivo;
     throw e;
   }
 }
@@ -102,7 +103,7 @@ async function senalando(archivo, trabajo) {
 //    recuerda transformar(fuente); nunca decide qué versión de un archivo se usa, así que tras un despliegue
 //    no puede mezclar archivos viejos con nuevos.
 //  - Si algo falla (sin IndexedDB, sin crypto.subtle fuera de https/localhost, cuota llena, navegación
-//    privada...), se transforma como siempre. Solo se guarda después de que la interfaz se haya ejecutado
+//    privada...) o la base no contesta (`leerAlmacen`), se transforma como siempre. Solo se guarda después de que la interfaz se haya ejecutado
 //    sin errores, así que un resultado roto no llega a guardarse.
 //  - Y solo si lo ha transformado el Babel que dice la clave. Una página de antes trae el suyo, que podría ser otro: el
 //    resultado sirve, pero guardado con esa clave se quedaría para siempre.
@@ -143,6 +144,32 @@ function leerTodo(db) {
       ok(new Map());
     }
   });
+}
+
+// Lo guardado: la base abierta (o null) y sus archivos. Con un tope de tiempo, porque una base que no contesta (ni bien ni
+// mal) dejaría la app en el marcador para siempre, sin llegar ni a la bienvenida. Pasado, se sigue como si no hubiera nada
+// guardado, y si la base se abre más tarde, se cierra. El tope es holgado a propósito: lo normal es que conteste en menos de
+// un segundo hasta en un móvil lento, y rendirse antes de tiempo sale caro (hay que transformarlo todo).
+const TOPE_ALMACEN = 3000;
+async function leerAlmacen() {
+  let db = null;
+  let rendido = false;
+  let reloj;
+  const leer = async () => {
+    db = await abrirAlmacen();
+    if (rendido && db) db.close();
+    return { db, guardados: rendido ? new Map() : await leerTodo(db) };
+  };
+  const rendirse = new Promise((ok) => {
+    reloj = setTimeout(() => {
+      rendido = true;
+      if (db) db.close();
+      ok({ db: null, guardados: new Map() });
+    }, TOPE_ALMACEN);
+  });
+  const visto = await Promise.race([leer(), rendirse]);
+  clearTimeout(reloj);
+  return visto;
 }
 
 // En segundo plano (nadie lo espera). `vivas`: si se pasa, se quitan las rutas guardadas que ya no existen.
@@ -203,8 +230,7 @@ export async function cargarApp({ base = "./", entrada = "app.jsx", cacheTransfo
   // Caché del código transformado. La clave de cada archivo solo necesita crypto.subtle (https o localhost); guardarlo,
   // además, IndexedDB.
   const conClave = cacheTransformado && !!(globalThis.crypto && crypto.subtle);
-  const db = conClave && typeof indexedDB !== "undefined" ? await abrirAlmacen() : null;
-  const guardados = await leerTodo(db);
+  const { db, guardados } = conClave && typeof indexedDB !== "undefined" ? await leerAlmacen() : { db: null, guardados: new Map() };
   const prefijoClave = `babel-${VERSION_BABEL}|opciones-${VERSION_OPCIONES}|`;
   const nuevos = [];
 
