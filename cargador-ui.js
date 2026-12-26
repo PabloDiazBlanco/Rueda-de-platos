@@ -26,11 +26,14 @@ let cargados = []; // rutas efectivamente cargadas en la última carga (para val
 const pedidos = new Set(); // rutas que se han empezado a pedir, también las que fallan (para el registro de errores)
 
 // Los módulos de la propia app que están en el importmap de la página (logica/ y este archivo): nombre corto → ruta desde la
-// raíz de la app. Los de los CDN no cuentan.
+// raíz de la app. Las librerías (librerias/) y sus adaptadores (adaptadores/) no cuentan, aunque estén en nuestra web: no son sitios
+// donde buscar un fallo nuestro, y el servidor no acepta un aviso con un lugar así (functions/registrarError.js).
+const DE_LIBRERIA = /^(?:librerias|adaptadores)\//;
 function modulosDelImportmap() {
   try {
     const { imports } = JSON.parse(document.querySelector('script[type="importmap"]').textContent);
-    return new Map(Object.entries(imports).filter(([, r]) => esRelativo(r)).map(([nombre, r]) => [nombre, r.replace(/^(?:\.{1,2}\/)+/, "")]));
+    const relativos = Object.entries(imports).filter(([, r]) => esRelativo(r)).map(([nombre, r]) => [nombre, r.replace(/^(?:\.{1,2}\/)+/, "")]);
+    return new Map(relativos.filter(([, r]) => !DE_LIBRERIA.test(r)));
   } catch (e) {
     return new Map();
   }
@@ -140,8 +143,12 @@ const esRelativo = (e) => e.startsWith("./") || e.startsWith("../");
 // lleva la marca __esModule, envuelve el módulo entero como si fuera su "default". Los módulos
 // nativos (namespaces de import()) no la llevan, así que se les añade para que el default import
 // reciba el export default de verdad y no el namespace completo.
-function comoModuloBabel(ns) {
-  return { __esModule: true, ...ns };
+//
+// Los iconos llegan todos juntos en `piezas` (adaptadores/lucide-react.js, que dice por qué): se sacan aquí, y cada pantalla
+// encuentra el suyo por su nombre. Sin `piezas` (la dirección de antes, en una página a medio actualizar) se queda como venga.
+function comoModuloBabel(ns, nombre) {
+  const piezas = nombre === "lucide-react" && ns.piezas ? ns.piezas : ns;
+  return { __esModule: true, ...piezas };
 }
 
 // `cacheTransformado: false` transforma siempre (lo usa validacion/, para probar siempre la transformación
@@ -219,7 +226,7 @@ export async function cargarApp({ base = "./", entrada = "app.jsx", cacheTransfo
   const modulosExternos = new Map();
   const deLaApp = modulosDelImportmap();
   await Promise.all([...externos].map(async (esp) => {
-    modulosExternos.set(esp, comoModuloBabel(await senalando(deLaApp.get(esp), () => import(esp))));
+    modulosExternos.set(esp, comoModuloBabel(await senalando(deLaApp.get(esp), () => import(esp)), esp));
   }));
 
   // 4) Ejecución bajo demanda, cada archivo una sola vez. Los ciclos entre archivos no son un
