@@ -491,8 +491,8 @@ devuelve nada y no lanza nunca. Va **al lado** del `console.warn` de cada sitio,
 - **Un código nuevo** se añade a `CODIGOS`, con cuándo no se manda, y a la tabla de abajo. ESLint marca un
   `registrarError("…")` que no esté (`codigo-de-error`).
 - **`lugar`**: el primer archivo de la app que sale en la pila. **En Safari (iPhone, iPad, Mac) solo se sabe si es de `logica/`**:
-  no hace caso de `sourceURL`, que es lo que da nombre al código que transforma Babel. Por eso, un error de una pantalla
-  (`app.excepcion`) no llega desde Safari; los demás códigos, sí, sin lugar. Las librerías (`librerias/`) se saltan, aunque
+  no hace caso de `sourceURL`, que es lo que da nombre al código que transforma Babel. Por eso, un error de una pantalla o de
+  `auth-bootstrap.jsx` (`app.excepcion`) no llega desde Safari; los demás códigos, sí, sin lugar. Las librerías (`librerias/`) se saltan, aunque
   estén en nuestra web: el lugar es el archivo nuestro que las llamó. Safari además quita de la pila una función que acaba en
   `return otra()`: entonces sale el archivo que la llamó a ella, o ninguno.
 - **Un fallo de una operación del período no se cuenta de ninguna forma** (`OPERACIONES_SIN_AVISO`), ni quitándole el nombre: las

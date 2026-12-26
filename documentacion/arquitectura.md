@@ -7,14 +7,14 @@ archivo nuevo, cómo se escribe en `ui/`) están en el `CLAUDE.md` de la raíz y
 ## Archivos de arranque (en la raíz)
 
 ```
-index.html             → importmap + carga auth-bootstrap.jsx (con Babel Standalone, de librerias/ y con `defer`;
-                          validacion/index.html usa el mismo archivo). #root trae un marcador sin texto que
-                          React sustituye
+index.html             → importmap + carga auth-bootstrap.jsx con cargador-ui.js. #root trae un marcador sin texto
+                          que React sustituye
 librerias/, adaptadores/ → React, los iconos, Firebase y Babel, copiados («Las librerías», abajo)
 auth-bootstrap.jsx     → login, Firestore, App Check, puente con las Cloud Functions (window.*),
                           notificaciones, buzón de avisos y el motor de sincronización (window.motor,
                           sincronizacion.md); luego carga la interfaz con cargador-ui.js
-cargador-ui.js         → carga app.jsx y ui/ (Babel + registro de módulos propio, sin build)
+cargador-ui.js         → carga auth-bootstrap.jsx, app.jsx y ui/ (Babel, solo si hace falta, + registro de módulos
+                          propio, sin build)
 app.jsx                → componente principal: reúne los hooks de ui/estado/, decide si toca carga,
                           alta o app, lleva la navegación (destino, datos y última pantalla de cada
                           área) y pinta la pantalla elegida con su cabecera y su barra inferior
@@ -392,30 +392,40 @@ Un archivo con JSX que importa a otro con JSX no se puede resolver solo con el i
 dónde está un archivo, no lo transforma). Las alternativas descartadas eran enseñar a `sw.js` a transformar
 `.jsx` (arriesgado para el arranque sin conexión) o `import()` dinámico (cambia cómo se escribe todo).
 
-`cargador-ui.js` descarga `app.jsx` y los archivos de `ui/archivos.json`, los pasa por Babel con el plugin
+`cargador-ui.js` descarga `auth-bootstrap.jsx` y, después, `app.jsx` y los archivos de `ui/archivos.json`, los pasa por Babel con el plugin
 `transform-modules-commonjs` (incluido en Babel Standalone), que convierte sus `import`/`export` en llamadas
 a un registro propio, y los enlaza entre sí en el navegador. Los nombres cortos (`react`, `lucide-react`,
-los módulos de `logica/`) se siguen resolviendo con el importmap; de `lucide-react` se saca cada icono por su nombre («Las librerías», abajo). Lo usan `auth-bootstrap.jsx` y
+los módulos de `logica/`) se siguen resolviendo con el importmap; de `lucide-react` se saca cada icono por su nombre («Las librerías», abajo). Lo usan `index.html` (para el arranque), `auth-bootstrap.jsx` y
 `validacion/index.html`, así que las pruebas cargan exactamente la misma interfaz que la app.
 
 - Pide los archivos con `cache: "no-cache"` para no mezclar archivos nuevos y viejos tras un despliegue.
 - Un error de sintaxis dice en qué archivo está, y en las herramientas del navegador cada archivo aparece
-  con su nombre real (la línea `//# sourceURL`; `auth-bootstrap.jsx`, que Babel mete dentro de la página, la lleva escrita al
-  final). De ahí saca el registro de errores en qué archivo ha sido un fallo; Safari no le hace caso (`backend.md`).
+  con su nombre real (la línea `//# sourceURL`). De ahí saca el registro de errores en qué archivo ha sido un fallo; Safari no le hace caso (`backend.md`).
 - Si falla al traer un archivo, el error lleva cuál era en `archivo`, y `archivosDeLaApp()` da la lista de los que se conocen (los
-  del importmap, sin las librerías ni sus adaptadores, y los pedidos): las dos cosas son para el registro de errores.
+  del importmap, sin las librerías ni sus adaptadores, y los pedidos): las dos cosas son para el registro de errores. Si lo que
+  no llega es Babel, `archivo` es `null`: no es culpa de ninguno de los que lo esperaban.
 - **Caché del código transformado** (IndexedDB `fooddraft-codigo-transformado`): cada archivo se guarda con la
   clave `babel-<versión>|opciones-<VERSION_OPCIONES>|<SHA-256 de la fuente>`. La fuente se pide siempre (la
-  caché nunca decide qué versión se usa) y solo se guarda tras ejecutarse la interfaz sin errores; sin
-  IndexedDB o sin `crypto.subtle`, se transforma como siempre. **Si cambian las opciones de Babel o lo que se
+  caché nunca decide qué versión se usa) y solo se guarda tras ejecutarse sin errores, y si lo ha transformado el Babel que
+  dice la clave; sin IndexedDB o sin `crypto.subtle`, se transforma como siempre. **Si cambian las opciones de Babel o lo que se
   hace con el resultado, sube `VERSION_OPCIONES`.** `validacion/` carga con `cacheTransformado: false` para
   probar siempre la transformación real.
+- **Babel (3 MB) solo se carga si algún archivo no está ya transformado** (`asegurarBabel`): la primera vez y cuando cambia un
+  archivo. Su ruta es `RUTA_BABEL`, y de ella sale la versión de la clave. Al reabrir no se carga: si `window.Babel` existe en una
+  segunda apertura sin cambios, algo se ha roto (`ci/pruebas/babel.spec.mjs`), aunque la app abra igual.
+- **El arranque va aparte**: `index.html` llama a `cargarApp({ entrada: "auth-bootstrap.jsx", soloEntrada: true })`, que no pide
+  la lista de la interfaz. Por eso la limpieza de la caché, que borra lo que no está en ella, lo respeta expresamente (`ARRANQUE`).
+- **La reserva de `index.html`**: con un `cargador-ui.js` de antes, que no sabe traer Babel, lo trae la página. Pasa cuando los dos
+  archivos llegan de publicaciones distintas: por las copias de 10 minutos de Pages o, más tarde, porque se corta esa petición y el
+  service worker da la que tiene guardada. Vale para los cargadores desde `a68cc52`, que ya entienden los iconos de `adaptadores/`; con uno
+  anterior abre la bienvenida, pero una pantalla con iconos no se pinta hasta recargar con red. Por eso la página importa el módulo entero (`import * as`): un nombre que el cargador
+  no tuviera impediría arrancar. Si se cambia cómo llama la página al cargador, hay que pensar en las dos mezclas.
+- **Una caché que no contesta no para la app**: a los 3 s (`TOPE_ALMACEN`) se sigue como si no hubiera nada guardado.
+- Si falla la carga del arranque, el error sale en la consola y se queda el marcador.
 - **Coste de arranque** (escritorio, 8 núcleos): sin caché, 1,1-1,2 s; con la caché llena, ~0,2 s. En frío
   (primera visita o tras cambiar todos los archivos) cuesta lo mismo que sin caché (las huellas SHA-256 de los
   106 archivos, ~10 ms). Medidas en `local/diagnostico-2026-10/13-informe-fase-2.md` (bloque 9).
-- **Pendiente**: no descargar ni analizar Babel (3,15 MB) cuando todo está en caché, pasando
-  `auth-bootstrap.jsx` por el cargador (`04-rendimiento.md` § 5, paso 2). Ésta y el resto de mejoras de
-  rendimiento sin aplicar (traducciones por idioma, trazados del mapa y iconos bajo demanda...), con ahorro,
+- **Pendiente**: las mejoras de rendimiento sin aplicar (traducciones por idioma, trazados del mapa y iconos bajo demanda...), con ahorro,
   riesgo y esfuerzo de cada una, están en `rendimiento-pendiente.md`.
 
 ## Las librerías (`librerias/` y `adaptadores/`)
@@ -449,7 +459,7 @@ escrita dentro, y una línea del importmap la lleva a nuestra copia. Sin esa lí
    en `ci/librerias/comparar.mjs`. **La carpeta vieja se queda, sin tocar, hasta la publicación siguiente**: durante unos minutos GitHub Pages puede
    dar a alguien la página de antes, y sin sus archivos no arrancaría. De `LIBRERIAS` sí se quita. Las comprobaciones fijas avisan de que
    está ahí, y cuándo se puede borrar.
-3. Las rutas: los dos importmaps, el `<script>` de Babel de las dos páginas, los adaptadores, y en `sw.js`, `LIBRERIAS` y los `importScripts`.
+3. Las rutas: los dos importmaps, los adaptadores, la de Babel en `cargador-ui.js` (`RUTA_BABEL`) y en la reserva de `index.html`, y en `sw.js`, `LIBRERIAS` y los `importScripts`.
    En Firebase, también la línea de gstatic del importmap, que lleva la versión.
 4. `CACHE_NAME`, uno más, y la versión que dice `ui/ajustes/licencias.jsx`. Si es React, también la que espera
    `validacion/librerias-pruebas.js`.

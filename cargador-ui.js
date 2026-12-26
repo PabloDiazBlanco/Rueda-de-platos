@@ -1,6 +1,7 @@
-// ---------- Cargador de la interfaz (app.jsx + ui/) ----------
-// Módulo sin JSX: lo importan auth-bootstrap.jsx (la app real) y validacion/index.html (las
-// pruebas), así que las dos cargan la interfaz exactamente igual, nunca con una copia.
+// ---------- Cargador de la interfaz (auth-bootstrap.jsx, app.jsx + ui/) ----------
+// Módulo sin JSX: lo importan index.html (que carga con él el arranque, auth-bootstrap.jsx), auth-bootstrap.jsx
+// (la app real) y validacion/index.html (las pruebas), así que todos cargan la interfaz exactamente igual, nunca
+// con una copia.
 //
 // Por qué existe: el importmap decide dónde buscar un archivo, pero no lo transforma, y un .jsx
 // necesita pasar por Babel antes de que el navegador lo ejecute. Hasta octubre de 2026 eso obligaba
@@ -21,6 +22,42 @@
 // conexión. Si falta alguno en la lista, el cargador lo descarga igualmente al descubrirlo — la app
 // no se rompe — pero no quedaría disponible sin conexión: validacion/ lo detecta (caso "Carga de la
 // interfaz").
+
+// ---------- Babel, solo si hace falta ----------
+// Son 3 MB que el navegador tiene que leer enteros antes de traducir nada: en un móvil modesto, más de un segundo. Hasta
+// diciembre de 2026 los cargaba index.html en cada apertura, aunque no hubiera nada que traducir. Ahora los pide este archivo,
+// y solo cuando algo no está ya traducido en el aparato (la caché, más abajo): la primera vez y cuando cambia un archivo.
+//
+// La versión se lee de la ruta, no de `Babel.version`, porque hay que saberla sin cargarlo: va en la clave de lo guardado.
+// La misma ruta está en la reserva de index.html; ci/comprobaciones-fijas.mjs mira que coincidan, y lee esta línea tal cual.
+const RUTA_BABEL = "librerias/babel-standalone-7.29.11/babel.min.js";
+const VERSION_BABEL = RUTA_BABEL.match(/babel-standalone-([^/]+)\//)[1];
+
+let cargaDeBabel = null; // la petición en marcha: todos los archivos que lo necesiten esperan a la misma
+
+// Espera a que exista `window.Babel`. Si ya está (lo trae un index.html de antes), se usa ese. Si falla (un corte de red), la
+// siguiente llamada lo pide otra vez.
+export function asegurarBabel() {
+  if (globalThis.Babel) return Promise.resolve();
+  if (!cargaDeBabel) {
+    cargaDeBabel = new Promise((ok, mal) => {
+      const script = document.createElement("script");
+      // Desde este archivo y no desde la página: validacion/ está en otra carpeta.
+      script.src = new URL(RUTA_BABEL, import.meta.url).href;
+      const fallar = () => {
+        cargaDeBabel = null;
+        script.remove();
+        // `archivo: null`: lo reciben todos los archivos que esperaban, y ninguno tiene la culpa (`senalando`, abajo).
+        mal(Object.assign(new Error("No se ha podido cargar Babel"), { archivo: null }));
+      };
+      // Una página de error que contesta 200 también cuenta como cargada: se mira que Babel esté.
+      script.onload = () => (globalThis.Babel ? ok() : fallar());
+      script.onerror = fallar;
+      document.head.appendChild(script);
+    });
+  }
+  return cargaDeBabel;
+}
 
 let cargados = []; // rutas efectivamente cargadas en la última carga (para validacion/)
 const pedidos = new Set(); // rutas que se han empezado a pedir, también las que fallan (para el registro de errores)
@@ -46,18 +83,18 @@ export function archivosDeLaApp() {
 }
 
 // Si algo falla al traer un archivo, el error dice cuál era (`archivo`): así el registro de errores puede contarlo sin leer el
-// mensaje, que nunca se manda.
+// mensaje, que nunca se manda. Un error que ya trae `archivo` se queda como está, también con `null` (Babel, arriba).
 async function senalando(archivo, trabajo) {
   try {
     return await trabajo();
   } catch (e) {
-    if (archivo && e && typeof e === "object" && !e.archivo) e.archivo = archivo;
+    if (archivo && e && typeof e === "object" && !("archivo" in e)) e.archivo = archivo;
     throw e;
   }
 }
 
 // ---------- Caché del código ya transformado (IndexedDB) ----------
-// Babel transforma toda la interfaz en cada arranque: 1,1-1,5 s de CPU en escritorio y varias veces más en
+// Sin esto, Babel transformaría toda la interfaz en cada arranque: 1,1-1,5 s de CPU en escritorio y varias veces más en
 // un móvil (medido en el diagnóstico de octubre de 2026, local/diagnostico-2026-10/04-rendimiento.md § 5).
 // Aquí se guarda el resultado de cada archivo entre visitas, con una clave que cambia en cuanto cambia
 // cualquier cosa que influya en él: la versión de Babel, las opciones de abajo y el contenido exacto del
@@ -66,14 +103,19 @@ async function senalando(archivo, trabajo) {
 //    recuerda transformar(fuente); nunca decide qué versión de un archivo se usa, así que tras un despliegue
 //    no puede mezclar archivos viejos con nuevos.
 //  - Si algo falla (sin IndexedDB, sin crypto.subtle fuera de https/localhost, cuota llena, navegación
-//    privada...), se transforma como siempre. Solo se guarda después de que la interfaz se haya ejecutado
+//    privada...) o la base no contesta (`leerAlmacen`), se transforma como siempre. Solo se guarda después de que la interfaz se haya ejecutado
 //    sin errores, así que un resultado roto no llega a guardarse.
+//  - Y solo si lo ha transformado el Babel que dice la clave. Una página de antes trae el suyo, que podría ser otro: el
+//    resultado sirve, pero guardado con esa clave se quedaría para siempre.
 //  - IndexedDB y no localStorage: el código transformado pesa ~1,4 MB y localStorage (≈5 MB por origen) lo
 //    comparten el entreno y el período; llenarlo los rompería.
 const OPCIONES_BABEL = { presets: ["react"], plugins: ["transform-modules-commonjs"], sourceType: "module" };
 // Súbelo si cambian OPCIONES_BABEL o lo que se hace con el resultado: invalida todo lo guardado.
 const VERSION_OPCIONES = 1;
 const BASE_DATOS = "fooddraft-codigo-transformado";
+// El arranque lo carga index.html aparte, así que no está entre los archivos de la interfaz. Al quitar de la caché lo que ya
+// no existe hay que dejarlo: si no, se borraría en cada apertura y la siguiente volvería a necesitar Babel, sin ningún error.
+const ARRANQUE = "auth-bootstrap.jsx";
 
 function abrirAlmacen() {
   return new Promise((ok) => {
@@ -102,6 +144,32 @@ function leerTodo(db) {
       ok(new Map());
     }
   });
+}
+
+// Lo guardado: la base abierta (o null) y sus archivos. Con un tope de tiempo, porque una base que no contesta (ni bien ni
+// mal) dejaría la app en el marcador para siempre, sin llegar ni a la bienvenida. Pasado, se sigue como si no hubiera nada
+// guardado, y si la base se abre más tarde, se cierra. El tope es holgado a propósito: lo normal es que conteste en menos de
+// un segundo hasta en un móvil lento, y rendirse antes de tiempo sale caro (hay que transformarlo todo).
+const TOPE_ALMACEN = 3000;
+async function leerAlmacen() {
+  let db = null;
+  let rendido = false;
+  let reloj;
+  const leer = async () => {
+    db = await abrirAlmacen();
+    if (rendido && db) db.close();
+    return { db, guardados: rendido ? new Map() : await leerTodo(db) };
+  };
+  const rendirse = new Promise((ok) => {
+    reloj = setTimeout(() => {
+      rendido = true;
+      if (db) db.close();
+      ok({ db: null, guardados: new Map() });
+    }, TOPE_ALMACEN);
+  });
+  const visto = await Promise.race([leer(), rendirse]);
+  clearTimeout(reloj);
+  return visto;
 }
 
 // En segundo plano (nadie lo espera). `vivas`: si se pasa, se quitan las rutas guardadas que ya no existen.
@@ -152,17 +220,18 @@ function comoModuloBabel(ns, nombre) {
 }
 
 // `cacheTransformado: false` transforma siempre (lo usa validacion/, para probar siempre la transformación
-// real).
-export async function cargarApp({ base = "./", entrada = "app.jsx", cacheTransformado = true } = {}) {
+// real). `soloEntrada: true` carga `entrada` y lo que ella importe, sin pedir la lista de la interfaz: lo usa index.html
+// con el arranque, que no importa nada de ella.
+export async function cargarApp({ base = "./", entrada = "app.jsx", cacheTransformado = true, soloEntrada = false } = {}) {
   const raiz = new URL(base, document.baseURI);
   const codigo = new Map();     // ruta -> código ya transformado
   const externos = new Set();   // nombres cortos que hay que traer con import()
 
-  // Caché del código transformado: solo con crypto.subtle (https o localhost) y Babel cargado.
-  const conCache = cacheTransformado && typeof indexedDB !== "undefined" && !!(globalThis.crypto && crypto.subtle) && !!globalThis.Babel;
-  const db = conCache ? await abrirAlmacen() : null;
-  const guardados = await leerTodo(db);
-  const prefijoClave = `babel-${globalThis.Babel && Babel.version}|opciones-${VERSION_OPCIONES}|`;
+  // Caché del código transformado. La clave de cada archivo solo necesita crypto.subtle (https o localhost); guardarlo,
+  // además, IndexedDB.
+  const conClave = cacheTransformado && !!(globalThis.crypto && crypto.subtle);
+  const { db, guardados } = conClave && typeof indexedDB !== "undefined" ? await leerAlmacen() : { db: null, guardados: new Map() };
+  const prefijoClave = `babel-${VERSION_BABEL}|opciones-${VERSION_OPCIONES}|`;
   const nuevos = [];
 
   async function descargar(ruta) {
@@ -189,9 +258,8 @@ export async function cargarApp({ base = "./", entrada = "app.jsx", cacheTransfo
     const resp = await fetch(new URL(ruta, raiz), { cache: "no-cache" });
     if (!resp.ok) throw new Error(`No se ha podido cargar ${ruta} (HTTP ${resp.status})`);
     const fuente = await resp.text();
-    let js;
     let clave = null;
-    if (db) {
+    if (conClave) {
       try {
         clave = prefijoClave + (await huella(fuente));
       } catch (e) {
@@ -199,26 +267,27 @@ export async function cargarApp({ base = "./", entrada = "app.jsx", cacheTransfo
       }
     }
     const guardado = clave && guardados.get(ruta);
-    if (guardado && guardado.clave === clave) {
-      js = guardado.js;
-    } else {
-      try {
-        js = Babel.transform(fuente, { ...OPCIONES_BABEL, filename: ruta }).code;
-      } catch (e) {
-        throw new Error(`Error de sintaxis en ${ruta}: ${e.message}`, { cause: e });
-      }
-      if (clave) nuevos.push({ ruta, clave, js });
+    if (guardado && guardado.clave === clave) return guardado.js;
+    await asegurarBabel();
+    let js;
+    try {
+      js = Babel.transform(fuente, { ...OPCIONES_BABEL, filename: ruta }).code;
+    } catch (e) {
+      throw new Error(`Error de sintaxis en ${ruta}: ${e.message}`, { cause: e });
     }
+    if (clave && Babel.version === VERSION_BABEL) nuevos.push({ ruta, clave, js });
     return js;
   }
 
   // 1) La lista conocida, en paralelo con la entrada; 2) lo que se descubra por el camino.
   let lista = [];
-  try {
-    const r = await fetch(new URL("ui/archivos.json", raiz), { cache: "no-cache" });
-    if (r.ok) lista = await r.json();
-  } catch (e) {
-    // Sin la lista se cargan igual, descubriéndolos a partir de los import de cada archivo.
+  if (!soloEntrada) {
+    try {
+      const r = await fetch(new URL("ui/archivos.json", raiz), { cache: "no-cache" });
+      if (r.ok) lista = await r.json();
+    } catch (e) {
+      // Sin la lista se cargan igual, descubriéndolos a partir de los import de cada archivo.
+    }
   }
   await Promise.all([entrada, ...lista].map(descargar));
 
@@ -252,7 +321,7 @@ export async function cargarApp({ base = "./", entrada = "app.jsx", cacheTransfo
   }
   const resultado = requerir("", "./" + entrada); // si lanza, no se guarda nada
   // Solo una carga completa de la app (con la lista) sabe qué rutas ya no existen y puede quitarlas.
-  if (db) guardarTransformados(db, nuevos, entrada === "app.jsx" && lista.length ? new Set(codigo.keys()) : null);
+  if (db) guardarTransformados(db, nuevos, entrada === "app.jsx" && lista.length ? new Set([ARRANQUE, ...codigo.keys()]) : null);
   return resultado;
 }
 

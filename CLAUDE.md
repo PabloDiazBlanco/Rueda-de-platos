@@ -21,7 +21,7 @@ parecieran perdidos.
 - Nada de bundler, `npm install` ni `package.json` en la app. Nunca, aunque parezca la solución obvia.
 - El JSX lo transforma Babel Standalone en el navegador; los módulos se resuelven con el `importmap` de
   `index.html`. El importmap dice dónde está un archivo, **no lo transforma**: por eso los `.jsx` los carga
-  `cargador-ui.js`.
+  `cargador-ui.js`, que trae Babel solo si algo no está ya transformado en el aparato.
 - Excepción: `functions/` (Cloud Functions, proyecto Node aparte con su `package.json`). La app nunca importa
   nada de `functions/` ni al revés.
 - Otra excepción: `ci/` (las pruebas automáticas de GitHub Actions, con su `package.json`), igual: la app nunca
@@ -49,7 +49,7 @@ Mapa completo de módulos e imports reales: `documentacion/arquitectura.md`.
 | Módulo de `logica/` | `index.html` → `"x": "./logica/x.js"` · `validacion/index.html` → `"x": "../logica/x.js"` · `FILES_TO_CACHE` de `sw.js` |
 | Archivo de `ui/` | `ui/archivos.json` (no se toca ningún importmap) |
 | Cualquiera de los dos | Sube en uno `CACHE_NAME` de `sw.js` (una vez por push que añada archivos) |
-| Otra versión de una librería | Carpeta nueva en `librerias/` y sus rutas en las dos páginas, `adaptadores/` y `sw.js`: los pasos, en `documentacion/arquitectura.md`, «Las librerías» |
+| Otra versión de una librería | Carpeta nueva en `librerias/` y sus rutas en las dos páginas, `cargador-ui.js`, `adaptadores/` y `sw.js`: los pasos, en `documentacion/arquitectura.md`, «Las librerías» |
 | Pantalla nueva | Su destino en `PANTALLAS` (`ui/pantallas.jsx`) y su sitio en `ui/marco/navegacion.js` |
 | Pestaña nueva | Entrada en `pestanas` con icono de `lucide-react` y etiqueta `barra.*` en los 5 idiomas (máx. 5 por área) |
 
@@ -121,7 +121,7 @@ habitual: van de la mano de los PDF divulgativos. Mantén ese tono; no lo recort
 2. `http://localhost:8420/validacion/index.html` → «X / X casos superados», todo en verde. Los valores
    esperados se calculan a mano antes de guardarlos (cabecera de `validacion/tests.js`): si un caso falla, se
    arregla el código, nunca el valor esperado.
-3. Consola sin errores (solo el aviso de Babel). Antes de concluir nada, desregistra el service worker, vacía
+3. Consola sin errores. Antes de concluir nada, desregistra el service worker, vacía
    sus cachés y pide los archivos con `cache: "reload"` desde una página que no controle.
 4. Mayúsculas de las rutas exactas: Windows no las distingue, GitHub Pages sí.
 5. Lo que `validacion/` no cubre (p. ej. `generateMenu`, aleatorio): desde la consola de

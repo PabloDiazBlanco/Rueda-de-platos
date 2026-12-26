@@ -1822,11 +1822,15 @@ const root = ReactDOM.createRoot(document.getElementById("root"));
 root.render(React.createElement(LoadingScreen));
 
 // La interfaz (app.jsx y los archivos de ui/) se descarga y se prepara una sola vez, con
-// cargador-ui.js, y solo se ejecuta cuando window.storage ya está listo (tras iniciar sesión).
+// cargador-ui.js, y solo se ejecuta cuando window.storage ya está listo (tras iniciar sesión). Si falla, se olvida: al volver
+// a entrar se intenta otra vez, en lugar de repetir el mismo fallo hasta recargar.
 let mainAppModulePromise = null;
 function loadMainApp() {
   if (!mainAppModulePromise) {
-    mainAppModulePromise = cargarApp({ base: "./" });
+    mainAppModulePromise = cargarApp({ base: "./" }).catch((e) => {
+      mainAppModulePromise = null;
+      throw e;
+    });
   }
   return mainAppModulePromise;
 }
@@ -2127,8 +2131,3 @@ onAuthStateChanged(auth, async (user) => {
   }
   await entrarEnLaApp(user);
 });
-
-// El nombre de este archivo en la pila de un error. Babel lo mete dentro de la página, y sin esta línea sus errores no dirían
-// de dónde son (saldrían como los de una extensión del navegador) y el registro de errores no los mandaría. Los demás
-// archivos la reciben de cargador-ui.js. Tiene que ser lo último. Safari no le hace caso (logica/registro-errores.js).
-//# sourceURL=auth-bootstrap.jsx
