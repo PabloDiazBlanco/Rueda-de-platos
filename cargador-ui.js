@@ -219,7 +219,10 @@ export const RUTA_TRADUCIDO = "codigo-traducido.json";
 // El interruptor, para dejar de usarlo si algún día traduce mal y no se sabe por qué. Al apagarlo se sube también
 // VERSION_OPCIONES. Las pruebas de ci/ valen con él encendido y apagado: si no, «Calidad» no dejaría publicar el arreglo.
 export const USAR_TRADUCIDO = true;
-const TOPE_CON_BABEL = 15;
+// Medido en un móvil modesto simulado (procesador ×4), al reabrir tras una publicación. Con red normal, pedirlo compensa casi
+// desde el primer archivo; con mala red, solo si se pide pronto, porque pasarse del tope es pagar las dos cosas. Con 8, una
+// publicación pequeña cuesta lo de siempre, y una mediana o grande, bastante menos con red normal.
+const TOPE_CON_BABEL = 8;
 
 let traducido = null; // una vez pedido, vale para toda la apertura: lo pide el arranque y lo aprovecha la interfaz
 function pedirTraducido(raiz) {

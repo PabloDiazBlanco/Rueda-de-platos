@@ -146,14 +146,14 @@ test.describe("sin service worker, que contestaría él en vez de la prueba", ()
   test("tras una publicación grande sí se pide, una vez, y casi nada pasa por Babel", async ({ context }) => {
     await publicar(context);
     await (await visita(context)).page.close();
-    const cambiados = TODOS.filter((r) => r !== ARRANQUE).slice(0, 40);
+    const cambiados = TODOS.filter((r) => r !== ARRANQUE).slice(0, 20);
     const pedidos = await publicar(context, { archivos: await cambiarArchivos(context, cambiados) });
     const { page } = await visita(context);
     expect(pedidos.json).toBe(1);
     const nuevos = async () => (await guardado(page)).filter((e) => e.clave !== PUBLICADO[e.ruta].clave);
     await expect.poll(async () => (await nuevos()).map((e) => e.ruta).sort()).toEqual([...cambiados].sort());
-    // Si Babel llega antes que todas las fuentes, los primeros (hasta el tope, 15) los puede haber traducido él.
-    expect((await nuevos()).filter((e) => e.js.includes("// del JSON")).length).toBeGreaterThanOrEqual(cambiados.length - 15);
+    // Si Babel llega antes que todas las fuentes, los primeros (hasta el tope, 8) los puede haber traducido él.
+    expect((await nuevos()).filter((e) => e.js.includes("// del JSON")).length).toBeGreaterThanOrEqual(cambiados.length - 8);
   });
 
   const conUnoDeOtraVersion = () => {
