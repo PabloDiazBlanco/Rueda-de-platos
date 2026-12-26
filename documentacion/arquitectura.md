@@ -13,6 +13,7 @@ librerias/, adaptadores/ → React, los iconos, Firebase y Babel, copiados («La
 auth-bootstrap.jsx     → login, Firestore, App Check, puente con las Cloud Functions (window.*),
                           notificaciones, buzón de avisos y el motor de sincronización (window.motor,
                           sincronizacion.md); luego carga la interfaz con cargador-ui.js
+codigo-traducido.json  → vacío aquí; al publicar, GitHub lo rellena con la interfaz ya traducida («Publicar ya traducido», abajo)
 cargador-ui.js         → carga auth-bootstrap.jsx, app.jsx y ui/ (Babel, solo si hace falta, + registro de módulos
                           propio, sin build)
 app.jsx                → componente principal: reúne los hooks de ui/estado/, decide si toca carga,
@@ -410,8 +411,8 @@ los módulos de `logica/`) se siguen resolviendo con el importmap; de `lucide-re
   dice la clave; sin IndexedDB o sin `crypto.subtle`, se transforma como siempre. **Si cambian las opciones de Babel o lo que se
   hace con el resultado, sube `VERSION_OPCIONES`.** `validacion/` carga con `cacheTransformado: false` para
   probar siempre la transformación real.
-- **Babel (3 MB) solo se carga si algún archivo no está ya transformado** (`asegurarBabel`): la primera vez y cuando cambia un
-  archivo. Su ruta es `RUTA_BABEL`, y de ella sale la versión de la clave. Al reabrir no se carga: si `window.Babel` existe en una
+- **Babel (3 MB) solo se carga si algún archivo no está ya transformado** (`asegurarBabel`), ni en el aparato ni en
+  `codigo-traducido.json`: cuando cambian unos pocos archivos y, en `localhost`, también la primera vez. Su ruta es `RUTA_BABEL`, y de ella sale la versión de la clave. Al reabrir no se carga: si `window.Babel` existe en una
   segunda apertura sin cambios, algo se ha roto (`ci/pruebas/babel.spec.mjs`), aunque la app abra igual.
 - **El arranque va aparte**: `index.html` llama a `cargarApp({ entrada: "auth-bootstrap.jsx", soloEntrada: true })`, que no pide
   la lista de la interfaz. Por eso la limpieza de la caché, que borra lo que no está en ella, lo respeta expresamente (`ARRANQUE`).
@@ -420,13 +421,41 @@ los módulos de `logica/`) se siguen resolviendo con el importmap; de `lucide-re
   service worker da la que tiene guardada. Vale para los cargadores desde `a68cc52`, que ya entienden los iconos de `adaptadores/`; con uno
   anterior abre la bienvenida, pero una pantalla con iconos no se pinta hasta recargar con red. Por eso la página importa el módulo entero (`import * as`): un nombre que el cargador
   no tuviera impediría arrancar. Si se cambia cómo llama la página al cargador, hay que pensar en las dos mezclas.
-- **Una caché que no contesta no para la app**: a los 3 s (`TOPE_ALMACEN`) se sigue como si no hubiera nada guardado.
+- **Una caché que no contesta no para la app**: a los 3 s (`TOPE_ALMACEN`) se sigue como si no hubiera nada guardado. Al cumplirse se da
+  una vuelta más, muy corta: si la página ha estado parada, la respuesta puede estar ya esperando. El arranque lee solo su archivo.
 - Si falla la carga del arranque, el error sale en la consola y se queda el marcador.
 - **Coste de arranque** (escritorio, 8 núcleos): sin caché, 1,1-1,2 s; con la caché llena, ~0,2 s. En frío
   (primera visita o tras cambiar todos los archivos) cuesta lo mismo que sin caché (las huellas SHA-256 de los
   106 archivos, ~10 ms). Medidas en `local/diagnostico-2026-10/13-informe-fase-2.md` (bloque 9).
 - **Pendiente**: las mejoras de rendimiento sin aplicar (traducciones por idioma, trazados del mapa y iconos bajo demanda...), con ahorro,
   riesgo y esfuerzo de cada una, están en `rendimiento-pendiente.md`.
+
+## Publicar ya traducido (`codigo-traducido.json`)
+
+La primera vez no hay nada guardado en el aparato, y traducir los ~120 archivos en un móvil modesto son más de 20 segundos. Por eso, al
+publicar, GitHub los traduce con `ci/traducir.mjs` y los deja en un solo archivo:
+`{ "archivos": { "<ruta>": { "clave", "js" } } }`, con la misma clave de la caché.
+
+- **En el repositorio está vacío (`{}`), y no se genera ni se sube a mano** (lo miran las comprobaciones fijas). Se rellena solo en la copia
+  que se publica. En el ordenador se trabaja igual que siempre: traduce Babel.
+- **No es un bundler**: no junta, no comprime y no instala nada. Usa el Babel de `librerias/` y las funciones de `cargador-ui.js`
+  (`transformar` y `claveDe`), importadas y no copiadas. Una prueba compara, archivo por archivo, que sale lo mismo que en el navegador.
+- **La fuente se pide siempre, y la clave es su huella.** Un `codigo-traducido.json` de otra publicación (las copias de 10 minutos de Pages)
+  no puede colar código viejo: no coincide, y ese archivo lo traduce Babel. Si no está o llega mal, lo mismo con todos.
+- **Cuándo se pide** (unos 480 KB por la red; `crearTraductor`):
+  - al momento, si para la mayoría de lo que se va a cargar no hay nada guardado con el Babel y las opciones de ahora;
+  - si no, cuando los que faltan pasan de `TOPE_CON_BABEL` (8). Se cuentan según llegan: esperar a tenerlos todos retrasaba a Babel;
+  - una vez pedido, vale para toda la apertura.
+  - No sirve «si no hay nada guardado»: el arranque se guarda antes que la interfaz, y los demás irían por Babel.
+- El service worker no lo guarda al instalarse. Sin conexión y sin nada guardado, traduce el Babel de `fooddraft-librerias`.
+
+**Volver atrás.** Una traducción mala se queda en los aparatos: su clave es buena, porque es la huella de la fuente. **No basta con
+publicar el archivo vacío: siempre se sube `VERSION_OPCIONES`.**
+- **Se sabe qué falló y está arreglado**: solo eso. La siguiente apertura cuesta lo que una primera vez de ahora.
+- **No se sabe**: además se apaga el interruptor, `USAR_TRADUCIDO = false`. La siguiente apertura, una vez, vuelve a tardar lo que tardaba
+  antes de esto, porque todo pasa por Babel. El archivo se sigue generando y comparando, pero la app no lo pide.
+
+Las pruebas valen en los dos casos (cada una pone el interruptor como lo necesita): si no, «Calidad» no dejaría publicar el arreglo.
 
 ## Las librerías (`librerias/` y `adaptadores/`)
 
@@ -460,6 +489,7 @@ escrita dentro, y una línea del importmap la lleva a nuestra copia. Sin esa lí
    dar a alguien la página de antes, y sin sus archivos no arrancaría. De `LIBRERIAS` sí se quita. Las comprobaciones fijas avisan de que
    está ahí, y cuándo se puede borrar.
 3. Las rutas: los dos importmaps, los adaptadores, la de Babel en `cargador-ui.js` (`RUTA_BABEL`) y en la reserva de `index.html`, y en `sw.js`, `LIBRERIAS` y los `importScripts`.
+   Con otro Babel cambia la clave de todo: cada aparato vuelve a bajar el código traducido una vez, que lo genera ya el nuevo.
    En Firebase, también la línea de gstatic del importmap, que lleva la versión.
 4. `CACHE_NAME`, uno más, y la versión que dice `ui/ajustes/licencias.jsx`. Si es React, también la que espera
    `validacion/librerias-pruebas.js`.

@@ -26,7 +26,8 @@ ocupada, la transformación con Babel llegó a pasar de 6 s en el escritorio.
 | Caché del código ya transformado en IndexedDB (`cargador-ui.js`) | Arranque en caliente: de ~1,2 s de Babel a ~0,2 s |
 | Carga inicial de Firestore en paralelo (`useCargaInicial`, y dentro de menús y entreno) | De ~11 idas y vueltas en serie a una sola antes de pintar: de ~840 ms a ~125 ms con 80 ms por lectura |
 | Babel fijado (`7.29.11`) y marcador en `#root` | El HTML se pinta antes (de 29-67 ms a 13-15 ms hasta poder interactuar) y no hay redirección bloqueante |
-| Babel solo si hay algo que transformar: `auth-bootstrap.jsx` también pasa por `cargador-ui.js` y su caché | Reabrir en un móvil simulado (80 ms, 12 Mb/s): de ~2,8 a ~2 s con el procesador ×2, de ~5,8 a ~3,2 s con ×4 y de ~6,9 a ~5 s con ×4 y mala red. La primera vez y tras cambiar un archivo sigue haciendo falta |
+| Babel solo si hay algo que transformar: `auth-bootstrap.jsx` también pasa por `cargador-ui.js` y su caché | Reabrir en un móvil simulado (80 ms, 12 Mb/s): de ~2,8 a ~2 s con el procesador ×2, de ~5,8 a ~3,2 s con ×4 y de ~6,9 a ~5 s con ×4 y mala red. Tras cambiar un archivo sigue haciendo falta |
+| La interfaz se publica ya traducida (`codigo-traducido.json`) | La primera vez en un móvil simulado: de ~14 a ~4 s con el procesador ×2, de ~36 a ~6 s con ×4 y de ~32 a ~16 s con ×4 y mala red. Tras una publicación en la que cambian 25 archivos, de ~10 a ~5,6 s (×4). Con 8 o menos, lo mismo que antes |
 | El service worker pide con `no-cache` (revalida; los archivos sin cambios vuelven como 304) | Ya no se descargan enteros ~140 archivos propios en cada apertura |
 | Las librerías, copiadas en `librerias/`, y el service worker las sirve del aparato sin preguntar | La app arranca sin conexión y no depende de otras webs. Abrir por segunda vez: de 378 a 295 ms. La primera vez se baja lo mismo (~1,3 MB) |
 

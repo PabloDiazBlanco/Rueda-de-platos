@@ -21,7 +21,10 @@ parecieran perdidos.
 - Nada de bundler, `npm install` ni `package.json` en la app. Nunca, aunque parezca la solución obvia.
 - El JSX lo transforma Babel Standalone en el navegador; los módulos se resuelven con el `importmap` de
   `index.html`. El importmap dice dónde está un archivo, **no lo transforma**: por eso los `.jsx` los carga
-  `cargador-ui.js`, que trae Babel solo si algo no está ya transformado en el aparato.
+  `cargador-ui.js`, que trae Babel solo si algo no está ya transformado.
+- Única excepción (de Pablo): **el código se traduce al publicar, con el mismo Babel**; en el ordenador se trabaja igual, sin instalar
+  nada. GitHub rellena `codigo-traducido.json` en su copia: aquí está vacío, y **no se genera ni se sube a mano**
+  (`documentacion/arquitectura.md`, «Publicar ya traducido»).
 - Excepción: `functions/` (Cloud Functions, proyecto Node aparte con su `package.json`). La app nunca importa
   nada de `functions/` ni al revés.
 - Otra excepción: `ci/` (las pruebas automáticas de GitHub Actions, con su `package.json`), igual: la app nunca
@@ -36,8 +39,8 @@ parecieran perdidos.
   `ui/estado/`. Los hooks no se importan entre sí: se conectan en `app.jsx`.
 - `app.jsx`: reúne los hooks, decide carga/alta/app y lleva la navegación. No acumules pantallas ahí: cada
   pantalla en su archivo de `ui/`, el estado en un hook y la lógica sin React en `logica/`.
-- Raíz: arranque (`index.html`, `auth-bootstrap.jsx`, `cargador-ui.js`, `manifest.json`, `icon.svg` y
-  `sw.js`, que tiene que estar en la raíz por su alcance).
+- Raíz: arranque (`index.html`, `auth-bootstrap.jsx`, `cargador-ui.js`, `codigo-traducido.json`, `manifest.json`,
+  `icon.svg` y `sw.js`, que tiene que estar en la raíz por su alcance).
 - `validacion/`: pruebas en el navegador (herramienta de mantenimiento: no se enlaza desde la app ni la
   cachea el service worker). `documentacion/`: un documento por área.
 

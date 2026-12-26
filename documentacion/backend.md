@@ -585,7 +585,7 @@ jsonPayload.message:"Error de la app: "
 - **Falla la app**: `codigo` dice qué estaba haciendo; `causa`, el tipo de fallo; `lugar`, dónde. Cuántas líneas iguales hay
   y si todas son del mismo navegador o de la misma `publicacion` separa un fallo de todos de uno suelto. `publicacion` es la
   hora: `node ci/que-habia-publicado.mjs <publicacion>` dice qué commit era (`pruebas-automaticas.md`, «La web publicada»).
-  La línea de `lugar` es la del código ya transformado por Babel, no la del archivo: se ve abriendo ese archivo en las
+  La línea de `lugar` es la del código ya transformado por Babel (en el aparato o al publicar, que sale igual), no la del archivo: se ve abriendo ese archivo en las
   herramientas del navegador.
 - **Falla el servidor**: `resource.labels.service_name` dice qué función (en minúsculas) y el mensaje, qué ha pasado.
   - «Firma de webhook de Stripe inválida»: si se repite, el secreto `STRIPE_WEBHOOK_SECRET` no es el del destino de Stripe.
