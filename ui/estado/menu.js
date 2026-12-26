@@ -73,7 +73,7 @@ export function useMenu({ menu: nombreMenu, claveMenu, claveHistorial, campoList
   // La semana que se enseña cuando no la decide la fecha del menú (sin fecha, o ya acabado: useDiaDelMenu, ui/menu/fecha-menu.jsx).
   const [semana, setSemana] = useState(1);
   const [historial, setHistorial] = useState([]);
-  // La fecha del menú que se ve (`{ hueco, hayEntrada, inicio }`, logica/menu-fechas.js), recordando la última: el menú y su historial
+  // La fecha del menú que se ve (`{ hueco, hayEntrada, inicio, generatedAt }`, logica/menu-fechas.js), recordando la última: el menú y su historial
   // son dos documentos y sus fotos pueden llegar por separado. Se guarda al pintar (lo que React permite para lo que sale de lo de antes).
   const [fechaAntes, setFechaAntes] = useState(null);
   const fecha = fechaConocida(fechaAntes, menu, historial);

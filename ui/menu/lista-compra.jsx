@@ -6,17 +6,20 @@
 //   casa (logica/lista-compra-neta.js) y, con el menú confirmado, tachar una fila mete lo comprado
 //   en la despensa; destacharla lo saca. Al final lleva también la lista de limpieza y cosas de casa
 //   (la de debajo del fregadero de «¿Qué tengo?»), para tenerlo todo junto en el súper.
+// Ninguna de las dos cuenta los días anteriores a generar el menú: la regla, en logica/menu-fechas.js (la neta llega ya
+// sin ellos, de useDespensa).
 // Las dos llevan un botón «Compartir» que manda lo pendiente como texto o como imagen
 // (BotonCompartir, ui/comun/compartir.jsx).
 import React, { useState } from "react";
 import { Check } from "lucide-react";
 import { calcularListaCompra } from "comida-calculo";
+import { huecosDeLaCompra, diasDeLaCompra } from "menu-fechas";
 import { t } from "i18n";
 import { CATEGORIAS_ALIMENTOS } from "datos-iniciales";
 import { CATEGORY_META, MACRO_CATS, ESPECIALES_CATS } from "../comun/categorias.js";
 import { ModalShell, ModalBtn } from "../comun/modal.jsx";
 import { BotonCompartir } from "../comun/compartir.jsx";
-import { semanaConFechas } from "./fecha-menu.jsx";
+import { fechaDelMenuCorta } from "./fecha-menu.jsx";
 import { FUENTE_TEXTO } from "../estilos.js";
 
 const LISTA_COMPRA_ORDEN_CATS = [...MACRO_CATS, ...ESPECIALES_CATS];
@@ -28,16 +31,30 @@ function formatoCantidad(gramos) {
   return kg >= 1 ? `${Math.round(kg * 10) / 10} kg` : `${Math.round(gramos)} g`;
 }
 
-// De qué es la lista: «Semana 1», «Semana 2» o «Ciclo completo», con sus fechas si el menú las tiene.
-function etiquetaAlcance(alcance, inicio, idioma) {
-  return semanaConFechas(alcance === "todo" ? t(idioma, "listaCompra.cicloCompleto") : t(idioma, "menu.semana", { n: alcance }), inicio, alcance, idioma);
+const nombreAlcance = (alcance, idioma) => (alcance === "todo" ? t(idioma, "listaCompra.cicloCompleto") : t(idioma, "menu.semana", { n: alcance }));
+
+// De qué es la lista: «Semana 1», «Semana 2» o «Ciclo completo», con sus fechas si el menú las tiene. Empiezan en el primer día que
+// cuenta: por eso no vale `semanaConFechas` (fecha-menu.jsx), que dice la semana entera al compartir el menú.
+function etiquetaAlcance(alcance, fecha, idioma) {
+  const nombre = nombreAlcance(alcance, idioma);
+  const dias = diasDeLaCompra(fecha, alcance);
+  return dias ? `${nombre} · ${fechaDelMenuCorta(dias.desde, idioma)} – ${fechaDelMenuCorta(dias.hasta, idioma)}` : nombre;
 }
 
-// Selector de alcance compartido por las dos listas: una semana del ciclo o el ciclo entero.
-function SelectorAlcance({ alcance, setAlcance, inicio, idioma }) {
+// Lo que se dice cuando no hay nada que comprar: `texto`, o que esa semana ya había pasado al hacer el menú, que es otra cosa
+// («no hace falta comprar nada» parecería que ya se tiene todo en casa).
+function textoSinCompra(texto, fecha, alcance, idioma) {
+  const dias = diasDeLaCompra(fecha, alcance);
+  return dias && dias.pasada ? t(idioma, "listaCompra.semanaPasada", { n: alcance }) : texto;
+}
+
+// Selector de alcance compartido por las dos listas: una semana del ciclo o el ciclo entero. Debajo, sus fechas y, solo si se ha
+// quitado algún día, que no se cuentan los de antes del menú: sin decirlo parecería que falta comida.
+function SelectorAlcance({ alcance, setAlcance, fecha, idioma }) {
+  const dias = diasDeLaCompra(fecha, alcance);
   return (
     <>
-      <div style={{ display: "flex", gap: 8, marginBottom: inicio ? 6 : 12 }}>
+      <div style={{ display: "flex", gap: 8, marginBottom: dias ? 6 : 12 }}>
         {[1, 2, "todo"].map((w) => (
           <button
             key={w}
@@ -49,12 +66,15 @@ function SelectorAlcance({ alcance, setAlcance, inicio, idioma }) {
               fontFamily: FUENTE_TEXTO, fontSize: 12, fontWeight: 700,
             }}
           >
-            {w === "todo" ? t(idioma, "listaCompra.cicloCompleto") : t(idioma, "menu.semana", { n: w })}
+            {nombreAlcance(w, idioma)}
           </button>
         ))}
       </div>
-      {inicio && (
-        <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 11.5, color: "var(--ink-soft)", marginBottom: 12 }}>{etiquetaAlcance(alcance, inicio, idioma)}</div>
+      {dias && (
+        <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 11.5, color: "var(--ink-soft)", marginBottom: 12, lineHeight: 1.45 }}>
+          <div>{etiquetaAlcance(alcance, fecha, idioma)}</div>
+          {dias.recortada && <div>{t(idioma, "listaCompra.sinDiasAnteriores")}</div>}
+        </div>
       )}
     </>
   );
@@ -63,9 +83,9 @@ function SelectorAlcance({ alcance, setAlcance, inicio, idioma }) {
 // Lista de la compra: agrega el menú (una semana o el ciclo completo) por alimento y lo agrupa por
 // categoría. Las marcas de "ya lo tengo" se guardan en data.listaCompraSimple y sobreviven a cerrar
 // la app — solo se olvidan cuando generas un menú nuevo (ver useMenu, ui/estado/menu.js).
-export function ListaCompraModal({ data, menu, menuWeek, inicio, listaCompra, onToggle, onClose, idioma, conCantidades = true }) {
+export function ListaCompraModal({ data, menu, menuWeek, fecha, listaCompra, onToggle, onClose, idioma, conCantidades = true }) {
   const [alcance, setAlcance] = useState(menuWeek || 1);
-  const items = calcularListaCompra(data, menu, alcance, { conCantidades });
+  const items = calcularListaCompra(data, huecosDeLaCompra(menu, fecha), alcance, { conCantidades });
   const marcados = listaCompra.marcados || {};
 
   const grupos = {};
@@ -80,7 +100,7 @@ export function ListaCompraModal({ data, menu, menuWeek, inicio, listaCompra, on
   // lista la lleva. Igual en texto que en imagen.
   const documento = () => ({
     titulo: t(idioma, "listaCompra.titulo"),
-    subtitulo: etiquetaAlcance(alcance, inicio, idioma),
+    subtitulo: etiquetaAlcance(alcance, fecha, idioma),
     casillas: true,
     vacio: t(idioma, "listaCompra.todoEnCasa"),
     secciones: categoriasOrdenadas.map((cat) => ({
@@ -91,11 +111,11 @@ export function ListaCompraModal({ data, menu, menuWeek, inicio, listaCompra, on
 
   return (
     <ModalShell soloVer onClose={onClose} title={t(idioma, "listaCompra.titulo")}>
-      <SelectorAlcance alcance={alcance} setAlcance={setAlcance} inicio={inicio} idioma={idioma} />
+      <SelectorAlcance alcance={alcance} setAlcance={setAlcance} fecha={fecha} idioma={idioma} />
 
       {items.length === 0 ? (
         <p style={{ fontFamily: FUENTE_TEXTO, fontSize: 13, color: "var(--ink-soft)" }}>
-          {t(idioma, "listaCompra.sinMenu")}
+          {textoSinCompra(t(idioma, "listaCompra.sinMenu"), fecha, alcance, idioma)}
         </p>
       ) : (
         <>
@@ -161,7 +181,7 @@ export function ListaCompraModal({ data, menu, menuWeek, inicio, listaCompra, on
 // sección propia, lo que ya está en casa. Mientras el menú no está confirmado es PROVISIONAL: se
 // calcula igual (contra lo que hay hoy en la despensa) pero sin casillas, porque tachar mete cosas en
 // la despensa y eso solo tiene sentido con un menú decidido (decisión del usuario).
-export function ListaCompraNetaModal({ menu, menuWeek, inicio, despensa, onClose, idioma }) {
+export function ListaCompraNetaModal({ menu, menuWeek, fecha, despensa, onClose, idioma }) {
   const [alcance, setAlcance] = useState(menuWeek || 1);
   const [verEnCasa, setVerEnCasa] = useState(false);
   const filas = despensa.listaNeta(alcance);
@@ -179,14 +199,15 @@ export function ListaCompraNetaModal({ menu, menuWeek, inicio, despensa, onClose
 
   const textoCantidades = (f) => (f.sinCantidad ? null : t(idioma, "listaCompra.necesitasTienes", { necesito: formatoCantidad(f.necesito), tengo: formatoCantidad(f.tengo) }));
   const limpieza = despensa.limpieza;
+  const nadaQueComprar = textoSinCompra(t(idioma, "listaCompra.todoEnCasa"), fecha, alcance, idioma);
 
   // Para compartir: lo que queda por comprar (sin lo ya tachado), comida por carpeta con lo que hay que
   // comprar, y al final la limpieza pendiente. Igual en texto que en imagen.
   const documento = () => ({
     titulo: t(idioma, "listaCompra.titulo"),
-    subtitulo: etiquetaAlcance(alcance, inicio, idioma),
+    subtitulo: etiquetaAlcance(alcance, fecha, idioma),
     casillas: true,
-    vacio: t(idioma, "listaCompra.todoEnCasa"),
+    vacio: nadaQueComprar,
     secciones: [
       ...grupos.map(({ cat, filas: delGrupo }) => ({
         titulo: t(idioma, cat.labelKey),
@@ -198,7 +219,7 @@ export function ListaCompraNetaModal({ menu, menuWeek, inicio, despensa, onClose
 
   return (
     <ModalShell soloVer onClose={onClose} title={t(idioma, "listaCompra.titulo")}>
-      <SelectorAlcance alcance={alcance} setAlcance={setAlcance} inicio={inicio} idioma={idioma} />
+      <SelectorAlcance alcance={alcance} setAlcance={setAlcance} fecha={fecha} idioma={idioma} />
 
       {!confirmado && menu && (
         <div style={{ background: "var(--mustard-soft)", borderRadius: 9, padding: "9px 11px", marginBottom: 12, fontFamily: FUENTE_TEXTO }}>
@@ -217,13 +238,13 @@ export function ListaCompraNetaModal({ menu, menuWeek, inicio, despensa, onClose
 
       {!menu || (filas.length === 0 && limpieza.length === 0) ? (
         <p style={{ fontFamily: FUENTE_TEXTO, fontSize: 13, color: "var(--ink-soft)" }}>
-          {t(idioma, menu ? "listaCompra.todoEnCasa" : "listaCompra.sinMenu")}
+          {menu ? nadaQueComprar : t(idioma, "listaCompra.sinMenu")}
         </p>
       ) : (
         <>
           <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 11.5, color: "var(--ink-soft)", marginBottom: 10 }}>
             {porComprar.length === 0
-              ? t(idioma, "listaCompra.todoEnCasa")
+              ? nadaQueComprar
               : confirmado
               ? t(idioma, "listaCompra.resumenNeto", { comprados, total: porComprar.length })
               : t(idioma, "listaCompra.resumenProvisional", { total: porComprar.length })}

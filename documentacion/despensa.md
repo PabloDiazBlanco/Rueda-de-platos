@@ -64,6 +64,10 @@ casillas en `data.listaCompraSimple`):
 - **La lista de la compra es neta** (`calcularListaNeta`): necesidad de las comidas *pendientes* menos lo que
   hay, agrupada por alimento. Antes de confirmar es provisional y sin casillas; después, tachar mete lo
   comprado en la despensa (`despensa.compras`) y destachar lo saca.
+- **La lista no cuenta los días anteriores al día en que se generó el menú** (`huecosDeLaCompra`, `logica/menu-fechas.js`; el porqué, los
+  casos y el límite de quien no marca lo que come, en `menu.md`). Se filtra **solo dentro de `listaNeta`** (`useDespensa`, que recibe la
+  fecha del menú): lo demás necesita el menú entero, porque «confirmado» compara el id de su primer hueco y sin el lunes dejaría de
+  estarlo. `calcularListaNeta` no sabe nada de fechas.
 - **Completar una comida descuenta** lo que lleva (sin bajar de cero) y desmarcarla devuelve exactamente lo
   descontado (`despensa.consumos`). Una comida con consumo ya no cuenta como pendiente: nada se cuenta dos
   veces. Si se marca con «Cambié algo», se devuelve lo descontado antes y se descuenta lo comido de verdad

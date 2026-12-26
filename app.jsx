@@ -149,7 +149,8 @@ export default function RuedaDePlatos() {
   const menuCompleto = useMenu(MENU_COMPLETO, data, datos);
   const menuSimple = useMenu(MENU_SIMPLE, data, datos);
   // La despensa recibe `datos` para marcar las comidas: desde R4 (S4b), la marca y lo que descuenta son una sola operación.
-  const despensa = useDespensa(data, menuCompleto.menu, datos);
+  // Y la fecha del menú, para la compra: no cuenta los días anteriores a generarlo.
+  const despensa = useDespensa(data, menuCompleto.menu, datos, menuCompleto.fecha);
   const catalogo = useCatalogo(datos);
   const perfil = usePerfil(datos);
   const peso = usePeso(datos);

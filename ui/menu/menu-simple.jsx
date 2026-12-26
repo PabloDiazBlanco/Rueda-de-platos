@@ -170,7 +170,7 @@ export function MenuSimpleView({ menu, onGenerate, generando, onUndo, puedeDesha
           data={data}
           menu={menu}
           menuWeek={menuWeek}
-          inicio={fecha.inicio}
+          fecha={fecha}
           listaCompra={data.listaCompraSimple || { marcados: {}, generadoEn: null }}
           onToggle={onToggleMarcadoCompra}
           onClose={() => setShowListaCompra(false)}

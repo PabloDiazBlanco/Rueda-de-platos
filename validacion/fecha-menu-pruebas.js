@@ -1,6 +1,6 @@
 // Casos de la fecha del menú (logica/menu-fechas.js, `ponerInicioMenu` y lo que manda la pantalla en logica/menu-operaciones.js, y «No la
-// hice» con fecha en logica/comida-real.js; diseño, local/auditoria-2026-11/20-fecha-del-menu.md). Los importa validacion/tests.js. No
-// forma parte de la app.
+// hice» con fecha en logica/comida-real.js; diseño, local/auditoria-2026-11/20-fecha-del-menu.md) y de la compra sin los días de antes
+// (el 23, 23-compra-dias-anteriores.md). Los importa validacion/tests.js. No forma parte de la app.
 // Los valores esperados se han calculado a mano, con un calendario, antes de ejecutar los casos: el 28-dic-2026 es lunes; el menú M
 // empieza ese día, así que va del 28-dic al domingo 10-ene-2027. El 21-dic, el 4-ene y el 11-ene también son lunes.
 import { aplicarOperacion } from "sincro-operaciones";
@@ -11,10 +11,12 @@ import { DAYS } from "comun";
 import { MENUS, CLAVES_MENUS, opGenerar, opRepetir, opInicio, hechoDesde, sePuedeRepetir, selloMaximoHistorial, migrarHistorial } from "menu-operaciones";
 import {
   inicioValido, inicioDelMenu, entradaDelMenu, fechaConocida, fechaDelDia, fechaDelHueco, posicionEn, posicionDelDiaPedido, inicioPorDefecto, inicioAlGenerar, opcionesDeInicio, finDelMenu, inicioDeLoHecho,
+  huecosDeLaCompra, diasDeLaCompra,
 } from "menu-fechas";
 import { registroComida, registroNoHecha, motivoSinHueco, fechaDeNoHecha, NO_COMI, OTRA_COSA } from "comida-real";
 import { calcularListaNeta } from "lista-compra-neta";
-import { despensaVacia } from "despensa";
+import { calcularListaCompra } from "comida-calculo";
+import { despensaVacia, menuEstaConfirmado } from "despensa";
 import { construirExportacion } from "exportacion";
 import { comparar, json, MIN, HORA, DIA, T0, crearMundo, crearNube, crearAparato, abrir, estadosCola, canon } from "./sincro-pruebas.js";
 
@@ -43,7 +45,7 @@ const entrada = (id, slots, inicio, generatedAt = local(2026, 11, 27, 12)) => ({
 const historialM = (...generado) => [entrada("eM", huecos(), M, generado.length ? local(...generado) : undefined)];
 
 export function gruposFechaDelMenu() {
-  return [grupoFechas(), grupoGenerar(), grupoNoLaHice(), grupoOperaciones(), grupoPantalla(), grupoDosAparatos()];
+  return [grupoFechas(), grupoGenerar(), grupoNoLaHice(), grupoOperaciones(), grupoPantalla(), grupoCompra(), grupoDosAparatos()];
 }
 
 function grupoFechas() {
@@ -133,6 +135,7 @@ function grupoFechas() {
         // de antes (el mismo objeto: no se vuelve a pintar nada). Con otro menú, no.
         nombre: "El menú llega antes que su historial: la fecha del mismo menú no se pierde ni un instante",
         ejecutar: () => {
+          const DEL_27 = local(2026, 11, 27, 12); // cuándo se generan las entradas de estos casos, si no se dice otra cosa
           const a = fechaConocida(null, huecos(), historialM());
           const sinEntrada = fechaConocida(a, huecos(), []);
           const otro = fechaConocida(a, huecos("z"), historialM());
@@ -140,12 +143,19 @@ function grupoFechas() {
           // Otro menú con la misma fecha es otro (la pantalla vuelve a hoy), y uno sin fecha del que llega su entrada ya tiene dónde guardarla.
           const otroIgual = fechaConocida(a, huecos("z"), [entrada("eZ", huecos("z"), M)]);
           const llegaSinFecha = fechaConocida(fechaConocida(null, huecos(), []), huecos(), [entrada("eM", huecos())]);
+          // Cuándo se generó también se recuerda y también se compara: si solo cambia eso, es otra fecha (la compra depende de ella).
+          const otraHora = fechaConocida(a, huecos(), historialM(2026, 11, 30, 9));
+          const sinHora = fechaConocida(null, huecos(), [entrada("eM", huecos(), M, null)]);
+          // Llega la entrada de un menú sin ninguna de las dos fechas: aun así ya hay dónde guardarla, y eso también cuenta como un cambio.
+          const llegaSinNada = fechaConocida(fechaConocida(null, huecos(), []), huecos(), [entrada("eM", huecos(), undefined, null)]);
           return comparar(
-            { a: json(a), igual: fechaConocida(a, huecos(), historialM()) === a, sinEntrada: sinEntrada === a, otro: json(otro), cambiada: cambiada.inicio, sinMenu: json(fechaConocida(null, null, [])), otroIgual: json(otroIgual), llegaSinFecha: json(llegaSinFecha) },
+            { a: json(a), igual: fechaConocida(a, huecos(), historialM()) === a, sinEntrada: sinEntrada === a, otro: json(otro), cambiada: cambiada.inicio, sinMenu: json(fechaConocida(null, null, [])), otroIgual: json(otroIgual), llegaSinFecha: json(llegaSinFecha), otraHora: json(otraHora), sinHora: json(sinHora), llegaSinNada: json(llegaSinNada) },
             {
-              a: json({ hueco: "m1-Lunes", hayEntrada: true, inicio: M }), igual: true, sinEntrada: true, otro: json({ hueco: "z1-Lunes", hayEntrada: false, inicio: null }),
-              cambiada: "2027-01-04", sinMenu: json({ hueco: null, hayEntrada: false, inicio: null }),
-              otroIgual: json({ hueco: "z1-Lunes", hayEntrada: true, inicio: M }), llegaSinFecha: json({ hueco: "m1-Lunes", hayEntrada: true, inicio: null }),
+              a: json({ hueco: "m1-Lunes", hayEntrada: true, inicio: M, generatedAt: DEL_27 }), igual: true, sinEntrada: true, otro: json({ hueco: "z1-Lunes", hayEntrada: false, inicio: null, generatedAt: null }),
+              cambiada: "2027-01-04", sinMenu: json({ hueco: null, hayEntrada: false, inicio: null, generatedAt: null }),
+              otroIgual: json({ hueco: "z1-Lunes", hayEntrada: true, inicio: M, generatedAt: DEL_27 }), llegaSinFecha: json({ hueco: "m1-Lunes", hayEntrada: true, inicio: null, generatedAt: DEL_27 }),
+              otraHora: json({ hueco: "m1-Lunes", hayEntrada: true, inicio: M, generatedAt: local(2026, 11, 30, 9) }), sinHora: json({ hueco: "m1-Lunes", hayEntrada: true, inicio: M, generatedAt: null }),
+              llegaSinNada: json({ hueco: "m1-Lunes", hayEntrada: true, inicio: null, generatedAt: null }),
             }
           );
         },
@@ -533,8 +543,10 @@ function grupoPantalla() {
         },
       },
       {
-        // 700 g por semana, 700 en casa y nada marcado. El ciclo entero pide 1400 y faltan 700. La semana 2 sola pide 700 y hay 700: 0.
-        nombre: "La compra no cambia con la fecha: las comidas pasadas sin marcar siguen contando",
+        // Lo que se quita es lo de antes de **generar** el menú (grupo «La compra sin los días de antes del menú»), no lo que ha ido pasando
+        // después: la cuenta no sabe qué día es hoy. 700 g por semana, 700 en casa y nada marcado. El ciclo entero pide 1400 y faltan 700. La
+        // semana 2 sola pide 700 y hay 700: 0.
+        nombre: "La compra no cambia al pasar los días: las comidas de después de generar el menú, sin marcar, siguen contando",
         ejecutar: () => {
           const despensa = { ...despensaVacia(), items: [{ id: "a", foodId: "arroz", zona: "despensa", gramos: 700 }] };
           const falta = (alcance) => calcularListaNeta(DATA, huecos(), alcance, despensa)[0].comprar;
@@ -546,6 +558,165 @@ function grupoPantalla() {
         ejecutar: () => {
           const e = (inicio) => { const x = opGenerar("completo", huecos(), { id: "e9", generatedAt: "G9", inicio }).args.entrada; return "inicio" in x ? x.inicio : "sin"; };
           return comparar({ con: e(M), martes: e("2026-12-29"), sin: e(undefined) }, { con: M, martes: "sin", sin: "sin" });
+        },
+      },
+    ],
+  };
+}
+
+// La compra sin los días de antes del menú (diseño 23). El menú J empieza el lunes 21-dic-2026 y se genera el jueves 24: quedan jueves,
+// viernes, sábado y domingo (24 a 27) y la semana 2 entera (28-dic a 3-ene), que son 4 + 7 = 11 cenas de 100 g de arroz.
+function grupoCompra() {
+  const J = "2026-12-21";
+  const DEL_24 = local(2026, 11, 24, 12);
+  const fecha = (generatedAt = DEL_24, inicio = J) => ({ hueco: "m1-Lunes", hayEntrada: true, inicio, generatedAt });
+  const casa = (gramos, extra = {}) => ({ ...despensaVacia(), items: gramos ? [{ id: "a", foodId: "arroz", zona: "despensa", gramos }] : [], ...extra });
+  // Como lo hacen las dos pantallas: se filtra el menú y se pide la lista de siempre.
+  const neta = (despensa, alcance, f, menu = huecos()) => {
+    const fila = calcularListaNeta(DATA, huecosDeLaCompra(menu, f), alcance, despensa)[0];
+    return fila ? [fila.necesito, fila.tengo, fila.comprar].join("|") : "nada";
+  };
+  const simple = (alcance, f, menu = huecos()) => calcularListaCompra(DATA, huecosDeLaCompra(menu, f), alcance).map((x) => `${x.nombre} ${x.gramos}`).join() || "nada";
+  // Cuántas cenas quedan de cada semana.
+  const quedan = (f) => [1, 2].map((s) => huecosDeLaCompra(huecos(), f).filter((h) => h.week === s).length).join("+");
+  const dias = (f, alcance) => { const x = diasDeLaCompra(f, alcance); return x && [x.desde, x.hasta, x.recortada && "recortada", x.pasada && "pasada"].filter(Boolean).join(" "); };
+  return {
+    grupo: "La compra sin los días de antes del menú",
+    casos: [
+      {
+        // El ejemplo del diseño: 200 g en casa. La semana 1 pedía 700 y faltaban 500; con 4 días pide 400 y faltan 200. La semana 2 sigue igual
+        // (700, faltan 500) y el ciclo pasa de 1400 (faltan 1200) a 1100 (faltan 900). «Sin fecha» es lo de antes del cambio.
+        nombre: "Generado un jueves, la semana 1 pide de jueves a domingo: 400 g, y con 200 en casa, comprar 200",
+        ejecutar: () => {
+          const con = (f) => [1, 2, "todo"].map((a) => neta(casa(200), a, f)).join(" ");
+          return comparar({ antes: con(fecha(DEL_24, null)), ahora: con(fecha()) }, { antes: "700|200|500 700|200|500 1400|200|1200", ahora: "400|200|200 700|200|500 1100|200|900" });
+        },
+      },
+      {
+        // La misma cuenta en el Menú simple, que no resta lo de casa: 400, 700 y 1100 g (la pantalla no enseña los gramos). El lunes lleva además
+        // aceite: un alimento que solo hacía falta un día ya pasado desaparece de la lista.
+        nombre: "El Menú simple, con la misma regla; lo que solo hacía falta un día pasado no sale",
+        ejecutar: () => {
+          const conAceite = huecos().map((h) => (h.id === "m1-Lunes" ? { ...h, grasaExtra: { nombre: "Aceite", foodId: "aceite", gramos: 5 } } : h));
+          const nombres = (f) => calcularListaCompra(DATA, huecosDeLaCompra(conAceite, f), 1, { conCantidades: false }).map((x) => x.nombre).join();
+          return comparar(
+            { s1: simple(1, fecha()), s2: simple(2, fecha()), todo: simple("todo", fecha()), nombres: nombres(fecha()), nombresAntes: nombres(fecha(DEL_24, null)) },
+            { s1: "Arroz 400", s2: "Arroz 700", todo: "Arroz 1100", nombres: "Arroz", nombresAntes: "Aceite,Arroz" }
+          );
+        },
+      },
+      {
+        // El límite aceptado (C5). El lunes compró 700 g y comió 300 antes de generar otro menú el jueves. Si los marcó, la despensa dice 400 y el
+        // ciclo (1100) pide 700, que es lo que falta de verdad; la semana 1 (400) pide 0. Si no los marcó, dice 700 y pide 400: faltan 300.
+        nombre: "Otro menú a mitad de semana: exacto para quien marcó lo que comió; a quien no, le pide de menos (límite aceptado)",
+        ejecutar: () => {
+          const pide = (gramos, f) => [1, 2, "todo"].map((a) => neta(casa(gramos), a, f).split("|")[2]).join();
+          const antes = fecha(DEL_24, null);
+          return comparar(
+            { marcoAntes: pide(400, antes), marco: pide(400, fecha()), noMarcoAntes: pide(700, antes), noMarco: pide(700, fecha()) },
+            { marcoAntes: "300,300,1000", marco: "0,300,700", noMarcoAntes: "0,0,700", noMarco: "0,0,400" }
+          );
+        },
+      },
+      {
+        // Una cena del menú ya marcada (el jueves 24) no se cuenta, como siempre: 11 - 1 = 10 cenas, 1000 g. Las de después de generar que nadie ha
+        // marcado siguen ahí: la regla no mira qué día es hoy.
+        nombre: "Una comida ya marcada sigue sin contar, y las que se quedan sin marcar después de generar el menú siguen contando",
+        ejecutar: () => comparar({ una: neta(casa(0, { consumos: { "2026-12-24": { Cena: { slotId: "m1-Jueves", items: [] } } } }), "todo", fecha()) }, { una: "1000|0|1000" }),
+      },
+      {
+        // «Confirmado» mira el primer hueco del menú, que aquí es el del lunes 21, ya quitado: con el menú filtrado dejaría de estarlo y no se
+        // podría tachar nada. Por eso useDespensa filtra solo la lista. El menú entero no se toca.
+        nombre: "El menú sigue confirmado aunque su primer día ya no entre en la compra, y no se cambia",
+        ejecutar: () => {
+          const menu = huecos();
+          const despensa = casa(0, { menuConfirmadoId: "m1-Lunes" });
+          const compra = huecosDeLaCompra(menu, fecha());
+          return comparar(
+            { entero: menuEstaConfirmado(despensa, menu), filtrado: menuEstaConfirmado(despensa, compra), primero: compra[0].id, huecos: menu.length },
+            { entero: true, filtrado: false, primero: "m1-Jueves", huecos: 14 }
+          );
+        },
+      },
+      {
+        // El día de generarlo cuenta entero: el jueves a las 00:05 y a las 23:55 quedan los mismos 4 días. El martes 22 quedan 6; el domingo 27 (con
+        // la semana corregida, que por defecto sería la siguiente), 1. El lunes 28, ninguno de la semana 1 y los 7 de la 2; el último día, 1.
+        nombre: "Cuántos días quedan según cuándo se genera; el día de generarlo cuenta entero, también de noche",
+        ejecutar: () => {
+          const el = (...cuando) => quedan(fecha(local(...cuando)));
+          return comparar(
+            {
+              lunes: el(2026, 11, 21, 23, 55), martes: el(2026, 11, 22, 8), pronto: el(2026, 11, 24, 0, 5), tarde: el(2026, 11, 24, 23, 55), domingo: el(2026, 11, 27, 20),
+              semana2: el(2026, 11, 28, 0, 5), miercoles2: el(2026, 11, 30, 9), ultimo: el(2027, 0, 3, 23, 55),
+            },
+            { lunes: "7+7", martes: "6+7", pronto: "4+7", tarde: "4+7", domingo: "1+7", semana2: "0+7", miercoles2: "0+5", ultimo: "0+1" }
+          );
+        },
+      },
+      {
+        // Sábado 26 para el lunes 28: nada que quitar. Corregido después el del jueves 24: a «voy por la semana 2» (el 14), se va la 1 y quedan 4
+        // de la 2; a «todavía no» (el 28), todo. Sin una de las dos fechas, o con una que no se entiende, como siempre: todo.
+        nombre: "Generado en fin de semana, con la semana corregida después o sin saber alguna de las dos fechas",
+        ejecutar: () => comparar(
+          {
+            sabado: quedan(fecha(local(2026, 11, 26, 12), M)), semana2: quedan(fecha(DEL_24, "2026-12-14")), todavia: quedan(fecha(DEL_24, M)),
+            sinInicio: quedan(fecha(DEL_24, null)), sinHora: quedan(fecha(null)), rota: quedan(fecha("ayer")), sinMenu: huecosDeLaCompra(null, fecha()),
+          },
+          { sabado: "7+7", semana2: "0+4", todavia: "7+7", sinInicio: "7+7", sinHora: "7+7", rota: "7+7", sinMenu: null }
+        ),
+      },
+      {
+        // El menú acaba el domingo 3-ene. Generado «el 4» o «el 20», el reloj estaba mal: todo. Generado el 3, su último día, sí se cree.
+        nombre: "Un día de generar posterior al final del menú es de un reloj mal puesto: cuenta todo, en vez de dejar la compra vacía",
+        ejecutar: () => comparar(
+          { el3: quedan(fecha(local(2027, 0, 3, 12))), el4: quedan(fecha(local(2027, 0, 4, 0, 5))), el20: quedan(fecha(local(2027, 0, 20, 12))), pide: neta(casa(0), "todo", fecha(local(2027, 0, 20, 12))) },
+          { el3: "0+1", el4: "7+7", el20: "7+7", pide: "1400|0|1400" }
+        ),
+      },
+      {
+        // Un hueco del que no se sabe el día (un día o una semana que no existen) no se puede dar por pasado: se pide.
+        nombre: "Un hueco del que no se sabe el día se queda en la compra",
+        ejecutar: () => comparar(
+          { ids: huecosDeLaCompra([cena("a", 1, "Lunes"), cena("b", 1, "Monday"), cena("c", 3, "Lunes"), cena("d", 1, "Jueves")], fecha()).map((h) => h.id).join() },
+          { ids: "b,c,d" }
+        ),
+      },
+      {
+        // Lo que dice debajo de los botones. La semana 1 empieza el 24 y se avisa; la 2, entera, sin aviso. «Voy por la semana 2» (el 14): la 1 es
+        // toda de antes y enseña sus fechas de siempre, sin aviso; la 2 (21 a 27) y el ciclo empiezan el 24.
+        nombre: "Las fechas de la lista empiezan en el primer día que cuenta; una semana entera de antes del menú conserva las suyas",
+        ejecutar: () => {
+          const tres = (f) => [1, 2, "todo"].map((a) => dias(f, a));
+          return comparar(
+            { jueves: json(tres(fecha())), semana2: json(tres(fecha(DEL_24, "2026-12-14"))), lunes: json(tres(fecha(local(2026, 11, 21, 9)))), sinInicio: json(tres(fecha(DEL_24, null))) },
+            {
+              jueves: json(["2026-12-24 2026-12-27 recortada", "2026-12-28 2027-01-03", "2026-12-24 2027-01-03 recortada"]),
+              semana2: json(["2026-12-14 2026-12-20 pasada", "2026-12-24 2026-12-27 recortada", "2026-12-24 2026-12-27 recortada"]),
+              lunes: json(["2026-12-21 2026-12-27", "2026-12-28 2027-01-03", "2026-12-21 2027-01-03"]),
+              sinInicio: json([null, null, null]),
+            }
+          );
+        },
+      },
+      {
+        // Los dos bordes: generado el domingo 27, la semana 1 es solo ese día; el lunes 28, ya es toda de antes y la 2 no pierde nada.
+        nombre: "Generado el último día de la semana 1 o el primero de la 2",
+        ejecutar: () => {
+          const con = (...cuando) => [1, 2].map((a) => dias(fecha(local(...cuando)), a)).join(", ");
+          return comparar(
+            { domingo: con(2026, 11, 27, 20), lunes: con(2026, 11, 28, 9), compra: [1, 2].map((a) => simple(a, fecha(local(2026, 11, 28, 9)))).join() },
+            { domingo: "2026-12-27 2026-12-27 recortada, 2026-12-28 2027-01-03", lunes: "2026-12-21 2026-12-27 pasada, 2026-12-28 2027-01-03", compra: "nada,Arroz 700" }
+          );
+        },
+      },
+      {
+        // Repetir el menú el jueves 7-ene (J acabó el 3) es generarlo ese día: el nuevo empieza el lunes 4 y no pide lunes, martes ni miércoles.
+        nombre: "Repetir un menú cuenta desde el día en que se repite",
+        ejecutar: () => {
+          let n = 0;
+          const e = opRepetir("completo", huecos(), DATA, { id: "e9", generatedAt: local(2027, 0, 7, 12), idHueco: () => `n${++n}`, inicio: inicioPorDefecto("2027-01-07") }).args.entrada;
+          const f = fechaConocida(null, e.slots, [e]);
+          return comparar({ dias: dias(f, 1), pide: neta(casa(0), 1, f, e.slots) }, { dias: "2027-01-07 2027-01-10 recortada", pide: "400|0|400" });
         },
       },
     ],

@@ -26,6 +26,7 @@ import { getFood } from "macros";
 import { fechaISO } from "peso";
 import { ZONAS, despensaVacia, menuEstaConfirmado, consumoDe, alertasStock } from "despensa";
 import { calcularListaNeta } from "lista-compra-neta";
+import { huecosDeLaCompra } from "menu-fechas";
 import { repartirEnHuecos, frutasDelFrutero } from "nevera";
 import { FOODS_SEED } from "datos-iniciales";
 import { congelar } from "sincro-sellos";
@@ -43,7 +44,8 @@ const despensaDePartida = () => vacia || (vacia = congelar(despensaVacia()));
 
 // `menu` es el del Menú completo: el único que se confirma y descuenta (el Menú simple queda fuera
 // de la despensa, decisión del usuario). `datos`: lo que da useDatos (`actual` y `hacer`), para marcar las comidas.
-export function useDespensa(data, menu, datos) {
+// `fecha`: la de ese menú (lo que da useMenu), para que la compra no cuente los días de antes de generarlo.
+export function useDespensa(data, menu, datos, fecha) {
   const [despensa, setDespensa] = useState(null);
   const motorRef = useRef(null);
   const quitarEscucha = useRef(null);
@@ -119,7 +121,9 @@ export function useDespensa(data, menu, datos) {
     // La fruta que se ve en el frutero de la repisa (frutasDelFrutero, logica/nevera.js): solo decorado.
     frutero: () => frutasDelFrutero(items, data && data.foods, FOODS_SEED),
     // Lista de la compra neta de una semana (1, 2) o del ciclo entero ("todo"): ver calcularListaNeta.
-    listaNeta: (alcance) => calcularListaNeta(data, menu, alcance, despensa),
+    // Sin los días anteriores a generar el menú (huecosDeLaCompra, logica/menu-fechas.js). Se filtra **solo aquí**: lo demás
+    // necesita el menú entero, porque «confirmado» mira su primer hueco y sin el lunes dejaría de estarlo.
+    listaNeta: (alcance) => calcularListaNeta(data, huecosDeLaCompra(menu, fecha), alcance, despensa),
     comprar: (fila) => hacer(opComprar(actual(), fila, getFood(data, fila.foodId), { fecha: hoy() })),
     desComprar: (fila) => hacer(opDesComprar(actual(), fila, { fecha: hoy() })),
     marcarComida,
