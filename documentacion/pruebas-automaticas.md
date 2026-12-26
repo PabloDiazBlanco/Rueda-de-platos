@@ -34,6 +34,8 @@ ci/pruebas/validacion.spec.mjs  validacion/ sin pantalla
 ci/pruebas/arranque.spec.mjs    index.html, privacidad.html y terminos.html arrancan sin errores
 ci/pruebas/interfaz.spec.mjs    la interfaz entera, y el lugar de un fallo que lanza una librería
 ci/pruebas/librerias.spec.mjs   el service worker y las librerías: con copias viejas, sin la que hace falta y sin conexión
+ci/pruebas/babel.spec.mjs       Babel solo se carga si hace falta, y la página y el cargador de publicaciones distintas
+ci/pruebas/cargador-ui-de-antes.txt  el cargador publicado hasta diciembre de 2026, tal cual, para esa prueba
 ci/pruebas/ayudas.mjs           lo común: vigilar la consola, esperar sin colgarse, escribir en el resumen
 ci/pruebas-app/*.spec.mjs       las pruebas de la app con sesión, contra los emuladores de Firebase
 ci/pruebas-app/ayudas-app.mjs   lo común de esas pruebas: cuentas, aparatos (con su vídeo y su traza), leer y
@@ -70,7 +72,8 @@ de la app» y «Cobertura y mutación», abajo):
      solo se veía en la app real. Lo de git es por Windows: si se cambia solo una mayúscula en el Explorador, git
      sigue guardando el nombre viejo (se hace con `git mv`).
    - **Cada nombre corto está en el importmap de la página que carga el archivo.** El script sigue, página a página,
-     todo lo que carga cada una (sus scripts, los imports y, a través de `cargador-ui.js`, `app.jsx` y la interfaz).
+     todo lo que carga cada una (sus scripts, los imports, la `entrada` que le pide a `cargarApp` y, a través de
+     `cargador-ui.js`, Babel, `app.jsx` y la interfaz).
      Por ejemplo, `logica/i18n.js` también lo cargan las páginas legales: si importara otro módulo, tendría que
      estar también en sus importmaps. Esto cubre `auth-bootstrap.jsx` y las páginas legales, que `validacion/` no
      carga. Los `import()` con una variable (el de `cargador-ui.js`) no se pueden mirar sin ejecutar: los cubre
@@ -80,8 +83,8 @@ de la app» y «Cobertura y mutación», abajo):
      `../logica/x.js`) y `FILES_TO_CACHE`.
    - **Todo `.js`/`.jsx` de `ui/` está en `ui/archivos.json`**, sin repetidos.
    - **Las librerías** (`arquitectura.md`, «Las librerías»):
-     - las mismas en todas partes: lo que comparten los dos importmaps apunta a lo mismo, Babel es el mismo en `index.html` y
-       `validacion/index.html`, y Firebase va en una sola versión (importmap, `importScripts` de `sw.js` y lo que sus archivos
+     - las mismas en todas partes: lo que comparten los dos importmaps apunta a lo mismo, Babel es el mismo en `cargador-ui.js` y
+       en la reserva de `index.html` (y ninguna página lo carga por su cuenta), y Firebase va en una sola versión (importmap, `importScripts` de `sw.js` y lo que sus archivos
        importan entre sí). Así `validacion/` prueba lo mismo que se publica;
      - **nada se carga de otras webs**: ni en los importmaps, ni en un `<script>`, un `<link>`, un `import` o un `importScripts`
        (y el importmap no puede llevar `scopes`, que cambiaría a dónde va un nombre sin que se viera aquí);
@@ -108,8 +111,8 @@ de la app» y «Cobertura y mutación», abajo):
    mayúsculas, como Pages). Es el mismo `http.server` que `.claude/launch.json`, con la cola de conexiones más larga
    (la de serie, de 5, rechaza conexiones cuando dos ventanas de la app cargan a la vez).
    - **`validacion/`**: espera al contador. Falla si no carga, si no dice «X / X» con los dos números iguales, o si la
-     consola tiene algún error, una excepción sin capturar o un archivo con 4xx/5xx. Los avisos (el de Babel
-     incluido) no cuentan. Si hay una excepción y la página lleva 5 segundos sin pintar casos nuevos (un error de
+     consola tiene algún error, una excepción sin capturar o un archivo con 4xx/5xx. Los avisos
+     no cuentan. Si hay una excepción y la página lleva 5 segundos sin pintar casos nuevos (un error de
      sintaxis en `logica/` la deja en «Cargando…»), corta ahí, con la excepción en el informe; si la excepción no
      la para, espera al contador.
    - **El arranque**: abre `index.html` como alguien sin sesión y espera a que la pantalla de bienvenida sustituya al
@@ -118,7 +121,13 @@ de la app» y «Cobertura y mutación», abajo):
      `auth-bootstrap.jsx` o un import de algo que no existe, que dejarían la app en blanco para todos. De paso mira que no se
      pida nada a otras webs que no sean de Google, y de Google, ninguna librería.
    - **La interfaz entera**: la carga como al entrar en la app, pinta una pantalla con iconos y comprueba que un fallo lanzado
-     dentro de React dice qué archivo nuestro lo llamó.
+     dentro de React dice qué archivo nuestro lo llamó, y que un `import()` por nombre corto funciona desde un archivo que pasa por
+     el cargador (en Safari no lo mira nadie más: los de la app solo se piden con sesión).
+   - **Babel, solo si hace falta** (`babel.spec.mjs`): al reabrir no se carga, tampoco sin conexión, y el arranque sigue guardado; si
+     cambia un archivo se transforma solo ese; la página de antes con el cargador de ahora y al revés, también con el cargador viejo que da
+     el service worker cuando se corta esa petición; con otro Babel no se guarda; si Babel no llega, se vuelve a pedir; y un fallo en
+     `auth-bootstrap.jsx` dice su archivo. «Sin Babel» se mira en la página (`window.Babel`) y no en la red: el service worker
+     lo descarga al instalarse.
    - **El service worker con las librerías**: abrir con copias de antes en el aparato, con un adaptador viejo, sin la copia que hace
      falta (la pide y la guarda; si le contestan mal, no la guarda) y sin conexión, también después de que un archivo nuestro haya
      contestado con un error.
@@ -391,7 +400,7 @@ de otras ni de lo que dejó la anterior.
   dice también la fuga (una prueba sin `?emulador=1` fallaría en «Iniciar sesión», por tiempo, y la causa sería esa), y
   los errores de la consola van al informe y al resumen. Una prueba que acaba bien sin llamar a `comprobarAlFinal` la
   tiene igual al cerrarse, sin nada admitido.
-- **Los avisos de la app** (`console.warn`, menos el de Babel) no hacen fallar nada, pero se apuntan con los segundos
+- **Los avisos de la app** (`console.warn`) no hacen fallar nada, pero se apuntan con los segundos
   desde el principio de la prueba: dicen qué esperaba el motor («No se puede escuchar… se reintenta en 5 s», un envío
   que falla y se reintenta). Van al informe de cada prueba («avisos de la consola») y, si falla, al resumen. Son lo que
   deja entender un fallo de tiempo: lo normal es que un cambio llegue al otro aparato en 2-4 s, así que uno que no llega
