@@ -213,12 +213,18 @@ más es ya la versión 2 (la fecha del menú no lo ha necesitado: va dentro de c
 Un desayuno, una media mañana, una merienda o un plato cerrado llevan su `composicion`. Al borrar un alimento que está en alguna,
 la app dice en qué platos está y pregunta (`ui/catalogo/borrar-alimento.jsx`; decisión de Pablo):
 
-- **Quitarlo de los platos.** No se ofrece si en alguno es lo único que hay: se quedaría vacío. Se dice en cuál.
+- **Quitarlo de los platos.** No se ofrece si en alguno es lo único que hay (las filas a las que ya les falta el alimento no cuentan): se
+  quedaría vacío. Se dice en cuál.
 - **Cambiarlo por otro**, con el buscador de «Cambié algo» (`ui/comun/elegir-alimento.jsx`). Los gramos nuevos dan las mismas calorías, al
-  gramo (`gramosConLasMismasKcal`, `logica/macros.js`; sin kcal en uno de los dos, los mismos), y se enseñan antes de aceptar.
+  gramo (`gramosConLasMismasKcal`, `logica/macros.js`; sin kcal en uno de los dos, los mismos, y se dice), y se enseñan antes de aceptar.
 - **Cancelar.**
 
-Los ingredientes sueltos enlazados a él («Pollo» → pechuga) se quedan sin enlazar en los tres casos, con su aviso de siempre.
+Los ingredientes sueltos enlazados a él («Pollo» → pechuga) se quedan sin enlazar en los dos casos, con su aviso de siempre, encima de los botones.
+
+**Las comidas ya marcadas con «Cambié algo»** no cambian de calorías. Sus cambios se guardan por la posición del alimento en el plato, y al
+quitar una fila las de debajo suben: `cambiosEnSuSitio` (`logica/comida-real.js`) comprueba qué alimento había (`antes`), lo busca en el resto del
+plato y, si ya no está, no aplica ese cambio. Con alguno fuera de su sitio se enseñan las calorías guardadas al marcarla. Vale igual si la fila
+se quita a mano en el editor. Los registros antiguos sin `antes` siguen yendo por la posición.
 
 **Los platos a los que ya les falta uno** (de cuando se borraba sin preguntar) no se arreglan solos: no se sabe qué era. Dicen «Falta un
 alimento» en su tarjeta, en su editor, en el detalle de la comida, al compartir y en las dos listas de la compra, que además dicen en qué platos
