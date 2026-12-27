@@ -183,6 +183,7 @@ test("Un aviso pulsado con algo a medio escribir espera a que se cierre, y no se
   await llegaYSeToca(PESAJE);
   await rutina.blur(); // la barra se esconde mientras se escribe
   await boton(a, "Ejercicios").click();
+  await boton(a, "Salir").click(); // «¿Salir sin guardar?»
   await sigueAhi(() => expect(boton(a, "Ejercicios")).toHaveAttribute("aria-current", "page"));
 
   // El perfil, que sigue en pantalla después de guardar: espera con un cambio sin guardar, y va al guardarlo.

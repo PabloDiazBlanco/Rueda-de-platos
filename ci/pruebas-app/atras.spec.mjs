@@ -1,0 +1,295 @@
+// El «atrás» del móvil (documentacion/navegacion.md, «Volver atrás»): deshace una cosa cada vez, nunca pierde lo que está a medias sin
+// preguntar, y solo saca de la app cuando ya no queda nada que deshacer. También la flecha, Escape y lo que recuerda cada pantalla.
+//
+// **Lo que no se ve aquí**: Chrome se salta, con el botón de verdad, las entradas creadas sin que la persona toque la página, y
+// `page.goBack()` no. Por eso cada aparato cuenta las que se crean sin un toque después del último «atrás», y tiene que haber cero. El gesto en
+// un móvil lo prueba una persona.
+import {
+  test, expect, crearCuentaVerificada, entrar, hacerAlta, enLaApp, irA, boton, campo, estoyEnLaSemana, filaComida, noCruzarMedianoche, LLEGA_EN,
+} from "./ayudas-app.mjs";
+
+const PREGUNTA = "¿Salir sin guardar?";
+const PRESS = "Press de banca con barra";
+
+// Se ejecuta en la página antes que la app.
+function contarEntradas() {
+  window.__sinTocar = 0;
+  window.__tocado = false;
+  const tocar = (e) => { if (e.isTrusted && e.key !== "Escape") window.__tocado = true; };
+  window.addEventListener("pointerup", tocar, true);
+  window.addEventListener("keydown", tocar, true);
+  window.addEventListener("popstate", () => { if (window.__volviendo) window.__tocado = false; window.__volviendo = false; }, true);
+  const crear = window.history.pushState;
+  window.history.pushState = function (...datos) {
+    if (!window.__tocado) window.__sinTocar += 1;
+    return crear.apply(this, datos);
+  };
+}
+async function abrir(aparatos, opciones) {
+  const A = await aparatos.abrir("A", opciones);
+  await A.contexto.addInitScript(contarEntradas);
+  return A.pestana();
+}
+// Un «atrás», o varios seguidos sin dejar que la app termine con el anterior.
+const atras = (pagina, veces = 1) => pagina.evaluate(async (n) => {
+  for (let i = 0; i < n; i++) {
+    window.__volviendo = true;
+    window.history.back();
+    await new Promise((listo) => { setTimeout(listo, n > 1 ? 15 : 250); });
+  }
+  await new Promise((listo) => { setTimeout(listo, 250); });
+}, veces);
+const ningunaSinTocar = async (pagina) => expect(await pagina.evaluate(() => window.__sinTocar)).toBe(0);
+
+const pregunta = (pagina) => pagina.getByText(PREGUNTA, { exact: true });
+const enLaPestana = (pagina, nombre) => expect(boton(pagina, nombre)).toHaveAttribute("aria-current", "page");
+// La app abre en el menú, sin ninguna flecha: es lo que queda debajo de todo.
+async function enLaBase(pagina) {
+  await enLaPestana(pagina, "Menús");
+  await expect(pagina.getByRole("button", { name: /^← / })).toHaveCount(0);
+}
+async function abrirEntrenar(pagina) {
+  await irA(pagina, "Entrenar");
+  await boton(pagina, "Lista").click(); // una cuenta nueva lo abre en el dibujo del gimnasio
+}
+
+test("Atrás: una ventana, una pantalla cada vez, y al final se sale; al recargar se empieza en el menú", async ({ aparatos }) => {
+  const cuenta = await crearCuentaVerificada();
+  const a = await abrir(aparatos);
+  await entrar(a, cuenta);
+  await hacerAlta(a);
+
+  // 1. Tres pasos, con una ventana encima. La flecha dice a dónde vuelve cada una.
+  const hastaProteinas = async () => {
+    await irA(a, "Mis comidas");
+    await a.getByRole("button", { name: /^Macros/ }).click();
+    await a.getByRole("button", { name: /^Proteínas/ }).click();
+    await expect(boton(a, "← Macros")).toBeVisible();
+  };
+  await hastaProteinas();
+  await boton(a, "Añadir proteína").click();
+  await expect(boton(a, "Guardar")).toBeVisible();
+  await atras(a);
+  await expect(boton(a, "Guardar")).toHaveCount(0);
+  await expect(boton(a, "← Macros")).toBeVisible();
+  await atras(a);
+  await expect(boton(a, "← Mis comidas")).toBeVisible();
+  await atras(a);
+  await expect(a.getByRole("button", { name: /^Macros/ })).toBeVisible();
+  await expect(a.getByRole("button", { name: /^← / })).toHaveCount(0);
+  await atras(a);
+  await enLaBase(a);
+  await ningunaSinTocar(a);
+
+  // 2. La flecha hace lo mismo, y el menú lateral también se cierra con «atrás».
+  await hastaProteinas();
+  await boton(a, "← Macros").click();
+  await expect(boton(a, "← Mis comidas")).toBeVisible();
+  await a.getByRole("button", { name: "Abrir menú" }).click();
+  await expect(boton(a, "Cerrar menú")).toBeVisible();
+  await atras(a);
+  await expect(boton(a, "Cerrar menú")).toHaveCount(0);
+  await expect(boton(a, "← Mis comidas")).toBeVisible();
+
+  // 3. Escape cierra una ventana, pero no sale de la pantalla.
+  await a.getByRole("button", { name: /^Proteínas/ }).click();
+  await boton(a, "Añadir proteína").click();
+  await a.keyboard.press("Escape");
+  await expect(boton(a, "Guardar")).toHaveCount(0);
+  await a.keyboard.press("Escape");
+  await expect(boton(a, "← Macros")).toBeVisible();
+
+  // 4. Un aviso pulsado olvida lo recorrido: detrás queda solo el menú.
+  await a.evaluate(() => {
+    window.avisoPulsado = { aviso: "recordatorio-pesaje" };
+    window.dispatchEvent(new Event("aviso-pulsado"));
+  });
+  await enLaPestana(a, "Peso");
+  await atras(a);
+  await enLaBase(a);
+
+  // 5. Recargar en el tercer paso: se empieza en el menú, y un «atrás» ya sale de la app.
+  await hastaProteinas();
+  await a.reload();
+  await enLaApp(a);
+  await enLaBase(a);
+  await ningunaSinTocar(a);
+  await expect.poll(() => a.evaluate(() => window.history.state.fooddraft.paso)).toBe(0);
+  await a.goBack();
+  await expect(a.getByRole("button", { name: "Abrir menú" })).toHaveCount(0);
+  await aparatos.comprobarAlFinal();
+});
+
+test("Atrás con algo a medias: pregunta antes de perderlo, y no pregunta al guardar", async ({ aparatos }) => {
+  await noCruzarMedianoche();
+  const cuenta = await crearCuentaVerificada();
+  const a = await abrir(aparatos);
+  await entrar(a, cuenta);
+  await hacerAlta(a);
+
+  // 1. Una rutina nueva con el nombre puesto. Aguanta los «atrás» que sean, también dos sin pausa, y no pierde nada.
+  await irA(a, "Rutinas");
+  await boton(a, "Nueva rutina").click();
+  const nombre = a.getByPlaceholder("Ej.: Torso");
+  await nombre.fill("Pierna");
+  await atras(a);
+  await expect(pregunta(a)).toBeVisible();
+  await atras(a);
+  await expect(pregunta(a)).toHaveCount(0);
+  await expect(nombre).toHaveValue("Pierna");
+  for (const veces of [2, 3]) {
+    await atras(a, veces);
+    await expect(nombre).toHaveValue("Pierna");
+  }
+  await ningunaSinTocar(a);
+  if (await pregunta(a).isVisible()) await boton(a, "Seguir aquí").click();
+
+  //    Con la flecha y con la barra, igual; «Seguir aquí» la deja como estaba y «Salir» sale.
+  await boton(a, "← Rutinas").click();
+  await boton(a, "Seguir aquí").click();
+  await expect(nombre).toHaveValue("Pierna");
+  await boton(a, "Ejercicios").click();
+  await expect(pregunta(a)).toBeVisible();
+  await a.keyboard.press("Escape");
+  await expect(nombre).toHaveValue("Pierna");
+  await atras(a);
+  await boton(a, "Salir").click();
+  await expect(boton(a, "Nueva rutina")).toBeVisible();
+
+  //    Al guardar no pregunta, y vuelve a la lista de la que salió: detrás, solo el menú.
+  await boton(a, "Nueva rutina").click();
+  await nombre.fill("Pierna");
+  await boton(a, "Guardar").click();
+  await expect(a.getByText("Pierna", { exact: true })).toBeVisible();
+  await expect(pregunta(a)).toHaveCount(0);
+  await atras(a);
+  await enLaBase(a);
+
+  // 2. El entreno en curso se minimiza, sin preguntar. Dentro, elegir ejercicios y la nota sí preguntan.
+  await abrirEntrenar(a);
+  await boton(a, "Empezar entreno vacío").click();
+  await atras(a);
+  const pastilla = a.getByRole("button", { name: /^Volver al entreno/ });
+  await expect(pastilla).toBeVisible();
+  await pastilla.click();
+  await boton(a, "Añadir ejercicio").click();
+  if (await boton(a, "Buscar").isVisible()) await boton(a, "Buscar").click();
+  await a.getByPlaceholder("Buscar ejercicio…").fill(PRESS);
+  await a.getByRole("button", { name: new RegExp(`^${PRESS}`) }).first().click();
+  await atras(a);
+  await expect(pregunta(a)).toBeVisible();
+  await boton(a, "Seguir aquí").click();
+  await boton(a, "Añadir (1)").click();
+
+  const notaDeHoy = async () => {
+    await a.getByRole("button", { name: "Opciones del ejercicio" }).click();
+    await boton(a, "Nota de hoy").click();
+  };
+  await notaDeHoy();
+  const nota = a.getByRole("dialog").getByRole("textbox").last();
+  await atras(a); // sin escribir nada, se cierra
+  await expect(pregunta(a)).toHaveCount(0);
+  await notaDeHoy();
+  await nota.fill("Hombro raro");
+  await atras(a);
+  await boton(a, "Seguir aquí").click();
+  await expect(nota).toHaveValue("Hombro raro");
+  await boton(a, "Guardar").click();
+
+  //    Terminarlo tampoco pregunta: queda el detalle, y detrás el historial.
+  await a.getByLabel("kg · 1").fill("60");
+  await a.getByLabel("reps · 1").fill("8");
+  await a.getByRole("button", { name: "Marcar serie como hecha" }).first().click();
+  await boton(a, "Terminar").first().click();
+  await boton(a, "Guardar entreno").click();
+  await expect(boton(a, "← Historial")).toBeVisible({ timeout: LLEGA_EN });
+  await expect(pregunta(a)).toHaveCount(0);
+  await atras(a);
+  await enLaPestana(a, "Historial");
+
+  // 3. «Cambié algo» se rellena con botones: también cuenta. «Atrás» vuelve al detalle de la comida, y otro lo cierra.
+  await irA(a, "Menú completo");
+  await boton(a, "Generar menú (2 semanas)").click();
+  await estoyEnLaSemana(a, "Semana 1");
+  await filaComida(a, "Comida").click();
+  await boton(a, "Cambié algo").click();
+  await boton(a, "No lo comí").first().click();
+  await boton(a, "No lo comí").first().click();
+  await atras(a);
+  await boton(a, "Seguir aquí").click();
+  await expect(boton(a, "Sí lo comí")).toHaveCount(2);
+  await atras(a);
+  await boton(a, "Salir").click();
+  await expect(boton(a, "Cambié algo")).toBeVisible();
+  await atras(a);
+  await expect(boton(a, "Cambié algo")).toHaveCount(0);
+  await expect(filaComida(a, "Comida")).toBeVisible();
+  await ningunaSinTocar(a);
+  await aparatos.comprobarAlFinal();
+});
+
+test("Atrás en el alta: vuelve al paso anterior, sin perder lo escrito", async ({ aparatos }) => {
+  const cuenta = await crearCuentaVerificada();
+  const a = await abrir(aparatos);
+  await entrar(a, cuenta);
+  await a.getByPlaceholder("Ej: 1995").fill("1990");
+  await a.getByRole("checkbox", { name: /acepto los términos de uso/ }).check();
+  await a.getByRole("checkbox", { name: /datos de salud/ }).check();
+  await boton(a, "Continuar").click();
+  await campo(a, /^altura/i).fill("171");
+  await a.getByPlaceholder("kg").fill("75");
+  for (let paso = 2; paso <= 4; paso++) {
+    await boton(a, "Siguiente").click();
+    await expect(a.getByText(`Paso ${paso} de 5`)).toBeVisible();
+  }
+  await atras(a, 2);
+  await expect(a.getByText("Paso 2 de 5")).toBeVisible();
+  await atras(a);
+  await expect(a.getByText("Paso 1 de 5")).toBeVisible();
+  await expect(campo(a, /^altura/i)).toHaveValue("171");
+  await ningunaSinTocar(a);
+  await aparatos.comprobarAlFinal();
+});
+
+test("Al volver, cada pantalla está como se dejó; y lo que se estaba abriendo no aparece después", async ({ aparatos }) => {
+  const cuenta = await crearCuentaVerificada();
+  // Con las animaciones puestas: la vitrocerámica tarda en encenderse antes de abrir «¿Qué cocino?».
+  const a = await abrir(aparatos, { reducedMotion: "no-preference", viewport: { width: 390, height: 740 } });
+  await entrar(a, cuenta);
+  await hacerAlta(a);
+
+  // 1. La búsqueda y la altura de Ejercicios.
+  await irA(a, "Ejercicios");
+  const buscador = a.getByPlaceholder("Buscar ejercicio…");
+  await buscador.fill("press");
+  await buscador.blur();
+  const ultimo = a.getByRole("button", { name: /^Press/ }).last();
+  await ultimo.scrollIntoViewIfNeeded();
+  const altura = await a.evaluate(() => window.scrollY);
+  expect(altura).toBeGreaterThan(200);
+  await ultimo.click();
+  await expect(boton(a, "← Ejercicios")).toBeVisible();
+  const alEntrar = await a.evaluate(() => window.scrollY);
+  expect(alEntrar).toBe(0);
+  await atras(a);
+  await expect(buscador).toHaveValue("press");
+  expect(Math.abs((await a.evaluate(() => window.scrollY)) - altura)).toBeLessThan(50);
+  //    Desde la barra se abre limpia.
+  await boton(a, "Rutinas").click();
+  await boton(a, "Ejercicios").click();
+  await expect(buscador).toHaveValue("");
+
+  // 2. Se toca la vitrocerámica y se vuelve antes de que se abra.
+  await irA(a, "¿Qué tengo?");
+  await a.getByRole("button", { name: /Ver qué puedo cocinar$/ }).click();
+  await atras(a);
+  await a.waitForTimeout(800);
+  await enLaBase(a);
+  //    Y sin volver, sí se abre, con su flecha a la despensa.
+  await irA(a, "¿Qué tengo?");
+  await a.getByRole("button", { name: /Ver qué puedo cocinar$/ }).click();
+  await boton(a, "← ¿Qué tengo?").click();
+  await expect(a.getByRole("button", { name: /Ver qué puedo cocinar$/ })).toBeVisible();
+  await ningunaSinTocar(a);
+  await aparatos.comprobarAlFinal();
+});
