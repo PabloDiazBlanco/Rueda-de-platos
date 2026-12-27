@@ -5,7 +5,7 @@
 //
 // El mensaje lo recibe index.html, no este hook: puede llegar con la página cargando o en la pantalla de entrar, cuando la app aún no
 // está montada. Lo deja en `window.avisoPulsado` y avisa con el evento «aviso-pulsado».
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { avisoDeLaDireccion } from "buzon-avisos";
 
 // Lo que se espera a que se cierre lo que hubiera a medias. Pasado ese rato, quien lo pulsó ya está a otra cosa, y cambiarle de
@@ -28,6 +28,9 @@ function olvidar() {
 // espera, para cuando la persona elige ella otra pantalla: si no, al irse de lo que tenía a medias acabaría en la del aviso.
 export function useAvisoPulsado(listo, abrir) {
   const [pulsado, setPulsado] = useState(() => delMensaje() || deLaDireccion());
+  // El último atendido. Con el estado no basta: `abrir` cambia de pantalla, y si es dentro de un toque (cerrar lo que había a medias), React pinta
+  // ese cambio antes que el `setPulsado(null)`. El aviso seguiría ahí, se atendería otra vez, y así sin fin: la página se quedaba congelada.
+  const atendido = useRef(null);
 
   useEffect(() => {
     const alPulsar = () => setPulsado(delMensaje());
@@ -42,7 +45,8 @@ export function useAvisoPulsado(listo, abrir) {
   }, []);
 
   useEffect(() => {
-    if (!listo || !pulsado) return;
+    if (!listo || !pulsado || atendido.current === pulsado) return;
+    atendido.current = pulsado;
     olvidar();
     setPulsado(null);
     if (Date.now() - pulsado.hora > ESPERA_MAX_MS) return;
