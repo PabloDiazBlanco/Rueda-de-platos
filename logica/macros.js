@@ -68,3 +68,42 @@ export function composedMacros(data, ingredient, raciones = 1) {
 }
 
 export const fmt = (n) => (n === null || n === undefined ? "—" : Math.round(n * 10) / 10);
+
+// ---------- Un alimento dentro de los platos ----------
+// Un desayuno, una media mañana, una merienda o un plato cerrado llevan su composición: `[{ id, foodId, gramos }]`. Hasta diciembre de 2026,
+// borrar un alimento del catálogo no la tocaba: la fila se quedaba apuntando a un alimento que ya no está, el plato perdía sus calorías sin
+// decirlo y la lista de la compra enseñaba su identificador interno. Ahora se pregunta antes (quitarlo de los platos o cambiarlo por otro,
+// ui/catalogo/borrar-alimento.jsx), y los platos que ya se quedaron así se marcan (`filasSinAlimento`).
+const filasDe = (ingrediente) => (ingrediente && Array.isArray(ingrediente.composicion) ? ingrediente.composicion : []);
+const esDe = (foodId) => (fila) => !!fila && fila.foodId === foodId;
+
+// Los platos que llevan ese alimento, en el orden del catálogo: [{ plato, unico }]. `unico`, si no llevan nada más.
+export function platosConAlimento(data, foodId) {
+  return ((data && data.ingredients) || [])
+    .filter((ing) => filasDe(ing).some(esDe(foodId)))
+    .map((plato) => ({ plato, unico: filasDe(plato).every(esDe(foodId)) }));
+}
+
+// Los gramos de `nuevo` con las mismas kcal que `gramos` de `viejo`, al gramo (es una receta que se guarda, no una propuesta de lo que se
+// comió: no se redondea «de cocina»). Sin kcal en alguno de los dos (agua, o uno que ya no está) no hay con qué comparar: los mismos gramos.
+export function gramosConLasMismasKcal(viejo, nuevo, gramos) {
+  const [kcalViejo, kcalNuevo] = [viejo, nuevo].map((f) => Number(f && f.kcal) || 0);
+  if (!(kcalViejo > 0) || !(kcalNuevo > 0) || !(Number(gramos) > 0)) return gramos;
+  return Math.max(1, Math.round((Number(gramos) * kcalViejo) / kcalNuevo));
+}
+
+// Un plato con ese alimento cambiado por otro (`por`, su id) o quitado (`por` null). Cada fila conserva su `id`. Quitar el único alimento
+// lo dejaría vacío: se queda como está (la pantalla no lo ofrece, pero otro aparato puede haber cambiado el plato entretanto).
+export function platoSinAlimento(data, plato, foodId, por) {
+  const filas = filasDe(plato);
+  if (!filas.some(esDe(foodId))) return plato;
+  if (por) {
+    const [viejo, nuevo] = [getFood(data, foodId), getFood(data, por)];
+    return { ...plato, composicion: filas.map((f) => (esDe(foodId)(f) ? { ...f, foodId: por, gramos: gramosConLasMismasKcal(viejo, nuevo, f.gramos) } : f)) };
+  }
+  const quedan = filas.filter((f) => !esDe(foodId)(f));
+  return quedan.length ? { ...plato, composicion: quedan } : plato;
+}
+
+// Cuántas filas de un plato apuntan a un alimento que ya no está en el catálogo.
+export const filasSinAlimento = (data, ingrediente) => filasDe(ingrediente).filter((f) => f && f.foodId && !getFood(data, f.foodId)).length;

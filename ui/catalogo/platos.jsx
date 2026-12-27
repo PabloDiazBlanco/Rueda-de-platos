@@ -4,7 +4,7 @@
 // ui/catalogo/grupo.jsx (diseño 14, grupos del catálogo).
 import React, { useState, useRef } from "react";
 import { Plus, Trash2, Pencil, AlertCircle, Link2 } from "lucide-react";
-import { composedMacros, fmt } from "macros";
+import { composedMacros, filasSinAlimento, fmt } from "macros";
 import { uid } from "comun";
 import { t } from "i18n";
 import { CATEGORY_META } from "../comun/categorias.js";
@@ -22,6 +22,16 @@ function ruleSummary(ing, idioma) {
   }
   if (ing.ruleType === "probabilidad") return t(idioma, "catalogo.probabilidadPct", { n: ing.probabilidad });
   return "";
+}
+
+// Un plato que lleva un alimento que ya no está en el catálogo: sus calorías son solo las del resto.
+function FaltaAlimento({ data, plato, idioma }) {
+  if (!data || !filasSinAlimento(data, plato)) return null;
+  return (
+    <span style={{ fontFamily: FUENTE_TEXTO, fontSize: 11, fontWeight: 700, color: "var(--rust)", display: "inline-flex", alignItems: "center", gap: 4 }}>
+      <AlertCircle size={11} /> {t(idioma, "plato.faltaAlimento")}
+    </span>
+  );
 }
 
 export function IngredientCard({ ingredient, data, onEdit, onDelete, extraNote, idioma }) {
@@ -88,6 +98,8 @@ export function IngredientCard({ ingredient, data, onEdit, onDelete, extraNote, 
           <AlertCircle size={11} /> {t(idioma, "catalogo.sinEnlazar")}
         </div>
       )}
+
+      <FaltaAlimento data={data} plato={ingredient} idioma={idioma} />
 
       {extraNote && (
         <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 11, color: "var(--ink-soft)", marginTop: 8 }}>
@@ -175,6 +187,7 @@ export function BlockCard({ block, data, members, onEditMember, onDeleteMember, 
                 </span>
               ) : null;
             })()}
+            <FaltaAlimento data={data} plato={m} idioma={idioma} />
             {(showProbabilities || !esCerrado) && (
               <span style={{ fontFamily: FUENTE_TEXTO, fontSize: 11, color: "var(--mustard-dark)", fontWeight: 700 }}>
                 {showProbabilities ? `${m.probabilidad}%` : numeroDe(m)}
@@ -420,6 +433,11 @@ export function EditModal({ state, foods = [], blocks = [], ingredients = [], on
                     />
                     <IconBtn onClick={() => removeComposRow(row.id)}><Trash2 size={12} /></IconBtn>
                   </div>
+                  {row.foodId && !f && (
+                    <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 11, color: "var(--rust)", marginTop: 5 }}>
+                      {t(idioma, "plato.faltaAlimentoAyuda")}
+                    </div>
+                  )}
                   {rowKcal !== null && (
                     <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 10.5, color: "var(--ink-soft)", marginTop: 5 }}>
                       {rowKcal} kcal

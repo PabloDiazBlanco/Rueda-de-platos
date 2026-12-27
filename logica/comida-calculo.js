@@ -139,6 +139,11 @@ export function dayTotals(data, menu, week, day) {
 // `conCantidades: false` (Menú simple, Tanda 3 del rediseño) deja los mismos nombres pero sin el
 // gramaje — sigue abriendo los platos compuestos en sus componentes, porque aunque no se sepa
 // cuánto pesar, sigue haciendo falta saber que hay que comprar pan Y jamón, no solo "el plato".
+// Lo que se lee en vez de un alimento que se borró del catálogo y aún está en un plato: «Falta un alimento (Hamburguesa)».
+export function nombreDeLoQueFalta(platos, idioma) {
+  return platos.length ? t(idioma, "plato.faltaAlimentoEn", { platos: platos.join(", ") }) : t(idioma, "plato.faltaAlimento");
+}
+
 export function mealExportParts(data, meal, { conCantidades = true, idioma = "es" } = {}) {
   const components = mealComponents(data, meal);
   const parts = [];
@@ -147,7 +152,7 @@ export function mealExportParts(data, meal, { conCantidades = true, idioma = "es
     if (ing && Array.isArray(ing.composicion) && ing.composicion.length) {
       ing.composicion.forEach((item) => {
         const food = getFood(data, item.foodId);
-        const nombre = food ? food.name : item.foodId;
+        const nombre = food ? food.name : nombreDeLoQueFalta([], idioma);
         if (!conCantidades) { parts.push(nombre); return; }
         const gramos = Math.round(Number(item.gramos) * c.raciones);
         parts.push(`${nombre} (${gramos}g)`);
@@ -170,15 +175,20 @@ export function mealExportParts(data, meal, { conCantidades = true, idioma = "es
 // completa caen todos bajo "Platos cerrados", en vez de repartirse por categorías que no tienen).
 // `conCantidades: false` (Menú simple, Tanda 3 del rediseño): mismos alimentos, mismo agrupado, pero
 // el gramaje agregado no se devuelve — solo hace falta saber qué comprar, no cuánto.
-export function calcularListaCompra(data, menu, weekFilter, { conCantidades = true } = {}) {
+export function calcularListaCompra(data, menu, weekFilter, { conCantidades = true, idioma = "es" } = {}) {
   if (!menu) return [];
   const slots = menu.filter((s) => weekFilter === "todo" || s.week === weekFilter);
   const totales = {};
 
-  function addItem(key, nombre, categoria, gramos) {
+  // `nombre` null: un alimento que ya no está. Su fila dice en qué platos falta.
+  const faltaEn = {};
+  function addItem(key, nombre, categoria, gramos, plato) {
     if (!gramos) return;
     if (!totales[key]) totales[key] = { key, nombre, categoria, gramos: 0 };
     totales[key].gramos += gramos;
+    if (nombre !== null) return;
+    faltaEn[key] = (faltaEn[key] || new Set()).add(plato);
+    totales[key].nombre = nombreDeLoQueFalta([...faltaEn[key]], idioma);
   }
 
   slots.forEach((meal) => {
@@ -190,7 +200,7 @@ export function calcularListaCompra(data, menu, weekFilter, { conCantidades = tr
         ing.composicion.forEach((item) => {
           const food = getFood(data, item.foodId);
           const gramos = Number(item.gramos) * c.raciones;
-          addItem(item.foodId, food ? food.name : item.foodId, categoria, gramos);
+          addItem(item.foodId, food ? food.name : null, categoria, gramos, c.label);
         });
       } else if (c.macros) {
         const food = getFood(data, ing.foodId);

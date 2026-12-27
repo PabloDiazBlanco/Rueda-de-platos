@@ -7,7 +7,8 @@
 // a crearse (ui/estado/catalogo.js). Los dos de los grupos de proteína (crear o editar, y borrar con sus platos) están en
 // ui/catalogo/grupo.jsx.
 import React from "react";
-import { FoodEditModal, ConfirmFoodDeleteModal } from "./alimentos.jsx";
+import { FoodEditModal } from "./alimentos.jsx";
+import { ConfirmFoodDeleteModal } from "./borrar-alimento.jsx";
 import { RuleEditModal, ConfirmRuleDeleteModal } from "./reglas.jsx";
 import { EditModal, ConfirmModal, FrequencyModal } from "./platos.jsx";
 import { GroupEditModal, ConfirmGroupDeleteModal } from "./grupo.jsx";
@@ -74,9 +75,9 @@ export function ModalesCatalogo({ catalogo, data, idioma }) {
       {confirmDeleteFood && (
         <ConfirmFoodDeleteModal
           food={confirmDeleteFood}
-          usedBy={data.ingredients.filter((i) => i.foodId === confirmDeleteFood.id)}
+          data={data}
           onCancel={() => setConfirmDeleteFood(null)}
-          onConfirm={() => deleteFood(confirmDeleteFood.id)}
+          onConfirm={(platos) => deleteFood(confirmDeleteFood.id, platos)}
           idioma={idioma}
         />
       )}

@@ -123,7 +123,7 @@ export function useDespensa(data, menu, datos, fecha) {
     // Lista de la compra neta de una semana (1, 2) o del ciclo entero ("todo"): ver calcularListaNeta.
     // Sin los días anteriores a generar el menú (huecosDeLaCompra, logica/menu-fechas.js). Se filtra **solo aquí**: lo demás
     // necesita el menú entero, porque «confirmado» mira su primer hueco y sin el lunes dejaría de estarlo.
-    listaNeta: (alcance) => calcularListaNeta(data, huecosDeLaCompra(menu, fecha), alcance, despensa),
+    listaNeta: (alcance, idioma) => calcularListaNeta(data, huecosDeLaCompra(menu, fecha), alcance, despensa, { idioma }),
     comprar: (fila) => hacer(opComprar(actual(), fila, getFood(data, fila.foodId), { fecha: hoy() })),
     desComprar: (fila) => hacer(opDesComprar(actual(), fila, { fecha: hoy() })),
     marcarComida,

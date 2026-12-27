@@ -472,28 +472,3 @@ export function FoodEditModal({ state, onClose, onSave, idioma }) {
     </ModalShell>
   );
 }
-
-export function ConfirmFoodDeleteModal({ food, usedBy, onCancel, onConfirm, idioma }) {
-  return (
-    <ModalShell onClose={onCancel} title={t(idioma, "confirmFoodDelete.titulo")}>
-      <p style={{ fontFamily: FUENTE_TEXTO, fontSize: 13.5, color: "var(--ink)", margin: 0 }}>
-        {t(idioma, "confirmFoodDelete.textoPre")}<strong>{food.name}</strong>{t(idioma, "confirmFoodDelete.textoPost")}
-      </p>
-      {usedBy.length > 0 && (
-        <div
-          style={{
-            background: "var(--rust-soft)", borderLeft: "3px solid var(--rust)", borderRadius: 4,
-            padding: "10px 12px", marginTop: 12,
-            fontFamily: FUENTE_TEXTO, fontSize: 12, color: "var(--rust)",
-          }}
-        >
-          {t(idioma, "confirmFoodDelete.enlazado", { n: usedBy.length, plural: usedBy.length > 1 ? "s" : "", lista: usedBy.map((i) => i.name).join(", ") })}
-        </div>
-      )}
-      <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 18 }}>
-        <ModalBtn onClick={onCancel} variant="ghost">{t(idioma, "common.cancelar")}</ModalBtn>
-        <ModalBtn onClick={onConfirm} variant="danger">{t(idioma, "confirmFoodDelete.titulo")}</ModalBtn>
-      </div>
-    </ModalShell>
-  );
-}

@@ -45,6 +45,7 @@ import {
 import { APLICADA, HECHA, DESCARTADA } from "sincro-operaciones";
 import { VERSIONES, exigirVersionConocida } from "versiones";
 import { ZONAS, despensaVacia, zonaPorDefecto, usaCantidad, menuEstaConfirmado, sellarCambios } from "despensa";
+import { getFood, platoSinAlimento } from "macros";
 import { necesidadesComida } from "lista-compra-neta";
 import { necesidadesComidaReal, estaHecha } from "comida-real";
 import { CLAVE_DATOS, OPERACIONES_DATOS } from "datos-operaciones";
@@ -661,6 +662,24 @@ const OPERACIONES_DOS_CLAVES = {
       return resultado(P, d, null, r.estados);
     },
   },
+  // { id, por }: borrar un alimento que está en la composición de algún plato, y decidir qué pasa con esos platos: `por` null, se quita de
+  // ellos; con el id de otro, se cambia por él con los gramos que dan las mismas kcal. Lo demás, como la de arriba, que no cambia de
+  // significado (la composición, no la toca). Se aplica a los platos que lo llevan **en ese momento**, sin sello: es una consecuencia de
+  // borrar el alimento, como desvincularlo de los ingredientes (`desvincularAlimento`), y así un cambio del plato hecho en otro aparato no
+  // se pierde. Si el otro alimento ya no existe (lo borró otro aparato), descartada: no se borra nada, y sale el aviso.
+  quitarAlimentoDePlatos: {
+    claves: dosClaves,
+    aplicar(estados, a, ctx) {
+      exigir(a && (a.por === null || (esTexto(a.por) && a.por !== a.id)), "quitarAlimentoDePlatos: `por` no válido");
+      const r = OPERACIONES_DOS_CLAVES.quitarAlimentoConDespensa.aplicar(estados, a, ctx);
+      if (r.resultado !== APLICADA) return r;
+      const antes = estados[CLAVE_DATOS];
+      if (a.por && !getFood(antes, a.por)) return descartada();
+      const doc = r.estados[CLAVE_DATOS];
+      const ingredients = lista(doc.ingredients).map((i) => platoSinAlimento(antes, i, a.id, a.por));
+      return { ...r, estados: { ...r.estados, [CLAVE_DATOS]: { ...doc, ingredients } } };
+    },
+  },
 };
 
 export const OPERACIONES_DESPENSA = Object.freeze({ ...OPERACIONES, ...OPERACIONES_DOS_CLAVES });
@@ -782,3 +801,4 @@ export function opComidaConDespensa(datos, despensa, menu, { fecha, tipo, regist
   return op("ponerComidaConDespensa", { fecha, tipo, registro, descuento, desde });
 }
 export const opQuitarAlimentoConDespensa = (id) => op("quitarAlimentoConDespensa", { id });
+export const opQuitarAlimentoDePlatos = (id, por) => op("quitarAlimentoDePlatos", { id, por });

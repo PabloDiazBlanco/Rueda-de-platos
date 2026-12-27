@@ -9,7 +9,7 @@
 // que se puede comparar con lo que hay en la despensa. Un caso de validacion/tests.js comprueba que
 // las dos piden los mismos gramos de cada alimento para el mismo menú.
 import { getFood } from "macros";
-import { mealComponents, ingredientePorNombre } from "comida-calculo";
+import { mealComponents, ingredientePorNombre, nombreDeLoQueFalta } from "comida-calculo";
 import { usaCantidad, stockAlimento, slotsConsumidos } from "despensa";
 
 // Qué alimentos (y cuántos gramos) lleva una comida del menú, ya con sus raciones ajustadas. Sale de
@@ -21,6 +21,8 @@ import { usaCantidad, stockAlimento, slotsConsumidos } from "despensa";
 //   busca su ingrediente por nombre para saber de qué alimento es. Si no tiene ninguno vinculado,
 //   sale con `foodId: null` y solo su nombre: se sigue apuntando en la lista, pero no se puede
 //   comparar con la despensa.
+// - Un alimento de un plato que ya no está en el catálogo sale con `faltaEn` (el plato) y sin nombre: esto también lo usa el
+//   descuento de la despensa, que no sabe de idiomas; el texto lo pone la lista.
 // - Lo que no tiene datos (un ingrediente sin alimento vinculado) se deja fuera, igual que en
 //   calcularListaCompra: sin alimento no hay gramos que sumar.
 export function necesidadesComida(data, meal) {
@@ -42,7 +44,8 @@ export function necesidadesComida(data, meal) {
         const food = getFood(data, item.foodId);
         necesidades.push({
           foodId: item.foodId,
-          nombre: food ? food.name : item.foodId,
+          nombre: food ? food.name : null,
+          ...(food ? {} : { faltaEn: c.label }),
           gramos: usaCantidad(food) ? Number(item.gramos) * c.raciones : null,
         });
       });
@@ -67,7 +70,7 @@ export function necesidadesComida(data, meal) {
 //   se queda tal cual, enseñando lo que se compró.
 // - `categoria` es la carpeta del alimento en el catálogo (proteinas, panes...), la misma que usa la
 //   despensa — no la del ingrediente, porque un mismo alimento puede venir de varios.
-export function calcularListaNeta(data, menu, weekFilter, despensa) {
+export function calcularListaNeta(data, menu, weekFilter, despensa, { idioma = "es" } = {}) {
   if (!data || !menu) return [];
   const consumidos = slotsConsumidos(despensa);
   const compras = (despensa && despensa.compras) || {};
@@ -80,12 +83,14 @@ export function calcularListaNeta(data, menu, weekFilter, despensa) {
       if (!filas[key]) {
         const food = n.foodId ? getFood(data, n.foodId) : null;
         filas[key] = {
-          key, foodId: n.foodId, nombre: n.nombre,
+          // De un alimento que ya no está no se guarda nada en la despensa al tacharlo: la fila va sin `foodId`.
+          key, foodId: n.faltaEn ? null : n.foodId, nombre: n.nombre, faltaEn: new Set(),
           categoria: food ? food.categoria || null : n.foodId ? null : "vegetales",
           sinCantidad: n.foodId ? !usaCantidad(food) : true,
           exacto: 0, aparece: false,
         };
       }
+      if (n.faltaEn) filas[key].faltaEn.add(n.faltaEn);
       if (n.gramos === null) filas[key].aparece = true;
       else if (n.gramos > 0) { filas[key].exacto += n.gramos; filas[key].aparece = true; }
     });
@@ -93,7 +98,8 @@ export function calcularListaNeta(data, menu, weekFilter, despensa) {
 
   return Object.values(filas)
     .filter((f) => f.aparece)
-    .map(({ exacto, aparece, ...f }) => {
+    .map(({ exacto, aparece, faltaEn, ...resto }) => {
+      const f = faltaEn.size ? { ...resto, nombre: nombreDeLoQueFalta([...faltaEn], idioma) } : resto;
       const compra = compras[f.key] || null;
       if (f.sinCantidad) {
         // Sin alimento vinculado no hay con qué comparar: siempre a comprar.
