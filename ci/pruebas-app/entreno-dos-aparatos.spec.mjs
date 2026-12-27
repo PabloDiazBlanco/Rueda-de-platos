@@ -9,6 +9,7 @@
 // - corregir y borrar un entreno pasado desde aparatos distintos, y «Descargar mis datos» con el entreno;
 // - lo planificado (diseño 19, §4; subtarea C3): un entreno de una rutina empezado en España y acabado en Bogotá, saltándose, añadiendo,
 //   sustituyendo y volviendo a añadir cosas, y qué se guarda, qué se ve y qué sale en la descarga.
+// - poner un calentamiento delante (con un solo aparato): sale vacío, y las series de siempre conservan sus kilos y repeticiones.
 // Además de lo que se ve, cada una mira lo guardado en el emulador (los meses del entreno, el borrador y el catálogo).
 // No está aquí, y por qué:
 // - dos entrenos distintos en curso a la vez, uno en cada aparato (D1 del diseño de S3): se queda el último tocado y el
@@ -480,4 +481,43 @@ test("C3: un entreno terminado en Bogotá escribiendo la hora a mano, y un ejerc
   expect([fila.inicio_local, fila.zona, fila.con_plan]).toEqual([escrita.replace("T", " "), "America/Bogota", "0"]);
 
   await aparatos.comprobarAlFinal();
+});
+
+test("Poner un calentamiento delante: sale vacío y las series de siempre conservan lo suyo", async ({ aparatos }) => {
+  await noCruzarMedianoche();
+  const cuenta = await crearCuentaVerificada();
+  const a = await (await aparatos.abrir("A")).pestana();
+  await entrar(a, cuenta);
+  await hacerAlta(a);
+
+  // 1. Un primer entreno, para que el siguiente salga con sus números escritos: 41×10, 41×8 y 41×8.
+  await abrirEntrenar(a);
+  await boton(a, "Empezar entreno vacío").click();
+  await anadirEjercicio(a, PRESS);
+  for (const [i, reps] of [10, 8, 8].entries()) await rellenarSerie(a, i + 1, 41, reps);
+  await marcarSeries(a, 3);
+  await terminarEntreno(a);
+
+  // 2. En el segundo, «Añadir serie» y la primera, a calentamiento: el calentamiento vacío y las tres de siempre detrás.
+  await abrirEntrenar(a);
+  await boton(a, "Empezar entreno vacío").click();
+  await anadirEjercicio(a, PRESS);
+  const valores = (campo) => a.getByLabel(new RegExp(`^${campo} · `)).evaluateAll((casillas) => casillas.map((c) => c.value));
+  await expect.poll(() => valores("reps")).toEqual(["10", "8", "8"]);
+  await boton(a, "Añadir serie").click();
+  await expect.poll(() => valores("reps")).toEqual(["10", "8", "8", "8"]);
+  await a.getByRole("button", { name: /^Tipo de la serie 1/ }).click();
+  await a.getByRole("button", { name: /Calentamiento/ }).click();
+  await expect.poll(() => valores("reps")).toEqual(["", "10", "8", "8"]);
+  expect(await valores("kg")).toEqual(["", "41", "41", "41"]);
+
+  // 3. Hecho todo, en el historial quedan las cuatro, sin nada de lo que la app usa mientras se entrena.
+  await a.getByLabel(/^kg · /).first().fill("20");
+  await a.getByLabel(/^reps · /).first().fill("12");
+  await marcarSeries(a, 4);
+  await terminarEntreno(a);
+  const ultima = async () => (await sesionesDelMes(cuenta.uid, mesDeHoy())).sort((x, y) => x.inicio.localeCompare(y.inicio))[1]?.ejercicios[0].series;
+  await expect.poll(async () => (await ultima())?.map((s) => [s.tipo, s.kg, s.reps]), { timeout: LLEGA_EN })
+    .toEqual([["calentamiento", 20, 12], ["normal", 41, 10], ["normal", 41, 8], ["normal", 41, 8]]);
+  expect((await ultima()).flatMap((s) => ["puesta", "apartada", "delante"].filter((marca) => marca in s))).toEqual([]);
 });
