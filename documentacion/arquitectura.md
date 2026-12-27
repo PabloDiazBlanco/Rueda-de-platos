@@ -192,7 +192,8 @@ salud-publica.js       resumenNutrientesSemana: sal, azúcares y fibra contra lo
 resumen-mensual.js     calcularResumenMensual, pesoEnMes, cumplimientoMacrosMes, etapaAlAcabarElMes
 decisiones.js          el historial de las decisiones del perfil y de la zona horaria (`decisiones` de data-v1): decisionesTras
                          (lo que escribe cada cambio del perfil) y decisionesAlAbrir (al abrir la app), y para leerlo valorEnFecha, objetivosDelDia, comidasDelDia y etapasDe
-i18n.js                diccionario de textos por idioma (es, en, ca, gl, eu) y la función t()
+i18n.js                los idiomas, la función t() y cuándo se carga cada uno («Los textos, un archivo por idioma»)
+i18n-<idioma>.js       los textos: i18n-es, i18n-en, i18n-ca, i18n-gl, i18n-eu. Solo datos
 datos-iniciales.js     FOODS_SEED, CATEGORIAS_ALIMENTOS, initialData (cuenta nueva)
 cuestionario.js        opciones del cuestionario de alta y construirIngredientesDesdeCuestionario (con la
                          proteína predeterminada, que pasa a ser la «base» del motor, A9)
@@ -372,7 +373,7 @@ nada:
 | `sincro-registro` | sincro-operaciones (`crearRegistro`), cuerpo-diario, datos-operaciones, entreno-operaciones, menu-operaciones, despensa-operaciones, comidas-meses, periodo |
 | `comidas-meses` | datos-operaciones (`OPERACIONES_COMIDAS`: con data-v1 en la versión 1 se escribe con ellas; `CLAVE_DATOS`, `rutaComida`, `datosNuevos`), versiones, sincro-sellos, sincro-operaciones (los resultados), grupos (`patronesAlDia`) |
 
-No importan nada: `comun`, `macros`, `seleccion`, `objetivos`, `i18n`, `nevera`,
+No importan nada: `comun`, `macros`, `seleccion`, `objetivos`, `i18n` (salvo sus textos), `nevera`,
 `mapa-corporal`, `consentimientos`, `zip`, `entreno-ejercicios`, `entreno-nombres`,
 `entreno-calculo`, `sincro-sellos`, `grupos` y `entorno-firebase`. `auth-bootstrap.jsx` carga `sincro-motor` y `sincro-registro` (que trae las
 operaciones de las áreas: `cuerpo-diario`, `datos-operaciones`, `entreno-operaciones`, `menu-operaciones`,
@@ -386,6 +387,28 @@ Los tres últimos del entreno reciben `ejercicioDe(id)` y `nombreDe` como funcio
 biblioteca ni de los nombres. No hay ciclos.
 
 Única excepción de E/S en `logica/`: `i18n.js` lee y escribe el idioma en `localStorage` (con try/catch).
+
+## Los textos, un archivo por idioma
+
+Cada idioma es un archivo, `logica/i18n-<idioma>.js` (~160 KB; ~47 KB por la red), y `logica/i18n.js` los reparte. Para pintar la primera
+pantalla se esperan ~50 KB en español y ~97 KB en otro idioma, en vez de los ~236 KB de los cinco juntos.
+
+- **El español, siempre**: es la reserva de lo que falte en otro. `index.html` lo pide ya (`modulepreload`), sin esperar a descubrirlo.
+- **El de la persona, antes de pintar con él**: `cargarIdioma(id)`, que nunca falla (`true`, listo; `false`, no ha llegado). Lo esperan:
+  - `auth-bootstrap.jsx`, antes de la primera pantalla y de mirar si hay sesión, con el idioma guardado en el aparato, y al elegir otro en la
+    bienvenida o en «Verifica tu correo» (`useIdiomaDeEntrada`);
+  - la carga de los datos (`cargar`, `ui/estado/datos.js`), con el del perfil, que en un aparato nuevo puede ser otro;
+  - `useIdiomaCargado` (`ui/comun/idioma-cargado.js`), al cambiarlo en Ajustes o desde otro aparato: hasta que llega, sigue el de antes;
+  - `privacidad.html` y `terminos.html`.
+- **Los demás**, 5 s después de abrirse la app (`cargarTodosLosIdiomas`, `app.jsx`), para poder cambiar sin conexión. El service worker los
+  guarda además al instalarse (`FILES_TO_CACHE`).
+
+`t()` sigue siendo síncrona: con un idioma que no ha llegado, sale en español. **Quien pinte con un idioma nuevo antes de que la app esté abierta
+tiene que esperarlo**; dentro de la app basta con el `idioma` de `useDatos`. No hay un `await` suelto en el módulo por un fallo de Safari, y los
+archivos van por su ruta y no por un nombre corto: el porqué de las dos cosas, en la cabecera de `i18n.js`.
+
+Un idioma nuevo: su archivo, `IDIOMAS_DISPONIBLES` y `PEDIR` (`i18n.js`), y `FILES_TO_CACHE`. Las pruebas: `validacion/idiomas-pruebas.js`,
+`ci/pruebas/idiomas.spec.mjs` y `ci/pruebas-app/idiomas.spec.mjs`.
 
 ## Cómo se carga la interfaz (`cargador-ui.js`)
 

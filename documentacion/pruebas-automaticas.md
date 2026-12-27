@@ -36,6 +36,7 @@ ci/pruebas/arranque.spec.mjs    index.html, privacidad.html y terminos.html arra
 ci/pruebas/interfaz.spec.mjs    la interfaz entera, y el lugar de un fallo que lanza una librería
 ci/pruebas/librerias.spec.mjs   el service worker y las librerías: con copias viejas, sin la que hace falta y sin conexión
 ci/pruebas/babel.spec.mjs       Babel solo se carga si hace falta, y la página y el cargador de publicaciones distintas
+ci/pruebas/idiomas.spec.mjs     los textos por idioma: qué se pide, si uno tarda o no llega, y cambiar sin conexión
 ci/pruebas/traducido.spec.mjs   el código publicado ya traducido: cuándo se usa, con el archivo mal, y volver atrás
 ci/pruebas/ayudas-cargador.mjs  lo común de esas dos: abrir, cargar la interfaz y ver qué hay guardado
 ci/pruebas/cargador-ui-de-antes.txt  el cargador publicado hasta diciembre de 2026, tal cual, para babel.spec.mjs
@@ -77,8 +78,8 @@ de la app» y «Cobertura y mutación», abajo):
    - **Cada nombre corto está en el importmap de la página que carga el archivo.** El script sigue, página a página,
      todo lo que carga cada una (sus scripts, los imports, la `entrada` que le pide a `cargarApp` y, a través de
      `cargador-ui.js`, Babel, `app.jsx` y la interfaz).
-     Por ejemplo, `logica/i18n.js` también lo cargan las páginas legales: si importara otro módulo, tendría que
-     estar también en sus importmaps. Esto cubre `auth-bootstrap.jsx` y las páginas legales, que `validacion/` no
+     Por ejemplo, `logica/i18n.js` también lo cargan las páginas legales: si importara otro módulo por nombre corto, tendría que
+     estar también en sus importmaps (los textos, `i18n-<idioma>.js`, los trae por su ruta, y no van en ninguno). Esto cubre `auth-bootstrap.jsx` y las páginas legales, que `validacion/` no
      carga. Los `import()` con una variable (el de `cargador-ui.js`) no se pueden mirar sin ejecutar: los cubre
      `validacion/`. Y si el recorrido de una página no llega a sus archivos clave (`auth-bootstrap.jsx`, `app.jsx`…),
      es un error: o la página ya no los carga, o el script no ha sabido leer algún import.
@@ -230,7 +231,7 @@ quedan `local/`, `.claude/`, `librerias/` (copias que no se tocan) y lo que gene
 
 | Regla | Qué mira | Dónde |
 |---|---|---|
-| `clave-i18n` | Cada `t(idioma, "clave")` existe en los cinco diccionarios de `logica/i18n.js`. Con una plantilla o una suma (`` `feedback.${k}.asunto` ``), que alguna clave encaje (lo variable puede ir vacío) y que las que encajan estén en los cinco. También las claves que se escriben para pasarlas a `t()` más tarde en `labelKey`, `textoKey` y `tituloKey`, como propiedad de un objeto o como prop de un componente. Y `t("clave")` sin el idioma es un error | la app |
+| `clave-i18n` | Cada `t(idioma, "clave")` existe en los cinco diccionarios (`logica/i18n-<idioma>.js`). Con una plantilla o una suma (`` `feedback.${k}.asunto` ``), que alguna clave encaje (lo variable puede ir vacío) y que las que encajan estén en los cinco. También las claves que se escriben para pasarlas a `t()` más tarde en `labelKey`, `textoKey` y `tituloKey`, como propiedad de un objeto o como prop de un componente. Y `t("clave")` sin el idioma es un error | la app |
 | `codigo-de-error` | El código de `registrarError("…")` (también `window.registrarError`, y `apuntarError` y `errorDeFuncion`, que la llaman por dentro) está en `CODIGOS` de `logica/registro-errores.js` y se escribe tal cual, no en una variable: uno que no esté llegaría como «código desconocido» | la app |
 | `texto-en-jsx` | Nunca texto suelto en el JSX (entre etiquetas o entre llaves: `{"Guardar"}`, las dos ramas de un `? :`, lo de detrás de un `&&`, los trozos fijos de una plantilla), ni en los atributos que lee una persona (`title`, `placeholder`, `aria-label`, `alt`): saldría igual en los cinco idiomas. El CSS de un `<style>` no cuenta. Las palabras que no se traducen (unidades, marcas, la «x» de «3x») están en `TEXTOS_QUE_NO_SE_TRADUCEN` de `eslint.config.mjs`; las iniciales de los macros no, porque se traducen (`macro.letra.*`) | la app |
 | `color-del-tema` | Un color que el tema de Shell ya tiene, escrito a mano: se escribe `var(--…)` (también vale en un `fill` de SVG, dentro de la app) | `ui/` |
@@ -474,6 +475,7 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
   ofrece quitarlo donde es el único), quitarlo de uno con más cosas, y un plato al que ya le faltaba uno.
 - `cocina-dibujada.spec.mjs`: el rótulo de la vitro (cabe en los cinco idiomas en un móvil estrecho, y desaparece tras el primer uso) y el
   frutero, que abre «Añadir» con la fruta la primera.
+- `idiomas.spec.mjs`: un aparato en español estrena una cuenta en inglés (no sale antes en español), y sin conexión se pasa a euskera.
 - `grupos-catalogo.spec.mjs` (grupos del catálogo, pruebas 11-13): el primer plato cerrado crea el grupo; un grupo de
   proteína con sus pesos, «Distinto cada semana» con su tabla, sus totales y el tope de 14, cambiar de frecuencia sin
   perder nada, y **el menú generado de punta a punta** (cuántas veces sale cada plato en cada semana, contado en los huecos
@@ -540,7 +542,7 @@ toda la app en cada push serían horas). Lo de `ui/` lo cubren las pruebas de la
 **Lo nuevo de la rama** (`ci/lineas-nuevas.mjs`): las líneas que se añaden o cambian en `logica/*.js` desde el punto
 donde la rama sale de `main` (`git diff`), con la carpeta tal como está (también lo que aún no está en un commit) y un
 módulo nuevo entero. Mover un archivo sin cambiarlo no trae nada (git ve el renombrado; en el ordenador, solo después de
-`git add`: un `mv` sin más lo ve como un archivo nuevo y cuenta entero). Fuera queda `logica/i18n.js`: son los
+`git add`: un `mv` sin más lo ve como un archivo nuevo y cuenta entero). Fuera quedan `logica/i18n-<idioma>.js`: son los
 diccionarios, solo texto, y cada clave nueva saldría como «sin caso» sin decir nada (que existan en los cinco idiomas ya
 lo mira ESLint). En `main` no hay nada nuevo que medir: lo de `main` se midió en su rama.
 
@@ -783,7 +785,7 @@ remoto (`git push origin --delete <rama>`).
      prueba), no la app. Si el paso está en rojo **sin ningún error**, es que sobra algo en la lista de lo viejo: el paso
      siguiente, «Qué sobra en la lista de lo viejo», dice qué. Si lo que falla es «La lista de lo viejo de ESLint solo
      encoge» (en las comprobaciones fijas), alguien ha apuntado algo nuevo en vez de arreglarlo, o ha borrado o
-     renombrado un archivo de la lista. Si sale «ci/eslint.config.mjs no ha podido cargar…», es que `logica/i18n.js` o
+     renombrado un archivo de la lista. Si sale «ci/eslint.config.mjs no ha podido cargar…», es que `logica/i18n.js`, uno de sus textos o
      `ui/estilos.js` ya no se pueden cargar en Node (un import por nombre corto, algo del navegador al cargarse): la
      configuración los necesita así, para leer los diccionarios y las fuentes.
 4. Para ver qué pasó en el navegador: el artefacto **informe-navegador** (solo si falla) o **informe-app** (siempre,

@@ -104,14 +104,15 @@ esta página que se ven en el código (claves de texto en los cinco idiomas, col
 - Claves, versiones, migraciones y Firestore: `documentacion/datos.md`.
 
 ## Textos en 5 idiomas
-- Texto de interfaz nuevo = clave en los **cinco** diccionarios de `logica/i18n.js` (es, en, ca, gl, eu).
+- Texto de interfaz nuevo = clave en los **cinco** diccionarios, `logica/i18n-<idioma>.js` (es, en, ca, gl, eu).
   Nunca texto suelto en el JSX. Se usa con `t(idioma, "clave", { variables })`. Si una clave falta en un
   idioma cae a español, y si falta también ahí devuelve la propia clave (se nota en pantalla).
 - Los datos del usuario (nombres de platos, notas) no se traducen nunca. Los identificadores del modelo
   (`mealType`, `DAYS`, nombres de ingrediente de las reglas) se guardan en español y solo se traducen al
   mostrarlos (`t(idioma, "mealType." + m.mealType)`): el motor los compara por nombre.
 - El idioma vive en `perfil.idioma`; antes de haber perfil, en `localStorage`. `privacidad.html` y
-  `terminos.html` leen el mismo diccionario. Los mensajes de las Cloud Functions no dependen de `i18n.js`.
+  `terminos.html` leen los mismos diccionarios. Cada uno se carga aparte: antes de pintar con un idioma, `cargarIdioma`
+  (`documentacion/arquitectura.md`, «Los textos»). Los mensajes de las Cloud Functions no dependen de `i18n.js`.
 
 ## Estilo del código
 Todo en español (identificadores, comentarios, textos), salvo las palabras clave. Los comentarios explican el

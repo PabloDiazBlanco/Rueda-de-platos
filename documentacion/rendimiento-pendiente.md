@@ -1,7 +1,7 @@
 # Rendimiento: lo que queda por mejorar
 
 Léelo antes de tocar el arranque (`index.html`, `auth-bootstrap.jsx`, `cargador-ui.js`, `sw.js`), el
-tamaño de `logica/i18n.js` o `ui/comun/mapa-trazados.js`, o si alguien dice que la app «tarda en
+tamaño de `ui/comun/mapa-trazados.js`, o si alguien dice que la app «tarda en
 encenderse». Es una lista de **ideas documentadas, no aplicadas**: ninguna está hecha. Lo que ya se ha hecho
 y cómo funciona está en `arquitectura.md` (arranque, `cargador-ui.js`, service worker). El análisis completo
 con todas las cifras (que no está en el repositorio) es `local/diagnostico-2026-10/04-rendimiento.md`.
@@ -29,29 +29,14 @@ ocupada, la transformación con Babel llegó a pasar de 6 s en el escritorio.
 | Babel solo si hay algo que transformar: `auth-bootstrap.jsx` también pasa por `cargador-ui.js` y su caché | Reabrir en un móvil simulado (80 ms, 12 Mb/s): de ~2,8 a ~2 s con el procesador ×2, de ~5,8 a ~3,2 s con ×4 y de ~6,9 a ~5 s con ×4 y mala red. Tras cambiar un archivo sigue haciendo falta |
 | La interfaz se publica ya traducida (`codigo-traducido.json`) | La primera vez en un móvil simulado: de ~14 a ~4 s con el procesador ×2, de ~36 a ~6 s con ×4 y de ~32 a ~16 s con ×4 y mala red. Tras una publicación en la que cambian 25 archivos, de ~10 a ~5,6 s (×4). Con 8 o menos, lo mismo que antes |
 | El service worker pide con `no-cache` (revalida; los archivos sin cambios vuelven como 304) | Ya no se descargan enteros ~140 archivos propios en cada apertura |
+| Los textos, un archivo por idioma (`arquitectura.md`, «Los textos») | Antes de la primera pantalla se bajan ~50 KB de textos en español (~97 KB en otro idioma) en vez de ~236 KB. En tiempo, sin medir |
 | Las librerías, copiadas en `librerias/`, y el service worker las sirve del aparato sin preguntar | La app arranca sin conexión y no depende de otras webs. Abrir por segunda vez: de 378 a 295 ms. La primera vez se baja lo mismo (~1,3 MB) |
 
 ## Pendiente, de más a menos recomendable
 
 Cada punto: qué es, ahorro estimado, riesgo y esfuerzo (S pequeño, M mediano).
 
-### 1. `logica/i18n.js` partido por idioma · ahorro medio en datos · riesgo bajo-medio · esfuerzo M
-Son ~647 KB (unos 187 KB por la red) con los cinco idiomas en un solo archivo, y se descargan antes de pintar
-nada aunque se use uno. El coste de CPU es pequeño (~21 ms); el problema son los bytes. Idea:
-`logica/i18n-es.js` … `i18n-eu.js` (cada uno un `export default { … }`); `i18n.js` conserva la API, trae `es`
-de forma estática (la reserva actual) y carga el idioma activo con `import()` antes de pintar.
-- `t()` sigue siendo síncrona: si un idioma aún no ha llegado, cae a español, como con una clave que falta.
-- Esperar la carga: con *top-level await* dentro de `i18n.js` (todos los que lo importan esperan solos), al
-  leer el perfil en `useDatos.cargar`, y en los selectores de idioma (Ajustes, bienvenida, `privacidad.html`
-  y `terminos.html`).
-- `import("./i18n-" + id + ".js")` relativo dentro de `i18n.js` funciona desde las cuatro páginas sin tocar sus
-  importmaps. Hay que añadir los cinco a `FILES_TO_CACHE` de `sw.js` y subir `CACHE_NAME`.
-- `validacion/tests.js` recorre los cinco idiomas: necesitará cargarlos todos antes.
-- Ahorro: usuario en español ~513 KB sin comprimir (~146 KB por la red) menos por arranque; en otro idioma,
-  ~389 KB (~110 KB). Descartado: separar solo los textos legales (~6 %) o partir por área (más riesgo, menos
-  ahorro, porque `t` es síncrona).
-
-### 2. Trazados del mapa corporal bajo demanda · ahorro pequeño-medio · riesgo bajo · esfuerzo S-M
+### 1. Trazados del mapa corporal bajo demanda · ahorro pequeño-medio · riesgo bajo · esfuerzo S-M
 `ui/comun/mapa-trazados.js` (131 KB, ~57 KB por la red) se descarga y se evalúa en cada arranque, y solo se
 usa al pintar un mapa (Progreso, ficha de ejercicio, rutinas, resumen del entreno), nunca en el menú de
 arranque. Idea: moverlo a `logica/mapa-trazados.js` **sin cambiar su contenido ni su aviso MIT**, cargarlo con
@@ -62,7 +47,7 @@ arranque. Idea: moverlo a `logica/mapa-trazados.js` **sin cambiar su contenido n
 - No sirve un `import()` relativo desde un archivo de `ui/`: corre dentro de `new Function` y se resolvería
   contra otro sitio. Con nombre corto del importmap sí.
 
-### 3. Preparar la interfaz sin esperar a que Auth resuelva la sesión · ahorro medio · riesgo bajo-medio · S-M
+### 2. Preparar la interfaz sin esperar a que Auth resuelva la sesión · ahorro medio · riesgo bajo-medio · S-M
 Hoy `loadMainApp()` espera a `onAuthStateChanged`, y dentro, a `migrateLocalDataIfNeeded`. Ningún archivo de
 `ui/` lee `window.storage` ni `window.cuentaId` al cargarse (solo dentro de funciones), así que se podría
 **preparar** (descargar, transformar, importar) desde el principio y solo **ejecutar y pintar** al tener
@@ -71,20 +56,20 @@ Check, Firestore y la transformación.
 - Cuidado: con la sesión cerrada se transformaría en segundo plano mientras se ve el login; es trabajo que luego
   se aprovecha, pero gasta batería.
 
-### 4. Descubrir antes lo que se descarga · ahorro pequeño · riesgo bajo · S
+### 3. Descubrir antes lo que se descarga · ahorro pequeño · riesgo bajo · S
 - `cargador-ui.js` empieza a importar los módulos externos (React, lucide, los de `logica/`) **después** de
   transformar toda la interfaz; podría lanzar cada `import()` en cuanto se descubre y guardar la promesa.
 - Pide `ui/archivos.json` y espera a tenerlo antes de pedir `app.jsx`: una ida y vuelta en serie que se puede
   solapar pidiendo la entrada a la vez.
-- `modulepreload` en `index.html` para `cargador-ui.js`, `logica/i18n.js`, los seis de Firebase, los adaptadores y
+- `modulepreload` en `index.html` (ya lo llevan `logica/i18n.js` y el español) para `cargador-ui.js`, los seis de Firebase, los adaptadores y
   los archivos de React y lucide. Sin soporte (Safari antiguo) se ignora sin daño.
 
-### 5. `firebase/messaging` y `firebase/functions` bajo demanda · ahorro mínimo · riesgo bajo · S
+### 4. `firebase/messaging` y `firebase/functions` bajo demanda · ahorro mínimo · riesgo bajo · S
 Se cargan siempre y solo se usan al pedir notificaciones o llamar a una función. `await import(...)` dentro de
 `requestPushPermission`, `disablePushNotifications` y los puentes de las funciones: ~53 KB sin comprimir
 (~16 KB por la red) menos en el camino crítico.
 
-### 6. Un `iconos.js` propio en lugar de `lucide-react` entero · ahorro medio · riesgo medio · esfuerzo M
+### 5. Un `iconos.js` propio en lugar de `lucide-react` entero · ahorro medio · riesgo medio · esfuerzo M
 La app usa 92 iconos y descarga el paquete entero (478 KB, ~124 KB por la red). Idea: un archivo propio con los nodos SVG de esos 92, apuntado por el **mismo nombre corto**
 `lucide-react` en los importmaps, de modo que ninguna pantalla cambia. Ahorro estimado ~440 KB sin comprimir
 (~115 KB por la red) y no crear todos los componentes al evaluar.

@@ -172,4 +172,4 @@ volver ya está recogido.
 - La **lámpara** oscila al tocarla y se para sola; cada toque más la mueve más rápido y más amplio, hasta el
   doble (rAF con amortiguación, sin estado de React).
 - Sus colores, en el tema (`mimbre`, `hoja`, `mosca`, `mancha`, `cable`...); sus textos, en el bloque
-  `cocina.` de `logica/i18n.js`.
+  `cocina.` de `logica/i18n-<idioma>.js`.
