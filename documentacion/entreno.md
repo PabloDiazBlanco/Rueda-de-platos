@@ -89,9 +89,22 @@ de la zona):
 - `plan: null` es un entreno libre. **Sin el campo, no se sabe** (de antes, importado o empezado en una copia vieja): no se inventa.
 
 El plan se une con lo hecho por `inst` y por el `id` de cada serie, así que quien toque `entreno-sesion.js` no puede cambiarlos al sustituir,
-reordenar o cambiar el tipo de una serie. Un ejercicio quitado y vuelto a añadir tiene otros: se une por `ejercicioId` (o por el que
+reordenar o cambiar el tipo de una serie (al poner un calentamiento delante, el `id` va con la serie de verdad: abajo). Un ejercicio quitado y vuelto a añadir tiene otros: se une por `ejercicioId` (o por el que
 sustituía) y sus series en orden, el calentamiento con el calentamiento (`emparejarPlan`). Con una sola serie no se hace: quitar una y volver a
 añadirla es una prevista sin hacer y una añadida, porque no se distingue de saltarse una y añadir otra.
+
+### Poner un calentamiento delante
+
+Con las series ya rellenas (41×10, 41×8, 41×8), quien quiere calentar antes toca «Añadir serie» y pasa la primera a calentamiento, o al revés.
+En los dos órdenes queda lo mismo: **el calentamiento vacío y las tres de siempre, con sus números, detrás** (`anadirSerie` y
+`cambiarTipoSerie`, en `entreno-sesion.js`). Volver a ponerla normal lo deshace.
+
+- **Lo que ha escrito la persona y lo que ya está hecho no se mueve ni se vacía**: ahí solo cambia el tipo.
+- Para saberlo, cada serie en curso lleva `puesta` (`"valor"`, precargada; `"copia"`, de «Añadir serie») mientras nadie escriba en ella. Un
+  calentamiento puede llevar `apartada` (lo que tenía cuando era una serie de verdad) y `delante` (ocupa el hueco de una añadida). Las tres
+  están solo en el borrador: `terminarSesion` las quita. Un entreno en curso sin marcas (empezado en una copia de antes) no se vacía.
+- El `id` se queda con la serie de verdad, no con la posición: el plan cuenta las previstas como hechas, y el calentamiento es la añadida.
+- Con alguna serie de verdad ya hecha, la nueva va siempre al final.
 
 ## Reglas de guardado
 
