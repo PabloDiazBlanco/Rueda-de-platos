@@ -1,15 +1,17 @@
 // ---------- ui/pantallas.jsx ----------
-// Tabla de pantallas: qué se pinta para cada destino del menú lateral (`tab`). Antes eran ~30
-// bloques `{tab === "..." && ...}` seguidos dentro del componente principal de app.jsx; ahora cada
-// destino es una entrada de PANTALLAS y el componente principal solo elige cuál pintar. `ctx` lleva
-// todo lo que necesitan: los datos, el idioma, premium, la navegación y los hooks de ui/estado/.
+// Tabla de pantallas: qué se pinta para cada destino. Cada uno es una entrada de PANTALLAS y el componente
+// principal (app.jsx) solo elige cuál pintar. `ctx` lleva todo lo que necesitan: los datos, el idioma, premium, los
+// hooks de ui/estado/ y la navegación (`entrar` y `volverA`, ui/estado/navegacion.js, y los `params` del destino).
+//
+// Ninguna pinta su propia flecha de volver: la pone app.jsx, igual en todas. Y todas se montan de nuevo en cada
+// visita, así que no hace falta ninguna `key` para que no se arrastre lo de la anterior.
 import React from "react";
 import { Utensils, Package, CalendarDays, Database, Layers, Camera, PieChart, ListChecks } from "lucide-react";
 import { t } from "i18n";
 import { defaultPesoTracking } from "peso";
 import { nombreEjercicio } from "entreno-nombres";
 import { CATEGORY_META, MACRO_CATS, ESPECIALES_CATS } from "./comun/categorias.js";
-import { BigCardGrid, BackLink } from "./comun/tarjetas.jsx";
+import { BigCardGrid } from "./comun/tarjetas.jsx";
 import { MenuView } from "./menu/menu-completo.jsx";
 import { MenuSimpleView } from "./menu/menu-simple.jsx";
 import { DespensaView } from "./despensa/despensa.jsx";
@@ -40,10 +42,15 @@ import { Pasos } from "./cuerpo/pasos.jsx";
 import { AvisoActividad } from "./entreno/aviso-actividad.jsx";
 import { AvisoGrupos } from "./entreno/aviso-grupos.jsx";
 
+const tarjetasDe = (categorias, idioma) => categorias.map((key) => {
+  const { labelKey, icon, color } = CATEGORY_META[key];
+  return { key, label: t(idioma, labelKey), icon, color };
+});
+
 const PANTALLAS = {
-  "menus-root": ({ idioma, setTab }) => (
+  "menus-root": ({ idioma, entrar }) => (
     <BigCardGrid
-      onSelect={setTab}
+      onSelect={entrar}
       cards={[
         { key: "menu", label: t(idioma, "drawer.menuCompleto"), desc: t(idioma, "drawer.menuCompleto.desc"), icon: CalendarDays, color: "var(--green)" },
         { key: "menu-simple", label: t(idioma, "drawer.menuSimple"), desc: t(idioma, "drawer.menuSimple.desc"), icon: ListChecks, color: "var(--olive)" },
@@ -51,11 +58,9 @@ const PANTALLAS = {
     />
   ),
 
-  // Desde el aviso para descongelar llegan (también al simple) con `params: { dia, visita }`: el día que se enseña al entrar. Se montan
-  // de nuevo en cada visita (key), así que el aviso lleva a ese día aunque el menú ya estuviera abierto en otro.
+  // Desde el aviso para descongelar llegan (también al simple) con `params: { dia }`: el día que se enseña al entrar.
   menu: ({ data, datos, idioma, menuCompleto, catalogo, despensa, params }) => (
     <MenuView
-      key={(params && params.visita) || "menu"}
       diaPedido={params && params.dia}
       datos={datos}
       menu={menuCompleto.menu}
@@ -80,7 +85,6 @@ const PANTALLAS = {
 
   "menu-simple": ({ data, idioma, menuSimple, params }) => (
     <MenuSimpleView
-      key={(params && params.visita) || "menu-simple"}
       diaPedido={params && params.dia}
       menu={menuSimple.menu}
       onGenerate={menuSimple.generar}
@@ -101,13 +105,13 @@ const PANTALLAS = {
 
   // «¿Qué tengo?»: la despensa. Va directa desde el menú lateral, justo después de Menús. La
   // vitrocerámica de su cocina dibujada lleva a «¿Qué cocino?» (la misma pantalla de siempre).
-  despensa: ({ data, idioma, despensa, setTab }) => (
-    <DespensaView data={data} despensa={despensa} idioma={idioma} onIrACocinar={() => setTab("cocinar-desde-cocina")} />
+  despensa: ({ data, idioma, despensa, entrar }) => (
+    <DespensaView data={data} despensa={despensa} idioma={idioma} onIrACocinar={() => entrar("cocinar")} />
   ),
 
-  "config-root": ({ idioma, setTab, premium }) => (
+  "config-root": ({ idioma, entrar, premium }) => (
     <BigCardGrid
-      onSelect={setTab}
+      onSelect={entrar}
       cards={[
         { key: "macros-root", label: t(idioma, "nav.macros"), desc: t(idioma, "nav.macros.desc"), icon: Utensils, color: "var(--green)" },
         { key: "especiales-root", label: t(idioma, "nav.comidasEspeciales"), desc: t(idioma, "nav.comidasEspeciales.desc"), icon: Package, color: "var(--rust)" },
@@ -119,81 +123,73 @@ const PANTALLAS = {
     />
   ),
 
-  "reparto-comidas": ({ data, idioma, setTab, perfil }) => (
-    <>
-      <BackLink label={t(idioma, "drawer.configuracionComidas")} onClick={() => setTab("config-root")} />
-      <RepartoComidasView perfil={data.perfil} onSave={perfil.savePerfil} idioma={idioma} />
-    </>
+  "reparto-comidas": ({ data, idioma, perfil }) => (
+    <RepartoComidasView perfil={data.perfil} onSave={perfil.savePerfil} idioma={idioma} />
   ),
 
-  "macros-root": ({ idioma, setTab }) => (
-    <>
-      <BackLink label={t(idioma, "tab.configuracion")} onClick={() => setTab("config-root")} />
-      <BigCardGrid
-        onSelect={setTab}
-        cards={MACRO_CATS.map((key) => ({ key, label: t(idioma, CATEGORY_META[key].labelKey), icon: CATEGORY_META[key].icon, color: CATEGORY_META[key].color }))}
-      />
-    </>
+  "macros-root": ({ idioma, entrar }) => (
+    <BigCardGrid onSelect={entrar} cards={tarjetasDe(MACRO_CATS, idioma)} />
   ),
 
-  "especiales-root": ({ idioma, setTab }) => (
-    <>
-      <BackLink label={t(idioma, "tab.configuracion")} onClick={() => setTab("config-root")} />
-      <BigCardGrid
-        onSelect={setTab}
-        cards={ESPECIALES_CATS.map((key) => ({ key, label: t(idioma, CATEGORY_META[key].labelKey), icon: CATEGORY_META[key].icon, color: CATEGORY_META[key].color }))}
-      />
-    </>
+  "especiales-root": ({ idioma, entrar }) => (
+    <BigCardGrid onSelect={entrar} cards={tarjetasDe(ESPECIALES_CATS, idioma)} />
   ),
 
   // proteina, carbo, verdura, grasa, desayuno, media_manana, merienda, cerrado, especial: ver
   // PANTALLAS_CATEGORIA (ui/catalogo/categoria.jsx), se añaden a esta tabla más abajo.
 
-  alimentos: ({ data, idioma, setTab, catalogo }) => (
-    <div>
-      <BackLink label={t(idioma, "tab.configuracion")} onClick={() => setTab("config-root")} />
-      <FoodsView
-        foods={data.foods || []}
-        ingredients={data.ingredients}
-        onEdit={(food) => catalogo.setEditingFood({ mode: "edit", food })}
-        onNew={() => catalogo.setEditingFood({ mode: "new" })}
-        onNewFromPhoto={(photoDataUrl) => catalogo.setEditingFood({ mode: "new", photo: photoDataUrl })}
-        onDelete={(food) => catalogo.setConfirmDeleteFood(food)}
-        idioma={idioma}
-      />
-    </div>
+  alimentos: ({ data, idioma, catalogo }) => (
+    <FoodsView
+      foods={data.foods || []}
+      ingredients={data.ingredients}
+      onEdit={(food) => catalogo.setEditingFood({ mode: "edit", food })}
+      onNew={() => catalogo.setEditingFood({ mode: "new" })}
+      onNewFromPhoto={(photoDataUrl) => catalogo.setEditingFood({ mode: "new", photo: photoDataUrl })}
+      onDelete={(food) => catalogo.setConfirmDeleteFood(food)}
+      idioma={idioma}
+    />
   ),
 
-  cocinar: (ctx) => <PantallaCocinar {...ctx} volverA="config-root" etiquetaVolver={t(ctx.idioma, "tab.configuracion")} />,
+  // «¿Qué cocino?»: la pantalla premium de sugerencias, o su aviso para quien no tiene premium.
+  cocinar: ({ data, idioma, entrar, premium, catalogo, despensa }) => (premium.active ? (
+    <SuggestMealsView
+      data={data}
+      despensa={despensa}
+      onGuardarComoCerrado={(sugerencia) => {
+        // Sin `blockId`: el grupo de cerrados lo elige la operación al guardarse (crearPlatoCerrado,
+        // logica/datos-operaciones.js), y si la cuenta aún no tiene ninguno (las creadas desde el 14-sep), lo crea.
+        // Hasta el diseño 14 (grupos del catálogo) aquí se salía sin hacer nada si no había grupo.
+        catalogo.setEditing({
+          mode: "new",
+          category: "cerrado",
+          ingredient: { name: sugerencia.nombre, composicion: sugerencia.composicion },
+        });
+      }}
+      idioma={idioma}
+    />
+  ) : (
+    <PremiumRequiredNotice
+      titulo={t(idioma, "premiumNotice.cocinar.titulo")}
+      texto={t(idioma, "premiumNotice.cocinar.texto")}
+      onGoPremium={() => entrar("perfil-premium")}
+      idioma={idioma}
+    />
+  )),
 
-  // La misma pantalla, pero llegando desde la vitrocerámica de la cocina dibujada: el enlace de vuelta
-  // lleva a «¿Qué tengo?» en vez de a Configuración. Es un destino aparte (y no un estado de «de dónde
-  // vengo») para que la navegación siga siendo solo elegir un `tab`.
-  "cocinar-desde-cocina": (ctx) => <PantallaCocinar {...ctx} volverA="despensa" etiquetaVolver={t(ctx.idioma, "drawer.queTengo")} />,
-
-  combos: ({ data, idioma, setTab, catalogo }) => (
-    <div>
-      <BackLink label={t(idioma, "tab.configuracion")} onClick={() => setTab("config-root")} />
-      <RulesView
-        rules={data.rules || []}
-        ingredients={data.ingredients}
-        onEdit={(rule) => catalogo.setEditingRule({ mode: "edit", rule })}
-        onNew={() => catalogo.setEditingRule({ mode: "new" })}
-        onDelete={(rule) => catalogo.setConfirmDeleteRule(rule)}
-        idioma={idioma}
-      />
-    </div>
+  combos: ({ data, idioma, catalogo }) => (
+    <RulesView
+      rules={data.rules || []}
+      ingredients={data.ingredients}
+      onEdit={(rule) => catalogo.setEditingRule({ mode: "edit", rule })}
+      onNew={() => catalogo.setEditingRule({ mode: "new" })}
+      onDelete={(rule) => catalogo.setConfirmDeleteRule(rule)}
+      idioma={idioma}
+    />
   ),
-
-  // perfil-datos, perfil-documentos y perfil-premium se llegan directos desde el menú lateral
-  // (DrawerMenu) — el ☰ del Header, siempre visible, hace de "volver". El seguimiento de peso, las
-  // medidas y el resumen mensual son del área Cuerpo (ui/marco/navegacion.js): su barra inferior hace
-  // el papel de la antigua tarjeta intermedia «Seguimiento de peso» (peso-root), que se quitó con la
-  // navegación por áreas (octubre de 2026), así que ya no llevan enlace de vuelta.
 
   "perfil-datos": ({ data, idioma, perfil }) => <PerfilView perfil={data.perfil} decisiones={data.decisiones} onSave={perfil.savePerfil} idioma={idioma} />,
 
-  "perfil-peso": ({ data, idioma, setTab, premium, peso }) => (
+  "perfil-peso": ({ data, idioma, entrar, premium, peso }) => (
     <>
       {premium.active ? (
         <PesoView
@@ -211,7 +207,7 @@ const PANTALLAS = {
         <PremiumRequiredNotice
           titulo={t(idioma, "premiumNotice.peso.titulo")}
           texto={t(idioma, "premiumNotice.peso.texto")}
-          onGoPremium={() => setTab("perfil-premium")}
+          onGoPremium={() => entrar("perfil-premium")}
           idioma={idioma}
         />
       )}
@@ -220,24 +216,24 @@ const PANTALLAS = {
 
   "perfil-premium": ({ idioma, premium }) => <PremiumView premium={premium} idioma={idioma} />,
 
-  "perfil-resumen": ({ data, datos, idioma, setTab, premium, entreno }) => (
-    <ResumenMensualView data={data} datos={datos} premium={premium} entreno={entreno} onGoPremium={() => setTab("perfil-premium")} idioma={idioma} />
+  "perfil-resumen": ({ data, datos, idioma, entrar, premium, entreno }) => (
+    <ResumenMensualView data={data} datos={datos} premium={premium} entreno={entreno} onGoPremium={() => entrar("perfil-premium")} idioma={idioma} />
   ),
 
   "perfil-medidas": ({ idioma }) => <MedidasPlaceholderView idioma={idioma} />,
 
   // Informes cruzados del área Cuerpo (premium): los 15 predefinidos y los favoritos (26-oct-2026).
-  "cuerpo-informes": ({ data, datos, idioma, setTab, premium, entreno, cuerpo, navegar }) => (
-    <InformesView data={data} datos={datos} premium={premium} entreno={entreno} cuerpo={cuerpo} idioma={idioma} navegar={navegar} onGoPremium={() => setTab("perfil-premium")} />
+  "cuerpo-informes": ({ data, datos, idioma, entrar, premium, entreno, cuerpo }) => (
+    <InformesView data={data} datos={datos} premium={premium} entreno={entreno} cuerpo={cuerpo} idioma={idioma} entrar={entrar} onGoPremium={() => entrar("perfil-premium")} />
   ),
 
   // Constructor de informes (premium): se llega desde Informes; `params.spec` abre un favorito.
-  "cuerpo-constructor": ({ data, datos, idioma, setTab, premium, entreno, cuerpo, navegar, params }) => (
-    <ConstructorView key={params && params.spec ? JSON.stringify(params.spec) : "nuevo"} data={data} datos={datos} premium={premium} entreno={entreno} cuerpo={cuerpo} idioma={idioma} navegar={navegar} params={params} onGoPremium={() => setTab("perfil-premium")} />
+  "cuerpo-constructor": ({ data, datos, idioma, entrar, premium, entreno, cuerpo, params }) => (
+    <ConstructorView data={data} datos={datos} premium={premium} entreno={entreno} cuerpo={cuerpo} idioma={idioma} params={params} onGoPremium={() => entrar("perfil-premium")} />
   ),
 
   // Sueño (gratis): en el menú lateral de Cuerpo, no en la barra.
-  "cuerpo-sueno": ({ idioma, cuerpo, navegar }) => <SuenoView cuerpo={cuerpo} idioma={idioma} navegar={navegar} />,
+  "cuerpo-sueno": ({ idioma, cuerpo, entrar }) => <SuenoView cuerpo={cuerpo} idioma={idioma} entrar={entrar} />,
 
   // Período (I1): solo para perfiles con sexo femenino; en la cuenta, con su permiso propio.
   "cuerpo-periodo": ({ data, idioma, cuerpo }) => <PeriodoView perfil={data.perfil} periodo={cuerpo.periodo} idioma={idioma} />,
@@ -246,13 +242,13 @@ const PANTALLAS = {
 
   // Arriba, el aviso de actividad (si lo hay): lo registrado frente a lo declarado aquí. Al final, los pasos
   // de hoy (26-oct-2026).
-  "actividad-diaria": ({ data, idioma, perfil, entreno, cuerpo, navegar }) => (
+  "actividad-diaria": ({ data, idioma, perfil, entreno, cuerpo, entrar }) => (
     <ActividadDiariaView
       perfil={data.perfil}
       onSave={perfil.savePerfil}
       idioma={idioma}
-      aviso={<AvisoActividad entreno={entreno} data={data} idioma={idioma} navegar={navegar} enActividad />}
-      pasos={<Pasos cuerpo={cuerpo} idioma={idioma} navegar={navegar} />}
+      aviso={<AvisoActividad entreno={entreno} data={data} idioma={idioma} entrar={entrar} enActividad />}
+      pasos={<Pasos cuerpo={cuerpo} idioma={idioma} entrar={entrar} />}
     />
   ),
 
@@ -280,38 +276,37 @@ const PANTALLAS = {
   // pantalla completa que pinta app.jsx encima de cualquier pantalla.
   // Arriba, los avisos: el de actividad (lo registrado frente a lo declarado) y el de grupos musculares
   // que llevan 3 semanas sin entrenarse (G8).
-  entreno: ({ data, idioma, entreno, navegar }) => (
+  entreno: ({ data, idioma, entreno, entrar }) => (
     <EntrenarView
       entreno={entreno}
       idioma={idioma}
-      navegar={navegar}
-      aviso={<><AvisoActividad entreno={entreno} data={data} idioma={idioma} navegar={navegar} /><AvisoGrupos entreno={entreno} idioma={idioma} /></>}
+      entrar={entrar}
+      aviso={<><AvisoActividad entreno={entreno} data={data} idioma={idioma} entrar={entrar} /><AvisoGrupos entreno={entreno} idioma={idioma} /></>}
     />
   ),
-  "entreno-rutinas": ({ idioma, entreno, navegar }) => <RutinasView entreno={entreno} idioma={idioma} navegar={navegar} />,
-  // Editor de una rutina: `params.id` (null = nueva). Se monta de nuevo para cada rutina (key), así no
-  // se arrastra la copia que se estaba editando de otra.
-  "entreno-rutina": ({ idioma, entreno, navegar, params }) => (
-    <EditorRutinaView key={(params && params.id) || "nueva"} entreno={entreno} idioma={idioma} navegar={navegar} params={params} />
+  "entreno-rutinas": ({ idioma, entreno, entrar }) => <RutinasView entreno={entreno} idioma={idioma} entrar={entrar} />,
+  // Editor de una rutina: `params.id` (null = nueva).
+  "entreno-rutina": ({ idioma, entreno, volverA, params }) => (
+    <EditorRutinaView entreno={entreno} idioma={idioma} volverA={volverA} params={params} />
   ),
-  "entreno-ejercicios": ({ idioma, entreno, navegar }) => (
-    <EjerciciosView entreno={entreno} idioma={idioma} onAbrir={(id) => navegar("entreno-ejercicio", { id })} />
+  "entreno-ejercicios": ({ idioma, entreno, entrar }) => (
+    <EjerciciosView entreno={entreno} idioma={idioma} onAbrir={(id) => entrar("entreno-ejercicio", { id })} />
   ),
   // Ficha de un ejercicio: `params.id`.
-  "entreno-ejercicio": ({ idioma, entreno, navegar, params }) => (
-    <FichaEjercicioView key={params && params.id} entreno={entreno} idioma={idioma} navegar={navegar} params={params} />
+  "entreno-ejercicio": ({ idioma, entreno, entrar, volverA, params }) => (
+    <FichaEjercicioView entreno={entreno} idioma={idioma} entrar={entrar} volverA={volverA} params={params} />
   ),
-  "entreno-historial": ({ idioma, entreno, navegar }) => <HistorialView entreno={entreno} idioma={idioma} navegar={navegar} />,
+  "entreno-historial": ({ idioma, entreno, entrar }) => <HistorialView entreno={entreno} idioma={idioma} entrar={entrar} />,
   // Detalle de una sesión terminada: `params` = { id, inicio } (el inicio dice en qué mes buscarla).
-  "entreno-sesion": ({ idioma, entreno, navegar, params }) => (
-    <DetalleSesionView key={params && params.id} entreno={entreno} idioma={idioma} navegar={navegar} params={params} onAbrirEjercicio={(id) => navegar("entreno-ejercicio", { id })} />
+  "entreno-sesion": ({ idioma, entreno, entrar, volverA, params }) => (
+    <DetalleSesionView entreno={entreno} idioma={idioma} entrar={entrar} volverA={volverA} params={params} />
   ),
   "entreno-progreso": ({ idioma, entreno }) => <ProgresoView entreno={entreno} idioma={idioma} />,
 };
 
 Object.keys(PANTALLAS_CATEGORIA).forEach((categoria) => {
-  PANTALLAS[categoria] = ({ data, idioma, setTab, catalogo }) => (
-    <PantallaCategoria categoria={categoria} data={data} catalogo={catalogo} setTab={setTab} idioma={idioma} />
+  PANTALLAS[categoria] = ({ data, idioma, catalogo }) => (
+    <PantallaCategoria categoria={categoria} data={data} catalogo={catalogo} idioma={idioma} />
   );
 });
 
@@ -319,43 +314,4 @@ Object.keys(PANTALLAS_CATEGORIA).forEach((categoria) => {
 // que ninguno se queda fuera de la navegación por áreas (ui/marco/navegacion.js).
 export const DESTINOS = Object.keys(PANTALLAS);
 
-// «¿Qué cocino?»: la pantalla premium de sugerencias (o su aviso para quien no tiene premium), con un
-// enlace de vuelta que depende de desde dónde se llega (ver los destinos "cocinar" y
-// "cocinar-desde-cocina" en PANTALLAS).
-function PantallaCocinar({ data, idioma, setTab, premium, catalogo, despensa, volverA, etiquetaVolver }) {
-  return (
-    <div>
-      <BackLink label={etiquetaVolver} onClick={() => setTab(volverA)} />
-      {premium.active ? (
-        <SuggestMealsView
-          data={data}
-          despensa={despensa}
-          onGuardarComoCerrado={(sugerencia) => {
-            // Sin `blockId`: el grupo de cerrados lo elige la operación al guardarse (crearPlatoCerrado,
-            // logica/datos-operaciones.js), y si la cuenta aún no tiene ninguno (las creadas desde el 14-sep), lo crea.
-            // Hasta el diseño 14 (grupos del catálogo) aquí se salía sin hacer nada si no había grupo.
-            catalogo.setEditing({
-              mode: "new",
-              category: "cerrado",
-              ingredient: { name: sugerencia.nombre, composicion: sugerencia.composicion },
-            });
-          }}
-          idioma={idioma}
-        />
-      ) : (
-        <PremiumRequiredNotice
-          titulo={t(idioma, "premiumNotice.cocinar.titulo")}
-          texto={t(idioma, "premiumNotice.cocinar.texto")}
-          onGoPremium={() => setTab("perfil-premium")}
-          idioma={idioma}
-        />
-      )}
-    </div>
-  );
-}
-
-// Destino desconocido: no se pinta nada (igual que antes, cuando ningún `tab === ...` coincidía).
-export function Pantalla({ tab, ctx }) {
-  const pintar = PANTALLAS[tab];
-  return pintar ? pintar(ctx) : null;
-}
+export const Pantalla = ({ destino, ctx }) => PANTALLAS[destino](ctx);

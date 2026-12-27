@@ -15,7 +15,7 @@ import { BotonTexto, formatoNumero, fechaDia } from "./comun.jsx";
 // Cuántos días se silencia el aviso con «No avisar durante unas semanas».
 const DIAS_SILENCIO = 28;
 
-export function AvisoActividad({ entreno, data, idioma, navegar, enActividad = false }) {
+export function AvisoActividad({ entreno, data, idioma, entrar, enActividad = false }) {
   const hoy = fechaLocal(Date.now());
   const mesHoy = hoy.slice(0, 7);
   // Las 3 semanas anteriores pueden caer en el mes pasado: se leen los dos.
@@ -63,7 +63,7 @@ export function AvisoActividad({ entreno, data, idioma, navegar, enActividad = f
       </button>
       <div style={{ fontSize: 13.5, lineHeight: 1.5, paddingRight: 28 }}>{texto}</div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: "2px 16px", marginTop: 6 }}>
-        {!enActividad && <BotonTexto onClick={() => navegar("actividad-diaria")}>{t(idioma, "entreno.aviso.ajustar")}</BotonTexto>}
+        {!enActividad && <BotonTexto onClick={() => entrar("actividad-diaria")}>{t(idioma, "entreno.aviso.ajustar")}</BotonTexto>}
         <BotonTexto onClick={() => entreno.cambiarAviso({ pausa: { desde: hoy, hasta: null } })}>{t(idioma, "entreno.aviso.pausa")}</BotonTexto>
         <BotonTexto onClick={() => entreno.cambiarAviso({ silenciadoHasta: sumarDias(hoy, DIAS_SILENCIO) })}>{t(idioma, "entreno.aviso.silenciar")}</BotonTexto>
       </div>

@@ -1,0 +1,101 @@
+// ---------- ui/estado/navegacion.js ----------
+// Por dónde va la persona: la pila de pasos (logica/pila-navegacion.js), los «atrás» del móvil y de Escape, la pregunta «¿Salir sin guardar?» y la
+// altura de la página. app.jsx lo monta, y a las pantallas les llega `entrar` y `volverA`. De quién cuelga cada una, en ui/marco/navegacion.js.
+//
+// Qué se usa en cada caso:
+// - `empezar(destino, params)`: la barra de abajo, el menú lateral, un aviso pulsado. Olvida lo recorrido.
+// - `entrar(destino, params)`: un enlace dentro de una pantalla. Añade un paso, y la flecha vuelve a ella.
+// - `volver()`: la flecha. El «atrás» del móvil, igual, si no hay nada abierto que cerrar antes.
+// - `volverA(destino, params)`: la propia pantalla al terminar (guardar una rutina, borrar un entreno). No pregunta: en ese instante el formulario
+//   aún cuenta como «a medias».
+// Los tres primeros preguntan si hay algo a medias (ui/comun/a-medias.js).
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import * as pasos from "pila-navegacion";
+import { BASE, antepasadosDe, tituloDe } from "../marco/navegacion.js";
+import { hayAlgoAMedias } from "../comun/a-medias.js";
+import { cerrarLaUltima, usePasosAbiertos } from "../comun/atras.js";
+import { useHistoria } from "./historia.js";
+
+// Los campos que se guardan al salir de ellos (los pasos, los gramos de la despensa) guardan ahora lo que se estuviera escribiendo.
+function soltarElCampo() {
+  const enfocado = document.activeElement;
+  if (enfocado && enfocado.matches("input, textarea, select")) enfocado.blur();
+}
+
+// `enLaApp`: se ve la app, y no la carga, un error o el alta. Fuera de ella no hay pasos.
+export function useNavegacion(enLaApp) {
+  // `visita` cambia con cada movimiento: es la `key` de la pantalla, que así se monta siempre de nuevo.
+  const [vista, setVista] = useState(() => ({ pila: pasos.pilaInicial(BASE), visita: 0 }));
+  // Lo de ahora mismo, sin esperar a que se pinte: dos toques seguidos se cuentan los dos. Lo que apuntan las pantallas (`anotar`) se queda solo
+  // aquí: no cambia nada de lo que se ve, y repintar la app entera con cada letra de un buscador sí se notaría.
+  const ahora = useRef(vista);
+  const [pregunta, setPregunta] = useState(null); // { salir }: lo que se hará si la respuesta es «Salir»
+
+  function mover(transformar) {
+    const { pila, visita } = ahora.current;
+    if (transformar(pila) === pila) return;
+    ahora.current = { pila: transformar(pasos.conScroll(pila, window.scrollY)), visita: visita + 1 };
+    setVista(ahora.current);
+  }
+  const preguntar = (salir) => setPregunta({ salir });
+  // Un instante después: el campo que se acaba de soltar, o la ventana que se cierra a la vez que se navega (al crear un ejercicio se abre su
+  // ficha), aún cuentan como a medias hasta que React lo pinta.
+  function pedir(transformar) {
+    soltarElCampo();
+    queueMicrotask(() => {
+      const { pila } = ahora.current;
+      if (hayAlgoAMedias() && transformar(pila) !== pila) preguntar(() => mover(transformar));
+      else mover(transformar);
+    });
+  }
+
+  const empezar = (destino, params, opciones) => pedir((pila) => pasos.empezar(pila, destino, params, antepasadosDe(destino), opciones));
+  const entrar = (destino, params) => pedir((pila) => pasos.entrar(pila, destino, params));
+  const volverA = (destino, params) => mover((pila) => pasos.volverA(pila, destino, params, antepasadosDe(destino)));
+  const volver = () => pedir(pasos.volver);
+
+  const pasosAbiertos = usePasosAbiertos();
+  useHistoria((enLaApp ? vista.pila.length - 1 : 0) + pasosAbiertos, () => { if (!cerrarLaUltima(preguntar)) volver(); });
+
+  // Escape cierra lo mismo que «atrás», pero no sale de la pantalla.
+  useEffect(() => {
+    const alPulsar = (e) => { if (e.key === "Escape" && !e.defaultPrevented) cerrarLaUltima(preguntar); };
+    window.addEventListener("keydown", alPulsar);
+    return () => window.removeEventListener("keydown", alPulsar);
+  }, []);
+
+  // Al dejar de verse la app (se repite el cuestionario, aquí o desde otro aparato) no queda debajo una pila que no se ve.
+  useEffect(() => {
+    if (enLaApp) return;
+    setPregunta(null);
+    mover(pasos.alInicio);
+  }, [enLaApp]);
+
+  // Una pantalla nueva empieza arriba del todo; una a la que se vuelve, por donde iba. El navegador no toca la altura por su cuenta: la suya es la
+  // de otra pantalla.
+  useEffect(() => { window.history.scrollRestoration = "manual"; }, []);
+  useLayoutEffect(() => { window.scrollTo(0, pasos.pasoActual(vista.pila).scroll); }, [vista, enLaApp]);
+
+  // Lo que recuerda cada pantalla (ui/comun/recordado.js). `anotar` solo vale para la visita en la que se dio: una pantalla que se está yendo no
+  // apunta nada en el paso de la que llega.
+  const recordado = useMemo(() => ({
+    recuerdo: pasos.pasoActual(vista.pila).recuerdo,
+    anotar: (datos) => {
+      const { pila, visita } = ahora.current;
+      if (visita === vista.visita) ahora.current = { pila: pasos.anotar(pila, datos), visita };
+    },
+  }), [vista]);
+
+  const { destino, params } = pasos.pasoActual(vista.pila);
+  const enLaBase = vista.pila.length === 1;
+  return {
+    destino, params, enLaBase, recordado, visita: vista.visita,
+    // El título de la pantalla de debajo, o null si debajo solo está la base: para volver a ella está la barra.
+    flecha: vista.pila.length > 2 ? tituloDe(vista.pila[vista.pila.length - 2].destino) : null,
+    empezar, entrar, volver, volverA,
+    pregunta: pregunta && {
+      seguir: () => setPregunta(null),
+      salir: () => { setPregunta(null); pregunta.salir(); },
+    },
+  };
+}

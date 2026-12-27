@@ -29,6 +29,7 @@ import { estaHecha } from "comida-real";
 import { resumenEntrenoMes, seriesPorMusculo } from "entreno-calculo";
 import { t } from "i18n";
 import { SectionIntro } from "../comun/tarjetas.jsx";
+import { useRecordado } from "../comun/recordado.js";
 import { PesoLineChart } from "./grafica.jsx";
 import { PremiumRequiredNotice } from "../premium/premium.jsx";
 import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
@@ -103,7 +104,7 @@ export function ResumenMensualView({ data, datos, premium, onGoPremium, idioma, 
   const [hoja, setHoja] = useState(null); // "comidas" | "peso"
   const hoy = new Date();
   const actual = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}`;
-  const [mes, setMes] = useState(actual);
+  const [mes, setMes] = useRecordado("mes", actual);
   const [lado, setLadoEstado] = useState(leerLado);
   function setLado(l) {
     setLadoEstado(l);

@@ -20,7 +20,7 @@ function grupos(rutinas) {
   return Object.keys(porCarpeta).sort((a, b) => (a === "" ? -1 : b === "" ? 1 : a.localeCompare(b))).map((c) => ({ carpeta: c, lista: porCarpeta[c] }));
 }
 
-export function RutinasView({ entreno, idioma, navegar }) {
+export function RutinasView({ entreno, idioma, entrar }) {
   const rutinas = (entreno.catalogo && entreno.catalogo.rutinas) || [];
   const [menu, setMenu] = useState(null); // rutina
   const [borrar, setBorrar] = useState(null); // rutina
@@ -38,7 +38,7 @@ export function RutinasView({ entreno, idioma, navegar }) {
 
   return (
     <div>
-      <BotonPrincipal onClick={() => navegar("entreno-rutina", { id: null })}>
+      <BotonPrincipal onClick={() => entrar("entreno-rutina", { id: null })}>
         <Plus size={18} /> {t(idioma, "entreno.rutinas.nueva")}
       </BotonPrincipal>
 
@@ -54,7 +54,7 @@ export function RutinasView({ entreno, idioma, navegar }) {
               <div key={r.id} style={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 10, overflow: "hidden" }}>
                 <div style={{ display: "flex", alignItems: "flex-start" }}>
                   <button
-                    onClick={() => navegar("entreno-rutina", { id: r.id })}
+                    onClick={() => entrar("entreno-rutina", { id: r.id })}
                     style={{ flex: 1, minWidth: 0, textAlign: "left", background: "none", border: "none", cursor: "pointer", padding: "12px 14px 8px" }}
                   >
                     <div style={{ fontFamily: FUENTE_TITULOS, fontSize: 18, color: "var(--ink)" }}>{r.nombre}</div>
@@ -93,7 +93,7 @@ export function RutinasView({ entreno, idioma, navegar }) {
 
       {menu && (
         <HojaInferior titulo={menu.nombre} onCerrar={() => setMenu(null)} idioma={idioma}>
-          <OpcionHoja icono={Pencil} onClick={() => { navegar("entreno-rutina", { id: menu.id }); setMenu(null); }}>{t(idioma, "entreno.rutinas.editar")}</OpcionHoja>
+          <OpcionHoja icono={Pencil} onClick={() => { entrar("entreno-rutina", { id: menu.id }); setMenu(null); }}>{t(idioma, "entreno.rutinas.editar")}</OpcionHoja>
           <OpcionHoja icono={Copy} onClick={() => { duplicar(menu); setMenu(null); }}>{t(idioma, "entreno.rutinas.duplicar")}</OpcionHoja>
           <OpcionHoja icono={Trash2} peligro onClick={() => { setBorrar(menu); setMenu(null); }}>{t(idioma, "entreno.rutinas.borrar")}</OpcionHoja>
         </HojaInferior>

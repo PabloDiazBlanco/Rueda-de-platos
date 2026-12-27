@@ -111,7 +111,6 @@ export default {
   "error.demasiadosIntentos": "Saiakera gehiegi jarraian. Itxaron minutu batzuk eta saiatu berriro.",
   "error.sinConexion": "Ez dago konexiorik. Egiaztatu interneteko konexioa eta saiatu berriro.",
 
-  "tab.configuracion": "Nire otorduak",
   "tab.perfil": "Profila",
   "header.tuRecetario": "Zure errezetategia",
   "header.guardando": "Gordetzen…",
@@ -1048,6 +1047,16 @@ export default {
   "barra.actividad": "Jarduera",
   "barra.sueno": "Loa",
   "barra.resumen": "Laburpenak",
+
+  // Los títulos de la flecha de volver («← Rutina») que no son ninguna pestaña, y la pregunta antes de perder algo a medias.
+  "pantalla.rutina": "Errutina",
+  "pantalla.ejercicio": "Ariketa",
+  "pantalla.entreno": "Entrenamendua",
+  "pantalla.constructor": "Eraikitzailea",
+  "salir.titulo": "Gorde gabe irten?",
+  "salir.texto": "Gorde ez duzuna galduko duzu.",
+  "salir.seguir": "Jarraitu hemen",
+  "salir.salir": "Irten",
 
   // Módulo de entreno (oct. 2026)
   "barra.entrenar": "Entrenatu",
@@ -2008,7 +2017,6 @@ export default {
   // FitDraft (parte estética, 26-oct-2026): el nombre del área, el gimnasio dibujado (vista Dibujo de
   // Entrenar, mapa de las rutinas, paseo del descanso), las frases del monitor, el avatar y Progreso.
   "fitdraft.area": "FitDraft",
-  "fitdraft.volverGimnasio": "Gimnasioa",
   "fitdraft.acercar": "Hurbildu",
   "fitdraft.alejar": "Urrundu",
   "fitdraft.irA": "Joan…",

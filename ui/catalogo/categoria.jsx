@@ -5,36 +5,29 @@
 // abajo, que recoge en qué se diferenciaba cada una.
 import React from "react";
 import { t } from "i18n";
-import { SectionIntro, ProbabilitySumBadge, CardGrid, AddCard, BackLink } from "../comun/tarjetas.jsx";
+import { SectionIntro, ProbabilitySumBadge, CardGrid, AddCard } from "../comun/tarjetas.jsx";
 import { IngredientCard, BlockCard } from "./platos.jsx";
 
-// grupo: a qué pantalla vuelve el enlace de arriba (Macros o Comidas especiales).
 // suma: muestra la suma de probabilidades (las categorías que se sortean por probabilidad).
 // items / bloques: qué tarjetas enseña. anadir: texto del botón de añadir (sin él, no hay botón). crearGrupo: texto del
 // botón de crear un grupo (solo Proteínas: el generador solo usa grupos de proteína y el de platos cerrados; diseño 14).
 export const PANTALLAS_CATEGORIA = {
-  proteina: { grupo: "macros", intro: "catalogo.proteina.intro", items: true, bloques: true, anadir: "catalogo.anadirProteina", crearGrupo: "catalogo.crearGrupo" },
-  carbo: { grupo: "macros", intro: "catalogo.carbo.intro", suma: true, items: true, anadir: "catalogo.anadirCarbohidrato" },
-  verdura: { grupo: "macros", intro: "catalogo.verdura.intro", suma: true, items: true, anadir: "catalogo.anadirVerdura" },
-  grasa: { grupo: "macros", intro: "catalogo.grasa.intro", suma: true, items: true, anadir: "catalogo.anadirGrasa" },
-  desayuno: { grupo: "especiales", intro: "catalogo.desayuno.intro", suma: true, items: true, anadir: "catalogo.anadirDesayuno" },
-  media_manana: { grupo: "especiales", intro: "catalogo.mediaManana.intro", suma: true, items: true, anadir: "catalogo.anadirMediaManana" },
-  merienda: { grupo: "especiales", intro: "catalogo.merienda.intro", suma: true, items: true, anadir: "catalogo.anadirMerienda" },
+  proteina: { intro: "catalogo.proteina.intro", items: true, bloques: true, anadir: "catalogo.anadirProteina", crearGrupo: "catalogo.crearGrupo" },
+  carbo: { intro: "catalogo.carbo.intro", suma: true, items: true, anadir: "catalogo.anadirCarbohidrato" },
+  verdura: { intro: "catalogo.verdura.intro", suma: true, items: true, anadir: "catalogo.anadirVerdura" },
+  grasa: { intro: "catalogo.grasa.intro", suma: true, items: true, anadir: "catalogo.anadirGrasa" },
+  desayuno: { intro: "catalogo.desayuno.intro", suma: true, items: true, anadir: "catalogo.anadirDesayuno" },
+  media_manana: { intro: "catalogo.mediaManana.intro", suma: true, items: true, anadir: "catalogo.anadirMediaManana" },
+  merienda: { intro: "catalogo.merienda.intro", suma: true, items: true, anadir: "catalogo.anadirMerienda" },
   // Platos cerrados: solo bloques (cada plato es miembro del grupo de cerrados de la cuenta, uno solo), con sus
   // probabilidades. «Añadir plato cerrado» está siempre, también sin grupo (las cuentas desde el 14-sep no tienen): el
   // primer plato lo crea (crearPlatoCerrado, logica/datos-operaciones.js).
-  cerrado: { grupo: "especiales", intro: "catalogo.cerrado.intro", bloques: true, mostrarProbabilidades: true, anadir: "catalogo.anadirPlatoCerrado" },
-  especial: { grupo: "especiales", intro: "catalogo.especial.intro", items: true, notaExtra: "catalogo.especial.extraNote", anadir: "catalogo.anadirEspecial" },
+  cerrado: { intro: "catalogo.cerrado.intro", bloques: true, mostrarProbabilidades: true, anadir: "catalogo.anadirPlatoCerrado" },
+  especial: { intro: "catalogo.especial.intro", items: true, notaExtra: "catalogo.especial.extraNote", anadir: "catalogo.anadirEspecial" },
 };
 
-const VOLVER = {
-  macros: { etiqueta: "nav.macros", destino: "macros-root" },
-  especiales: { etiqueta: "nav.comidasEspeciales", destino: "especiales-root" },
-};
-
-export function PantallaCategoria({ categoria, data, catalogo, setTab, idioma }) {
+export function PantallaCategoria({ categoria, data, catalogo, idioma }) {
   const cfg = PANTALLAS_CATEGORIA[categoria];
-  const volver = VOLVER[cfg.grupo];
   const { setEditing, setConfirmDelete, setEditingFrequency, setEditingGroup, setConfirmDeleteGroup } = catalogo;
   const items = data.ingredients.filter((i) => i.category === categoria && i.ruleType !== "bloque_miembro");
   const bloques = data.blocks.filter((b) => b.category === categoria);
@@ -43,7 +36,6 @@ export function PantallaCategoria({ categoria, data, catalogo, setTab, idioma })
 
   return (
     <>
-      <BackLink label={t(idioma, volver.etiqueta)} onClick={() => setTab(volver.destino)} />
       <SectionIntro text={t(idioma, cfg.intro)} />
       {cfg.suma && <ProbabilitySumBadge total={total} idioma={idioma} />}
       <CardGrid>

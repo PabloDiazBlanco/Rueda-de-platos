@@ -17,7 +17,7 @@ import { FONDO } from "./graficas.jsx";
 
 const ESCALA_BARRAS = 14000; // una barra llena = 14.000 pasos (los días con más se cortan arriba)
 
-export function Pasos({ cuerpo, idioma, navegar }) {
+export function Pasos({ cuerpo, idioma, entrar }) {
   const editado = useRef(false); // hay algo escrito en el campo que aún no se ha guardado
   // El día que se corrige. Con algo a medio escribir se queda fijo aunque llegue la medianoche: es de ese día.
   const [hoy, fecha, setFecha] = useDiaElegido(editado);
@@ -109,7 +109,7 @@ export function Pasos({ cuerpo, idioma, navegar }) {
       </div>
       <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 11, color: "var(--ink-soft)", marginTop: 6 }}>{t(idioma, "cuerpo.pasos.tocaBarra")}</div>
       <button
-        onClick={() => navegar("cuerpo-constructor", { spec: { pregunta: "pesoPasos", forma: "relacion", huecos: { v1: "pasos", v2: "dPeso" }, periodo: "semana", vista: "a", tiempo: false } })}
+        onClick={() => entrar("cuerpo-constructor", { spec: { pregunta: "pesoPasos", forma: "relacion", huecos: { v1: "pasos", v2: "dPeso" }, periodo: "semana", vista: "a", tiempo: false } })}
         style={{ width: "100%", display: "flex", alignItems: "center", gap: 8, background: "var(--green-soft)", border: "none", borderRadius: 12, padding: "11px 12px", marginTop: 10, fontFamily: FUENTE_TEXTO, fontSize: 13, fontWeight: 700, color: "var(--green-dark)", textAlign: "left", minHeight: 44 }}
       >
         <Link2 size={15} /> <span style={{ flex: 1 }}>{t(idioma, "cuerpo.pasos.cruzar")}</span> <ChevronRight size={15} />

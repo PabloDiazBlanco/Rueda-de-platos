@@ -2,7 +2,7 @@
 // «Ajustes de entreno» (diseño, §4.9). Nació como una pantalla propia del área Entrenamiento; desde el
 // 25 de octubre de 2026 es una sección al final de los Ajustes generales (ui/ajustes/ajustes.jsx), a
 // petición del usuario: un único sitio para todos los ajustes. «Ajustes de entreno», en la pantalla
-// Entrenar, lleva ahí directamente (`navegar("ajustes", { seccion: "entreno" })`).
+// Entrenar, lleva ahí directamente (`entrar("ajustes", { seccion: "entreno" })`).
 // Cada gusto, un interruptor (principio 6): las reseñas muestran preferencias opuestas (precargar valores,
 // columna de esfuerzo...), así que nada es obligatorio. Los entrenos se descargan con todo lo demás desde
 // Ajustes → Privacidad («Descargar mis datos», con su tabla de series en CSV): aquí había dos botones propios (CSV y

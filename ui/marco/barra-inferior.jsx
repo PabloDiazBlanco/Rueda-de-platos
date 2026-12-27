@@ -17,7 +17,7 @@
 import React, { useState, useEffect } from "react";
 import { t } from "i18n";
 import { FUENTE_TEXTO } from "../estilos.js";
-import { areaPorClave, pestanaDe, visibleCon } from "./navegacion.js";
+import { barraPorClave, pestanaDe, visibleCon } from "./navegacion.js";
 
 // Altura que ocupa la barra con su margen: lo que <main> deja libre abajo para que lo último de cada
 // pantalla no quede escondido detrás (lo usa app.jsx).
@@ -64,14 +64,15 @@ export function useEscribiendo() {
   return escribiendo;
 }
 
-export function BarraInferior({ area, tab, navegar, idioma, perfil }) {
+// `clave`: la de la barra (`barraDe`); sin ella no se pinta.
+export function BarraInferior({ clave, destino, empezar, idioma, perfil }) {
   const [reducido] = useState(prefiereMenosMovimiento);
   const escribiendo = useEscribiendo();
-  const descripcion = areaPorClave(area);
-  if (!descripcion || !descripcion.pestanas.length) return null;
+  const descripcion = barraPorClave(clave);
+  if (!descripcion) return null;
   // Pestañas que dependen del perfil (hoy, «Período»: solo con sexo femenino).
   const pestanas = descripcion.pestanas.filter((p) => visibleCon(p, perfil));
-  const activa = pestanaDe(tab);
+  const activa = pestanaDe(destino);
 
   return (
     <>
@@ -113,7 +114,7 @@ export function BarraInferior({ area, tab, navegar, idioma, perfil }) {
             <button
               key={p.clave}
               type="button"
-              onClick={() => navegar(p.destino)}
+              onClick={() => empezar(p.destino)}
               aria-label={nombre}
               title={nombre}
               aria-current={esActiva ? "page" : undefined}

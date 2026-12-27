@@ -12,6 +12,7 @@ import { entradaActual } from "menu-operaciones";
 import { mesDeFechaComida, mesesDelMenu } from "comidas-meses";
 import { useMesesDeComidas } from "../comun/meses-comidas.js";
 import { SectionIntro } from "../comun/tarjetas.jsx";
+import { useRecordado } from "../comun/recordado.js";
 import { MealDetailModal } from "./detalle-comida.jsx";
 import { DayStatsPanel, ResumenSaludPublica, ObjetivosModal } from "./estadisticas.jsx";
 import { ListaCompraNetaModal } from "./lista-compra.jsx";
@@ -37,7 +38,7 @@ export function MenuView({ menu, onGenerate, generando, onUndo, puedeDeshacer, m
   useMesesDeComidas(datos, mesesDelMenu(mesGenerado, hoyISO));
   const [selectedMealId, setSelectedMealId] = useState(null);
   const [editingObjetivos, setEditingObjetivos] = useState(false);
-  const [showStats, setShowStats] = useState(true);
+  const [showStats, setShowStats] = useRecordado("showStats", true);
   const [showListaCompra, setShowListaCompra] = useState(false);
   // Se busca la comida por id en cada render en vez de guardar una copia en el estado:
   // así, al cambiar las raciones, el modal refleja el valor nuevo inmediatamente.

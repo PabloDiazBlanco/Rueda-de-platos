@@ -111,7 +111,6 @@ export default {
   "error.demasiadosIntentos": "Demasiados intentos seguidos. Agarda uns minutos e téntao de novo.",
   "error.sinConexion": "Non hai conexión. Comproba a túa conexión a internet e téntao de novo.",
 
-  "tab.configuracion": "As miñas comidas",
   "tab.perfil": "Perfil",
   "header.tuRecetario": "O teu receitario",
   "header.guardando": "Gardando…",
@@ -1048,6 +1047,16 @@ export default {
   "barra.actividad": "Actividade",
   "barra.sueno": "Sono",
   "barra.resumen": "Resumos",
+
+  // Los títulos de la flecha de volver («← Rutina») que no son ninguna pestaña, y la pregunta antes de perder algo a medias.
+  "pantalla.rutina": "Rutina",
+  "pantalla.ejercicio": "Exercicio",
+  "pantalla.entreno": "Adestramento",
+  "pantalla.constructor": "Construtor",
+  "salir.titulo": "Saír sen gardar?",
+  "salir.texto": "Perderás o que non gardases.",
+  "salir.seguir": "Seguir aquí",
+  "salir.salir": "Saír",
 
   // Módulo de entreno (oct. 2026)
   "barra.entrenar": "Adestrar",
@@ -2008,7 +2017,6 @@ export default {
   // FitDraft (parte estética, 26-oct-2026): el nombre del área, el gimnasio dibujado (vista Dibujo de
   // Entrenar, mapa de las rutinas, paseo del descanso), las frases del monitor, el avatar y Progreso.
   "fitdraft.area": "FitDraft",
-  "fitdraft.volverGimnasio": "Ximnasio",
   "fitdraft.acercar": "Achegar",
   "fitdraft.alejar": "Afastar",
   "fitdraft.irA": "Ir a…",

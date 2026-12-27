@@ -17,7 +17,6 @@ import { t } from "i18n";
 import { camposDeTipo, TIPOS_SERIE, LETRA_SERIE } from "entreno-ejercicios";
 import { grupoDe, unirSuperserie, separarSuperserie, superserieCon } from "entreno-sesion";
 import { Field, inputStyle } from "../comun/modal.jsx";
-import { BackLink } from "../comun/tarjetas.jsx";
 import { FUENTE_TEXTO, FUENTE_TITULOS, FUENTE_MONO } from "../estilos.js";
 import { useSinGuardar } from "../comun/a-medias.js";
 import { BotonPrincipal, BotonTexto, TextoSuave, nombreDe, pesoAPantalla, formatoNumero, HojaInferior, OpcionHoja } from "./comun.jsx";
@@ -52,7 +51,7 @@ function CampoPlantilla({ campo, valor, tipo, ajustes, idioma, onCambio, etiquet
   );
 }
 
-export function EditorRutinaView({ entreno, idioma, navegar, params }) {
+export function EditorRutinaView({ entreno, idioma, volverA, params }) {
   const id = params && params.id;
   const existente = id ? ((entreno.catalogo && entreno.catalogo.rutinas) || []).find((r) => r.id === id) : null;
   const [rutina, setRutina] = useState(() => (existente ? JSON.parse(JSON.stringify(existente)) : rutinaNueva()));
@@ -102,12 +101,11 @@ export function EditorRutinaView({ entreno, idioma, navegar, params }) {
       return;
     }
     entreno.guardarRutina({ ...rutina, nombre: rutina.nombre.trim(), carpeta: (rutina.carpeta || "").trim() || null }, antes);
-    navegar("entreno-rutinas");
+    volverA("entreno-rutinas");
   }
 
   return (
     <div>
-      <BackLink label={t(idioma, "barra.rutinas")} onClick={() => navegar("entreno-rutinas")} />
       <h2 style={{ fontFamily: FUENTE_TITULOS, fontWeight: 400, fontSize: 21, color: "var(--green-dark)", margin: "0 0 12px" }}>
         {t(idioma, existente ? "entreno.rutinas.editarTitulo" : "entreno.rutinas.nueva")}
       </h2>

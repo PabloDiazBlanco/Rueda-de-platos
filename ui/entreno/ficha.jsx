@@ -11,8 +11,8 @@ import { Medal, MessageSquareWarning } from "lucide-react";
 import { t } from "i18n";
 import { nombreEjercicio } from "entreno-nombres";
 import { seriesConRecord, RECORDS_POR_TIPO } from "entreno-calculo";
-import { BackLink } from "../comun/tarjetas.jsx";
 import { FUENTE_TEXTO, FUENTE_TITULOS, FUENTE_MONO } from "../estilos.js";
+import { useRecordado } from "../comun/recordado.js";
 import { TextoSuave, Chip, BotonTexto, fechaCorta, fechaLarga } from "./comun.jsx";
 import { DatosEjercicio, AjustesDeEjercicio } from "./ejercicios.jsx";
 import { textoSerie, textoRecord } from "./terminar.jsx";
@@ -78,13 +78,12 @@ export function AvisoMesesSinLeer({ idioma, clave = "entreno.mesesSinLeer" }) {
   return <TextoSuave style={{ color: "var(--rust)", marginBottom: 10 }}>{t(idioma, clave)}</TextoSuave>;
 }
 
-export function FichaEjercicioView({ entreno, idioma, navegar, params }) {
+export function FichaEjercicioView({ entreno, idioma, entrar, volverA, params }) {
   const id = params && params.id;
-  const [pestana, setPestana] = useState("resumen");
+  const [pestana, setPestana] = useRecordado("pestana", "resumen");
   const { listo, sesiones, incompleto } = useTodasLasSesiones(entreno);
   const e = entreno.ejercicioDe(id);
-  const volver = <BackLink label={t(idioma, "barra.ejercicios")} onClick={() => navegar("entreno-ejercicios")} />;
-  if (!e) return <div>{volver}<TextoSuave>{t(idioma, "entreno.detalle.noEncontrada")}</TextoSuave></div>;
+  if (!e) return <TextoSuave>{t(idioma, "entreno.detalle.noEncontrada")}</TextoSuave>;
 
   const veces = vecesDeEjercicio(sesiones, id);
   const registro = (entreno.indice.ejercicios || {})[id];
@@ -92,7 +91,6 @@ export function FichaEjercicioView({ entreno, idioma, navegar, params }) {
 
   return (
     <div>
-      {volver}
       <h2 style={{ margin: "0 0 10px", fontFamily: FUENTE_TITULOS, fontWeight: 400, fontSize: 22, color: "var(--green-dark)" }}>{nombreEjercicio(e, idioma)}</h2>
       <div role="tablist" style={{ display: "flex", gap: 6, overflowX: "auto", marginBottom: 14 }}>
         {PESTANAS.map((p) => (
@@ -122,7 +120,7 @@ export function FichaEjercicioView({ entreno, idioma, navegar, params }) {
               ? `${t(idioma, veces.length === 1 ? "entreno.ficha.unaSesion" : "entreno.ficha.sesiones", { n: veces.length })} · ${t(idioma, "entreno.ficha.ultimaVez", { fecha: fechaCorta(veces[0].sesion.inicio, idioma) })}`
               : listo ? t(idioma, "entreno.ficha.sinHistorial") : t(idioma, "loading.cargando")}
           </TextoSuave>
-          <AjustesDeEjercicio entreno={entreno} idioma={idioma} ejercicio={e} onCerrar={() => navegar("entreno-ejercicios")} />
+          <AjustesDeEjercicio entreno={entreno} idioma={idioma} ejercicio={e} onCerrar={() => volverA("entreno-ejercicios")} />
         </div>
       )}
 
@@ -136,7 +134,7 @@ export function FichaEjercicioView({ entreno, idioma, navegar, params }) {
             return (
               <button
                 key={sesion.id + ej.inst}
-                onClick={() => navegar("entreno-sesion", { id: sesion.id, inicio: sesion.inicio })}
+                onClick={() => entrar("entreno-sesion", { id: sesion.id, inicio: sesion.inicio })}
                 style={{ textAlign: "left", background: "var(--card)", border: "1px solid var(--line)", borderRadius: 10, padding: "10px 12px", cursor: "pointer" }}
               >
                 <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 12.5, color: "var(--ink-soft)", marginBottom: 4 }}>{fechaLarga(sesion.inicio, idioma)} · {sesion.nombre}</div>
@@ -170,7 +168,7 @@ export function FichaEjercicioView({ entreno, idioma, navegar, params }) {
 
       {/* Idea de la segunda app de las capturas: avisar de un dato mal puesto sin tener que explicar «cuál». */}
       <div style={{ marginTop: 24 }}>
-        <BotonTexto onClick={() => navegar("feedback", { categoria: "ejercicio", ejercicioId: id })} color="var(--ink-soft)">
+        <BotonTexto onClick={() => entrar("feedback", { categoria: "ejercicio", ejercicioId: id })} color="var(--ink-soft)">
           <MessageSquareWarning size={14} /> {t(idioma, "entreno.ficha.datosErroneos")}
         </BotonTexto>
       </div>

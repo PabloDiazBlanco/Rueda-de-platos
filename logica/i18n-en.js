@@ -111,7 +111,6 @@ export default {
   "error.demasiadosIntentos": "Too many attempts in a row. Wait a few minutes and try again.",
   "error.sinConexion": "No connection. Check your internet and try again.",
 
-  "tab.configuracion": "My meals",
   "tab.perfil": "Profile",
   "header.tuRecetario": "Your recipe book",
   "header.guardando": "Saving…",
@@ -1048,6 +1047,16 @@ export default {
   "barra.actividad": "Activity",
   "barra.sueno": "Sleep",
   "barra.resumen": "Summaries",
+
+  // Los títulos de la flecha de volver («← Rutina») que no son ninguna pestaña, y la pregunta antes de perder algo a medias.
+  "pantalla.rutina": "Routine",
+  "pantalla.ejercicio": "Exercise",
+  "pantalla.entreno": "Workout",
+  "pantalla.constructor": "Builder",
+  "salir.titulo": "Leave without saving?",
+  "salir.texto": "You’ll lose anything you haven’t saved.",
+  "salir.seguir": "Stay here",
+  "salir.salir": "Leave",
 
   // Módulo de entreno (oct. 2026)
   "barra.entrenar": "Train",
@@ -2008,7 +2017,6 @@ export default {
   // FitDraft (parte estética, 26-oct-2026): el nombre del área, el gimnasio dibujado (vista Dibujo de
   // Entrenar, mapa de las rutinas, paseo del descanso), las frases del monitor, el avatar y Progreso.
   "fitdraft.area": "FitDraft",
-  "fitdraft.volverGimnasio": "Gym",
   "fitdraft.acercar": "Zoom in",
   "fitdraft.alejar": "Zoom out",
   "fitdraft.irA": "Go to…",

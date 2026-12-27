@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { X, ChevronDown } from "lucide-react";
 import { t } from "i18n";
 import { FUENTE_TEXTO } from "../estilos.js";
+import { useAtras } from "../comun/atras.js";
 import { AREAS, COMUNES, visibleCon } from "./navegacion.js";
 
 // ---------- Menú lateral (drawer) ----------
@@ -18,6 +19,7 @@ export function DrawerMenu({ open, onClose, tab, area, setTab, onIrAArea, idioma
   // Lo que el usuario ha desplegado o plegado a mano; si no ha tocado un área, se despliega sola la
   // actual.
   const [expandido, setExpandido] = useState({});
+  useAtras(onClose, { activo: open });
 
   function ir(destino) {
     setTab(destino);
@@ -32,9 +34,6 @@ export function DrawerMenu({ open, onClose, tab, area, setTab, onIrAArea, idioma
   }
 
   if (!open) return null;
-
-  // Un área sin ninguna pantalla todavía (p. ej. Entrenamiento antes de tener las suyas) no se lista.
-  const areas = AREAS.filter((a) => a.pestanas.length || a.menu.length);
 
   return (
     <>
@@ -60,7 +59,7 @@ export function DrawerMenu({ open, onClose, tab, area, setTab, onIrAArea, idioma
         </button>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-          {areas.map((a) => {
+          {AREAS.map((a) => {
             const abierto = expandido[a.clave] ?? a.clave === area;
             return (
               <React.Fragment key={a.clave}>

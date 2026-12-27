@@ -9,6 +9,7 @@ import { buscarEjercicios } from "entreno-ejercicios";
 import { nombreEjercicio } from "entreno-nombres";
 import { Field, inputStyle, ModalShell, ModalBtn } from "../comun/modal.jsx";
 import { FUENTE_TEXTO } from "../estilos.js";
+import { useRecordado } from "../comun/recordado.js";
 import { BotonSecundario, BotonTexto, TextoSuave, reloj } from "./comun.jsx";
 import { FiltrosEjercicios, FilaEjercicio } from "./selector-ejercicio.jsx";
 import { EditarEjercicio } from "./editar-ejercicio.jsx";
@@ -16,11 +17,11 @@ import { EditarEjercicio } from "./editar-ejercicio.jsx";
 const DESCANSOS = [null, 30, 45, 60, 75, 90, 105, 120, 150, 180, 240, 300];
 
 export function EjerciciosView({ entreno, idioma, onAbrir }) {
-  const [texto, setTexto] = useState("");
-  const [musculo, setMusculo] = useState(null);
-  const [equipo, setEquipo] = useState(null);
-  const [soloFavoritos, setSoloFavoritos] = useState(false);
-  const [soloPropios, setSoloPropios] = useState(false);
+  const [texto, setTexto] = useRecordado("texto", "");
+  const [musculo, setMusculo] = useRecordado("musculo", null);
+  const [equipo, setEquipo] = useRecordado("equipo", null);
+  const [soloFavoritos, setSoloFavoritos] = useRecordado("soloFavoritos", false);
+  const [soloPropios, setSoloPropios] = useRecordado("soloPropios", false);
   const [creando, setCreando] = useState(false);
 
   const resultados = useMemo(
