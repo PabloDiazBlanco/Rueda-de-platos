@@ -225,7 +225,8 @@ Los ingredientes sueltos enlazados a él («Pollo» → pechuga) se quedan sin e
 `logica/comida-real.js`), también si el plato se corrige a mano. Solo se vuelven a calcular si después se tocan sus raciones con − y +. Para eso, y
 para abrir otra vez «Cambié algo», cada cambio tiene que ir a su alimento: se guardan por la posición en el plato, y al quitar una fila las de debajo
 suben. `cambiosEnSuSitio` comprueba qué alimento había (`antes`), lo busca en el resto del plato y, si ya no está, no aplica ese cambio. Los registros
-antiguos sin `antes` se calculan con el plato de ahora y van por la posición. Una comida marcada con «Hecha», sin cambios, enseña las del plato de ahora, como siempre.
+antiguos sin `antes` se calculan con el plato de ahora y van por la posición. Una comida marcada con «Hecha», sin cambios, enseña las del plato de ahora, como siempre. Límite: si las raciones se
+tocaron **antes** de marcarla y se dejaron como estaban (− y luego +), no se distingue de haberlas tocado después, y se vuelve a calcular.
 
 **Los platos a los que ya les falta uno** (de cuando se borraba sin preguntar) no se arreglan solos: no se sabe qué era. Dicen «Falta un
 alimento» en su tarjeta, en su editor, en el detalle de la comida, al compartir y en las dos listas de la compra, que además dicen en qué platos
