@@ -166,10 +166,15 @@ se cierra lo que se ha abierto.
 
 **Detalles que se tocan** (`detalles.jsx`; menos el frutero, juguetes que no abren nada ni guardan nada):
 - El **frutero**, en una repisa encima de la vitro (sin taparla: la vitro es el botón de «¿Qué cocino?»),
-  enseña la fruta que hay en casa (`frutasDelFrutero`: nevera y despensa, no la congelada ni la acabada, cada
-  una una vez, como mucho 5) y al tocarlo da un saltito
+  es un sitio más: enseña la fruta que se ha puesto en él (`frutasDelFrutero`: sin la acabada, como mucho 5; la de la nevera se ve en la
+  nevera) y al tocarlo da un saltito
   y abre «Añadir» con la fruta la primera (`carpetaPrimero`, `anadir.jsx`), también vacío. El foco va a la lista y no al buscador, para que
   el teclado del móvil no la tape. Mientras salta, una capa invisible tapa la pantalla.
+  **La fruta solo se puede poner en el frutero o en la nevera** (`zonasDe`, `logica/despensa.js`). El congelador sale únicamente si ya está
+  allí, o al añadirla desde dentro de él. Al añadir desde el frutero sale marcado «Frutero»; desde el botón de siempre y al tachar la compra, la
+  nevera. Por dentro no hay zona nueva: el frutero es la fruta de la zona `despensa`, y solo cambia el nombre que se enseña
+  (`nombreDeZona`). Al abrir la despensa tiene su balda, «Frutero», si hay alguna (ahí se marca como acabada, se quita o se cambia de
+  sitio); en el estante cerrado no se dibuja, para que no salga dos veces.
 - La **planta** de encima de la nevera solo se mueve si se toca; tras un número de toques al azar entre 4 y 9
   (otro cada vez) sale una **mosca** que vuela alrededor, se mata con un toque y deja una mancha verde oscura
   que se apaga en ~3 s (si no se le da, se esconde a los 6 s).
