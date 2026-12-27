@@ -935,6 +935,7 @@ export default {
   "confirmFoodDelete.cambiarPorOtro": "Cambiarlo por otro",
   "confirmFoodDelete.unico": "En {lista} no hay ningún otro alimento, así que no se puede quitar: cámbialo por otro, o borra antes el plato.",
   "confirmFoodDelete.cambio": "«{antes}» pasa a ser «{despues}» en estos platos, con los gramos que dan las mismas calorías. Después puedes cambiarlos en cada plato.",
+  "confirmFoodDelete.cambioSinKcal": "«{antes}» pasa a ser «{despues}» en estos platos, con los mismos gramos: uno de los dos no tiene calorías y no se pueden igualar. Después puedes cambiarlos en cada plato.",
   "confirmFoodDelete.cambioPlato": "{plato}: {antes} g → {despues} g",
   "confirmFoodDelete.cambioConfirmar": "Cambiar y eliminar",
   "plato.faltaAlimento": "Falta un alimento",

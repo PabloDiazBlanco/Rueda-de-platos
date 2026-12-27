@@ -71,8 +71,8 @@ export function useCatalogo(datos) {
   // rotas que darían macros incorrectos silenciosamente; y lo quita de la despensa (sus entradas, su fila de la compra y sus
   // líneas de lo descontado), en la misma operación (desde S4b). `platos`, si está en la composición de alguno: `{ por: null }` lo quita de
   // ellos y `{ por: <id> }` lo cambia por otro alimento.
-  function deleteFood(id, platos) {
-    const r = hacer(platos ? opQuitarAlimentoDePlatos(id, platos.por) : opQuitarAlimentoConDespensa(id));
+  function deleteFood(food, platos) {
+    const r = hacer(platos ? opQuitarAlimentoDePlatos(food, platos.por) : opQuitarAlimentoConDespensa(food.id));
     setConfirmDeleteFood(null);
     return r;
   }

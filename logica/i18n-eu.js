@@ -924,6 +924,7 @@ export default {
   "confirmFoodDelete.cambiarPorOtro": "Aldatu beste batekin",
   "confirmFoodDelete.unico": "Hemen ez dago beste elikagairik: {lista}. Beraz, ezin da kendu: aldatu beste batekin, edo ezabatu lehenago platera.",
   "confirmFoodDelete.cambio": "«{antes}» «{despues}» izatera pasatuko da plater hauetan, kaloria berdinak ematen dituzten gramoekin. Gero plater bakoitzean alda ditzakezu.",
+  "confirmFoodDelete.cambioSinKcal": "«{antes}» «{despues}» izatera pasatuko da plater hauetan, gramo berdinekin: bietako batek ez du kaloriarik, eta ezin dira berdindu. Gero plater bakoitzean alda ditzakezu.",
   "confirmFoodDelete.cambioPlato": "{plato}: {antes} g → {despues} g",
   "confirmFoodDelete.cambioConfirmar": "Aldatu eta ezabatu",
   "plato.faltaAlimento": "Elikagai bat falta da",

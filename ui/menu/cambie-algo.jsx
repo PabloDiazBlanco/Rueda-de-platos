@@ -7,9 +7,10 @@
 // comido de verdad). Toda la lógica está en logica/comida-real.js; aquí solo se pinta y se elige.
 import React, { useState } from "react";
 import { ArrowRight, Undo2 } from "lucide-react";
-import { getFood, fmt } from "macros";
+import { getFood, filasSinAlimento, fmt } from "macros";
 import { t } from "i18n";
-import { comidaReal, propuestaGramos } from "comida-real";
+import { mealComponents } from "comida-calculo";
+import { comidaReal, cambiosEnSuSitio, propuestaGramos } from "comida-real";
 import { inputStyle, ModalBtn } from "../comun/modal.jsx";
 import { ElegirAlimento } from "../comun/elegir-alimento.jsx";
 import { emojiDe } from "../despensa/piezas.jsx";
@@ -22,9 +23,10 @@ const botonLinea = {
 };
 
 export function CambieAlgo({ data, meal, cambiosIniciales, onGuardar, onCancelar, idioma }) {
-  const [cambios, setCambios] = useState(() => ({ ...(cambiosIniciales || {}) }));
+  const [cambios, setCambios] = useState(() => cambiosEnSuSitio(data, meal, cambiosIniciales).cambios);
   const [eligiendo, setEligiendo] = useState(null); // clave de la línea que se está cambiando
   const real = comidaReal(data, meal, cambios);
+  const falta = mealComponents(data, meal).some((c) => filasSinAlimento(data, c.ingredient) > 0);
 
   function poner(clave, valor) {
     setCambios((c) => {
@@ -58,6 +60,10 @@ export function CambieAlgo({ data, meal, cambiosIniciales, onGuardar, onCancelar
 
       {!real.lineas.length && (
         <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 12.5, color: "var(--ink-soft)", marginBottom: 12 }}>{t(idioma, "cambieAlgo.sinLineas")}</div>
+      )}
+
+      {falta && (
+        <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 12, color: "var(--rust)", marginBottom: 10 }}>{t(idioma, "plato.faltaAlimento")}</div>
       )}
 
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
