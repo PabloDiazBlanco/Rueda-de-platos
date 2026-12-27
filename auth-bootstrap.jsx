@@ -1994,7 +1994,9 @@ function asegurarConsentimientos(user, mod) {
   let errorALaVista = false;
   const pintar = (props) => {
     errorALaVista = !!props.error;
-    root.render(React.createElement(mod.PantallaAntesDeEmpezar, { idioma, onReintentar: comprobar, ...props }));
+    // Si los textos no han llegado a tiempo, en español, y así se queda hasta firmar: lo que se acepta no puede cambiar de idioma a medias.
+    const conTextos = sePuedePintar(idioma) ? idioma : DEFAULT_IDIOMA;
+    root.render(React.createElement(mod.PantallaAntesDeEmpezar, { idioma: conTextos, onReintentar: comprobar, ...props }));
   };
   let terminar;
   const listo = new Promise((resolver) => { terminar = resolver; });

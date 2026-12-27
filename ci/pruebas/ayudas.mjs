@@ -1,8 +1,11 @@
 // Ayudas comunes de las pruebas en el navegador (documentacion/pruebas-automaticas.md). No es una prueba: Playwright
 // solo ejecuta los archivos `*.spec.mjs`.
 
-import { readFile } from "node:fs/promises";
 import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const RAIZ = process.env.RAIZ_APP ? path.resolve(process.env.RAIZ_APP) : path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
 // Apunta todo lo que en la consola cuenta como fallo, con lo necesario para arreglarlo:
 // - los errores de la consola, con su archivo y su línea. Los avisos no cuentan;
@@ -75,7 +78,7 @@ export function alResumen(texto) {
 // El logica/i18n.js de antes: los cinco idiomas dentro y sin las funciones de traerlos. Es lo que da el navegador durante diez minutos, de su
 // copia, a quien abrió la app justo antes de publicarse esto.
 export async function conI18nDeAntes(paginaOContexto) {
-  const ahora = await readFile(new URL("../../logica/i18n.js", import.meta.url), "utf8");
+  const ahora = await fs.promises.readFile(path.join(RAIZ, "logica/i18n.js"), "utf8");
   const deAntes = ahora
     .replace("const TEXTOS = { es };", "const TEXTOS = { es, en, ca, gl, eu };")
     .replace(/export (function (?:idiomaListo|cargarIdioma|cargarIdiomaConTope|cargarTodosLosIdiomas)\()/g, "$1");

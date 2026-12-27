@@ -2,7 +2,7 @@
 // español) no enseña la app en español antes de cambiar, y sin conexión se puede pasar a un idioma que ese aparato no había usado. El cambio
 // que llega de otro aparato ya lo mira datos-dos-aparatos.spec.mjs. Y dos huecos que encontró la revisión: el idioma cambiado en otra pestaña antes de
 // firmar, y la copia de i18n.js de antes, recién publicada la app.
-import { test, expect, APP, boton, crearCuentaVerificada, entrar, hacerAlta, irA, leerClave, DATOS, LLEGA_EN, ABRE_EN, ERRORES_SIN_CONEXION } from "./ayudas-app.mjs";
+import { test, expect, APP, boton, crearCuentaVerificada, entrar, enLaApp, hacerAlta, irA, leerClave, DATOS, LLEGA_EN, ABRE_EN, ERRORES_SIN_CONEXION } from "./ayudas-app.mjs";
 import { conI18nDeAntes } from "../pruebas/ayudas.mjs";
 
 test("Un aparato nuevo abre en el idioma de la cuenta, y sin conexión se cambia a otro que no se había usado", async ({ aparatos }) => {
@@ -42,7 +42,28 @@ test("Un aparato nuevo abre en el idioma de la cuenta, y sin conexión se cambia
   await expect.poll(async () => (await leerClave(cuenta.uid, DATOS)).perfil.idioma, { timeout: LLEGA_EN }).toBe("eu");
   await expect.poll(() => b.evaluate(() => document.documentElement.lang), { timeout: LLEGA_EN }).toBe("eu");
 
-  await aparatos.comprobarAlFinal({ admitidos: { A: ERRORES_SIN_CONEXION } });
+  // C, con el euskera guardado, y su archivo sin contestar: se espera una vez (al arrancar) y no otra en cada pantalla hasta abrir la app.
+  const C = await aparatos.abrir("C", { serviceWorkers: "block" });
+  const c = await C.pestana();
+  await c.addInitScript(() => localStorage.setItem("fooddraft:idioma", "eu"));
+  let modo = "cuelga";
+  await C.contexto.route("**/logica/i18n-eu.js", (ruta) => {
+    if (modo === "cuelga") return undefined;
+    return modo === "falla" ? ruta.abort() : ruta.continue();
+  });
+  await entrar(c, cuenta);
+  const desde = Date.now();
+  await enLaApp(c);
+  expect(Date.now() - desde).toBeLessThan(6000);
+  // Y si falla al abrir y luego se puede traer, la app cambia sola, sin tocar nada.
+  modo = "falla";
+  await c.reload();
+  await enLaApp(c);
+  modo = "llega";
+  await expect.poll(() => c.evaluate(() => document.documentElement.lang), { timeout: LLEGA_EN }).toBe("eu");
+  await expect(c.getByRole("button", { name: "Abrir menú" })).toHaveCount(0);
+
+  await aparatos.comprobarAlFinal({ admitidos: { A: ERRORES_SIN_CONEXION, C: [/ERR_FAILED/] } });
 });
 
 test("«Antes de empezar» sale en el idioma elegido en otra pestaña; y con la copia de i18n.js de antes, la app abre", async ({ aparatos }) => {
@@ -69,4 +90,28 @@ test("«Antes de empezar» sale en el idioma elegido en otra pestaña; y con la 
   await b.getByRole("button", { name: /Español/ }).click();
   await b.getByRole("button", { name: /English/ }).click();
   await expect(b.getByRole("heading", { name: "Your account", exact: true })).toBeVisible({ timeout: LLEGA_EN });
+});
+
+test("«Antes de empezar»: si los textos llegan mientras se rellena, no cambia de idioma a medias", async ({ aparatos }) => {
+  const cuenta = await crearCuentaVerificada();
+  const A = await aparatos.abrir("A", { serviceWorkers: "block" });
+  const a = await A.pestana();
+  await a.addInitScript(() => localStorage.setItem("fooddraft:idioma", "en"));
+  let soltar;
+  const frenado = new Promise((ok) => { soltar = ok; });
+  await A.contexto.route("**/logica/i18n-en.js", async (ruta) => { await frenado; await ruta.continue(); });
+  await entrar(a, cuenta);
+  await expect(a.getByText("Antes de empezar")).toBeVisible({ timeout: ABRE_EN });
+  const llega = a.waitForResponse("**/logica/i18n-en.js");
+  soltar();
+  await llega;
+  await a.waitForTimeout(500);
+  await a.getByPlaceholder("Ej: 1995").fill("1990");
+  await expect(a.getByText("Antes de empezar")).toBeVisible();
+  await expect(boton(a, "Cerrar sesión")).toBeVisible();
+  await a.getByRole("checkbox", { name: /acepto los términos de uso/ }).check();
+  await a.getByRole("checkbox", { name: /datos de salud/ }).check();
+  await boton(a, "Continuar").click();
+  await expect(a.getByPlaceholder("cm")).toBeVisible({ timeout: ABRE_EN });
+  await expect(a.getByRole("button", { name: "Next", exact: true })).toBeVisible(); // ya firmado, en el suyo
 });

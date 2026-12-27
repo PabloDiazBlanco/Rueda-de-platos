@@ -97,13 +97,14 @@ export function cargarIdioma(idioma) {
 }
 
 // Lo mismo, para lo que no puede esperar siempre (la primera pantalla): si el archivo no contesta en `tope` ms, sigue con `false`, en español, y
-// el archivo se sigue esperando por detrás. Es holgado a propósito: con mala cobertura llega en un par de segundos.
+// el archivo se sigue esperando por detrás. Es holgado a propósito: con mala cobertura llega en un par de segundos. El plazo es de cada idioma y
+// no de cada llamada: hasta abrir la app se espera en tres sitios seguidos, y si el archivo no contesta no se paga tres veces.
 const TOPE_IDIOMA = 6000;
+const plazos = {};
 export function cargarIdiomaConTope(idioma, tope = TOPE_IDIOMA) {
   if (idiomaListo(idioma)) return Promise.resolve(true);
-  let reloj;
-  const vence = new Promise((seguir) => { reloj = setTimeout(() => seguir(false), tope); });
-  return Promise.race([cargarIdioma(idioma), vence]).finally(() => clearTimeout(reloj));
+  if (!plazos[idioma]) plazos[idioma] = new Promise((seguir) => { setTimeout(() => seguir(false), tope); });
+  return Promise.race([cargarIdioma(idioma), plazos[idioma]]);
 }
 
 export function cargarTodosLosIdiomas() {

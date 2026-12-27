@@ -11,18 +11,27 @@ import * as i18n from "i18n";
 const sePuedePintar = (idioma) => (i18n.idiomaListo ? i18n.idiomaListo(idioma) : true);
 const traerIdioma = (idioma) => (i18n.cargarIdioma ? i18n.cargarIdioma(idioma) : Promise.resolve(true));
 export const traerIdiomaConTope = (idioma) => (i18n.cargarIdiomaConTope ? i18n.cargarIdiomaConTope(idioma) : Promise.resolve(true));
-export const traerTodosLosIdiomas = () => (i18n.cargarTodosLosIdiomas ? i18n.cargarTodosLosIdiomas() : Promise.resolve([]));
+
+// Los hooks que esperan un idioma. Se les avisa cuando se han traído todos: si la petición de uno falló al abrir, sus textos llegan por ahí.
+const esperando = new Set();
+export async function traerTodosLosIdiomas() {
+  if (i18n.cargarTodosLosIdiomas) await i18n.cargarTodosLosIdiomas();
+  esperando.forEach((mirar) => mirar());
+}
 
 export function useIdiomaCargado(pedido) {
   // Si al empezar no está, se empieza en español, que es lo que se va a ver: con el pedido, al llegar no cambiaría nada y no se repintaría.
   const [puesto, setPuesto] = useState(() => (sePuedePintar(pedido) ? pedido : i18n.DEFAULT_IDIOMA));
   useEffect(() => {
     let sigue = true;
-    const pedir = () => traerIdioma(pedido).then((listo) => { if (sigue && listo) setPuesto(pedido); });
+    const mirar = () => { if (sigue && sePuedePintar(pedido)) setPuesto(pedido); };
+    const pedir = () => traerIdioma(pedido).then(mirar);
     pedir();
+    esperando.add(mirar);
     window.addEventListener("online", pedir);
     return () => {
       sigue = false;
+      esperando.delete(mirar);
       window.removeEventListener("online", pedir);
     };
   }, [pedido]);

@@ -45,6 +45,17 @@ export function gruposIdiomas() {
         },
       },
       {
+        nombre: "Con el plazo de un idioma vencido no se vuelve a esperar por él; por otro, sí",
+        ejecutar: async () => {
+          const m = await import(new URL(`../logica/i18n.js?copia=${++copias}`, import.meta.url).href);
+          // Con el plazo a cero, el archivo puede ganar o no la carrera: lo que cuenta es que la segunda no espere sus 30 s, y que el otro llegue.
+          await m.cargarIdiomaConTope("ca", 0);
+          const desde = Date.now();
+          await m.cargarIdiomaConTope("ca", 30000);
+          return comparar({ alMomento: Date.now() - desde < 5000, otro: await m.cargarIdiomaConTope("en", 30000) }, { alMomento: true, otro: true });
+        },
+      },
+      {
         nombre: "Pedir uno que ya está, uno que no existe o ninguno no espera a nada: lo que no existe sale en español",
         ejecutar: async () => comparar(
           {

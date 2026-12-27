@@ -95,11 +95,17 @@ test.describe("sin service worker", () => {
     let soltar;
     const frenado = new Promise((ok) => { soltar = ok; });
     await page.route("**/logica/i18n-en.js", async (ruta) => { await frenado; await ruta.continue(); });
-    await page.goto("./index.html", { waitUntil: "commit" });
+    const legal = await context.newPage();
+    await legal.route("**/logica/i18n-en.js", async (ruta) => { await frenado; await ruta.continue(); });
+    await Promise.all([page.goto("./index.html", { waitUntil: "commit" }), legal.goto("./privacidad.html", { waitUntil: "commit" })]);
     await expect(boton(page, "es")).toBeVisible({ timeout: 60000 });
+    const titulo = (idioma) => legal.getByRole("heading", { level: 1, name: TITULO[idioma] });
+    await expect(titulo("es")).toBeVisible();
+    await expect.poll(() => legal.evaluate(() => [...document.querySelectorAll("[data-i18n-html]")].every((el) => el.innerHTML.trim().length > 0)), { timeout: 15000 }).toBe(true);
     soltar();
     await expect(boton(page, "en")).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await expect(titulo("en")).toBeVisible();
   });
 
   test("si los textos fallan al abrir, al pulsar ese mismo idioma se vuelven a pedir", async ({ page, context }) => {
