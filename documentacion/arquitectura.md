@@ -402,7 +402,9 @@ pantalla se esperan ~50 KB en español y ~97 KB en otro idioma, en vez de los ~2
   - `useIdiomaCargado` (`ui/comun/idioma-cargado.js`), al cambiarlo en Ajustes o desde otro aparato: hasta que llega, sigue el de antes;
   - `privacidad.html` y `terminos.html`.
 - **Con un tope**: lo que tapa la pantalla entera mientras espera (el arranque, «Antes de empezar» y la carga de los datos) usa
-  `cargarIdiomaConTope`, que a los 6 s sigue en español. Los textos se siguen esperando por detrás, y la pantalla cambia sola al llegar.
+  `cargarIdiomaConTope`, que a los 6 s sigue en español; igual las páginas legales. El plazo es de cada idioma: si ya ha vencido, los sitios
+  siguientes no esperan. Los textos se siguen esperando por detrás, y la pantalla cambia sola al llegar, salvo «Antes de empezar», que se queda en
+  español hasta firmar: lo que se acepta no cambia de idioma a medias.
 - **Con el `i18n.js` de antes**: GitHub Pages deja que el navegador use su copia de un módulo diez minutos sin preguntar. A quien abrió la app
   justo antes de publicarse esto le llega el `i18n.js` viejo, con los cinco idiomas dentro y sin estas funciones, junto al resto ya nuevo. Por eso
   nadie las da por hechas: la interfaz las pide a `ui/comun/idioma-cargado.js`, y `auth-bootstrap.jsx` y las páginas legales miran si están.
