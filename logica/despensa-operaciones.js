@@ -44,7 +44,8 @@ import {
 } from "sincro-sellos";
 import { APLICADA, HECHA, DESCARTADA } from "sincro-operaciones";
 import { VERSIONES, exigirVersionConocida } from "versiones";
-import { ZONAS, despensaVacia, zonaPorDefecto, usaCantidad, menuEstaConfirmado, sellarCambios } from "despensa";
+import { ZONAS, despensaVacia, zonaPorDefecto, zonaAlComprar, usaCantidad, menuEstaConfirmado, sellarCambios } from "despensa";
+import { getFood, platoSinAlimento } from "macros";
 import { necesidadesComida } from "lista-compra-neta";
 import { necesidadesComidaReal, estaHecha } from "comida-real";
 import { CLAVE_DATOS, OPERACIONES_DATOS } from "datos-operaciones";
@@ -661,6 +662,29 @@ const OPERACIONES_DOS_CLAVES = {
       return resultado(P, d, null, r.estados);
     },
   },
+  // { id, por, kcal? }: borrar un alimento que está en la composición de algún plato. Lo mismo que la anterior y además lo quita de esos platos
+  // (`por` null) o lo cambia por otro (`por`, su id) con las mismas kcal. Es otra operación, y no un argumento más, porque una nunca cambia de
+  // significado (la composición, la anterior no la toca). Se aplica a los platos que lo llevan **en ese momento**, sin sello: es una consecuencia
+  // de borrar el alimento, como desvincularlo de los ingredientes (`desvincularAlimento`), y así un cambio del plato hecho en otro aparato no
+  // se pierde. Si el otro alimento ya no existe (lo borró otro aparato), descartada: no se borra nada, y sale el aviso.
+  // Si a este ya lo había borrado otro aparato, los platos siguen llevándolo y se arreglan igual: por eso van aquí sus `kcal` por 100 g, las
+  // que se veían al aceptar los gramos (del catálogo ya no se pueden leer).
+  quitarAlimentoDePlatos: {
+    claves: dosClaves,
+    aplicar(estados, a, ctx) {
+      exigir(a && (a.por === null || (esTexto(a.por) && a.por !== a.id)), "quitarAlimentoDePlatos: `por` no válido");
+      exigir(a.por === null || Number.isFinite(a.kcal), "quitarAlimentoDePlatos: faltan las kcal del que se quita");
+      const r = OPERACIONES_DOS_CLAVES.quitarAlimentoConDespensa.aplicar(estados, a, ctx);
+      const antes = estados[CLAVE_DATOS];
+      const seBorra = r.resultado === APLICADA;
+      if (!seBorra && getFood(antes, a.id)) return r;
+      if (a.por && !getFood(antes, a.por)) return seBorra ? descartada() : r;
+      const doc = seBorra ? r.estados[CLAVE_DATOS] : antes;
+      const ingredients = lista(doc.ingredients).map((i) => platoSinAlimento(antes, i, a.id, a.por, { kcal: a.kcal }));
+      if (!seBorra && ingredients.every((i, n) => i === doc.ingredients[n])) return r;
+      return { resultado: APLICADA, estados: { ...r.estados, [CLAVE_DATOS]: { ...doc, ingredients } } };
+    },
+  },
 };
 
 export const OPERACIONES_DESPENSA = Object.freeze({ ...OPERACIONES, ...OPERACIONES_DOS_CLAVES });
@@ -723,11 +747,11 @@ export function opQuitarConfirmacion(actual, { fecha }) {
   const P = vista(actual);
   return P.menuConfirmadoId || Object.keys(esObjeto(P.compras) ? P.compras : {}).length ? op("quitarConfirmacion", { fecha }) : null;
 }
-// Tachar una fila: con la zona por defecto de su alimento (el que se ve) y la lista que se ve (`confirmado`).
+// Tachar una fila: con la zona donde cae al comprarlo su alimento (el que se ve) y la lista que se ve (`confirmado`).
 export function opComprar(actual, fila, food, { fecha }) {
   const P = vista(actual);
   if (!fila || !fila.key || (esObjeto(P.compras) && P.compras[fila.key])) return null;
-  return op("comprar", { fila: { key: fila.key, foodId: fila.foodId || null, sinCantidad: !!fila.sinCantidad, comprar: fila.comprar || 0 }, zona: zonaPorDefecto(food), confirmado: P.menuConfirmadoId || null, fecha });
+  return op("comprar", { fila: { key: fila.key, foodId: fila.foodId || null, sinCantidad: !!fila.sinCantidad, comprar: fila.comprar || 0 }, zona: zonaAlComprar(food), confirmado: P.menuConfirmadoId || null, fecha });
 }
 export function opDesComprar(actual, fila, { fecha }) {
   const P = vista(actual);
@@ -782,3 +806,5 @@ export function opComidaConDespensa(datos, despensa, menu, { fecha, tipo, regist
   return op("ponerComidaConDespensa", { fecha, tipo, registro, descuento, desde });
 }
 export const opQuitarAlimentoConDespensa = (id) => op("quitarAlimentoConDespensa", { id });
+// `food`: el alimento que se borra, tal como se ve.
+export const opQuitarAlimentoDePlatos = (food, por) => op("quitarAlimentoDePlatos", { id: food.id, por, ...(por ? { kcal: Number(food.kcal) || 0 } : {}) });

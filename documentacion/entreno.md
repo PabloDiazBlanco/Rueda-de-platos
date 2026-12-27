@@ -89,9 +89,28 @@ de la zona):
 - `plan: null` es un entreno libre. **Sin el campo, no se sabe** (de antes, importado o empezado en una copia vieja): no se inventa.
 
 El plan se une con lo hecho por `inst` y por el `id` de cada serie, así que quien toque `entreno-sesion.js` no puede cambiarlos al sustituir,
-reordenar o cambiar el tipo de una serie. Un ejercicio quitado y vuelto a añadir tiene otros: se une por `ejercicioId` (o por el que
+reordenar o cambiar el tipo de una serie (al poner un calentamiento delante, el `id` va con la serie de verdad: abajo). Un ejercicio quitado y vuelto a añadir tiene otros: se une por `ejercicioId` (o por el que
 sustituía) y sus series en orden, el calentamiento con el calentamiento (`emparejarPlan`). Con una sola serie no se hace: quitar una y volver a
 añadirla es una prevista sin hacer y una añadida, porque no se distingue de saltarse una y añadir otra.
+
+### Poner un calentamiento delante
+
+Con las series ya rellenas (41×10, 41×8, 41×8), quien quiere calentar antes toca «Añadir serie» y pasa la primera a calentamiento, o al revés.
+En los dos órdenes queda lo mismo: **el calentamiento vacío y las tres de siempre, con sus números, detrás** (`anadirSerie` y
+`cambiarTipoSerie`, en `entreno-sesion.js`). Volver a ponerla normal lo deshace (si la serie siguiente ya es de la persona, esa no se mueve y la
+que vuelve se rellena como una añadida).
+
+- **Lo que ha escrito la persona y lo que ya está hecho no se mueve ni se vacía**: ahí solo cambia el tipo.
+- Para saberlo, cada serie en curso lleva `puesta` (`"valor"`, de las que trae el ejercicio, rellenas o vacías; `"copia"`, de «Añadir serie»)
+  mientras nadie escriba en ella. Una añadida a la que se le ha elegido otro tipo (un drop al final) no se gasta como calentamiento. Un
+  calentamiento puede llevar `apartada` (lo que tenía cuando era una serie de verdad) y `delante` (ocupa el hueco de una añadida). Las tres
+  están solo en el borrador: `terminarSesion` las quita. Un entreno en curso sin marcas (empezado en una copia de antes) no se vacía.
+- El `id` se queda con la serie de verdad, no con la posición: el plan cuenta las previstas como hechas, y el calentamiento es la añadida.
+- Con alguna serie de verdad ya hecha, la nueva va siempre al final (y ahí, si se había calentado la primera, el plan cuenta una añadida).
+  También si las series empezaron vacías y ya hay otras escritas.
+- Una serie hecha y luego desmarcada vuelve a contar como sin hacer: al pasarla a calentamiento sale vacía, y sus números vuelven si se deshace.
+- Límite: una copia de la app de antes, abierta en otro aparato, no quita `puesta` al escribir. Si se escribe en ella y luego se calienta esa serie en
+  un aparato al día, se vacía (vuelve al deshacerlo). Y si es ella la que termina, las marcas se guardan en el historial, sin efecto. Se acaba al recargarla.
 
 ## Reglas de guardado
 

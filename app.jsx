@@ -13,6 +13,7 @@ import { calcularResumenMensual, pesoEnMes } from "resumen-mensual";
 import { t, guardarIdiomaLocal } from "i18n";
 import { datosPesajeBuzon, destinoDeAviso } from "buzon-avisos";
 import { anioDeclarado } from "consentimientos";
+import { traerTodosLosIdiomas } from "./ui/comun/idioma-cargado.js";
 import { useDatos, usePremium, useCargaInicial, useVersionMayor, useEstadoMotor } from "./ui/estado/datos.js";
 import { useMenu, MENU_COMPLETO, MENU_SIMPLE } from "./ui/estado/menu.js";
 import { useCatalogo } from "./ui/estado/catalogo.js";
@@ -52,6 +53,10 @@ export { AREAS, COMUNES, areaDe, pestanaDe, DESTINOS };
 // componente, con el mismo módulo de la interfaz que ya ha cargado (cargador-ui.js solo devuelve lo que exporta
 // app.jsx). Mientras falte alguna firma, la app no se monta y no lee ni guarda nada.
 export { PantallaAntesDeEmpezar };
+
+// Cuánto se espera, con la app ya abierta, antes de traer los textos de los demás idiomas (ms): lo justo para no competir con lo que carga la
+// primera pantalla.
+const DEMAS_IDIOMAS_TRAS = 5000;
 
 // ---------- Componente principal ----------
 // Última pantalla visitada de cada área ({ fooddraft: "despensa", cuerpo: "perfil-peso", ... }), para que
@@ -146,6 +151,14 @@ export default function RuedaDePlatos() {
   // perfil leído y con idioma: el de reserva ya es el guardado.
   const idiomaDelPerfil = data && data.perfil && data.perfil.idioma;
   useEffect(() => { if (idiomaDelPerfil) guardarIdiomaLocal(idiomaDelPerfil); }, [idiomaDelPerfil]);
+  // Los textos de los demás idiomas, cuando la app ya lleva un rato abierta: así se puede cambiar de idioma sin conexión, y no hacen esperar a
+  // nadie. Cada vez que se abre, y no solo la primera, para que la copia del aparato siga a lo publicado.
+  const abierta = !loading && !!data;
+  useEffect(() => {
+    if (!abierta) return undefined;
+    const espera = setTimeout(traerTodosLosIdiomas, DEMAS_IDIOMAS_TRAS);
+    return () => clearTimeout(espera);
+  }, [abierta]);
   const menuCompleto = useMenu(MENU_COMPLETO, data, datos);
   const menuSimple = useMenu(MENU_SIMPLE, data, datos);
   // La despensa recibe `datos` para marcar las comidas: desde R4 (S4b), la marca y lo que descuenta son una sola operación.
@@ -190,14 +203,16 @@ export default function RuedaDePlatos() {
   // ejemplo), y con el recordatorio apagado no cambian nunca.
   // En validacion/ no existe el puente con Firebase y no hace nada. Con datos de una versión más nueva de la app
   // (R12) tampoco: esta copia no escribe nada, y el buzón no pasa por window.storage.
+  // El idioma, el del perfil aunque sus textos aún no hayan llegado a este aparato: los avisos los escribe el servidor.
+  const idiomaDeAvisos = idiomaDelPerfil || idioma;
   const perfilListo = !loading && !errorCarga && !versionMayor && !!(data && data.perfil);
   const avisoPesaje = !!(data && data.perfil && data.perfil.notificacionesPush);
   const avisoDescongelar = !!(data && data.perfil && data.perfil.avisoDescongelar);
   const { pesoVecesSemana, pesoPausado, ultimaPesada } = datosPesajeBuzon({ pesaje: avisoPesaje, pesoTracking: data && data.pesoTracking });
   useEffect(() => {
     if (!perfilListo || typeof window.sincronizarBuzonAvisos !== "function") return;
-    window.sincronizarBuzonAvisos({ idioma, pesaje: avisoPesaje, descongelar: avisoDescongelar, pesoVecesSemana, pesoPausado, ultimaPesada });
-  }, [perfilListo, idioma, avisoPesaje, avisoDescongelar, pesoVecesSemana, pesoPausado, ultimaPesada]);
+    window.sincronizarBuzonAvisos({ idioma: idiomaDeAvisos, pesaje: avisoPesaje, descongelar: avisoDescongelar, pesoVecesSemana, pesoPausado, ultimaPesada });
+  }, [perfilListo, idiomaDeAvisos, avisoPesaje, avisoDescongelar, pesoVecesSemana, pesoPausado, ultimaPesada]);
 
   // Al pulsar una notificación, a la pantalla de la que habla (ui/estado/avisos.js). Con algo a medio escribir, espera a que se guarde
   // o se cierre: cambiar de pantalla lo borraría. Lo que solo tapa se aparta: el menú lateral se cierra y un entreno en curso se
@@ -283,9 +298,9 @@ export default function RuedaDePlatos() {
     }
     return (
       <Shell>
-        <BotonCerrarSesionAlta idioma={data.perfil.idioma || idiomaFallback} />
+        <BotonCerrarSesionAlta idioma={idioma} />
         <CatalogoOnboarding
-          idioma={data.perfil.idioma || idiomaFallback}
+          idioma={idioma}
           repartoComidas={data.perfil.repartoComidas}
           onComplete={perfil.completarOnboardingConCatalogo}
           onSkipAll={perfil.saltarCatalogoOnboarding}

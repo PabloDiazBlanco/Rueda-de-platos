@@ -208,6 +208,31 @@ más es ya la versión 2 (la fecha del menú no lo ha necesitado: va dentro de c
   de puntos (solo en la imagen). Si la imagen pasaría de unos 16 millones de píxeles (lo que pinta como mucho
   un iPhone; con 1080 px de ancho, unos 15 500 de alto), se dibuja a escala para que salga igual.
 
+## Borrar un alimento que está en un plato
+
+Un desayuno, una media mañana, una merienda o un plato cerrado llevan su `composicion`. Al borrar un alimento que está en alguna,
+la app dice en qué platos está y pregunta (`ui/catalogo/borrar-alimento.jsx`; decisión de Pablo):
+
+- **Quitarlo de los platos.** No se ofrece si en alguno es lo único que hay (las filas a las que ya les falta el alimento no cuentan): se
+  quedaría vacío. Se dice en cuál.
+- **Cambiarlo por otro**, con el buscador de «Cambié algo» (`ui/comun/elegir-alimento.jsx`). Los gramos nuevos dan las mismas calorías, al
+  gramo (`gramosConLasMismasKcal`, `logica/macros.js`; sin kcal en uno de los dos, los mismos, y se dice), y se enseñan antes de aceptar.
+- **Cancelar.**
+
+Los ingredientes sueltos enlazados a él («Pollo» → pechuga) se quedan sin enlazar en los dos casos, con su aviso de siempre, encima de los botones.
+
+**Las comidas ya marcadas con «Cambié algo»** no cambian de calorías: se enseñan las guardadas al marcarla (`macrosConCambios`,
+`logica/comida-real.js`), también si el plato se corrige a mano. Solo se vuelven a calcular si después se tocan sus raciones con − y +. Para eso, y
+para abrir otra vez «Cambié algo», cada cambio tiene que ir a su alimento: se guardan por la posición en el plato, y al quitar una fila las de debajo
+suben. `cambiosEnSuSitio` comprueba qué alimento había (`antes`), lo busca en el resto del plato y, si ya no está, no aplica ese cambio. Los registros
+antiguos sin `antes` se calculan con el plato de ahora y van por la posición. Una comida marcada con «Hecha», sin cambios, enseña las del plato de ahora, como siempre. Límite: si las raciones se
+tocaron **antes** de marcarla y se dejaron como estaban (− y luego +), no se distingue de haberlas tocado después, y se vuelve a calcular.
+
+**Los platos a los que ya les falta uno** (de cuando se borraba sin preguntar) no se arreglan solos: no se sabe qué era. Dicen «Falta un
+alimento» en su tarjeta, en su editor, en el detalle de la comida, al compartir y en las dos listas de la compra, que además dicen en qué platos
+(`filasSinAlimento`, `nombreDeLoQueFalta`). Nunca se enseña el identificador. Sus calorías son las del resto. Tachar esa fila
+de la compra no mete nada en la despensa.
+
 ## Grupos del catálogo
 
 Un grupo (`blocks[]` de `data-v1`) reúne platos que se reparten juntos; sus platos son ingredientes con `blockId` y

@@ -34,7 +34,7 @@ import {
 import { getFunctions, httpsCallable, connectFunctionsEmulator } from "firebase/functions";
 import { initializeAppCheck, ReCaptchaV3Provider, getToken as getTokenAppCheck } from "firebase/app-check";
 import { getMessaging, getToken, deleteToken } from "firebase/messaging";
-import { t, IDIOMAS_DISPONIBLES, leerIdiomaGuardado, guardarIdiomaLocal } from "i18n";
+import { t, IDIOMAS_DISPONIBLES, DEFAULT_IDIOMA, leerIdiomaGuardado, guardarIdiomaLocal, idiomaListo, cargarIdioma, cargarIdiomaConTope } from "i18n";
 import {
   quiereAvisos, tokensConSitio, claveFirmaBuzon, claveTokenDeAntesBorrado, CLAVE_ESTRENAR_TOKEN, estadoDelPermiso,
   planSincronizacion, decidirBuzon, firmaAlQuitarAvisos, decidirAlSalir, camposBuzon,
@@ -1263,13 +1263,20 @@ function WelcomeScreen({ onLogin, idioma, onChangeIdioma }) {
   );
 }
 
-// Envuelve el login: primero la bienvenida, y solo al pulsar "Iniciar sesión" aparece el formulario real.
-// El idioma elegido aquí (o el recordado de la última vez) se comparte entre ambas pantallas y se
-// guarda en localStorage, para que sobreviva a un cierre de sesión y sirva de punto de partida al
-// crear una cuenta nueva (ver migrateData/ProfileOnboarding en app.jsx).
-function LoggedOutFlow() {
-  const [showLogin, setShowLogin] = useState(false);
-  const [idioma, setIdioma] = useState(() => leerIdiomaGuardado());
+// Recién publicada la app, el navegador puede dar durante diez minutos la copia de logica/i18n.js que ya tenía, de cuando los cinco idiomas iban
+// juntos: no tiene estas tres funciones, ni hacen falta, porque ya están todos los textos. Sin mirarlo, la app no abría. La interfaz hace lo mismo en
+// ui/comun/idioma-cargado.js, que aquí no se importa para no pedir otro archivo antes de la primera pantalla.
+const TEXTOS_POR_SEPARADO = typeof cargarIdioma === "function";
+const sePuedePintar = (idioma) => !TEXTOS_POR_SEPARADO || idiomaListo(idioma);
+const traerIdioma = (idioma) => (TEXTOS_POR_SEPARADO ? cargarIdioma(idioma) : Promise.resolve(true));
+const traerIdiomaConTope = (idioma) => (TEXTOS_POR_SEPARADO ? cargarIdiomaConTope(idioma) : Promise.resolve(true));
+
+// El idioma de las pantallas de antes de entrar en la app (bienvenida, login, verificar el correo): `[idioma, cambiarIdioma]`. Si al empezar
+// los textos del guardado no están (el arranque no los ha podido traer, o se ha cambiado en otra pestaña), sale en español hasta que llegan.
+function useIdiomaDeEntrada() {
+  const [guardado] = useState(() => leerIdiomaGuardado());
+  const [idioma, setIdioma] = useState(() => (sePuedePintar(guardado) ? guardado : DEFAULT_IDIOMA));
+  const elegido = React.useRef(guardado);
   // <html lang> al día con el idioma elegido (lectores de pantalla, guiones, traductor del navegador): el de
   // index.html es fijo («es»). Dentro de la app lo pone app.jsx.
   // Los correos que manda Firebase (cambiar la contraseña, verificar el email) salen en `auth.languageCode`:
@@ -1280,10 +1287,30 @@ function LoggedOutFlow() {
     auth.languageCode = idioma;
   }, [idioma]);
 
+  // Cada idioma es un archivo (logica/i18n.js): la pantalla cambia cuando ha llegado. Si mientras tanto se ha elegido otro, manda el
+  // último; si no llega (sin conexión y sin copia), se queda como estaba.
+  const poner = React.useCallback((nuevo) => {
+    elegido.current = nuevo;
+    traerIdioma(nuevo).then((listo) => {
+      if (listo && elegido.current === nuevo) setIdioma(nuevo);
+    });
+  }, []);
+  React.useEffect(() => { poner(guardado); }, [guardado, poner]);
+
   function cambiarIdioma(nuevo) {
-    setIdioma(nuevo);
     guardarIdiomaLocal(nuevo);
+    poner(nuevo);
   }
+  return [idioma, cambiarIdioma];
+}
+
+// Envuelve el login: primero la bienvenida, y solo al pulsar "Iniciar sesión" aparece el formulario real.
+// El idioma elegido aquí (o el recordado de la última vez) se comparte entre ambas pantallas y se
+// guarda en localStorage, para que sobreviva a un cierre de sesión y sirva de punto de partida al
+// crear una cuenta nueva (ver migrateData/ProfileOnboarding en app.jsx).
+function LoggedOutFlow() {
+  const [showLogin, setShowLogin] = useState(false);
+  const [idioma, cambiarIdioma] = useIdiomaDeEntrada();
 
   return showLogin
     ? <LoginScreen idioma={idioma} onChangeIdioma={cambiarIdioma} />
@@ -1651,7 +1678,7 @@ async function enviarVerificacion(user) {
 }
 
 function VerificarCorreoScreen({ user, onVerificado }) {
-  const [idioma, setIdioma] = useState(() => leerIdiomaGuardado());
+  const [idioma, cambiarIdioma] = useIdiomaDeEntrada();
   const [enviadoEn, setEnviadoEn] = useState(() => leerEnvioVerificacion(user.uid));
   const [ahora, setAhora] = useState(() => Date.now());
   const [estado, setEstado] = useState(""); // "" | enviando | comprobando
@@ -1659,15 +1686,6 @@ function VerificarCorreoScreen({ user, onVerificado }) {
   const [mensaje, setMensaje] = useState(null);
   const entrado = React.useRef(false);
 
-  React.useEffect(() => {
-    document.documentElement.lang = idioma;
-    auth.languageCode = idioma;
-  }, [idioma]);
-
-  function cambiarIdioma(nuevo) {
-    setIdioma(nuevo);
-    guardarIdiomaLocal(nuevo);
-  }
 
   async function enviar() {
     setEstado("enviando");
@@ -1819,7 +1837,10 @@ function LoadingScreen() {
 // Se reutiliza SIEMPRE el mismo "root" de React (login, carga, o la app real),
 // para evitar el problema de montar dos raíces distintas sobre el mismo hueco del DOM.
 const root = ReactDOM.createRoot(document.getElementById("root"));
-root.render(React.createElement(LoadingScreen));
+// Los textos del idioma guardado se esperan antes de pintar nada y antes de mirar si hay sesión (abajo): si no, la primera pantalla saldría un
+// momento en español. Con el español no hay nada que esperar. Si no llegan, o tardan demasiado, se sigue en español.
+const idiomaDelArranque = traerIdiomaConTope(leerIdiomaGuardado());
+idiomaDelArranque.then(() => root.render(React.createElement(LoadingScreen)));
 
 // La interfaz (app.jsx y los archivos de ui/) se descarga y se prepara una sola vez, con
 // cargador-ui.js, y solo se ejecuta cuando window.storage ya está listo (tras iniciar sesión). Si falla, se olvida: al volver
@@ -1965,13 +1986,17 @@ let sesionArranque = 0;
 function asegurarConsentimientos(user, mod) {
   const sesion = sesionArranque;
   const vigente = () => sesion === sesionArranque && esLaCuentaDeAhora(user.uid);
+  // Puede no ser el del arranque: se ha podido cambiar después en otra pestaña. Aquí se firma, así que se esperan sus textos.
   const idioma = leerIdiomaGuardado();
+  const textos = traerIdiomaConTope(idioma);
   // Si la pantalla de error ya está a la vista, sus reintentos la dejan ahí (su botón dice «Cargando…» y sigue «Cerrar
   // sesión»), como la de la carga de los datos; si no, enseñan «Cargando…» (revisión del arreglo de la carga inicial, S5).
   let errorALaVista = false;
   const pintar = (props) => {
     errorALaVista = !!props.error;
-    root.render(React.createElement(mod.PantallaAntesDeEmpezar, { idioma, onReintentar: comprobar, ...props }));
+    // Si los textos no han llegado a tiempo, en español, y así se queda hasta firmar: lo que se acepta no puede cambiar de idioma a medias.
+    const conTextos = sePuedePintar(idioma) ? idioma : DEFAULT_IDIOMA;
+    root.render(React.createElement(mod.PantallaAntesDeEmpezar, { idioma: conTextos, onReintentar: comprobar, ...props }));
   };
   let terminar;
   const listo = new Promise((resolver) => { terminar = resolver; });
@@ -2008,6 +2033,7 @@ function asegurarConsentimientos(user, mod) {
 
   async function comprobar() {
     const leido = await leerConReintentos();
+    await textos;
     if (!leido || !vigente()) return;
     if (leido.error) {
       const e = leido.error;
@@ -2092,7 +2118,7 @@ async function entrarEnLaApp(user) {
   root.render(React.createElement(mod.default));
 }
 
-onAuthStateChanged(auth, async (user) => {
+async function alCambiarLaSesion(user) {
   // Se ha entrado o salido: empieza otra sesión del buzón de avisos, y lo que quede en su fila de la anterior ya no
   // toca nada (sesionBuzon, sigueVigente). Lo mismo para la comprobación de las firmas (sesionArranque).
   sesionBuzon++;
@@ -2130,4 +2156,6 @@ onAuthStateChanged(auth, async (user) => {
     return;
   }
   await entrarEnLaApp(user);
-});
+}
+
+idiomaDelArranque.then(() => onAuthStateChanged(auth, alCambiarLaSesion));

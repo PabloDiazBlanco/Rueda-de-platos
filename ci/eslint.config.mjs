@@ -46,8 +46,10 @@ async function cargarDeLaApp(ruta, para) {
 
 // ---------- Datos de la app que necesitan las reglas ----------
 
-// Los cinco diccionarios, del mismo logica/i18n.js que usa la app.
+// Los cinco diccionarios, del mismo logica/i18n.js que usa la app (cada uno es un archivo, que trae él).
 const i18n = await cargarDeLaApp("logica/i18n.js", "mirar las claves de texto");
+const llegados = await i18n.cargarTodosLosIdiomas();
+if (llegados.includes(false)) throw new Error("ci/eslint.config.mjs no ha podido cargar los textos de algún idioma: ¿tiene un error de sintaxis algún logica/i18n-<idioma>.js?");
 const diccionarios = Object.fromEntries(
   i18n.IDIOMAS_DISPONIBLES.map(({ key }) => [key, new Set(i18n.clavesDeIdioma(key))]),
 );
@@ -295,6 +297,12 @@ export default [
         },
       ],
     },
+  },
+
+  {
+    // La excepción: logica/i18n.js trae los textos de cada idioma por su ruta (el porqué, en su cabecera).
+    files: ["logica/i18n.js"],
+    rules: { "no-restricted-imports": ["error", { patterns: [{ regex: "^(?!\\./i18n-(?:es|en|ca|gl|eu)\\.js$)", message: "logica/i18n.js solo importa los textos de los idiomas (./i18n-<idioma>.js)." }] }] },
   },
 
   // ui/: lo de la interfaz.

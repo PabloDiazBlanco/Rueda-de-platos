@@ -5,7 +5,7 @@
 // modo privado de algunos navegadores; un import usado al cargar el módulo vale undefined si hay un ciclo).
 //
 // El plugin se crea con `crearPlugin({ diccionarios, coloresTema, … })`, porque algunas reglas necesitan datos de la app:
-// los cinco diccionarios de logica/i18n.js, los colores del tema de Shell, los códigos de error... Los lee eslint.config.mjs al arrancar;
+// los cinco diccionarios (logica/i18n-<idioma>.js), los colores del tema de Shell, los códigos de error... Los lee eslint.config.mjs al arrancar;
 // las pruebas (reglas-eslint.test.mjs) le pasan unos de juguete.
 //
 // Cada mensaje dice qué hacer, no solo qué está mal: quien lo lea en GitHub no tiene por qué saberse CLAUDE.md.
@@ -120,7 +120,7 @@ function reglaClaveI18n(diccionarios) {
   return {
     meta: {
       type: "problem",
-      docs: { description: "Toda clave de t(idioma, \"…\") existe en los cinco diccionarios de logica/i18n.js" },
+      docs: { description: "Toda clave de t(idioma, \"…\") existe en los cinco diccionarios (logica/i18n-<idioma>.js)" },
       schema: [],
     },
     create(context) {
@@ -135,8 +135,8 @@ function reglaClaveI18n(diccionarios) {
               node: nodoClave,
               message:
                 patron.exacta !== undefined
-                  ? "La clave «{{clave}}» no está en el diccionario español de logica/i18n.js: en pantalla saldría el nombre de la clave. Añádela en los cinco idiomas (es, en, ca, gl, eu)."
-                  : "Ninguna clave del diccionario español encaja con «{{clave}}» (lo variable, «…»): ¿está bien escrito el trozo fijo? Las claves van en los cinco idiomas de logica/i18n.js.",
+                  ? "La clave «{{clave}}» no está en el diccionario español (logica/i18n-es.js): en pantalla saldría el nombre de la clave. Añádela en los cinco idiomas (es, en, ca, gl, eu)."
+                  : "Ninguna clave del diccionario español encaja con «{{clave}}» (lo variable, «…»): ¿está bien escrito el trozo fijo? Las claves van en los cinco idiomas (logica/i18n-<idioma>.js).",
               data: { clave: patron.texto },
             });
             continue;
@@ -151,7 +151,7 @@ function reglaClaveI18n(diccionarios) {
             context.report({
               node: nodoClave,
               message:
-                "Falta el texto en {{donde}}: {{claves}}. En ese idioma saldría en español; todo texto nuevo va en los cinco diccionarios de logica/i18n.js (CLAUDE.md).",
+                "Falta el texto en {{donde}}: {{claves}}. En ese idioma saldría en español; todo texto nuevo va en los cinco diccionarios (logica/i18n-<idioma>.js) (CLAUDE.md).",
               data: {
                 donde: faltan.map((f) => f.idioma).join(", "),
                 claves: [...new Set(faltan.flatMap((f) => f.sinTexto))].slice(0, 4).map((k) => `«${k}»`).join(", "),
@@ -547,7 +547,7 @@ function reglaTextoEnJsx(permitidos) {
         context.report({
           node: nodo,
           message:
-            "Texto suelto en la interfaz («{{texto}}»): saldría igual en los cinco idiomas. Va como clave en los diccionarios de logica/i18n.js y se pinta con t(idioma, \"clave\") (CLAUDE.md). Si es una unidad o una marca, que no se traduce, añádela a TEXTOS_QUE_NO_SE_TRADUCEN de ci/eslint.config.mjs.",
+            "Texto suelto en la interfaz («{{texto}}»): saldría igual en los cinco idiomas. Va como clave en los diccionarios (logica/i18n-<idioma>.js) y se pinta con t(idioma, \"clave\") (CLAUDE.md). Si es una unidad o una marca, que no se traduce, añádela a TEXTOS_QUE_NO_SE_TRADUCEN de ci/eslint.config.mjs.",
           data: { texto: limpio.length > 60 ? limpio.slice(0, 57) + "…" : limpio },
         });
       }

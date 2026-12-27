@@ -1,12 +1,13 @@
-const CACHE_NAME = "fooddraft-v53";
+const CACHE_NAME = "fooddraft-v55";
 // Las páginas legales van también: se enlazan desde la app (Ajustes, alta) y tienen que abrirse sin conexión
-// (solo usan logica/i18n.js, que ya está en la lista).
+// (solo usan logica/i18n.js y sus textos, que ya están en la lista).
 const FILES_TO_CACHE = [
   "./", "./index.html", "./app.jsx", "./auth-bootstrap.jsx", "./cargador-ui.js", "./ui/archivos.json",
   "./manifest.json", "./icon.svg", "./privacidad.html", "./terminos.html",
   "./logica/comun.js", "./logica/macros.js", "./logica/seleccion.js", "./logica/comida-calculo.js",
   "./logica/objetivos.js", "./logica/menu-generador.js", "./logica/peso.js", "./logica/salud-publica.js",
-  "./logica/resumen-mensual.js", "./logica/i18n.js", "./logica/datos-iniciales.js", "./logica/cuestionario.js",
+  "./logica/resumen-mensual.js", "./logica/i18n.js", "./logica/i18n-es.js", "./logica/i18n-en.js", "./logica/i18n-ca.js", "./logica/i18n-gl.js", "./logica/i18n-eu.js",
+  "./logica/datos-iniciales.js", "./logica/cuestionario.js",
   "./logica/migraciones.js", "./logica/despensa.js", "./logica/lista-compra-neta.js",
   "./logica/nevera.js", "./logica/entreno-ejercicios.js", "./logica/entreno-nombres.js",
   "./logica/entreno-calculo.js", "./logica/entreno-plan.js", "./logica/entreno-sesion.js", "./logica/entreno-almacen.js", "./logica/entreno-operaciones.js", "./logica/menu-operaciones.js", "./logica/menu-fechas.js", "./logica/despensa-operaciones.js",

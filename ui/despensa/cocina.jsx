@@ -11,8 +11,9 @@
 // estante, lo que guarda de verdad la despensa; 2) pared, azulejos, encimera y muebles, solo decorado;
 // 3) la vitrocerámica, que enciende un fuego y lleva a «¿Qué cocino?» (solo navegando: esa pantalla es
 // la de siempre, premium o con su aviso), y el grifo, que suelta una gota al tocarlo.
-// Desde el 26-oct-2026 hay además tres detalles que se tocan solo por jugar (ui/despensa/detalles.jsx): el
-// frutero de la repisa de encima de la vitro, la planta con su mosca y la lámpara que oscila.
+// Desde el 26-oct-2026 hay además tres detalles que se tocan (ui/despensa/detalles.jsx): el frutero de la repisa de encima de la vitro
+// (desde dic-2026, al tocarlo se añade fruta) y, solo por jugar, la planta con su mosca y la lámpara que oscila.
+// Que la vitro lleva a «¿Qué cocino?» no se adivina: un rótulo pequeño lo dice hasta que se usa la primera vez (decisión de Pablo, dic-2026).
 // Además, el mueble de debajo del fregadero se abre como la nevera y guarda la lista de limpieza y cosas
 // de casa (ui/despensa/fregadero.jsx).
 //
@@ -36,6 +37,7 @@ import {
 import { PanelZona } from "./panel.jsx";
 import { PanelFregadero } from "./fregadero.jsx";
 import { DetallesCocina } from "./detalles.jsx";
+import { AnadirAlimentoModal } from "./anadir.jsx";
 
 // Tiempos de la animación (ms). La puerta tarda en abrirse ABRIR_PUERTA y el panel aparece poco antes
 // de que termine el rebote, para que no se note una espera; el estante solo «late» un momento.
@@ -48,6 +50,8 @@ const ANGULO_ABIERTA = -112;
 // El fuego de la vitrocerámica se ve encendido este rato antes de cambiar de pantalla.
 const FUEGO_ANTES_DE_IR = 420;
 const DURACION_GOTA = 650;
+// La fruta da su saltito antes de que se abra «Añadir».
+const SALTO_DE_LA_FRUTA = 420;
 // La gota llega al fregadero a este tiempo (su caída dura 480 ms, ver FondoCocina): entonces sube el agua.
 const LLEGA_GOTA = 520;
 // Cuántas gotas llenan la botella (cada una, la misma cantidad: una octava parte).
@@ -57,6 +61,8 @@ const GOTAS_PARA_LLENAR = 8;
 const VUELCO_TRAS_ABRIR = 320;
 const RECOGER = 460;
 const CLAVE_AGUA = "fooddraft:agua-fregadero";
+// Si ya se ha ido a «¿Qué cocino?» desde la vitro en este aparato: entonces su rótulo sobra.
+const CLAVE_VITRO_USADA = "fooddraft:vitro-usada";
 
 // Dónde va cada pieza de la escena, en unidades del dibujo de la cocina (ESCENA_ANCHO × ESCENA_ALTO,
 // ver FondoCocina). La nevera, a la derecha y de pie sobre el suelo: su puerta gira sobre la bisagra de
@@ -102,6 +108,23 @@ function guardarAgua(n) {
   }
 }
 
+// Sin almacenamiento, el rótulo sale cada vez que se abre la cocina: mejor de más que de menos.
+function leerVitroUsada() {
+  try {
+    return localStorage.getItem(CLAVE_VITRO_USADA) === "1";
+  } catch (e) {
+    return false;
+  }
+}
+
+function guardarVitroUsada() {
+  try {
+    localStorage.setItem(CLAVE_VITRO_USADA, "1");
+  } catch (e) {
+    // sin almacenamiento, el rótulo volverá a salir la próxima vez
+  }
+}
+
 function prefiereMenosMovimiento() {
   try {
     return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -116,6 +139,8 @@ export function VistaDibujo({ data, despensa, tema, idioma, onIrACocinar }) {
   const [estantePulsado, setEstantePulsado] = useState(false);
   const [panel, setPanel] = useState(null);
   const [fuego, setFuego] = useState(false);
+  const [vitroUsada, setVitroUsada] = useState(leerVitroUsada);
+  const [frutero, setFrutero] = useState(null); // null | "salta" | "abierto"
   const [gota, setGota] = useState(null); // null | "arriba" | "abajo"
   const [agua, setAgua] = useState(leerAgua);
   const [derrame, setDerrame] = useState(null); // null | "lleno" | "charco" | "recogiendo"
@@ -124,6 +149,9 @@ export function VistaDibujo({ data, despensa, tema, idioma, onIrACocinar }) {
   const aguaRef = useRef(agua);
   const derrameRef = useRef(null);
   const temporizadores = useRef([]);
+  // Algo se está abriendo (una puerta, el estante, el fuego, el frutero) o está abierto. En una ref y no en el estado: dos toques seguidos en dos
+  // sitios llegan antes de que se vuelva a pintar, y abrían los dos.
+  const ocupada = useRef(false);
 
   useEffect(() => () => temporizadores.current.forEach(clearTimeout), []);
 
@@ -137,9 +165,26 @@ export function VistaDibujo({ data, despensa, tema, idioma, onIrACocinar }) {
   }
 
   function irACocinar() {
-    if (panel || fuego) return;
+    if (ocupada.current) return;
+    ocupada.current = true;
     setFuego(true);
+    setVitroUsada(true);
+    guardarVitroUsada();
     luego(onIrACocinar, FUEGO_ANTES_DE_IR);
+  }
+
+  // Desde el toque hasta que se abre «Añadir» pasa el saltito de la fruta: entretanto, una capa invisible tapa toda la pantalla (abajo), porque el
+  // botón «Añadir» de arriba no es de la cocina y abriría otra ventana igual.
+  function anadirFruta() {
+    if (ocupada.current) return;
+    ocupada.current = true;
+    setFrutero("salta");
+    luego(() => setFrutero("abierto"), SALTO_DE_LA_FRUTA);
+  }
+
+  function cerrarFrutero() {
+    ocupada.current = false;
+    setFrutero(null);
   }
 
   function cambiarDerrame(fase) {
@@ -192,7 +237,8 @@ export function VistaDibujo({ data, despensa, tema, idioma, onIrACocinar }) {
   }
 
   function abrir(zona) {
-    if (panel) return;
+    if (ocupada.current) return;
+    ocupada.current = true;
     if (zona === "despensa") {
       setEstantePulsado(true);
       luego(() => setPanel("despensa"), PANEL_TRAS_ESTANTE);
@@ -205,6 +251,7 @@ export function VistaDibujo({ data, despensa, tema, idioma, onIrACocinar }) {
   // Lo llama el panel cuando ya se ha desvanecido: entonces se cierran las puertas (y vuelve el estante).
   // Con el charco en el suelo, la del fregadero se queda abierta hasta recogerlo.
   function alCerrarPanel() {
+    ocupada.current = false;
     setPanel(null);
     luego(() => {
       setPuertas({ nevera: false, congelador: false, fregadero: !!derrameRef.current });
@@ -237,10 +284,19 @@ export function VistaDibujo({ data, despensa, tema, idioma, onIrACocinar }) {
         />
 
         <button onClick={abrirGrifo} aria-label={t(idioma, "despensa.grifo")} style={{ ...botonInvisible, ...en(GRIFO.x, GRIFO.y, GRIFO.w, GRIFO.h) }} />
-        <button onClick={irACocinar} aria-label={t(idioma, "despensa.abrir.cocinar")} style={{ ...botonInvisible, ...en(VITRO.x, VITRO.y, VITRO.w, VITRO.h) }} />
+        <button
+          onClick={irACocinar}
+          aria-label={`${vitroUsada ? "" : `${t(idioma, "nav.queCocino")} `}${t(idioma, "despensa.abrir.cocinar")}`}
+          style={{ ...botonInvisible, ...en(VITRO.x, VITRO.y, VITRO.w, VITRO.h) }}
+        >
+          {!vitroUsada && <RotuloVitro idioma={idioma} />}
+        </button>
 
-        {/* El frutero de la repisa, la planta y la lámpara: juguetes que se mueven al tocarlos. */}
-        <DetallesCocina tema={tema} reducido={reducido} frutas={despensa.frutero()} bloqueado={!!panel} idioma={idioma} />
+        {/* El frutero de la repisa, la planta y la lámpara: se mueven al tocarlos, y el frutero abre además «Añadir». */}
+        <DetallesCocina
+          tema={tema} reducido={reducido} frutas={despensa.frutero()} bloqueado={!!panel || !!frutero} idioma={idioma}
+          onAnadirFruta={anadirFruta}
+        />
 
         <button
           onClick={() => abrir("despensa")}
@@ -251,7 +307,7 @@ export function VistaDibujo({ data, despensa, tema, idioma, onIrACocinar }) {
             transition: reducido ? "none" : "transform 220ms cubic-bezier(.3,1.6,.5,1)",
           }}
         >
-          <Estante tema={tema} huecos={huecosDespensa} />
+          <Estante tema={tema} huecos={huecosDespensa.filter((h) => h.clave !== "frutero")} />
         </button>
 
         {/* El mueble de debajo del fregadero: su puerta se abre como las de la nevera, pero con la
@@ -331,6 +387,10 @@ export function VistaDibujo({ data, despensa, tema, idioma, onIrACocinar }) {
         {derrame === "charco" ? t(idioma, "despensa.charco.ayuda") : t(idioma, "despensa.tocaParaAbrir")}
       </p>
 
+      {frutero === "salta" && <div style={{ position: "fixed", inset: 0, zIndex: 50 }} />}
+      {frutero === "abierto" && (
+        <AnadirAlimentoModal data={data} despensa={despensa} carpetaPrimero="frutas" onClose={cerrarFrutero} idioma={idioma} />
+      )}
       {panel === "fregadero" && (
         <PanelFregadero
           despensa={despensa} tema={tema} reducido={reducido} nivelAgua={agua / GOTAS_PARA_LLENAR} onCerrar={alCerrarPanel} idioma={idioma}
@@ -340,6 +400,27 @@ export function VistaDibujo({ data, despensa, tema, idioma, onIrACocinar }) {
         <PanelZona zona={panel} despensa={despensa} data={data} tema={tema} reducido={reducido} onCerrar={alCerrarPanel} idioma={idioma} />
       )}
     </>
+  );
+}
+
+// El rótulo de la vitro, debajo de ella, sobre el mueble. Va dentro de su botón: tocarlo es tocar la vitro. Mientras sale, el nombre
+// del botón empieza por él (quien maneja el móvil con la voz dice lo que lee). Es un SVG con las unidades de la escena, no texto normal: así encoge con la cocina en un móvil estrecho y no
+// se mete debajo de la nevera, que está pegada (el texto más largo de los cinco idiomas, el inglés, cabe en el ancho de la vitro).
+const ROTULO_ALTO = 18;
+function RotuloVitro({ idioma }) {
+  return (
+    <svg
+      viewBox={`0 0 ${VITRO.w} ${ROTULO_ALTO}`} aria-hidden="true"
+      style={{ position: "absolute", top: "100%", left: 0, width: "100%", display: "block" }}
+    >
+      <rect x="0.5" y="0.5" width={VITRO.w - 1} height={ROTULO_ALTO - 1} rx={(ROTULO_ALTO - 1) / 2} fill="var(--card)" stroke="var(--line)" />
+      <text
+        x={VITRO.w / 2} y={ROTULO_ALTO / 2 + 3.6} textAnchor="middle" fill="var(--green-dark)"
+        style={{ fontFamily: FUENTE_TEXTO, fontSize: 10.5, fontWeight: 700 }}
+      >
+        {t(idioma, "nav.queCocino")}
+      </text>
+    </svg>
   );
 }
 

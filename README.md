@@ -107,7 +107,7 @@ Rueda-de-platos/
 │   ├── entreno-almacen.js, entreno-importar.js   entrenos por meses, índice y cola; importar CSV
 │   ├── gimnasio.js                               el gimnasio dibujado de FitDraft
 │   ├── exportacion.js, xlsx.js, zip.js           «Descargar mis datos»: todo en un ZIP (JSON, Excel y CSV)
-│   └── i18n.js                                   diccionario de textos ES/EN/CA/GL/EU
+│   └── i18n.js, i18n-<idioma>.js                 los textos, un archivo por idioma (ES/EN/CA/GL/EU)
 │
 ├── functions/                       Cloud Functions de Firebase (Node 22, proyecto aparte)
 │   ├── index.js                       reexporta las funciones y fija el techo de instancias

@@ -17,8 +17,9 @@ import {
   despensaVacia, migrarDespensa, anadirItem, editarItem, quitarAlimento, menuEstaConfirmado, confirmarMenu,
   quitarConfirmacion, descontarComida, devolverComida, marcarComprado, desmarcarComprado,
   sellarCambios, racionMedia, alertasStock, anadirLimpieza, alternarLimpieza, quitarLimpieza, quitarLimpiezaComprada,
-  resumenDespensaParaIA,
+  resumenDespensaParaIA, zonasDe, nombreDeZona,
 } from "despensa";
+import { opComprar } from "despensa-operaciones";
 import { necesidadesComida, calcularListaNeta } from "lista-compra-neta";
 import { esBebida, huecoDe, formaDe, repartirEnHuecos, dibujoPropio, frutasDelFrutero } from "nevera";
 import { t, tieneTraduccion, clavesDeIdioma, IDIOMAS_DISPONIBLES } from "i18n";
@@ -115,6 +116,9 @@ import { gruposFechaDelMenu } from "./fecha-menu-pruebas.js";
 import { gruposSuenoPasos } from "./sueno-pasos-pruebas.js";
 import { gruposPeriodoNube } from "./periodo-nube-pruebas.js";
 import { gruposEntrenoPlan } from "./entreno-plan-pruebas.js";
+import { gruposSeriesCalentamiento } from "./series-calentamiento-pruebas.js";
+import { gruposIdiomas } from "./idiomas-pruebas.js";
+import { gruposBorrarAlimento } from "./borrar-alimento-pruebas.js";
 import { congelar } from "sincro-sellos";
 import { VERSION_COLA } from "sincro-cola";
 
@@ -1263,6 +1267,23 @@ export function crearGrupos(mod, carga) {
           },
         },
         {
+          nombre: "La fruta comprada va al frutero; la que estaba acabada en la nevera vuelve allí, y la verdura, a la nevera",
+          ejecutar: () => {
+            const de = (id) => FOODS_SEED.find((f) => f.id === id);
+            const fila = (id) => ({ key: id, foodId: id, sinCantidad: true, comprar: 0 });
+            const zonas = (id, items) => {
+              const d = { ...despensaVacia(), menuConfirmadoId: "m1", items };
+              return marcarComprado(d, fila(id), de(id)).items.map((i) => `${i.zona}:${i.tengo}`).join(",");
+            };
+            const enNevera = [{ id: "a", foodId: "f_uvas", zona: "nevera", tengo: false }];
+            const deLaPantalla = (id) => opComprar(despensaVacia(), fila(id), de(id), { fecha: HOY }).args.zona;
+            return comparar(
+              { uvas: zonas("f_uvas", []), uvasAcabadas: zonas("f_uvas", enNevera), tomate: zonas("f_tomate", []), operacion: ["f_uvas", "f_tomate", "f_arroz_basmati"].map(deLaPantalla).join(",") },
+              { uvas: "despensa:true", uvasAcabadas: "nevera:true", tomate: "nevera:true", operacion: "despensa,nevera,despensa" }
+            );
+          },
+        },
+        {
           nombre: "Confirmar guarda el menú; generar otro lo deja en borrador y «Deshacer» lo recupera",
           ejecutar: () => {
             const { menu } = escenarioDespensa();
@@ -1486,10 +1507,11 @@ export function crearGrupos(mod, carga) {
               {
                 arroz: huecoDe(f("f_arroz_basmati"), "despensa"), garbanzos: huecoDe(f("f_garbanzos_cocidos"), "despensa"), atun: huecoDe(f("f_atun"), "despensa"),
                 aceite: huecoDe(f("f_aove"), "despensa"), pan: huecoDe(f("f_pan_molde"), "despensa"), patata: huecoDe(f("f_patata"), "despensa"),
+                manzana: huecoDe(f("f_manzana"), "despensa"),
                 polloCongelado: huecoDe(f("f_pechuga_pollo"), "congelador"), fresas: huecoDe(f("f_fresas"), "congelador"), panCongelado: huecoDe(f("f_pan_molde"), "congelador"),
                 sinAlimento: huecoDe(null, "nevera"),
               },
-              { arroz: "cereales", garbanzos: "conservas", atun: "conservas", aceite: "aceites", pan: "pan", patata: "pan", polloCongelado: "carne", fresas: "frutaVerdura", panCongelado: "otros", sinAlimento: "otros" }
+              { arroz: "cereales", garbanzos: "conservas", atun: "conservas", aceite: "aceites", pan: "pan", patata: "pan", manzana: "frutero", polloCongelado: "carne", fresas: "frutaVerdura", panCongelado: "otros", sinAlimento: "otros" }
             );
           },
         },
@@ -1526,10 +1548,12 @@ export function crearGrupos(mod, carga) {
                 puerta: nevera.find((h) => h.clave === "puerta").entradas.map((e) => e.forma).join(","),
                 conOtros: conOtros.map((h) => h.clave).join(","),
                 despensa: repartirEnHuecos(items, foods, "despensa").map((h) => `${h.clave}:${h.entradas.length}`).join(","),
+                conFruta: repartirEnHuecos([...items, { id: "6", foodId: "f_pera", zona: "despensa", tengo: false }], foods, "despensa").map((h) => `${h.clave}:${h.entradas.length}`).join(","),
               },
               {
                 huecos: "puerta,lacteos,carne,embutido,frutaVerdura", lacteos: "3,1", puerta: "huevos",
                 conOtros: "puerta,lacteos,carne,embutido,otros,frutaVerdura", despensa: "cereales:1,conservas:0,aceites:0,pan:0",
+                conFruta: "cereales:1,conservas:0,aceites:0,pan:0,frutero:1",
               }
             );
           },
@@ -1562,7 +1586,8 @@ export function crearGrupos(mod, carga) {
           },
         },
         {
-          nombre: "Frutero: la fruta que queda en la nevera o la despensa, sin la congelada ni repetidas, como mucho 5",
+          // Decisión de Pablo (dic-2026): cada fruta se ve donde se ha puesto. Antes, el frutero enseñaba también la de la nevera.
+          nombre: "Frutero: la fruta que se ha puesto en él y queda, sin la de la nevera ni la congelada, como mucho 5",
           ejecutar: () => {
             const items = [
               { id: "1", foodId: "f_manzana", zona: "nevera", tengo: true },
@@ -1571,9 +1596,11 @@ export function crearGrupos(mod, carga) {
               { id: "4", foodId: "f_pera", zona: "nevera", tengo: false },
               { id: "5", foodId: "f_platano", zona: "despensa", gramos: 400 },
               { id: "6", foodId: "f_tomate", zona: "nevera", tengo: true },
-              { id: "7", foodId: "f_uvas", zona: "nevera", gramos: 0 },
+              { id: "7", foodId: "f_uvas", zona: "despensa", gramos: 0 },
+              { id: "8", foodId: "f_naranja", zona: "nevera", tengo: true },
+              { id: "9", foodId: "f_arroz_basmati", zona: "despensa", gramos: 500 },
             ];
-            const muchas = ["f_manzana", "f_platano", "f_naranja", "f_pera", "f_fresas", "f_uvas"].map((id, i) => ({ id: String(i), foodId: id, zona: "nevera", tengo: true }));
+            const muchas = ["f_manzana", "f_platano", "f_naranja", "f_pera", "f_fresas", "f_uvas"].map((id, i) => ({ id: String(i), foodId: id, zona: "despensa", tengo: true }));
             return comparar(
               {
                 frutas: frutasDelFrutero(items, FOODS_SEED, FOODS_SEED).map((e) => e.food.id).join(","),
@@ -1582,6 +1609,20 @@ export function crearGrupos(mod, carga) {
                 vacio: frutasDelFrutero([], FOODS_SEED, FOODS_SEED).length,
               },
               { frutas: "f_manzana,f_platano", dibujo: "f_manzana", cuantas: 5, vacio: 0 }
+            );
+          },
+        },
+        {
+          nombre: "Dónde se puede poner cada cosa: la fruta, en el frutero o la nevera; la que ya está congelada no pierde su sitio",
+          ejecutar: () => {
+            const [uvas, arroz] = ["f_uvas", "f_arroz_basmati"].map((id) => FOODS_SEED.find((x) => x.id === id));
+            const nombres = (food, actual) => zonasDe(food, actual).map((z) => nombreDeZona(food, z)).join(",");
+            return comparar(
+              { uvas: nombres(uvas), uvasEnNevera: nombres(uvas, "nevera"), uvasCongeladas: nombres(uvas, "congelador"), arroz: nombres(arroz), sinAlimento: nombres(null, "despensa") },
+              {
+                uvas: "frutero,nevera", uvasEnNevera: "frutero,nevera", uvasCongeladas: "frutero,nevera,congelador",
+                arroz: "despensa,nevera,congelador", sinAlimento: "despensa,nevera,congelador",
+              }
             );
           },
         },
@@ -1620,6 +1661,9 @@ export function crearGrupos(mod, carga) {
     ...gruposSuenoPasos(),
     ...gruposPeriodoNube(),
     ...gruposEntrenoPlan(),
+    ...gruposSeriesCalentamiento(),
+    ...gruposIdiomas(),
+    ...gruposBorrarAlimento(),
     ...gruposSincronizacion(),
     ...gruposSincronizacionDatos(),
     ...gruposSincronizacionApp(),

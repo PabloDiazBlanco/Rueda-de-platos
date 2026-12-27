@@ -5,7 +5,7 @@
 // enseñan sus kcal de verdad junto a las del menú. Debajo de los dos, el enlace «No la hice» (ui/menu/no-la-hice.jsx).
 import React, { useState } from "react";
 import { Check, ThumbsUp, ThumbsDown, Pencil } from "lucide-react";
-import { fmt } from "macros";
+import { filasSinAlimento, fmt } from "macros";
 import { RULE_LEVELS } from "seleccion";
 import { mealComponents, mealTotals, ingredientePorNombre } from "comida-calculo";
 import { uid } from "comun";
@@ -185,6 +185,9 @@ export function MealDetailModal({ meal, data, onUpdateMeal, onUpsertRule, onClos
                   <div style={{ fontSize: 11, color: "var(--ink-soft)", marginTop: 2 }}>
                     {c.macros ? `${fmt(c.macros.gramos)} g` : t(idioma, "mealDetail.sinDatos")}
                   </div>
+                )}
+                {filasSinAlimento(data, c.ingredient) > 0 && (
+                  <div style={{ fontSize: 11, fontWeight: 700, color: "var(--rust)", marginTop: 2 }}>{t(idioma, "plato.faltaAlimento")}</div>
                 )}
               </div>
               {!c.sinCalculo && <RacionesStepper value={c.raciones} onChange={(v) => setRaciones(c.slotKey, v)} />}

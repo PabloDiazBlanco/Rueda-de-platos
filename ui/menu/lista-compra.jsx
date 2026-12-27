@@ -85,7 +85,7 @@ function SelectorAlcance({ alcance, setAlcance, fecha, idioma }) {
 // la app — solo se olvidan cuando generas un menú nuevo (ver useMenu, ui/estado/menu.js).
 export function ListaCompraModal({ data, menu, menuWeek, fecha, listaCompra, onToggle, onClose, idioma, conCantidades = true }) {
   const [alcance, setAlcance] = useState(menuWeek || 1);
-  const items = calcularListaCompra(data, huecosDeLaCompra(menu, fecha), alcance, { conCantidades });
+  const items = calcularListaCompra(data, huecosDeLaCompra(menu, fecha), alcance, { conCantidades, idioma });
   const marcados = listaCompra.marcados || {};
 
   const grupos = {};
@@ -184,7 +184,7 @@ export function ListaCompraModal({ data, menu, menuWeek, fecha, listaCompra, onT
 export function ListaCompraNetaModal({ menu, menuWeek, fecha, despensa, onClose, idioma }) {
   const [alcance, setAlcance] = useState(menuWeek || 1);
   const [verEnCasa, setVerEnCasa] = useState(false);
-  const filas = despensa.listaNeta(alcance);
+  const filas = despensa.listaNeta(alcance, idioma);
   const confirmado = despensa.confirmado;
 
   const hayQueComprar = (f) => f.comprado || (f.sinCantidad ? f.comprar : f.comprar > 0);

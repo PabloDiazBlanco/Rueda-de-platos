@@ -17,6 +17,7 @@ import {
 } from "comidas-meses";
 import { motorDeLaSesion, hacerConMotor } from "./motor.js";
 import { registrarError } from "../comun/registrar.js";
+import { useIdiomaCargado, traerIdiomaConTope } from "../comun/idioma-cargado.js";
 
 export const STORAGE_KEY = CLAVE_DATOS;
 
@@ -105,7 +106,7 @@ export function useDatos() {
   // hay un perfil real con idioma propio, ese manda. `idiomaFallback` se calcula una sola vez al
   // montar, no en cada render, para no releer localStorage sin necesidad.
   const [idiomaFallback] = useState(() => leerIdiomaGuardado());
-  const idioma = (data && data.perfil && data.perfil.idioma) || idiomaFallback;
+  const idioma = useIdiomaCargado((data && data.perfil && data.perfil.idioma) || idiomaFallback);
 
   // Lo que se ve ahora: data-v1 del motor (o los datos de partida, si aún no existe) con las comidas de los dos sitios juntas.
   // null si data-v1 aún no se ha cargado. Si no ha cambiado nada (el mismo data-v1 y las mismas comidas), devuelve el mismo
@@ -402,7 +403,9 @@ export function useDatos() {
     });
     if (quitarEstadoMotor.current) quitarEstadoMotor.current();
     quitarEstadoMotor.current = typeof motor.suscribirEstado === "function" ? motor.suscribirEstado(() => revisarMudanza()) : null;
-    await sostener();
+    // Los textos del idioma del perfil, antes de pintar: en un aparato que estrena la cuenta puede no ser el que ya ha cargado el arranque.
+    const guardado = motor.valor(CLAVE_DATOS);
+    await Promise.all([sostener(), traerIdiomaConTope(guardado && guardado.perfil && guardado.perfil.idioma)]);
     pintar();
     revisarMudanza();
     apuntarDecisiones();

@@ -5,7 +5,9 @@
 // `zonaInicial` (opcional): al añadir desde dentro de la nevera dibujada, la zona que se está viendo
 // manda sobre la zona por defecto del alimento — si abres el congelador y añades pollo, es que el
 // pollo está en el congelador.
-import React, { useState } from "react";
+// `carpetaPrimero` (opcional): la carpeta del catálogo que sale la primera (la fruta, al tocar el frutero de la cocina). Entonces el
+// foco va a la lista y no al buscador: en el móvil, el teclado taparía justo lo que se quiere enseñar.
+import React, { useState, useEffect, useRef } from "react";
 import { Search, Check } from "lucide-react";
 import { getFood } from "macros";
 import { t } from "i18n";
@@ -14,9 +16,12 @@ import { ModalShell, Field, inputStyle, ModalBtn } from "../comun/modal.jsx";
 import { FUENTE_TEXTO } from "../estilos.js";
 import { MarcaAlimento, SelectorZona } from "./piezas.jsx";
 
-export function AnadirAlimentoModal({ data, despensa, onClose, idioma, zonaInicial }) {
+export function AnadirAlimentoModal({ data, despensa, onClose, idioma, zonaInicial, carpetaPrimero }) {
   const [query, setQuery] = useState("");
+  const cajaLista = useRef(null);
   const [elegido, setElegido] = useState(null);
+  // Sin foco dentro, con el teclado se seguiría por la pantalla de detrás, tapada. Cada vez que sale la lista: también al volver a ella tras añadir.
+  useEffect(() => { if (carpetaPrimero && !elegido) cajaLista.current.focus({ preventScroll: true }); }, [carpetaPrimero, elegido]);
   const [zona, setZona] = useState(zonaInicial || "despensa");
   const [gramos, setGramos] = useState("");
   const [ultimo, setUltimo] = useState(null);
@@ -24,13 +29,16 @@ export function AnadirAlimentoModal({ data, despensa, onClose, idioma, zonaInici
   const food = elegido ? getFood(data, elegido) : null;
   const conCantidad = usaCantidad(food);
   const q = query.trim().toLowerCase();
+  const detras = (f) => (carpetaPrimero && f.categoria !== carpetaPrimero ? 1 : 0);
   const resultados = (data.foods || [])
     .filter((f) => !q || f.name.toLowerCase().includes(q))
-    .sort((a, b) => a.name.localeCompare(b.name, "es"));
+    .sort((a, b) => detras(a) - detras(b) || a.name.localeCompare(b.name, "es"));
 
   function elegir(f) {
     setElegido(f.id);
-    setZona(zonaInicial || zonaPorDefecto(f));
+    // Desde el frutero, la fruta va al frutero; si se elige otra cosa, a donde suele ir.
+    const alFrutero = carpetaPrimero === "frutas" && f.categoria === "frutas";
+    setZona(zonaInicial || (alFrutero ? "despensa" : zonaPorDefecto(f)));
     setGramos("");
   }
 
@@ -55,14 +63,14 @@ export function AnadirAlimentoModal({ data, despensa, onClose, idioma, zonaInici
           <div style={{ position: "relative", marginBottom: 10 }}>
             <Search size={14} style={{ position: "absolute", left: 10, top: 11, color: "var(--ink-soft)" }} />
             <input
-              autoFocus
+              autoFocus={!carpetaPrimero}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t(idioma, "despensa.buscar")}
               style={{ ...inputStyle, paddingLeft: 32 }}
             />
           </div>
-          <div style={{ maxHeight: 300, overflowY: "auto", display: "flex", flexDirection: "column", gap: 2 }}>
+          <div ref={cajaLista} tabIndex={-1} style={{ outline: "none", maxHeight: 300, overflowY: "auto", display: "flex", flexDirection: "column", gap: 2 }}>
             {resultados.length === 0 ? (
               <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 12.5, color: "var(--ink-soft)", padding: "6px 2px" }}>{t(idioma, "despensa.sinResultados")}</div>
             ) : (
@@ -99,7 +107,7 @@ export function AnadirAlimentoModal({ data, despensa, onClose, idioma, zonaInici
             </button>
           </div>
           <Field label={t(idioma, "despensa.donde")}>
-            <SelectorZona zona={zona} onChange={setZona} idioma={idioma} />
+            <SelectorZona food={food} actual={zonaInicial} zona={zona} onChange={setZona} idioma={idioma} />
           </Field>
           {conCantidad ? (
             <Field label={t(idioma, "despensa.cantidad")}>

@@ -105,6 +105,24 @@
   }
 }
 </script>
+<!-- Los textos, que hacen falta para la primera pantalla: se piden ya, sin esperar a que se descubran uno detrás de otro. Va después del
+     importmap a propósito: antes, algunos navegadores lo dejarían sin efecto. -->
+<link rel="modulepreload" href="./logica/i18n.js" />
+<link rel="modulepreload" href="./logica/i18n-es.js" />
+<script>
+  // Y el idioma de la persona, el mismo que va a elegir leerIdiomaGuardado (logica/i18n.js), que aún no ha llegado. Si falla no pasa nada: se pide después.
+  try {
+    var idiomaDeEntrada = localStorage.getItem("fooddraft:idioma") || navigator.language.slice(0, 2).toLowerCase();
+    if (/^(en|ca|gl|eu)$/.test(idiomaDeEntrada)) {
+      var enlaceIdioma = document.createElement("link");
+      enlaceIdioma.rel = "modulepreload";
+      enlaceIdioma.href = "./logica/i18n-" + idiomaDeEntrada + ".js";
+      document.head.appendChild(enlaceIdioma);
+    }
+  } catch (e) {
+    // Sin localStorage, lo pedirá el arranque.
+  }
+</script>
 
 </head>
 <body>

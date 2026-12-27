@@ -15,11 +15,11 @@ const AQUI = path.dirname(fileURLToPath(import.meta.url));
 // fuera de OneDrive (donde `npm ci` choca con los `.bin` de solo lectura).
 export const RAIZ_APP = process.env.RAIZ_APP ? path.resolve(process.env.RAIZ_APP) : path.resolve(AQUI, "..");
 
-// Lo que se mira: los módulos de cálculo de logica/ (solo .js: no hay otra cosa ahí). Fuera, logica/i18n.js: son los
+// Lo que se mira: los módulos de cálculo de logica/ (solo .js: no hay otra cosa ahí). Fuera, logica/i18n-<idioma>.js: son los
 // diccionarios de los cinco idiomas, solo texto. Cada texto nuevo sería una línea «sin caso» y un mutante que sobrevive
 // (ningún caso compara la traducción de una frase), y el informe se llenaría de ruido en cada rama que añade una clave.
 // Que las claves existan en los cinco ya lo mira ESLint (`clave-i18n`).
-export const FUERA = new Set(["logica/i18n.js"]);
+export const FUERA = new Set(["es", "en", "ca", "gl", "eu"].map((idioma) => `logica/i18n-${idioma}.js`));
 export function seMira(rel) {
   return rel.startsWith("logica/") && rel.endsWith(".js") && !rel.slice("logica/".length).includes("/") && !FUERA.has(rel);
 }

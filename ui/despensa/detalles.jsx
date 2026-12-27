@@ -1,9 +1,9 @@
 // ---------- ui/despensa/detalles.jsx ----------
 // Los detalles que se tocan en la cocina dibujada de «¿Qué tengo?» (estética del 26-oct-2026, bloque
 // COCINA de local/ideas/esteticas/registro.md; maqueta v2-07-cocina.html). Son juguetes: no abren nada,
-// no cambian nada de la despensa y nada se guarda.
+// no cambian nada de la despensa y nada se guarda. Menos el frutero, que desde dic-2026 abre además «Añadir» con la fruta la primera.
 //
-// - El frutero, en una repisa de madera encima de la vitrocerámica: enseña la fruta que hay en casa
+// - El frutero, en una repisa de madera encima de la vitrocerámica: enseña la fruta que se ha puesto en él
 //   (frutasDelFrutero, logica/nevera.js) y al tocarlo la fruta da un saltito. Está ahí y no colgado junto
 //   al grifo para dejar libre la zona del grifo (que tiene su propio juego) y queda por encima de la vitro
 //   sin taparla, porque la vitro sigue siendo el botón que lleva a «¿Qué cocino?».
@@ -84,8 +84,8 @@ function en(x, y, w, h) {
 const botonInvisible = { padding: 0, border: "none", background: "none", cursor: "pointer" };
 
 // `frutas`: lo que da useDespensa().frutero(). `bloqueado`: con un panel abierto, los juguetes no
-// responden (igual que el grifo).
-export function DetallesCocina({ tema, reducido, frutas, bloqueado, idioma }) {
+// responden (igual que el grifo). `onAnadirFruta`: al tocar el frutero, además del saltito, se abre «Añadir» con la fruta primero.
+export function DetallesCocina({ tema, reducido, frutas, bloqueado, idioma, onAnadirFruta }) {
   const tallos = useRef(null);
   const lampara = useRef(null);
   const conoLuz = useRef(null);
@@ -114,7 +114,9 @@ export function DetallesCocina({ tema, reducido, frutas, bloqueado, idioma }) {
 
   // ---------- frutero ----------
   function tocarFrutero() {
-    if (bloqueado || reducido) return;
+    if (bloqueado) return;
+    onAnadirFruta();
+    if (reducido) return;
     frutasRef.current.forEach((el, i) => {
       if (!el || !el.animate) return;
       el.animate(
@@ -224,6 +226,7 @@ export function DetallesCocina({ tema, reducido, frutas, bloqueado, idioma }) {
           return (
             <g
               key={e.food.id}
+              data-fruta={e.food.id}
               ref={(el) => { frutasRef.current[i] = el; }}
               style={{ transformBox: "fill-box", transformOrigin: "50% 100%" }}
             >

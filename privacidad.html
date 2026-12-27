@@ -127,7 +127,11 @@
 </div>
 
 <script type="module">
-  import { t, IDIOMAS_DISPONIBLES, leerIdiomaGuardado, guardarIdiomaLocal } from "i18n";
+  import * as i18n from "i18n";
+  const { t, IDIOMAS_DISPONIBLES, leerIdiomaGuardado, guardarIdiomaLocal } = i18n;
+  // Recién publicada la app, el navegador puede dar un rato la copia de i18n.js de antes, con todos los idiomas ya dentro y sin esta función.
+  const cargarIdioma = i18n.cargarIdioma || (async () => true);
+  const cargarIdiomaConTope = i18n.cargarIdiomaConTope || cargarIdioma;
 
   function aplicarIdioma(idioma) {
     document.documentElement.lang = idioma;
@@ -143,6 +147,15 @@
     });
   }
 
+  // Cada idioma es un archivo: se espera a que llegue. Si mientras tanto se ha elegido otro, manda el último. Si no llega (sin conexión y
+  // sin copia), la página se queda en el que estaba.
+  let elegido = null;
+  async function ponerIdioma(idioma) {
+    elegido = idioma;
+    const listo = await cargarIdioma(idioma);
+    if (elegido === idioma && listo) aplicarIdioma(idioma);
+  }
+
   const switchEl = document.getElementById("idioma-switch");
   IDIOMAS_DISPONIBLES.forEach((i) => {
     const btn = document.createElement("button");
@@ -150,12 +163,15 @@
     btn.dataset.idioma = i.key;
     btn.onclick = () => {
       guardarIdiomaLocal(i.key);
-      aplicarIdioma(i.key);
+      ponerIdioma(i.key);
     };
     switchEl.appendChild(btn);
   });
 
-  aplicarIdioma(leerIdiomaGuardado());
+  // Al abrirla, si los textos no llegan o tardan demasiado, en español, que siempre está; y cambia sola cuando llegan.
+  const alAbrir = leerIdiomaGuardado();
+  ponerIdioma(alAbrir);
+  if (!(await cargarIdiomaConTope(alAbrir)) && !document.querySelector(".idioma-switch .activo")) aplicarIdioma("es");
 </script>
 
 </body>

@@ -44,7 +44,8 @@ Léelo antes de tocar `ui/despensa/`, `ui/estado/despensa.js`, `logica/despensa.
   vuelve de golpe); la fruta no salta, la planta y la lámpara no se mueven (la luz solo parpadea) y la mosca
   aparece y desaparece sin volar; su mancha se quita sin fundido.
 - Borrar un alimento del catálogo lo quita también de la despensa, **en la misma operación** (desde S4b:
-  `quitarAlimentoConDespensa`, que manda `useCatalogo`). Marcar una comida y descontarla, igual (`marcarComida` de
+  `quitarAlimentoConDespensa`, o `quitarAlimentoDePlatos` si está en algún plato, que manda `useCatalogo`; `menu.md`, «Borrar un
+  alimento que está en un plato»). Marcar una comida y descontarla, igual (`marcarComida` de
   `useDespensa`, que recibe `datos` de `app.jsx`).
 
 ## Modelo de datos
@@ -148,7 +149,8 @@ despensa (lo que guarda de verdad); la pared, la encimera y los muebles (decorad
 grifo. Cada puerta gira sobre su bisagra con un pequeño rebote, se enciende la luz y el interior se abre a
 pantalla completa (`panel.jsx`), con fichas que se tocan para cambiar cada cosa. La vitrocerámica enciende un
 fuego y lleva a «¿Qué cocino?» al destino `cocinar-desde-cocina` (la misma pantalla que `cocinar`, pero
-volviendo a «¿Qué tengo?»); el mueble de debajo del fregadero se abre como la nevera y guarda la lista de
+volviendo a «¿Qué tengo?»). Debajo lleva un rótulo pequeño, «¿Qué cocino?», **solo hasta que se toca la primera vez** en ese aparato
+(`fooddraft:vitro-usada`): después ya se sabe a dónde lleva. El mueble de debajo del fregadero se abre como la nevera y guarda la lista de
 limpieza.
 
 **El grifo** es un juego: cada toque suelta una gota que llena una octava parte (`GOTAS_PARA_LLENAR`, en
@@ -159,14 +161,24 @@ devuelve todo a su sitio, la botella vacía y la puerta cerrada. El nivel se gua
 (`fooddraft:agua-fregadero`) y vuelve a cero en cuanto se desborda: si se sale con el charco en el suelo, al
 volver ya está recogido.
 
-**Detalles que se tocan** (`detalles.jsx`; juguetes que no abren nada ni guardan nada):
+**Una cosa a la vez** (`ocupada`, `cocina.jsx`), dentro del dibujo: desde que se toca una puerta, el estante, la vitro o el frutero, los demás no responden hasta que
+se cierra lo que se ha abierto.
+
+**Detalles que se tocan** (`detalles.jsx`; menos el frutero, juguetes que no abren nada ni guardan nada):
 - El **frutero**, en una repisa encima de la vitro (sin taparla: la vitro es el botón de «¿Qué cocino?»),
-  enseña la fruta que hay en casa (`frutasDelFrutero`: nevera y despensa, no la congelada ni la acabada, cada
-  una una vez, como mucho 5) y da un saltito al tocarlo.
+  es un sitio más: enseña la fruta que se ha puesto en él (`frutasDelFrutero`: sin la acabada, como mucho 5; la de la nevera se ve en la
+  nevera) y al tocarlo da un saltito
+  y abre «Añadir» con la fruta la primera (`carpetaPrimero`, `anadir.jsx`), también vacío. El foco va a la lista y no al buscador, para que
+  el teclado del móvil no la tape. Mientras salta, una capa invisible tapa la pantalla.
+  **La fruta solo se puede poner en el frutero o en la nevera** (`zonasDe`, `logica/despensa.js`). El congelador sale únicamente si ya está
+  allí, o al añadirla desde dentro de él. Al añadir desde el frutero sale marcado «Frutero»; desde el botón de siempre, «Nevera». **La fruta que
+  se tacha en la compra va al frutero** (`zonaAlComprar`), salvo la que estaba apuntada como acabada en otro sitio, que vuelve allí. Por dentro no hay zona nueva: el frutero es la fruta de la zona `despensa`, y solo cambia el nombre que se enseña
+  (`nombreDeZona`). Al abrir la despensa tiene su balda, «Frutero», si hay alguna (ahí se marca como acabada, se quita o se cambia de
+  sitio); en el estante cerrado no se dibuja, para que no salga dos veces. En la vista Lista tiene su propia caja, debajo de la despensa.
 - La **planta** de encima de la nevera solo se mueve si se toca; tras un número de toques al azar entre 4 y 9
   (otro cada vez) sale una **mosca** que vuela alrededor, se mata con un toque y deja una mancha verde oscura
   que se apaga en ~3 s (si no se le da, se esconde a los 6 s).
 - La **lámpara** oscila al tocarla y se para sola; cada toque más la mueve más rápido y más amplio, hasta el
   doble (rAF con amortiguación, sin estado de React).
 - Sus colores, en el tema (`mimbre`, `hoja`, `mosca`, `mancha`, `cable`...); sus textos, en el bloque
-  `cocina.` de `logica/i18n.js`.
+  `cocina.` de `logica/i18n-<idioma>.js`.

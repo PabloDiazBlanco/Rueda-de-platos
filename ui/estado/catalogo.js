@@ -22,7 +22,7 @@
 import { useState } from "react";
 import { uid } from "comun";
 import { opGuardarEnCatalogo, opQuitarDelCatalogo, opBloque, opCrearGrupo, opGrupo, opQuitarGrupo } from "datos-operaciones";
-import { opQuitarAlimentoConDespensa } from "despensa-operaciones";
+import { opQuitarAlimentoConDespensa, opQuitarAlimentoDePlatos } from "despensa-operaciones";
 
 export function useCatalogo(datos) {
   const [editing, setEditing] = useState(null); // { mode: 'new'|'edit', category, ingredient }
@@ -69,9 +69,10 @@ export function useCatalogo(datos) {
 
   // Al borrar un alimento, la operación lo desvincula de cualquier ingrediente que lo usara, para no dejar referencias
   // rotas que darían macros incorrectos silenciosamente; y lo quita de la despensa (sus entradas, su fila de la compra y sus
-  // líneas de lo descontado), en la misma operación (desde S4b).
-  function deleteFood(id) {
-    const r = hacer(opQuitarAlimentoConDespensa(id));
+  // líneas de lo descontado), en la misma operación (desde S4b). `platos`, si está en la composición de alguno: `{ por: null }` lo quita de
+  // ellos y `{ por: <id> }` lo cambia por otro alimento.
+  function deleteFood(food, platos) {
+    const r = hacer(platos ? opQuitarAlimentoDePlatos(food, platos.por) : opQuitarAlimentoConDespensa(food.id));
     setConfirmDeleteFood(null);
     return r;
   }

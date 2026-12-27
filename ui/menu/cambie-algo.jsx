@@ -6,15 +6,15 @@
 // «Guardar como hecha», que marca la comida como hecha con esos cambios (y la despensa descuenta lo
 // comido de verdad). Toda la lógica está en logica/comida-real.js; aquí solo se pinta y se elige.
 import React, { useState } from "react";
-import { ArrowRight, Search, Undo2 } from "lucide-react";
-import { getFood, fmt } from "macros";
+import { ArrowRight, Undo2 } from "lucide-react";
+import { getFood, filasSinAlimento, fmt } from "macros";
 import { t } from "i18n";
-import { comidaReal, propuestaGramos, opcionesCambio } from "comida-real";
+import { mealComponents } from "comida-calculo";
+import { comidaReal, cambiosEnSuSitio, propuestaGramos } from "comida-real";
 import { inputStyle, ModalBtn } from "../comun/modal.jsx";
+import { ElegirAlimento } from "../comun/elegir-alimento.jsx";
 import { emojiDe } from "../despensa/piezas.jsx";
 import { FUENTE_TEXTO } from "../estilos.js";
-
-const normalizar = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 
 const botonLinea = {
   fontFamily: FUENTE_TEXTO, fontSize: 12, fontWeight: 700, padding: "6px 10px", minHeight: 32, borderRadius: 7,
@@ -23,10 +23,10 @@ const botonLinea = {
 };
 
 export function CambieAlgo({ data, meal, cambiosIniciales, onGuardar, onCancelar, idioma }) {
-  const [cambios, setCambios] = useState(() => ({ ...(cambiosIniciales || {}) }));
+  const [cambios, setCambios] = useState(() => cambiosEnSuSitio(data, meal, cambiosIniciales).cambios);
   const [eligiendo, setEligiendo] = useState(null); // clave de la línea que se está cambiando
-  const [busqueda, setBusqueda] = useState("");
   const real = comidaReal(data, meal, cambios);
+  const falta = mealComponents(data, meal).some((c) => filasSinAlimento(data, c.ingredient) > 0);
 
   function poner(clave, valor) {
     setCambios((c) => {
@@ -40,56 +40,15 @@ export function CambieAlgo({ data, meal, cambiosIniciales, onGuardar, onCancelar
   // ---------- Elegir el sustituto ----------
   if (eligiendo) {
     const linea = real.lineas.find((l) => l.clave === eligiendo);
-    const { mismaCarpeta, resto } = opcionesCambio(data, linea);
-    const q = normalizar(busqueda.trim());
-    const filtrar = (lista) => (q ? lista.filter((f) => normalizar(f.name).includes(q)) : lista);
-    const grupo = (titulo, lista) => lista.length > 0 && (
-      <div style={{ marginBottom: 10 }}>
-        <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 11, fontWeight: 700, letterSpacing: 0.5, textTransform: "uppercase", color: "var(--ink-soft)", margin: "4px 0 6px" }}>{titulo}</div>
-        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-          {lista.map((f) => (
-            <button
-              key={f.id}
-              onClick={() => {
-                poner(eligiendo, { foodId: f.id, gramos: propuestaGramos(data, linea, f.id) });
-                setEligiendo(null);
-                setBusqueda("");
-              }}
-              style={{
-                display: "flex", alignItems: "center", gap: 8, width: "100%", textAlign: "left", minHeight: 40,
-                padding: "6px 8px", borderRadius: 8, border: "1px solid var(--line)", background: "var(--card)", cursor: "pointer",
-                fontFamily: FUENTE_TEXTO, fontSize: 13, color: "var(--ink)",
-              }}
-            >
-              <span style={{ fontSize: 17, flexShrink: 0 }}>{emojiDe(f)}</span>
-              <span style={{ flex: 1, minWidth: 0 }}>{f.name}</span>
-              <span style={{ fontSize: 11, color: "var(--ink-soft)", flexShrink: 0 }}>{t(idioma, "cambieAlgo.kcal100", { n: Math.round(f.kcal) })}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-    );
     return (
-      <div>
-        <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 13.5, fontWeight: 700, color: "var(--green-dark)", marginBottom: 8 }}>
-          {t(idioma, "cambieAlgo.elegirTitulo", { nombre: linea.nombre })}
-        </div>
-        <div style={{ position: "relative", marginBottom: 10 }}>
-          <Search size={14} color="var(--ink-soft)" style={{ position: "absolute", left: 9, top: 11 }} />
-          <input
-            value={busqueda}
-            onChange={(e) => setBusqueda(e.target.value)}
-            placeholder={t(idioma, "cambieAlgo.buscar")}
-            aria-label={t(idioma, "cambieAlgo.buscar")}
-            style={{ ...inputStyle, paddingLeft: 28, fontSize: 16 }}
-          />
-        </div>
-        {grupo(t(idioma, "cambieAlgo.mismaCarpeta"), filtrar(mismaCarpeta))}
-        {grupo(t(idioma, "cambieAlgo.resto"), filtrar(resto))}
-        <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 8 }}>
-          <ModalBtn onClick={() => { setEligiendo(null); setBusqueda(""); }} variant="ghost">{t(idioma, "cambieAlgo.volver")}</ModalBtn>
-        </div>
-      </div>
+      <ElegirAlimento
+        data={data}
+        foodId={linea.foodId}
+        nombre={linea.nombre}
+        onElegir={(f) => { poner(eligiendo, { foodId: f.id, gramos: propuestaGramos(data, linea, f.id) }); setEligiendo(null); }}
+        onVolver={() => setEligiendo(null)}
+        idioma={idioma}
+      />
     );
   }
 
@@ -101,6 +60,10 @@ export function CambieAlgo({ data, meal, cambiosIniciales, onGuardar, onCancelar
 
       {!real.lineas.length && (
         <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 12.5, color: "var(--ink-soft)", marginBottom: 12 }}>{t(idioma, "cambieAlgo.sinLineas")}</div>
+      )}
+
+      {falta && (
+        <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 12, color: "var(--rust)", marginBottom: 10 }}>{t(idioma, "plato.faltaAlimento")}</div>
       )}
 
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>

@@ -405,7 +405,7 @@ sincronización, desde R4 · S4b, `migrarDespensaMotor`).
 
 | Campo | Qué es | Tipo y unidad |
 |---|---|---|
-| `items[]` | `{ id, foodId, zona, gramos, actualizado }` o, para verdura y fruta, `{ id, foodId, zona, tengo, actualizado }` | `zona`: `despensa`, `nevera`, `congelador`; **g** aproximados; `tengo` sí/no; `actualizado`: día local del último cambio |
+| `items[]` | `{ id, foodId, zona, gramos, actualizado }` o, para verdura y fruta, `{ id, foodId, zona, tengo, actualizado }` | `zona`: `despensa`, `nevera`, `congelador` (en la fruta, `despensa` es lo que la app llama «Frutero»); **g** aproximados; `tengo` sí/no; `actualizado`: día local del último cambio |
 | `menuConfirmadoId` | Menú con el que cuadran los descuentos | id o `null` |
 | `consumos.<fecha>.<mealType>` | Lo descontado al marcar una comida: `{ slotId, items: [{ itemId, foodId, zona, gramos }] }` (lo descontado de verdad) | g; se recorta al confirmar otro menú |
 | `compras.<fila>` | Lo sumado al tachar en la lista: `{ itemId, delta, creado }` (lo sumado de verdad) | g |
@@ -555,7 +555,8 @@ terminadas o descartadas en el aparato que escribió, con la hora del cierre, `{
 eso lo dicen los sellos `cerrada.<id>`, y `cerradas` se conserva y sigue valiendo como cierre. Clase T los dos: sirven
 para que una sesión cerrada no vuelva a estar en curso y para que un «no hay entreno» que llega tarde no vacíe el
 entreno en curso de otro aparato (`entreno.md`, «Reglas de guardado»). La sesión en curso tiene la forma de 8.2 más
-`descanso` (`{ inicio, hasta, inst, avisado }`, en ms) y series aún sin hacer (`hecha: false`). Lleva
+`descanso` (`{ inicio, hasta, inst, avisado }`, en ms) y series aún sin hacer (`hecha: false`), que pueden llevar `puesta`,
+`apartada` y `delante`: de dónde salen sus números, mientras se entrena; al terminar se quitan (`entreno.md`, «Poner un calentamiento delante»). Lleva
 ya `zona` y `plan`, que pasan tal cual al terminar. Lo que aún no ha llegado a la cuenta espera en la cola
 del motor del aparato, con los demás cambios (sección 10).
 

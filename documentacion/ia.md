@@ -25,7 +25,7 @@ cálculo puramente local.
   suyo, y así el registro de errores (`backend.md`) no lo cuenta. El texto que se ve es el mismo (`ui/comun/errores.js`).
 - **Las macros nunca vienen de la IA**: si se guarda una receta, las calcula la app con `composedMacros`.
 - Al cambiar lo que recibe una función, despliégala antes de subir la app (ver `backend.md`).
-- Lo que se manda a Gemini tiene que estar en la política de privacidad (`privacidad.*` en `logica/i18n.js`).
+- Lo que se manda a Gemini tiene que estar en la política de privacidad (`privacidad.*` en `logica/i18n-<idioma>.js`).
 - **Las fotos nunca van tal cual salen del móvil**: `reducirFoto` (`ui/comun/reducir-foto.js`) las vuelve a dibujar en
   un `<canvas>` (como mucho 1600 px por el lado largo, JPEG al 0,85, fondo blanco para los PNG transparentes) antes de
   mandarlas, en el lector de etiquetas y en «¿Qué cocino?». Así no viajan los datos ocultos del archivo (EXIF: la
