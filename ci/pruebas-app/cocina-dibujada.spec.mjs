@@ -21,7 +21,8 @@ test("La cocina dibujada: el rótulo de la vitro sale hasta la primera vez, y el
   await expect(rotulo(a)).toBeVisible();
   // Con el texto de los cinco idiomas: el más largo (el inglés) es el que se metía debajo de la nevera.
   const textos = await a.evaluate(async () => {
-    const { t } = await import("i18n");
+    const { t, cargarTodosLosIdiomas } = await import("i18n");
+    await cargarTodosLosIdiomas();
     return ["en", "eu", "gl", "ca", "es"].map((idioma) => t(idioma, "nav.queCocino"));
   });
   expect(new Set(textos).size).toBe(5);
