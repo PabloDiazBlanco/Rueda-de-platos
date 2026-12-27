@@ -1,5 +1,5 @@
 // ---------- ui/despensa/lista.jsx ----------
-// Vista de lista de la despensa: las tres zonas una debajo de otra, con cada entrada editable en su
+// Vista de lista de la despensa: las tres zonas una debajo de otra (y el frutero, aparte de la despensa), con cada entrada editable en su
 // misma fila (gramos o «tengo / se acabó», zona y quitar). Es la vista de la Fase A y sigue disponible
 // siempre junto a la nevera dibujada (ui/despensa/cocina.jsx): para cambiar muchas cosas seguidas es
 // más rápida que ir abriendo puertas. Al final, la lista de limpieza de debajo del fregadero.
@@ -13,11 +13,15 @@ import { FUENTE_TEXTO } from "../estilos.js";
 import { ICONO_ZONA, MarcaAlimento } from "./piezas.jsx";
 import { ListaLimpieza } from "./fregadero.jsx";
 
+// Las cajas de la lista: una por zona, y la fruta de la zona «despensa» en la suya, «Frutero» (nombreDeZona, logica/despensa.js).
+const CAJAS = ZONAS.flatMap((zona) => (zona === "despensa" ? ["despensa", "frutero"] : [zona]));
+
 export function VistaLista({ data, despensa, idioma }) {
+  const enCaja = (caja) => despensa.porZona[caja === "frutero" ? "despensa" : caja].filter((i) => nombreDeZona(getFood(data, i.foodId), i.zona) === caja);
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      {ZONAS.map((zona) => (
-        <ZonaDespensa key={zona} zona={zona} items={despensa.porZona[zona]} data={data} despensa={despensa} idioma={idioma} />
+      {CAJAS.map((caja) => (
+        <ZonaDespensa key={caja} zona={caja} items={enCaja(caja)} data={data} despensa={despensa} idioma={idioma} />
       ))}
       <div style={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 10, padding: "12px 14px" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
