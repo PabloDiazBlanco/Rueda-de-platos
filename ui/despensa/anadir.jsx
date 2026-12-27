@@ -19,9 +19,9 @@ import { MarcaAlimento, SelectorZona } from "./piezas.jsx";
 export function AnadirAlimentoModal({ data, despensa, onClose, idioma, zonaInicial, carpetaPrimero }) {
   const [query, setQuery] = useState("");
   const cajaLista = useRef(null);
-  // Sin foco dentro, con el teclado se seguiría por la pantalla de detrás, tapada.
-  useEffect(() => { if (carpetaPrimero) cajaLista.current.focus({ preventScroll: true }); }, [carpetaPrimero]);
   const [elegido, setElegido] = useState(null);
+  // Sin foco dentro, con el teclado se seguiría por la pantalla de detrás, tapada. Cada vez que sale la lista: también al volver a ella tras añadir.
+  useEffect(() => { if (carpetaPrimero && !elegido) cajaLista.current.focus({ preventScroll: true }); }, [carpetaPrimero, elegido]);
   const [zona, setZona] = useState(zonaInicial || "despensa");
   const [gramos, setGramos] = useState("");
   const [ultimo, setUltimo] = useState(null);

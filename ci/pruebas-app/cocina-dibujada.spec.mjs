@@ -56,6 +56,8 @@ test("La cocina dibujada: el rótulo de la vitro sale hasta la primera vez, y el
   await a.getByRole("button", { name: /Manzana \(cruda\)/ }).click();
   await boton(a, "Añadir").last().click();
   await expect(a.getByText("Manzana (cruda)").first()).toBeVisible();
+  await a.keyboard.press("Tab");
+  await expect(lista.first()).toBeFocused();
   await boton(a, "Cerrar").click();
   await expect(a.getByPlaceholder(BUSCADOR)).toHaveCount(0);
 
