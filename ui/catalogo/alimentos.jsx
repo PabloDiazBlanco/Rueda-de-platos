@@ -341,9 +341,10 @@ export function FoodEditModal({ state, onClose, onSave, idioma }) {
     });
   }
 
-  const hayCambios = useHaCambiado([name, categoria, emoji, kcal, prot, fat, carb, grasaSaturada, azucares, fibra, sal, fuente]);
+  // La foto de la etiqueta, también antes de analizarla: habría que repetirla.
+  const haCambiado = useHaCambiado([name, categoria, emoji, kcal, prot, fat, carb, grasaSaturada, azucares, fibra, sal, fuente]);
   return (
-    <ModalShell onClose={onClose} hayCambios={hayCambios} title={state.mode === "new" ? t(idioma, "foodEditModal.nuevoAlimento") : t(idioma, "foodEditModal.editarAlimento")}>
+    <ModalShell onClose={onClose} hayCambios={haCambiado || !!state.photo} title={state.mode === "new" ? t(idioma, "foodEditModal.nuevoAlimento") : t(idioma, "foodEditModal.editarAlimento")}>
       {state.photo && (
         <div style={{ marginBottom: 14 }}>
           <img
