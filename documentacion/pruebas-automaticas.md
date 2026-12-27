@@ -472,6 +472,8 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
   que el otro ha cambiado (el aviso, y la lista nueva vacía en los dos).
 - `borrar-alimento.spec.mjs`: borrar un alimento que está en dos platos cerrados (cambiarlo por otro con las mismas calorías; no se
   ofrece quitarlo donde es el único), quitarlo de uno con más cosas, y un plato al que ya le faltaba uno.
+- `cocina-dibujada.spec.mjs`: el rótulo de la vitro (cabe en los cinco idiomas en un móvil estrecho, y desaparece tras el primer uso) y el
+  frutero, que abre «Añadir» con la fruta la primera.
 - `grupos-catalogo.spec.mjs` (grupos del catálogo, pruebas 11-13): el primer plato cerrado crea el grupo; un grupo de
   proteína con sus pesos, «Distinto cada semana» con su tabla, sus totales y el tope de 14, cambiar de frecuencia sin
   perder nada, y **el menú generado de punta a punta** (cuántas veces sale cada plato en cada semana, contado en los huecos

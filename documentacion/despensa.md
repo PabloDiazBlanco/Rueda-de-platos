@@ -149,7 +149,8 @@ despensa (lo que guarda de verdad); la pared, la encimera y los muebles (decorad
 grifo. Cada puerta gira sobre su bisagra con un pequeño rebote, se enciende la luz y el interior se abre a
 pantalla completa (`panel.jsx`), con fichas que se tocan para cambiar cada cosa. La vitrocerámica enciende un
 fuego y lleva a «¿Qué cocino?» al destino `cocinar-desde-cocina` (la misma pantalla que `cocinar`, pero
-volviendo a «¿Qué tengo?»); el mueble de debajo del fregadero se abre como la nevera y guarda la lista de
+volviendo a «¿Qué tengo?»). Debajo lleva un rótulo pequeño, «¿Qué cocino?», **solo hasta que se toca la primera vez** en ese aparato
+(`fooddraft:vitro-usada`): después ya se sabe a dónde lleva. El mueble de debajo del fregadero se abre como la nevera y guarda la lista de
 limpieza.
 
 **El grifo** es un juego: cada toque suelta una gota que llena una octava parte (`GOTAS_PARA_LLENAR`, en
@@ -160,10 +161,11 @@ devuelve todo a su sitio, la botella vacía y la puerta cerrada. El nivel se gua
 (`fooddraft:agua-fregadero`) y vuelve a cero en cuanto se desborda: si se sale con el charco en el suelo, al
 volver ya está recogido.
 
-**Detalles que se tocan** (`detalles.jsx`; juguetes que no abren nada ni guardan nada):
+**Detalles que se tocan** (`detalles.jsx`; menos el frutero, juguetes que no abren nada ni guardan nada):
 - El **frutero**, en una repisa encima de la vitro (sin taparla: la vitro es el botón de «¿Qué cocino?»),
   enseña la fruta que hay en casa (`frutasDelFrutero`: nevera y despensa, no la congelada ni la acabada, cada
-  una una vez, como mucho 5) y da un saltito al tocarlo.
+  una una vez, como mucho 5) y al tocarlo da un saltito
+  y abre «Añadir» con la fruta la primera (`carpetaPrimero`, `anadir.jsx`), también vacío.
 - La **planta** de encima de la nevera solo se mueve si se toca; tras un número de toques al azar entre 4 y 9
   (otro cada vez) sale una **mosca** que vuela alrededor, se mata con un toque y deja una mancha verde oscura
   que se apaga en ~3 s (si no se le da, se esconde a los 6 s).
