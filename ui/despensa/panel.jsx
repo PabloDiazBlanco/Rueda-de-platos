@@ -23,6 +23,7 @@ const ETIQUETA_HUECO = {
   puerta: "despensa.hueco.puerta", lacteos: "categoriaAlimento.lacteos", carne: "despensa.hueco.carne",
   embutido: "categoriaAlimento.embutidoFiambre", otros: "despensa.hueco.otros", frutaVerdura: "despensa.hueco.frutaVerdura",
   cereales: "despensa.hueco.cereales", conservas: "despensa.hueco.conservas", aceites: "despensa.hueco.aceites", pan: "despensa.hueco.pan",
+  frutero: "despensa.zona.frutero",
 };
 
 const DURACION_SALIDA = 200;

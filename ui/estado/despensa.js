@@ -118,7 +118,7 @@ export function useDespensa(data, menu, datos, fecha) {
     // Lo de una zona repartido en sus huecos (baldas, puerta, cajón...), con el dibujo de cada cosa ya
     // decidido: ver repartirEnHuecos (logica/nevera.js). Es lo que pinta la nevera dibujada.
     huecos: (zona) => repartirEnHuecos(items, data && data.foods, zona, FOODS_SEED),
-    // La fruta que se ve en el frutero de la repisa (frutasDelFrutero, logica/nevera.js): solo decorado.
+    // La fruta que está en el frutero de la repisa (frutasDelFrutero, logica/nevera.js).
     frutero: () => frutasDelFrutero(items, data && data.foods, FOODS_SEED),
     // Lista de la compra neta de una semana (1, 2) o del ciclo entero ("todo"): ver calcularListaNeta.
     // Sin los días anteriores a generar el menú (huecosDeLaCompra, logica/menu-fechas.js). Se filtra **solo aquí**: lo demás

@@ -78,7 +78,7 @@ export function EditarEntradaModal({ entrada, despensa, onClose, idioma }) {
       )}
 
       <Field label={t(idioma, "despensa.donde")}>
-        <SelectorZona zona={zona} onChange={setZona} idioma={idioma} />
+        <SelectorZona food={food} actual={item.zona} zona={zona} onChange={setZona} idioma={idioma} />
       </Field>
 
       <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 16 }}>

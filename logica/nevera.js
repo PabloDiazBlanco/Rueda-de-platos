@@ -34,6 +34,7 @@ export const HUECOS = {
     { clave: "conservas", siempre: true },
     { clave: "aceites", siempre: true },
     { clave: "pan", siempre: true },
+    { clave: "frutero" },
   ],
 };
 
@@ -89,11 +90,12 @@ export function huecoDe(food, zona) {
   }
   // despensa: arriba lo de cocer (arroz, pasta, cereales), luego legumbres y latas (incluido el atún o
   // el embutido curado), luego aceites, bebidas (leche de brik, agua...) y picoteo, y abajo el pan y la
-  // fruta y verdura que no van a la nevera (patatas, cebollas, plátanos...), como una cesta.
+  // verdura que no va a la nevera (patatas, cebollas...), como una cesta. La fruta, en el frutero (frutasDelFrutero, abajo).
+  if (categoria === "frutas") return "frutero";
   if (tiene(nombre, PALABRAS_CESTA)) return "pan";
   if (categoria === "carbohidratos" || categoria === "cereales") return "cereales";
   if (categoria === "legumbres" || categoria === "proteinas" || categoria === "embutido_fiambre") return "conservas";
-  if (categoria === "panes" || categoria === "vegetales" || categoria === "frutas") return "pan";
+  if (categoria === "panes" || categoria === "vegetales") return "pan";
   return "aceites";
 }
 
@@ -186,17 +188,17 @@ export function repartirEnHuecos(items, foods, zona, semilla) {
 }
 
 // La fruta del frutero que hay en la repisa de encima de la vitrocerámica (estética de la cocina,
-// 26-oct-2026): solo decorado, enseña la fruta que hay en casa. Cuenta la de la nevera y la de la
-// despensa, pero no la congelada (nadie pone fresas congeladas en un frutero) ni la que se ha acabado;
-// cada fruta una vez aunque esté en dos sitios, por nombre y como mucho `max`, que es lo que cabe en
-// el bol. Mismo formato que las entradas de repartirEnHuecos, para pintarlas igual.
+// 26-oct-2026). Desde dic-2026 es un sitio más (decisión de Pablo): enseña la que se ha puesto en él y no la de la nevera, que sale
+// en la nevera. Por dentro, el frutero es la fruta de la zona «despensa» (nombreDeZona, logica/despensa.js): así no hay una zona nueva que
+// las copias viejas de la app no entenderían. Sin la que se ha acabado, cada fruta una vez, por nombre y como mucho `max`, que es lo que
+// cabe en el bol: el resto se ve al abrir la despensa. Mismo formato que las entradas de repartirEnHuecos, para pintarlas igual.
 export function frutasDelFrutero(items, foods, semilla, max = 5) {
   const porId = new Map((foods || []).map((f) => [f.id, f]));
   const vistas = new Set();
   const frutas = [];
   (items || []).forEach((item) => {
     const food = porId.get(item.foodId);
-    if (!food || food.categoria !== "frutas" || item.zona === "congelador" || vistas.has(food.id)) return;
+    if (!food || food.categoria !== "frutas" || item.zona !== "despensa" || vistas.has(food.id)) return;
     const queda = typeof item.gramos === "number" ? item.gramos > 0 : !!item.tengo;
     if (!queda) return;
     vistas.add(food.id);

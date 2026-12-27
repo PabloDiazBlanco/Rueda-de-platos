@@ -58,6 +58,19 @@ export function zonaPorDefecto(food) {
   return (food && ZONA_POR_CATEGORIA[food.categoria]) || "despensa";
 }
 
+// Dónde se puede poner un alimento, en el orden de los botones. La fruta, solo en el frutero (la zona «despensa», abajo) o en la nevera
+// (decisión de Pablo, dic-2026: es lo normal). `actual`: donde ya está, o la puerta que se ha abierto para añadirlo; si no es una de esas (la
+// fruta congelada de antes), sale también, para no enseñar un sitio en el que no está.
+export function zonasDe(food, actual) {
+  if (!food || food.categoria !== "frutas") return ZONAS;
+  return ZONAS.filter((z) => z !== "congelador" || z === actual);
+}
+
+// Con qué nombre se enseña la zona de un alimento (`despensa.zona.<nombre>`): la fruta que no está en la nevera está en el frutero.
+export function nombreDeZona(food, zona) {
+  return zona === "despensa" && food && food.categoria === "frutas" ? "frutero" : zona;
+}
+
 // Un alimento que no está en el catálogo (o sin carpeta) se trata como "con cantidad": es lo
 // habitual, y así nunca se pierde la información de cuánto hace falta.
 export function usaCantidad(food) {

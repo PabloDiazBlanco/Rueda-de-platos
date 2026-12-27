@@ -54,12 +54,34 @@ test("La cocina dibujada: el rótulo de la vitro sale hasta la primera vez, y el
   await a.keyboard.press("Tab");
   await expect(lista.first()).toBeFocused();
   await a.getByRole("button", { name: /Manzana \(cruda\)/ }).click();
+  // La fruta va al frutero, ya marcado, o a la nevera; nada más.
+  await expect(boton(a, "Frutero")).toHaveAttribute("aria-pressed", "true");
+  await expect(boton(a, "Nevera")).toHaveAttribute("aria-pressed", "false");
+  for (const otro of ["Despensa", "Congelador"]) await expect(boton(a, otro)).toHaveCount(0);
   await boton(a, "Añadir").last().click();
   await expect(a.getByText("Manzana (cruda)").first()).toBeVisible();
   await a.keyboard.press("Tab");
   await expect(lista.first()).toBeFocused();
+  // Otra cosa que no es fruta, a donde suele ir y con todos los sitios.
+  await a.getByPlaceholder(BUSCADOR).fill("Tomate (crudo)");
+  await a.getByRole("button", { name: /Tomate \(crudo\)/ }).click();
+  await expect(boton(a, "Nevera")).toHaveAttribute("aria-pressed", "true");
+  for (const otro of ["Despensa", "Congelador"]) await expect(boton(a, otro)).toBeVisible();
+  await boton(a, "Cancelar").click();
   await boton(a, "Cerrar").click();
   await expect(a.getByPlaceholder(BUSCADOR)).toHaveCount(0);
+
+  // Cada fruta se ve donde se ha puesto: la manzana, en el frutero (y al abrir la despensa, en su balda); pasada a la nevera, allí y ya no en él.
+  const enElFrutero = a.locator("svg [data-fruta]");
+  await expect(enElFrutero).toHaveCount(1);
+  await boton(a, "Despensa (1)").click();
+  await expect(a.getByText("Frutero", { exact: true })).toBeVisible();
+  await a.getByRole("button", { name: /^Manzana/ }).click();
+  await boton(a, "Nevera").click();
+  await boton(a, "Guardar").click();
+  await boton(a, "Volver").click();
+  await expect(boton(a, "Nevera (1)")).toBeVisible();
+  await expect(enElFrutero).toHaveCount(0);
 
   // Con el saltito de la fruta (sin «reducir movimiento»), tocar otra cosa mientras salta no abre dos a la vez.
   await a.emulateMedia({ reducedMotion: "no-preference" });

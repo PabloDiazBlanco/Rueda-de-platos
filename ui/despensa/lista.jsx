@@ -7,7 +7,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { Trash2, Check, Droplets } from "lucide-react";
 import { getFood } from "macros";
 import { t } from "i18n";
-import { ZONAS } from "despensa";
+import { ZONAS, zonasDe, nombreDeZona } from "despensa";
 import { inputStyle, IconBtn } from "../comun/modal.jsx";
 import { FUENTE_TEXTO } from "../estilos.js";
 import { ICONO_ZONA, MarcaAlimento } from "./piezas.jsx";
@@ -134,8 +134,8 @@ function FilaDespensa({ item, food, nombre, despensa, alerta, idioma }) {
           onChange={(e) => despensa.editar(item.id, { zona: e.target.value })}
           style={{ ...inputStyle, width: "auto", padding: "5px 4px", fontSize: 12 }}
         >
-          {ZONAS.map((z) => (
-            <option key={z} value={z}>{t(idioma, "despensa.zona." + z)}</option>
+          {zonasDe(food, item.zona).map((z) => (
+            <option key={z} value={z}>{t(idioma, "despensa.zona." + nombreDeZona(food, z))}</option>
           ))}
         </select>
         <IconBtn onClick={() => despensa.quitar(item.id)}>

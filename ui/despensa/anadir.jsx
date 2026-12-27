@@ -36,7 +36,9 @@ export function AnadirAlimentoModal({ data, despensa, onClose, idioma, zonaInici
 
   function elegir(f) {
     setElegido(f.id);
-    setZona(zonaInicial || zonaPorDefecto(f));
+    // Desde el frutero, la fruta va al frutero; si se elige otra cosa, a donde suele ir.
+    const alFrutero = carpetaPrimero === "frutas" && f.categoria === "frutas";
+    setZona(zonaInicial || (alFrutero ? "despensa" : zonaPorDefecto(f)));
     setGramos("");
   }
 
@@ -105,7 +107,7 @@ export function AnadirAlimentoModal({ data, despensa, onClose, idioma, zonaInici
             </button>
           </div>
           <Field label={t(idioma, "despensa.donde")}>
-            <SelectorZona zona={zona} onChange={setZona} idioma={idioma} />
+            <SelectorZona food={food} actual={zonaInicial} zona={zona} onChange={setZona} idioma={idioma} />
           </Field>
           {conCantidad ? (
             <Field label={t(idioma, "despensa.cantidad")}>

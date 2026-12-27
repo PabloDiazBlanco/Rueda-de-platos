@@ -307,7 +307,7 @@ export function VistaDibujo({ data, despensa, tema, idioma, onIrACocinar }) {
             transition: reducido ? "none" : "transform 220ms cubic-bezier(.3,1.6,.5,1)",
           }}
         >
-          <Estante tema={tema} huecos={huecosDespensa} />
+          <Estante tema={tema} huecos={huecosDespensa.filter((h) => h.clave !== "frutero")} />
         </button>
 
         {/* El mueble de debajo del fregadero: su puerta se abre como las de la nevera, pero con la
