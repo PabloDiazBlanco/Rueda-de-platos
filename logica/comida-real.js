@@ -144,6 +144,28 @@ export function comidaReal(data, meal, cambios = {}) {
   return { lineas, comido, macros, planificadas: mealTotals(data, meal), hayCambios };
 }
 
+// Los cambios de una comida ya marcada, sobre el plato como es **ahora**: `{ cambios, movidos }`. Los de un plato compuesto se guardan por su
+// posición (`closedDish:1`), y si después se quita una fila del plato (al borrar un alimento del catálogo, o a mano) los de debajo suben un
+// puesto: el «no lo comí» de la carne pasaría al pan. Por eso se mira qué alimento había (`antes`): si ya no está en su posición se busca en las
+// demás del mismo plato, y si no está en ninguna, ese cambio no se aplica. `movidos`: alguno no estaba en su sitio. Sin `antes` (no se sabe qué
+// había) vale la posición, como siempre.
+export function cambiosEnSuSitio(data, meal, cambios) {
+  const lineas = lineasComida(data, meal);
+  const enSuSitio = ([clave, c]) => {
+    const de = c && c.antes && c.antes.foodId;
+    return !clave.includes(":") || !de || lineas.some((l) => l.clave === clave && l.foodId === de);
+  };
+  const todos = Object.entries(cambios || {});
+  const puestos = Object.fromEntries(todos.filter(enSuSitio));
+  const fuera = todos.filter((x) => !enSuSitio(x));
+  fuera.forEach(([clave, c]) => {
+    const plato = clave.split(":")[0];
+    const ahora = lineas.find((l) => l.componente === plato && l.foodId === c.antes.foodId && !puestos[l.clave]);
+    if (ahora) puestos[ahora.clave] = c;
+  });
+  return { cambios: puestos, movidos: fuera.length > 0 };
+}
+
 const redondearMacros = (m) => ({
   kcal: Math.round(m.kcal), prot: Math.round(m.prot * 10) / 10, fat: Math.round(m.fat * 10) / 10, carb: Math.round(m.carb * 10) / 10,
 });
@@ -370,6 +392,13 @@ export function registroDeSlot(comidasCompletadas, slotId, hoy) {
   return (slotId && indiceRegistros(comidasCompletadas, hoy).get(slotId)) || null;
 }
 
+// Las de una comida marcada con cambios. Se calculan con el menú de ahora (si después se tocan las raciones, cuentan), salvo que el plato ya no
+// lleve lo que llevaba al marcarla: entonces valen las que se guardaron.
+function macrosConCambios(data, meal, registro) {
+  const { cambios, movidos } = cambiosEnSuSitio(data, meal, registro.cambios);
+  return movidos && registro.macros ? registro.macros : comidaReal(data, meal, cambios).macros;
+}
+
 // Las macros de una comida del menú como se comió: las reales si se marcó con cambios; 0 si se marcó «No comí» (`noComida`);
 // si no, las del menú (también con «Comí otra cosa», `otraCosa`: no se sabe qué fue). `conCifra`: si hay unas kcal que enseñar,
 // aunque sean 0 (todo bajado a 0 raciones). Un hueco vacío o unos alimentos sin sus datos también suman 0, pero ahí no se sabe.
@@ -379,7 +408,7 @@ export function totalesComidaReal(data, meal, indice = indiceRegistros(data && d
   const marcas = { cambiada: !respuesta && !!(r && r.cambios && Object.keys(r.cambios).length), noComida: respuesta === NO_COMI, otraCosa: respuesta === OTRA_COSA };
   if (marcas.noComida) return { ...emptyMacros(), ...marcas, conCifra: true };
   const conCifra = mealComponents(data, meal).some((c) => !!c.macros);
-  return { ...(marcas.cambiada ? comidaReal(data, meal, r.cambios).macros : mealTotals(data, meal)), ...marcas, conCifra };
+  return { ...(marcas.cambiada ? macrosConCambios(data, meal, r) : mealTotals(data, meal)), ...marcas, conCifra };
 }
 
 // Lo mismo para un día del menú (semana y día): suma lo comido de verdad en las comidas cambiadas y lo

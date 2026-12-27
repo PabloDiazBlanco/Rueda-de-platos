@@ -14,6 +14,7 @@ import { despensaVacia } from "despensa";
 import { composedMacros, platosConAlimento, platoSinAlimento, gramosConLasMismasKcal, filasSinAlimento } from "macros";
 import { mealExportParts, calcularListaCompra } from "comida-calculo";
 import { calcularListaNeta } from "lista-compra-neta";
+import { registroComida, totalesComidaReal, totalesDiaReal, cambiosEnSuSitio } from "comida-real";
 import { comparar, T0, DIA } from "./sincro-pruebas.js";
 
 const REG = registroDeLaApp();
@@ -42,12 +43,29 @@ function aplicar(d, operaciones) {
   });
   return { d: estados[CLAVE_DATOS], despensa: estados[CLAVE_DESPENSA], resultados: resultados.join(",") };
 }
-const quitar = (por, id = "carne") => opQuitarAlimentoDePlatos(id, por);
+const quitar = (por, id = "carne") => opQuitarAlimentoDePlatos(FOODS.find((f) => f.id === id), por);
+const quitarSinMas = (id) => opQuitarAlimentoConDespensa(id);
 const editarHamburguesa = (composicion) => ({ nombre: "editarIngrediente", args: { id: "ham", cambios: { composicion } } });
 
 // Un menú con la hamburguesa, y el catálogo al que ya le falta la carne.
 const MENU = [{ id: "h1", week: 1, day: "Lunes", mealType: "Comida", closedDish: "Hamburguesa" }, { id: "h2", week: 1, day: "Martes", mealType: "Comida", closedDish: "Tartar" }];
 const sinCarne = () => datos({ foods: FOODS.filter((f) => f.id !== "carne") });
+
+// Una hamburguesa con la carne en la primera fila: 400 kcal de carne y 250 de pan. `_g`: el menú lo puso el motor, así que se sabe qué proponía.
+const CARNE_ANTES = { ...HAMBURGUESA, composicion: [HAMBURGUESA.composicion[1], HAMBURGUESA.composicion[0]] };
+const CENA = { id: "h1", week: 1, day: "Lunes", mealType: "Comida", closedDish: "Hamburguesa", _g: [T0, "g"] };
+// Marcada con unos cambios, y lo que se ve de ella (kcal y a qué fila va cada cambio) antes y después de aplicar una operación al catálogo.
+function marcada(cambios, operacion) {
+  const d = datos({ ingredients: [CARNE_ANTES, TARTAR, SUELTO] });
+  const registro = registroComida(d, CENA, cambios);
+  const como = (x) => {
+    const con = { ...x, comidasCompletadas: { "2026-11-20": { Comida: registro } } };
+    const dia = totalesDiaReal(con, [CENA], 1, "Lunes", "2026-11-20");
+    const kcal = totalesComidaReal(con, CENA).kcal;
+    return `${kcal}${dia.kcal === kcal ? "" : ` (día ${dia.kcal})`} [${Object.keys(cambiosEnSuSitio(x, CENA, registro.cambios).cambios).join()}]`;
+  };
+  return `${como(d)} → ${como(aplicar(d, [["q", operacion, 1]]).d)}`;
+}
 
 export function gruposBorrarAlimento() {
   return [{
@@ -114,6 +132,73 @@ export function gruposBorrarAlimento() {
           return comparar(
             { antes: filas(deId(antes, "ham")), despues: filas(deId(despues, "ham")), faltan: filasSinAlimento(despues, deId(despues, "ham")) },
             { antes: "f1:pan:100 f2:pavo:320 f9:queso:30", despues: "f1:pan:100 f2:carne:200 f9:queso:30", faltan: 1 }
+          );
+        },
+      },
+      {
+        // Un cambio hecho sin conexión **antes** del borrado y que llega después manda igual: la composición va entera.
+        nombre: "Con dos aparatos: un cambio del plato que llega tarde, o el sustituto borrado sin haber visto el cambio, dejan el plato marcado",
+        ejecutar: () => {
+          const tarde = aplicar(datos(), [["q", quitar("pavo"), 5], ["e", editarHamburguesa([...HAMBURGUESA.composicion]), 2]]).d;
+          const sinVerlo = aplicar(datos(), [["q", quitar("pavo"), 1], ["b", quitarSinMas("pavo"), 2]]).d;
+          const como = (d) => `${filas(deId(d, "ham"))}, ${["ham", "tar"].map((id) => filasSinAlimento(d, deId(d, id))).join("+")}`;
+          return comparar({ tarde: como(tarde), sinVerlo: como(sinVerlo) }, { tarde: "f1:pan:100 f2:carne:200, 1+0", sinVerlo: "f1:pan:100 f2:pavo:320, 1+1" });
+        },
+      },
+      {
+        // El otro aparato lo borró sin tocar los platos. Las kcal de la carne ya no están en el catálogo: van en la operación (200 × 200 / 125 = 320).
+        nombre: "Si otro aparato ya lo había borrado, los platos se arreglan igual, con los gramos aceptados: gane el borrado que gane",
+        ejecutar: () => {
+          const con = (minutoOtro, por) => { const { d, resultados } = aplicar(datos(), [["b", quitarSinMas("carne"), minutoOtro], ["q", quitar(por), 5], ["q", quitar(por), 5]]); return `${resultados} ${filas(deId(d, "ham"))} ${filas(deId(d, "tar"))}`; };
+          const sinPavo = aplicar(datos(), [["b", quitarSinMas("carne"), 9], ["p", quitarSinMas("pavo"), 9], ["q", quitar("pavo"), 5]]);
+          return comparar(
+            { antes: con(1, "pavo"), despues: con(9, "pavo"), quitado: con(9, null), sinPavo: `${sinPavo.resultados} ${filas(deId(sinPavo.d, "ham"))}` },
+            {
+              antes: "aplicada,aplicada,hecha f1:pan:100 f2:pavo:320 f3:pavo:80", despues: "aplicada,aplicada,hecha f1:pan:100 f2:pavo:320 f3:pavo:80",
+              quitado: "aplicada,aplicada,hecha f1:pan:100 f3:carne:50", sinPavo: "aplicada,aplicada,hecha f1:pan:100 f2:carne:200",
+            }
+          );
+        },
+      },
+      {
+        // Con el pan ya borrado, a la hamburguesa solo le queda la carne: quitarla la dejaría sin ninguna caloría.
+        nombre: "Una fila de un alimento que ya no está no cuenta como otro alimento: la carne es lo único, y no se quita",
+        ejecutar: () => {
+          const d = datos({ foods: FOODS.filter((f) => f.id !== "pan") });
+          return comparar(
+            { unicos: platosConAlimento(d, "carne").map((p) => p.unico).join(), queda: filas(deId(aplicar(d, [["q", quitar(null), 1]]).d, "ham")) },
+            { unicos: "true,true", queda: "f1:pan:100 f2:carne:200" }
+          );
+        },
+      },
+      {
+        // Lo comido no cambia por borrar después un alimento. Pan por 60 g de queso: 400 de la carne + 240.
+        nombre: "Una comida ya marcada con «Cambié algo» conserva sus calorías, y cada cambio sigue en su alimento",
+        ejecutar: () => comparar(
+          {
+            sinCarne: marcada({ "closedDish:0": { omitido: true } }, quitar(null)),
+            panPorQueso: marcada({ "closedDish:1": { foodId: "queso", gramos: 60 } }, quitar(null)),
+            losDos: marcada({ "closedDish:0": { omitido: true }, "closedDish:1": { omitido: true } }, quitar(null)),
+            porPavo: marcada({ "closedDish:0": { omitido: true } }, quitar("pavo")),
+            otraCosa: marcada({ "closedDish:0": { omitido: true } }, quitar(null, "agua")),
+          },
+          {
+            sinCarne: "250 [closedDish:0] → 250 []", panPorQueso: "640 [closedDish:1] → 640 [closedDish:0]", losDos: "0 [closedDish:0,closedDish:1] → 0 [closedDish:0]",
+            porPavo: "250 [closedDish:0] → 250 []", otraCosa: "250 [closedDish:0] → 250 [closedDish:0]",
+          }
+        ),
+      },
+      {
+        // Con las raciones del plato a la mitad después de marcarla, 125: solo si el plato lleva lo mismo. Sin `antes`, vale la posición.
+        nombre: "Si el plato no ha cambiado, las raciones tocadas después de marcar siguen contando; y sin saber qué había, manda la posición",
+        ejecutar: () => {
+          const d = datos({ ingredients: [CARNE_ANTES, TARTAR, SUELTO] });
+          const registro = registroComida(d, CENA, { "closedDish:0": { omitido: true } });
+          const con = (r) => ({ ...d, comidasCompletadas: { "2026-11-20": { Comida: r } } });
+          const sinAntes = { "closedDish:0": { omitido: true, antes: null }, "closedDish:7": { omitido: true }, carbo: { omitido: true, antes: { foodId: "otro", gramos: 1 } } };
+          return comparar(
+            { mitad: totalesComidaReal(con(registro), { ...CENA, raciones: { closedDish: 0.5 } }).kcal, claves: Object.keys(cambiosEnSuSitio(d, CENA, sinAntes).cambios).join(), movidos: cambiosEnSuSitio(d, CENA, sinAntes).movidos, nada: JSON.stringify(cambiosEnSuSitio(d, CENA, null)) },
+            { mitad: 125, claves: "closedDish:0,closedDish:7,carbo", movidos: false, nada: '{"cambios":{},"movidos":false}' }
           );
         },
       },

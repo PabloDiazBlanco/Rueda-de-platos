@@ -77,11 +77,14 @@ export const fmt = (n) => (n === null || n === undefined ? "—" : Math.round(n 
 const filasDe = (ingrediente) => (ingrediente && Array.isArray(ingrediente.composicion) ? ingrediente.composicion : []);
 const esDe = (foodId) => (fila) => !!fila && fila.foodId === foodId;
 
-// Los platos que llevan ese alimento, en el orden del catálogo: [{ plato, unico }]. `unico`, si no llevan nada más.
+// Lo demás que lleva un plato, sin contar las filas de un alimento que ya no está: con solo esas, el plato se quedaría sin calorías.
+const hayOtroAlimento = (data, filas, foodId) => filas.some((f) => f && f.foodId !== foodId && !!getFood(data, f.foodId));
+
+// Los platos que llevan ese alimento, en el orden del catálogo: [{ plato, unico }]. `unico`, si no llevan ningún otro.
 export function platosConAlimento(data, foodId) {
   return ((data && data.ingredients) || [])
     .filter((ing) => filasDe(ing).some(esDe(foodId)))
-    .map((plato) => ({ plato, unico: filasDe(plato).every(esDe(foodId)) }));
+    .map((plato) => ({ plato, unico: !hayOtroAlimento(data, filasDe(plato), foodId) }));
 }
 
 // Los gramos de `nuevo` con las mismas kcal que `gramos` de `viejo`, al gramo (es una receta que se guarda, no una propuesta de lo que se
@@ -93,16 +96,16 @@ export function gramosConLasMismasKcal(viejo, nuevo, gramos) {
 }
 
 // Un plato con ese alimento cambiado por otro (`por`, su id) o quitado (`por` null). Cada fila conserva su `id`. Quitar el único alimento
-// lo dejaría vacío: se queda como está (la pantalla no lo ofrece, pero otro aparato puede haber cambiado el plato entretanto).
-export function platoSinAlimento(data, plato, foodId, por) {
+// lo dejaría sin nada: se queda como está (la pantalla no lo ofrece, pero otro aparato puede haber cambiado el plato entretanto).
+// `viejo`: el alimento que se quita, por si ya no está en el catálogo (lo borró otro aparato): sin sus kcal no se pueden igualar.
+export function platoSinAlimento(data, plato, foodId, por, viejo = getFood(data, foodId)) {
   const filas = filasDe(plato);
   if (!filas.some(esDe(foodId))) return plato;
   if (por) {
-    const [viejo, nuevo] = [getFood(data, foodId), getFood(data, por)];
+    const nuevo = getFood(data, por);
     return { ...plato, composicion: filas.map((f) => (esDe(foodId)(f) ? { ...f, foodId: por, gramos: gramosConLasMismasKcal(viejo, nuevo, f.gramos) } : f)) };
   }
-  const quedan = filas.filter((f) => !esDe(foodId)(f));
-  return quedan.length ? { ...plato, composicion: quedan } : plato;
+  return hayOtroAlimento(data, filas, foodId) ? { ...plato, composicion: filas.filter((f) => !esDe(foodId)(f)) } : plato;
 }
 
 // Cuántas filas de un plato apuntan a un alimento que ya no está en el catálogo.

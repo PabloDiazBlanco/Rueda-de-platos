@@ -77,7 +77,7 @@ export function ModalesCatalogo({ catalogo, data, idioma }) {
           food={confirmDeleteFood}
           data={data}
           onCancel={() => setConfirmDeleteFood(null)}
-          onConfirm={(platos) => deleteFood(confirmDeleteFood.id, platos)}
+          onConfirm={(platos) => deleteFood(confirmDeleteFood, platos)}
           idioma={idioma}
         />
       )}
