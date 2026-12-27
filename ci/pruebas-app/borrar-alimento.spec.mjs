@@ -30,7 +30,7 @@ async function crearPlato(pagina, nombre, alimentos) {
 async function borrarAlimento(pagina, nombre) {
   await irA(pagina, "Alimentos");
   await pagina.getByPlaceholder(/Buscar/).fill(nombre);
-  await botonIcono(filaCon(pagina, new RegExp(nombre.replace(/[()]/g, "\\$&") + "$"), "trash2"), "trash2").click();
+  await botonIcono(filaCon(pagina, new RegExp(nombre.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "$"), "trash2"), "trash2").click();
 }
 
 test("Borrar un alimento de un plato: cambiarlo por otro, no dejar un plato vacío, y marcar al que ya le falta", async ({ aparatos }) => {
