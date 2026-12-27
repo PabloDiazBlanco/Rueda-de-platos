@@ -119,6 +119,22 @@ test.describe("sin service worker", () => {
     await expect(boton(page, "en")).toBeVisible();
   });
 
+  test("si la petición falla, la siguiente vuelve a tener su plazo entero", async ({ page, context }) => {
+    await conIdioma(context, "es");
+    let falla = true;
+    await page.route("**/logica/i18n-en.js", async (ruta) => {
+      if (falla) return ruta.abort();
+      await new Promise((ok) => setTimeout(ok, 300));
+      return ruta.continue();
+    });
+    await page.goto("./privacidad.html");
+    const traer = (tope) => page.evaluate(async (ms) => (await import("i18n")).cargarIdiomaConTope("en", ms), tope);
+    expect(await traer(200)).toBe(false);
+    await page.waitForTimeout(400); // el plazo de la primera ya ha vencido
+    falla = false;
+    expect(await traer(10000)).toBe(true);
+  });
+
   test("si los textos no llegan, la página sale en español y no se queda a medias", async ({ page, context }) => {
     await conIdioma(context, "en");
     await page.route("**/logica/i18n-en.js", (ruta) => ruta.abort());

@@ -89,6 +89,7 @@ export function cargarIdioma(idioma) {
       },
       () => {
         delete pidiendo[idioma];
+        delete plazos[idioma]; // no ha contestado tarde, ha fallado: la próxima vez, el plazo entero
         return false;
       }
     );
