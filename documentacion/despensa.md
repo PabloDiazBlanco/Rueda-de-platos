@@ -44,7 +44,8 @@ Léelo antes de tocar `ui/despensa/`, `ui/estado/despensa.js`, `logica/despensa.
   vuelve de golpe); la fruta no salta, la planta y la lámpara no se mueven (la luz solo parpadea) y la mosca
   aparece y desaparece sin volar; su mancha se quita sin fundido.
 - Borrar un alimento del catálogo lo quita también de la despensa, **en la misma operación** (desde S4b:
-  `quitarAlimentoConDespensa`, que manda `useCatalogo`). Marcar una comida y descontarla, igual (`marcarComida` de
+  `quitarAlimentoConDespensa`, o `quitarAlimentoDePlatos` si está en algún plato, que manda `useCatalogo`; `menu.md`, «Borrar un
+  alimento que está en un plato»). Marcar una comida y descontarla, igual (`marcarComida` de
   `useDespensa`, que recibe `datos` de `app.jsx`).
 
 ## Modelo de datos

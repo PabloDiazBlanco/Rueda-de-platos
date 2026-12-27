@@ -338,7 +338,7 @@ nada:
 
 | Módulo | Importa |
 |---|---|
-| `comida-calculo` | macros, i18n (las notas «mitad» / «ajuste fino» de `mealExportParts`) |
+| `comida-calculo` | macros, i18n (las notas «mitad» / «ajuste fino» de `mealExportParts` y «falta un alimento») |
 | `menu-generador` | comida-calculo, comun, macros, objetivos, seleccion, grupos (la regla del patrón semanal) |
 | `salud-publica` | comida-calculo, comun, macros |
 | `peso` | i18n (mensaje de `evaluarTendencia` y meses de `formatFechaCorta`) |
@@ -368,7 +368,7 @@ nada:
 | `sincro-motor` | sincro-sellos, sincro-operaciones, sincro-cola, versiones (`errorVersionMayor`) |
 | `datos-operaciones` | migraciones, datos-iniciales, objetivos, peso, decisiones, sincro-sellos, sincro-operaciones (los resultados), grupos (`patronesAlDia` y lo que usan las operaciones de los grupos) |
 | `menu-operaciones` | sincro-sellos, sincro-operaciones (los resultados), versiones (`exigirVersionConocida`), datos-operaciones (`reiniciarListaEnDatos`: generar y deshacer reinician la lista en la misma operación) |
-| `despensa-operaciones` | sincro-sellos, sincro-operaciones (los resultados), versiones, despensa, lista-compra-neta (`necesidadesComida`), comida-real (`necesidadesComidaReal`), datos-operaciones (`quitarAlimento`, que aplica la de dos claves), comidas-meses (marcar y desmarcar en su sitio, desde S5b) |
+| `despensa-operaciones` | sincro-sellos, sincro-operaciones (los resultados), versiones, despensa, macros (`platoSinAlimento`), lista-compra-neta (`necesidadesComida`), comida-real (`necesidadesComidaReal`), datos-operaciones (`quitarAlimento`, que aplica la de dos claves), comidas-meses (marcar y desmarcar en su sitio, desde S5b) |
 | `sincro-registro` | sincro-operaciones (`crearRegistro`), cuerpo-diario, datos-operaciones, entreno-operaciones, menu-operaciones, despensa-operaciones, comidas-meses, periodo |
 | `comidas-meses` | datos-operaciones (`OPERACIONES_COMIDAS`: con data-v1 en la versión 1 se escribe con ellas; `CLAVE_DATOS`, `rutaComida`, `datosNuevos`), versiones, sincro-sellos, sincro-operaciones (los resultados), grupos (`patronesAlDia`) |
 

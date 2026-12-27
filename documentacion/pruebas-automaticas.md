@@ -470,6 +470,8 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
   en el otro (acaban en el recuento menos el descuento, el caso I1); la lista de limpieza; «Descargar mis datos» con el
   menú y la despensa. Y la lista del Menú simple tachada desde los dos, con lo tachado sin conexión en la lista de un menú
   que el otro ha cambiado (el aviso, y la lista nueva vacía en los dos).
+- `borrar-alimento.spec.mjs`: borrar un alimento que está en dos platos cerrados (cambiarlo por otro con las mismas calorías; no se
+  ofrece quitarlo donde es el único), quitarlo de uno con más cosas, y un plato al que ya le faltaba uno.
 - `grupos-catalogo.spec.mjs` (grupos del catálogo, pruebas 11-13): el primer plato cerrado crea el grupo; un grupo de
   proteína con sus pesos, «Distinto cada semana» con su tabla, sus totales y el tope de 14, cambiar de frecuencia sin
   perder nada, y **el menú generado de punta a punta** (cuántas veces sale cada plato en cada semana, contado en los huecos
