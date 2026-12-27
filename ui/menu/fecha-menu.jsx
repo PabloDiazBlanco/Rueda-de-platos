@@ -12,6 +12,7 @@ import { sumarDias } from "entreno-calculo";
 import { t } from "i18n";
 import { ModalShell } from "../comun/modal.jsx";
 import { useHoy } from "../comun/hoy.js";
+import { useRecordado } from "../comun/recordado.js";
 import { diaYMes } from "../entreno/comun.jsx";
 import { FUENTE_TEXTO } from "../estilos.js";
 
@@ -27,13 +28,13 @@ export function semanaConFechas(nombre, inicio, alcance, idioma) {
 }
 
 // Qué semana y qué día se enseñan. Con el menú en marcha (o sin empezar) manda la fecha: hoy (o el primer día), hasta que se elige otro;
-// lo elegido vale mientras se esté en la pantalla con el mismo menú y la misma fecha, y si era el de hoy se sigue pasando solo a
+// lo elegido vale mientras se esté en la pantalla (o se vuelva a ella con «atrás») con el mismo menú y la misma fecha, y si era el de hoy se sigue pasando solo a
 // medianoche. Sin fecha, o ya acabado, como siempre: la semana que se dejó puesta (`semana`, del hook del menú) y el día de hoy.
 // `diaPedido`: al llegar desde un aviso, el día del que habla. Es como haberlo elegido al entrar; si no cae en el menú, no cuenta.
 export function useDiaDelMenu({ fecha: { hueco, inicio }, semana, setSemana, diaPedido }) {
   const hoy = useHoy();
   const clave = `${hueco}|${inicio}`;
-  const [elegido, setElegido] = useState(() => {
+  const [elegido, setElegido] = useRecordado("elegido", () => {
     const pedido = posicionDelDiaPedido(inicio, diaPedido);
     return pedido && { clave, ...pedido };
   });

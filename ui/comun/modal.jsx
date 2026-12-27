@@ -4,7 +4,7 @@
 import React from "react";
 import { X } from "lucide-react";
 import { FUENTE_TEXTO } from "../estilos.js";
-import { useAMedias } from "./a-medias.js";
+import { useVentana } from "./ventana.js";
 
 export function IconBtn({ children, onClick }) {
   return (
@@ -36,12 +36,13 @@ export function IconBtn({ children, onClick }) {
 // con `margin: auto` en vez de con `alignItems: center`: si cabe, sale centrada como siempre; si no, empieza
 // arriba y se baja con el dedo hasta el último botón. `overscrollBehavior: contain` evita que, al llegar al
 // final, se arrastre la pantalla de debajo. Los márgenes respetan la muesca y la barra del sistema.
-// `soloVer`: la ventana solo enseña algo, o guarda cada cosa al tocarla, así que cerrarla no pierde nada (ui/comun/a-medias.js).
-export function ModalShell({ children, onClose, title, soloVer = false }) {
-  useAMedias(!soloVer);
+// `soloVer`, `hayCambios` y `cuantas`: ui/comun/ventana.js. La × y tocar fuera cierran sin preguntar; «atrás» y Escape, según lo que digan.
+export function ModalShell({ children, onClose, title, soloVer, hayCambios, cuantas }) {
+  const ventana = useVentana(onClose, { soloVer, hayCambios, cuantas });
   return (
     <div
       onClick={onClose}
+      {...ventana}
       style={{
         position: "fixed",
         inset: 0,

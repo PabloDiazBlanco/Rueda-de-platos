@@ -9,6 +9,7 @@ import { uid } from "comun";
 import { t } from "i18n";
 import { CATEGORY_META } from "../comun/categorias.js";
 import { ModalShell, Field, inputStyle, ModalBtn, IconBtn } from "../comun/modal.jsx";
+import { useHaCambiado } from "../comun/a-medias.js";
 import { MacroPill } from "../comun/tarjetas.jsx";
 import { FUENTE_TEXTO } from "../estilos.js";
 import { tienePatron, lineaDelGrupo, numeroDelPlato, platosDelGrupo, totalesDeLaSemana, esNumeroDeVeces, TOPE_SEMANA } from "grupos";
@@ -379,8 +380,11 @@ export function EditModal({ state, foods = [], blocks = [], ingredients = [], on
     onSave(ing);
   }
 
+  const hayCambios = useHaCambiado([
+    name, ruleType, freqCantidad, freqPeriodo, probabilidad, cantidad, foodId, gramos, composicion, pesoGrupo, vecesA, vecesB,
+  ]);
   return (
-    <ModalShell onClose={onClose} title={mode === "new" ? t(idioma, "editModal.tituloNuevo") : t(idioma, "editModal.tituloEditar")}>
+    <ModalShell onClose={onClose} hayCambios={hayCambios} title={mode === "new" ? t(idioma, "editModal.tituloNuevo") : t(idioma, "editModal.tituloEditar")}>
       <Field label={t(idioma, "editModal.nombre")}>
         <input
           autoFocus
@@ -644,7 +648,7 @@ export function ConfirmModal({ ingredient, onCancel, onConfirm, idioma }) {
 export function FrequencyModal({ block, onClose, onSave, idioma }) {
   const [value, setValue] = useState(block.cicloFrecuencia);
   return (
-    <ModalShell onClose={onClose} title={t(idioma, "frequencyModal.titulo", { nombre: nombreDeGrupo(block, idioma) })}>
+    <ModalShell onClose={onClose} hayCambios={String(value) !== String(block.cicloFrecuencia)} title={t(idioma, "frequencyModal.titulo", { nombre: nombreDeGrupo(block, idioma) })}>
       <Field label={t(idioma, "frequencyModal.vecesCada2Semanas")}>
         <input
           type="number"

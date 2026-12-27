@@ -6,6 +6,7 @@ import { t } from "i18n";
 import { FOODS_SEED, CATEGORIAS_ALIMENTOS } from "datos-iniciales";
 import { CUESTIONARIO_PROTEINAS, CUESTIONARIO_CARBOS, CUESTIONARIO_VERDURAS, CUESTIONARIO_GRASAS, EXCLUSIONES_DISPONIBLES, pasosCuestionario, NIVELES_PESO, ARQUETIPOS_COMIDA_LIGERA, construirIngredientesDesdeCuestionario, huecosProteinaSemana, PROTEINA_PREDETERMINADA_RECOMENDADA, arquetiposSinAlimentos } from "cuestionario";
 import { PasosIndicador } from "./asistente-perfil.jsx";
+import { useAtras } from "../comun/atras.js";
 import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
 
 // ---------- Cuestionario de catálogo (Bloque 3 del rediseño, Tanda 3) ----------
@@ -92,6 +93,13 @@ export function CatalogoOnboarding({ idioma, repartoComidas, onComplete, onSkipA
     if (paso === pasos.length - 1) setFase("cierre");
     else setPaso((p) => p + 1);
   }
+  function anterior() {
+    setAvisoVacios(false);
+    if (fase === "cierre") setFase("paso");
+    else if (paso > 0) setPaso((p) => p - 1);
+    else setFase("intro");
+  }
+  useAtras(anterior, { activo: fase !== "intro", cuantas: fase === "cierre" ? pasos.length + 1 : paso + 1 });
   function confirmarCierre() {
     onComplete(construirIngredientesDesdeCuestionario({
       frecuencias, pesosCarbo, pesosVerdura, pesosGrasa,
@@ -284,7 +292,7 @@ export function CatalogoOnboarding({ idioma, repartoComidas, onComplete, onSkipA
         <div style={{ display: "flex", gap: 8, marginTop: 18 }}>
           {paso > 0 && (
             <button
-              onClick={() => { setAvisoVacios(false); setPaso((p) => p - 1); }}
+              onClick={anterior}
               style={{
                 fontFamily: FUENTE_TEXTO, fontSize: 14, fontWeight: 700,
                 color: "var(--ink)", background: "#fff", border: "1px solid var(--line)",

@@ -17,8 +17,10 @@ import { BotonPrincipal } from "./comun.jsx";
 import { MapaGimnasio } from "./gimnasio.jsx";
 import { HojaZona } from "./hoja-zona.jsx";
 import { avatarDePerfil } from "../comun/avatar.jsx";
+import { useAtras } from "../comun/atras.js";
 
 export function CapaMapaRutina({ entreno, idioma, ejercicioIds, onAnadir, onQuitar, onBuscar, onCerrar }) {
+  useAtras(onCerrar);
   const mapa = useRef(null);
   const [hoja, setHoja] = useState(null); // { zona, estacion }
   const paradas = paradasDeRutina(ejercicioIds, entreno.ejercicioDe);

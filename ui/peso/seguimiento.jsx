@@ -35,7 +35,7 @@ function RecordatorioPesoModal({ onClose, idioma }) {
 function PesoAnomaliaModal({ peso, onCancel, onConfirm, idioma }) {
   const [motivo, setMotivo] = useState("");
   return (
-    <ModalShell onClose={onCancel} title={t(idioma, "anomaliaPeso.titulo")}>
+    <ModalShell onClose={onCancel} hayCambios={!!motivo} title={t(idioma, "anomaliaPeso.titulo")}>
       <p style={{ fontFamily: FUENTE_TEXTO, fontSize: 13, color: "var(--ink-soft)", lineHeight: 1.5, marginTop: 0 }}>
         {t(idioma, "anomaliaPeso.texto", { peso })}
       </p>

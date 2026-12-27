@@ -7,6 +7,7 @@ import { DatosPersonalesFields, EstiloVidaFields, EntrenamientosFields, Objetivo
 import { RepartoComidasFields } from "../perfil/reparto-comidas.jsx";
 import { MomentoEntrenoFields } from "../perfil/preentreno.jsx";
 import { ElegirAvatar } from "../comun/avatar.jsx";
+import { useAtras } from "../comun/atras.js";
 import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
 
 // Asistente de alta por pasos (Bloque 2 del rediseño, Tanda 3): antes era un único formulario
@@ -21,6 +22,8 @@ const ONBOARDING_PASOS = ["datos", "estiloVida", "entrenamientos", "objetivo", "
 // app no se monta sin esa firma), se pregunta aquí como antes.
 export function ProfileOnboarding({ onComplete, onSkip, idioma, anioDeclarado }) {
   const [paso, setPaso] = useState(0);
+  const anterior = () => setPaso((p) => p - 1);
+  useAtras(anterior, { activo: paso > 0, cuantas: paso });
   const [nombre, setNombre] = useState("");
   const [sexo, setSexo] = useState("mujer");
   const [anioNacimiento, setAnioNacimiento] = useState(anioDeclarado ? String(anioDeclarado) : "");
@@ -146,7 +149,7 @@ export function ProfileOnboarding({ onComplete, onSkip, idioma, anioDeclarado })
         <div style={{ display: "flex", gap: 8, marginTop: 18 }}>
           {paso > 0 && (
             <button
-              onClick={() => setPaso((p) => p - 1)}
+              onClick={anterior}
               style={{
                 fontFamily: FUENTE_TEXTO, fontSize: 14, fontWeight: 700,
                 color: "var(--ink)", background: "#fff", border: "1px solid var(--line)",

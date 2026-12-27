@@ -11,16 +11,18 @@ import { mensajeErrorFuncion } from "../comun/errores.js";
 import { reducirFoto } from "../comun/reducir-foto.js";
 import { CATEGORIAS_ALIMENTOS } from "datos-iniciales";
 import { ModalShell, Field, inputStyle, ModalBtn, IconBtn } from "../comun/modal.jsx";
+import { useHaCambiado } from "../comun/a-medias.js";
 import { SectionIntro, MacroPill } from "../comun/tarjetas.jsx";
+import { useRecordado } from "../comun/recordado.js";
 import { emojiCarpeta } from "../despensa/piezas.jsx";
 import { BotonCompartir } from "../comun/compartir.jsx";
 import { FUENTE_TEXTO } from "../estilos.js";
 
 export function FoodsView({ foods, ingredients, onEdit, onNew, onDelete, onNewFromPhoto, idioma }) {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useRecordado("query", "");
   // Igual que el menú lateral: cada categoría se expande de forma independiente, varias pueden
   // estar abiertas a la vez (no es un acordeón de "una sola a la vez").
-  const [expandido, setExpandido] = useState({});
+  const [expandido, setExpandido] = useRecordado("expandido", {});
   const fileInputRef = useRef(null);
 
   const usageCount = (foodId) => ingredients.filter((i) => i.foodId === foodId).length;
@@ -339,8 +341,9 @@ export function FoodEditModal({ state, onClose, onSave, idioma }) {
     });
   }
 
+  const hayCambios = useHaCambiado([name, categoria, emoji, kcal, prot, fat, carb, grasaSaturada, azucares, fibra, sal, fuente]);
   return (
-    <ModalShell onClose={onClose} title={state.mode === "new" ? t(idioma, "foodEditModal.nuevoAlimento") : t(idioma, "foodEditModal.editarAlimento")}>
+    <ModalShell onClose={onClose} hayCambios={hayCambios} title={state.mode === "new" ? t(idioma, "foodEditModal.nuevoAlimento") : t(idioma, "foodEditModal.editarAlimento")}>
       {state.photo && (
         <div style={{ marginBottom: 14 }}>
           <img

@@ -59,7 +59,8 @@ export function DeleteAccountModal({ onClose, idioma }) {
   }
 
   return (
-    <ModalShell onClose={onClose} title={t(idioma, "perfilView.eliminarCuenta.titulo")}>
+    // Lo que se escribe aquí (la contraseña, la palabra) no hace falta guardarlo.
+    <ModalShell onClose={onClose} hayCambios={false} title={t(idioma, "perfilView.eliminarCuenta.titulo")}>
       <p style={{ fontFamily: FUENTE_TEXTO, fontSize: 13.5, color: "var(--ink)", margin: "0 0 14px" }}>
         {t(idioma, "deleteAccount.desc")}
       </p>

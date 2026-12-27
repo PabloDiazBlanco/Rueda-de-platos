@@ -14,6 +14,7 @@ import {
 } from "entreno-calculo";
 import { terminarSesion, cambiosEstructurales } from "entreno-sesion";
 import { Field, inputStyle, ModalShell, ModalBtn } from "../comun/modal.jsx";
+import { useHaCambiado } from "../comun/a-medias.js";
 import { BotonCompartir } from "../comun/compartir.jsx";
 import { MapaCorporal } from "../comun/mapa-corporal.jsx";
 import { FUENTE_TEXTO, FUENTE_MONO } from "../estilos.js";
@@ -130,13 +131,14 @@ export function TerminarEntreno({ entreno, idioma, onVolver, onGuardado }) {
   const final = terminarSesion(s, Date.now(), { nombre, esfuerzo, nota, inicio: inicioISO, gimnasio });
   const resumen = resumenSesion(final, entreno.ejercicioDe, entreno.pesoCorporal);
   const records = recordsDeSesion(final, entreno);
-  const hayCambios = !!rutina && cambiosEstructurales(final, rutina);
+  const rutinaCambiada = !!rutina && cambiosEstructurales(final, rutina);
   const [actualizarRutina, setActualizarRutina] = useState(false);
   const vacia = !final.ejercicios.length;
+  const hayCambios = useHaCambiado([nombre, esfuerzo, nota, inicio, gimnasio, actualizarRutina]);
 
   async function guardar() {
     setGuardando(true);
-    const guardada = await entreno.terminar({ nombre, esfuerzo, nota, inicio: inicioISO, gimnasio }, { actualizarRutina: hayCambios && actualizarRutina });
+    const guardada = await entreno.terminar({ nombre, esfuerzo, nota, inicio: inicioISO, gimnasio }, { actualizarRutina: rutinaCambiada && actualizarRutina });
     // Si no se ha podido terminar (app bloqueada, un fallo del código; R4, S3b), la sesión sigue en curso: no se sale como si
     // se hubiera guardado y el botón vuelve a funcionar.
     if (!guardada) {
@@ -157,6 +159,7 @@ export function TerminarEntreno({ entreno, idioma, onVolver, onGuardado }) {
     <CapaCompleta
       titulo={t(idioma, "entreno.terminar.titulo")}
       onCerrar={onVolver}
+      hayCambios={hayCambios}
       icono="volver"
       idioma={idioma}
       pie={<BotonPrincipal onClick={guardar} disabled={vacia || guardando}>{t(idioma, "entreno.terminar.guardar")}</BotonPrincipal>}
@@ -236,7 +239,7 @@ export function TerminarEntreno({ entreno, idioma, onVolver, onGuardado }) {
         />
       </Field>
 
-      {hayCambios && (
+      {rutinaCambiada && (
         <label style={{ display: "flex", alignItems: "flex-start", gap: 10, padding: "10px 12px", marginBottom: 14, background: "var(--card)", border: "1px solid var(--line)", borderRadius: 10, cursor: "pointer", fontFamily: FUENTE_TEXTO }}>
           <input type="checkbox" checked={actualizarRutina} onChange={(e) => setActualizarRutina(e.target.checked)} style={{ width: 20, height: 20, marginTop: 1 }} />
           <span>

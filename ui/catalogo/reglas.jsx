@@ -6,6 +6,7 @@ import { RULE_LEVELS } from "seleccion";
 import { uid } from "comun";
 import { t } from "i18n";
 import { ModalShell, Field, inputStyle, ModalBtn, IconBtn } from "../comun/modal.jsx";
+import { useHaCambiado } from "../comun/a-medias.js";
 import { SectionIntro } from "../comun/tarjetas.jsx";
 import { FUENTE_TEXTO } from "../estilos.js";
 
@@ -95,8 +96,9 @@ export function RuleEditModal({ state, ingredients, onClose, onSave, idioma }) {
     onSave({ ...(existing || {}), id: existing ? existing.id : uid(), itemIds: chosenIds, level });
   }
 
+  const hayCambios = useHaCambiado([chosenIds, level]);
   return (
-    <ModalShell onClose={onClose} title={state.mode === "new" ? t(idioma, "ruleEditModal.nuevaTitulo") : t(idioma, "ruleEditModal.editarTitulo")}>
+    <ModalShell onClose={onClose} hayCambios={hayCambios} title={state.mode === "new" ? t(idioma, "ruleEditModal.nuevaTitulo") : t(idioma, "ruleEditModal.editarTitulo")}>
       <Field label={t(idioma, "ruleEditModal.elemento1")}>
         <select value={id1} onChange={(e) => setId1(e.target.value)} style={inputStyle}>
           <option value="">{t(idioma, "ruleEditModal.elige")}</option>

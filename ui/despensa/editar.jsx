@@ -9,6 +9,7 @@
 import React, { useState } from "react";
 import { t } from "i18n";
 import { ModalShell, Field, inputStyle, ModalBtn } from "../comun/modal.jsx";
+import { useHaCambiado } from "../comun/a-medias.js";
 import { FUENTE_TEXTO } from "../estilos.js";
 import { SelectorZona } from "./piezas.jsx";
 import { IconoAlimento } from "./dibujos.jsx";
@@ -21,6 +22,8 @@ export function EditarEntradaModal({ entrada, despensa, onClose, idioma }) {
   const [zona, setZona] = useState(item.zona);
   // Si se ha escrito en el campo de los gramos (recuento) o solo se han usado los botones (movimiento).
   const [escrito, setEscrito] = useState(false);
+
+  const hayCambios = useHaCambiado([gramos, tengo, zona]);
 
   function sumar(delta) {
     setGramos((g) => String(Math.max(0, Math.round((Number(g) || 0) + delta))));
@@ -47,7 +50,7 @@ export function EditarEntradaModal({ entrada, despensa, onClose, idioma }) {
   });
 
   return (
-    <ModalShell onClose={onClose} title={food ? food.name : item.foodId}>
+    <ModalShell onClose={onClose} hayCambios={hayCambios} title={food ? food.name : item.foodId}>
       <div style={{ display: "flex", justifyContent: "center", marginBottom: 10 }}>
         <IconoAlimento forma={forma} dibujo={dibujo} tamano={64} />
       </div>

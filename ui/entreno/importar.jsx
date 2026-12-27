@@ -104,6 +104,7 @@ export function ImportarEntrenos({ entreno, idioma }) {
         <CapaCompleta
           titulo={t(idioma, "entreno.importar.titulo", { app: NOMBRE_APP[prep.formato] })}
           onCerrar={() => setPrep(null)}
+          hayCambios={Object.keys(decisiones).length > 0}
           idioma={idioma}
           pie={
             <BotonPrincipal onClick={importar} disabled={trabajando || !prep.entrenos.length}>
