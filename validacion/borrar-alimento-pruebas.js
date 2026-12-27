@@ -55,8 +55,8 @@ const sinCarne = () => datos({ foods: FOODS.filter((f) => f.id !== "carne") });
 const CARNE_ANTES = { ...HAMBURGUESA, composicion: [HAMBURGUESA.composicion[1], HAMBURGUESA.composicion[0]] };
 const CENA = { id: "h1", week: 1, day: "Lunes", mealType: "Comida", closedDish: "Hamburguesa", _g: [T0, "g"] };
 // Marcada con unos cambios, y lo que se ve de ella (kcal y a qué fila va cada cambio) antes y después de aplicar una operación al catálogo.
-function marcada(cambios, operacion) {
-  const d = datos({ ingredients: [CARNE_ANTES, TARTAR, SUELTO] });
+function marcada(cambios, operacion, composicion = CARNE_ANTES.composicion) {
+  const d = datos({ ingredients: [{ ...CARNE_ANTES, composicion }, TARTAR, SUELTO] });
   const registro = registroComida(d, CENA, cambios);
   const como = (x) => {
     const con = { ...x, comidasCompletadas: { "2026-11-20": { Comida: registro } } };
@@ -189,16 +189,42 @@ export function gruposBorrarAlimento() {
         ),
       },
       {
-        // Con las raciones del plato a la mitad después de marcarla, 125: solo si el plato lleva lo mismo. Sin `antes`, vale la posición.
-        nombre: "Si el plato no ha cambiado, las raciones tocadas después de marcar siguen contando; y sin saber qué había, manda la posición",
+        // El alimento borrado no es el que se cambió: ningún cambio se mueve de su sitio, y aun así lo comido no cambia. Con dos panes, al subir las
+        // filas en la posición del cambio cae el otro. 400 de la carne, 250 del pan, 400 de 100 g de queso; 400 + 125 con los dos panes.
+        nombre: "También si se borra otro alimento del plato, o el que se comió en su lugar",
+        ejecutar: () => {
+          const sinCarneEn = { "closedDish:0": { omitido: true } };
+          const queso = { "closedDish:0": { foodId: "queso", gramos: 100 } };
+          const dosPanes = [...CARNE_ANTES.composicion, { id: "f8", foodId: "pan", gramos: 50 }];
+          const kcal = (x) => x.replace(/ \[[^\]]*\]/g, "");
+          return comparar(
+            {
+              pan: kcal(marcada(sinCarneEn, quitar(null, "pan"))), quesoPan: kcal(marcada(queso, quitar(null, "pan"))), panPorAgua: kcal(marcada(sinCarneEn, quitar("agua", "pan"))),
+              dosPanes: kcal(marcada({ "closedDish:1": { omitido: true } }, quitar(null), dosPanes)), elQueso: kcal(marcada(queso, quitarSinMas("queso"))),
+            },
+            { pan: "250 → 250", quesoPan: "650 → 650", panPorAgua: "250 → 250", dosPanes: "525 → 525", elQueso: "650 → 650" }
+          );
+        },
+      },
+      {
+        // Sin la carne, 250 de pan. A la mitad después de marcarla, 125. Bajada a la mitad antes de marcarla, lo guardado son 125; y si luego se
+        // sube a 1, 250. Sin saber las de entonces (null), se calcula. Sin `antes`, vale la posición.
+        nombre: "Las raciones tocadas después de marcar siguen contando, y las de antes no; sin saber qué alimento había, manda la posición",
         ejecutar: () => {
           const d = datos({ ingredients: [CARNE_ANTES, TARTAR, SUELTO] });
           const registro = registroComida(d, CENA, { "closedDish:0": { omitido: true } });
-          const con = (r) => ({ ...d, comidasCompletadas: { "2026-11-20": { Comida: r } } });
+          const kcal = (r, hueco, x = d) => totalesComidaReal({ ...x, comidasCompletadas: { "2026-11-20": { Comida: r } } }, hueco).kcal;
+          const aMitad = { ...CENA, raciones: { closedDish: 0.5 }, _t: { closedDish: [T0 + 1, "r"] } };
+          const deMitad = { ...registro, macros: { kcal: 125, prot: 5, fat: 2.5, carb: 2.5 }, raciones: { closedDish: { antes: 1, ahora: 0.5 } } };
+          const sinPan = aplicar(d, [["q", quitar(null, "pan"), 1]]).d;
+          const restablecida = { ...CENA, _t: { "*": [T0 + 2, "r"] } };
           const sinAntes = { "closedDish:0": { omitido: true, antes: null }, "closedDish:7": { omitido: true }, carbo: { omitido: true, antes: { foodId: "otro", gramos: 1 } } };
           return comparar(
-            { mitad: totalesComidaReal(con(registro), { ...CENA, raciones: { closedDish: 0.5 } }).kcal, claves: Object.keys(cambiosEnSuSitio(d, CENA, sinAntes).cambios).join(), movidos: cambiosEnSuSitio(d, CENA, sinAntes).movidos, nada: JSON.stringify(cambiosEnSuSitio(d, CENA, null)) },
-            { mitad: 125, claves: "closedDish:0,closedDish:7,carbo", movidos: false, nada: '{"cambios":{},"movidos":false}' }
+            {
+              mitad: kcal(registro, aMitad), yaEstaba: kcal(deMitad, aMitad, sinPan), subida: kcal(deMitad, { ...aMitad, raciones: { closedDish: 1 } }), restablecida: kcal(deMitad, restablecida),
+              noSeSabe: kcal({ ...registro, raciones: null }, aMitad), noSeSabeSinTocar: kcal({ ...registro, raciones: null }, CENA, sinPan), restablecidaIgual: kcal(registro, restablecida),
+              claves: Object.keys(cambiosEnSuSitio(d, CENA, sinAntes).cambios).join(), movidos: cambiosEnSuSitio(d, CENA, sinAntes).movidos, nada: JSON.stringify(cambiosEnSuSitio(d, CENA, null)) },
+            { mitad: 125, yaEstaba: 125, subida: 250, restablecida: 250, noSeSabe: 125, noSeSabeSinTocar: 250, restablecidaIgual: 250, claves: "closedDish:0,closedDish:7,carbo", movidos: false, nada: '{"cambios":{},"movidos":false}' }
           );
         },
       },
