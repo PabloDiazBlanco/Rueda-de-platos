@@ -14,7 +14,7 @@ import os from "node:os";
 import path from "node:path";
 import { test, expect } from "@playwright/test";
 import { vigilarErrores } from "./ayudas.mjs";
-import { AQUI, RAIZ, leer, CARGADOR, VERSION_OPCIONES, ARRANQUE, TODOS, comoScript, abrir, cargarInterfaz, hayBabel, guardado, rutasGuardadas, borrarLoGuardado, conTodoGuardado } from "./ayudas-cargador.mjs";
+import { AQUI, RAIZ, leer, CARGADOR, RUTA_BABEL, VERSION_OPCIONES, ARRANQUE, TODOS, comoScript, abrir, cargarInterfaz, hayBabel, guardado, rutasGuardadas, borrarLoGuardado, conTodoGuardado } from "./ayudas-cargador.mjs";
 
 // En otro proceso, como al publicar: Playwright cambia los módulos que importan sus pruebas, y no sería el mismo camino.
 const PUBLICADO = (() => {
@@ -39,13 +39,14 @@ function cargadorCon({ encendido = true, version = VERSION_OPCIONES }) {
 
 // La web: el cargador con el interruptor como se diga y codigo-traducido.json con lo que se diga (null: no está). Se puede llamar
 // otra vez, como si se publicara otra cosa. Devuelve las veces que se ha pedido el JSON desde esa vez.
-async function publicar(context, { archivos = PUBLICADO, cuerpo = JSON.stringify({ archivos }), ...cargador } = {}) {
+async function publicar(context, { archivos = PUBLICADO, cuerpo = JSON.stringify({ archivos }), colgado = false, ...cargador } = {}) {
   const pedidos = { json: 0 };
   await context.unroute("**/cargador-ui.js");
   await context.unroute("**/codigo-traducido.json");
   await context.route("**/cargador-ui.js", comoScript(cargadorCon(cargador)));
   await context.route("**/codigo-traducido.json", (ruta) => {
     pedidos.json++;
+    if (colgado) return undefined; // no contesta nunca
     return cuerpo === null ? ruta.fulfill({ status: 404, body: "" }) : ruta.fulfill({ status: 200, contentType: "application/json", body: cuerpo });
   });
   return pedidos;
@@ -156,6 +157,62 @@ test.describe("sin service worker, que contestaría él en vez de la prueba", ()
     expect((await nuevos()).filter((e) => e.js.includes("// del JSON")).length).toBeGreaterThanOrEqual(cambiados.length - 8);
   });
 
+  // Los primeros esperan a Babel; si mientras tanto se pasa del tope, también ellos salen del JSON, sin traducir ninguno.
+  test("si se pasa del tope antes de que llegue Babel, no traduce ninguno", async ({ context }) => {
+    await publicar(context);
+    await (await visita(context)).page.close();
+    const cambiados = TODOS.filter((r) => r !== ARRANQUE).slice(0, 20);
+    await publicar(context, { archivos: await cambiarArchivos(context, cambiados) });
+    await context.route(`**/${RUTA_BABEL}`, async (ruta) => { await new Promise((r) => setTimeout(r, 3000)); await ruta.continue(); });
+    const { page } = await visita(context);
+    await expect.poll(async () => (await guardado(page)).filter((e) => e.js.includes("// del JSON")).map((e) => e.ruta).sort()).toEqual([...cambiados].sort());
+  });
+
+  test("tras una publicación pequeña, si Babel no llega, se usa lo ya traducido", async ({ context }) => {
+    await publicar(context);
+    await (await visita(context)).page.close();
+    const pedidos = await publicar(context, { archivos: await cambiarArchivos(context, ["app.jsx", "ui/menu/generando.jsx"]) });
+    await context.route(`**/${RUTA_BABEL}`, (ruta) => ruta.abort());
+    expect((await visita(context)).babel).toEqual(SIN_BABEL);
+    expect(pedidos.json).toBe(1);
+  });
+
+  test("si codigo-traducido.json no contesta, abre igual, con Babel, y no se espera dos veces", async ({ context }) => {
+    const pedidos = await publicar(context, { colgado: true });
+    const antes = Date.now();
+    const { babel, errores } = await visita(context);
+    expect(babel).toEqual([true, true]);
+    expect(pedidos.json).toBe(1);
+    expect(Date.now() - antes).toBeGreaterThan(10 * 1000);
+    expect(errores).toEqual([]);
+  });
+
+  // Más de 10 s en total, pero sin parar de llegar: con mala red no hay que dejarlo a medias.
+  test("si codigo-traducido.json llega despacio, se espera, sin Babel", async ({ context }) => {
+    await publicar(context);
+    await context.addInitScript(() => {
+      const deVerdad = window.fetch;
+      window.fetch = async (url, opciones) => {
+        const respuesta = await deVerdad(url, opciones);
+        if (!String(url).endsWith("codigo-traducido.json")) return respuesta;
+        const bytes = new Uint8Array(await respuesta.arrayBuffer());
+        const parte = Math.ceil(bytes.length / 4);
+        return new Response(new ReadableStream({
+          async start(c) {
+            opciones.signal?.addEventListener("abort", () => c.error(opciones.signal.reason));
+            for (let i = 0; i < 4; i++) {
+              await new Promise((r) => setTimeout(r, 4000));
+              c.enqueue(bytes.slice(i * parte, (i + 1) * parte));
+            }
+            c.close();
+          },
+        }));
+      };
+    });
+    expect((await visita(context)).babel).toEqual(SIN_BABEL);
+  });
+
+  const conCodigo = (js) => () => JSON.stringify({ archivos: { ...PUBLICADO, "app.jsx": { ...PUBLICADO["app.jsx"], js } } });
   const conUnoDeOtraVersion = () => {
     const archivos = copiaDe(PUBLICADO);
     archivos["app.jsx"] = { clave: archivos["app.jsx"].clave.replace(/.$/, (c) => (c === "0" ? "1" : "0")), js: "window.elViejo = true;" };
@@ -163,6 +220,8 @@ test.describe("sin service worker, que contestaría él en vez de la prueba", ()
   };
   const AVERIAS = [
     ["codigo-traducido.json trae un archivo de otra publicación", conUnoDeOtraVersion, [false, true]],
+    ["codigo-traducido.json trae un archivo sin código", conCodigo(undefined), [false, true]],
+    ["codigo-traducido.json trae un archivo vacío", conCodigo(""), [false, true]],
     ["codigo-traducido.json llega cortado", () => JSON.stringify({ archivos: PUBLICADO }).slice(0, 5000), [true, true]],
     ["codigo-traducido.json está vacío", () => "", [true, true]],
     ["codigo-traducido.json no es lo que se espera", () => "null", [true, true]],

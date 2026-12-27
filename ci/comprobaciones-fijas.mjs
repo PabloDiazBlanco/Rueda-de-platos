@@ -733,6 +733,22 @@ if (!comparacion) {
     sinBase(`no se pueden comparar CACHE_NAME ni las copias de librerias/: el commit de ${comparacion.como} no está en este clon`);
   }
 }
+// Apagar el interruptor del código ya traducido sin subir VERSION_OPCIONES dejaría la traducción mala en los aparatos, guardada con la
+// clave buena (documentacion/arquitectura.md, «Publicar ya traducido»). Es algo que se haría con prisa: mejor que lo diga esto.
+if (baseValida) {
+  const de = (codigo) => ({ encendido: /^export const USAR_TRADUCIDO = (true|false);/m.exec(codigo)?.[1], version: /^const VERSION_OPCIONES = (\d+);/m.exec(codigo)?.[1] });
+  const ahora = de(CARGADOR);
+  if (!ahora.encendido || !ahora.version) error("cargador-ui.js", "no se encuentran `export const USAR_TRADUCIDO = …;` y `const VERSION_OPCIONES = …;` (esta comprobación los lee así)");
+  let antes = {};
+  try {
+    antes = de(git("show", `${comparacion.base}:cargador-ui.js`));
+  } catch {
+    // No existía en la base.
+  }
+  if (antes.encendido === "true" && ahora.encendido === "false" && antes.version === ahora.version) {
+    error("cargador-ui.js", `se apaga USAR_TRADUCIDO y VERSION_OPCIONES sigue en ${ahora.version}, como en ${comparacion.como}: los aparatos seguirían usando lo que ya tienen guardado. Súbela en uno`);
+  }
+}
 // Sin CACHE_NAME o sin la lista ya hay un error arriba, y no queda nada que comparar.
 if (baseValida && CACHE_NAME && FILES_TO_CACHE) {
   const enBase = (rel) => {

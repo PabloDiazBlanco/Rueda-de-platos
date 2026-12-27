@@ -230,7 +230,7 @@ jobs:
   # sí el que lee de otra manera los módulos, el importmap y las pilas de los errores. validacion/ y el service worker, no:
   # corren en Chromium, arriba.
   safari:
-    name: En el motor de Safari (arranque e interfaz)
+    name: En el motor de Safari (arranque, interfaz y código ya traducido)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -450,7 +450,7 @@ jobs:
       - name: Quitar lo que no se publica
         run: rm -rf ci .github
       # La misma compilación que hacía GitHub con «Deploy from a branch» (Jekyll, con los mismos complementos de
-      # GitHub Pages): así se publica exactamente lo mismo que hasta ahora, también los .md convertidos a .html.
+      # GitHub Pages): también salen los .md convertidos a .html.
       - name: Compilar con Jekyll, como hasta ahora
         uses: actions/jekyll-build-pages@v1
         with:

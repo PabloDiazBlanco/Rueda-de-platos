@@ -121,6 +121,15 @@ const BASE_DATOS = "fooddraft-codigo-transformado";
 // no existe hay que dejarlo: si no, se borraría en cada apertura y la siguiente volvería a necesitar Babel, sin ningún error.
 export const ARRANQUE = "auth-bootstrap.jsx";
 
+// Hace algo si pasan `ms` sin que se cancele (devuelve cómo cancelarlo). El reloj cuenta también el rato que la página pasa
+// parada (un móvil que cambia de app mientras abre). Al volver, su aviso puede atenderse antes que la respuesta que se esperaba,
+// que ya estaba ahí: por eso, al cumplirse, se da una vuelta más.
+const VUELTA_DE_MAS = 50;
+function alPasar(ms, hacer) {
+  let reloj = setTimeout(() => { reloj = setTimeout(hacer, VUELTA_DE_MAS); }, ms);
+  return () => clearTimeout(reloj);
+}
+
 function abrirAlmacen() {
   return new Promise((ok) => {
     let req;
@@ -156,30 +165,25 @@ function leerGuardados(db, solo) {
 // mal) dejaría la app en el marcador para siempre, sin llegar ni a la bienvenida. Pasado, se sigue como si no hubiera nada
 // guardado, y si la base se abre más tarde, se cierra. El tope es holgado a propósito: lo normal es que conteste en menos de
 // un segundo hasta en un móvil lento, y rendirse antes de tiempo sale caro (hay que transformarlo todo).
-//
-// El tope cuenta también el rato que la página pasa parada (un móvil que cambia de app mientras abre). Al volver, su aviso
-// puede atenderse antes que la respuesta de la base, que ya estaba esperando: por eso, al cumplirse, se da una vuelta más.
 const TOPE_ALMACEN = 3000;
-const VUELTA_DE_MAS = 50;
 async function leerAlmacen(solo) {
   let db = null;
   let rendido = false;
-  let reloj;
+  let cancelar;
   const leer = async () => {
     db = await abrirAlmacen();
     if (rendido && db) db.close();
     return { db, guardados: rendido ? new Map() : await leerGuardados(db, solo) };
   };
   const rendirse = new Promise((ok) => {
-    const dejarlo = () => {
+    cancelar = alPasar(TOPE_ALMACEN, () => {
       rendido = true;
       if (db) db.close();
       ok({ db: null, guardados: new Map() });
-    };
-    reloj = setTimeout(() => { reloj = setTimeout(dejarlo, VUELTA_DE_MAS); }, TOPE_ALMACEN);
+    });
   });
   const visto = await Promise.race([leer(), rendirse]);
-  clearTimeout(reloj);
+  cancelar();
   return visto;
 }
 
@@ -210,7 +214,8 @@ async function huella(texto) {
 // RUTA_TRADUCIDO: `{ "archivos": { "<ruta>": { "clave", "js" } } }`. En el repositorio ese archivo está vacío (`{}`), así que
 // en localhost traduce siempre Babel.
 //  - La fuente se sigue pidiendo siempre, y la clave es su huella: el archivo de otra publicación no puede colar código viejo,
-//    porque no coincide. Cualquier fallo al leerlo (no está, llega cortado...) cuenta como «no hay», y traduce Babel.
+//    porque no coincide. Cualquier fallo al leerlo (no está, llega cortado, no contesta...) cuenta como «no hay», y traduce
+//    Babel.
 //  - Son unos 480 KB comprimidos, así que solo se pide si compensa: al momento, si para la mayoría de lo que se va a cargar no
 //    hay nada guardado; y si no, en cuanto faltan más de TOPE_CON_BABEL. Tras una publicación pequeña cuesta menos traducir los
 //    pocos que cambian que bajarlo entero.
@@ -224,18 +229,36 @@ export const USAR_TRADUCIDO = true;
 // publicación pequeña cuesta lo de siempre, y una mediana o grande, bastante menos con red normal.
 const TOPE_CON_BABEL = 8;
 
+// Lo descarga, y lo deja si pasa TOPE_SIN_DATOS sin llegar nada: si no, una petición colgada dejaría la app en el marcador, y se
+// puede seguir sin él. No es un tope para la descarga entera: con mala red tarda, y dejarla a medias saldría mucho más caro.
+const TOPE_SIN_DATOS = 10000;
+async function descargarTraducido(raiz, control) {
+  const dejarlo = () => control.abort();
+  let cancelar = alPasar(TOPE_SIN_DATOS, dejarlo);
+  try {
+    const r = await fetch(new URL(RUTA_TRADUCIDO, raiz), { cache: "no-cache", signal: control.signal });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const trozos = [];
+    const lector = r.body.getReader();
+    for (let t = await lector.read(); !t.done; t = await lector.read()) {
+      trozos.push(t.value);
+      cancelar();
+      cancelar = alPasar(TOPE_SIN_DATOS, dejarlo);
+    }
+    return JSON.parse(await new Blob(trozos).text()).archivos || {};
+  } finally {
+    cancelar();
+  }
+}
+
 let traducido = null; // una vez pedido, vale para toda la apertura: lo pide el arranque y lo aprovecha la interfaz
 function pedirTraducido(raiz) {
-  traducido ??= (async () => {
-    try {
-      const r = await fetch(new URL(RUTA_TRADUCIDO, raiz), { cache: "no-cache" });
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      return (await r.json()).archivos || {};
-    } catch (e) {
-      traducido = null; // esta carga sigue con Babel; la siguiente lo vuelve a intentar
-      return {};
-    }
-  })();
+  const control = new AbortController();
+  traducido ??= descargarTraducido(raiz, control).catch(() => {
+    // Esta carga sigue con Babel, y la siguiente lo vuelve a intentar, salvo si no contestaba: sería esperar otra vez.
+    if (!control.signal.aborted) traducido = null;
+    return {};
+  });
   return traducido;
 }
 
@@ -268,10 +291,12 @@ function crearTraductor(raiz, conPublicado) {
     async traducir(ruta, clave, fuente) {
       faltan++;
       if (faltan > TOPE_CON_BABEL) pedir();
-      if (!publicado) await asegurarBabel();
+      // Si Babel no llega, queda lo ya traducido, aunque falten pocos.
+      if (!publicado) await asegurarBabel().catch((e) => { pedir(); if (!publicado) throw e; });
       // Se mira después de esperar a Babel: mientras llegaba, puede que se haya pasado del tope.
       const hecho = clave && publicado && (await publicado)[ruta];
-      if (hecho && hecho.clave === clave) return { js: hecho.js, seGuarda: true };
+      // `hecho.js`: un código vacío no daría error al ejecutarse, y se quedaría guardado.
+      if (hecho && hecho.clave === clave && hecho.js && typeof hecho.js === "string") return { js: hecho.js, seGuarda: true };
       await asegurarBabel();
       return { js: transformar(ruta, fuente), seGuarda: Babel.version === VERSION_BABEL };
     },
