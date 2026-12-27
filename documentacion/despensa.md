@@ -171,8 +171,8 @@ se cierra lo que se ha abierto.
   y abre «Añadir» con la fruta la primera (`carpetaPrimero`, `anadir.jsx`), también vacío. El foco va a la lista y no al buscador, para que
   el teclado del móvil no la tape. Mientras salta, una capa invisible tapa la pantalla.
   **La fruta solo se puede poner en el frutero o en la nevera** (`zonasDe`, `logica/despensa.js`). El congelador sale únicamente si ya está
-  allí, o al añadirla desde dentro de él. Al añadir desde el frutero sale marcado «Frutero»; desde el botón de siempre y al tachar la compra, la
-  nevera. Por dentro no hay zona nueva: el frutero es la fruta de la zona `despensa`, y solo cambia el nombre que se enseña
+  allí, o al añadirla desde dentro de él. Al añadir desde el frutero sale marcado «Frutero»; desde el botón de siempre, «Nevera». **La fruta que
+  se tacha en la compra va al frutero** (`zonaAlComprar`), salvo la que estaba apuntada como acabada en otro sitio, que vuelve allí. Por dentro no hay zona nueva: el frutero es la fruta de la zona `despensa`, y solo cambia el nombre que se enseña
   (`nombreDeZona`). Al abrir la despensa tiene su balda, «Frutero», si hay alguna (ahí se marca como acabada, se quita o se cambia de
   sitio); en el estante cerrado no se dibuja, para que no salga dos veces. En la vista Lista tiene su propia caja, debajo de la despensa.
 - La **planta** de encima de la nevera solo se mueve si se toca; tras un número de toques al azar entre 4 y 9
