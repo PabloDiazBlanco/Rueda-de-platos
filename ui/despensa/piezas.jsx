@@ -3,15 +3,15 @@
 // el icono de cada zona, el emoji o el dibujo propio de cada alimento, cómo se acorta un nombre o se
 // escribe una cantidad, y el selector de zona.
 import React from "react";
-import { Archive, Refrigerator, Snowflake } from "lucide-react";
+import { Archive, Refrigerator, Snowflake, Apple } from "lucide-react";
 import { t } from "i18n";
 import { CATEGORIAS_ALIMENTOS, FOODS_SEED } from "datos-iniciales";
-import { ZONAS } from "despensa";
+import { zonasDe, nombreDeZona } from "despensa";
 import { dibujoPropio } from "nevera";
 import { FUENTE_TEXTO } from "../estilos.js";
 import { IconoAlimento } from "./dibujos.jsx";
 
-export const ICONO_ZONA = { despensa: Archive, nevera: Refrigerator, congelador: Snowflake };
+export const ICONO_ZONA = { despensa: Archive, nevera: Refrigerator, congelador: Snowflake, frutero: Apple };
 
 // El emoji propio del alimento (F3) o, si no tiene, el de su carpeta del catálogo.
 export const emojiCarpeta = (categoria) => (CATEGORIAS_ALIMENTOS.find((c) => c.key === categoria) || { emoji: "🗂️" }).emoji;
@@ -48,16 +48,19 @@ export function formatoGramos(gramos) {
   return kg >= 1 ? `${Math.round(kg * 10) / 10} kg` : `${Math.round(gramos)} g`;
 }
 
-// Tres botones, uno por zona, con su icono. Lo usan el modal de añadir y el de editar.
-export function SelectorZona({ zona, onChange, idioma }) {
+// Un botón por cada sitio donde puede ir ese alimento (zonasDe), con su icono. Lo usan el modal de añadir y el de editar. `actual`: dónde está,
+// o la puerta desde la que se añade.
+export function SelectorZona({ food, actual, zona, onChange, idioma }) {
   return (
     <div style={{ display: "flex", gap: 6 }}>
-      {ZONAS.map((z) => {
-        const Icon = ICONO_ZONA[z];
+      {zonasDe(food, actual).map((z) => {
+        const nombre = nombreDeZona(food, z);
+        const Icon = ICONO_ZONA[nombre];
         return (
           <button
             key={z}
             onClick={() => onChange(z)}
+            aria-pressed={zona === z}
             style={{
               flex: 1, padding: "8px 4px", borderRadius: 8, border: "1px solid var(--line)",
               background: zona === z ? "var(--green-dark)" : "#fff", color: zona === z ? "#fff" : "var(--ink)",
@@ -66,7 +69,7 @@ export function SelectorZona({ zona, onChange, idioma }) {
             }}
           >
             <Icon size={15} />
-            {t(idioma, "despensa.zona." + z)}
+            {t(idioma, "despensa.zona." + nombre)}
           </button>
         );
       })}
