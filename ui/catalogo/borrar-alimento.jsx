@@ -34,9 +34,10 @@ function ResumenCambio({ data, food, nuevo, platos, idioma }) {
       .map((fila, i) => ({ clave: `${plato.id}:${i}`, foodId: fila.foodId, plato: plato.name, antes: fila.gramos, despues: despues[i].gramos }))
       .filter((c) => c.foodId === food.id);
   });
+  const conKcal = [food, nuevo].every((f) => Number(f.kcal) > 0);
   return (
     <>
-      <p style={parrafo}>{t(idioma, "confirmFoodDelete.cambio", { antes: food.name, despues: nuevo.name })}</p>
+      <p style={parrafo}>{t(idioma, conKcal ? "confirmFoodDelete.cambio" : "confirmFoodDelete.cambioSinKcal", { antes: food.name, despues: nuevo.name })}</p>
       <ul style={{ ...parrafo, fontSize: 13, margin: "10px 0 0", paddingLeft: 18 }}>
         {cambios.map((c) => <li key={c.clave}>{t(idioma, "confirmFoodDelete.cambioPlato", { plato: c.plato, antes: c.antes, despues: c.despues })}</li>)}
       </ul>
@@ -45,7 +46,7 @@ function ResumenCambio({ data, food, nuevo, platos, idioma }) {
 }
 
 // Está en algún plato: qué se hace con ellos. Donde es lo único que hay no se puede quitar (el plato se quedaría vacío).
-function EnPlatos({ data, food, platos, onCancel, onQuitar, onCambiar, idioma }) {
+function EnPlatos({ data, food, platos, avisoEnlazados, onCancel, onQuitar, onCambiar, idioma }) {
   const [eligiendo, setEligiendo] = useState(false);
   const [nuevo, setNuevo] = useState(null);
   const unicos = platos.filter((p) => p.unico).map((p) => p.plato);
@@ -61,6 +62,7 @@ function EnPlatos({ data, food, platos, onCancel, onQuitar, onCambiar, idioma })
     return (
       <>
         <ResumenCambio data={data} food={food} nuevo={nuevo} platos={platos} idioma={idioma} />
+        {avisoEnlazados}
         <div style={botones}>
           <ModalBtn onClick={() => { setNuevo(null); setEligiendo(true); }} variant="ghost">{t(idioma, "cambieAlgo.volver")}</ModalBtn>
           <ModalBtn onClick={() => onCambiar(nuevo.id)} variant="danger">{t(idioma, "confirmFoodDelete.cambioConfirmar")}</ModalBtn>
@@ -73,6 +75,7 @@ function EnPlatos({ data, food, platos, onCancel, onQuitar, onCambiar, idioma })
       <p style={{ ...parrafo, marginBottom: 6 }}><strong>{food.name}</strong></p>
       <p style={parrafo}>{t(idioma, "confirmFoodDelete.enPlatos", { lista: nombres(platos.map((p) => p.plato)) })}</p>
       {unicos.length > 0 && <Aviso>{t(idioma, "confirmFoodDelete.unico", { lista: nombres(unicos) })}</Aviso>}
+      {avisoEnlazados}
       <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 18 }}>
         {unicos.length === 0 && <ModalBtn onClick={onQuitar} variant="danger">{t(idioma, "confirmFoodDelete.quitarDePlatos")}</ModalBtn>}
         <ModalBtn onClick={() => setEligiendo(true)} variant="solid">{t(idioma, "confirmFoodDelete.cambiarPorOtro")}</ModalBtn>
@@ -87,6 +90,9 @@ export function ConfirmFoodDeleteModal({ data, food, onCancel, onConfirm, idioma
   const platos = platosConAlimento(data, food.id);
   // Los ingredientes de un solo alimento enlazado («Pollo» → pechuga de pollo): se quedan sin enlazar, como siempre.
   const enlazados = data.ingredients.filter((i) => i.foodId === food.id);
+  const avisoEnlazados = enlazados.length > 0 && (
+    <Aviso>{t(idioma, "confirmFoodDelete.enlazado", { n: enlazados.length, plural: enlazados.length > 1 ? "s" : "", lista: nombres(enlazados) })}</Aviso>
+  );
   return (
     <ModalShell onClose={onCancel} title={t(idioma, "confirmFoodDelete.titulo")}>
       {platos.length === 0 && (
@@ -96,13 +102,11 @@ export function ConfirmFoodDeleteModal({ data, food, onCancel, onConfirm, idioma
       )}
       {platos.length > 0 && (
         <EnPlatos
-          data={data} food={food} platos={platos} idioma={idioma}
+          data={data} food={food} platos={platos} avisoEnlazados={avisoEnlazados} idioma={idioma}
           onCancel={onCancel} onQuitar={() => onConfirm({ por: null })} onCambiar={(por) => onConfirm({ por })}
         />
       )}
-      {enlazados.length > 0 && (
-        <Aviso>{t(idioma, "confirmFoodDelete.enlazado", { n: enlazados.length, plural: enlazados.length > 1 ? "s" : "", lista: nombres(enlazados) })}</Aviso>
-      )}
+      {platos.length === 0 && avisoEnlazados}
       {platos.length === 0 && (
         <div style={botones}>
           <ModalBtn onClick={onCancel} variant="ghost">{t(idioma, "common.cancelar")}</ModalBtn>
