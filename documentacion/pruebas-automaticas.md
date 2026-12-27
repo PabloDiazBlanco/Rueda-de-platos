@@ -459,6 +459,11 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
   días de antes del menú, con un menú y unas fechas fijas: lo que piden las dos listas, lo que se comparte, y que el menú sigue confirmado. **Una prueba
   que genera un menú y mira el día de hoy tiene que usar `estoyEnLaSemana(pagina, "Semana 1")`**: en sábado y domingo el menú nuevo
   empieza el lunes que viene, y sin eso fallaría solo los fines de semana.
+- `atras.spec.mjs` (`navegacion.md`, «Volver atrás»): el «atrás» cierra una ventana, después deshace las pantallas de una en una, y en la primera
+  sale de la app; recargar; un aviso pulsado; la pregunta «¿Salir sin guardar?» con la flecha, la barra y varios «atrás» sin pausa (una rutina,
+  la nota y el selector del entreno, «Cambié algo»); el alta, de paso en paso; y que cada pantalla vuelve como se dejó. Cuenta las entradas de
+  la historia creadas sin que la persona toque la página, y exige cero: es lo que haría que Chrome se saliera de la app, y `page.goBack()` no lo
+  ve.
 - `avisos-pulsados.spec.mjs` (las notificaciones push): cada mensaje se enseña una sola vez, y al pulsarlo se abre su pantalla, con la
   app cerrada, abierta en otro sitio, en mitad de un entreno, cargando y sin sesión. Con algo a medio escribir (una comida, un alimento, una
   rutina, la nota de un entreno), espera y no se pierde. El mensaje lo entrega Chromium y lo recibe el `sw.js` de verdad; el envío, la

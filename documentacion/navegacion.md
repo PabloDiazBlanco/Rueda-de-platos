@@ -1,25 +1,36 @@
-# Navegación por áreas
+# Navegación
 
-Léelo antes de tocar `ui/marco/` (navegación, cabecera, menú lateral, barra inferior), `ui/pantallas.jsx`
-o la navegación de `app.jsx`. El diseño y su porqué están en `local/ideas/gimnasio/03-diseno-modulo-entreno.md` (§3).
+Léelo antes de tocar `ui/marco/` (navegación, cabecera, menú lateral, barra inferior), `ui/pantallas.jsx`, `ui/estado/navegacion.js`, el
+«atrás» o una ventana nueva. El porqué de las áreas está en `local/ideas/gimnasio/03-diseno-modulo-entreno.md` (§3), y el de la pila y el
+«atrás», en `local/ideas/inicio-escritorio/diseno.md` (§1).
 
 ## Archivos
 
-- `ui/marco/navegacion.js` (sin JSX): la única descripción de la navegación.
+- `ui/marco/navegacion.js` (sin JSX): la única descripción de la navegación: qué pantallas hay, de quién cuelga cada una, cómo se titula, y
+  qué lleva cada barra y el menú lateral.
 - `ui/pantallas.jsx`: `PANTALLAS`, la tabla destino → pantalla.
+- `ui/estado/navegacion.js` (`useNavegacion`): por dónde va la persona. Lo monta `app.jsx`. Usa la pila (`logica/pila-navegacion.js`), la
+  historia del navegador (`ui/estado/historia.js`, con las cuentas en `logica/historia-pasos.js`) y la pregunta
+  (`ui/comun/salir-sin-guardar.jsx`).
+- `ui/comun/atras.js` (qué se cierra con «atrás»), `ui/comun/ventana.js` (lo que tienen en común las ventanas), `ui/comun/a-medias.js` (qué se
+  perdería) y `ui/comun/recordado.js` (lo que recuerda cada pantalla).
+- `ui/estado/ultima-pantalla.js`: la última pantalla de cada área, para el menú lateral.
 - `ui/marco/menu-lateral.jsx`, `ui/marco/barra-inferior.jsx`, `ui/marco/cabecera.jsx` (con `Shell`).
-- `app.jsx`: estado `{ tab, params }`, última pantalla de cada área y la vuelta «← Gimnasio».
 
 ## Reglas de esta área
 
-- **Al añadir una pantalla**: su destino en `PANTALLAS` y su sitio en `navegacion.js` (en el `incluye` de
-  una pestaña, en el `menu` de un área o en `COMUNES`). Si se olvida, `validacion/` (grupo «Navegación por
-  áreas») la marca como huérfana.
+- **Al añadir una pantalla**: su destino en `PANTALLAS` y su entrada en `DESTINOS_NAV` (`navegacion.js`), con su título y su madre (`de`) o la
+  pestaña de la que es raíz. Si se olvida, lo marca `validacion/` (grupo «Navegación»).
 - **Al añadir una pestaña**: entrada en `pestanas` con icono de `lucide-react` (monocromo, de línea) y su
   etiqueta `barra.*` en los cinco idiomas. Caben cinco por área. El mismo grupo de `validacion/` comprueba
-  que todas las claves de la navegación (y las de los prefijos `area.`, `barra.`, `entreno.`, `cuerpo.`...)
+  que todas las claves de la navegación (y las de los prefijos `area.`, `barra.`, `pantalla.`, `entreno.`, `cuerpo.`...)
   existen en los cinco diccionarios.
-- **Ninguna pantalla cambia por dentro** por la navegación: los destinos son los `tab` de siempre.
+- **Desde una pantalla se navega con `entrar` y `volverA`** (van en `ctx`), y **ninguna pinta su propia flecha**: la pone `app.jsx`.
+- **Una ventana, hoja o capa nueva** se hace con las cajas de siempre (`ModalShell`, `CapaCompleta`, `HojaInferior`, `MarcoPanel`), que ya se
+  cierran con «atrás» y con Escape. Una pieza propia que se pueda cerrar o que tenga pasos por dentro llama a `useAtras`.
+- **Una ventana que se rellena sin teclado** (botones, listas) tiene que decir cuándo tiene cambios (`hayCambios`): si no, «atrás» la cierra sin
+  preguntar.
+- **Nunca `history.pushState` fuera de `ui/estado/historia.js`**, ni sin un toque de la persona (abajo, «Volver atrás»).
 - Capas a pantalla completa: `useBloqueoScroll` (regla en el `CLAUDE.md` raíz). Las capas `z-index` están
   abajo.
 
@@ -34,21 +45,35 @@ La app son tres **áreas** y una zona **común** sin área:
 | Cuerpo | `cuerpo` | Peso, actividad diaria (con los pasos), sueño, informes, período, resúmenes. «Medidas» es solo un aviso de «próximamente» (`MedidasPlaceholderView`) |
 | Común | — | Compartir, Ayuda y comentarios, Documentos, Premium, Ajustes, Perfil |
 
-- `AREAS` (cada una con sus `pestanas` y su `menu`) y `COMUNES`. Una pestaña tiene un destino raíz y la
-  lista de destinos que cuelgan de ella (`incluye`), escrita a mano. `areaDe(destino)` y
-  `pestanaDe(destino)` dicen dónde cae cualquier pantalla. De aquí leen el menú lateral, la barra inferior y
-  la cabecera.
-- `navegar(destino, params)` abre una pantalla con datos (la ficha de un ejercicio concreto...);
-  `setTab(destino)` navega sin datos. Las dos van en `ctx`, junto con `params`.
+- **Las tablas** (`navegacion.js`): `DESTINOS_NAV` dice de cada pantalla su título y de quién cuelga; `BARRAS`, las pestañas de cada barra;
+  `AREAS` y `COMUNES`, lo que lista el menú lateral. De ahí salen `antepasadosDe`, `tituloDe`, `barraDe` y `pestanaDe`.
+- **La pila** (`logica/pila-navegacion.js`): las pantallas que hay debajo de la que se ve. La primera es la **base** (`BASE`), donde abre la app
+  (`menu`), y no se quita nunca. No se guarda: al recargar se empieza en ella. Tope de 20 pasos (se olvida el más antiguo después de la base).
+
+| Función | Quién la usa | Qué hace |
+|---|---|---|
+| `empezar(destino, params)` | La barra, el menú lateral, un aviso pulsado | Olvida lo recorrido: queda la base, de quién cuelga la pantalla y ella |
+| `entrar(destino, params)` | Un enlace dentro de una pantalla | Un paso más |
+| `volver()` | La flecha y el «atrás» | Un paso menos |
+| `volverA(destino, params)` | La pantalla al terminar (guardar una rutina, borrar un entreno) | Vuelve a ese destino si está debajo; si no, como `empezar`. **Nunca pregunta** |
+
+- **La flecha** («← Rutinas»), arriba y en un solo sitio (`app.jsx`), dice el título de la pantalla de debajo. No sale si debajo solo está la
+  base: para eso están la barra y el menú lateral. Hace lo mismo que el «atrás».
+- **Cada pantalla vuelve como se dejó**: la altura de la página la guarda la pila, y lo elegido en ella (una búsqueda, los filtros, el mes), la
+  propia pantalla con `useRecordado(clave, inicial)` en vez de `useState`. Dura mientras el paso siga en la pila: al abrirla desde la barra o el
+  menú, empieza limpia y arriba del todo. Si al volver aún no ha cargado lo suyo y es más corta, se queda hasta donde llegue.
 - **Desde una notificación** (`useAvisoPulsado` en `app.jsx`; el recorrido entero, en `backend.md`, «Notificaciones push»): se navega a la
-  pantalla de la que habla, cerrando el menú lateral y dejando un entreno en curso en su pastilla, sin terminarlo. `params.visita` cambia
-  en cada toque y es la `key` de los menús: así el aviso lleva a su día aunque el menú ya estuviera abierto en otro.
+  pantalla de la que habla, cerrando el menú lateral y dejando un entreno en curso en su pastilla, sin terminarlo. Va con `empezar` y `deNuevo`:
+  la pantalla se monta otra vez aunque ya se estuviera en ella (su `key` es la `visita` de `useNavegacion`, que cambia con cada movimiento), y así
+  lleva a su día un menú que ya estaba abierto en otro.
 - **Algo a medias** (`ui/comun/a-medias.js`): cambiar de pantalla borra lo que solo vive en ella, así que el aviso pulsado espera a que se
   guarde o se cierre (10 minutos como mucho; después se olvida). `ModalShell` y `CapaCompleta` cuentan siempre, **salvo con `soloVer`**, para
   las que solo enseñan algo o guardan cada cosa al tocarla (el detalle de una comida, la lista de la compra). Una pantalla o una hoja con un
   formulario propio lo dice con `useAMedias(condición)` o, si sigue en pantalla después de guardar, con `useSinGuardar(valores)`. Lo que se
-  guarda al salir del campo se guarda al irse. No cuentan los filtros, las búsquedas ni el montaje del constructor de informes. La barra y el
-  menú lateral no esperan: siguen cambiando de pantalla al momento, y elegir una olvida el aviso que esperaba.
+  guarda al salir del campo se guarda al irse. No cuentan los filtros, las búsquedas ni el montaje del constructor de informes. Elegir otra
+  pantalla en la barra o en el menú lateral olvida el aviso que esperaba.
+- **«¿Salir sin guardar?»** sale al irse con algo a medias: por la flecha, el «atrás», la barra, el menú lateral o un enlace. «Seguir aquí» (y
+  «atrás», Escape o tocar fuera de la pregunta) deja todo como estaba. No sale con `volverA`, ni con la × de una ventana o al tocar fuera de ella.
 - **Última pantalla de cada área**: al tocar un área en el menú lateral se vuelve adonde se estaba
   (`localStorage`, `fooddraft:ultima-pantalla`); si no hay, a su primera pestaña. Una última pantalla
   recordada que ya no sea de su área se ignora. La app abre siempre en `menu`.
@@ -71,15 +96,42 @@ La app son tres **áreas** y una zona **común** sin área:
   (`sincronizacion.md`, «Lo que ve la persona»).
 - **Aviso discreto** (`ui/comun/aviso-motor.jsx`, R4): un cambio descartado porque lo que editaba se había borrado
   en otro aparato (D-R4-2). Abajo, encima de la barra, sin tapar nada que se pueda tocar, y se va solo.
-- **«← Gimnasio»**: `navegar(destino, params, { volver: true })` recuerda de dónde se viene, y `app.jsx`
-  pinta arriba la vuelta mientras se siga en esa pestaña. Hoy solo lo usa el gimnasio dibujado (Progreso,
-  Historial, Rutinas y la ficha de un ejercicio).
 - **Cerrar sesión** (`ui/comun/cerrar-sesion.jsx`, con una confirmación breve) está en Ajustes y, en
   pequeño arriba a la derecha, en las pantallas de antes de la app («Antes de empezar», asistente de perfil y
   cuestionario), por si se ha entrado con otra cuenta. Lo cierra `window.signOutUser` (`auth-bootstrap.jsx`). Con
   cambios del motor aún sin enviar, la confirmación lo dice y deja esperar a que salgan o cerrar igualmente (D-R4-4).
 - **«Antes de empezar»** (`ui/onboarding/antes-de-empezar.jsx`) no es una pantalla de `PANTALLAS`: la pinta
   `auth-bootstrap.jsx` antes de montar la app, sin cabecera, barra ni menú (`arquitectura.md`, «Cuentas»).
+
+## Volver atrás
+
+El gesto del móvil, el botón ◁ de Android y la flecha del navegador deshacen **una cosa cada vez**: la última ventana abierta, o un paso de la
+pila. En la base, sin nada abierto, salen de la app. Escape cierra lo mismo, pero no sale de la pantalla.
+
+- **Qué se cierra** (`ui/comun/atras.js`): cada pieza se apunta mientras está abierta con `useAtras(cerrar, { activo, hayCambios, cuantas })`, y
+  «atrás» cierra la última en abrirse.
+  - `hayCambios`: antes de cerrarla se pregunta «¿Salir sin guardar?».
+  - `cuantas`: cuántos «atrás» se come (el paso 4 del alta, tres: se vuelve de paso en paso, sin preguntar, porque lo escrito sigue ahí).
+  - `activo`: para una pieza que siempre está montada (el menú lateral) o que tarda en irse (los paneles de la nevera).
+- **Las ventanas** (`ModalShell`, `CapaCompleta`) lo hacen con `useVentana`. Si no se les dice `hayCambios`, cuenta haber escrito algo dentro con el
+  teclado. Como red vale, pero no ve lo que se elige con botones ni sabe si se ha dejado como estaba: las que se rellenan lo dicen ellas, casi
+  siempre con `useHaCambiado(valores)` (`ui/comun/a-medias.js`), que compara con lo que había al abrirse.
+- **Una ventana con pasos por dentro** (añadir a la despensa, borrar un alimento, «Cambié algo») apunta una pieza más por cada paso, encima de la
+  suya: «atrás» vuelve al paso de antes y el siguiente la cierra.
+- **La sesión de entreno** se minimiza en su pastilla: no se pierde nada, así que no pregunta. Sus hojas (la nota, elegir ejercicios), sí.
+
+**La historia del navegador** (`ui/estado/historia.js`; las cuentas y su porqué, en `logica/historia-pasos.js`). El navegador solo avisa de un
+«atrás» si hay entradas de la página en su historia, así que la app mantiene tantas como cosas se pueden deshacer. Cada una lleva solo un número
+(`{ fooddraft: { paso } }`), nunca la pantalla: cerrar una ventana con su × no deja una entrada que luego lleve a un sitio equivocado.
+
+- **Nunca se crea una entrada sin un toque de la persona.** Chrome se salta, al volver, las que se crean sin haber tocado la página, y basta una
+  para que el siguiente «atrás» saque de la app se esté donde se esté. Si hacen falta y no hay toque, se espera al siguiente. Moverse por las que ya
+  existen (`history.go`) se puede siempre.
+- Las que sobran por delante se aprovechan: son solo números.
+- Si un `history.go` no contesta en medio segundo, manda la entrada en la que se está de verdad (`alVencer`).
+- Varios «atrás» seguidos sobre un formulario a medias abren y cierran la pregunta; nunca lo pierden.
+- `page.goBack()` de Playwright no ve el salto de Chrome: por eso `ci/pruebas-app/atras.spec.mjs` cuenta las entradas creadas sin un toque y exige
+  cero. El gesto en un móvil lo prueba una persona.
 
 ## Capas (`z-index`)
 

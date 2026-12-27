@@ -148,8 +148,7 @@ desde la memoria hasta que se recarga.
 despensa (lo que guarda de verdad); la pared, la encimera y los muebles (decorado); y la vitrocerámica y el
 grifo. Cada puerta gira sobre su bisagra con un pequeño rebote, se enciende la luz y el interior se abre a
 pantalla completa (`panel.jsx`), con fichas que se tocan para cambiar cada cosa. La vitrocerámica enciende un
-fuego y lleva a «¿Qué cocino?» al destino `cocinar-desde-cocina` (la misma pantalla que `cocinar`, pero
-volviendo a «¿Qué tengo?»). Debajo lleva un rótulo pequeño, «¿Qué cocino?», **solo hasta que se toca la primera vez** en ese aparato
+fuego y lleva a «¿Qué cocino?», con la flecha de vuelta a «¿Qué tengo?». Debajo lleva un rótulo pequeño, «¿Qué cocino?», **solo hasta que se toca la primera vez** en ese aparato
 (`fooddraft:vitro-usada`): después ya se sabe a dónde lleva. El mueble de debajo del fregadero se abre como la nevera y guarda la lista de
 limpieza.
 

@@ -144,13 +144,17 @@ ui/pantallas.jsx        tabla destino (`tab`) → pantalla (PANTALLAS)
 ui/estado/              hooks: datos.js (useDatos, usePremium, useCargaInicial, useVersionMayor, useEstadoMotor), menu.js (useMenu, el mismo
                           para Menú completo y simple), catalogo.js, perfil.js, peso.js, despensa.js
                           (useDespensa), entreno.js (useEntreno), cuerpo.js (useCuerpo),
-                          avisos.js (useAvisoPulsado: el aviso push que se acaba de pulsar). useDatos, useCuerpo y useEntreno
+                          avisos.js (useAvisoPulsado: el aviso push que se acaba de pulsar), navegacion.js (useNavegacion: la
+                          pila de pasos, la flecha y la pregunta «¿Salir sin guardar?»; con historia.js, el «atrás» del
+                          navegador) y ultima-pantalla.js (la de cada área). useDatos, useCuerpo y useEntreno
                           van por el motor de sincronización (sincronizacion.md), y perfil, peso, catálogo y menús mandan
                           operaciones de data-v1 por useDatos; motor.js (no es un hook) es lo que comparten los tres: el
                           motor de la sesión y hacer una operación sin que la pantalla se rompa
 ui/comun/               piezas reutilizadas: modal, tarjetas, idioma, categorias (iconos y colores),
                           cerrar-sesion, compartir (BotonCompartir), bloqueo-scroll (useBloqueoScroll),
-                          a-medias (useAMedias, useSinGuardar: si hay algo a medio escribir), hoy (useHoy, el
+                          a-medias (useAMedias, useSinGuardar, useHaCambiado: si hay algo a medio escribir), atras
+                          (useAtras: qué se cierra con «atrás»), ventana (useVentana: lo que tienen en común las ventanas),
+                          recordado (useRecordado: lo que recuerda una pantalla), salir-sin-guardar, hoy (useHoy, el
                           día de hoy, que cambia a medianoche con la app abierta; useDiaElegido), error-carga
                           (pantalla de reintento y «Actualiza FoodDraft»), aviso-motor (el aviso discreto de D-R4-2),
                           aviso-politica (la política ha cambiado), registrar (registrarError, al registro de errores),
@@ -159,7 +163,7 @@ ui/comun/               piezas reutilizadas: modal, tarjetas, idioma, categorias
                           mapa-corporal.jsx y sus trazados MIT (mapa-trazados.js), avatar.jsx (el chibi
                           de FitDraft y el monitor)
 ui/marco/               Shell (variables de tema y estilos de impresión, en cabecera.jsx), cabecera, menú
-                          lateral, navegacion.js (áreas, pestañas y menú) y barra-inferior.jsx
+                          lateral, navegacion.js (de quién cuelga cada pantalla, barras y menú) y barra-inferior.jsx
 ui/menu/ catalogo/ perfil/ onboarding/ peso/ premium/ ajustes/ despensa/ entreno/ cuerpo/
                         una carpeta por pantalla o grupo de pantallas
 ```
@@ -198,6 +202,9 @@ datos-iniciales.js     FOODS_SEED, CATEGORIAS_ALIMENTOS, initialData (cuenta nue
 cuestionario.js        opciones del cuestionario de alta y construirIngredientesDesdeCuestionario (con la
                          proteína predeterminada, que pasa a ser la «base» del motor, A9)
 migraciones.js         migrateData (también los números de cada plato de un grupo semanal, con grupos.js)
+pila-navegacion.js     los pasos dados por la app (pila de pantallas): empezar, entrar, volver, volverA... Sin imports
+historia-pasos.js      las cuentas del «atrás» del navegador: cuántas entradas hacen falta, en cuál se está y cuándo se
+                         puede crear una (queHacer, alLlegar, alVencer). Sin imports. Las dos, en navegacion.md
 versiones.js           versiones de lo guardado (R12): VERSIONES (la tabla de todas las claves), versionConocida,
                          esVersionMayor, exigirVersionConocida (para las migraciones), protegerVersiones (envuelve
                          window.storage), EVENTO_VERSION_MAYOR y las dos formas de los menús (leerMenuGuardado,
