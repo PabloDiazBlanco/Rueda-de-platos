@@ -22,7 +22,7 @@ parecieran perdidos.
 - El JSX lo transforma Babel Standalone en el navegador; los módulos se resuelven con el `importmap` de
   `index.html`. El importmap dice dónde está un archivo, **no lo transforma**: por eso los `.jsx` los carga
   `cargador-ui.js`, que trae Babel solo si algo no está ya transformado.
-- Única excepción (de Pablo): **el código se traduce al publicar, con el mismo Babel**; en el ordenador se trabaja igual, sin instalar
+- Lo único que se construye (excepción de Pablo): **el código se traduce al publicar, con el mismo Babel**; en el ordenador se trabaja igual, sin instalar
   nada. GitHub rellena `codigo-traducido.json` en su copia: aquí está vacío, y **no se genera ni se sube a mano**
   (`documentacion/arquitectura.md`, «Publicar ya traducido»).
 - Excepción: `functions/` (Cloud Functions, proyecto Node aparte con su `package.json`). La app nunca importa
@@ -139,7 +139,7 @@ habitual: van de la mano de los PDF divulgativos. Mantén ese tono; no lo recort
 No des un cambio de lógica por terminado sin pasar por `validacion/`.
 
 ## Despliegue
-- Un push a `main` llega a producción (GitHub Pages) en minutos, sin paso de build, **solo si GitHub Actions
+- Un push a `main` llega a producción (GitHub Pages) en minutos, sin más paso que traducir la interfaz, **solo si GitHub Actions
   lo pasa todo en verde** (`.github/workflows/calidad.yml`); si algo falla, no se publica y la app real se queda
   como estaba. Aun así, nada se sube sin el paso anterior: las pruebas automáticas no lo ven todo.
 - `functions/` se despliega a mano (`firebase deploy --only functions`). Si cambia lo que recibe una función,

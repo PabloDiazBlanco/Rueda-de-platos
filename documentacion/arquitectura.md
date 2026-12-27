@@ -441,16 +441,18 @@ publicar, GitHub los traduce con `ci/traducir.mjs` y los deja en un solo archivo
 - **No es un bundler**: no junta, no comprime y no instala nada. Usa el Babel de `librerias/` y las funciones de `cargador-ui.js`
   (`transformar` y `claveDe`), importadas y no copiadas. Una prueba compara, archivo por archivo, que sale lo mismo que en el navegador.
 - **La fuente se pide siempre, y la clave es su huella.** Un `codigo-traducido.json` de otra publicación (las copias de 10 minutos de Pages)
-  no puede colar código viejo: no coincide, y ese archivo lo traduce Babel. Si no está o llega mal, lo mismo con todos.
+  no puede colar código viejo: no coincide, y ese archivo lo traduce Babel. Si no está, llega mal o pasa 10 s sin llegar ningún dato (`TOPE_SIN_DATOS`), lo mismo con
+  todos. No hay tope para la descarga entera: con mala red tarda, y dejarla a medias sale más caro.
 - **Cuándo se pide** (unos 480 KB por la red; `crearTraductor`):
   - al momento, si para la mayoría de lo que se va a cargar no hay nada guardado con el Babel y las opciones de ahora;
   - si no, cuando los que faltan pasan de `TOPE_CON_BABEL` (8). Se cuentan según llegan: esperar a tenerlos todos retrasaba a Babel;
+  - también si Babel no llega, aunque falten pocos;
   - una vez pedido, vale para toda la apertura.
   - No sirve «si no hay nada guardado»: el arranque se guarda antes que la interfaz, y los demás irían por Babel.
 - El service worker no lo guarda al instalarse. Sin conexión y sin nada guardado, traduce el Babel de `fooddraft-librerias`.
 
 **Volver atrás.** Una traducción mala se queda en los aparatos: su clave es buena, porque es la huella de la fuente. **No basta con
-publicar el archivo vacío: siempre se sube `VERSION_OPCIONES`.**
+publicar el archivo vacío: siempre se sube `VERSION_OPCIONES`** (apagar el interruptor sin subirla lo paran las comprobaciones fijas).
 - **Se sabe qué falló y está arreglado**: solo eso. La siguiente apertura cuesta lo que una primera vez de ahora.
 - **No se sabe**: además se apaga el interruptor, `USAR_TRADUCIDO = false`. La siguiente apertura, una vez, vuelve a tardar lo que tardaba
   antes de esto, porque todo pasa por Babel. El archivo se sigue generando y comparando, pero la app no lo pide.

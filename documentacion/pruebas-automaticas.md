@@ -96,7 +96,8 @@ de la app» y «Cobertura y mutación», abajo):
        versión anterior, que se queda una publicación más. El aviso dice si ya se puede borrar;
      - cada icono que importa la app existe en la librería (si no, esa pantalla se quedaría en blanco);
      - **una copia que ya se publicó no cambia**: los aparatos no la vuelven a pedir, así que otra versión va en otra carpeta.
-   - **`codigo-traducido.json` está vacío** (`{}`): lo rellena GitHub al publicar, y uno subido a mano se quedaría viejo.
+   - **`codigo-traducido.json` está vacío** (`{}`): lo rellena GitHub al publicar, y uno subido a mano se quedaría viejo. Y
+     **`USAR_TRADUCIDO` no se apaga sin subir `VERSION_OPCIONES`** (comparado con la misma base que `CACHE_NAME`).
    - **`sw.js` es JavaScript válido** (`node --check`). Nada más lo carga en las pruebas, y la página que lo registra
      se traga el fallo: con un error así, la app deja de actualizarse sola para quien la tiene instalada.
    - **`CACHE_NAME` sube si se añade un archivo que guarda el service worker** (de `FILES_TO_CACHE` o de
@@ -135,7 +136,7 @@ de la app» y «Cobertura y mutación», abajo):
      lo descarga al instalarse.
    - **El código ya traducido** (`traducido.spec.mjs`): lo que saca `ci/traducir.mjs` es lo mismo que traduce el navegador, archivo por
      archivo; con él se abre sin Babel la primera vez, con solo el arranque guardado y sin IndexedDB; no se pide tras una
-     publicación pequeña y sí tras una grande; si está viejo, cortado, vacío o no está, abre con Babel; y una traducción mala ya guardada
+     publicación pequeña y sí tras una grande; si está viejo, cortado, vacío, no está o no contesta, abre con Babel (si llega despacio, se espera); si es Babel lo que no llega, al revés; y una traducción mala ya guardada
      deja de usarse con cada una de las dos vueltas atrás. En las demás pruebas el archivo está vacío, como en el repositorio.
    - **El service worker con las librerías**: abrir con copias de antes en el aparato, con un adaptador viejo, sin la copia que hace
      falta (la pide y la guarda; si le contestan mal, no la guarda) y sin conexión, también después de que un archivo nuestro haya
