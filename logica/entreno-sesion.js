@@ -29,6 +29,10 @@ function serieVacia(tipo = "normal") {
 
 const esCalentamiento = (s) => s && s.tipo === "calentamiento";
 
+// Una serie de las que ya trae el ejercicio al empezar, con la marca de que lo que haya en ella lo pone la app («Series», más abajo), también si
+// se queda vacía. Un calentamiento no la lleva: si pasa a serie normal y vuelve, sus kilos son los suyos.
+const serieDePartida = (tipo = "normal") => ({ ...serieVacia(tipo), ...(tipo === "calentamiento" ? {} : { puesta: "valor" }) });
+
 // Rellena las series con lo de la última vez. Si lo anterior trae el tipo de cada serie, se emparejan
 // por clase (el calentamiento con el calentamiento y el resto con el resto, en orden), para que una
 // serie de calentamiento de más o de menos no descuadre las demás; si no lo trae, en orden sin más.
@@ -46,9 +50,7 @@ function precargarSeries(series, anterior) {
     if (!a) return s;
     // Una serie unilateral (27-oct-2026) se precarga con sus dos lados.
     const lados = a.lados !== undefined ? { lados: a.lados, repsIzq: a.repsIzq ?? null, repsDer: a.repsDer ?? null } : {};
-    // Un calentamiento relleno no lleva la marca: si pasa a serie normal y vuelve, sus kilos son los suyos.
-    const marca = esCalentamiento(s) ? {} : { puesta: "valor" };
-    return { ...s, kg: a.kg ?? null, reps: a.reps ?? null, seg: a.seg ?? null, km: a.km ?? null, ...lados, ...marca };
+    return { ...s, kg: a.kg ?? null, reps: a.reps ?? null, seg: a.seg ?? null, km: a.km ?? null, ...lados };
   });
 }
 
@@ -94,7 +96,7 @@ function ocurrenciaDe(lista, id, hasta = lista.length) {
 export function nuevaSesion({ rutina = null, ahora, ajustes = {}, anteriorDe = () => [], descansoDe = () => null, nombre = "", zona = null }) {
   const deRutina = (rutina && rutina.ejercicios) || [];
   const ejercicios = deRutina.map((re, i) => {
-    let series = (re.series && re.series.length ? re.series : [{ tipo: "normal" }]).map((p) => serieVacia(p.tipo || "normal"));
+    let series = (re.series && re.series.length ? re.series : [{ tipo: "normal" }]).map((p) => serieDePartida(p.tipo || "normal"));
     if (ajustes.precargar) series = precargarSeries(series, anteriorDe(re.ejercicioId, { rutinaId: rutina.id, ocurrencia: ocurrenciaDe(deRutina, re.ejercicioId, i) }));
     return { ...nuevoEjercicio(re.ejercicioId, series, { descansoSeg: re.descansoSeg ?? descansoInicial(re.ejercicioId, { ajustes, descansoDe }), nota: re.nota || "" }), superserie: re.superserie || null };
   });
@@ -119,7 +121,7 @@ export function anadirEjercicios(s, ids, { ajustes = {}, anteriorDe = () => [], 
   const nuevos = ids.map((id) => {
     const anterior = anteriorDe(id, { rutinaId: s.rutinaId || null, ocurrencia: ocurrenciaDe(vistos, id) }) || [];
     vistos.push({ ejercicioId: id });
-    let series = anterior.length ? anterior.map((a) => serieVacia(a.tipo || "normal")) : Array.from({ length: SERIES_POR_DEFECTO }, () => serieVacia());
+    let series = anterior.length ? anterior.map((a) => serieDePartida(a.tipo || "normal")) : Array.from({ length: SERIES_POR_DEFECTO }, () => serieDePartida());
     if (ajustes.precargar) series = precargarSeries(series, anterior);
     return nuevoEjercicio(id, series, { descansoSeg: descansoInicial(id, { ajustes, descansoDe }) });
   });
@@ -136,8 +138,9 @@ export function quitarEjercicio(s, inst) {
 // verdad y todas las demás heredaban lo de la siguiente. Ahora el calentamiento sale vacío y las demás siguen con lo suyo.
 //
 // Tres marcas, solo mientras el entreno está en curso (`terminarSesion` las quita), dicen de dónde sale cada número:
-// - `puesta`, lo que hay escrito lo puso la app: "valor", al precargar; "copia", al añadir una serie. Escribir en la serie la borra
-//   (`editarSerie`): **lo que ha tecleado la persona, y lo que ha marcado como hecho, no se mueve ni se vacía nunca**;
+// - `puesta`, lo que hay escrito (o que no haya nada) es cosa de la app: "valor", en las series con las que empieza el ejercicio; "copia", en
+//   una añadida. Escribir en la serie la borra (`editarSerie`): **lo que ha tecleado la persona, y lo que ha marcado como hecho, no se mueve ni
+//   se vacía nunca**. Una añadida a la que se le ha elegido otro tipo (un drop al final) tampoco es ya un hueco libre;
 // - `apartada`, en un calentamiento: lo que tenía cuando era una serie de verdad. Vuelve si se deshace el cambio o si después se añade una
 //   serie, así que da igual hacerlo en un orden o en el otro;
 // - `delante`, en un calentamiento: ocupa el hueco de una serie añadida, que se puso delante.
@@ -154,7 +157,7 @@ const meter = (lista, i, x) => [...lista.slice(0, i), x, ...lista.slice(i)];
 
 const sinMarcas = (sr) => sinCampos(sr, MARCAS);
 const vaciar = (sr) => ({ ...sinCampos(sr, [...MARCAS, ...CAMPOS_VALOR]), kg: null, reps: null, seg: null, km: null, rir: null });
-const sinTocar = (sr) => !sr.hecha && ["kg", "reps", "seg", "km", "rir"].every((c) => sr[c] === null || sr[c] === undefined);
+const sinTocar = (sr) => !sr.hecha && !sr.lados && ["kg", "reps", "seg", "km", "rir"].every((c) => sr[c] === null || sr[c] === undefined);
 
 const apartar = (sr) => Object.fromEntries(["tipo", "puesta", ...CAMPOS_VALOR].filter((c) => sr[c] !== undefined).map((c) => [c, sr[c]]));
 
@@ -173,13 +176,13 @@ function calentamientoConApartada(series) {
   return series.reduce((donde, sr, i) => (esCalentamiento(sr) && sr.apartada && sr.apartada.puesta === "valor" ? i : donde), -1);
 }
 
-// Devuelve a su sitio la serie que el calentamiento `i` tenía apartada: delante de las de verdad que lo siguen. Si el calentamiento está
-// sin tocar, la que vuelve es la misma serie de antes, con su `id` (el plan se une por él, entreno-plan.js), y el calentamiento es el nuevo.
+// Devuelve a su sitio la serie que el calentamiento `i` tenía apartada: delante de las de verdad que lo siguen. La que vuelve se queda con el
+// `id` (el plan se une por él, entreno-plan.js), y el calentamiento, con lo que se haya escrito en él, estrena uno.
 function devolverApartada(series, i) {
   const cal = series[i];
-  const libre = sinTocar(cal);
-  const vuelve = { ...(libre ? sinMarcas(cal) : serieVacia()), ...cal.apartada };
-  const calentamiento = { ...(libre ? serieVacia("calentamiento") : sinMarcas(cal)), delante: true };
+  const nueva = serieVacia("calentamiento");
+  const vuelve = { ...serieVacia(), id: cal.id, ...cal.apartada };
+  const calentamiento = { ...nueva, ...sinMarcas(cal), id: nueva.id, delante: true };
   const resto = poner(series, i, calentamiento);
   const siguiente = resto.findIndex((sr, k) => k > i && !esCalentamiento(sr));
   return meter(resto, siguiente < 0 ? resto.length : siguiente, vuelve);
@@ -201,20 +204,23 @@ export function quitarSerie(s, inst, id) {
 function aCalentamiento(series, i) {
   const sr = series[i];
   if (sr.hecha || !sr.puesta) return poner(series, i, { ...sr, tipo: "calentamiento" });
-  const anadida = sr.puesta === "copia" ? -1 : series.findIndex((x, k) => k > i && !x.hecha && x.puesta === "copia" && !esCalentamiento(x));
+  const anadida = sr.puesta === "copia" ? -1 : series.findIndex((x, k) => k > i && !x.hecha && x.puesta === "copia" && x.tipo === "normal");
   if (anadida < 0) return poner(series, i, { ...vaciar(sr), tipo: "calentamiento", apartada: apartar(sr) });
   const delante = { ...vaciar(series[anadida]), tipo: "calentamiento", delante: true };
   return meter(quitar(series, anadida), i, delante);
 }
 
-// Y al revés: el calentamiento `i` pasa a ser una serie de verdad. Si no se ha tocado, se deshace lo de arriba.
+// Y al revés: el calentamiento `i` pasa a ser una serie de verdad. Si no se ha tocado, se deshace lo de arriba. Si ocupaba el hueco de una
+// añadida y la siguiente ya es de la persona (ha escrito en ella, la ha hecho o le ha elegido el tipo), esa no se mueve: se rellena él, como
+// cualquier serie añadida.
 function aSerieDeVerdad(series, i, tipo) {
   const cal = series[i];
   const soloElTipo = poner(series, i, { ...sinMarcas(cal), tipo });
   if (!sinTocar(cal)) return soloElTipo;
   if (cal.apartada) return poner(series, i, { ...sinMarcas(cal), ...cal.apartada, tipo });
   const k = series.findIndex((x, n) => n > i && !esCalentamiento(x));
-  if (!cal.delante || k < 0 || series[k].hecha || !series[k].puesta) return soloElTipo;
+  if (!cal.delante || k < 0) return soloElTipo;
+  if (series[k].hecha || !series[k].puesta || series[k].tipo !== "normal") return poner(series, i, copiaDeLaUltima(series, { ...sinMarcas(cal), tipo }));
   const resto = poner(quitar(series, k), i, { ...series[k], tipo });
   return [...resto, copiaDeLaUltima(resto, { ...sinMarcas(cal), tipo: "normal" })];
 }

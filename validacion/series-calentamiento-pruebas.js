@@ -38,46 +38,52 @@ function azar(semilla) {
 }
 
 const TIPOS = ["normal", "calentamiento", "fallo", "drop"];
-// Un paso al azar: { s, suyas }. `suyas`, los ids de las series que ha escrito la persona.
-function paso(s, suyas, dado) {
-  if (!series(s).length) return { s: anadir(s), suyas };
+// Un paso al azar: { s, que, espera }. Cada vez que se escribe, unos kilos que no ha usado nadie: así se sigue lo escrito por la persona aunque
+// cambie de `id` (el `id` es de la serie prevista). `espera`: cómo quedarían las series si el paso no hiciera más que lo que se le pide.
+function paso(s, dado, kgNuevo) {
+  if (!series(s).length) return { s: anadir(s), que: "otro" };
   const k = dado(series(s).length);
   const { id } = series(s)[k];
   const cual = dado(8);
-  if (cual < 2) return { s: anadir(s), suyas };
-  if (cual < 5) return { s: tipo(s, k, TIPOS[dado(4)]), suyas };
-  if (cual === 5) return { s: escribir(s, k, { kg: 100 + dado(50), reps: 1 + dado(9) }), suyas: new Set([...suyas, id]) };
-  if (cual === 6) return { s: hacer(s, k), suyas };
-  return { s: dado(2) ? desmarcar(s, inst(s), id) : quitarSerie(s, inst(s), id), suyas };
+  if (cual < 2) return { s: anadir(s), que: "mirar", espera: series(s) };
+  if (cual < 5) {
+    const nuevo = TIPOS[dado(4)];
+    return { s: tipo(s, k, nuevo), que: "mirar", espera: series(s).map((sr, i) => (i === k ? { ...sr, tipo: nuevo } : sr)) };
+  }
+  if (cual === 5) return { s: escribir(s, k, { kg: kgNuevo, reps: 1 + dado(9) }), que: "otro" };
+  if (cual === 6) return { s: hacer(s, k), que: "otro" };
+  return { s: dado(2) ? desmarcar(s, inst(s), id) : quitarSerie(s, inst(s), id), que: "otro" };
 }
 
-// Lo que no cumple un paso, dicho; o null. Escribir y quitar cambian lo suyo a propósito: se miran añadir y cambiar de tipo.
-function fallaEn(antes, despues, suyas) {
-  const ahora = new Map(series(despues).map((sr) => [sr.id, sr]));
-  if (ahora.size !== series(despues).length) return "dos series con el mismo id";
-  const intocables = series(antes).filter((sr) => sr.hecha || suyas.has(sr.id));
-  const mal = intocables.find((sr) => !ahora.has(sr.id) || ahora.get(sr.id).kg !== sr.kg || ahora.get(sr.id).reps !== sr.reps || ahora.get(sr.id).hecha !== sr.hecha);
-  if (mal) return `se ha tocado ${escrita(mal)}: ${ver(antes)} → ${ver(despues)}`;
-  const orden = (s) => series(s).filter((sr) => intocables.some((x) => x.id === sr.id)).map((sr) => sr.id).join();
-  return orden(antes) === orden(despues) ? null : `cambia el orden: ${ver(antes)} → ${ver(despues)}`;
+// Lo que no cumple un paso, dicho; o null. Lo de la persona (lo escrito y lo hecho) sigue igual, con su tipo y en su orden; y los drops y las
+// series al fallo, que solo salen de elegirlos a mano, siguen ahí (puede haber alguno más: el que
+// estaba apartado y vuelve, o el que se iba a gastar de calentamiento y se queda). Con `puesta`, esos kilos
+// los ha copiado la app en una serie añadida: no son de la persona.
+const ESCRITO = 1000;
+const dePersona = (lista) => lista.filter((sr) => sr.hecha || (sr.kg >= ESCRITO && !sr.puesta)).map(escrita).join(" ");
+const cuantos = (lista, cual) => lista.filter((sr) => sr.tipo === cual).length;
+function fallaEn({ s, que, espera }) {
+  const ahora = series(s);
+  if (new Set(ahora.map((sr) => sr.id)).size !== ahora.length) return "dos series con el mismo id";
+  if (que === "otro") return null;
+  if (dePersona(espera) !== dePersona(ahora)) return `se ha tocado lo de la persona: ${dePersona(espera)} → ${dePersona(ahora)}`;
+  const perdido = ["fallo", "drop"].find((x) => cuantos(ahora, x) < cuantos(espera, x));
+  return perdido ? `se pierde una serie «${perdido}»: ${espera.map(escrita).join(" ")} → ${ver(s)}` : null;
 }
 
 function recorrido(semilla) {
   const dado = azar(semilla);
-  let estado = { s: empezar(), suyas: new Set() };
+  let s = empezar();
   for (let i = 0; i < 25; i++) {
-    const antes = estado.s;
-    const cuantas = series(antes).length;
-    estado = paso(antes, estado.suyas, dado);
-    const cambio = series(estado.s).length - cuantas;
-    const esEscribir = series(estado.s).some((sr) => estado.suyas.has(sr.id) && !series(antes).some((x) => x.id === sr.id && x.kg === sr.kg && x.reps === sr.reps));
-    if (cambio < 0 || esEscribir) continue;
-    const sinCambioDeHecha = series(antes).every((sr) => (series(estado.s).find((x) => x.id === sr.id) || sr).hecha === sr.hecha);
-    const falla = sinCambioDeHecha ? fallaEn(antes, estado.s, estado.suyas) : null;
+    const hecho = paso(s, dado, ESCRITO + i);
+    const falla = fallaEn(hecho);
     if (falla) return `semilla ${semilla}, paso ${i}: ${falla}`;
+    s = hecho.s;
   }
   return null;
 }
+
+const previstas = (s) => { const { previstas: p, hechas, anadidas } = compararConPlan(terminarSesion(hacerTodas(s), EMPIEZA + 3600000)); return `${hechas}/${p}+${anadidas}`; };
 
 export function gruposSeriesCalentamiento() {
   return [{
@@ -96,14 +102,16 @@ export function gruposSeriesCalentamiento() {
       },
       {
         // Las tres del plan son las tres de verdad, en los dos órdenes: el calentamiento es la que se añadió, y no cuenta.
-        nombre: "Al terminar, las tres series previstas constan hechas y ninguna añadida",
-        ejecutar: () => {
-          const cuenta = (s) => { const { previstas, hechas, anadidas } = compararConPlan(terminarSesion(hacerTodas(s), EMPIEZA + 3600000)); return `${hechas}/${previstas}+${anadidas}`; };
-          return comparar(
-            { anadirAntes: cuenta(calentar(anadir(empezar()))), anadirDespues: cuenta(anadir(calentar(empezar()))) },
-            { anadirAntes: "3/3+0", anadirDespues: "3/3+0" }
-          );
-        },
+        nombre: "Al terminar, las tres series previstas constan hechas y ninguna añadida: también con el calentamiento ya escrito, la primera vez o sin precargar",
+        ejecutar: () => comparar(
+          {
+            anadirAntes: previstas(calentar(anadir(empezar()))), anadirDespues: previstas(anadir(calentar(empezar()))),
+            escrito: previstas(anadir(escribir(calentar(empezar()), 0, { kg: 20, reps: 15 }))),
+            sinPrecargar: previstas(calentar(anadir(empezar({ ...AJUSTES, precargar: false })))),
+            primeraVez: previstas(calentar(anadir(nuevaSesion({ rutina: RUTINA, ahora: EMPIEZA, ajustes: AJUSTES, anteriorDe: () => [] })))),
+          },
+          { anadirAntes: "3/3+0", anadirDespues: "3/3+0", escrito: "3/3+0", sinPrecargar: "3/3+0", primeraVez: "3/3+0" }
+        ),
       },
       {
         nombre: "Deshacerlo (el calentamiento, otra vez a normal) devuelve lo que había",
@@ -134,6 +142,53 @@ export function gruposSeriesCalentamiento() {
           { hecha: ver(calentar(anadir(hacer(empezar(), 0)))), enMedio: ver(calentar(anadir(hacer(empezar(), 0)), 1)) },
           { hecha: "c41x10* n41x8 n41x8 n41x8", enMedio: "n41x10* c-x- n41x8 n41x8" }
         ),
+      },
+      {
+        // El drop preparado al final no es un hueco libre: la que se aparta es la primera, que vuelve al añadir otra serie.
+        nombre: "Una serie añadida a la que se le ha elegido el tipo (drop, al fallo) no se gasta como calentamiento",
+        ejecutar: () => {
+          const conTipo = (cual) => calentar(tipo(anadir(empezar()), 3, cual));
+          return comparar(
+            { drop: ver(conTipo("drop")), fallo: ver(conTipo("fallo")), otraMas: ver(anadir(conTipo("drop"))) },
+            { drop: "c-x- n41x8 n41x8 d41x8", fallo: "c-x- n41x8 n41x8 f41x8", otraMas: "c-x- n41x10 n41x8 n41x8 d41x8" }
+          );
+        },
+      },
+      {
+        nombre: "Deshacerlo cuando la siguiente ya es de la persona: esa no se mueve, y la que vuelve se rellena como una añadida",
+        ejecutar: () => {
+          const s = calentar(anadir(empezar()));
+          return comparar(
+            { alFallo: ver(tipo(tipo(s, 1, "fallo"), 0, "normal")), escrita: ver(tipo(escribir(s, 1, { kg: 45 }), 0, "normal")), hecha: ver(tipo(hacer(s, 1), 0, "normal")) },
+            { alFallo: "n41x8 f41x10 n41x8 n41x8", escrita: "n41x8 n45x10 n41x8 n41x8", hecha: "n41x8 n41x10* n41x8 n41x8" }
+          );
+        },
+      },
+      {
+        // Un calentamiento con un solo dato, o puesto «por lados», ya es de la persona: la serie que vuelve no se lo lleva.
+        nombre: "Con un solo dato escrito en el calentamiento, o «por lados», se queda en él al añadir la serie",
+        ejecutar: () => {
+          const con = (valores) => series(anadir(escribir(calentar(empezar()), 0, valores)));
+          const dos = (lista, c) => `${lista[0].tipo} ${lista[0][c]} | ${lista[1].tipo} ${lista[1].kg}x${lista[1].reps} ${lista[1].lados || ""}`.trim();
+          return comparar(
+            { kg: dos(con({ kg: 20 }), "kg"), reps: dos(con({ reps: 15 }), "reps"), seg: dos(con({ seg: 60 }), "seg"), km: dos(con({ km: 1 }), "km"), rir: dos(con({ rir: 5 }), "rir"), lados: dos(con({ lados: true }), "lados") },
+            { kg: "calentamiento 20 | normal 41x10", reps: "calentamiento 15 | normal 41x10", seg: "calentamiento 60 | normal 41x10", km: "calentamiento 1 | normal 41x10", rir: "calentamiento 5 | normal 41x10", lados: "calentamiento true | normal 41x10" }
+          );
+        },
+      },
+      {
+        nombre: "Una serie por lados y una de cardio se apartan y vuelven con todo lo suyo",
+        ejecutar: () => {
+          const ida = (anterior) => {
+            const s = nuevaSesion({ rutina: RUTINA, ahora: EMPIEZA, ajustes: AJUSTES, anteriorDe: () => [anterior] });
+            const con = ({ kg, reps, seg, km, lados, repsIzq, repsDer }) => [kg, reps, seg, km, lados, repsIzq, repsDer].map((x) => x ?? "-").join(" ");
+            return `${con(series(calentar(s))[0])} | ${con(series(anadir(calentar(s)))[1])}`;
+          };
+          return comparar(
+            { lados: ida({ tipo: "normal", kg: 12, reps: 8, lados: true, repsIzq: 8, repsDer: 9 }), cardio: ida({ tipo: "normal", seg: 1200, km: 4 }) },
+            { lados: "- - - - - - - | 12 8 - - true 8 9", cardio: "- - - - - - - | - - 1200 4 - - -" }
+          );
+        },
       },
       {
         // Con la 41×8 ya hecha, la serie nueva va al final: delante quedaría por encima de lo que ya se ha hecho.
@@ -168,7 +223,7 @@ export function gruposSeriesCalentamiento() {
         },
       },
       {
-        nombre: "300 recorridos al azar: añadir y cambiar de tipo no tocan ni desordenan lo escrito por la persona o lo hecho",
+        nombre: "300 recorridos al azar: añadir y cambiar de tipo no tocan ni desordenan lo escrito por la persona, lo hecho o el tipo elegido a mano",
         ejecutar: () => comparar({ falla: Array.from({ length: 300 }, (_, i) => recorrido(i + 1)).find(Boolean) || "ninguno" }, { falla: "ninguno" }),
       },
     ],
