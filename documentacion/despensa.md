@@ -161,7 +161,7 @@ devuelve todo a su sitio, la botella vacía y la puerta cerrada. El nivel se gua
 (`fooddraft:agua-fregadero`) y vuelve a cero en cuanto se desborda: si se sale con el charco en el suelo, al
 volver ya está recogido.
 
-**Una cosa a la vez** (`ocupada`, `cocina.jsx`): desde que se toca una puerta, el estante, la vitro o el frutero, los demás no responden hasta que
+**Una cosa a la vez** (`ocupada`, `cocina.jsx`), dentro del dibujo: desde que se toca una puerta, el estante, la vitro o el frutero, los demás no responden hasta que
 se cierra lo que se ha abierto.
 
 **Detalles que se tocan** (`detalles.jsx`; menos el frutero, juguetes que no abren nada ni guardan nada):
