@@ -1751,7 +1751,7 @@ const TEXTOS = {
     "queCocino.pensando.tarda": "Está tardando un poco más de lo normal…",
 
     // Cocina dibujada de «¿Qué tengo?»: los detalles que se tocan (ui/despensa/detalles.jsx, 26-oct-2026).
-    "cocina.frutero": "Hacer saltar la fruta del frutero",
+    "cocina.frutero": "Añadir fruta",
     "cocina.planta": "Menear la planta",
     "cocina.lampara": "Balancear la lámpara",
     "cocina.mosca": "Aplastar la mosca",
@@ -3879,7 +3879,7 @@ const TEXTOS = {
     "queCocino.pensando.tarda": "This is taking a little longer than usual…",
 
     // Cocina dibujada de «¿Qué tengo?»: los detalles que se tocan (ui/despensa/detalles.jsx, 26-oct-2026).
-    "cocina.frutero": "Make the fruit in the bowl jump",
+    "cocina.frutero": "Add fruit",
     "cocina.planta": "Shake the plant",
     "cocina.lampara": "Swing the lamp",
     "cocina.mosca": "Swat the fly",
@@ -6007,7 +6007,7 @@ const TEXTOS = {
     "queCocino.pensando.tarda": "Està trigant una mica més del normal…",
 
     // Cocina dibujada de «¿Qué tengo?»: los detalles que se tocan (ui/despensa/detalles.jsx, 26-oct-2026).
-    "cocina.frutero": "Fes saltar la fruita de la fruitera",
+    "cocina.frutero": "Afegir fruita",
     "cocina.planta": "Belluga la planta",
     "cocina.lampara": "Gronxa el llum",
     "cocina.mosca": "Aixafa la mosca",
@@ -8135,7 +8135,7 @@ const TEXTOS = {
     "queCocino.pensando.tarda": "Está tardando un pouco máis do normal…",
 
     // Cocina dibujada de «¿Qué tengo?»: los detalles que se tocan (ui/despensa/detalles.jsx, 26-oct-2026).
-    "cocina.frutero": "Facer saltar a froita do froiteiro",
+    "cocina.frutero": "Engadir froita",
     "cocina.planta": "Abanear a planta",
     "cocina.lampara": "Abanear a lámpada",
     "cocina.mosca": "Esmagar a mosca",
@@ -10263,7 +10263,7 @@ const TEXTOS = {
     "queCocino.pensando.tarda": "Ohi baino pixka bat gehiago ari da tardatzen…",
 
     // Cocina dibujada de «¿Qué tengo?»: los detalles que se tocan (ui/despensa/detalles.jsx, 26-oct-2026).
-    "cocina.frutero": "Fruta-ontziko fruta salto eginarazi",
+    "cocina.frutero": "Gehitu fruta",
     "cocina.planta": "Mugitu landarea",
     "cocina.lampara": "Kulunkatu lanpara",
     "cocina.mosca": "Zapaldu eulia",

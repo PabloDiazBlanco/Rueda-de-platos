@@ -84,8 +84,8 @@ function en(x, y, w, h) {
 const botonInvisible = { padding: 0, border: "none", background: "none", cursor: "pointer" };
 
 // `frutas`: lo que da useDespensa().frutero(). `bloqueado`: con un panel abierto, los juguetes no
-// responden (igual que el grifo).
-export function DetallesCocina({ tema, reducido, frutas, bloqueado, idioma }) {
+// responden (igual que el grifo). `onAnadirFruta`: al tocar el frutero, además del saltito, se abre «Añadir» con la fruta primero.
+export function DetallesCocina({ tema, reducido, frutas, bloqueado, idioma, onAnadirFruta }) {
   const tallos = useRef(null);
   const lampara = useRef(null);
   const conoLuz = useRef(null);
@@ -114,7 +114,9 @@ export function DetallesCocina({ tema, reducido, frutas, bloqueado, idioma }) {
 
   // ---------- frutero ----------
   function tocarFrutero() {
-    if (bloqueado || reducido) return;
+    if (bloqueado) return;
+    onAnadirFruta();
+    if (reducido) return;
     frutasRef.current.forEach((el, i) => {
       if (!el || !el.animate) return;
       el.animate(
