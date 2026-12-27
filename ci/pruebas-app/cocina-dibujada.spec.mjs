@@ -2,8 +2,10 @@
 // primera vez en ese aparato, y el frutero, que abre «Añadir» con la fruta la primera. Con un móvil estrecho, que es donde menos cabe.
 import { test, expect, crearCuentaVerificada, entrar, hacerAlta, enLaApp, irA, boton } from "./ayudas-app.mjs";
 
-const VITRO = "Ver qué puedo cocinar";
-const rotulo = (pagina) => boton(pagina, VITRO).getByText("¿Qué cocino?");
+const BUSCADOR = "Buscar en tu catálogo de alimentos";
+// Con el rótulo, su nombre empieza por lo que se lee en él; usada ya, es solo el de siempre.
+const vitro = (pagina) => pagina.getByRole("button", { name: /^(¿Qué cocino\? )?Ver qué puedo cocinar$/ });
+const rotulo = (pagina) => boton(pagina, "¿Qué cocino? Ver qué puedo cocinar").locator("svg");
 
 test("La cocina dibujada: el rótulo de la vitro sale hasta la primera vez, y el frutero añade fruta", async ({ aparatos }) => {
   const cuenta = await crearCuentaVerificada();
@@ -18,20 +20,25 @@ test("La cocina dibujada: el rótulo de la vitro sale hasta la primera vez, y el
   await irA(a, "¿Qué tengo?");
   await expect(rotulo(a)).toBeVisible();
   // Con el texto de los cinco idiomas: el más largo (el inglés) es el que se metía debajo de la nevera.
+  const textos = await a.evaluate(async () => {
+    const { t } = await import("i18n");
+    return ["en", "eu", "gl", "ca", "es"].map((idioma) => t(idioma, "nav.queCocino"));
+  });
+  expect(new Set(textos).size).toBe(5);
   for (const ancho of [320, 360, 412]) {
     await a.setViewportSize({ width: ancho, height: 740 });
-    for (const texto of ["What do I cook?", "Zer sukaldatu?", "Que cociño?", "Què cuino?", "¿Qué cocino?"]) {
-      const medidas = await boton(a, VITRO).evaluate((vitro, escrito) => {
-        const rotuloSvg = vitro.querySelector("svg");
+    for (const texto of textos) {
+      const medidas = await vitro(a).evaluate((elBoton, escrito) => {
+        const rotuloSvg = elBoton.querySelector("svg");
         const letras = rotuloSvg.querySelector("text");
         letras.textContent = escrito;
-        vitro.scrollIntoView({ block: "center" });
+        elBoton.scrollIntoView({ block: "center" });
         const caja = rotuloSvg.getBoundingClientRect();
         const dentro = letras.getBoundingClientRect();
         const alto = caja.top + caja.height / 2;
         return {
           cabe: dentro.left > caja.left + 1 && dentro.right < caja.right - 1,
-          seToca: [caja.left + 2, caja.right - 2].map((x) => vitro.contains(document.elementFromPoint(x, alto))),
+          seToca: [caja.left + 2, caja.right - 2].map((x) => elBoton.contains(document.elementFromPoint(x, alto))),
         };
       }, texto);
       expect(medidas, `${texto}, a ${ancho} de ancho`).toEqual({ cabe: true, seToca: [true, true] });
@@ -43,22 +50,41 @@ test("La cocina dibujada: el rótulo de la vitro sale hasta la primera vez, y el
   await boton(a, "Añadir fruta").click();
   const lista = a.getByRole("button", { name: /\((crudo|cruda|crudos|crudas)\)$/ });
   await expect(lista.first()).toContainText("Fresas (crudas)");
-  await expect(a.getByPlaceholder("Buscar en tu catálogo de alimentos")).not.toBeFocused();
+  // El foco entra en la ventana, pero no en el buscador: el teclado del móvil taparía la fruta.
+  await a.keyboard.press("Tab");
+  await expect(lista.first()).toBeFocused();
   await a.getByRole("button", { name: /Manzana \(cruda\)/ }).click();
   await boton(a, "Añadir").last().click();
   await expect(a.getByText("Manzana (cruda)").first()).toBeVisible();
   await boton(a, "Cerrar").click();
-  await expect(a.getByPlaceholder("Buscar en tu catálogo de alimentos")).toHaveCount(0);
+  await expect(a.getByPlaceholder(BUSCADOR)).toHaveCount(0);
+
+  // Con el saltito de la fruta (sin «reducir movimiento»), tocar otra cosa mientras salta no abre dos a la vez.
+  await a.emulateMedia({ reducedMotion: "no-preference" });
+  await irA(a, "Alimentos");
+  await irA(a, "¿Qué tengo?");
+  for (const otra of [boton(a, "Añadir alimento"), boton(a, "Abrir la nevera"), vitro(a)]) {
+    await otra.scrollIntoViewIfNeeded();
+    const cajas = [];
+    for (const x of [boton(a, "Añadir fruta"), otra]) cajas.push(await x.boundingBox());
+    for (const c of cajas) await a.mouse.click(c.x + c.width / 2, c.y + c.height / 2);
+    await expect(a.getByPlaceholder(BUSCADOR)).toBeVisible();
+    await a.waitForTimeout(700); // lo que tardarían en abrirse la nevera (520 ms) o «¿Qué cocino?» (420 ms)
+    await expect(a.getByPlaceholder(BUSCADOR)).toHaveCount(1);
+    await expect(boton(a, "Cerrar")).toHaveCount(1);
+    await boton(a, "Cerrar").click();
+  }
+  await a.emulateMedia({ reducedMotion: "reduce" });
 
   // 3. Se toca el rótulo: lleva a «¿Qué cocino?» (sin premium, su aviso), y ya no vuelve a salir, tampoco al recargar.
   await rotulo(a).click();
   await expect(a.getByText(/¿Qué cocino\?" es premium/)).toBeVisible();
   await irA(a, "¿Qué tengo?");
-  await expect(boton(a, VITRO)).toBeVisible();
+  await expect(vitro(a)).toBeVisible();
   await expect(rotulo(a)).toHaveCount(0);
   await a.reload();
   await enLaApp(a);
   await irA(a, "¿Qué tengo?");
-  await expect(boton(a, VITRO)).toBeVisible();
+  await expect(vitro(a)).toBeVisible();
   await expect(rotulo(a)).toHaveCount(0);
 });

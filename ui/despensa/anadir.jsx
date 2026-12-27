@@ -5,9 +5,9 @@
 // `zonaInicial` (opcional): al añadir desde dentro de la nevera dibujada, la zona que se está viendo
 // manda sobre la zona por defecto del alimento — si abres el congelador y añades pollo, es que el
 // pollo está en el congelador.
-// `carpetaPrimero` (opcional): la carpeta del catálogo que sale la primera (la fruta, al tocar el frutero de la cocina). Entonces no se
-// pone el cursor en el buscador: en el móvil, el teclado taparía justo lo que se quiere enseñar.
-import React, { useState } from "react";
+// `carpetaPrimero` (opcional): la carpeta del catálogo que sale la primera (la fruta, al tocar el frutero de la cocina). Entonces el
+// foco va a la lista y no al buscador: en el móvil, el teclado taparía justo lo que se quiere enseñar.
+import React, { useState, useEffect, useRef } from "react";
 import { Search, Check } from "lucide-react";
 import { getFood } from "macros";
 import { t } from "i18n";
@@ -18,6 +18,9 @@ import { MarcaAlimento, SelectorZona } from "./piezas.jsx";
 
 export function AnadirAlimentoModal({ data, despensa, onClose, idioma, zonaInicial, carpetaPrimero }) {
   const [query, setQuery] = useState("");
+  const cajaLista = useRef(null);
+  // Sin foco dentro, con el teclado se seguiría por la pantalla de detrás, tapada.
+  useEffect(() => { if (carpetaPrimero) cajaLista.current.focus({ preventScroll: true }); }, [carpetaPrimero]);
   const [elegido, setElegido] = useState(null);
   const [zona, setZona] = useState(zonaInicial || "despensa");
   const [gramos, setGramos] = useState("");
@@ -65,7 +68,7 @@ export function AnadirAlimentoModal({ data, despensa, onClose, idioma, zonaInici
               style={{ ...inputStyle, paddingLeft: 32 }}
             />
           </div>
-          <div style={{ maxHeight: 300, overflowY: "auto", display: "flex", flexDirection: "column", gap: 2 }}>
+          <div ref={cajaLista} tabIndex={-1} style={{ outline: "none", maxHeight: 300, overflowY: "auto", display: "flex", flexDirection: "column", gap: 2 }}>
             {resultados.length === 0 ? (
               <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 12.5, color: "var(--ink-soft)", padding: "6px 2px" }}>{t(idioma, "despensa.sinResultados")}</div>
             ) : (

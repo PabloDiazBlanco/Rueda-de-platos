@@ -392,11 +392,31 @@ export function registroDeSlot(comidasCompletadas, slotId, hoy) {
   return (slotId && indiceRegistros(comidasCompletadas, hoy).get(slotId)) || null;
 }
 
-// Las de una comida marcada con cambios. Se calculan con el menú de ahora (si después se tocan las raciones, cuentan), salvo que el plato ya no
-// lleve lo que llevaba al marcarla: entonces valen las que se guardaron.
+// ¿Se han tocado las raciones con − y + después de marcarla? Las tocadas llevan su marca en el hueco (`_t`, logica/menu-operaciones.js; «*» es
+// restablecer), y el registro dice las que ya lo estaban al marcar (`raciones`; sin él no había ninguna, y null es que no se sabe).
+function racionesTocadasDespues(data, meal, registro) {
+  const tocadas = meal._t || {};
+  if (!Object.keys(tocadas).length) return false;
+  if (registro.raciones === null) return true;
+  const alMarcar = registro.raciones || {};
+  return mealComponents(data, meal).some((c) => {
+    const suya = alMarcar[c.slotKey];
+    return suya ? suya.ahora !== c.raciones : !!(tocadas[c.slotKey] || tocadas["*"]);
+  });
+}
+
+// Las de una comida marcada con cambios: las que se guardaron al marcarla, que son lo que se comió. Las de ahora cambiarían al borrar un alimento o
+// corregir el plato. Solo valen estas si después se han tocado sus raciones, que es decir que se comió otra cantidad (y ni así si el plato ya no
+// lleva los alimentos cambiados), o en un registro de antes, sin `antes`, que tampoco apuntaba las raciones. Si son las mismas, las de ahora: las
+// guardadas están redondeadas.
 function macrosConCambios(data, meal, registro) {
   const { cambios, movidos } = cambiosEnSuSitio(data, meal, registro.cambios);
-  return movidos && registro.macros ? registro.macros : comidaReal(data, meal, cambios).macros;
+  const deAhora = comidaReal(data, meal, cambios).macros;
+  const guardadas = registro.macros;
+  const deAntes = Object.values(registro.cambios).some((c) => c.antes === undefined);
+  if (!guardadas || (!movidos && (deAntes || racionesTocadasDespues(data, meal, registro)))) return deAhora;
+  const redondeadas = redondearMacros(deAhora);
+  return Object.keys(redondeadas).every((k) => redondeadas[k] === guardadas[k]) ? deAhora : guardadas;
 }
 
 // Las macros de una comida del menú como se comió: las reales si se marcó con cambios; 0 si se marcó «No comí» (`noComida`);
