@@ -116,6 +116,7 @@ import { gruposSuenoPasos } from "./sueno-pasos-pruebas.js";
 import { gruposPeriodoNube } from "./periodo-nube-pruebas.js";
 import { gruposEntrenoPlan } from "./entreno-plan-pruebas.js";
 import { gruposSeriesCalentamiento } from "./series-calentamiento-pruebas.js";
+import { gruposIdiomas } from "./idiomas-pruebas.js";
 import { gruposBorrarAlimento } from "./borrar-alimento-pruebas.js";
 import { congelar } from "sincro-sellos";
 import { VERSION_COLA } from "sincro-cola";
@@ -1623,6 +1624,7 @@ export function crearGrupos(mod, carga) {
     ...gruposPeriodoNube(),
     ...gruposEntrenoPlan(),
     ...gruposSeriesCalentamiento(),
+    ...gruposIdiomas(),
     ...gruposBorrarAlimento(),
     ...gruposSincronizacion(),
     ...gruposSincronizacionDatos(),

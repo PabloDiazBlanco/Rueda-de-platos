@@ -127,7 +127,7 @@
 </div>
 
 <script type="module">
-  import { t, IDIOMAS_DISPONIBLES, leerIdiomaGuardado, guardarIdiomaLocal } from "i18n";
+  import { t, IDIOMAS_DISPONIBLES, leerIdiomaGuardado, guardarIdiomaLocal, cargarIdioma } from "i18n";
 
   function aplicarIdioma(idioma) {
     document.documentElement.lang = idioma;
@@ -143,6 +143,16 @@
     });
   }
 
+  // Cada idioma es un archivo: se espera a que llegue. Si mientras tanto se ha elegido otro, manda el último. Si no llega (sin conexión y
+  // sin copia), la página se queda en el que estaba; al abrirla, en español, que siempre está.
+  let elegido = null;
+  async function ponerIdioma(idioma) {
+    elegido = idioma;
+    const listo = await cargarIdioma(idioma);
+    if (elegido === idioma && listo) aplicarIdioma(idioma);
+    return listo;
+  }
+
   const switchEl = document.getElementById("idioma-switch");
   IDIOMAS_DISPONIBLES.forEach((i) => {
     const btn = document.createElement("button");
@@ -150,12 +160,12 @@
     btn.dataset.idioma = i.key;
     btn.onclick = () => {
       guardarIdiomaLocal(i.key);
-      aplicarIdioma(i.key);
+      ponerIdioma(i.key);
     };
     switchEl.appendChild(btn);
   });
 
-  aplicarIdioma(leerIdiomaGuardado());
+  if (!(await ponerIdioma(leerIdiomaGuardado())) && !document.querySelector(".idioma-switch .activo")) aplicarIdioma("es");
 </script>
 
 </body>

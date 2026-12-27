@@ -476,11 +476,18 @@ if (FILES_TO_CACHE) hechas.push(`FILES_TO_CACHE de sw.js (${FILES_TO_CACHE.lengt
 // ---------- Cada módulo de logica/, registrado en sus tres sitios ----------
 // CLAUDE.md, «Archivo nuevo: dónde se registra». Un módulo sin registrar hace que deje de cargar todo lo que lo
 // importa (en la app o en validacion/), y fuera de FILES_TO_CACHE no abre sin conexión hasta pedirse una vez.
+// Los textos de cada idioma (logica/i18n-<idioma>.js) no van en ningún importmap: los trae logica/i18n.js por su ruta (el porqué, en su
+// cabecera). Que existan ya lo mira el recorrido de los imports de cada página; aquí, que estén en FILES_TO_CACHE.
+const SIN_NOMBRE_CORTO = /^i18n-[a-z]{2}$/;
 {
   const modulos = (nombresEn("logica") || []).filter((n) => n.endsWith(".js")).map((n) => n.slice(0, -3));
   const cacheados = new Set((FILES_TO_CACHE || []).map((r) => resolver("sw.js", r)));
   for (const nombre of modulos) {
     const rel = `logica/${nombre}.js`;
+    if (SIN_NOMBRE_CORTO.test(nombre)) {
+      if (!cacheados.has(rel)) error("sw.js", `FILES_TO_CACHE: falta "./${rel}"`);
+      continue;
+    }
     const enIndex = importmaps["index.html"] && importmaps["index.html"][nombre];
     if (enIndex !== `./${rel}`) {
       error("index.html", enIndex

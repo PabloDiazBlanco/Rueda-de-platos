@@ -23,6 +23,7 @@
   "ui/comun/elegir-alimento.jsx",
   "ui/comun/errores.js",
   "ui/comun/hoy.js",
+  "ui/comun/idioma-cargado.js",
   "ui/comun/idioma.jsx",
   "ui/comun/mapa-corporal.jsx",
   "ui/comun/mapa-trazados.js",
