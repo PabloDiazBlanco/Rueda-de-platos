@@ -1,6 +1,7 @@
 // Ayudas comunes de las pruebas en el navegador (documentacion/pruebas-automaticas.md). No es una prueba: Playwright
 // solo ejecuta los archivos `*.spec.mjs`.
 
+import { readFile } from "node:fs/promises";
 import fs from "node:fs";
 
 // Apunta todo lo que en la consola cuenta como fallo, con lo necesario para arreglarlo:
@@ -69,4 +70,16 @@ export async function esperar(page, comprobar, vigilancia, { limite, trasExcepci
 // En GitHub, cada prueba escribe lo suyo en el resumen de la ejecución, para que se lea sin abrir el registro.
 export function alResumen(texto) {
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, texto);
+}
+
+// El logica/i18n.js de antes: los cinco idiomas dentro y sin las funciones de traerlos. Es lo que da el navegador durante diez minutos, de su
+// copia, a quien abrió la app justo antes de publicarse esto.
+export async function conI18nDeAntes(paginaOContexto) {
+  const ahora = await readFile(new URL("../../logica/i18n.js", import.meta.url), "utf8");
+  const deAntes = ahora
+    .replace("const TEXTOS = { es };", "const TEXTOS = { es, en, ca, gl, eu };")
+    .replace(/export (function (?:idiomaListo|cargarIdioma|cargarIdiomaConTope|cargarTodosLosIdiomas)\()/g, "$1");
+  if (/export function (idiomaListo|cargar)/.test(deAntes)) throw new Error("conI18nDeAntes: queda alguna función de traer idiomas; hay que quitarla también aquí");
+  const body = `${["en", "ca", "gl", "eu"].map((id) => `import ${id} from "./i18n-${id}.js";`).join("")}${deAntes}`;
+  await paginaOContexto.route("**/logica/i18n.js", (ruta) => ruta.fulfill({ contentType: "text/javascript", body }));
 }

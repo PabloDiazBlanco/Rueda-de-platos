@@ -96,6 +96,16 @@ export function cargarIdioma(idioma) {
   return pidiendo[idioma];
 }
 
+// Lo mismo, para lo que no puede esperar siempre (la primera pantalla): si el archivo no contesta en `tope` ms, sigue con `false`, en español, y
+// el archivo se sigue esperando por detrás. Es holgado a propósito: con mala cobertura llega en un par de segundos.
+const TOPE_IDIOMA = 6000;
+export function cargarIdiomaConTope(idioma, tope = TOPE_IDIOMA) {
+  if (idiomaListo(idioma)) return Promise.resolve(true);
+  let reloj;
+  const vence = new Promise((seguir) => { reloj = setTimeout(() => seguir(false), tope); });
+  return Promise.race([cargarIdioma(idioma), vence]).finally(() => clearTimeout(reloj));
+}
+
 export function cargarTodosLosIdiomas() {
   return Promise.all(IDIOMAS_DISPONIBLES.map(({ key }) => cargarIdioma(key)));
 }

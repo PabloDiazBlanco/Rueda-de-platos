@@ -4,7 +4,7 @@
 // dice el motor de sincronización entre aparatos. Hasta octubre de 2026 todo esto vivía dentro del componente principal
 // de app.jsx (ver CLAUDE.md, "Arquitectura de módulos").
 import { useState, useEffect, useRef } from "react";
-import { leerIdiomaGuardado, cargarIdioma } from "i18n";
+import { leerIdiomaGuardado } from "i18n";
 import { EVENTO_VERSION_MAYOR } from "versiones";
 import { resumenParaCabecera, cargarConReintentos } from "sincro-cola";
 import { congelar, iguales } from "sincro-sellos";
@@ -17,7 +17,7 @@ import {
 } from "comidas-meses";
 import { motorDeLaSesion, hacerConMotor } from "./motor.js";
 import { registrarError } from "../comun/registrar.js";
-import { useIdiomaCargado } from "../comun/idioma-cargado.js";
+import { useIdiomaCargado, traerIdiomaConTope } from "../comun/idioma-cargado.js";
 
 export const STORAGE_KEY = CLAVE_DATOS;
 
@@ -405,7 +405,7 @@ export function useDatos() {
     quitarEstadoMotor.current = typeof motor.suscribirEstado === "function" ? motor.suscribirEstado(() => revisarMudanza()) : null;
     // Los textos del idioma del perfil, antes de pintar: en un aparato que estrena la cuenta puede no ser el que ya ha cargado el arranque.
     const guardado = motor.valor(CLAVE_DATOS);
-    await Promise.all([sostener(), cargarIdioma(guardado && guardado.perfil && guardado.perfil.idioma)]);
+    await Promise.all([sostener(), traerIdiomaConTope(guardado && guardado.perfil && guardado.perfil.idioma)]);
     pintar();
     revisarMudanza();
     apuntarDecisiones();

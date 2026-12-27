@@ -127,7 +127,10 @@
 </div>
 
 <script type="module">
-  import { t, IDIOMAS_DISPONIBLES, leerIdiomaGuardado, guardarIdiomaLocal, cargarIdioma } from "i18n";
+  import * as i18n from "i18n";
+  const { t, IDIOMAS_DISPONIBLES, leerIdiomaGuardado, guardarIdiomaLocal } = i18n;
+  // Recién publicada la app, el navegador puede dar un rato la copia de i18n.js de antes, con todos los idiomas ya dentro y sin esta función.
+  const cargarIdioma = i18n.cargarIdioma || (async () => true);
 
   function aplicarIdioma(idioma) {
     document.documentElement.lang = idioma;

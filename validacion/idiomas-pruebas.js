@@ -35,6 +35,16 @@ export function gruposIdiomas() {
         },
       },
       {
+        nombre: "Con tope de espera, el que llega a tiempo se usa igual, y el que ya está no espera ni con el tope a cero",
+        ejecutar: async () => {
+          const m = await import(new URL(`../logica/i18n.js?copia=${++copias}`, import.meta.url).href);
+          return comparar(
+            { llega: await m.cargarIdiomaConTope("gl", 30000), listos: listos(m), yaEstaba: await m.cargarIdiomaConTope("es", 0), noExiste: await m.cargarIdiomaConTope("fr", 0) },
+            { llega: true, listos: "es gl", yaEstaba: true, noExiste: true }
+          );
+        },
+      },
+      {
         nombre: "Pedir uno que ya está, uno que no existe o ninguno no espera a nada: lo que no existe sale en español",
         ejecutar: async () => comparar(
           {

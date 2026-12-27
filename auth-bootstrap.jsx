@@ -34,7 +34,7 @@ import {
 import { getFunctions, httpsCallable, connectFunctionsEmulator } from "firebase/functions";
 import { initializeAppCheck, ReCaptchaV3Provider, getToken as getTokenAppCheck } from "firebase/app-check";
 import { getMessaging, getToken, deleteToken } from "firebase/messaging";
-import { t, IDIOMAS_DISPONIBLES, leerIdiomaGuardado, guardarIdiomaLocal, cargarIdioma } from "i18n";
+import { t, IDIOMAS_DISPONIBLES, DEFAULT_IDIOMA, leerIdiomaGuardado, guardarIdiomaLocal, idiomaListo, cargarIdioma, cargarIdiomaConTope } from "i18n";
 import {
   quiereAvisos, tokensConSitio, claveFirmaBuzon, claveTokenDeAntesBorrado, CLAVE_ESTRENAR_TOKEN, estadoDelPermiso,
   planSincronizacion, decidirBuzon, firmaAlQuitarAvisos, decidirAlSalir, camposBuzon,
@@ -1263,10 +1263,20 @@ function WelcomeScreen({ onLogin, idioma, onChangeIdioma }) {
   );
 }
 
-// El idioma de las pantallas de antes de entrar en la app (bienvenida, login, verificar el correo): `[idioma, cambiarIdioma]`.
+// Recién publicada la app, el navegador puede dar durante diez minutos la copia de logica/i18n.js que ya tenía, de cuando los cinco idiomas iban
+// juntos: no tiene estas tres funciones, ni hacen falta, porque ya están todos los textos. Sin mirarlo, la app no abría. La interfaz hace lo mismo en
+// ui/comun/idioma-cargado.js, que aquí no se importa para no pedir otro archivo antes de la primera pantalla.
+const TEXTOS_POR_SEPARADO = typeof cargarIdioma === "function";
+const sePuedePintar = (idioma) => !TEXTOS_POR_SEPARADO || idiomaListo(idioma);
+const traerIdioma = (idioma) => (TEXTOS_POR_SEPARADO ? cargarIdioma(idioma) : Promise.resolve(true));
+const traerIdiomaConTope = (idioma) => (TEXTOS_POR_SEPARADO ? cargarIdiomaConTope(idioma) : Promise.resolve(true));
+
+// El idioma de las pantallas de antes de entrar en la app (bienvenida, login, verificar el correo): `[idioma, cambiarIdioma]`. Si al empezar
+// los textos del guardado no están (el arranque no los ha podido traer, o se ha cambiado en otra pestaña), sale en español hasta que llegan.
 function useIdiomaDeEntrada() {
-  const [idioma, setIdioma] = useState(() => leerIdiomaGuardado());
-  const elegido = React.useRef(idioma);
+  const [guardado] = useState(() => leerIdiomaGuardado());
+  const [idioma, setIdioma] = useState(() => (sePuedePintar(guardado) ? guardado : DEFAULT_IDIOMA));
+  const elegido = React.useRef(guardado);
   // <html lang> al día con el idioma elegido (lectores de pantalla, guiones, traductor del navegador): el de
   // index.html es fijo («es»). Dentro de la app lo pone app.jsx.
   // Los correos que manda Firebase (cambiar la contraseña, verificar el email) salen en `auth.languageCode`:
@@ -1279,12 +1289,17 @@ function useIdiomaDeEntrada() {
 
   // Cada idioma es un archivo (logica/i18n.js): la pantalla cambia cuando ha llegado. Si mientras tanto se ha elegido otro, manda el
   // último; si no llega (sin conexión y sin copia), se queda como estaba.
-  function cambiarIdioma(nuevo) {
+  const poner = React.useCallback((nuevo) => {
     elegido.current = nuevo;
-    guardarIdiomaLocal(nuevo);
-    cargarIdioma(nuevo).then((listo) => {
+    traerIdioma(nuevo).then((listo) => {
       if (listo && elegido.current === nuevo) setIdioma(nuevo);
     });
+  }, []);
+  React.useEffect(() => { poner(guardado); }, [guardado, poner]);
+
+  function cambiarIdioma(nuevo) {
+    guardarIdiomaLocal(nuevo);
+    poner(nuevo);
   }
   return [idioma, cambiarIdioma];
 }
@@ -1823,8 +1838,8 @@ function LoadingScreen() {
 // para evitar el problema de montar dos raíces distintas sobre el mismo hueco del DOM.
 const root = ReactDOM.createRoot(document.getElementById("root"));
 // Los textos del idioma guardado se esperan antes de pintar nada y antes de mirar si hay sesión (abajo): si no, la primera pantalla saldría un
-// momento en español. Con el español no hay nada que esperar. Si no llegan, se sigue en español (nunca falla).
-const idiomaDelArranque = cargarIdioma(leerIdiomaGuardado());
+// momento en español. Con el español no hay nada que esperar. Si no llegan, o tardan demasiado, se sigue en español.
+const idiomaDelArranque = traerIdiomaConTope(leerIdiomaGuardado());
 idiomaDelArranque.then(() => root.render(React.createElement(LoadingScreen)));
 
 // La interfaz (app.jsx y los archivos de ui/) se descarga y se prepara una sola vez, con
@@ -1971,7 +1986,9 @@ let sesionArranque = 0;
 function asegurarConsentimientos(user, mod) {
   const sesion = sesionArranque;
   const vigente = () => sesion === sesionArranque && esLaCuentaDeAhora(user.uid);
+  // Puede no ser el del arranque: se ha podido cambiar después en otra pestaña. Aquí se firma, así que se esperan sus textos.
   const idioma = leerIdiomaGuardado();
+  const textos = traerIdiomaConTope(idioma);
   // Si la pantalla de error ya está a la vista, sus reintentos la dejan ahí (su botón dice «Cargando…» y sigue «Cerrar
   // sesión»), como la de la carga de los datos; si no, enseñan «Cargando…» (revisión del arreglo de la carga inicial, S5).
   let errorALaVista = false;
@@ -2014,6 +2031,7 @@ function asegurarConsentimientos(user, mod) {
 
   async function comprobar() {
     const leido = await leerConReintentos();
+    await textos;
     if (!leido || !vigente()) return;
     if (leido.error) {
       const e = leido.error;

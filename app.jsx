@@ -10,9 +10,10 @@ import { calcularObjetivosPerfil } from "objetivos";
 import { fechaISO, esDiaSugeridoPeso, esCambioRadical, calcularTendenciaPeso, evaluarTendencia } from "peso";
 import { resumenNutrientesSemana } from "salud-publica";
 import { calcularResumenMensual, pesoEnMes } from "resumen-mensual";
-import { t, guardarIdiomaLocal, cargarTodosLosIdiomas } from "i18n";
+import { t, guardarIdiomaLocal } from "i18n";
 import { datosPesajeBuzon, destinoDeAviso } from "buzon-avisos";
 import { anioDeclarado } from "consentimientos";
+import { traerTodosLosIdiomas } from "./ui/comun/idioma-cargado.js";
 import { useDatos, usePremium, useCargaInicial, useVersionMayor, useEstadoMotor } from "./ui/estado/datos.js";
 import { useMenu, MENU_COMPLETO, MENU_SIMPLE } from "./ui/estado/menu.js";
 import { useCatalogo } from "./ui/estado/catalogo.js";
@@ -155,7 +156,7 @@ export default function RuedaDePlatos() {
   const abierta = !loading && !!data;
   useEffect(() => {
     if (!abierta) return undefined;
-    const espera = setTimeout(cargarTodosLosIdiomas, DEMAS_IDIOMAS_TRAS);
+    const espera = setTimeout(traerTodosLosIdiomas, DEMAS_IDIOMAS_TRAS);
     return () => clearTimeout(espera);
   }, [abierta]);
   const menuCompleto = useMenu(MENU_COMPLETO, data, datos);

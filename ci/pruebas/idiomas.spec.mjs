@@ -2,7 +2,7 @@
 // archivo por idioma»). Lo que validacion/ no puede ver, porque los carga todos al empezar: qué se pide para pintar la primera pantalla, qué
 // pasa si un archivo tarda o no llega, y que sin conexión se pueda cambiar de idioma. Sin sesión, como arranque.spec.mjs.
 import { test, expect } from "@playwright/test";
-import { vigilarErrores } from "./ayudas.mjs";
+import { vigilarErrores, conI18nDeAntes } from "./ayudas.mjs";
 
 const ENTRAR = { es: "Iniciar sesión", en: "Sign in", ca: "Inicia la sessió", eu: "Hasi saioa" };
 const TITULO = { es: /^Política de privacidad —/, en: /^Privacy policy —/, ca: /^Política de privacitat —/ };
@@ -72,6 +72,45 @@ test.describe("sin service worker", () => {
       await page.evaluate(() => localStorage.setItem("fooddraft:idioma", "es"));
     }
     expect(errores.filter((e) => !/app-?check|recaptcha/i.test(e))).toEqual([]);
+  });
+
+  test("recién publicada, con la copia de i18n.js de antes, la app y las páginas legales abren y cambian de idioma", async ({ page, context }) => {
+    await conIdioma(context, "en");
+    await conI18nDeAntes(page);
+    await page.goto("./index.html");
+    await expect(boton(page, "en")).toBeVisible({ timeout: 60000 });
+    await elegir(page, "ca").click();
+    await expect(boton(page, "ca")).toBeVisible();
+    for (const legal of ["./privacidad.html", "./terminos.html"]) {
+      await page.goto(legal);
+      await expect(page.locator("html")).toHaveAttribute("lang", "ca");
+      await elegir(page, "eu").click();
+      await expect(page.locator("html")).toHaveAttribute("lang", "eu");
+      await elegir(page, "ca").click();
+    }
+  });
+
+  test("si el archivo no contesta, la app abre en español, y cambia sola cuando llega", async ({ page, context }) => {
+    await conIdioma(context, "en");
+    let soltar;
+    const frenado = new Promise((ok) => { soltar = ok; });
+    await page.route("**/logica/i18n-en.js", async (ruta) => { await frenado; await ruta.continue(); });
+    await page.goto("./index.html", { waitUntil: "commit" });
+    await expect(boton(page, "es")).toBeVisible({ timeout: 60000 });
+    soltar();
+    await expect(boton(page, "en")).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  });
+
+  test("si los textos fallan al abrir, al pulsar ese mismo idioma se vuelven a pedir", async ({ page, context }) => {
+    await conIdioma(context, "en");
+    let falla = true;
+    await page.route("**/logica/i18n-en.js", (ruta) => (falla ? ruta.abort() : ruta.continue()));
+    await page.goto("./index.html");
+    await expect(boton(page, "es")).toBeVisible({ timeout: 60000 });
+    falla = false;
+    await elegir(page, "en").click();
+    await expect(boton(page, "en")).toBeVisible();
   });
 
   test("si los textos no llegan, la página sale en español y no se queda a medias", async ({ page, context }) => {
