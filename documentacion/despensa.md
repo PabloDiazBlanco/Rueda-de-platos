@@ -161,11 +161,15 @@ devuelve todo a su sitio, la botella vacía y la puerta cerrada. El nivel se gua
 (`fooddraft:agua-fregadero`) y vuelve a cero en cuanto se desborda: si se sale con el charco en el suelo, al
 volver ya está recogido.
 
+**Una cosa a la vez** (`ocupada`, `cocina.jsx`): desde que se toca una puerta, el estante, la vitro o el frutero, los demás no responden hasta que
+se cierra lo que se ha abierto.
+
 **Detalles que se tocan** (`detalles.jsx`; menos el frutero, juguetes que no abren nada ni guardan nada):
 - El **frutero**, en una repisa encima de la vitro (sin taparla: la vitro es el botón de «¿Qué cocino?»),
   enseña la fruta que hay en casa (`frutasDelFrutero`: nevera y despensa, no la congelada ni la acabada, cada
   una una vez, como mucho 5) y al tocarlo da un saltito
-  y abre «Añadir» con la fruta la primera (`carpetaPrimero`, `anadir.jsx`), también vacío.
+  y abre «Añadir» con la fruta la primera (`carpetaPrimero`, `anadir.jsx`), también vacío. El foco va a la lista y no al buscador, para que
+  el teclado del móvil no la tape. Mientras salta, una capa invisible tapa la pantalla.
 - La **planta** de encima de la nevera solo se mueve si se toca; tras un número de toques al azar entre 4 y 9
   (otro cada vez) sale una **mosca** que vuela alrededor, se mata con un toque y deja una mancha verde oscura
   que se apaga en ~3 s (si no se le da, se esconde a los 6 s).
