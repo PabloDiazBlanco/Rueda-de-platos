@@ -177,6 +177,22 @@ export function gruposSeriesCalentamiento() {
         },
       },
       {
+        nombre: "Un calentamiento puesto «por lados», sin nada escrito, no se los deja a la serie que vuelve al deshacerlo",
+        ejecutar: () => {
+          const deshecho = (s) => { const d = tipo(escribir(s, 0, { lados: true }), 0, "normal"); return `${ver(d)}, por lados: ${series(d).filter((sr) => sr.lados).length}`; };
+          return comparar({ sola: deshecho(calentar(empezar())), conAnadida: deshecho(calentar(anadir(empezar()))) }, { sola: "n41x10 n41x8 n41x8, por lados: 0", conAnadida: "n41x10 n41x8 n41x8 n41x8, por lados: 0" });
+        },
+      },
+      {
+        // La primera vez que se hace el ejercicio no hay nada que precargar: la serie que vuelve no se cuela delante de las que ya se han escrito.
+        nombre: "Si empezaron vacías y ya hay otras escritas, la añadida va al final con sus números, y el plan las cuenta",
+        ejecutar: () => {
+          const vacias = calentar(empezar({ ...AJUSTES, precargar: false }));
+          const escritas = anadir([1, 2].reduce((s, i) => escribir(s, i, { kg: 60, reps: 8 }), escribir(vacias, 0, { kg: 20, reps: 12 })));
+          return comparar({ escritas: ver(escritas), plan: previstas(escritas), sinEscribir: ver(anadir(vacias)) }, { escritas: "c20x12 n60x8 n60x8 n60x8", plan: "3/3+0", sinEscribir: "c-x- n-x- n-x- n-x-" });
+        },
+      },
+      {
         nombre: "Una serie por lados y una de cardio se apartan y vuelven con todo lo suyo",
         ejecutar: () => {
           const ida = (anterior) => {
