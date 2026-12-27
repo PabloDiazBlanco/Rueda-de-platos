@@ -174,7 +174,7 @@ se cierra lo que se ha abierto.
   allí, o al añadirla desde dentro de él. Al añadir desde el frutero sale marcado «Frutero»; desde el botón de siempre y al tachar la compra, la
   nevera. Por dentro no hay zona nueva: el frutero es la fruta de la zona `despensa`, y solo cambia el nombre que se enseña
   (`nombreDeZona`). Al abrir la despensa tiene su balda, «Frutero», si hay alguna (ahí se marca como acabada, se quita o se cambia de
-  sitio); en el estante cerrado no se dibuja, para que no salga dos veces.
+  sitio); en el estante cerrado no se dibuja, para que no salga dos veces. En la vista Lista tiene su propia caja, debajo de la despensa.
 - La **planta** de encima de la nevera solo se mueve si se toca; tras un número de toques al azar entre 4 y 9
   (otro cada vez) sale una **mosca** que vuela alrededor, se mata con un toque y deja una mancha verde oscura
   que se apaga en ~3 s (si no se le da, se esconde a los 6 s).

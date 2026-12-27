@@ -405,7 +405,7 @@ sincronización, desde R4 · S4b, `migrarDespensaMotor`).
 
 | Campo | Qué es | Tipo y unidad |
 |---|---|---|
-| `items[]` | `{ id, foodId, zona, gramos, actualizado }` o, para verdura y fruta, `{ id, foodId, zona, tengo, actualizado }` | `zona`: `despensa`, `nevera`, `congelador`; **g** aproximados; `tengo` sí/no; `actualizado`: día local del último cambio |
+| `items[]` | `{ id, foodId, zona, gramos, actualizado }` o, para verdura y fruta, `{ id, foodId, zona, tengo, actualizado }` | `zona`: `despensa`, `nevera`, `congelador` (en la fruta, `despensa` es lo que la app llama «Frutero»); **g** aproximados; `tengo` sí/no; `actualizado`: día local del último cambio |
 | `menuConfirmadoId` | Menú con el que cuadran los descuentos | id o `null` |
 | `consumos.<fecha>.<mealType>` | Lo descontado al marcar una comida: `{ slotId, items: [{ itemId, foodId, zona, gramos }] }` (lo descontado de verdad) | g; se recorta al confirmar otro menú |
 | `compras.<fila>` | Lo sumado al tachar en la lista: `{ itemId, delta, creado }` (lo sumado de verdad) | g |
