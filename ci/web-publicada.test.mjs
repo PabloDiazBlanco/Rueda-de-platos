@@ -18,7 +18,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { esDeLaApp } from "./archivos-de-la-app.mjs";
 import { pedirAGitHub, publicacionesConExito, leerHora } from "./que-habia-publicado.mjs";
-import { Fallo, archivosDelCommit, buscarPublicacion, compararArchivos, esperarPublicacion, idDeGit } from "./web-publicada.mjs";
+import { Fallo, archivosDelCommit, buscarPublicacion, compararArchivos, contenidosDe, esperarPublicacion, idDeGit } from "./web-publicada.mjs";
 import { esDeAppCheck } from "./pruebas/ayudas.mjs";
 
 const WEB = "https://ejemplo.test/app/";
@@ -235,7 +235,7 @@ test("la API de GitHub: ante un 5xx insiste, con pausas; ante un 404, no; y un e
 
 // El script entero, como lo lanza el flujo: una copia de ci/ con un Playwright de mentira, que solo apunta qué dirección le
 // dan y sale con el código que se le diga. Devuelve el código de salida, lo que ha escrito y esa dirección.
-async function lanzar({ cambiar = {}, fecha = FECHA, publicado = "HEAD", playwright = 0 } = {}) {
+async function lanzar({ cambiar = () => ({}), fecha = FECHA, publicado = "HEAD", playwright = 0 } = {}) {
   const git = (...args) => execFileSync("git", args, { cwd: RAIZ, maxBuffer: 64 * 1024 * 1024 });
   const commit = git("rev-parse", "HEAD").toString().trim();
   const lista = [{ id: 1, sha: commit, created_at: DESDE.toISOString() }];
@@ -244,28 +244,28 @@ async function lanzar({ cambiar = {}, fecha = FECHA, publicado = "HEAD", playwri
   const copia = fs.mkdtempSync(path.join(os.tmpdir(), "web-publicada-"));
   try {
     fs.mkdirSync(path.join(copia, "pruebas"));
-    for (const f of ["archivos-de-la-app.mjs", "que-habia-publicado.mjs", "web-publicada.mjs", "pruebas/ayudas.mjs"]) fs.copyFileSync(path.join(AQUI, f), path.join(copia, f));
+    for (const f of ["archivos-de-la-app.mjs", "que-habia-publicado.mjs", "traducir.mjs", "web-publicada.mjs", "pruebas/ayudas.mjs"]) fs.copyFileSync(path.join(AQUI, f), path.join(copia, f));
     const falso = path.join(copia, "node_modules", "@playwright", "test");
     fs.mkdirSync(falso, { recursive: true });
     fs.writeFileSync(path.join(falso, "cli.js"), `console.log("PLAYWRIGHT " + process.env.WEB_PUBLICADA); process.exit(${playwright});`);
 
-    // Los archivos salen de git de una vez: uno a uno serían 182 procesos.
-    const archivos = archivosDelCommit(commit, RAIZ);
-    const lote = execFileSync("git", ["cat-file", "--batch"], { cwd: RAIZ, input: archivos.map((a) => a.id).join("\n") + "\n", maxBuffer: 256 * 1024 * 1024 });
-    const contenidos = {};
-    let desde = 0;
-    for (const { ruta, bytes } of archivos) {
-      const inicio = lote.indexOf("\n", desde) + 1;
-      contenidos[ruta] = lote.subarray(inicio, inicio + bytes);
-      desde = inicio + bytes + 1;
+    // Una web como la de verdad: los archivos del commit, y el código traducido generado con ellos, como hace calidad.yml.
+    const contenidos = contenidosDe(archivosDelCommit(commit, RAIZ), RAIZ);
+    const web = path.join(copia, "web");
+    for (const [ruta, contenido] of Object.entries(contenidos)) {
+      fs.mkdirSync(path.dirname(path.join(web, ruta)), { recursive: true });
+      fs.writeFileSync(path.join(web, ruta), contenido);
     }
+    execFileSync(process.execPath, [path.join(AQUI, "traducir.mjs")], { env: { ...process.env, RAIZ_APP: web } });
+    contenidos["codigo-traducido.json"] = fs.readFileSync(path.join(web, "codigo-traducido.json"));
+    Object.assign(contenidos, cambiar(contenidos));
 
     return await conServidor(
       (url, r) => {
         if (url.includes("/statuses")) return r.end(JSON.stringify([{ state: "success", created_at: DESDE.toISOString() }]));
         if (url.startsWith("/repos/")) return r.end(JSON.stringify(lista));
         const ruta = url.slice("/app/".length);
-        const contenido = cambiar[ruta] ?? contenidos[ruta];
+        const contenido = contenidos[ruta];
         return r.writeHead(contenido === undefined ? 404 : 200, { "last-modified": fecha }).end(contenido);
       },
       (direccion) =>
@@ -291,13 +291,20 @@ test("el script entero: en verde solo si todo va bien, y abre las páginas en la
 });
 
 test("el script entero: un byte cambiado, una fecha vieja o una página que no arranca acaban en rojo", async () => {
-  const [cambiado, viejo, pagina] = await Promise.all([
-    lanzar({ cambiar: { "sw.js": "otra cosa" } }),
+  const [cambiado, traducido, vacio, viejo, pagina] = await Promise.all([
+    lanzar({ cambiar: () => ({ "sw.js": "otra cosa" }) }),
+    // Con la clave buena y otro código dentro: lo que pasaría si se tradujera con algo distinto de lo que hay en el commit.
+    lanzar({ cambiar: (c) => ({ "codigo-traducido.json": c["codigo-traducido.json"].toString().replace("use strict", "use  strict") }) }),
+    lanzar({ cambiar: () => ({ "codigo-traducido.json": "{}\n" }) }),
     lanzar({ fecha: "Wed, 23 Dec 2026 09:59:53 GMT" }),
     lanzar({ playwright: 1 }),
   ]);
   assert.equal(cambiado.codigo, 1, cambiado.texto);
   assert.match(cambiado.texto, /sw\.js: no es el del commit/);
+  for (const { codigo, texto } of [traducido, vacio]) {
+    assert.equal(codigo, 1, texto);
+    assert.match(texto, /1 de \d+ archivos[\s\S]*codigo-traducido\.json: no es el del commit/);
+  }
   assert.equal(viejo.codigo, 1, viejo.texto);
   assert.match(viejo.texto, /sigue siendo de las 2026-12-23T09:59:53Z/);
   assert.equal(pagina.codigo, 1, pagina.texto);

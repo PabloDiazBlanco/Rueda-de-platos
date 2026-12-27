@@ -7,22 +7,12 @@
 // - lo que no se debe guardar (lo traducido con otro Babel) y lo que tiene que volver a intentarse (Babel, si se corta);
 // - lo que guardó el cargador de antes sigue valiendo, y una caché que no contesta no deja la app sin abrir.
 //
-// «Sin Babel» es que no exista `window.Babel`. En la red no se puede mirar sin más: el service worker lo descarga al instalarse,
-// para poder abrir sin conexión.
+// Aquí codigo-traducido.json está vacío, como en el repositorio: con él relleno, traducido.spec.mjs.
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { test, expect } from "@playwright/test";
 import { vigilarErrores } from "./ayudas.mjs";
-
-const AQUI = path.dirname(fileURLToPath(import.meta.url));
-const RAIZ = process.env.RAIZ_APP ? path.resolve(process.env.RAIZ_APP) : path.resolve(AQUI, "../..");
-const leer = (ruta) => fs.readFileSync(path.join(RAIZ, ruta), "utf8");
-
-const RUTA_BABEL = leer("cargador-ui.js").match(/^const RUTA_BABEL = "([^"]+)";$/m)[1];
-const ARRANQUE = "auth-bootstrap.jsx";
-// Los archivos que se traducen: el arranque, app.jsx y los de ui/.
-const TODOS = [ARRANQUE, "app.jsx", ...JSON.parse(leer("ui/archivos.json"))].sort();
+import { AQUI, leer, RUTA_BABEL, VERSION_OPCIONES, ARRANQUE, TODOS, comoScript, abrir, cargarInterfaz, hayBabel, clavesGuardadas, rutasGuardadas, borrarLoGuardado, conTodoGuardado } from "./ayudas-cargador.mjs";
 
 // El cargador tal como se publicó hasta diciembre de 2026 (commit 7ca5fa9), sin tocar: exige que Babel ya esté en la página.
 const CARGADOR_DE_ANTES = fs.readFileSync(path.join(AQUI, "cargador-ui-de-antes.txt"), "utf8");
@@ -34,42 +24,6 @@ const PAGINA_DE_ANTES = (() => {
   return pagina;
 })();
 const comoPagina = (body) => (ruta) => ruta.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body });
-const comoScript = (body) => (ruta) => ruta.fulfill({ status: 200, contentType: "text/javascript; charset=utf-8", body });
-
-async function abrir(page) {
-  await page.goto("./index.html");
-  await page.waitForFunction(() => {
-    const raiz = document.getElementById("root");
-    return !!raiz && !raiz.querySelector(":scope > .marcador-arranque") && raiz.innerText.trim().length > 0;
-  }, null, { timeout: 60 * 1000 });
-}
-const cargarInterfaz = (page) => page.evaluate(async () => typeof (await (await import("cargador-ui")).cargarApp()).default);
-const hayBabel = (page) => page.evaluate(() => typeof window.Babel !== "undefined");
-
-// Lo traducido que hay en el aparato: { ruta: clave }.
-const traducido = (page) => page.evaluate(() => new Promise((ok, mal) => {
-  const abierta = indexedDB.open("fooddraft-codigo-transformado", 1);
-  abierta.onupgradeneeded = () => abierta.result.createObjectStore("codigo", { keyPath: "ruta" });
-  abierta.onerror = () => mal(abierta.error);
-  abierta.onsuccess = () => {
-    const db = abierta.result;
-    const todo = db.transaction("codigo").objectStore("codigo").getAll();
-    todo.onsuccess = () => { db.close(); ok(Object.fromEntries(todo.result.map((e) => [e.ruta, e.clave]))); };
-    todo.onerror = () => { db.close(); mal(todo.error); };
-  };
-}));
-const rutasTraducidas = async (page) => Object.keys(await traducido(page)).sort();
-
-// Una pestaña que ha abierto la app, cargado la interfaz y guardado lo traducido, con el service worker ya al mando.
-async function conTodoGuardado(context) {
-  const page = await context.newPage();
-  await abrir(page);
-  expect(await cargarInterfaz(page)).toBe("function");
-  await expect.poll(() => rutasTraducidas(page)).toEqual(TODOS);
-  await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 60 * 1000 });
-  await expect.poll(() => page.evaluate(async () => (await navigator.serviceWorker.ready).active.state)).toBe("activated");
-  return page;
-}
 
 test("al reabrir no se carga Babel, ni en la bienvenida ni en la interfaz, y el arranque sigue guardado", async ({ context }) => {
   await (await conTodoGuardado(context)).close();
@@ -86,7 +40,7 @@ test("al reabrir no se carga Babel, ni en la bienvenida ni en la interfaz, y el 
     expect(pedido, `${vez} vez: la página ha pedido Babel`).toEqual([]);
     // Un momento, porque la caché se limpia en segundo plano.
     await page.waitForTimeout(500);
-    expect(await rutasTraducidas(page)).toEqual(TODOS);
+    expect(await rutasGuardadas(page)).toEqual(TODOS);
     expect(vigilancia.errores).toEqual([]);
     await page.close();
   }
@@ -97,12 +51,12 @@ test("si cambia un archivo se traduce solo ese, y la vez siguiente ya no hace fa
   await context.route(`**/${ARRANQUE}`, async (ruta) => ruta.fulfill({ status: 200, contentType: "text/plain; charset=utf-8", body: leer(ARRANQUE) + "\nwindow.arranqueNuevo = true;\n" }));
   for (const babel of [true, false]) {
     const page = await context.newPage();
-    const antes = babel && (await page.goto("./manifest.json"), await traducido(page));
+    const antes = babel && (await page.goto("./manifest.json"), await clavesGuardadas(page));
     await abrir(page);
     expect(await page.evaluate(() => window.arranqueNuevo), "se ejecuta el archivo nuevo, no el guardado").toBe(true);
     expect(await hayBabel(page)).toBe(babel);
     if (babel) {
-      await expect.poll(async () => Object.entries(await traducido(page)).filter(([r, clave]) => antes[r] !== clave).map(([r]) => r)).toEqual([ARRANQUE]);
+      await expect.poll(async () => Object.entries(await clavesGuardadas(page)).filter(([r, clave]) => antes[r] !== clave).map(([r]) => r)).toEqual([ARRANQUE]);
     }
     await page.close();
   }
@@ -120,11 +74,7 @@ test("sin conexión: abre sin Babel con lo guardado, y con el Babel del aparato 
   await page.goto("./manifest.json");
   // Se mira aparte porque el navegador podría tenerlo también en su propia caché, y la prueba pasaría sin el service worker.
   expect(await page.evaluate(async (ruta) => !!(await (await caches.open("fooddraft-librerias")).match(ruta)), RUTA_BABEL)).toBe(true);
-  await page.evaluate(() => new Promise((ok, mal) => {
-    const r = indexedDB.deleteDatabase("fooddraft-codigo-transformado");
-    r.onsuccess = ok;
-    r.onerror = r.onblocked = mal;
-  }));
+  await borrarLoGuardado(page);
   await abrir(page);
   expect(await cargarInterfaz(page)).toBe("function");
   expect(await hayBabel(page)).toBe(true);
@@ -137,7 +87,7 @@ test("la página de antes con el cargador de ahora: abre, y lo que se guarda sir
   await abrir(page);
   expect(await cargarInterfaz(page)).toBe("function");
   // El arranque no: esa página lo traduce por su cuenta.
-  await expect.poll(() => rutasTraducidas(page)).toEqual(TODOS.filter((r) => r !== ARRANQUE));
+  await expect.poll(() => rutasGuardadas(page)).toEqual(TODOS.filter((r) => r !== ARRANQUE));
 
   await context.unroute("**/index.html");
   await abrir(page);
@@ -158,8 +108,8 @@ test("la página de ahora con un cargador de antes: abre y pinta la interfaz, y 
   expect(await page.evaluate(async () => typeof (await import("cargador-ui")).asegurarBabel), "es el de antes").toBe("undefined");
   expect(await cargarInterfaz(page)).toBe("function");
   // El arranque no: el de antes lo borra al limpiar.
-  await expect.poll(() => rutasTraducidas(page)).toEqual(TODOS.filter((r) => r !== ARRANQUE));
-  const deAntes = await traducido(page);
+  await expect.poll(() => rutasGuardadas(page)).toEqual(TODOS.filter((r) => r !== ARRANQUE));
+  const deAntes = await clavesGuardadas(page);
   await page.evaluate(async () => {
     const [{ default: React }, { createRoot }, { cargarApp }] = await Promise.all(["react", "react-dom/client", "cargador-ui"].map((n) => import(n)));
     const { SeccionLicencias } = await cargarApp({ entrada: "ui/ajustes/licencias.jsx" });
@@ -173,10 +123,9 @@ test("la página de ahora con un cargador de antes: abre y pinta la interfaz, y 
   await context.unroute("**/cargador-ui.js");
   await abrir(page);
   expect(await cargarInterfaz(page)).toBe("function");
-  await expect.poll(() => rutasTraducidas(page)).toEqual(TODOS);
-  const { [ARRANQUE]: nueva, ...lasDemas } = await traducido(page);
-  expect(nueva).toBeTruthy();
-  expect(lasDemas).toEqual(deAntes);
+  // Solo puede cambiar VERSION_OPCIONES, si se ha subido a propósito (el de antes tenía la 1).
+  const esperadas = Object.fromEntries(Object.entries(deAntes).map(([r, clave]) => [r, clave.replace("|opciones-1|", `|opciones-${VERSION_OPCIONES}|`)]));
+  await expect.poll(() => clavesGuardadas(page)).toEqual({ ...esperadas, [ARRANQUE]: expect.any(String) });
   expect(vigilancia.errores).toEqual([]);
 });
 
@@ -215,7 +164,7 @@ test("lo traducido con otro Babel (el de una página de antes) se usa, pero no s
   expect(await page.evaluate(() => window.Babel.version)).toBe("7.0.0");
   expect(await cargarInterfaz(page)).toBe("function");
   await page.waitForTimeout(500);
-  expect(await rutasTraducidas(page)).toEqual([]);
+  expect(await rutasGuardadas(page)).toEqual([]);
 });
 
 test("si Babel no llega, se vuelve a pedir la vez siguiente", async ({ page }) => {
@@ -296,12 +245,41 @@ for (const como of ["no se abre", "se abre tarde", "no se deja leer"]) {
   });
 }
 
+// La página se queda parada más que el tope de la caché (un móvil que cambia de app mientras abre): al volver, la respuesta de la
+// base ya estaba esperando, y hay que atenderla antes de darla por perdida (revisión de la parte 1, M5).
+for (const donde of ["open", "getAll"]) {
+  test(`si la página se queda parada con la caché a medio leer (${donde}), al volver usa lo guardado, sin Babel`, async ({ context }) => {
+    const antes = await context.newPage();
+    await abrir(antes);
+    await expect.poll(() => rutasGuardadas(antes)).toEqual([ARRANQUE]);
+    await antes.close();
+    const page = await context.newPage();
+    await page.addInitScript((cual) => {
+      const clase = cual === "open" ? IDBFactory : IDBObjectStore;
+      const deVerdad = clase.prototype[cual];
+      clase.prototype[cual] = function (...resto) {
+        const peticion = deVerdad.apply(this, resto);
+        const nombre = cual === "open" ? resto[0] : this.transaction.db.name;
+        if (nombre === "fooddraft-codigo-transformado" && !window.parada) {
+          window.parada = true;
+          const hasta = performance.now() + 3500;
+          while (performance.now() < hasta); // sin soltar la página
+        }
+        return peticion;
+      };
+    }, donde);
+    await abrir(page);
+    expect(await page.evaluate(() => window.parada)).toBe(true);
+    expect(await hayBabel(page)).toBe(false);
+  });
+}
+
 test.describe("sin service worker, que daría su copia de Babel", () => {
   test.use({ serviceWorkers: "block" });
 
   test("si Babel no llega al cargar la interfaz, el fallo no señala a ningún archivo que lo esperaba, y se puede repetir", async ({ page }) => {
     await abrir(page);
-    await expect.poll(() => rutasTraducidas(page)).toEqual([ARRANQUE]);
+    await expect.poll(() => rutasGuardadas(page)).toEqual([ARRANQUE]);
     await page.route(`**/${RUTA_BABEL}`, (ruta) => ruta.abort());
     await abrir(page); // con el arranque guardado, llega a la bienvenida sin Babel
     const fallo = await page.evaluate(async () => {
@@ -330,7 +308,7 @@ test("un fallo en auth-bootstrap.jsx dice su archivo, también con lo guardado",
     await page.evaluate(() => { setTimeout(window.fallaElArranque, 0); });
     await expect.poll(() => avisos.length).toBe(1);
     expect(avisos[0]).toMatchObject({ codigo: "app.excepcion", causa: "TypeError", lugar: expect.stringMatching(/^auth-bootstrap\.jsx:\d+:\d+$/) });
-    if (babel) await expect.poll(() => rutasTraducidas(page)).toEqual([ARRANQUE]);
+    if (babel) await expect.poll(() => rutasGuardadas(page)).toEqual([ARRANQUE]);
     await page.close();
   }
 });

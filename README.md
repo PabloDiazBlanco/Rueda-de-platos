@@ -47,7 +47,8 @@ La app no tiene bundler, ni `npm install`, ni `package.json`. El navegador hace 
 index.html
   │  <script type="importmap">  → react, firebase y los módulos de logica/ por nombre corto
   │  cargador-ui.js: descarga cada .jsx, lo pasa por Babel Standalone (JSX al vuelo, sin paso de compilación)
-  │                  y guarda el resultado en el aparato: si nada ha cambiado, Babel ni se carga
+  │                  y guarda el resultado en el aparato: si nada ha cambiado, Babel ni se carga.
+  │                  Al publicar, GitHub ya lo deja traducido con ese mismo Babel, para que la primera vez abra antes
   ▼
 auth-bootstrap.jsx   (login, Firestore, App Check, puente con las Cloud Functions)
   │  cargador-ui.js otra vez: enlaza app.jsx + ui/ (import/export normales)
@@ -74,6 +75,7 @@ Rueda-de-platos/
 ├── index.html                       entrada de la app + importmap
 ├── auth-bootstrap.jsx               login, Firestore, App Check, puente con las Cloud Functions
 ├── cargador-ui.js                   carga auth-bootstrap.jsx, app.jsx y ui/ con Babel, sin build
+├── codigo-traducido.json            vacío aquí; GitHub lo rellena al publicar con la interfaz ya traducida
 ├── app.jsx                          componente principal (estado, navegación y pantalla actual)
 ├── sw.js                            service worker (offline / PWA / notificaciones push)
 ├── manifest.json, icon.svg          metadatos de la PWA
@@ -164,7 +166,7 @@ cambio, se despliegan a mano.
 | Pieza | Uso |
 |---|---|
 | **React 18** | UI. Como las demás librerías, una copia del archivo oficial en `librerias/`: ni se instala nada ni se pide a otra web |
-| **Babel Standalone** | transforma JSX en el navegador, solo lo que ha cambiado desde la última vez |
+| **Babel Standalone** | transforma JSX: al publicar y, en el navegador, solo lo que ha cambiado desde la última vez |
 | **Firebase Auth** | login (email/contraseña y Google) |
 | **Firestore** | guardado de datos, un documento por usuario y clave |
 | **Firebase App Check** | protege Firestore, Auth y las funciones callable de tráfico que no venga de la propia app |

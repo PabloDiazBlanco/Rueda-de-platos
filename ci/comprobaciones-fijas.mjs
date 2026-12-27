@@ -269,8 +269,8 @@ const direccionesDe = (texto, re) => [...texto.matchAll(re)].map((m) => m[1] || 
 // una de otra web o de otra carpeta también se vea.
 const rutasDeBabel = (codigo) => [...codigo.matchAll(/["'`]([^"'`\s]*babel[^"'`\s]*\.js)["'`]/gi)].map((m) => m[1]);
 const CARGADOR = existeExacto("cargador-ui.js") ? leer("cargador-ui.js") : "";
-const BABEL_DEL_CARGADOR = (CARGADOR.match(/^const RUTA_BABEL = "([^"]+)";$/m) || [])[1];
-if (!BABEL_DEL_CARGADOR) error("cargador-ui.js", "no se encuentra `const RUTA_BABEL = \"…\";` (esta comprobación lo lee así)");
+const BABEL_DEL_CARGADOR = (CARGADOR.match(/^export const RUTA_BABEL = "([^"]+)";$/m) || [])[1];
+if (!BABEL_DEL_CARGADOR) error("cargador-ui.js", "no se encuentra `export const RUTA_BABEL = \"…\";` (esta comprobación lo lee así)");
 
 const importmaps = {};
 const htmls = {};
@@ -419,6 +419,18 @@ if (existeExacto("manifest.json")) {
     if (!vistas.has(rel)) error("ui/archivos.json", `falta «${rel}»: sin estar en la lista, ni el cargador lo carga ni sw.js lo guarda`);
   }
   hechas.push(`ui/archivos.json (${ARCHIVOS_UI.length} archivos)`);
+}
+
+// ---------- El código ya traducido ----------
+// cargador-ui.js lo pide, y GitHub lo rellena al publicar, en su copia (ci/traducir.mjs). En el repositorio está vacío: uno
+// generado a mano se quedaría viejo con el primer cambio, y localhost dejaría de probar lo que traduce Babel.
+{
+  const ruta = (CARGADOR.match(/^export const RUTA_TRADUCIDO = "([^"]+)";$/m) || [])[1];
+  if (!ruta) error("cargador-ui.js", "no se encuentra `export const RUTA_TRADUCIDO = \"…\";` (esta comprobación lo lee así)");
+  else if (comprobarRuta("cargador-ui.js", ruta, "RUTA_TRADUCIDO")) {
+    if (leer(ruta).trim() !== "{}") error(ruta, "tiene que ser solo `{}`: lo rellena GitHub al publicar, y no se genera ni se sube a mano. Déjalo como estaba con «git checkout»");
+    hechas.push(`${ruta}, vacío en el repositorio`);
+  }
 }
 
 // ---------- FILES_TO_CACHE y CACHE_NAME de sw.js ----------
@@ -719,6 +731,22 @@ if (!comparacion) {
     baseValida = true;
   } catch {
     sinBase(`no se pueden comparar CACHE_NAME ni las copias de librerias/: el commit de ${comparacion.como} no está en este clon`);
+  }
+}
+// Apagar el interruptor del código ya traducido sin subir VERSION_OPCIONES dejaría la traducción mala en los aparatos, guardada con la
+// clave buena (documentacion/arquitectura.md, «Publicar ya traducido»). Es algo que se haría con prisa: mejor que lo diga esto.
+if (baseValida) {
+  const de = (codigo) => ({ encendido: /^export const USAR_TRADUCIDO = (true|false);/m.exec(codigo)?.[1], version: /^const VERSION_OPCIONES = (\d+);/m.exec(codigo)?.[1] });
+  const ahora = de(CARGADOR);
+  if (!ahora.encendido || !ahora.version) error("cargador-ui.js", "no se encuentran `export const USAR_TRADUCIDO = …;` y `const VERSION_OPCIONES = …;` (esta comprobación los lee así)");
+  let antes = {};
+  try {
+    antes = de(git("show", `${comparacion.base}:cargador-ui.js`));
+  } catch {
+    // No existía en la base.
+  }
+  if (antes.encendido === "true" && ahora.encendido === "false" && antes.version === ahora.version) {
+    error("cargador-ui.js", `se apaga USAR_TRADUCIDO y VERSION_OPCIONES sigue en ${ahora.version}, como en ${comparacion.como}: los aparatos seguirían usando lo que ya tienen guardado. Súbela en uno`);
   }
 }
 // Sin CACHE_NAME o sin la lista ya hay un error arriba, y no queda nada que comparar.

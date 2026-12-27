@@ -25,6 +25,7 @@ ci/comprobaciones-fijas.mjs     las comprobaciones sin navegador (solo Node y gi
 ci/librerias/                   otro proyecto Node: las librerías de la app con sus versiones exactas, y comparar.mjs, que mira que
                                 las copias de librerias/ son las de npm
 ci/archivos-de-la-app.mjs       qué archivos son de la app y tienen que llegar a la web tal cual (una sola lista)
+ci/traducir.mjs                 rellena codigo-traducido.json al publicar (`arquitectura.md`, «Publicar ya traducido»)
 ci/web-publicada.mjs            compara la web de verdad con el commit publicado y abre sus páginas
 ci/que-habia-publicado.mjs      qué commit estaba publicado a una hora
 ci/web-publicada.test.mjs       las pruebas de estos tres, con una web y un GitHub de mentira
@@ -35,7 +36,9 @@ ci/pruebas/arranque.spec.mjs    index.html, privacidad.html y terminos.html arra
 ci/pruebas/interfaz.spec.mjs    la interfaz entera, y el lugar de un fallo que lanza una librería
 ci/pruebas/librerias.spec.mjs   el service worker y las librerías: con copias viejas, sin la que hace falta y sin conexión
 ci/pruebas/babel.spec.mjs       Babel solo se carga si hace falta, y la página y el cargador de publicaciones distintas
-ci/pruebas/cargador-ui-de-antes.txt  el cargador publicado hasta diciembre de 2026, tal cual, para esa prueba
+ci/pruebas/traducido.spec.mjs   el código publicado ya traducido: cuándo se usa, con el archivo mal, y volver atrás
+ci/pruebas/ayudas-cargador.mjs  lo común de esas dos: abrir, cargar la interfaz y ver qué hay guardado
+ci/pruebas/cargador-ui-de-antes.txt  el cargador publicado hasta diciembre de 2026, tal cual, para babel.spec.mjs
 ci/pruebas/ayudas.mjs           lo común: vigilar la consola, esperar sin colgarse, escribir en el resumen
 ci/pruebas-app/*.spec.mjs       las pruebas de la app con sesión, contra los emuladores de Firebase
 ci/pruebas-app/ayudas-app.mjs   lo común de esas pruebas: cuentas, aparatos (con su vídeo y su traza), leer y
@@ -93,6 +96,8 @@ de la app» y «Cobertura y mutación», abajo):
        versión anterior, que se queda una publicación más. El aviso dice si ya se puede borrar;
      - cada icono que importa la app existe en la librería (si no, esa pantalla se quedaría en blanco);
      - **una copia que ya se publicó no cambia**: los aparatos no la vuelven a pedir, así que otra versión va en otra carpeta.
+   - **`codigo-traducido.json` está vacío** (`{}`): lo rellena GitHub al publicar, y uno subido a mano se quedaría viejo. Y
+     **`USAR_TRADUCIDO` no se apaga sin subir `VERSION_OPCIONES`** (comparado con la misma base que `CACHE_NAME`).
    - **`sw.js` es JavaScript válido** (`node --check`). Nada más lo carga en las pruebas, y la página que lo registra
      se traga el fallo: con un error así, la app deja de actualizarse sola para quien la tiene instalada.
    - **`CACHE_NAME` sube si se añade un archivo que guarda el service worker** (de `FILES_TO_CACHE` o de
@@ -129,6 +134,10 @@ de la app» y «Cobertura y mutación», abajo):
      ningún archivo que no tenga la culpa; con una caché que no contesta, abre igual; lo que guardó el cargador de antes sigue valiendo; y un
      fallo en `auth-bootstrap.jsx` dice su archivo. «Sin Babel» se mira en la página (`window.Babel`) y no en la red: el service worker
      lo descarga al instalarse.
+   - **El código ya traducido** (`traducido.spec.mjs`): lo que saca `ci/traducir.mjs` es lo mismo que traduce el navegador, archivo por
+     archivo; con él se abre sin Babel la primera vez, con solo el arranque guardado y sin IndexedDB; no se pide tras una
+     publicación pequeña y sí tras una grande; si está viejo, cortado, vacío, no está o no contesta, abre con Babel (si llega despacio, se espera); si es Babel lo que no llega, al revés; y una traducción mala ya guardada
+     deja de usarse con cada una de las dos vueltas atrás. En las demás pruebas el archivo está vacío, como en el repositorio.
    - **El service worker con las librerías**: abrir con copias de antes en el aparato, con un adaptador viejo, sin la copia que hace
      falta (la pide y la guarda; si le contestan mal, no la guarda) y sin conexión, también después de que un archivo nuestro haya
      contestado con un error.
@@ -141,9 +150,11 @@ de la app» y «Cobertura y mutación», abajo):
    «Derechos por correo y datos huérfanos»). Los emuladores van con el proyecto `demo-rueda-de-platos` (sin claves y sin
    hablar nunca con la nube). Se ejecutan las cinco aunque falle una, para ver todos los fallos de una vez (salvo si falla la instalación).
    `firebase` es el de `ci/` (versión fija) y Java, el 21.
-4. **Construir la web**: la misma compilación que hacía GitHub con «Deploy from a branch» (Jekyll, con los
-   complementos de GitHub Pages), sin `ci/` ni `.github/`. Se publica exactamente lo mismo que antes, también los
-   `.md` convertidos a `.html`. Después mira que **cada archivo de la app llega a la web compilada tal cual**, byte a
+4. **Construir la web**: primero **traduce la interfaz** (`ci/traducir.mjs`, unos segundos y sin instalar nada) y rellena
+   `codigo-traducido.json` en su copia; si falta un archivo o uno no se puede traducir, falla y no se publica. Va antes de Jekyll, que deja lo
+   compilado a nombre de root. Después, la misma compilación que hacía GitHub con «Deploy from a branch» (Jekyll, con los
+   complementos de GitHub Pages), sin `ci/` ni `.github/`. Los `.md` también se publican, convertidos a
+   `.html`. Al final mira que **cada archivo de la app llega a la web compilada tal cual**, byte a
    byte (la lista, en `ci/archivos-de-la-app.mjs`): Jekyll deja fuera lo que empieza por `_` o `.` y cambia lo que
    empieza por `---`. En una rama también corre
    (sin publicar), para que un fallo se vea antes de llegar a `main`.
@@ -155,7 +166,7 @@ de la app» y «Cobertura y mutación», abajo):
    rama en `logica/`): Stryker cambia a propósito las líneas nuevas y pasa `validacion/` con cada cambio. Informa y no
    bloquea; solo sale en rojo si no ha podido medir. Lo que mira, abajo.
 8. **Las librerías, iguales que las de npm** (`ci/librerias/`, menos de un minuto): «Las copias de las librerías», abajo.
-9. **En el motor de Safari** (`npm run webkit`, un par de minutos): el arranque de las páginas y la interfaz entera, las mismas
+9. **En el motor de Safari** (`npm run webkit`, un par de minutos): el arranque de las páginas, la interfaz entera y el código ya traducido, las mismas
    pruebas de «En el navegador», en WebKit. No es un iPhone, pero es su motor.
 
 Después, solo en `main`:
@@ -668,7 +679,8 @@ sirve cada archivo.
 - **Salida de emergencia**: si Actions se rompe y urge publicar, se vuelve a poner «Deploy from a branch» (rama
   `main`, carpeta `/`) y Pages vuelve a publicar cada push como antes, sin pruebas. Cuando Actions vuelva, se
   deja otra vez en «GitHub Actions». Lo publicado así tampoco pasa por «Web publicada»: se mira a mano con `npm run
-  publicada` («En el ordenador»).
+  publicada` («En el ordenador»). Y va sin traducir (`codigo-traducido.json` vacío, y esa comprobación lo dirá): la app abre
+  igual, pero la primera vez tarda lo que tardaba antes.
 - **Volver a publicar sin push**: Actions → Calidad → **«Run workflow» sobre `main`**, que siempre coge lo último de
   `main`. Volver a lanzar una ejecución vieja de `main` no publica nada si `main` ya va por otro commit (conserva su
   commit; lo comprueban «¿Sigue siendo lo último de main?» y, si se vuelve a lanzar solo «Publicar», su primer paso,
@@ -689,10 +701,13 @@ lectura, y hace tres cosas (`ci/web-publicada.mjs`):
    fecha porque `index.html` no cambia en todas las publicaciones. También falla si la cabecera no está: GitHub no la
    documenta, y de ella sale la `publicacion` de cada aviso del registro de errores (`backend.md`).
 2. **Compara** cada archivo de la app que sirve la web con el del commit, por el identificador que git da a su contenido
-   (si cambia un solo byte, cambia). Es la misma lista que «Construir la web». Los que no coinciden se vuelven a pedir.
+   (si cambia un solo byte, cambia). Es la misma lista que «Construir la web».
+   `codigo-traducido.json` no se compara con el del commit, que está vacío: se genera otra vez, con las fuentes, el cargador y el Babel
+   **del commit**, y tiene que salir idéntico. Los que no coinciden se vuelven a pedir.
 3. **Abre** las tres páginas sin sesión en la dirección real, con la misma prueba de arranque que «Calidad». Los errores de
    consola de App Check y reCAPTCHA salen en el informe, pero no cuentan: a un navegador automático pueden negarle el
-   permiso. Una excepción sin capturar o un archivo nuestro que falta cuentan siempre.
+   permiso. Una excepción sin capturar o un archivo nuestro que falta cuentan siempre. Además carga la
+   interfaz y mira que no haya hecho falta Babel: es el único sitio que lo ve en la web de verdad. Con `USAR_TRADUCIDO` apagado, al revés.
 
 La espera y la comparación tienen **12 minutos** entre las dos: Pages deja copias de cada archivo de hasta 10. **No hay forma
 de saltárselas**: ni `?v=<commit>` ni `Cache-Control: no-cache` valen (una dirección nunca pedida recibe la misma copia, con
@@ -735,7 +750,7 @@ remoto (`git push origin --delete <rama>`).
      excepción que la paró.
    - **Arranque**: qué página no se pinta y la excepción o los errores de consola.
    - **`functions/`**: la salida de `node --test` de la prueba que falla.
-   - **Construir la web**: qué archivo de la app no llega igual a la web compilada.
+   - **Construir la web**: qué archivo no se ha podido traducir, o cuál no llega igual a la web compilada.
    - **Web publicada** (su propio flujo): si la web sigue siendo la de antes, qué archivos no son los del commit y por qué
      (otro contenido, un 404...), o qué página no arranca, con el informe en el artefacto **informe-publicada**. Lo que
      falla ya está publicado, así que se mira primero la app real. Si allí va bien, suele ser algo pasajero (una copia
@@ -803,7 +818,7 @@ Que todo esté en verde no quiere decir que la app funcione. Hoy no se prueba:
 - **la web publicada, con sesión**: después de publicar se miran los archivos y que las páginas se pinten sin sesión, una vez.
   No se entra en ninguna cuenta, y no hay una comprobación diaria: si GitHub Pages se cae otro día, nadie avisa. Tampoco se vigila
   App Check: sus errores no cuentan, así que si se rompiera para todos (la clave, el dominio) seguiría en verde;
-- **otros navegadores**: en WebKit (el motor de Safari, no es un iPhone), solo el arranque y la interfaz: ni `validacion/`, ni la app
+- **otros navegadores**: en WebKit (el motor de Safari, no es un iPhone), solo el arranque, la interfaz y el código ya traducido: ni `validacion/`, ni la app
   con sesión, ni el service worker. En Firefox, nada;
 - **del service worker**, pasar de una versión publicada a otra (se prueba con copias viejas puestas a mano en el aparato, no con el
   `sw.js` de antes) ni la app instalada;

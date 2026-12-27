@@ -26,11 +26,12 @@
 // ---------- Babel, solo si hace falta ----------
 // Son 3 MB que el navegador tiene que leer enteros antes de traducir nada: en un móvil modesto, más de un segundo. Hasta
 // diciembre de 2026 los cargaba index.html en cada apertura, aunque no hubiera nada que traducir. Ahora los pide este archivo,
-// y solo cuando algo no está ya traducido en el aparato (la caché, más abajo): la primera vez y cuando cambia un archivo.
+// y solo cuando algo no está ya traducido, ni en el aparato (la caché, más abajo) ni en la web («El código publicado ya
+// traducido», después): cuando cambian unos pocos archivos y, en localhost, también la primera vez.
 //
 // La versión se lee de la ruta, no de `Babel.version`, porque hay que saberla sin cargarlo: va en la clave de lo guardado.
 // La misma ruta está en la reserva de index.html; ci/comprobaciones-fijas.mjs mira que coincidan, y lee esta línea tal cual.
-const RUTA_BABEL = "librerias/babel-standalone-7.29.11/babel.min.js";
+export const RUTA_BABEL = "librerias/babel-standalone-7.29.11/babel.min.js";
 const VERSION_BABEL = RUTA_BABEL.match(/babel-standalone-([^/]+)\//)[1];
 
 let cargaDeBabel = null; // la petición en marcha: todos los archivos que lo necesiten esperan a la misma
@@ -110,12 +111,24 @@ async function senalando(archivo, trabajo) {
 //  - IndexedDB y no localStorage: el código transformado pesa ~1,4 MB y localStorage (≈5 MB por origen) lo
 //    comparten el entreno y el período; llenarlo los rompería.
 const OPCIONES_BABEL = { presets: ["react"], plugins: ["transform-modules-commonjs"], sourceType: "module" };
-// Súbelo si cambian OPCIONES_BABEL o lo que se hace con el resultado: invalida todo lo guardado.
+// Súbelo si cambian OPCIONES_BABEL o lo que se hace con el resultado: invalida todo lo guardado. También para deshacer una
+// traducción mala ya publicada: en los aparatos está guardada con la clave buena, y sin subirlo seguiría usándose
+// (documentacion/arquitectura.md, «Publicar ya traducido»).
 const VERSION_OPCIONES = 1;
+const PREFIJO_CLAVE = `babel-${VERSION_BABEL}|opciones-${VERSION_OPCIONES}|`;
 const BASE_DATOS = "fooddraft-codigo-transformado";
 // El arranque lo carga index.html aparte, así que no está entre los archivos de la interfaz. Al quitar de la caché lo que ya
 // no existe hay que dejarlo: si no, se borraría en cada apertura y la siguiente volvería a necesitar Babel, sin ningún error.
-const ARRANQUE = "auth-bootstrap.jsx";
+export const ARRANQUE = "auth-bootstrap.jsx";
+
+// Hace algo si pasan `ms` sin que se cancele (devuelve cómo cancelarlo). El reloj cuenta también el rato que la página pasa
+// parada (un móvil que cambia de app mientras abre). Al volver, su aviso puede atenderse antes que la respuesta que se esperaba,
+// que ya estaba ahí: por eso, al cumplirse, se da una vuelta más.
+const VUELTA_DE_MAS = 50;
+function alPasar(ms, hacer) {
+  let reloj = setTimeout(() => { reloj = setTimeout(hacer, VUELTA_DE_MAS); }, ms);
+  return () => clearTimeout(reloj);
+}
 
 function abrirAlmacen() {
   return new Promise((ok) => {
@@ -133,11 +146,13 @@ function abrirAlmacen() {
   });
 }
 
-function leerTodo(db) {
+// `solo`: la única ruta que hace falta, o nada si son todas. El arranque es un archivo, y leer los demás (~1,4 MB) para no usarlos lo retrasaría.
+function leerGuardados(db, solo) {
   if (!db) return Promise.resolve(new Map());
   return new Promise((ok) => {
     try {
-      const r = db.transaction("codigo").objectStore("codigo").getAll();
+      const almacen = db.transaction("codigo").objectStore("codigo");
+      const r = solo ? almacen.getAll(solo) : almacen.getAll();
       r.onsuccess = () => ok(new Map(r.result.map((e) => [e.ruta, e])));
       r.onerror = () => ok(new Map());
     } catch (e) {
@@ -151,24 +166,24 @@ function leerTodo(db) {
 // guardado, y si la base se abre más tarde, se cierra. El tope es holgado a propósito: lo normal es que conteste en menos de
 // un segundo hasta en un móvil lento, y rendirse antes de tiempo sale caro (hay que transformarlo todo).
 const TOPE_ALMACEN = 3000;
-async function leerAlmacen() {
+async function leerAlmacen(solo) {
   let db = null;
   let rendido = false;
-  let reloj;
+  let cancelar;
   const leer = async () => {
     db = await abrirAlmacen();
     if (rendido && db) db.close();
-    return { db, guardados: rendido ? new Map() : await leerTodo(db) };
+    return { db, guardados: rendido ? new Map() : await leerGuardados(db, solo) };
   };
   const rendirse = new Promise((ok) => {
-    reloj = setTimeout(() => {
+    cancelar = alPasar(TOPE_ALMACEN, () => {
       rendido = true;
       if (db) db.close();
       ok({ db: null, guardados: new Map() });
-    }, TOPE_ALMACEN);
+    });
   });
   const visto = await Promise.race([leer(), rendirse]);
-  clearTimeout(reloj);
+  cancelar();
   return visto;
 }
 
@@ -191,6 +206,101 @@ function guardarTransformados(db, nuevos, vivas) {
 async function huella(texto) {
   const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(texto));
   return Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, "0")).join("");
+}
+
+// ---------- El código publicado ya traducido ----------
+// La primera vez no hay nada guardado, y traducir la app entera en un móvil modesto son más de 20 segundos. Por eso, al
+// publicar, GitHub traduce cada archivo con este mismo Babel y estas mismas funciones (ci/traducir.mjs) y los deja todos en
+// RUTA_TRADUCIDO: `{ "archivos": { "<ruta>": { "clave", "js" } } }`. En el repositorio ese archivo está vacío (`{}`), así que
+// en localhost traduce siempre Babel.
+//  - La fuente se sigue pidiendo siempre, y la clave es su huella: el archivo de otra publicación no puede colar código viejo,
+//    porque no coincide. Cualquier fallo al leerlo (no está, llega cortado, no contesta...) cuenta como «no hay», y traduce
+//    Babel.
+//  - Son unos 480 KB comprimidos, así que solo se pide si compensa: al momento, si para la mayoría de lo que se va a cargar no
+//    hay nada guardado; y si no, en cuanto faltan más de TOPE_CON_BABEL. Tras una publicación pequeña cuesta menos traducir los
+//    pocos que cambian que bajarlo entero.
+//  - «Pedirlo si no hay nada guardado» no vale como regla: el arranque se carga y se guarda antes que la interfaz.
+export const RUTA_TRADUCIDO = "codigo-traducido.json";
+// El interruptor, para dejar de usarlo si algún día traduce mal y no se sabe por qué. Al apagarlo se sube también
+// VERSION_OPCIONES. Las pruebas de ci/ valen con él encendido y apagado: si no, «Calidad» no dejaría publicar el arreglo.
+export const USAR_TRADUCIDO = true;
+// Medido en un móvil modesto simulado (procesador ×4), al reabrir tras una publicación. Con red normal, pedirlo compensa casi
+// desde el primer archivo; con mala red, solo si se pide pronto, porque pasarse del tope es pagar las dos cosas. Con 8, una
+// publicación pequeña cuesta lo de siempre, y una mediana o grande, bastante menos con red normal.
+const TOPE_CON_BABEL = 8;
+
+// Lo descarga, y lo deja si pasa TOPE_SIN_DATOS sin llegar nada: si no, una petición colgada dejaría la app en el marcador, y se
+// puede seguir sin él. No es un tope para la descarga entera: con mala red tarda, y dejarla a medias saldría mucho más caro.
+const TOPE_SIN_DATOS = 10000;
+async function descargarTraducido(raiz, control) {
+  const dejarlo = () => control.abort();
+  let cancelar = alPasar(TOPE_SIN_DATOS, dejarlo);
+  try {
+    const r = await fetch(new URL(RUTA_TRADUCIDO, raiz), { cache: "no-cache", signal: control.signal });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const trozos = [];
+    const lector = r.body.getReader();
+    for (let t = await lector.read(); !t.done; t = await lector.read()) {
+      trozos.push(t.value);
+      cancelar();
+      cancelar = alPasar(TOPE_SIN_DATOS, dejarlo);
+    }
+    return JSON.parse(await new Blob(trozos).text()).archivos || {};
+  } finally {
+    cancelar();
+  }
+}
+
+let traducido = null; // una vez pedido, vale para toda la apertura: lo pide el arranque y lo aprovecha la interfaz
+function pedirTraducido(raiz) {
+  const control = new AbortController();
+  traducido ??= descargarTraducido(raiz, control).catch(() => {
+    // Esta carga sigue con Babel, y la siguiente lo vuelve a intentar, salvo si no contestaba: sería esperar otra vez.
+    if (!control.signal.aborted) traducido = null;
+    return {};
+  });
+  return traducido;
+}
+
+// Lo que tienen que hacer igual el navegador y ci/traducir.mjs, que importa las dos de aquí.
+export async function claveDe(fuente) {
+  return PREFIJO_CLAVE + (await huella(fuente));
+}
+export function transformar(ruta, fuente) {
+  try {
+    return Babel.transform(fuente, { ...OPCIONES_BABEL, filename: ruta }).code;
+  } catch (e) {
+    throw new Error(`Error de sintaxis en ${ruta}: ${e.message}`, { cause: e });
+  }
+}
+
+// Quien traduce en una carga lo que no está guardado en el aparato: con lo publicado ya traducido o con Babel. Con
+// `conPublicado: false`, siempre con Babel.
+function crearTraductor(raiz, conPublicado) {
+  let publicado = conPublicado ? traducido : null; // si ya se ha pedido en esta apertura
+  let faltan = 0;
+  const pedir = () => { if (conPublicado) publicado ??= pedirTraducido(raiz); };
+  return {
+    // Antes de traer nada: se pide al momento si la mayoría de lo que se va a cargar no está guardado con el Babel de ahora.
+    alEmpezar(previstos, guardados) {
+      const sinGuardar = previstos.filter((ruta) => !guardados.get(ruta)?.clave.startsWith(PREFIJO_CLAVE));
+      if (sinGuardar.length * 2 > previstos.length) pedir();
+    },
+    // Los que faltan se cuentan según llegan, sin esperar a tenerlos todos: así Babel empieza a cargarse con el primero (con
+    // mala red, esperar costaba más de un segundo). `seGuarda`: si lo ha traducido el Babel que dice la clave.
+    async traducir(ruta, clave, fuente) {
+      faltan++;
+      if (faltan > TOPE_CON_BABEL) pedir();
+      // Si Babel no llega, queda lo ya traducido, aunque falten pocos.
+      if (!publicado) await asegurarBabel().catch((e) => { pedir(); if (!publicado) throw e; });
+      // Se mira después de esperar a Babel: mientras llegaba, puede que se haya pasado del tope.
+      const hecho = clave && publicado && (await publicado)[ruta];
+      // `hecho.js`: un código vacío no daría error al ejecutarse, y se quedaría guardado.
+      if (hecho && hecho.clave === clave && hecho.js && typeof hecho.js === "string") return { js: hecho.js, seGuarda: true };
+      await asegurarBabel();
+      return { js: transformar(ruta, fuente), seGuarda: Babel.version === VERSION_BABEL };
+    },
+  };
 }
 
 // Rutas relativas a la raíz de la app ("ui/menu/menu-completo.jsx"), sin "./" ni "..".
@@ -219,9 +329,9 @@ function comoModuloBabel(ns, nombre) {
   return { __esModule: true, ...piezas };
 }
 
-// `cacheTransformado: false` transforma siempre (lo usa validacion/, para probar siempre la transformación
-// real). `soloEntrada: true` carga `entrada` y lo que ella importe, sin pedir la lista de la interfaz: lo usa index.html
-// con el arranque, que no importa nada de ella.
+// `cacheTransformado: false` transforma siempre, sin mirar lo guardado ni lo publicado ya traducido (lo usa validacion/, para
+// probar siempre la transformación real). `soloEntrada: true` carga `entrada` y lo que ella importe, sin pedir la lista de la
+// interfaz: lo usa index.html con el arranque, que no importa nada de ella.
 export async function cargarApp({ base = "./", entrada = "app.jsx", cacheTransformado = true, soloEntrada = false } = {}) {
   const raiz = new URL(base, document.baseURI);
   const codigo = new Map();     // ruta -> código ya transformado
@@ -230,9 +340,9 @@ export async function cargarApp({ base = "./", entrada = "app.jsx", cacheTransfo
   // Caché del código transformado. La clave de cada archivo solo necesita crypto.subtle (https o localhost); guardarlo,
   // además, IndexedDB.
   const conClave = cacheTransformado && !!(globalThis.crypto && crypto.subtle);
-  const { db, guardados } = conClave && typeof indexedDB !== "undefined" ? await leerAlmacen() : { db: null, guardados: new Map() };
-  const prefijoClave = `babel-${VERSION_BABEL}|opciones-${VERSION_OPCIONES}|`;
+  const { db, guardados } = conClave && typeof indexedDB !== "undefined" ? await leerAlmacen(soloEntrada && entrada) : { db: null, guardados: new Map() };
   const nuevos = [];
+  const traductor = crearTraductor(raiz, conClave && USAR_TRADUCIDO);
 
   async function descargar(ruta) {
     if (codigo.has(ruta)) return;
@@ -258,24 +368,11 @@ export async function cargarApp({ base = "./", entrada = "app.jsx", cacheTransfo
     const resp = await fetch(new URL(ruta, raiz), { cache: "no-cache" });
     if (!resp.ok) throw new Error(`No se ha podido cargar ${ruta} (HTTP ${resp.status})`);
     const fuente = await resp.text();
-    let clave = null;
-    if (conClave) {
-      try {
-        clave = prefijoClave + (await huella(fuente));
-      } catch (e) {
-        clave = null;
-      }
-    }
+    const clave = conClave ? await claveDe(fuente).catch(() => null) : null;
     const guardado = clave && guardados.get(ruta);
     if (guardado && guardado.clave === clave) return guardado.js;
-    await asegurarBabel();
-    let js;
-    try {
-      js = Babel.transform(fuente, { ...OPCIONES_BABEL, filename: ruta }).code;
-    } catch (e) {
-      throw new Error(`Error de sintaxis en ${ruta}: ${e.message}`, { cause: e });
-    }
-    if (clave && Babel.version === VERSION_BABEL) nuevos.push({ ruta, clave, js });
+    const { js, seGuarda } = await traductor.traducir(ruta, clave, fuente);
+    if (clave && seGuarda) nuevos.push({ ruta, clave, js });
     return js;
   }
 
@@ -289,7 +386,9 @@ export async function cargarApp({ base = "./", entrada = "app.jsx", cacheTransfo
       // Sin la lista se cargan igual, descubriéndolos a partir de los import de cada archivo.
     }
   }
-  await Promise.all([entrada, ...lista].map(descargar));
+  const previstos = [entrada, ...lista];
+  traductor.alEmpezar(previstos, guardados);
+  await Promise.all(previstos.map(descargar));
 
   // 3) Módulos externos (React, lucide, logica/...) con el importmap de la página.
   const modulosExternos = new Map();
