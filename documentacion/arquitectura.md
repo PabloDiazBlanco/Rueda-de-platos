@@ -393,13 +393,19 @@ biblioteca ni de los nombres. No hay ciclos.
 Cada idioma es un archivo, `logica/i18n-<idioma>.js` (~160 KB; ~47 KB por la red), y `logica/i18n.js` los reparte. Para pintar la primera
 pantalla se esperan ~50 KB en español y ~97 KB en otro idioma, en vez de los ~236 KB de los cinco juntos.
 
-- **El español, siempre**: es la reserva de lo que falte en otro. `index.html` lo pide ya (`modulepreload`), sin esperar a descubrirlo.
+- **El español, siempre**: es la reserva de lo que falte en otro. `index.html` lo pide ya (`modulepreload`), sin esperar a descubrirlo; y también
+  el de la persona, con un script corto que lo elige igual que `leerIdiomaGuardado`.
 - **El de la persona, antes de pintar con él**: `cargarIdioma(id)`, que nunca falla (`true`, listo; `false`, no ha llegado). Lo esperan:
   - `auth-bootstrap.jsx`, antes de la primera pantalla y de mirar si hay sesión, con el idioma guardado en el aparato, y al elegir otro en la
-    bienvenida o en «Verifica tu correo» (`useIdiomaDeEntrada`);
+    bienvenida o en «Verifica tu correo» (`useIdiomaDeEntrada`); y antes de «Antes de empezar», por si se cambió en otra pestaña;
   - la carga de los datos (`cargar`, `ui/estado/datos.js`), con el del perfil, que en un aparato nuevo puede ser otro;
   - `useIdiomaCargado` (`ui/comun/idioma-cargado.js`), al cambiarlo en Ajustes o desde otro aparato: hasta que llega, sigue el de antes;
   - `privacidad.html` y `terminos.html`.
+- **Con un tope**: lo que tapa la pantalla entera mientras espera (el arranque, «Antes de empezar» y la carga de los datos) usa
+  `cargarIdiomaConTope`, que a los 6 s sigue en español. Los textos se siguen esperando por detrás, y la pantalla cambia sola al llegar.
+- **Con el `i18n.js` de antes**: GitHub Pages deja que el navegador use su copia de un módulo diez minutos sin preguntar. A quien abrió la app
+  justo antes de publicarse esto le llega el `i18n.js` viejo, con los cinco idiomas dentro y sin estas funciones, junto al resto ya nuevo. Por eso
+  nadie las da por hechas: la interfaz las pide a `ui/comun/idioma-cargado.js`, y `auth-bootstrap.jsx` y las páginas legales miran si están.
 - **Los demás**, 5 s después de abrirse la app (`cargarTodosLosIdiomas`, `app.jsx`), para poder cambiar sin conexión. El service worker los
   guarda además al instalarse (`FILES_TO_CACHE`).
 
