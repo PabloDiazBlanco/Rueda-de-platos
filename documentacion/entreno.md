@@ -106,7 +106,8 @@ que vuelve se rellena como una añadida).
   calentamiento puede llevar `apartada` (lo que tenía cuando era una serie de verdad) y `delante` (ocupa el hueco de una añadida). Las tres
   están solo en el borrador: `terminarSesion` las quita. Un entreno en curso sin marcas (empezado en una copia de antes) no se vacía.
 - El `id` se queda con la serie de verdad, no con la posición: el plan cuenta las previstas como hechas, y el calentamiento es la añadida.
-- Con alguna serie de verdad ya hecha, la nueva va siempre al final.
+- Con alguna serie de verdad ya hecha, la nueva va siempre al final (y ahí, si se había calentado la primera, el plan cuenta una añadida).
+  También si las series empezaron vacías y ya hay otras escritas.
 - Una serie hecha y luego desmarcada vuelve a contar como sin hacer: al pasarla a calentamiento sale vacía, y sus números vuelven si se deshace.
 - Límite: una copia de la app de antes, abierta en otro aparato, no quita `puesta` al escribir. Si se escribe en ella y luego se calienta esa serie en
   un aparato al día, se vacía (vuelve al deshacerlo). Y si es ella la que termina, las marcas se guardan en el historial, sin efecto. Se acaba al recargarla.

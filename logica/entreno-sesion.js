@@ -157,7 +157,7 @@ const meter = (lista, i, x) => [...lista.slice(0, i), x, ...lista.slice(i)];
 
 const sinMarcas = (sr) => sinCampos(sr, MARCAS);
 const vaciar = (sr) => ({ ...sinCampos(sr, [...MARCAS, ...CAMPOS_VALOR]), kg: null, reps: null, seg: null, km: null, rir: null });
-const sinTocar = (sr) => !sr.hecha && !sr.lados && ["kg", "reps", "seg", "km", "rir"].every((c) => sr[c] === null || sr[c] === undefined);
+const sinTocar = (sr) => !sr.hecha && ["kg", "reps", "seg", "km", "rir"].every((c) => sr[c] === null || sr[c] === undefined);
 
 const apartar = (sr) => Object.fromEntries(["tipo", "puesta", ...CAMPOS_VALOR].filter((c) => sr[c] !== undefined).map((c) => [c, sr[c]]));
 
@@ -177,13 +177,15 @@ function calentamientoConApartada(series) {
 }
 
 // Devuelve a su sitio la serie que el calentamiento `i` tenía apartada: delante de las de verdad que lo siguen. La que vuelve se queda con el
-// `id` (el plan se une por él, entreno-plan.js), y el calentamiento, con lo que se haya escrito en él, estrena uno.
+// `id` (el plan se une por él, entreno-plan.js), y el calentamiento, con lo que se haya escrito en él, estrena uno. Si empezó vacía (la primera
+// vez que se hace el ejercicio) no tiene ningún sitio que recuperar: con otras ya escritas va al final, como cualquier serie añadida.
 function devolverApartada(series, i) {
   const cal = series[i];
   const nueva = serieVacia("calentamiento");
   const vuelve = { ...serieVacia(), id: cal.id, ...cal.apartada };
   const calentamiento = { ...nueva, ...sinMarcas(cal), id: nueva.id, delante: true };
   const resto = poner(series, i, calentamiento);
+  if (sinTocar(vuelve) && resto.some((sr) => !esCalentamiento(sr) && !sinTocar(sr))) return [...resto, { ...copiaDeLaUltima(resto, vuelve), puesta: "valor" }];
   const siguiente = resto.findIndex((sr, k) => k > i && !esCalentamiento(sr));
   return meter(resto, siguiente < 0 ? resto.length : siguiente, vuelve);
 }
@@ -217,12 +219,12 @@ function aSerieDeVerdad(series, i, tipo) {
   const cal = series[i];
   const soloElTipo = poner(series, i, { ...sinMarcas(cal), tipo });
   if (!sinTocar(cal)) return soloElTipo;
-  if (cal.apartada) return poner(series, i, { ...sinMarcas(cal), ...cal.apartada, tipo });
+  if (cal.apartada) return poner(series, i, { ...serieVacia(), id: cal.id, ...cal.apartada, tipo });
   const k = series.findIndex((x, n) => n > i && !esCalentamiento(x));
   if (!cal.delante || k < 0) return soloElTipo;
   if (series[k].hecha || !series[k].puesta || series[k].tipo !== "normal") return poner(series, i, copiaDeLaUltima(series, { ...sinMarcas(cal), tipo }));
   const resto = poner(quitar(series, k), i, { ...series[k], tipo });
-  return [...resto, copiaDeLaUltima(resto, { ...sinMarcas(cal), tipo: "normal" })];
+  return [...resto, copiaDeLaUltima(resto, { ...serieVacia(), id: cal.id })];
 }
 
 export function cambiarTipoSerie(s, inst, id, tipo) {
