@@ -77,6 +77,14 @@ test("La cocina dibujada: el rótulo de la vitro sale hasta la primera vez, y el
   await expect(enElFrutero).toHaveCount(1);
   await boton(a, "Despensa (1)").click();
   await expect(a.getByText("Frutero", { exact: true })).toBeVisible();
+  await boton(a, "Volver").click();
+  // En la lista, también en su sitio: una caja «Frutero», aparte de la despensa.
+  await boton(a, "Lista").click();
+  const caja = (nombre) => a.locator("div").filter({ has: a.locator(`xpath=./div[1]/span[1][normalize-space()="${nombre}"]`) });
+  await expect(caja("Frutero").getByText("Manzana (cruda)")).toBeVisible();
+  await expect(caja("Despensa").getByText("Nada por aquí todavía.")).toBeVisible();
+  await boton(a, "Dibujo").click();
+  await boton(a, "Despensa (1)").click();
   await a.getByRole("button", { name: /^Manzana/ }).click();
   await boton(a, "Nevera").click();
   await boton(a, "Guardar").click();

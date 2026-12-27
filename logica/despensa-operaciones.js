@@ -44,7 +44,7 @@ import {
 } from "sincro-sellos";
 import { APLICADA, HECHA, DESCARTADA } from "sincro-operaciones";
 import { VERSIONES, exigirVersionConocida } from "versiones";
-import { ZONAS, despensaVacia, zonaPorDefecto, usaCantidad, menuEstaConfirmado, sellarCambios } from "despensa";
+import { ZONAS, despensaVacia, zonaPorDefecto, zonaAlComprar, usaCantidad, menuEstaConfirmado, sellarCambios } from "despensa";
 import { getFood, platoSinAlimento } from "macros";
 import { necesidadesComida } from "lista-compra-neta";
 import { necesidadesComidaReal, estaHecha } from "comida-real";
@@ -747,11 +747,11 @@ export function opQuitarConfirmacion(actual, { fecha }) {
   const P = vista(actual);
   return P.menuConfirmadoId || Object.keys(esObjeto(P.compras) ? P.compras : {}).length ? op("quitarConfirmacion", { fecha }) : null;
 }
-// Tachar una fila: con la zona por defecto de su alimento (el que se ve) y la lista que se ve (`confirmado`).
+// Tachar una fila: con la zona donde cae al comprarlo su alimento (el que se ve) y la lista que se ve (`confirmado`).
 export function opComprar(actual, fila, food, { fecha }) {
   const P = vista(actual);
   if (!fila || !fila.key || (esObjeto(P.compras) && P.compras[fila.key])) return null;
-  return op("comprar", { fila: { key: fila.key, foodId: fila.foodId || null, sinCantidad: !!fila.sinCantidad, comprar: fila.comprar || 0 }, zona: zonaPorDefecto(food), confirmado: P.menuConfirmadoId || null, fecha });
+  return op("comprar", { fila: { key: fila.key, foodId: fila.foodId || null, sinCantidad: !!fila.sinCantidad, comprar: fila.comprar || 0 }, zona: zonaAlComprar(food), confirmado: P.menuConfirmadoId || null, fecha });
 }
 export function opDesComprar(actual, fila, { fecha }) {
   const P = vista(actual);

@@ -19,6 +19,7 @@ import {
   sellarCambios, racionMedia, alertasStock, anadirLimpieza, alternarLimpieza, quitarLimpieza, quitarLimpiezaComprada,
   resumenDespensaParaIA, zonasDe, nombreDeZona,
 } from "despensa";
+import { opComprar } from "despensa-operaciones";
 import { necesidadesComida, calcularListaNeta } from "lista-compra-neta";
 import { esBebida, huecoDe, formaDe, repartirEnHuecos, dibujoPropio, frutasDelFrutero } from "nevera";
 import { t, tieneTraduccion, clavesDeIdioma, IDIOMAS_DISPONIBLES } from "i18n";
@@ -1262,6 +1263,23 @@ export function crearGrupos(mod, carga) {
             return comparar(
               { tengoGuardado: d1.items[0]?.tengo, sinGramos: d1.items[0]?.gramos === undefined, comprado: tachada.comprado, itemsAlDestachar: d2.items.length },
               { tengoGuardado: true, sinGramos: true, comprado: true, itemsAlDestachar: 0 }
+            );
+          },
+        },
+        {
+          nombre: "La fruta comprada va al frutero; la que estaba acabada en la nevera vuelve allí, y la verdura, a la nevera",
+          ejecutar: () => {
+            const de = (id) => FOODS_SEED.find((f) => f.id === id);
+            const fila = (id) => ({ key: id, foodId: id, sinCantidad: true, comprar: 0 });
+            const zonas = (id, items) => {
+              const d = { ...despensaVacia(), menuConfirmadoId: "m1", items };
+              return marcarComprado(d, fila(id), de(id)).items.map((i) => `${i.zona}:${i.tengo}`).join(",");
+            };
+            const enNevera = [{ id: "a", foodId: "f_uvas", zona: "nevera", tengo: false }];
+            const deLaPantalla = (id) => opComprar(despensaVacia(), fila(id), de(id), { fecha: HOY }).args.zona;
+            return comparar(
+              { uvas: zonas("f_uvas", []), uvasAcabadas: zonas("f_uvas", enNevera), tomate: zonas("f_tomate", []), operacion: ["f_uvas", "f_tomate", "f_arroz_basmati"].map(deLaPantalla).join(",") },
+              { uvas: "despensa:true", uvasAcabadas: "nevera:true", tomate: "nevera:true", operacion: "despensa,nevera,despensa" }
             );
           },
         },
