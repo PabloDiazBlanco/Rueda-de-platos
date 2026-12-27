@@ -1,7 +1,7 @@
 // ---------- ui/despensa/detalles.jsx ----------
 // Los detalles que se tocan en la cocina dibujada de «¿Qué tengo?» (estética del 26-oct-2026, bloque
 // COCINA de local/ideas/esteticas/registro.md; maqueta v2-07-cocina.html). Son juguetes: no abren nada,
-// no cambian nada de la despensa y nada se guarda.
+// no cambian nada de la despensa y nada se guarda. Menos el frutero, que desde dic-2026 abre además «Añadir» con la fruta la primera.
 //
 // - El frutero, en una repisa de madera encima de la vitrocerámica: enseña la fruta que hay en casa
 //   (frutasDelFrutero, logica/nevera.js) y al tocarlo la fruta da un saltito. Está ahí y no colgado junto
