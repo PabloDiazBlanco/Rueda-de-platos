@@ -14,6 +14,7 @@ import {
 
 const PERIODO = "rueda-de-platos:periodo-v1";
 const PIDE = "Guardar tu período en tu cuenta";
+const LO_QUE_SE_FIRMA = [/^Se guardan en tu cuenta/, /No se venden.* no se mandan a la IA/, /^Puedes retirar el permiso cuando quieras/];
 const RETIRAR = "Retirar y borrar el período";
 
 // El alta deja el sexo que viene puesto; aquí se cambia en el servidor, como si se hubiera cambiado en otro aparato.
@@ -48,6 +49,8 @@ test("Período: dar permiso sube lo del móvil, se marca en los dos aparatos, se
   for (const pagina of [a, b]) {
     await expect(async () => irA(pagina, "Período")).toPass({ timeout: LLEGA_EN });
     await expect(pagina.getByText(PIDE)).toBeVisible();
+    // Lo que se firma se lee entero: dónde se guarda, para qué se usa y que se puede retirar.
+    for (const punto of LO_QUE_SE_FIRMA) await expect(pagina.getByRole("listitem").filter({ hasText: punto })).toBeVisible();
     await expect(casilla(pagina)).not.toBeChecked();
     await expect(boton(pagina, "Guardar en mi cuenta")).toBeDisabled();
     await expect(dia(pagina, hoy)).toHaveCount(0);

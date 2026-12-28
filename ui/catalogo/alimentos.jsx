@@ -124,6 +124,7 @@ export function FoodsView({ foods, ingredients, onEdit, onNew, onDelete, onNewFr
           />
         )}
       </div>
+      <AvisoFotoAGoogle idioma={idioma} style={{ margin: "-6px 0 14px" }} />
       {errorFoto && (
         <div role="alert" style={{ fontFamily: FUENTE_TEXTO, fontSize: 12, color: "var(--rust)", margin: "-8px 0 14px" }}>
           {t(idioma, "foto.errorPreparar")}
@@ -266,6 +267,12 @@ function documentoCatalogo(foods, categorias, bucketKeyFor, idioma, formato) {
   };
 }
 
+// Que la foto sale del aparato hacia Google se dice antes de que salga: junto al botón que abre la cámara, y otra vez encima del que la envía, que
+// también sirve para volver a leerla. Es un aviso de privacidad: siempre escrito (documentacion/navegacion.md, «Las explicaciones»).
+function AvisoFotoAGoogle({ idioma, style }) {
+  return <p style={{ fontFamily: FUENTE_TEXTO, fontSize: 11.5, lineHeight: 1.5, color: "var(--ink-soft)", ...style }}>{t(idioma, "foodsView.fotoAGoogle")}</p>;
+}
+
 export function FoodEditModal({ state, onClose, onSave, idioma }) {
   const existing = state.food;
   const [name, setName] = useState(existing ? existing.name : "");
@@ -353,6 +360,7 @@ export function FoodEditModal({ state, onClose, onSave, idioma }) {
 
           {canAnalyze ? (
             <>
+              <AvisoFotoAGoogle idioma={idioma} style={{ margin: "8px 0 0" }} />
               <button
                 onClick={handleAnalyze}
                 disabled={analyzing}

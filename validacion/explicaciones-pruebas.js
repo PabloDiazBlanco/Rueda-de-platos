@@ -40,14 +40,16 @@ const casosDeLasPantallas = [
 // ---------- Los avisos fijos ----------
 // Los avisos de salud y de privacidad, y la pantalla que los enseña. A mano: si uno se quita de su pantalla, o se queda traducido sin que ninguna lo
 // enseñe (le pasó a `cuerpo.informes.aviso`), sale aquí. Uno que se quite a propósito se quita también de esta lista, y es una decisión de Pablo. La
-// clave acabada en punto es de las que se completan al pintarlas.
+// clave acabada en punto es de las que se completan al pintarlas; que salgan todas las del permiso del período lo mira ci/pruebas-app/periodo.spec.mjs.
 const AVISOS_FIJOS = {
   "ui/onboarding/antes-de-empezar.jsx": [
     "antesDeEmpezar.menor.texto", "antesDeEmpezar.salud.que", "antesDeEmpezar.salud.uso", "antesDeEmpezar.salud.casilla", "antesDeEmpezar.terminos.casilla",
   ],
   "ui/ajustes/privacidad.jsx": ["ajustes.privacidad.intro", "ajustes.privacidad.retirarTexto", "ajustes.privacidad.descargarAyuda"],
   "ui/ajustes/periodo.jsx": ["ajustes.privacidad.periodoTexto", "ajustes.privacidad.periodoCopia", "ajustes.privacidad.periodoCopiaTexto"],
-  "ui/peso/seguimiento.jsx": ["pesoView.hastaElCierre", "anomaliaPeso.texto", "pesoView.sinPesadasSuficientes", "pesoView.noCambiaEtapa"],
+  "ui/peso/seguimiento.jsx": ["pesoView.hastaElCierre", "anomaliaPeso.texto", "pesoView.sinPesadasSuficientes", "pesoView.noCambiaEtapa", "pesoView.valoracionOrientativa"],
+  // Las dos valoraciones de Peso que hablan de un riesgo: el texto lo elige el cálculo, y la pantalla de arriba lo pinta.
+  "logica/peso.js": ["evaluacion.definicion.accion", "evaluacion.volumen.accion"],
   "ui/menu/estadisticas.jsx": [
     "saludPublica.titulo", "saludPublica.sobreDias", "saludPublica.azucarAjustado", "saludPublica.calculoIncompleto",
     "saludPublica.detalleSal", "saludPublica.detalleAzucares", "saludPublica.detalleFibra",
@@ -58,6 +60,8 @@ const AVISOS_FIJOS = {
   "ui/cuerpo/sueno.jsx": ["cuerpo.sueno.recomendado"],
   "ui/cuerpo/pie-informes.jsx": ["cuerpo.inf.honestidad", "cuerpo.informes.aviso"],
   "ui/premium/que-cocino.jsx": ["queCocino.cuotaYPrivacidad"],
+  "ui/catalogo/alimentos.jsx": ["foodsView.fotoAGoogle"],
+  "ui/perfil/reparto-comidas.jsx": ["avisoCena"],
   "ui/perfil/campos.jsx": ["profileFields.formula"],
   "ui/perfil/objetivos.jsx": ["objetivosModal.formula"],
   "ui/perfil/preentreno.jsx": ["preentreno.recomendacion."],
