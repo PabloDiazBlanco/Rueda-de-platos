@@ -121,6 +121,7 @@ import { gruposSeriesCalentamiento } from "./series-calentamiento-pruebas.js";
 import { gruposIdiomas } from "./idiomas-pruebas.js";
 import { gruposNavegacion } from "./navegacion-pruebas.js";
 import { gruposAjustes } from "./ajustes-pruebas.js";
+import { gruposExplicaciones } from "./explicaciones-pruebas.js";
 import { gruposBorrarAlimento } from "./borrar-alimento-pruebas.js";
 import { congelar } from "sincro-sellos";
 import { VERSION_COLA } from "sincro-cola";
@@ -1633,6 +1634,7 @@ export function crearGrupos(mod, carga) {
     },
     ...gruposNavegacion(mod),
     ...gruposAjustes(mod),
+    ...gruposExplicaciones(),
     grupoEntrenoBiblioteca(),
     grupoEntrenoNombres(),
     grupoEntrenoCalculos(),

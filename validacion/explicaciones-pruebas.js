@@ -1,0 +1,119 @@
+// Casos de las explicaciones: qué pantallas tienen una (ui/marco/navegacion.js) y qué pasa al quitarla y al traerla (ui/comun/explicaciones-vistas.js).
+// Los importa validacion/tests.js. No forma parte de la app. Los valores esperados, a mano. A dónde va el foco, que quitada no vuelva al recargar y
+// que el título y el «?» quepan, con el navegador, en ci/pruebas-app/explicaciones.spec.mjs.
+import React from "react";
+import { clavesDeIdioma, tieneTraduccion, IDIOMAS_DISPONIBLES } from "i18n";
+import { DESTINOS_NAV, explicacionDe } from "../ui/marco/navegacion.js";
+import { useExplicacion } from "../ui/comun/explicaciones-vistas.js";
+import { caso, pintar } from "./navegacion-pruebas.js";
+
+const lista = (claves) => claves.join(", ");
+const CON_PREMIUM = { active: true, sabido: true };
+const SIN_PREMIUM = { active: false, sabido: true };
+const SIN_SABERSE = { active: false, sabido: false };
+const conNota = (premium) => Object.keys(DESTINOS_NAV).filter((d) => explicacionDe(d, premium));
+
+const casosDeLasPantallas = [
+  // Escrita a mano: una pantalla que pierda la suya, o que la gane sin querer, sale aquí.
+  caso("Las pantallas que tienen una, y la de cada una", () => lista(conNota(CON_PREMIUM).map((d) => `${d} ${explicacionDe(d, CON_PREMIUM).replace("explicacion.", "")}`)),
+    "menu menuCompleto, menu-simple menuSimple, compra-limpieza limpieza, despensa queTengo, proteina proteinas, carbo porcentajes, verdura porcentajes, grasa grasas, "
+    + "desayuno porcentajes, media_manana porcentajes, merienda porcentajes, cerrado cerrados, especial especiales, combos combinaciones, cocinar queCocino, "
+    + "alimentos catalogo, perfil-peso peso, informes-nutricion informeNutricion, perfil-datos tusObjetivos, actividad-diaria tusObjetivos, feedback ayuda, compartir compartir"),
+  caso("En las que son premium, solo para quien lo tiene: ni sin él ni mientras no se sabe", () => {
+    const faltan = (premium) => lista(conNota(CON_PREMIUM).filter((d) => !conNota(premium).includes(d)));
+    return { sin: faltan(SIN_PREMIUM), sinSaberse: faltan(SIN_SABERSE) };
+  }, { sin: "cocinar, perfil-peso", sinSaberse: "cocinar, perfil-peso" }),
+  // Un texto que ya estuviera fijo en una pantalla (un aviso de salud, por ejemplo) no puede servir de explicación: se podría quitar.
+  caso("Cada una tiene su propio texto, en los cinco idiomas, y no sobra ninguno", () => {
+    const enUso = [...new Set(Object.values(DESTINOS_NAV).map((d) => d.explicacion).filter(Boolean))];
+    const textos = clavesDeIdioma("es").filter((k) => k.startsWith("explicacion."));
+    return {
+      deOtroSitio: lista(enUso.filter((k) => !k.startsWith("explicacion."))),
+      sinTraducir: lista(IDIOMAS_DISPONIBLES.flatMap(({ key }) => [...enUso, ...textos].filter((k) => !tieneTraduccion(key, k)).map((k) => `${key}:${k}`))),
+      sinUsar: lista(textos.filter((k) => !enUso.includes(k))),
+    };
+  }, { deOtroSitio: "", sinTraducir: "", sinUsar: "explicacion.quitar, explicacion.ver" }),
+];
+
+// ---------- Quitarla y traerla ----------
+const CLAVE = "fooddraft:explicaciones-vistas";
+
+// Con eso guardado en el aparato, una pantalla que tiene una explicación. `probar(ir, guardado)`: `ir(clave, visita)` va a una pantalla y devuelve la
+// explicación tal como queda; `guardado()`, lo que hay en el aparato. Al acabar se deja lo que hubiera: esta página comparte lo guardado con la app.
+async function conGuardado(valor, probar) {
+  const antes = localStorage.getItem(CLAVE);
+  const poner = (texto) => (texto === null ? localStorage.removeItem(CLAVE) : localStorage.setItem(CLAVE, texto));
+  let ultima;
+  function DeLaPantalla({ clave, visita }) {
+    const explicacion = useExplicacion(clave, visita);
+    React.useEffect(() => { ultima = explicacion; });
+    return explicacion && React.createElement("button", { ref: explicacion.boton });
+  }
+  poner(valor);
+  try {
+    const pantalla = (clave, visita) => React.createElement(DeLaPantalla, { clave, visita });
+    return await pintar(pantalla("a", 1), (repintar) => probar(async (clave = "a", visita = 1) => {
+      await repintar(pantalla(clave, visita));
+      return ultima;
+    }, () => localStorage.getItem(CLAVE)));
+  } finally {
+    poner(antes);
+  }
+}
+const estado = (e) => (e ? `${e.abierta ? "abierta" : "quitada"} ${e.traidas}` : "no hay");
+
+const casosDeQuitarYTraer = [
+  caso("Sale hasta que se quita; quitada, no vuelve, y las demás siguen", () => conGuardado(null, async (ir, guardado) => {
+    const alLlegar = estado(await ir());
+    const sinTocar = guardado();
+    (await ir()).quitar();
+    return { alLlegar, sinTocar, quitada: estado(await ir()), guardado: guardado(), alVolver: estado(await ir("a", 3)), otra: estado(await ir("b", 4)), sinNota: estado(await ir(null, 5)) };
+  }), { alLlegar: "abierta 0", sinTocar: null, quitada: "quitada 0", guardado: '["a"]', alVolver: "quitada 0", otra: "abierta 0", sinNota: "no hay" }),
+  caso("El «?» la trae solo para esa visita, y no deshace el haberla quitado", () => conGuardado('["a"]', async (ir, guardado) => {
+    const alLlegar = estado(await ir());
+    (await ir()).ver();
+    const traida = estado(await ir());
+    (await ir()).ver();
+    return { alLlegar, traida, otraVez: estado(await ir()), guardado: guardado(), alVolver: estado(await ir("a", 2)), deNuevoAhi: (await ir("a", 2)).traidas };
+  }), { alLlegar: "quitada 0", traida: "abierta 1", otraVez: "abierta 2", guardado: '["a"]', alVolver: "quitada 0", deNuevoAhi: 0 }),
+  caso("Traída y quitada otra vez, se va, y no se apunta dos veces", () => conGuardado('["a"]', async (ir, guardado) => {
+    (await ir()).ver();
+    (await ir()).quitar();
+    return { queda: estado(await ir()), guardado: guardado() };
+  }), { queda: "quitada 0", guardado: '["a"]' }),
+  caso("Lo quitado mientras tanto en otra pestaña no se pierde", () => conGuardado(null, async (ir, guardado) => {
+    await ir();
+    localStorage.setItem(CLAVE, '["b"]');
+    (await ir()).quitar();
+    return { guardado: guardado(), otra: estado(await ir("b", 2)) };
+  }), { guardado: '["b","a"]', otra: "quitada 0" }),
+  caso("Con algo guardado que no se entiende, salen todas, y al quitar una se arregla", async () => {
+    const con = (valor) => conGuardado(valor, async (ir, guardado) => {
+      const alLlegar = estado(await ir());
+      (await ir()).quitar();
+      return `${alLlegar}, ${estado(await ir())}, ${guardado()}`;
+    });
+    return { roto: await con("["), objeto: await con('{"a":true}'), nulo: await con("null") };
+  }, { roto: 'abierta 0, quitada 0, ["a"]', objeto: 'abierta 0, quitada 0, ["a"]', nulo: 'abierta 0, quitada 0, ["a"]' }),
+  caso("Sin poder guardar en el aparato, quitar una vale hasta que se cierre la app, y quitar otra no la devuelve", () => conGuardado(null, async (ir) => {
+    const { getItem, setItem } = Storage.prototype;
+    const falla = (deVerdad) => function (clave, ...resto) {
+      if (clave === CLAVE) throw new Error("sin permiso");
+      return deVerdad.call(this, clave, ...resto);
+    };
+    Storage.prototype.getItem = falla(getItem);
+    Storage.prototype.setItem = falla(setItem);
+    try {
+      (await ir()).quitar();
+      (await ir("b", 2)).quitar();
+      return { a: estado(await ir("a", 3)), b: estado(await ir("b", 4)), c: estado(await ir("c", 5)) };
+    } finally {
+      Object.assign(Storage.prototype, { getItem, setItem });
+    }
+  }), { a: "quitada 0", b: "quitada 0", c: "abierta 0" }),
+];
+
+export const gruposExplicaciones = () => [
+  { grupo: "Explicaciones: las pantallas que tienen una", casos: casosDeLasPantallas },
+  { grupo: "Explicaciones: quitarla y traerla", casos: casosDeQuitarYTraer },
+];
