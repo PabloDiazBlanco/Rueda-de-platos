@@ -21,10 +21,12 @@ const mismoPaso = (a, b) => a.destino === b.destino && JSON.stringify(a.params) 
 const mismaPila = (a, b) => a.length === b.length && a.every((paso, i) => mismoPaso(paso, b[i]));
 const cambiarElUltimo = (pila, cambios) => [...pila.slice(0, -1), { ...pasoActual(pila), ...cambios }];
 
-// Una pestaña, una entrada del menú o un aviso pulsado: se olvida lo recorrido y debajo queda de dónde cuelga la pantalla. Así la barra de abajo
+// Una pestaña, un icono del inicio o un aviso pulsado: se olvida lo recorrido y debajo queda de dónde cuelga la pantalla. Así la barra de abajo
 // no deja un rastro de diez pestañas que recorrer hacia atrás, que es lo habitual en Android. `deNuevo`: aunque ya se esté ahí (el aviso lleva a
 // su día un menú que se dejó en otro).
+// La casita lleva a la propia base: es quitar todo lo que tiene encima, y no abrirla otra vez.
 export function empezar(pila, destino, params, antepasados, { deNuevo = false } = {}) {
+  if (destino === pila[0].destino) return alInicio(pila);
   const nueva = [pila[0], ...antepasados.map((d) => crearPaso(d, null)), crearPaso(destino, params)];
   return mismaPila(pila, nueva) && !deNuevo ? pila : nueva;
 }

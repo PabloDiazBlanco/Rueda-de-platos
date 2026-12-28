@@ -19,3 +19,7 @@ export function menuEnUso({ apuntado, completo, simple }) {
   const enUso = existentes.includes(apuntado) ? apuntado : existentes[0] || null;
   return { enUso, otro: existentes.find((nombre) => nombre !== enUso) || null };
 }
+
+// A dónde lleva «Menú de hoy»: a la pantalla del menú en uso, que ya se abre en el día en que se está, o a Menús si no hay ninguno.
+const PANTALLA_DE = { completo: "menu", simple: "menu-simple" };
+export const destinoMenuDeHoy = (menus) => PANTALLA_DE[menuEnUso(menus).enUso] || "menus-root";

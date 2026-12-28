@@ -2,7 +2,7 @@
 // qué lista de la compra se abre y en qué semana, y las cuentas del mes de Informes. Los importa validacion/tests.js. No forma parte de la app.
 // Los valores esperados se han calculado a mano antes de ejecutar los casos. Un calendario: el 28-dic-2026 es lunes, así que un menú que
 // empieza ese día acaba el domingo 10-ene-2027.
-import { menuEnUso } from "menu-en-uso";
+import { destinoMenuDeHoy, menuEnUso } from "menu-en-uso";
 import { semanaAlAbrir } from "menu-fechas";
 import { sumarMeses } from "entreno-calculo";
 import { comidasPorDiaDelMes } from "resumen-mensual";
@@ -36,6 +36,10 @@ function grupoMenuEnUso() {
       caso("Sin ningún menú, ninguna lista", () => ({
         apuntado: elige("completo", { menu: null, fecha: null }, { menu: [], fecha: null }), nada: elige(null, undefined, undefined),
       }), { apuntado: "null/null", nada: "null/null" }),
+      caso("«Menú de hoy» abre la pantalla del menú en uso, y sin ninguno, Menús", () => ({
+        completo: destinoMenuDeHoy({ apuntado: "completo", completo: ANTES, simple: DESPUES }), simple: destinoMenuDeHoy({ apuntado: "simple", completo: DESPUES, simple: ANTES }),
+        soloSimple: destinoMenuDeHoy({ apuntado: "completo", completo: null, simple: ANTES }), ninguno: destinoMenuDeHoy({ apuntado: "simple", completo: null, simple: null }),
+      }), { completo: "menu", simple: "menu-simple", soloSimple: "menu-simple", ninguno: "menus-root" }),
       // El menú empieza el lunes 28-dic: la semana 1 acaba el 3-ene y la 2 empieza el 4-ene. Acabado (desde el 11-ene) o sin fecha, la que se eligió.
       caso("En qué semana se abre: la que toca hoy; acabado o sin fecha, la última que se eligió", () => ({
         antes: semanaAlAbrir("2026-12-28", "2026-12-26", 2), primera: semanaAlAbrir("2026-12-28", "2027-01-03", 2), segunda: semanaAlAbrir("2026-12-28", "2027-01-04", 1),
