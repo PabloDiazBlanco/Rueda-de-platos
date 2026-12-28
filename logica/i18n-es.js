@@ -191,7 +191,7 @@ export default {
   "ajustes.idioma": "Idioma",
   "ajustes.notificaciones": "Notificaciones",
   "ajustes.notificaciones.avisos": "Avisos",
-  "ajustes.notificaciones.pesajePremium": "El seguimiento del peso es de Premium: sin él, el aviso llega, pero no puedes apuntar el peso.",
+  "ajustes.notificaciones.pesajePremium": "El seguimiento del peso es de Premium: sin él, este recordatorio no llega.",
   "ajustes.notificaciones.esteAparato": "En este dispositivo",
   "ajustes.filaPrivacidad": "Privacidad y políticas",
   "ajustes.filaLicencias": "Licencias",

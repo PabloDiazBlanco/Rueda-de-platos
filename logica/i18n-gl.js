@@ -187,7 +187,7 @@ export default {
   "ajustes.idioma": "Idioma",
   "ajustes.notificaciones": "Notificacións",
   "ajustes.notificaciones.avisos": "Avisos",
-  "ajustes.notificaciones.pesajePremium": "O seguimento do peso é de Premium: sen el, o aviso chega, pero non podes apuntar o peso.",
+  "ajustes.notificaciones.pesajePremium": "O seguimento do peso é de Premium: sen el, este recordatorio non chega.",
   "ajustes.notificaciones.esteAparato": "Neste dispositivo",
   "ajustes.filaPrivacidad": "Privacidade e políticas",
   "ajustes.filaLicencias": "Licenzas",

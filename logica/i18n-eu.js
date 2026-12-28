@@ -187,7 +187,7 @@ export default {
   "ajustes.idioma": "Hizkuntza",
   "ajustes.notificaciones": "Jakinarazpenak",
   "ajustes.notificaciones.avisos": "Abisuak",
-  "ajustes.notificaciones.pesajePremium": "Pisuaren jarraipena Premium-ekoa da: hori gabe, abisua iristen da, baina ezin duzu pisua apuntatu.",
+  "ajustes.notificaciones.pesajePremium": "Pisuaren jarraipena Premium-ekoa da: hori gabe, oroigarri hau ez da iristen.",
   "ajustes.notificaciones.esteAparato": "Gailu honetan",
   "ajustes.filaPrivacidad": "Pribatutasuna eta politikak",
   "ajustes.filaLicencias": "Lizentziak",

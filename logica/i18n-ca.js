@@ -187,7 +187,7 @@ export default {
   "ajustes.idioma": "Idioma",
   "ajustes.notificaciones": "Notificacions",
   "ajustes.notificaciones.avisos": "Avisos",
-  "ajustes.notificaciones.pesajePremium": "El seguiment del pes és de Premium: sense Premium, l’avís arriba, però no pots apuntar el pes.",
+  "ajustes.notificaciones.pesajePremium": "El seguiment del pes és de Premium: sense, aquest recordatori no arriba.",
   "ajustes.notificaciones.esteAparato": "En aquest dispositiu",
   "ajustes.filaPrivacidad": "Privacitat i polítiques",
   "ajustes.filaLicencias": "Llicències",

@@ -83,8 +83,8 @@ function YaLlegan({ idioma }) {
   return <Fila style={{ padding: "11px 14px" }}><div ref={texto} tabIndex={-1}><Nota estado>{t(idioma, "ajustes.esteAparato.yaLlegan")}</Nota></div></Fila>;
 }
 
-// `data`: de donde sale cuándo toca pesarse (`pesoTracking`). `premium`: a quien no lo tiene, el recordatorio de pesaje le llega igual (el servidor no
-// lo mira, functions/sendWeighInReminders.js), pero no puede apuntar el peso: se le dice.
+// `data`: de donde sale cuándo toca pesarse (`pesoTracking`). `premium`: a quien no lo tiene, el servidor no le manda el recordatorio de pesaje
+// (functions/sendWeighInReminders.js), y se le dice. El interruptor funciona igual: si se hace Premium, el aviso llega sin tocar nada.
 export function NotificacionesView({ perfil, data, premium, onSave, params, idioma }) {
   const permiso = usePermiso(idioma);
   const [recienPedido, setRecienPedido] = useState(false);

@@ -187,7 +187,7 @@ export default {
   "ajustes.idioma": "Language",
   "ajustes.notificaciones": "Notifications",
   "ajustes.notificaciones.avisos": "Reminders",
-  "ajustes.notificaciones.pesajePremium": "Weight tracking is part of Premium: without it, the reminder still arrives, but you can’t log your weight.",
+  "ajustes.notificaciones.pesajePremium": "Weight tracking is part of Premium: without it, this reminder won’t arrive.",
   "ajustes.notificaciones.esteAparato": "On this device",
   "ajustes.filaPrivacidad": "Privacy and policies",
   "ajustes.filaLicencias": "Licences",
