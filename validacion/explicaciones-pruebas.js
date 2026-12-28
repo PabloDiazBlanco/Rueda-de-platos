@@ -1,4 +1,4 @@
-// Casos de las explicaciones: qué pantallas tienen una (ui/marco/navegacion.js) y qué pasa al quitarla y al traerla (ui/comun/explicaciones-vistas.js).
+// Casos de las explicaciones y de los avisos que no se pueden quitar: qué pantallas tienen una (ui/marco/navegacion.js) y qué pasa al quitarla y al traerla (ui/comun/explicaciones-vistas.js).
 // Los importa validacion/tests.js. No forma parte de la app. Los valores esperados, a mano. A dónde va el foco, que quitada no vuelva al recargar y
 // que el título y el «?» quepan, con el navegador, en ci/pruebas-app/explicaciones.spec.mjs.
 import React from "react";
@@ -33,6 +33,43 @@ const casosDeLasPantallas = [
       sinUsar: lista(textos.filter((k) => !enUso.includes(k))),
     };
   }, { deOtroSitio: "", sinTraducir: "", sinUsar: "explicacion.quitar, explicacion.ver" }),
+];
+
+// ---------- Los avisos fijos ----------
+// Los avisos de salud y de privacidad, y la pantalla que los enseña. A mano: si uno se quita de su pantalla, o se queda traducido sin que ninguna lo
+// enseñe (le pasó a `cuerpo.informes.aviso`), sale aquí. Uno que se quite a propósito se quita también de esta lista, y es una decisión de Pablo. La
+// clave acabada en punto es de las que se completan al pintarlas.
+const AVISOS_FIJOS = {
+  "ui/peso/seguimiento.jsx": ["pesoView.hastaElCierre", "anomaliaPeso.texto", "pesoView.sinPesadasSuficientes"],
+  "ui/menu/estadisticas.jsx": ["saludPublica.titulo", "saludPublica.sobreDias", "saludPublica.calculoIncompleto"],
+  "ui/cuerpo/periodo.jsx": ["periodo.aviso", "periodo.privacidad", "periodo.permiso.entrada", "periodo.permiso.casilla"],
+  "ui/cuerpo/sueno.jsx": ["cuerpo.sueno.recomendado"],
+  "ui/cuerpo/pie-informes.jsx": ["cuerpo.inf.honestidad", "cuerpo.informes.aviso"],
+  "ui/premium/que-cocino.jsx": ["queCocino.cuotaYPrivacidad"],
+  "ui/perfil/campos.jsx": ["profileFields.formula"],
+  "ui/perfil/objetivos.jsx": ["objetivosModal.formula"],
+  "ui/perfil/preentreno.jsx": ["preentreno.recomendacion."],
+};
+const codigoDe = async (archivo) => {
+  const res = await fetch("../" + archivo, { cache: "no-cache" });
+  if (!res.ok) throw new Error(`${archivo}: ${res.status}`);
+  return res.text();
+};
+
+const casosDeLosAvisos = [
+  caso("Cada aviso de salud y de privacidad sigue escrito en su pantalla, y en los cinco idiomas", async () => {
+    const sinPantalla = [];
+    for (const [archivo, claves] of Object.entries(AVISOS_FIJOS)) {
+      const codigo = await codigoDe(archivo);
+      sinPantalla.push(...claves.filter((k) => !codigo.includes(`t(idioma, "${k}"`)));
+    }
+    const claves = Object.values(AVISOS_FIJOS).flat().filter((k) => !k.endsWith("."));
+    return { sinPantalla: lista(sinPantalla), sinTraducir: lista(IDIOMAS_DISPONIBLES.flatMap(({ key }) => claves.filter((k) => !tieneTraduccion(key, k)).map((k) => `${key}:${k}`))) };
+  }, { sinPantalla: "", sinTraducir: "" }),
+  caso("El pie de los informes está en las dos pantallas que interpretan datos del cuerpo", async () => {
+    const lleva = async (archivo) => (await codigoDe(archivo)).split("<PieInformes ").length - 1;
+    return { enCruzados: await lleva("ui/cuerpo/informes.jsx"), enConstructor: await lleva("ui/cuerpo/constructor.jsx") };
+  }, { enCruzados: 1, enConstructor: 1 }),
 ];
 
 // ---------- Quitarla y traerla ----------
@@ -115,5 +152,6 @@ const casosDeQuitarYTraer = [
 
 export const gruposExplicaciones = () => [
   { grupo: "Explicaciones: las pantallas que tienen una", casos: casosDeLasPantallas },
+  { grupo: "Explicaciones: los avisos que no se pueden quitar", casos: casosDeLosAvisos },
   { grupo: "Explicaciones: quitarla y traerla", casos: casosDeQuitarYTraer },
 ];

@@ -52,6 +52,7 @@
   "ui/cuerpo/informes.jsx",
   "ui/cuerpo/pasos.jsx",
   "ui/cuerpo/periodo.jsx",
+  "ui/cuerpo/pie-informes.jsx",
   "ui/cuerpo/sueno.jsx",
   "ui/despensa/alimentos.jsx",
   "ui/despensa/anadir.jsx",

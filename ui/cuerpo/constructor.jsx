@@ -20,6 +20,7 @@ import { idDeConstructor } from "cuerpo-diario";
 import { PremiumRequiredNotice } from "../premium/premium.jsx";
 import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
 import { TextoSuave, Chip } from "../entreno/comun.jsx";
+import { PieInformes } from "./pie-informes.jsx";
 import { AvisoMesesSinLeer } from "../entreno/ficha.jsx";
 import {
   useSerieCuerpo, GraficaMontada, Estrella, Chapa, Frase, Lectura, SelectorRango, Selector, textoPista, num, conUnidad,
@@ -281,7 +282,7 @@ export function ConstructorView({ data, datos, premium, entreno, cuerpo, idioma,
         {resultado && resultado.aviso && <Frase frase={{ tipo: "nada", corto: t(idioma, "cuerpo.cons.ojo"), texto: resultado.aviso }} />}
         {resultado && <Frase frase={resultado.frase} />}
       </section>
-      <TextoSuave style={{ fontSize: 11.5, marginTop: 10 }}>{t(idioma, "cuerpo.inf.honestidad")}</TextoSuave>
+      <PieInformes idioma={idioma} />
     </div>
   );
 }

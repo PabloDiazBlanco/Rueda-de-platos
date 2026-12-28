@@ -24,6 +24,7 @@ import {
   textoPista, num, nombreVariable,
 } from "./graficas.jsx";
 import { tituloDeMontaje } from "./constructor.jsx";
+import { PieInformes } from "./pie-informes.jsx";
 
 const SEMANAS_POR_DEFECTO = 13; // 3 meses
 const POR_ID = Object.fromEntries(INFORMES.map((it) => [it.id, it]));
@@ -240,7 +241,7 @@ export function InformesView({ data, datos, premium, entreno, cuerpo, idioma, on
         );
       })}
 
-      <TextoSuave style={{ fontSize: 11.5, marginTop: 10 }}>{t(idioma, "cuerpo.inf.honestidad")}</TextoSuave>
+      <PieInformes idioma={idioma} />
 
       {abierto && listo && (
         <HojaInforme it={abierto} serie={serie} objetivos={objetivos} entreno={entreno} cuerpo={cuerpo} idioma={idioma} onCerrar={() => setAbierto(null)} />
