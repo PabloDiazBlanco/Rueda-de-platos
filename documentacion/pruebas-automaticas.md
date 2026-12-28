@@ -161,7 +161,7 @@ de la app» y «Cobertura y mutación», abajo):
    (sin publicar), para que un fallo se vea antes de llegar a `main`.
 5. **ESLint** (menos de un minuto): primero las pruebas de las reglas (`npm run test:eslint`) y después ESLint
    sobre todo el repositorio (`npm run lint`). Corren las dos aunque falle la primera. Lo que mira, abajo.
-6. **Pruebas de la app** (`npm run app`, unos minutos): la app con sesión contra los emuladores de Auth y Firestore,
+6. **Pruebas de la app** (`npm run app`, entre 23 y 26 minutos): la app con sesión contra los emuladores de Auth y Firestore,
    con dos aparatos y sin conexión. Guarda siempre su informe, con un vídeo de cada ventana. Lo que mira, abajo.
 7. **Mutación de lo nuevo** (`npm run mutacion`, solo en las ramas; de segundos a unos minutos, según lo que cambie la
    rama en `logica/`): Stryker cambia a propósito las líneas nuevas y pasa `validacion/` con cada cambio. Informa y no
@@ -555,7 +555,7 @@ ver si la prueba hace lo mismo que la prueba a mano (el punto de decisión de 15
 aparato al otro tiene 20 s (a mano, «unos segundos»), y abrir la app, 30 s; cada prueba, 5 minutos como mucho. Las que
 apuntan algo «de hoy» (una comida, una pesada, un entreno, una noche) y lo buscan después: si faltan menos de 3 minutos
 para la medianoche de España, esperan a que pase (`noCruzarMedianoche`), para no apuntar un día y buscar en el siguiente.
-Toda la tanda tarda unos 7-9 minutos, en el ordenador y en GitHub.
+En GitHub, toda la tanda tarda entre 23 y 26 minutos. El trabajo tiene 45: con menos, unas pocas pruebas más o un día lento la cortarían a medias.
 
 ## Cobertura y mutación
 
