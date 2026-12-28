@@ -11,6 +11,8 @@ import { BotonDelInicio, CuadroDeColor, Icono, LADO, PuntoRojo } from "./icono.j
 import { COLOR_CARPETA, SOMBRA } from "./tema.js";
 
 const MINIATURAS = 4;
+// Lo de detrás de una carpeta abierta se desenfoca: su título cae sobre los nombres de los iconos, y letra sobre letra no se lee.
+const DESENFOQUE = "blur(7px)";
 
 // `iconos`: los de dentro. `marcasDe(icono)`: `{ aviso, candado }`. La carpeta lleva el punto rojo si lo lleva alguno de los suyos.
 export function CarpetaCerrada({ carpeta, iconos, marcasDe, idioma, onAbrir }) {
@@ -53,7 +55,10 @@ export function CarpetaAbierta({ carpeta, iconos, marcasDe, boton, idioma, onCer
     <div
       className="velo-carpeta"
       onClick={onCerrar}
-      style={{ position: "fixed", inset: 0, zIndex: 45, display: "flex", overflowY: "auto", overscrollBehavior: "contain", padding: "16px 17px 36px", background: COLOR_CARPETA.velo }}
+      style={{
+        position: "fixed", inset: 0, zIndex: 45, display: "flex", overflowY: "auto", overscrollBehavior: "contain", padding: "16px 17px 36px",
+        background: COLOR_CARPETA.velo, WebkitBackdropFilter: DESENFOQUE, backdropFilter: DESENFOQUE,
+      }}
     >
       <div
         ref={hoja}

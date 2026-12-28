@@ -28,7 +28,7 @@ export const COLOR_ICONO = {
 export const COLOR_CARPETA = {
   borde: "#d5cdb4",
   hoja: "#f6f2e6", // la carpeta abierta
-  velo: "rgba(31,49,38,0.52)", // lo que oscurece el resto
+  velo: "rgba(31,49,38,0.62)", // lo que oscurece el resto, que además se desenfoca (`DESENFOQUE`, carpeta.jsx)
 };
 
 export const COLOR_AVISO = "#c2452d"; // el punto rojo
