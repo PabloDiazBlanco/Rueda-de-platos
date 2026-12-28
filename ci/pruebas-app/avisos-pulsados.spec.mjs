@@ -6,7 +6,7 @@
 // envío (FCM no tiene emulador; la forma del mensaje la miran las pruebas de functions/), la bandeja de avisos (Chromium sin pantalla no
 // da permiso de notificaciones, así que se apunta lo que se manda enseñar) y el dedo: un toque hecho desde una prueba no deja abrir ni
 // poner delante una ventana, y también se apunta. Que el móvil enseñe uno y abra la app lo prueba una persona.
-import { test, expect, APP, boton, crearCuentaVerificada, entrar, hacerAlta, enLaApp, irA, salirSinGuardar, estoyEnLaSemana, dejarListaSinConexion, filaComida, campo, noCruzarMedianoche, hoyEnEspana, masDias, nombreDelDia, LLEGA_EN, ABRE_EN } from "./ayudas-app.mjs";
+import { test, expect, APP, boton, crearCuentaVerificada, entrar, hacerAlta, enLaApp, icono, irA, salirSinGuardar, estoyEnLaSemana, dejarListaSinConexion, filaComida, campo, noCruzarMedianoche, hoyEnEspana, masDias, nombreDelDia, LLEGA_EN, ABRE_EN } from "./ayudas-app.mjs";
 
 // Lo que llega al aparato cuando functions/buzonAvisos.js manda un aviso.
 const mensaje = (titulo, tag, dia) => ({ from: "1", notification: { title: titulo, body: "Texto", tag }, data: dia ? { tag, dia } : { tag } });
@@ -59,7 +59,7 @@ async function conAvisos(aparato, pagina) {
 }
 
 const elDia = (pagina, fecha) => pagina.getByRole("button", { name: new RegExp(`^${nombreDelDia(fecha)}( \\(hoy\\))?$`) });
-const enPeso = (pagina) => expect(pagina.getByRole("button", { name: "Peso", exact: true })).toHaveAttribute("aria-current", "page", { timeout: ABRE_EN });
+const enPeso = (pagina) => expect(icono(pagina.getByRole("navigation"), "Peso")).toHaveAttribute("aria-current", "page", { timeout: ABRE_EN });
 const PESAJE = mensaje("Toca pesarse", "recordatorio-pesaje");
 const descongelar = (dia) => mensaje("¿Algo que descongelar?", "aviso-descongelar", dia);
 
@@ -103,6 +103,7 @@ test("Un aviso sale una sola vez, y al pulsarlo se abre su pantalla", async ({ a
   expect(new URL(a.url()).search + new URL(a.url()).hash).toBe("?emulador=1");
   await a.reload();
   await enLaApp(a);
+  await icono(a, "Menú de hoy").click();
   await expect(elDia(a, hoyEnEspana())).toHaveAttribute("aria-pressed", "true");
 
   // 3. Con la app abierta en un entreno, el de pesaje la pone delante, en el peso. El entreno sigue en su pastilla.
@@ -267,11 +268,11 @@ test("Un aviso pulsado con la app cargando o sin sesión no se pierde", async ({
 
   // 1. Recién recargada: la página está leída, pero la app aún no se ha montado.
   await a.reload({ waitUntil: "domcontentloaded" });
-  await expect(a.getByRole("button", { name: "Abrir menú" })).toHaveCount(0);
+  await expect(a.getByRole("banner")).toHaveCount(0);
   await llegaYSeToca(PESAJE);
   await enPeso(a);
 
-  // 2. En la pantalla de entrar: al entrar, a su pantalla. Una sola vez: al recargar, la app se abre en el menú.
+  // 2. En la pantalla de entrar: al entrar, a su pantalla. Una sola vez: al recargar, la app se abre en el inicio.
   await irA(a, "Ajustes");
   await boton(a, "Cerrar sesión").click();
   await boton(a, "Cerrar sesión").last().click();
@@ -284,7 +285,7 @@ test("Un aviso pulsado con la app cargando o sin sesión no se pierde", async ({
   await enPeso(a);
   await a.reload();
   await enLaApp(a);
-  await expect(a.getByRole("button", { name: "Peso", exact: true })).toHaveCount(0);
+  await expect(icono(a, "FitDraft")).toBeVisible();
 
   await aparatos.comprobarAlFinal();
 });

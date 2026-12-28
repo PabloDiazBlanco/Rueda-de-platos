@@ -69,10 +69,10 @@ test("S2b, prueba 1: el perfil desde dos aparatos, con el formulario abierto en 
   await irA(b, "Ajustes");
   await b.getByRole("button", { name: /Español/ }).click();
   await b.getByRole("button", { name: /English/ }).click();
-  await expect(a.getByRole("heading", { name: "Your account", exact: true })).toBeVisible({ timeout: LLEGA_EN });
+  await expect(a.getByRole("heading", { name: "Your details", exact: true })).toBeVisible({ timeout: LLEGA_EN });
   await b.getByRole("button", { name: /English/ }).click();
   await b.getByRole("button", { name: /Español/ }).click();
-  await expect(a.getByRole("heading", { name: "Tu cuenta", exact: true })).toBeVisible({ timeout: LLEGA_EN });
+  await expect(a.getByRole("heading", { name: "Tus datos", exact: true })).toBeVisible({ timeout: LLEGA_EN });
   await expect.poll(async () => (await perfilEnElEmulador(cuenta.uid))?.idioma, { timeout: LLEGA_EN }).toBe("es");
 
   await aparatos.comprobarAlFinal();

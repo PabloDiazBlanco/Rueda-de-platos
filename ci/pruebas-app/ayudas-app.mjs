@@ -380,8 +380,8 @@ export async function entrar(pagina, cuenta) {
   await boton(pagina, "Iniciar sesión").click();
 }
 
-// La app abierta y cargada (con sesión y el alta hecha): el botón del menú lateral de la cabecera.
-export const enLaApp = (pagina) => expect(pagina.getByRole("button", { name: "Abrir menú" })).toBeVisible({ timeout: ABRE_EN });
+// La app abierta y cargada (con sesión y el alta hecha): la cabecera con el título de la pantalla.
+export const enLaApp = (pagina) => expect(pagina.getByRole("banner").getByRole("heading", { level: 1 })).toBeVisible({ timeout: ABRE_EN });
 
 // Deja una pestaña como la de un aparato donde la app ya se ha abierto antes, para poder recargarla sin conexión: la
 // recarga una vez con conexión cuando el service worker ya la controla. El service worker (sw.js) guarda cada archivo al
@@ -493,35 +493,40 @@ export async function hacerAlta(pagina) {
   await expect(boton(pagina, "Vamos allá")).toBeHidden();
 }
 
-// Una pantalla del menú lateral (☰), por su nombre: «Menú completo», «Ajustes»... El menú lateral solo trae desplegado el
-// grupo del área en la que se está (ui/marco/menu-lateral.jsx): desde Ajustes, «Menú completo» está dentro de «FoodDraft»,
-// plegado. Si la pantalla no se ve, se despliegan los grupos plegados («Mostrar opciones») de uno en uno hasta que salga,
-// como haría una persona, sin abrir más de los necesarios (con todos abiertos, un nombre podría salir dos veces). Se busca
-// solo dentro del menú (la caja de su botón «Cerrar menú»): la barra de abajo tiene pestañas con los mismos nombres
-// («Catálogo», «Rutinas»...), detrás del velo del menú (15b-3b).
-//
-// Las que no están en el menú se abren como lo haría una persona: la pantalla de la que cuelgan y, en ella, su tarjeta (`EN_UNA_TARJETA`).
-const EN_UNA_TARJETA = {
-  "Tus datos": "Perfil", "Objetivo y actividad": "Perfil", "Tus objetivos": "Perfil", "Reparto de comidas": "Perfil", "Tus etapas": "Perfil",
-  "Limpieza y casa": "Compra", "Compartir la app": "Ayuda",
+// Una pantalla por su nombre, «Menú completo», «Ajustes»..., como la abriría una persona desde cualquier sitio: la casita, su carpeta si está en
+// una, su icono y, si no tiene icono propio, la pantalla de la que cuelga y su tarjeta. Solo aquí se sabe por dónde se llega a cada una.
+const EN_UNA_CARPETA = {
+  "Menús": "Nutrición", "¿Qué tengo?": "Nutrición", "Compra": "Nutrición", "¿Qué cocino?": "Nutrición", "Platos": "Nutrición", "Combinaciones": "Nutrición", "Catálogo": "Nutrición",
+  "Entrenar": "FitDraft", "Rutinas": "FitDraft", "Ejercicios": "FitDraft", "Historial": "FitDraft", "Progreso": "FitDraft",
+  "Peso": "Cuerpo", "Sueño": "Cuerpo", "Pasos": "Cuerpo",
 };
+const EN_UNA_TARJETA = {
+  "Menú completo": "Menús", "Menú simple": "Menús", "Macros": "Platos", "Comidas especiales": "Platos", "Limpieza y casa": "Compra",
+  "Nutrición": "Informes", "Entreno": "Informes", "Cruzados": "Informes",
+  "Tus datos": "Perfil", "Objetivo y actividad": "Perfil", "Tus objetivos": "Perfil", "Reparto de comidas": "Perfil", "Tus etapas": "Perfil",
+  "Compartir la app": "Ayuda",
+};
+const literal = (texto) => texto.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+// Un icono del inicio o una pestaña. Su nombre puede llevar más detrás: «Peso, premium», «¿Qué tengo?, hay algo que se acaba».
+export const icono = (contenedor, nombre) => contenedor.getByRole("button", { name: new RegExp(`^${literal(nombre)}(,|$)`) });
+export const casita = (pagina) => boton(pagina, "Ir al inicio");
+export const abrirCarpeta = (pagina, nombre) => boton(pagina, new RegExp(`^${literal(nombre)}, carpeta`)).click();
 
-export async function irA(pagina, pantalla) {
+// `sinGuardar`: en la pantalla de la que se sale hay algo a medias. Se comprueba que la app pregunta, y se sale.
+export async function irA(pagina, pantalla, { sinGuardar = false } = {}) {
   const raiz = EN_UNA_TARJETA[pantalla];
   if (raiz) {
-    await irA(pagina, raiz);
+    await irA(pagina, raiz, { sinGuardar });
     // El nombre del botón de una tarjeta lleva también su dibujo o su descripción: vale con que contenga el de la pantalla.
-    await pagina.getByRole("main").getByRole("button", { name: new RegExp(pantalla) }).click();
+    await pagina.getByRole("main").getByRole("button", { name: new RegExp(literal(pantalla)) }).click();
     return;
   }
-  await pagina.getByRole("button", { name: "Abrir menú" }).click();
-  const menu = pagina.getByRole("button", { name: "Cerrar menú", exact: true }).locator("xpath=..");
-  const destino = menu.getByRole("button", { name: pantalla, exact: true });
-  const plegados = menu.getByRole("button", { name: "Mostrar opciones", exact: true });
-  // El menú está abierto cuando se ven las flechas de sus grupos (abiertas o plegadas).
-  await expect(menu.getByRole("button", { name: /^(Mostrar|Ocultar) opciones$/ }).first()).toBeVisible();
-  while (!(await destino.isVisible()) && (await plegados.count()) > 0) await plegados.first().click();
-  await destino.click();
+  await enLaApp(pagina);
+  if (await casita(pagina).isVisible()) await casita(pagina).click();
+  if (sinGuardar) await salirSinGuardar(pagina);
+  const carpeta = EN_UNA_CARPETA[pantalla];
+  if (carpeta) await abrirCarpeta(pagina, carpeta);
+  await icono(carpeta ? pagina.getByRole("dialog", { name: carpeta, exact: true }) : pagina, pantalla).click();
 }
 
 // Al irse de una pantalla con algo a medias, la app pregunta. Aquí se comprueba que lo hace, y se sale.

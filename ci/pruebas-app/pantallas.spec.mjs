@@ -1,12 +1,12 @@
 // Cada pantalla en su sitio (inicio nuevo, parte 1b; documentacion/navegacion.md): Compra, Informes, Perfil, Pasos, Platos, Catálogo y Ayuda,
 // recorridas como lo haría una persona. Lo que hace cada una por dentro lo prueban los demás archivos; aquí, que se llega a todo, que enseña lo
 // suyo y que se vuelve a donde se estaba.
-import { test, expect, crearCuentaVerificada, entrar, hacerAlta, enLaApp, irA, boton, estoyEnLaSemana, noCruzarMedianoche } from "./ayudas-app.mjs";
+import { test, expect, crearCuentaVerificada, entrar, hacerAlta, enLaApp, icono, irA, boton, estoyEnLaSemana, noCruzarMedianoche } from "./ayudas-app.mjs";
 
 const jueves = (pagina) => pagina.getByRole("button", { name: /^Jueves( \(hoy\))?$/ });
 const LISTA = "🛒 Lista de la compra";
 const titulo = (pagina, nombre) => pagina.getByRole("main").getByRole("heading", { name: nombre, exact: true });
-const pestana = (pagina, nombre) => pagina.getByRole("navigation").getByRole("button", { name: nombre, exact: true });
+const pestana = (pagina, nombre) => icono(pagina.getByRole("navigation"), nombre);
 const enLaPestana = (pagina, nombre) => expect(pestana(pagina, nombre)).toHaveAttribute("aria-current", "page");
 const tarjeta = (pagina, nombre) => pagina.getByRole("main").getByRole("button", { name: new RegExp(`^${nombre}`) });
 
@@ -96,10 +96,11 @@ test("Compra: abre la lista del último menú usado, y al volver el menú está 
   await expect(titulo(a, "Menú completo")).toBeVisible();
 
   // 6. Lo que la app ya no usa se borra del aparato al abrirla.
-  await a.evaluate(() => localStorage.setItem("fooddraft:resumen-lado", "entreno"));
+  const DE_ANTES = ["fooddraft:resumen-lado", "fooddraft:ultima-pantalla"];
+  await a.evaluate((claves) => claves.forEach((clave) => localStorage.setItem(clave, "algo")), DE_ANTES);
   await a.reload();
   await enLaApp(a);
-  expect(await a.evaluate(() => localStorage.getItem("fooddraft:resumen-lado"))).toBeNull();
+  expect(await a.evaluate((claves) => claves.filter((clave) => localStorage.getItem(clave) !== null), DE_ANTES)).toEqual([]);
 
   await aparatos.comprobarAlFinal();
 });
@@ -154,7 +155,7 @@ test("Informes, Perfil, Platos, Catálogo, Pasos y Ayuda: se llega a todo y se v
   await boton(a, "← Perfil").click();
   await verYVolver("Objetivo y actividad", boton(a, "Guardar cambios"), "Perfil");
   await verYVolver("Reparto de comidas", boton(a, "Guardar cambios"), "Perfil");
-  await verYVolver("Tus etapas", titulo(a, "Tus etapas"), "Perfil");
+  await verYVolver("Tus etapas", a.getByRole("main").getByRole("button", { name: /^Mantenimiento/ }), "Perfil");
 
   // 4. Pasos tiene su pestaña en Cuerpo, y Ayuda lleva a Compartir.
   await irA(a, "Pasos");

@@ -8,7 +8,7 @@
 // - S1b, prueba 5 (la que nunca se hizo): las estrellas de los informes, de un aparato al otro y sin conexión.
 
 import {
-  test, expect, cuentaEnDosAparatos, darPremium, irA, salirSinGuardar, boton, botonIcono, indicadorGuardado, leerClave, hoyEnEspana,
+  test, expect, cuentaEnDosAparatos, darPremium, irA, boton, botonIcono, indicadorGuardado, leerClave, hoyEnEspana,
   noCruzarMedianoche, DATOS, LLEGA_EN, AVISO_DESCARTADA, ERRORES_SIN_CONEXION, PROYECTO,
 } from "./ayudas-app.mjs";
 
@@ -19,11 +19,11 @@ test("S2b, prueba 2 (premium): las pesadas desde dos aparatos, una sin conexión
   await noCruzarMedianoche();
   const { cuenta, A, a, b } = await cuentaEnDosAparatos(aparatos);
   await darPremium(cuenta.uid);
-  for (const pagina of [a, b]) await irA(pagina, "Registro de peso");
+  for (const pagina of [a, b]) await irA(pagina, "Peso");
   const pesoDeHoy = (pagina) => pagina.getByLabel(/peso de hoy/i);
 
   // Una cuenta nueva se pesa 3 veces por semana, los lunes, miércoles y viernes (DIAS_SUGERIDOS_PESO, logica/peso.js), y
-  // esos días «Registro de peso» se abre con el aviso «Hoy toca pesarte» encima de toda la pantalla: tapa «Guardar». Se
+  // esos días «Peso» se abre con el aviso «Hoy toca pesarte» encima de toda la pantalla: tapa «Guardar». Se
   // cierra con «Vale» en los dos, como haría una persona; los demás días no sale. Los dos aparatos lo abren antes de que
   // ninguno lo cierre: cerrarlo es un cambio de la cuenta (`recordatorioDescartadoFecha`), y un aparato que abriera la
   // pantalla después ya no lo enseñaría. Por eso se espera la pantalla en los dos antes de cerrar nada: la de B se monta
@@ -168,8 +168,7 @@ test("S2b, prueba 9 (premium): «¿Qué cocino?» → «Guardar como plato cerra
   await boton(a, "Guardar").click();
   await expect(a.getByPlaceholder("Ej: Salmón")).toBeHidden();
   for (const pagina of [a, b]) {
-    await irA(pagina, "Comidas especiales");
-    if (pagina === a) await salirSinGuardar(a); // las recetas siguen en pantalla, y pedirlas otra vez gasta cuota
+    await irA(pagina, "Comidas especiales", { sinGuardar: pagina === a }); // en A, las recetas siguen en pantalla, y pedirlas otra vez gasta cuota
     await boton(pagina, "Platos cerrados").click();
     await expect(pagina.getByText("Huevos con arroz y tomate", { exact: true })).toBeVisible({ timeout: LLEGA_EN });
     await expect(pagina.getByText("Grupo · 1× cada 2 semanas", { exact: true })).toBeVisible();
@@ -193,8 +192,7 @@ test("S2b, prueba 9 (premium): «¿Qué cocino?» → «Guardar como plato cerra
   await boton(a, "Guardar").click();
   await expect(a.getByPlaceholder("Ej: Salmón")).toBeHidden();
   for (const pagina of [a, b]) {
-    await irA(pagina, "Comidas especiales");
-    if (pagina === a) await salirSinGuardar(a); // las recetas siguen en pantalla, y pedirlas otra vez gasta cuota
+    await irA(pagina, "Comidas especiales", { sinGuardar: pagina === a }); // en A, las recetas siguen en pantalla, y pedirlas otra vez gasta cuota
     await boton(pagina, "Platos cerrados").click();
     // Con dos grupos, cada plato saldría dos veces (una por tarjeta): primero se espera a que llegue, y después se cuenta.
     await expect(pagina.getByText("Segundo plato cerrado", { exact: true }).first()).toBeVisible({ timeout: LLEGA_EN });

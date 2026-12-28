@@ -22,8 +22,8 @@ async function salirYVolver(pagina) {
   }
 }
 const haceDias = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
-// La tarjeta «Tus etapas» y el botón de una de ellas.
-const tarjeta = (pagina) => pagina.getByRole("region", { name: "Tus etapas" });
+// La lista de «Tus etapas» y el botón de una de ellas.
+const tarjeta = (pagina) => pagina.getByRole("main").getByRole("list").first();
 const etapa = (pagina, nombre) => tarjeta(pagina).getByRole("button", { name: new RegExp(`^${nombre}`) });
 
 test("Historial de decisiones: el alta y cada cambio con su fecha, en los dos aparatos, y «Tus etapas»", async ({ aparatos }) => {

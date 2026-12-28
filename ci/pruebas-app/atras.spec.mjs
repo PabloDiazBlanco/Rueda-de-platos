@@ -5,7 +5,7 @@
 // `page.goBack()` no. Por eso cada aparato cuenta las que se crean sin un toque después del último «atrás», y tiene que haber cero. El gesto en
 // un móvil lo prueba una persona.
 import {
-  test, expect, crearCuentaVerificada, darPremium, entrar, hacerAlta, enLaApp, irA, boton, campo, estoyEnLaSemana, filaComida, noCruzarMedianoche, LLEGA_EN, APP, ABRE_EN,
+  test, expect, crearCuentaVerificada, darPremium, entrar, hacerAlta, enLaApp, irA, abrirCarpeta, casita, icono, boton, campo, estoyEnLaSemana, filaComida, noCruzarMedianoche, LLEGA_EN, APP, ABRE_EN,
 } from "./ayudas-app.mjs";
 
 const PREGUNTA = "¿Salir sin guardar?";
@@ -44,10 +44,11 @@ const atras = (pagina, veces = 1) => pagina.evaluate(async (n) => {
 const ningunaSinTocar = async (pagina) => expect(await pagina.evaluate(() => window.__sinTocar)).toBe(0);
 
 const pregunta = (pagina) => pagina.getByText(PREGUNTA, { exact: true });
-const enLaPestana = (pagina, nombre) => expect(boton(pagina, nombre)).toHaveAttribute("aria-current", "page");
-// La app abre en el menú, sin ninguna flecha: es lo que queda debajo de todo.
+const enLaPestana = (pagina, nombre, opciones) => expect(icono(pagina.getByRole("navigation"), nombre)).toHaveAttribute("aria-current", "page", opciones);
+// La app abre en el inicio, sin casita ni flecha: es lo que queda debajo de todo.
 async function enLaBase(pagina) {
-  await enLaPestana(pagina, "Menús");
+  await expect(icono(pagina, "FitDraft")).toBeVisible();
+  await expect(casita(pagina)).toHaveCount(0);
   await expect(pagina.getByRole("button", { name: /^← / })).toHaveCount(0);
 }
 async function abrirEntrenar(pagina) {
@@ -81,7 +82,7 @@ async function rutinaAMedias(pagina) {
   return nombre;
 }
 
-test("Atrás: una ventana, una pantalla cada vez, y al final se sale; al recargar se empieza en el menú", async ({ aparatos }) => {
+test("Atrás: una ventana, una pantalla cada vez, y al final se sale; al recargar se empieza en el inicio", async ({ aparatos }) => {
   const cuenta = await crearCuentaVerificada();
   const a = await abrir(aparatos);
   await entrar(a, cuenta);
@@ -109,17 +110,21 @@ test("Atrás: una ventana, una pantalla cada vez, y al final se sale; al recarga
   await enLaBase(a);
   await ningunaSinTocar(a);
 
-  // 2. La flecha hace lo mismo, y el menú lateral también se cierra con «atrás».
+  // 2. La flecha hace lo mismo. La casita vuelve al inicio de golpe, y una carpeta abierta se cierra con «atrás», sin salir de él.
   await hastaProteinas();
   await boton(a, "← Macros").click();
   await expect(boton(a, "← Platos")).toBeVisible();
-  await a.getByRole("button", { name: "Abrir menú" }).click();
-  await expect(boton(a, "Cerrar menú")).toBeVisible();
+  await casita(a).click();
+  await enLaBase(a);
+  await abrirCarpeta(a, "Nutrición");
+  await expect(a.getByRole("dialog", { name: "Nutrición" })).toBeVisible();
   await atras(a);
-  await expect(boton(a, "Cerrar menú")).toHaveCount(0);
-  await expect(boton(a, "← Platos")).toBeVisible();
+  await expect(a.getByRole("dialog")).toHaveCount(0);
+  await enLaBase(a);
 
   // 3. Escape cierra una ventana, pero no sale de la pantalla.
+  await irA(a, "Platos");
+  await a.getByRole("button", { name: /^Macros/ }).click();
   await a.getByRole("button", { name: /^Proteínas/ }).click();
   await boton(a, "Añadir proteína").click();
   await a.keyboard.press("Escape");
@@ -127,7 +132,7 @@ test("Atrás: una ventana, una pantalla cada vez, y al final se sale; al recarga
   await a.keyboard.press("Escape");
   await expect(boton(a, "← Macros")).toBeVisible();
 
-  // 4. Un aviso pulsado olvida lo recorrido: detrás queda solo el menú.
+  // 4. Un aviso pulsado olvida lo recorrido: detrás queda solo el inicio.
   await a.evaluate(() => {
     window.avisoPulsado = { aviso: "recordatorio-pesaje" };
     window.dispatchEvent(new Event("aviso-pulsado"));
@@ -146,7 +151,7 @@ test("Atrás: una ventana, una pantalla cada vez, y al final se sale; al recarga
   await enLaBase(a);
   expect(new URL(a.url()).hash).toBe("");
 
-  // 5. Recargar en el tercer paso: se empieza en el menú, y un «atrás» ya sale de la app.
+  // 5. Recargar en el tercer paso: se empieza en el inicio, y un «atrás» ya sale de la app.
   await hastaProteinas();
   await a.reload();
   await enLaApp(a);
@@ -154,11 +159,11 @@ test("Atrás: una ventana, una pantalla cada vez, y al final se sale; al recarga
   await ningunaSinTocar(a);
   await expect.poll(() => a.evaluate(() => window.history.state.fooddraft.paso)).toBe(0);
   await a.goBack();
-  await expect(a.getByRole("button", { name: "Abrir menú" })).toHaveCount(0);
+  await expect(a.getByRole("banner")).toHaveCount(0);
 
   // 6. Abierta desde un aviso: hay una pantalla que deshacer sin que nadie haya tocado nada. La entrada se crea con el primer toque, no antes.
   await a.goto(`${APP}#aviso=recordatorio-pesaje&dia=`);
-  await expect(boton(a, "Peso")).toHaveAttribute("aria-current", "page", { timeout: ABRE_EN });
+  await enLaPestana(a, "Peso", { timeout: ABRE_EN });
   await a.waitForTimeout(700);
   const entradas = () => a.evaluate(() => ({ creadas: window.__creadas, sinTocar: window.__sinTocar, paso: window.history.state.fooddraft.paso }));
   expect(await entradas()).toEqual({ creadas: 0, sinTocar: 0, paso: 0 });
@@ -205,7 +210,7 @@ test("Atrás con algo a medias: pregunta antes de perderlo, y no pregunta al gua
   await boton(a, "Salir").click();
   await expect(boton(a, "Nueva rutina")).toBeVisible();
 
-  //    Al guardar no pregunta, y vuelve a la lista de la que salió: detrás, solo el menú.
+  //    Al guardar no pregunta, y vuelve a la lista de la que salió: detrás, solo el inicio.
   await boton(a, "Nueva rutina").click();
   await nombre.fill("Pierna");
   await boton(a, "Guardar").click();
@@ -349,7 +354,7 @@ test("Sin nada cambiado no se pregunta, aunque el formulario esté abierto", asy
   await expect(pregunta(a)).toHaveCount(0);
 
   // 2. Pausar el ciclo de peso: el motivo es opcional, y con el hueco vacío no hay nada que perder.
-  await irA(a, "Registro de peso");
+  await irA(a, "Peso");
   await expect(a.getByLabel("Peso de hoy")).toBeVisible({ timeout: LLEGA_EN });
   if (await boton(a, "Vale").isVisible()) await boton(a, "Vale").click(); // «Hoy toca pesarte», que solo sale algunos días
   await a.getByLabel("Peso de hoy").fill("75");
