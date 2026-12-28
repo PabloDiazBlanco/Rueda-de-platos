@@ -163,7 +163,7 @@ test("Informes, Perfil, Platos, Catálogo, Pasos y Ayuda: se llega a todo y se v
   await expect(a.getByLabel("Pasos de hoy")).toBeVisible();
   await irA(a, "Ayuda");
   await tarjeta(a, "Compartir la app").click();
-  await expect(a.getByText(/pasarle este enlace/)).toBeVisible();
+  await expect(boton(a, "Copiar enlace")).toBeVisible();
   await boton(a, "← Ayuda").click();
   await expect(a.getByText("draftedfood@gmail.com", { exact: false })).toBeVisible();
 
