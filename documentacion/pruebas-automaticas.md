@@ -466,11 +466,14 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
 - `a-tu-gusto.spec.mjs` (`navegacion.md`, «El inicio a tu gusto»): mirar no escribe nada; el fondo se ve en el inicio y en ninguna otra pantalla, sigue
   al recargar y llega al otro aparato, también cambiado sin conexión; volver a como estaba lo quita en los dos y no toca nada más; un orden de los
   iconos ya guardado se respeta; el apartado cabe a 320 px en los cinco idiomas; y con el teclado se ve en qué fondo se está.
-- `ventanas.spec.mjs` (`navegacion.md`, «Las ventanas y las páginas del inicio»): con 25 iconos, en cuatro pantallas y con un entreno en curso, ninguna se
-  desplaza hacia abajo y se llega a todos, salvo tumbado y con el entreno, que sí se desplaza y no va y viene; la página se recuerda al volver y al
-  girar dos veces, y mirar no guarda nada; el teclado, los puntos y las dos flechas; y el dedo, con la letra grande. La app no tiene tantos iconos: los que
-  faltan los añade la prueba a `navegacion.js` al servirlo, y por eso va sin service worker. **El dedo va por el protocolo del navegador** (CDP) y se
-  para antes de levantarse: con impulso, el navegador sin pantalla se queda a medio camino, también sin nada de la app.
+- `ventanas.spec.mjs` (`navegacion.md`, «Las ventanas y las páginas del inicio»): con 25 iconos, en cuatro pantallas, ninguna se desplaza hacia abajo y se
+  llega a todos; tampoco con un entreno en curso, con el aviso de la política ni con la letra grande. La excepción, tumbado y con el entreno: sí se
+  desplaza, y no va y viene. Con lo de siempre, una página y ni un punto.
+- `pasar-pagina.spec.mjs` (el mismo apartado): la página se recuerda al volver y al girar dos veces, y mirar no guarda nada; el teclado, los puntos y las dos
+  flechas; y el dedo, **por el protocolo del navegador** (CDP), que se para antes de levantarse: con impulso, el navegador sin pantalla se queda a medio
+  camino, también sin nada de la app.
+- Las dos comparten `ayudas-ventanas.mjs`. La app no tiene tantos iconos que poner: los que faltan los añade la prueba a `navegacion.js` al servirlo, y por
+  eso van sin service worker.
 - `explicaciones.spec.mjs` (`navegacion.md`, «Las explicaciones»): la nota se quita con la ×, no vuelve al recargar y el «?» la trae desde el final de
   una lista larga; a dónde va el foco cada vez, también con el teclado; en Peso, que lo que cuida de la salud no se va con ella; y a 320 px, que cada
   título cabe al lado del «?» en los cinco idiomas. Y que la nota de la lista de limpieza, quitada bajo el fregadero, tampoco sale en su pantalla.
