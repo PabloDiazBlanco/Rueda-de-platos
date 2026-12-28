@@ -1,9 +1,9 @@
 // ---------- ui/ajustes/compartir.jsx ----------
-// Pantallas sencillas del menú lateral: Compartir, Ayuda y comentarios, y Documentos.
+// Ayuda (escribirnos un correo) y, desde ella, Compartir la app.
 import React, { useState } from "react";
-import { Sparkles, AlertCircle, Link2, FileText, Share2, Mail, Lightbulb, Globe, Lock, Dumbbell } from "lucide-react";
+import { Sparkles, AlertCircle, Link2, Share2, Mail, Lightbulb, Globe, Lock, Dumbbell } from "lucide-react";
 import { t } from "i18n";
-import { SectionIntro } from "../comun/tarjetas.jsx";
+import { SectionIntro, TarjetaFila } from "../comun/tarjetas.jsx";
 import { FUENTE_TEXTO, FUENTE_MONO } from "../estilos.js";
 
 // ---------- Compartir ----------
@@ -70,7 +70,7 @@ export function CompartirView({ idioma }) {
   );
 }
 
-// ---------- Ayuda y comentarios ----------
+// ---------- Ayuda ----------
 // Cada categoría abre el cliente de correo del propio dispositivo (mailto:) con el asunto ya
 // puesto — deliberadamente así de simple: nada de backend, ni Cloud Function, ni servicio de envío
 // de correo de terceros, coherente con que functions/ hoy solo tiene lo justo (Stripe y Gemini).
@@ -89,7 +89,7 @@ const FEEDBACK_CATEGORIAS = [
 // `ejercicio` (opcional): { id, nombre } cuando se llega desde la ficha de un ejercicio («¿Datos erróneos
 // o que faltan?»). Entonces sale arriba una tarjeta destacada que abre el correo con el ejercicio, su id y
 // el idioma ya escritos, para no tener que preguntar «¿cuál?». No abre el correo sola: lo decide el usuario.
-export function FeedbackView({ idioma, ejercicio }) {
+export function FeedbackView({ idioma, ejercicio, onCompartir }) {
   function abrirCorreo(key, claveCuerpo, vars) {
     const asunto = encodeURIComponent(t(idioma, `feedback.${key}.asunto`));
     const cuerpo = encodeURIComponent(t(idioma, claveCuerpo || `feedback.${key}.cuerpo`, vars));
@@ -138,69 +138,12 @@ export function FeedbackView({ idioma, ejercicio }) {
           );
         })}
       </div>
-      <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 11.5, color: "var(--ink-soft)", marginTop: 14, maxWidth: 480 }}>
+      <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 11.5, color: "var(--ink-soft)", margin: "14px 0 20px", maxWidth: 480 }}>
         {t(idioma, "feedback.correoVisible", { correo: "draftedfood@gmail.com" })}
       </div>
+      <div style={{ maxWidth: 480 }}>
+        <TarjetaFila icono={Share2} titulo={t(idioma, "pantalla.compartir")} detalle={t(idioma, "pantalla.compartir.desc")} onClick={onCompartir} />
+      </div>
     </>
-  );
-}
-
-// Documentos de apoyo: los PDFs divulgativos de la app. Desde octubre de 2026 viven en
-// local/divulgacion/, fuera del repositorio a propósito (el repo es público y GitHub Pages publica
-// todo lo versionado; ver CLAUDE.md, "Carpeta local/"), así que ya no se pueden servir como archivo
-// estático junto a la app. Cómo publicarlos para esta pantalla está por decidir (p. ej. Firebase
-// Storage, o el futuro cambio de hosting). Se deja vacío hasta entonces — cada entrada solo necesita
-// { titulo, descripcion, archivo } con la URL del PDF.
-const DOCUMENTOS_ADJUNTOS = [];
-
-export function DocumentosView({ idioma }) {
-  return (
-    <div style={{ maxWidth: 480 }}>
-      <SectionIntro text={t(idioma, "documentos.intro")} />
-
-      {DOCUMENTOS_ADJUNTOS.length === 0 ? (
-        <div
-          style={{
-            background: "var(--card)", border: "1px dashed var(--line)", borderRadius: 12,
-            padding: "34px 22px", textAlign: "center",
-          }}
-        >
-          <FileText size={26} color="var(--ink-soft)" style={{ marginBottom: 10 }} />
-          <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 14, fontWeight: 700, color: "var(--ink)", marginBottom: 6 }}>
-            {t(idioma, "documentos.sinDocumentos")}
-          </div>
-          <p style={{ fontFamily: FUENTE_TEXTO, fontSize: 12.5, color: "var(--ink-soft)", lineHeight: 1.6, margin: 0 }}>
-            {t(idioma, "documentos.sinDocumentos.desc")}
-          </p>
-        </div>
-      ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          {DOCUMENTOS_ADJUNTOS.map((doc) => (
-            <a
-              key={doc.archivo}
-              href={doc.archivo}
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{
-                display: "flex", alignItems: "flex-start", gap: 12, textDecoration: "none",
-                background: "var(--card)", border: "1px solid var(--line)", borderRadius: 12, padding: "14px 16px",
-              }}
-            >
-              <FileText size={20} color="var(--olive)" style={{ flexShrink: 0, marginTop: 2 }} />
-              <div>
-                <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 13.5, fontWeight: 700, color: "var(--ink)" }}>
-                  {doc.titulo}
-                </div>
-                {doc.descripcion && (
-                  <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 11.5, color: "var(--ink-soft)", marginTop: 2 }}>
-                    {doc.descripcion}
-                  </div>
-                )}
-              </div>
-            </a>
-          ))}
-        </div>
-      )}
-    </div>
   );
 }

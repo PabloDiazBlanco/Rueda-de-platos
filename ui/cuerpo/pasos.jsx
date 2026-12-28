@@ -1,11 +1,11 @@
 // ---------- ui/cuerpo/pasos.jsx ----------
-// Los pasos (26-oct-2026), dentro de Actividad diaria (destino `actividad-diaria`; gratis). Es la opción A
+// Cuerpo › Pasos (26-oct-2026; destino `cuerpo-pasos`, gratis). Es la opción A
 // de la maqueta local/ideas/esteticas/v3-06-sueno-pasos.html **sin el interruptor «Apuntar pasos»**: el campo
 // está siempre a la vista, con −1000 y +1000 a los lados, y vacío quiere decir «sin dato» (no «0 pasos»).
 // Debajo, las barras de los últimos 7 días (tocar una corrige ese día, como en Sueño; el título dice siempre qué día es) y
 // el enlace al constructor (premium) para cruzarlos con lo demás. A mano;
 // más adelante podrían leerse del reloj o de Health Connect. Se guardan en el diario del cuerpo
-// (logica/cuerpo-diario.js). Son solo un dato para los informes: no cambian el gasto de Actividad diaria.
+// (logica/cuerpo-diario.js). Son solo un dato para los informes: no cambian el gasto que sale de Perfil › Objetivo y actividad.
 import React, { useState, useEffect, useRef } from "react";
 import { Link2, ChevronRight } from "lucide-react";
 import { t } from "i18n";
@@ -67,7 +67,7 @@ export function Pasos({ cuerpo, idioma, entrar }) {
   const boton = { border: "none", background: "var(--paper)", borderRadius: 10, minWidth: 64, height: 44, fontFamily: FUENTE_TEXTO, fontSize: 13, fontWeight: 700, color: "var(--green-dark)" };
 
   return (
-    <div style={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 12, padding: "14px 16px", maxWidth: 480, marginTop: 14 }}>
+    <div style={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 12, padding: "14px 16px", maxWidth: 480 }}>
       <h3 style={{ margin: "0 0 2px", fontFamily: FUENTE_TITULOS, fontWeight: 400, fontSize: 18, color: "var(--green-dark)" }}>{titulo}</h3>
       {fecha !== hoy && (
         <button onClick={() => elegirDia(hoy)} style={{ background: "none", border: "none", padding: 0, fontFamily: FUENTE_TEXTO, fontSize: 12, fontWeight: 700, color: "var(--green-dark)", minHeight: 32 }}>

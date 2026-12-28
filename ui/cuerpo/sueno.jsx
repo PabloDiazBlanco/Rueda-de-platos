@@ -1,5 +1,5 @@
 // ---------- ui/cuerpo/sueno.jsx ----------
-// «Sueño» (destino `cuerpo-sueno`, en el menú lateral del área Cuerpo, no en la barra; gratis; 26-oct-2026).
+// «Sueño» (destino `cuerpo-sueno`, área Cuerpo; gratis; 26-oct-2026).
 // Es la opción C de la maqueta local/ideas/esteticas/v3-06-sueno-pasos.html: un deslizador de 0 a 14 horas
 // de cuarto en cuarto (el 14 es «14 h o más»; lo guardado admite de 0 a 24: logica/cuerpo-diario.js) y cinco caras para la calidad (se guardan como 2, 4, 6, 8 y 10). Una entrada por
 // noche, con la fecha del día en que uno se despierta: lo de «anoche» es la entrada de hoy, y sale ya puesto

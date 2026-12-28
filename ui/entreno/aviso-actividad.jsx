@@ -2,7 +2,7 @@
 // Aviso de actividad (fase K3; diseño, §8.1): si durante las 3 últimas semanas completas lo registrado
 // queda muy por debajo (o muy por encima) de lo declarado en el perfil, una tarjeta lo dice sin culpa y
 // ofrece tres salidas: ajustar la actividad, decir que se está de pausa o no avisar durante unas semanas.
-// Se ve en «Entrenar» y arriba de «Actividad diaria». Sin push y sin cambiar nada solo: la regla está en
+// Se ve en «Entrenar» y arriba de «Objetivo y actividad». Sin push y sin cambiar nada solo: la regla está en
 // evaluarAvisoActividad (logica/informes.js), con sus casos en validacion/.
 import React, { useEffect } from "react";
 import { X, PauseCircle } from "lucide-react";
