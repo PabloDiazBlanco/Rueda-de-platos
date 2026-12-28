@@ -19,7 +19,7 @@ export function useApariencia(datos) {
   }
 
   return {
-    inicio: disposicion(orden, catalogoDelInicio(datos.data && datos.data.perfil)), // { ventanas, barra }
+    inicio: disposicion(orden, catalogoDelInicio(datos.data && datos.data.perfil)), // { ventanas: [{ ventana, claves }], barra }
     fondo: fondoPuesto(fondo),
     cambiarFondo,
     volverAlPrincipio: () => hacer(opInicioDeSerie(datos.actual())),

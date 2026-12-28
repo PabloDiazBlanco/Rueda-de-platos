@@ -100,6 +100,9 @@ const SOMBRA_DE_LA_LETRA = "0 1px 3px rgba(0,0,0,0.5)";
 // En los oscuros, por dentro del icono: el de «Empezar entreno» es casi del color del fondo, y sin ella parecía un dibujo suelto. En todos igual, para
 // que no parezca una marca de ese. Con menos fuerza no llega a 3 a 1 contra el fondo, lo que se pide a lo que no es letra (lo comprueba validacion/).
 const BORDE_DEL_ICONO = "inset 0 0 0 1.5px rgba(255,255,255,0.5)";
+// Los puntos de las páginas (puntos.jsx) son del color de los nombres; con esta fuerza, los que no son el de la que se está viendo. Con menos tampoco
+// llegan a ese 3 a 1.
+export const FUERZA_DEL_PUNTO = 0.7;
 const hechas = new Map(); // el mosaico son miles de letras, y el inicio se pinta a menudo
 
 // `fondo`: el de `fondoPuesto`. Devuelve lo de detrás de todo (`background`), el color y la sombra de los nombres (`letra`, `sombra`), la raya de los

@@ -1081,6 +1081,11 @@ export default {
   "inicio.accesoDirecto": "atallo",
   "inicio.esPremium": "premium",
   "inicio.seAcaba": "hai algo que se acaba",
+  "inicio.paginas": "Páxinas do inicio",
+  "inicio.pagina": "Páxina {n} de {total}",
+  "inicio.paginaCorta": "{n} de {total}",
+  "inicio.paginaAnterior": "Páxina anterior",
+  "inicio.paginaSiguiente": "Páxina seguinte",
 
   // Los títulos de la flecha de volver («← Rutina») que no son ninguna pestaña, y la pregunta antes de perder algo a medias.
   "pantalla.ajustes": "Axustes",

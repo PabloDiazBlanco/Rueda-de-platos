@@ -25,9 +25,9 @@ import { AvisoActividad } from "../entreno/aviso-actividad.jsx";
 export const PANTALLAS_GENERALES = {
   // El punto rojo de «¿Qué tengo?» sale del mismo cálculo que el aviso que hay dentro: si está uno, está el otro. Cerrar el de dentro no lo apaga,
   // porque lo que se acaba se sigue acabando.
-  inicio: ({ data, idioma, premium, empezar, menuCompleto, menuSimple, despensa, apariencia }) => (
+  inicio: ({ marco, data, idioma, premium, empezar, menuCompleto, menuSimple, despensa, apariencia }) => (
     <InicioView
-      empezar={empezar} apariencia={apariencia} perfil={data.perfil} premium={premium} avisos={{ despensa: despensa.alertas.length > 0 }}
+      marco={marco} empezar={empezar} apariencia={apariencia} perfil={data.perfil} premium={premium} avisos={{ despensa: despensa.alertas.length > 0 }}
       menuCompleto={menuCompleto} menuSimple={menuSimple} idioma={idioma}
     />
   ),

@@ -18,7 +18,7 @@ const DESENFOQUE = "blur(7px)";
 export function CarpetaCerrada({ carpeta, iconos, marcasDe, fondo, idioma, onAbrir }) {
   const aviso = iconos.some((icono) => marcasDe(icono).aviso);
   return (
-    <BotonDelInicio etiqueta={carpeta.etiqueta} marcas={{ carpeta: true, aviso }} idioma={idioma} onClick={onAbrir} aria-haspopup="dialog">
+    <BotonDelInicio clave={carpeta.clave} etiqueta={carpeta.etiqueta} marcas={{ carpeta: true, aviso }} idioma={idioma} onClick={onAbrir} aria-haspopup="dialog">
       <span
         style={{
           width: LADO, height: LADO, boxSizing: "border-box", borderRadius: 19, background: "var(--card)", border: `1px solid ${COLOR_CARPETA.borde}`,

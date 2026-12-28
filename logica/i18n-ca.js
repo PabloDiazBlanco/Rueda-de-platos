@@ -1081,6 +1081,11 @@ export default {
   "inicio.accesoDirecto": "drecera",
   "inicio.esPremium": "premium",
   "inicio.seAcaba": "hi ha alguna cosa que s’acaba",
+  "inicio.paginas": "Pàgines de l’inici",
+  "inicio.pagina": "Pàgina {n} de {total}",
+  "inicio.paginaCorta": "{n} de {total}",
+  "inicio.paginaAnterior": "Pàgina anterior",
+  "inicio.paginaSiguiente": "Pàgina següent",
 
   // Los títulos de la flecha de volver («← Rutina») que no son ninguna pestaña, y la pregunta antes de perder algo a medias.
   "pantalla.ajustes": "Ajustos",

@@ -223,7 +223,7 @@ function seVe(guardadoAsi, sinVer = []) {
   const { ventanas, barra } = disposicion(congelar(guardadoAsi), {
     iconos: ICONOS, inicio: ["car", "inf", "reg", "a-uno", "a-dos"], barra: ["per", "aju", "ayu"], seVe: (clave) => !sinVer.includes(clave),
   });
-  return `${ventanas.map((v) => v.join(" ")).join(" / ")} | ${barra.join(" ")}`;
+  return `${ventanas.map(({ claves }) => claves.join(" ")).join(" / ")} | ${barra.join(" ")}`;
 }
 const BARRA = ["per", "aju", "ayu"];
 const TODO_DE_SERIE = "car inf reg a-uno a-dos | per aju ayu";
@@ -253,6 +253,17 @@ const casosDeLaDisposicion = [
     repetido: seVe({ ventanas: [["inf", "inf", "car"], [], ["car"], ["reg"]], barra: ["inf", "per", "aju", "ayu", "per"] }),
     ultima: seVe({ ventanas: [["car", "inf"], ["futuro"], []], barra: BARRA }),
   }), { repetido: "inf car / reg | per aju ayu", ultima: "car inf reg | per aju ayu" }),
+  // La página que se mira se recuerda con ese número, y lo que se cambia con ella delante va a esa ventana y no a otra.
+  caso("Cada ventana sabe qué puesto tiene en lo guardado, aunque alguna de antes no se pinte", () => {
+    const puestos = (ventanas, sinVer = []) => disposicion({ ventanas, barra: BARRA }, { iconos: ICONOS, inicio: ["car", "inf", "reg"], barra: BARRA, seVe: (clave) => !sinVer.includes(clave) })
+      .ventanas.map(({ ventana, claves }) => `${ventana}:${claves.join(" ")}`).join(" / ");
+    return {
+      todas: puestos([["car"], ["inf"], ["reg"]]), unaSinVerse: puestos([["reg"], ["car"], ["inf"]], ["reg"]), vaciaEnMedio: puestos([["car"], [], ["futuro"], ["inf", "reg"]]),
+      nuevoTrasUnaVacia: puestos([["car"], ["inf"], []]), ningunaALaVista: puestos([["a-nada"], ["futuro"]]), soloLaBarra: puestos([]),
+    };
+  }, {
+    todas: "0:car / 1:inf / 2:reg", unaSinVerse: "1:car / 2:inf", vaciaEnMedio: "0:car / 3:inf reg", nuevoTrasUnaVacia: "0:car / 1:inf reg", ningunaALaVista: "1:car inf reg", soloLaBarra: "0:car inf reg",
+  }),
   caso("De una forma rara se aprovecha lo que se entienda", () => ({
     trozos: seVe({ ventanas: [null, "inf", ["inf", 7, {}, null]], barra: "per" }), soloLaBarra: seVe({ barra: ["ayu"] }),
   }), { trozos: "inf car reg | per aju ayu", soloLaBarra: "car inf reg | ayu per aju" }),
@@ -261,8 +272,8 @@ const casosDeLaDisposicion = [
   caso("Con los iconos de verdad: lo de serie, y Período solo para quien lo usa", () => {
     const con = (perfil, guardadoAsi) => disposicion(guardadoAsi, catalogoDelInicio(perfil));
     return {
-      mujer: json(con({ sexo: "mujer" })) === json({ ventanas: [DE_SERIE.inicio], barra: DE_SERIE.barra }), hombre: con({ sexo: "hombre" }).ventanas.flat().includes("periodo"),
-      sinPerfil: con(undefined).ventanas.flat().length, movido: con({ sexo: "mujer" }, { ventanas: [["periodo", "a-menu-hoy"]], barra: ["ayuda"] }).ventanas.flat().join(" "),
+      mujer: json(con({ sexo: "mujer" })) === json({ ventanas: [{ ventana: 0, claves: DE_SERIE.inicio }], barra: DE_SERIE.barra }), hombre: con({ sexo: "hombre" }).ventanas[0].claves.includes("periodo"),
+      sinPerfil: con(undefined).ventanas[0].claves.length, movido: con({ sexo: "mujer" }, { ventanas: [["periodo", "a-menu-hoy"]], barra: ["ayuda"] }).ventanas[0].claves.join(" "),
     };
   }, { mujer: true, hombre: false, sinPerfil: 7, movido: "periodo a-menu-hoy nutricion fitdraft cuerpo informes premium" }),
 ];

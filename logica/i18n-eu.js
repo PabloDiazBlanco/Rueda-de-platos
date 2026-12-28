@@ -1081,6 +1081,11 @@ export default {
   "inicio.accesoDirecto": "lasterbidea",
   "inicio.esPremium": "premium",
   "inicio.seAcaba": "zerbait amaitzen ari da",
+  "inicio.paginas": "Hasierako orriak",
+  "inicio.pagina": "{n}/{total} orria",
+  "inicio.paginaCorta": "{n}/{total}",
+  "inicio.paginaAnterior": "Aurreko orria",
+  "inicio.paginaSiguiente": "Hurrengo orria",
 
   // Los títulos de la flecha de volver («← Rutina») que no son ninguna pestaña, y la pregunta antes de perder algo a medias.
   "pantalla.ajustes": "Ezarpenak",

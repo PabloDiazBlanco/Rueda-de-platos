@@ -1081,6 +1081,11 @@ export default {
   "inicio.accesoDirecto": "shortcut",
   "inicio.esPremium": "premium",
   "inicio.seAcaba": "something is running out",
+  "inicio.paginas": "Home pages",
+  "inicio.pagina": "Page {n} of {total}",
+  "inicio.paginaCorta": "{n} of {total}",
+  "inicio.paginaAnterior": "Previous page",
+  "inicio.paginaSiguiente": "Next page",
 
   // Los títulos de la flecha de volver («← Rutina») que no son ninguna pestaña, y la pregunta antes de perder algo a medias.
   "pantalla.ajustes": "Settings",

@@ -123,6 +123,7 @@ import { gruposNavegacion } from "./navegacion-pruebas.js";
 import { gruposAjustes } from "./ajustes-pruebas.js";
 import { gruposApariencia } from "./apariencia-pruebas.js";
 import { gruposFondos } from "./fondos-pruebas.js";
+import { gruposVentanas } from "./ventanas-pruebas.js";
 import { gruposExplicaciones } from "./explicaciones-pruebas.js";
 import { gruposBorrarAlimento } from "./borrar-alimento-pruebas.js";
 import { congelar } from "sincro-sellos";
@@ -1638,6 +1639,7 @@ export function crearGrupos(mod, carga) {
     ...gruposAjustes(mod),
     ...gruposApariencia(),
     ...gruposFondos(mod),
+    ...gruposVentanas(),
     ...gruposExplicaciones(),
     grupoEntrenoBiblioteca(),
     grupoEntrenoNombres(),

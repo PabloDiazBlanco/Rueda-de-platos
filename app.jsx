@@ -4,7 +4,7 @@
 // de la app (los hooks de ui/estado/), decide si toca la pantalla de carga, el alta o la app, y
 // pinta la pantalla en la que se está (ui/estado/navegacion.js y ui/pantallas.jsx). Las pantallas y piezas de
 // interfaz viven en ui/ y la lógica pura en logica/ (ver CLAUDE.md, "Arquitectura de módulos").
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { calcularListaCompra } from "comida-calculo";
 import { calcularObjetivosPerfil } from "objetivos";
 import { fechaISO, esDiaSugeridoPeso, esCambioRadical, calcularTendenciaPeso, evaluarTendencia } from "peso";
@@ -33,7 +33,7 @@ import { SalirSinGuardar } from "./ui/comun/salir-sin-guardar.jsx";
 import { useHayAlgoAMedias } from "./ui/comun/a-medias.js";
 import { Shell, Header } from "./ui/marco/cabecera.jsx";
 import { pintura } from "./ui/inicio/fondos.js";
-import { BarraInferior, ALTO_BARRA } from "./ui/marco/barra-inferior.jsx";
+import { BarraInferior, ALTO_BARRA, PIE_DEL_INICIO } from "./ui/marco/barra-inferior.jsx";
 import { ProfileOnboarding } from "./ui/onboarding/asistente-perfil.jsx";
 import { PantallaAntesDeEmpezar } from "./ui/onboarding/antes-de-empezar.jsx";
 import { CatalogoOnboarding } from "./ui/onboarding/cuestionario.jsx";
@@ -152,6 +152,10 @@ export default function RuedaDePlatos() {
   const enLaApp = !loading && !errorCarga && !versionMayor && !estadoMotor.cuentaEliminada && !!(data && data.perfilOnboardingDone);
   const nav = useNavegacion(enLaApp);
   const explicacion = useExplicacion(explicacionDe(nav.destino, premium), nav.visita);
+  // Lo que rodea a los iconos del inicio, que lo mide para saber cuántos caben (ui/inicio/medida.js). El pie se monta después que ellos, y con `useRef` no
+  // estaría en la primera cuenta.
+  const [pie, setPie] = useState(null);
+  const marco = { cabecera: useRef(null), aviso: useRef(null), pie };
 
   // Al pulsar una notificación, a la pantalla de la que habla (ui/estado/avisos.js). Con algo a medio escribir, espera a que se guarde
   // o se cierre: cambiar de pantalla lo borraría. Lo que solo tapa se aparta: la carpeta abierta del inicio se va con él y un entreno
@@ -250,19 +254,19 @@ export default function RuedaDePlatos() {
   const barra = enInicio ? { ...barraDe(BASE), pestanas: apariencia.inicio.barra } : barraDe(destino);
   const hayPastilla = !!entreno.borrador && !entreno.sesionVisible;
   // `datos` (el hook): las pantallas que leen comidas de meses que no son el actual ni el anterior los piden con él (R4, S5b).
-  const ctx = { data, datos, idioma, premium, entrar, empezar: elegir, volverA, params, menuCompleto, menuSimple, catalogo, perfil, peso, despensa, entreno, cuerpo, apariencia };
+  const ctx = { marco, data, datos, idioma, premium, entrar, empezar: elegir, volverA, params, menuCompleto, menuSimple, catalogo, perfil, peso, despensa, entreno, cuerpo, apariencia };
 
   return (
-    <Shell fondo={enInicio ? pintura(apariencia.fondo).background : undefined}>
+    <Shell enInicio={enInicio} fondo={enInicio ? pintura(apariencia.fondo).background : undefined}>
       <Header
-        titulo={tituloDe(destino)} visita={nav.visita} onInicio={enInicio ? null : () => elegir(BASE)} explicacion={explicacion}
+        caja={marco.cabecera} titulo={tituloDe(destino)} visita={nav.visita} onInicio={enInicio ? null : () => elegir(BASE)} explicacion={explicacion}
         estadoMotor={estadoMotor} idioma={idioma}
       />
 
       {/* Con barra (y con la pastilla del entreno en curso), <main> deja libre abajo lo que ocupan, para que lo último de cada pantalla no quede
-          escondido detrás. */}
-      <main style={{ padding: "20px 22px", paddingBottom: `calc(${(barra ? ALTO_BARRA : 60) + (hayPastilla ? ALTO_PASTILLA : 0)}px + env(safe-area-inset-bottom))` }}>
-        <AvisoPolitica idioma={idioma} />
+          escondido detrás. El inicio pone sus propios márgenes: sus páginas van de lado a lado, y el pie ocupa su sitio. */}
+      <main style={enInicio ? { flex: "1 0 auto", display: "flex", flexDirection: "column" } : { padding: "20px var(--margen)", paddingBottom: `calc(${(barra ? ALTO_BARRA : 60) + (hayPastilla ? ALTO_PASTILLA : 0)}px + env(safe-area-inset-bottom))` }}>
+        <div ref={marco.aviso} style={enInicio ? { padding: "10px var(--margen) 0" } : undefined}><AvisoPolitica idioma={idioma} /></div>
         {nav.flecha && <BackLink label={t(idioma, nav.flecha)} onClick={nav.volver} />}
         {explicacion && explicacion.abierta && <Explicacion key={explicacion.clave} texto={explicacion.clave} traidas={explicacion.traidas} onQuitar={explicacion.quitar} idioma={idioma} />}
         <ConRecuerdo value={nav.recordado}>
@@ -270,8 +274,10 @@ export default function RuedaDePlatos() {
         </ConRecuerdo>
       </main>
 
-      <BarraInferior barra={barra} destino={destino} empezar={elegir} premium={premium} perfil={data.perfil} idioma={idioma} />
-      <PastillaEntreno entreno={entreno} idioma={idioma} hayBarra={!!barra} />
+      <div ref={setPie} style={enInicio ? PIE_DEL_INICIO : undefined}>
+        <BarraInferior barra={barra} destino={destino} empezar={elegir} premium={premium} perfil={data.perfil} idioma={idioma} />
+        <PastillaEntreno entreno={entreno} idioma={idioma} hayBarra={!!barra} enElPie={enInicio} />
+      </div>
 
       <ModalesCatalogo catalogo={catalogo} data={data} idioma={idioma} />
 

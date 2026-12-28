@@ -3,7 +3,7 @@
 // esperados, a mano. Lo que se guarda, en apariencia-pruebas.js.
 import React from "react";
 import { tieneTraduccion, IDIOMAS_DISPONIBLES } from "i18n";
-import { FONDOS, FONDO_DE_SERIE, fondoCon, fondoPuesto, pintura } from "../ui/inicio/fondos.js";
+import { FONDOS, FONDO_DE_SERIE, FUERZA_DEL_PUNTO, fondoCon, fondoPuesto, pintura } from "../ui/inicio/fondos.js";
 import { COLOR_ICONO } from "../ui/inicio/tema.js";
 import { caso, pintar } from "./navegacion-pruebas.js";
 import { json } from "./sincro-pruebas.js";
@@ -32,9 +32,10 @@ function detrasDeLasLetras({ capas, trazo, fuerza }) {
   const aMedias = [...capas.matchAll(/#[0-9a-f]{8}/g)].map(([hex]) => [aRGB(hex), parseInt(hex.slice(7), 16) / 255]);
   return [...aMedias, [aRGB(trazo), fuerza]].reduce((todos, [color, alfa]) => [...todos, ...todos.map((de) => encima(de, color, alfa))], lisos);
 }
-const peorContraste = (cual) => {
+// `fuerza`: la de la letra; la de los puntos de las páginas, que llevan su mismo color, es menor.
+const peorContraste = (cual, fuerza = 1) => {
   const letra = aRGB(FONDOS[cual].oscuro ? "#ffffff" : TINTA);
-  return Math.min(...detrasDeLasLetras(FONDOS[cual]).map((de) => contraste(letra, de)));
+  return Math.min(...detrasDeLasLetras(FONDOS[cual]).map((de) => contraste(encima(de, letra, fuerza), de)));
 };
 
 // Los puntos no están en esa cuenta porque son motas: todo lo que pasa de aquí, en px desde el centro, taparía el trazo de una letra. `lleno` es hasta
@@ -55,7 +56,7 @@ const enElInicio = (Pantalla, cual) => pintar(React.createElement(Pantalla, {
   destino: "inicio",
   ctx: {
     idioma: "es", data: { perfil: { sexo: "mujer" } }, premium: { sabido: true, active: true }, empezar: () => {}, menuCompleto: null, menuSimple: null,
-    despensa: { alertas: ["algo se acaba"] }, apariencia: { inicio: { ventanas: [["nutricion", "que-tengo"]], barra: [] }, fondo: { cual, dibujos: true } },
+    despensa: { alertas: ["algo se acaba"] }, apariencia: { inicio: { ventanas: [{ ventana: 0, claves: ["nutricion", "que-tengo"] }], barra: [] }, fondo: { cual, dibujos: true } },
   },
 }), (_, caja) => ({
   bordes: [...caja.querySelectorAll('[data-marca="aviso"]')].map((punto) => punto.style.borderColor).join(" y "),
@@ -85,6 +86,10 @@ const casosDeLosFondos = ({ Pantalla }) => [
     cuenta: contraste([0, 0, 0], [255, 255, 255]).toFixed(2), gris: contraste(aRGB("#767676"), aRGB("#ffffff")).toFixed(2),
     noSeLeen: CLAVES_DE_FONDO.filter((cual) => !(peorContraste(cual) >= 4.5)).join(" "),
   }), { cuenta: "21.00", gris: "4.54", noSeLeen: "" }),
+  // Blanco al 50 % sobre negro es (127,5, 127,5, 127,5), y son 5,28.
+  caso("Los puntos de las páginas que no se están viendo se distinguen en los ocho, también encima de un dibujito: 3 a 1 o más", () => ({
+    cuenta: contraste(encima([0, 0, 0], [255, 255, 255], 0.5), [0, 0, 0]).toFixed(2), noSeVen: CLAVES_DE_FONDO.filter((cual) => !(peorContraste(cual, FUERZA_DEL_PUNTO) >= 3)).join(" "),
+  }), { cuenta: "5.28", noSeVen: "" }),
   caso("La letra es blanca solo en los dos oscuros; los dibujitos, una imagen más que se pone o se quita", () => {
     const [con, sin] = [true, false].map((dibujos) => CLAVES_DE_FONDO.map((cual) => pintura({ cual, dibujos })));
     return {

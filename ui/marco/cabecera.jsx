@@ -9,10 +9,12 @@ import { useHoy } from "../comun/hoy.js";
 import { diaDeHoy } from "../menu/selector-dia.jsx";
 import { DibujoCasita } from "../inicio/dibujos.jsx";
 
-// `fondo`: lo que se ve detrás de todo, si no es el papel de siempre (los del inicio, ui/inicio/fondos.js).
-export function Shell({ fondo = "var(--paper)", children }) {
+// `fondo`: lo que se ve detrás de todo, si no es el papel de siempre (los del inicio, ui/inicio/fondos.js). `enInicio`: el inicio mide justo lo que se ve,
+// en columna (la cabecera, los iconos y el pie), y no se desplaza (ui/inicio/medida.js).
+export function Shell({ fondo = "var(--paper)", enInicio, children }) {
   return (
     <div
+      className={enInicio ? "marco marco-inicio" : "marco"}
       style={{
         "--paper": "#f1ede0",
         "--card": "#fffdf7",
@@ -53,7 +55,6 @@ export function Shell({ fondo = "var(--paper)", children }) {
         // El borde de lo que flota sobre un dibujo o sobre la pantalla: las barras de abajo y los botones del gimnasio.
         "--borde-flotante": "rgba(31,77,56,0.14)",
         background: fondo,
-        minHeight: "100vh",
         fontFamily: FUENTE_TITULOS,
         color: "var(--ink)",
       }}
@@ -66,9 +67,16 @@ export function Shell({ fondo = "var(--paper)", children }) {
            118 px es lo más que mide sin ella: a 320 px, con el «?» al lado, un título en dos líneas y «Se guardará al volver la conexión» en otras dos. */
         html { scroll-padding-top: calc(118px + env(safe-area-inset-top)); }
         ::selection { background: var(--mustard); color: white; }
-        @media (max-width: 480px) {
-          main { padding-left: 14px !important; padding-right: 14px !important; }
-        }
+        .marco { min-height: 100vh; }
+        /* Lo que se ve de verdad, con la barra de direcciones o sin ella. Donde no se conoce esa medida se queda la de arriba. */
+        .marco-inicio { display: flex; flex-direction: column; min-height: 100dvh; }
+        /* Y la página, lo que mida él: los 100vh que piden estos tres en index.html son más de lo que se ve, y dejarían deslizarla (ui/inicio/medida.js). */
+        html.en-el-inicio, html.en-el-inicio body, html.en-el-inicio #root { min-height: 0; }
+        /* Solo donde se sabe lo que se ve de verdad: si no, el pie podría quedar escondido, y habrá que poder llegar a él. */
+        @supports (height: 100dvh) { html.inicio-quieto { overflow: hidden; } }
+        /* Lo que cada pantalla deja a los lados. */
+        main { --margen: 22px; }
+        @media (max-width: 480px) { main { --margen: 14px; } }
       `}</style>
       {children}
     </div>
@@ -88,7 +96,8 @@ const botonRedondo = {
 // - `explicacion`: si la pantalla tiene una (`useExplicacion`, ui/comun/explicaciones-vistas.js), el «?» que la trae de vuelta. La cabecera no se lo
 //   pregunta a la pantalla: lo dice `DESTINOS_NAV`.
 // - `estadoMotor`: lo que dice el motor de sincronización de los cambios que van por él (useEstadoMotor, ui/estado/datos.js).
-export function Header({ titulo, visita, onInicio, explicacion, estadoMotor, idioma }) {
+// - `caja`: su `useRef`, para que el inicio la mida.
+export function Header({ caja, titulo, visita, onInicio, explicacion, estadoMotor, idioma }) {
   const elTitulo = useRef(null);
   const visitaAntes = useRef(visita);
   useEffect(() => {
@@ -98,6 +107,7 @@ export function Header({ titulo, visita, onInicio, explicacion, estadoMotor, idi
   }, [visita]);
   return (
     <header
+      ref={caja}
       style={{
         position: "sticky", top: 0, zIndex: 20, display: "flex", alignItems: "center", gap: 11, boxSizing: "border-box", minHeight: 76,
         padding: "calc(12px + env(safe-area-inset-top)) 18px 14px", borderRadius: "0 0 26px 26px", background: "var(--green-dark)", color: "#fff",

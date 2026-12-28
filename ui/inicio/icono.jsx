@@ -41,12 +41,15 @@ export function Candado({ size = 22, fuera = 5, debajo = fuera }) {
   );
 }
 
-// El botón: lo de arriba (`children`) y el nombre debajo.
-export function BotonDelInicio({ etiqueta, marcas, idioma, onClick, children, ...resto }) {
+// El botón: lo de arriba (`children`) y el nombre debajo. Por su `clave` se le encuentra para devolverle el foco (`botonDe`): el inicio puede haberlo
+// cambiado de página, y entonces es otro.
+export const botonDe = (clave) => document.querySelector(`.pista-inicio [data-icono="${clave}"]`);
+export function BotonDelInicio({ clave, etiqueta, marcas, idioma, onClick, children, ...resto }) {
   return (
     <button
       type="button"
       className="icono-inicio"
+      data-icono={clave}
       onClick={onClick}
       aria-label={nombreHablado(etiqueta, marcas, idioma)}
       {...resto}
@@ -72,7 +75,7 @@ export const CuadroDeColor = ({ dibujo, lado, radio, size, grosor, sombra }) => 
 // fondo oscuro (`pintura`, ui/inicio/fondos.js), si hace falta.
 export function Icono({ icono, marcas, fondo, borde, idioma, onClick }) {
   return (
-    <BotonDelInicio etiqueta={icono.etiqueta} marcas={{ ...marcas, acceso: icono.acceso }} idioma={idioma} onClick={onClick}>
+    <BotonDelInicio clave={icono.clave} etiqueta={icono.etiqueta} marcas={{ ...marcas, acceso: icono.acceso }} idioma={idioma} onClick={onClick}>
       <CuadroDeColor dibujo={icono.dibujo} lado={LADO} radio={18} size={43} sombra={borde ? `${borde}, ${SOMBRA.icono}` : SOMBRA.icono} />
       {marcas.aviso && <PuntoRojo fondo={fondo} />}
       {marcas.candado && <Candado />}

@@ -15,7 +15,13 @@ import { reloj } from "./comun.jsx";
 // Lo que ocupa la pastilla (con su margen): app.jsx lo suma al hueco que <main> deja abajo.
 export const ALTO_PASTILLA = 56;
 
-export function PastillaEntreno({ entreno, idioma, hayBarra }) {
+const flotando = (hayBarra) => ({
+  position: "fixed", left: 12, right: 12, margin: "0 auto", zIndex: 31, bottom: `calc(${hayBarra ? ALTO_BARRA : 12}px + env(safe-area-inset-bottom))`,
+});
+// En el inicio no flota: va en su sitio encima de la barra (`PIE_DEL_INICIO`), y con la letra grande suben las dos.
+const EN_EL_PIE = { width: "calc(100% - 24px)", margin: "0 auto 12px" };
+
+export function PastillaEntreno({ entreno, idioma, hayBarra, enElPie }) {
   const [ahora, setAhora] = useState(Date.now());
   const escribiendo = useEscribiendo();
   const s = entreno.borrador;
@@ -33,8 +39,7 @@ export function PastillaEntreno({ entreno, idioma, hayBarra }) {
       onClick={entreno.mostrarSesion}
       aria-label={`${t(idioma, "entreno.pastilla.volver")}: ${texto}`}
       style={{
-        position: "fixed", left: 12, right: 12, maxWidth: 420, margin: "0 auto", zIndex: 31,
-        bottom: `calc(${hayBarra ? ALTO_BARRA : 12}px + env(safe-area-inset-bottom))`,
+        ...(enElPie ? EN_EL_PIE : flotando(hayBarra)), maxWidth: 420,
         height: 46, display: "flex", alignItems: "center", gap: 8, padding: "0 12px 0 14px", boxSizing: "border-box",
         borderRadius: 15, border: "none", background: "var(--green)", color: "#fff", cursor: "pointer",
         boxShadow: "0 6px 18px rgba(31,77,56,0.25)", fontFamily: FUENTE_TEXTO, fontSize: 13.5, fontWeight: 700,

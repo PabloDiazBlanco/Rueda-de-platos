@@ -9,6 +9,8 @@
 // - Se esconde mientras se escribe en un campo de texto: en el móvil, el teclado la subiría justo encima de lo que se está tecleando.
 // - Capa (z-index) 30: por encima de la cabecera (20) y por debajo de la pastilla de entreno (31), las capas a pantalla completa (45) y los
 //   modales (50), que así la tapan.
+// - La de las áreas flota sobre la pantalla, que le deja un hueco fijo. La del inicio, no: ocupa su sitio al pie (`PIE_DEL_INICIO`), que se mide, porque
+//   con la letra grande crece y taparía la última fila de iconos.
 import React, { useState, useEffect } from "react";
 import { t } from "i18n";
 import { FUENTE_TEXTO } from "../estilos.js";
@@ -17,9 +19,11 @@ import { Candado, nombreHablado } from "../inicio/icono.jsx";
 import { SOMBRA } from "../inicio/tema.js";
 import { conCandado, iconosDe, pestanaDe } from "./navegacion.js";
 
-// Lo que ocupa la barra con su margen: lo que <main> deja libre abajo para que lo último de cada pantalla no quede escondido detrás (app.jsx), y
-// dónde se apoya la pastilla del entreno en curso (ui/entreno/pastilla.jsx).
+// Lo que ocupa la barra de un área con su margen: lo que <main> deja libre abajo para que lo último de cada pantalla no quede escondido detrás
+// (app.jsx), y dónde se apoya la pastilla del entreno en curso (ui/entreno/pastilla.jsx).
 export const ALTO_BARRA = 92;
+// En el inicio, la barra y encima la pastilla, en una caja al final de la página. Si no cabe ni una fila de iconos y la página se desplaza, sigue a la vista.
+export const PIE_DEL_INICIO = { position: "sticky", bottom: 0, zIndex: 30, display: "flex", flexDirection: "column-reverse" };
 
 // ¿Es un campo en el que se escribe con el teclado? Casillas, radios, botones y deslizadores no lo son:
 // enfocarlos no saca el teclado del móvil, así que no hace falta esconder la barra.
@@ -57,14 +61,14 @@ export function useEscribiendo() {
 const LETRA = { fontFamily: FUENTE_TEXTO, fontWeight: 700, whiteSpace: "nowrap" };
 const ASPECTOS = {
   banda: {
-    barra: { left: 0, right: 0, bottom: 0, padding: "9px 8px calc(10px + env(safe-area-inset-bottom))", borderRadius: "26px 26px 0 0", background: "var(--green-dark)" },
+    barra: { padding: "9px 8px calc(10px + env(safe-area-inset-bottom))", borderRadius: "26px 26px 0 0", background: "var(--green-dark)" },
     pestana: () => ({ gap: 3, color: "var(--green-soft)", fontSize: 11.5 }),
     dibujo: { width: 46, height: 46, borderRadius: "50%", background: "rgba(255,255,255,0.12)" },
     trazo: { size: 29 },
   },
   pildora: {
     barra: {
-      left: 12, right: 12, bottom: "calc(12px + env(safe-area-inset-bottom))", maxWidth: 420, margin: "0 auto", padding: 4, borderRadius: 26,
+      position: "fixed", zIndex: 30, left: 12, right: 12, bottom: "calc(12px + env(safe-area-inset-bottom))", maxWidth: 420, margin: "0 auto", padding: 4, borderRadius: 26,
       background: "var(--card)", border: "1px solid var(--borde-flotante)", boxShadow: SOMBRA.barra,
     },
     pestana: (activa) => ({
@@ -93,7 +97,7 @@ export function BarraInferior({ barra, destino, empezar, premium, perfil, idioma
         className="barra-inferior"
         aria-label={t(idioma, barra.etiqueta)}
         aria-hidden={escribiendo ? true : undefined}
-        style={{ position: "fixed", zIndex: 30, boxSizing: "border-box", display: "flex", ...aspecto.barra, ...(escribiendo && escondida) }}
+        style={{ boxSizing: "border-box", display: "flex", ...aspecto.barra, ...(escribiendo && escondida) }}
       >
         {iconosDe(barra.pestanas, perfil).map((icono) => {
           const candado = conCandado(icono, premium);
