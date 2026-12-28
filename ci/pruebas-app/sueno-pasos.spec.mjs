@@ -38,7 +38,7 @@ test("C4: una noche de 2 h y otra de 13 h se guardan y se ven tal cual, y un apa
   await entrar(c, cuenta);
   await enLaApp(c);
   expect(cambiado, "la copia vieja tiene que cargar con la versión 1").toBeGreaterThan(0);
-  await irA(c, "Actividad diaria");
+  await irA(c, "Pasos");
   await expect(c.getByLabel("Pasos de hoy")).toBeVisible();
 
   // 2. Abrir la app y mirar el sueño no escribe nada: el diario sigue en la 1. La noche de 3 h se ve como estaba.
@@ -86,7 +86,7 @@ test("C4: los pasos se corrigen en el día que se toca, y solo en ese, también 
   const dias = async () => (await leerClave(cuenta.uid, DIARIO))?.dias;
   const barra = (pagina, fecha) => pagina.getByRole("group", { name: "Pasos de la última semana" }).getByRole("button", { name: `${enLetra(fecha)}: ` });
   const campo = (pagina, fecha) => pagina.getByLabel(fecha ? `Pasos del ${enLetra(fecha)}` : "Pasos de hoy", { exact: true });
-  for (const pagina of [a, b]) await irA(pagina, "Actividad diaria");
+  for (const pagina of [a, b]) await irA(pagina, "Pasos");
 
   // 1. A toca la barra de anteayer, escribe 4321 y, sin salir del campo, toca la de ayer. El toque no quita el cursor del campo,
   //    como en un iPhone (`click()` desde la página). Lo escrito va a anteayer, y el campo pasa a ser el de ayer, vacío.
@@ -183,7 +183,7 @@ test("C4: cambiar solo la cara no confirma las horas, el cursor en el campo no d
 
   // 2. A tiene el cursor en el campo, sin haber escrito nada, y B apunta 9000. El campo de A se pone al día y +1000 suma a los 9000
   //    (el toque no quita el cursor, como en un iPhone).
-  for (const pagina of [a, b]) await irA(pagina, "Actividad diaria");
+  for (const pagina of [a, b]) await irA(pagina, "Pasos");
   await campo(a).focus();
   await campo(b).fill("9000");
   await campo(b).press("Tab");

@@ -20,10 +20,10 @@ import {
 const HUEVO = "Huevo entero (crudo)";
 const NOMBRE_PLATO = "Ej: Salmón";
 
-// Mis comidas → una sección («Macros», «Comidas especiales»...) → una carpeta («Proteínas», «Platos cerrados»...). Los
+// Platos → una sección («Macros», «Comidas especiales»...) → una carpeta («Proteínas», «Platos cerrados»...). Los
 // botones de las secciones llevan debajo su descripción («Macros proteína, carbo...»): se buscan por cómo empiezan.
 async function abrirCarpeta(pagina, seccion, carpeta) {
-  await irA(pagina, "Mis comidas");
+  await irA(pagina, "Platos");
   await pagina.getByRole("button", { name: new RegExp(`^${seccion}`) }).click();
   await boton(pagina, carpeta).click();
 }

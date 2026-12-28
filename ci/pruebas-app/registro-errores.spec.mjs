@@ -46,7 +46,7 @@ test("R18: un documento que ya no cabe y el cambio que se rechaza por eso dejan 
   await expect.poll(() => avisos.map((x) => x.codigo), { timeout: LLEGA_EN }).toEqual(["datos.tope"]);
 
   // 2. Un cambio más: las reglas lo rechazan, el motor lo aparta y se cuenta con el código del servidor y la operación.
-  await irA(a, "Perfil");
+  await irA(a, "Tus datos");
   await a.getByPlaceholder("¿Cómo te llamas?").fill("Centinela Centinelez");
   await boton(a, "Guardar cambios").click();
   await expect.poll(() => avisos.map((x) => x.codigo), { timeout: LLEGA_EN }).toEqual(["datos.tope", "motor.apartado"]);

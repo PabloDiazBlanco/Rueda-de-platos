@@ -77,7 +77,7 @@ test("R12: con una versión mayor en la cuenta, los aparatos piden actualizar y 
   // 1. A, sin conexión, cambia su nombre en Perfil: el cambio espera en el aparato. Es el riesgo de verdad de R12: un
   //    aparato (sin conexión, o una pestaña vieja) que vuelve con algo que escribir cuando otra copia ya ha subido la
   //    versión (revisión de 15b-3b, M2).
-  await irA(a, "Perfil");
+  await irA(a, "Tus datos");
   await A.conConexion(false);
   await a.getByPlaceholder("¿Cómo te llamas?").fill("Copia vieja");
   await boton(a, "Guardar cambios").click();

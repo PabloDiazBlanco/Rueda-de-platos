@@ -35,7 +35,7 @@ test("R3-a: la alarma salta una vez cuando data-v1 pasa de 700 KB, y la app sigu
   expect(Object.keys(avisos[0]).sort()).toEqual(["codigo", "instalada", "navegador", "publicacion", "sistema"]);
 
   // 3. La app sigue guardando, sin perder el campo y sin repetir la alarma.
-  await irA(a, "Perfil");
+  await irA(a, "Tus datos");
   await a.getByPlaceholder("¿Cómo te llamas?").fill("Cuenta grande");
   await boton(a, "Guardar cambios").click();
   await expect.poll(async () => (await leerClave(cuenta.uid, DATOS))?.perfil?.nombre, { timeout: LLEGA_EN }).toBe("Cuenta grande");

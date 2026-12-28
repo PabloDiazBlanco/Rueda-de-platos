@@ -43,7 +43,7 @@ test("«No la hice»: hoy y ayer, en dos aparatos, con la despensa y la descarga
   //    «No la hice» lo devuelve.
   await boton(a, "🛒 Lista de la compra").click();
   await a.getByRole("checkbox", { name: ARROZ }).check();
-  await boton(a, "Cerrar").click();
+  await boton(a, "← Menú completo").click();
   const arroz = async () => {
     const id = (await leerClave(cuenta.uid, DATOS)).foods.find((f) => f.name === ARROZ).id;
     return ((await leerClave(cuenta.uid, DESPENSA))?.items || []).find((i) => i.foodId === id)?.gramos ?? 0;

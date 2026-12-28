@@ -56,10 +56,10 @@ test("Historial de decisiones: el alta y cada cambio con su fecha, en los dos ap
   await entrar(b, cuenta);
   await enLaApp(b);
 
-  // 3. A cambia a volumen en Actividad diaria: B lo ve en «Tus etapas» sin recargar, con las tres etapas.
-  await irA(b, "Perfil");
+  // 3. A cambia a volumen en «Objetivo y actividad»: B lo ve en «Tus etapas» sin recargar, con las tres etapas.
+  await irA(b, "Tus etapas");
   await expect(etapa(b, "Mantenimiento")).toContainText("Desde el 2 mar 2026");
-  await irA(a, "Actividad diaria");
+  await irA(a, "Objetivo y actividad");
   await a.getByRole("button", { name: /^Volumen limpio/ }).click();
   await boton(a, "Guardar cambios").click();
   await expect(etapa(b, "Volumen limpio")).toBeVisible({ timeout: LLEGA_EN });

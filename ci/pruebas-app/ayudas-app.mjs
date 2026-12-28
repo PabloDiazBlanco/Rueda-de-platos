@@ -498,8 +498,22 @@ export async function hacerAlta(pagina) {
 // plegado. Si la pantalla no se ve, se despliegan los grupos plegados («Mostrar opciones») de uno en uno hasta que salga,
 // como haría una persona, sin abrir más de los necesarios (con todos abiertos, un nombre podría salir dos veces). Se busca
 // solo dentro del menú (la caja de su botón «Cerrar menú»): la barra de abajo tiene pestañas con los mismos nombres
-// («Alimentos», «Rutinas»...), detrás del velo del menú (15b-3b).
+// («Catálogo», «Rutinas»...), detrás del velo del menú (15b-3b).
+//
+// Las que no están en el menú se abren como lo haría una persona: la pantalla de la que cuelgan y, en ella, su tarjeta (`EN_UNA_TARJETA`).
+const EN_UNA_TARJETA = {
+  "Tus datos": "Perfil", "Objetivo y actividad": "Perfil", "Tus objetivos": "Perfil", "Reparto de comidas": "Perfil", "Tus etapas": "Perfil",
+  "Limpieza y casa": "Compra", "Compartir la app": "Ayuda",
+};
+
 export async function irA(pagina, pantalla) {
+  const raiz = EN_UNA_TARJETA[pantalla];
+  if (raiz) {
+    await irA(pagina, raiz);
+    // El nombre del botón de una tarjeta lleva también su dibujo o su descripción: vale con que contenga el de la pantalla.
+    await pagina.getByRole("main").getByRole("button", { name: new RegExp(pantalla) }).click();
+    return;
+  }
   await pagina.getByRole("button", { name: "Abrir menú" }).click();
   const menu = pagina.getByRole("button", { name: "Cerrar menú", exact: true }).locator("xpath=..");
   const destino = menu.getByRole("button", { name: pantalla, exact: true });

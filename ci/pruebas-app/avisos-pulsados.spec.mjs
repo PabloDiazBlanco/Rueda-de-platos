@@ -155,7 +155,7 @@ test("Un aviso pulsado con algo a medio escribir espera a que se cierre, y no se
   await enPeso(a);
 
   // 3. Un alimento nuevo (una ventana que no es de ninguna pantalla): se guarda, y entonces va.
-  await irA(a, "Alimentos");
+  await irA(a, "Catálogo");
   await boton(a, "Nuevo alimento").click();
   const nombre = a.getByPlaceholder("Ej: Pechuga de pollo (cruda)");
   await nombre.fill("Con aviso");
@@ -185,7 +185,7 @@ test("Un aviso pulsado con algo a medio escribir espera a que se cierre, y no se
   await sigueAhi(() => expect(rutina).toHaveValue("Pierna"));
   await rutina.fill("");
   await enPeso(a);
-  await irA(a, "Mis comidas");
+  await irA(a, "Platos");
   await a.getByRole("button", { name: /^Macros/ }).click();
   await a.getByRole("button", { name: /^Proteínas/ }).click();
   await sigueAhi(() => expect(boton(a, "← Macros")).toBeVisible());
@@ -212,7 +212,7 @@ test("Un aviso pulsado con algo a medio escribir espera a que se cierre, y no se
   await sigueAhi(() => expect(boton(a, "Ejercicios")).toHaveAttribute("aria-current", "page"));
 
   // El perfil, que sigue en pantalla después de guardar: espera con un cambio sin guardar, y va al guardarlo.
-  await irA(a, "Perfil");
+  await irA(a, "Tus datos");
   const altura = campo(a, /^altura/i);
   await altura.fill("171");
   await llegaYSeToca(PESAJE);

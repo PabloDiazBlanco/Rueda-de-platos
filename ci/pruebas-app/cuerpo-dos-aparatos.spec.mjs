@@ -50,10 +50,10 @@ test("S1b: el sueño y los pasos en dos aparatos, con un formulario que se está
   await expect(botonNoche(a)).toHaveText("Corregir · 9 h · genial");
   await expect.poll(diaDeHoy, { timeout: LLEGA_EN }).toEqual({ sueno: { horas: 6, calidad: 4 } });
 
-  // 3. A, sin conexión, apunta los pasos de hoy (Actividad diaria). B, con conexión, corrige la noche a 7 h, «Normal». Al
+  // 3. A, sin conexión, apunta los pasos de hoy (Pasos). B, con conexión, corrige la noche a 7 h, «Normal». Al
   //    volver la conexión se quedan las dos cosas, en el emulador y en los dos aparatos.
   await A.conConexion(false);
-  await irA(a, "Actividad diaria");
+  await irA(a, "Pasos");
   await salirSinGuardar(a); // las 9 h del punto 2, que no se han apuntado
   await a.getByLabel("Pasos de hoy").fill("5000");
   await a.getByLabel("Pasos de hoy").press("Tab");
@@ -63,7 +63,7 @@ test("S1b: el sueño y los pasos en dos aparatos, con un formulario que se está
   await expect.poll(diaDeHoy, { timeout: LLEGA_EN }).toEqual({ sueno: { horas: 7, calidad: 6 } });
   await A.conConexion(true);
   await expect.poll(diaDeHoy, { timeout: LLEGA_EN }).toEqual({ sueno: { horas: 7, calidad: 6 }, pasos: 5000 });
-  await irA(b, "Actividad diaria");
+  await irA(b, "Pasos");
   await expect(b.getByLabel("Pasos de hoy")).toHaveValue(/^5[.,]?000$/, { timeout: LLEGA_EN });
   await irA(a, "Sueño");
   await expect(botonNoche(a)).toHaveText("Corregir · 7 h · normal", { timeout: LLEGA_EN });

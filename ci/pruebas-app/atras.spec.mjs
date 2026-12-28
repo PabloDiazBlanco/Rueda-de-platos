@@ -89,7 +89,7 @@ test("Atrás: una ventana, una pantalla cada vez, y al final se sale; al recarga
 
   // 1. Tres pasos, con una ventana encima. La flecha dice a dónde vuelve cada una.
   const hastaProteinas = async () => {
-    await irA(a, "Mis comidas");
+    await irA(a, "Platos");
     await a.getByRole("button", { name: /^Macros/ }).click();
     await a.getByRole("button", { name: /^Proteínas/ }).click();
     await expect(boton(a, "← Macros")).toBeVisible();
@@ -101,7 +101,7 @@ test("Atrás: una ventana, una pantalla cada vez, y al final se sale; al recarga
   await expect(boton(a, "Guardar")).toHaveCount(0);
   await expect(boton(a, "← Macros")).toBeVisible();
   await atras(a);
-  await expect(boton(a, "← Mis comidas")).toBeVisible();
+  await expect(boton(a, "← Platos")).toBeVisible();
   await atras(a);
   await expect(a.getByRole("button", { name: /^Macros/ })).toBeVisible();
   await expect(a.getByRole("button", { name: /^← / })).toHaveCount(0);
@@ -112,12 +112,12 @@ test("Atrás: una ventana, una pantalla cada vez, y al final se sale; al recarga
   // 2. La flecha hace lo mismo, y el menú lateral también se cierra con «atrás».
   await hastaProteinas();
   await boton(a, "← Macros").click();
-  await expect(boton(a, "← Mis comidas")).toBeVisible();
+  await expect(boton(a, "← Platos")).toBeVisible();
   await a.getByRole("button", { name: "Abrir menú" }).click();
   await expect(boton(a, "Cerrar menú")).toBeVisible();
   await atras(a);
   await expect(boton(a, "Cerrar menú")).toHaveCount(0);
-  await expect(boton(a, "← Mis comidas")).toBeVisible();
+  await expect(boton(a, "← Platos")).toBeVisible();
 
   // 3. Escape cierra una ventana, pero no sale de la pantalla.
   await a.getByRole("button", { name: /^Proteínas/ }).click();

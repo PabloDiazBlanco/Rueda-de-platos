@@ -219,7 +219,7 @@ test("S2b, prueba 9 (premium): «¿Qué cocino?» → «Guardar como plato cerra
 test("S1b, prueba 5 (premium): las estrellas de los informes, de un aparato al otro y sin conexión", async ({ aparatos }) => {
   const { cuenta, A, a, b } = await cuentaEnDosAparatos(aparatos);
   await darPremium(cuenta.uid);
-  for (const pagina of [a, b]) await irA(pagina, "Informes");
+  for (const pagina of [a, b]) await irA(pagina, "Cruzados");
 
   // La estrella de un informe: el botón «Añadir a favoritos» / «Quitar de favoritos» de su tarjeta (la caja más pequeña
   // con su pregunta y una estrella; la lista «Tus favoritos» de arriba repite la pregunta, pero sin estrella).

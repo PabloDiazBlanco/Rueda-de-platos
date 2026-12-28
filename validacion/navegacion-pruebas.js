@@ -339,7 +339,7 @@ const PREFIJOS_NUEVOS = [
   "area.", "barra.", "header.tuEntreno", "header.tuCuerpo", "header.tuCuenta", "entreno.", "musculo.", "equipo.",
   "tipoEjercicio.", "tipoSerie.", "cuerpo.", "feedback.ejercicio", "fitdraft.", "antesDeEmpezar.",
   "perfilView.anioFueraDeRango", "ajustes.privacidad.", "privacidad.", "foto.", "premiumView.pendiente",
-  "premiumView.avisoMetodos", "exportacion.", "avisoPolitica.", "pantalla.", "salir.",
+  "premiumView.avisoMetodos", "exportacion.", "avisoPolitica.", "pantalla.", "salir.", "compra.", "listaCompra.", "informes.", "etapas.",
 ];
 
 function casosDeLasTablas(destinos, { DESTINOS_NAV, BARRAS, AREAS, COMUNES, BASE, TITULO_COMUN, antepasadosDe, pestanaDe, barraDe, tituloDe, visibleCon }) {
@@ -376,10 +376,15 @@ function casosDeLasTablas(destinos, { DESTINOS_NAV, BARRAS, AREAS, COMUNES, BASE
       menu: `${barraDe("menu")} ${pestanaDe("menu")} ${antepasadosDe("menu").join(">")}`,
       peso: `${barraDe("perfil-peso")} ${pestanaDe("perfil-peso")} ${antepasadosDe("perfil-peso").length}`,
       ajustes: `${barraDe("ajustes")} ${pestanaDe("ajustes")} ${antepasadosDe("ajustes").length}`,
-      medidas: pestanaDe("perfil-medidas"), titulo: tituloDe("entreno-rutina"),
+      // Raíces sin pestaña propia: resaltan la de Platos, donde están sus tarjetas, y no llevan nada debajo.
+      cocinar: `${pestanaDe("cocinar")} ${antepasadosDe("cocinar").length}`,
+      limpieza: `${pestanaDe("compra-limpieza")} ${antepasadosDe("compra-limpieza").join(">")}`,
+      objetivos: `${barraDe("perfil-objetivos")} ${pestanaDe("perfil-objetivos")} ${antepasadosDe("perfil-objetivos").join(">")}`,
+      informe: `${barraDe("informes-entreno")} ${pestanaDe("informes-entreno")} ${antepasadosDe("informes-entreno").join(">")}`,
+      titulo: tituloDe("entreno-rutina"),
     }), {
-      proteina: "fooddraft comidas config-root>macros-root", menu: "fooddraft menus menus-root", peso: "cuerpo peso 0", ajustes: "null null 0",
-      medidas: "peso", titulo: "pantalla.rutina",
+      proteina: "fooddraft platos config-root>macros-root", menu: "fooddraft menus menus-root", peso: "cuerpo peso 0", ajustes: "null null 0",
+      cocinar: "platos 0", limpieza: "compra compra", objetivos: "null null perfil", informe: "informes informes informes", titulo: "pantalla.rutina",
     }),
     caso("Traducciones completas de lo nuevo (navegación y prefijos nuevos, cinco idiomas)", () => {
       const deNavegacion = [
