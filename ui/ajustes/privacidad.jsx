@@ -16,7 +16,7 @@ import { ModalShell, ModalBtn } from "../comun/modal.jsx";
 import { FUENTE_TEXTO } from "../estilos.js";
 import { DescargarAntes, FilaDescargar } from "./descargar.jsx";
 import { Apartado, FilaAccion, FilaEntra, FilaTexto, Grupo } from "./filas.jsx";
-import { PermisoPeriodo, useCompletarRetirada } from "./permiso-periodo.jsx";
+import { PermisoPeriodo, useCompletarRetirada } from "./periodo.jsx";
 
 // `periodo`: `cuerpo.periodo` (ui/estado/cuerpo.js).
 export function PrivacidadView({ periodo, entrar, params, idioma }) {

@@ -4,6 +4,10 @@ import React, { useState } from "react";
 import { guardarIdiomaLocal, IDIOMAS_DISPONIBLES } from "i18n";
 import { Apartado, FilaElegible, Grupo } from "./filas.jsx";
 
+// El que sale como puesto. Uno que esta copia de la app no conoce (se ha elegido en otro aparato, con una más nueva) se ve en español, que es en lo que
+// están entonces los textos (`t`, logica/i18n.js). Sin esto, Ajustes no abriría, y es donde se cambia.
+export const idiomaPuesto = (idioma) => IDIOMAS_DISPONIBLES.find((i) => i.key === idioma) || IDIOMAS_DISPONIBLES[0];
+
 // ---------- Bandera de un idioma, dibujada a mano en SVG ----------
 // No se usan los emoji de bandera (🇪🇸, 🇬🇧...) a propósito: catalán, gallego y euskera no tienen
 // código de país ISO, así que su emoji de bandera no existe — y aunque se construyera "a mano" con
@@ -73,7 +77,8 @@ function FlagIcon({ lang, size = 20 }) {
 
 // `perfil` va también como segundo argumento de `onSave`: así se manda solo el idioma (ui/estado/perfil.js, `savePerfil`).
 export function IdiomaView({ perfil, onSave, params, idioma }) {
-  const [alEntrar] = useState(idioma); // la fila a la que lleva el buscador, que no salta a otra al elegir
+  const puesto = idiomaPuesto(idioma).key;
+  const [alEntrar] = useState(puesto); // la fila a la que lleva el buscador, que no salta a otra al elegir
   function elegir(nuevo) {
     guardarIdiomaLocal(nuevo);
     onSave({ ...perfil, idioma: nuevo }, perfil);
@@ -84,7 +89,7 @@ export function IdiomaView({ perfil, onSave, params, idioma }) {
         {IDIOMAS_DISPONIBLES.map(({ key, label }) => (
           <FilaElegible
             key={key} ajuste={key === alEntrar ? "idioma" : undefined} icono={<FlagIcon lang={key} size={17} />} titulo={label} lengua={key}
-            elegida={key === idioma} onClick={() => elegir(key)}
+            elegida={key === puesto} onClick={() => elegir(key)}
           />
         ))}
       </Grupo>

@@ -2,7 +2,7 @@
 // Hook del área Cuerpo (26-oct-2026): el diario del cuerpo (sueño y pasos de cada día), los favoritos de
 // los informes y el período, cada uno en su clave con su versión y su migración (logica/cuerpo-diario.js y
 // logica/periodo.js). Lo usan la pantalla Sueño (ui/cuerpo/sueno.jsx), la de Pasos
-// (ui/cuerpo/pasos.jsx), Período (ui/cuerpo/periodo.jsx), su permiso en Ajustes (ui/ajustes/permiso-periodo.jsx), los informes
+// (ui/cuerpo/pasos.jsx), Período (ui/cuerpo/periodo.jsx), su permiso en Ajustes (ui/ajustes/periodo.jsx), los informes
 // cruzados y el constructor. Como los demás hooks de ui/estado/, no importa ningún otro.
 //
 // **Desde R4 (subtarea S1b, noviembre de 2026) va por el motor de sincronización entre aparatos** (`window.motor`,

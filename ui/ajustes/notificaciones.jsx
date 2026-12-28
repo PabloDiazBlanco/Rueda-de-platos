@@ -6,7 +6,7 @@
 // - Al apagar uno, este aparato solo deja de estar apuntado si el otro también está apagado.
 // - En un aparato que no ha dado el permiso, el interruptor sale encendido y no llega nada: se dice, y «Recibir los avisos aquí» pide el permiso y
 //   apunta el aparato sin tocar los interruptores. Apagar y encender borraría el buzón entero y dejaría sin avisos a los demás aparatos.
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { t } from "i18n";
 import { quiereAvisos, avisoEsteAparato, datosPesajeBuzon } from "buzon-avisos";
 import { Apartado, Fila, FilaAccion, FilaInterruptor, Grupo, Nota } from "./filas.jsx";
@@ -73,10 +73,23 @@ function InterruptorDeAviso({ cual, campo, titulo, ayuda, perfil, onSave, apunta
   );
 }
 
-// `data`: de donde sale cuándo toca pesarse (`pesoTracking`). `premium`: quien no lo tiene no puede apuntar su peso, y el recordatorio no llegaría.
+// Lo que queda en el sitio de «Recibir los avisos aquí» cuando ya se reciben. La fila que se ha tocado desaparece, y el foco con ella: si nadie lo ha
+// llevado a otro sitio mientras contestaba el navegador, viene aquí, y así un lector de pantalla dice que ha ido bien.
+function YaLlegan({ idioma }) {
+  const texto = useRef(null);
+  useEffect(() => {
+    if (!document.activeElement || document.activeElement === document.body) texto.current.focus({ preventScroll: true });
+  }, []);
+  return <Fila style={{ padding: "11px 14px" }}><div ref={texto} tabIndex={-1}><Nota estado>{t(idioma, "ajustes.esteAparato.yaLlegan")}</Nota></div></Fila>;
+}
+
+// `data`: de donde sale cuándo toca pesarse (`pesoTracking`). `premium`: a quien no lo tiene, el recordatorio de pesaje le llega igual (el servidor no
+// lo mira, functions/sendWeighInReminders.js), pero no puede apuntar el peso: se le dice.
 export function NotificacionesView({ perfil, data, premium, onSave, params, idioma }) {
   const permiso = usePermiso(idioma);
+  const [recienPedido, setRecienPedido] = useState(false);
   const aparato = avisoDeEsteAparato(perfil);
+  const yaLlegan = recienPedido && !aparato && quiereAvisos(avisosDe(perfil));
 
   // Apunta este aparato en el buzón ya, sin esperar al efecto de app.jsx, que solo se lanza si cambia el perfil: con «Recibir los avisos aquí» no
   // cambia, y el aparato no se apuntaría hasta la siguiente apertura. Si cambia, el efecto la llama otra vez detrás y no escribe nada (la firma ya
@@ -102,7 +115,7 @@ export function NotificacionesView({ perfil, data, premium, onSave, params, idio
           {aparato === "recibir" ? (
             <FilaAccion
               ajuste="recibir-aqui" titulo={t(idioma, "ajustes.esteAparato.recibirAqui")} ayuda={t(idioma, "ajustes.esteAparato.noLlegan")}
-              ocupada={permiso.pidiendo} onClick={() => permiso.pedir(() => apuntar(avisosDe(perfil)))}
+              ocupada={permiso.pidiendo} onClick={() => permiso.pedir(() => { apuntar(avisosDe(perfil)); setRecienPedido(true); })}
             >
               {(permiso.pidiendo || permiso.error) && <ComoVa permiso={permiso} idioma={idioma} />}
             </FilaAccion>
@@ -114,6 +127,7 @@ export function NotificacionesView({ perfil, data, premium, onSave, params, idio
           )}
         </Grupo>
       )}
+      {yaLlegan && <Grupo titulo={t(idioma, "ajustes.notificaciones.esteAparato")}><YaLlegan idioma={idioma} /></Grupo>}
     </Apartado>
   );
 }

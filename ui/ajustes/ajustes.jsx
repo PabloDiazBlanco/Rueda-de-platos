@@ -2,49 +2,40 @@
 // La portada de Ajustes: el buscador, «Tu perfil» y los apartados, cada uno en su archivo de esta carpeta y con su destino (ui/marco/navegacion.js).
 // En los apartados no hay botón de guardar, a diferencia de Perfil: cada ajuste se aplica al tocarlo.
 import React from "react";
-import { Search } from "lucide-react";
 import { buscarAjuste } from "buscar-ajuste";
-import { t, IDIOMAS_DISPONIBLES } from "i18n";
+import { t } from "i18n";
 import { AvatarChibi, avatarDePerfil } from "../comun/avatar.jsx";
+import { Buscador } from "../comun/buscador.jsx";
 import { useRecordado } from "../comun/recordado.js";
 import { Dibujo } from "../inicio/dibujos.jsx";
-import { FUENTE_TEXTO } from "../estilos.js";
 import { Apartado, FilaEntra, Grupo } from "./filas.jsx";
-import { indiceEn } from "./indice.js";
+import { idiomaPuesto } from "./idioma.jsx";
+import { filaDe, indiceEn } from "./indice.js";
 import { avisoDeEsteAparato } from "./notificaciones.jsx";
-import { hayPeriodoQueRetirar, useCompletarRetirada } from "./permiso-periodo.jsx";
+import { hayPeriodoQueRetirar, useCompletarRetirada } from "./periodo.jsx";
 
 export function AjustesView({ perfil, periodo, entrar, idioma }) {
   const [texto, setTexto] = useRecordado("busqueda", ""); // al volver de un resultado, los demás siguen ahí
   useCompletarRetirada(periodo);
+  const buscando = !!texto.trim();
+  const hay = { avisosSinLlegar: !!avisoDeEsteAparato(perfil), periodo: hayPeriodoQueRetirar(periodo), perfil: !!perfil };
+  const encontrados = buscando ? buscarAjuste(texto, indiceEn(idioma, hay)) : [];
   return (
     <Apartado>
-      <Buscador texto={texto} onCambio={setTexto} idioma={idioma} />
-      {texto.trim() ? (
-        <Resultados texto={texto} hay={{ avisosSinLlegar: !!avisoDeEsteAparato(perfil), periodo: hayPeriodoQueRetirar(periodo) }} entrar={entrar} idioma={idioma} />
-      ) : (
-        <Portada perfil={perfil} entrar={entrar} idioma={idioma} />
-      )}
+      <Buscador texto={texto} onCambio={setTexto} nombre={t(idioma, "ajustes.buscador")} resumen={buscando ? cuantosHay(encontrados.length, idioma) : ""} />
+      {buscando ? <Resultados encontrados={encontrados} entrar={entrar} idioma={idioma} /> : <Portada perfil={perfil} entrar={entrar} idioma={idioma} />}
     </Apartado>
   );
 }
 
-function Buscador({ texto, onCambio, idioma }) {
-  return (
-    <div style={{ position: "relative", marginBottom: 16 }}>
-      <Search size={18} color="var(--ink-soft)" aria-hidden="true" style={{ position: "absolute", left: 14, top: 14 }} />
-      <input
-        type="search" value={texto} onChange={(e) => onCambio(e.target.value)}
-        placeholder={t(idioma, "ajustes.buscador")} aria-label={t(idioma, "ajustes.buscador")}
-        style={{ width: "100%", height: 46, padding: "0 12px 0 42px", borderRadius: 14, border: "1px solid var(--line)", background: "var(--card)", color: "var(--ink)", fontFamily: FUENTE_TEXTO, fontSize: 16 }}
-      />
-    </div>
-  );
+function cuantosHay(n, idioma) {
+  if (!n) return t(idioma, "ajustes.sinResultados");
+  return n === 1 ? t(idioma, "ajustes.encontradoUno") : t(idioma, "ajustes.encontrados", { n });
 }
 
-function Resultados({ texto, hay, entrar, idioma }) {
-  const encontrados = buscarAjuste(texto, indiceEn(idioma, hay));
-  if (!encontrados.length) return <p role="status" style={{ margin: "26px 0", textAlign: "center", fontSize: 13.5, color: "var(--ink-soft)" }}>{t(idioma, "ajustes.sinResultados")}</p>;
+function Resultados({ encontrados, entrar, idioma }) {
+  // Sin avisar aquí a un lector de pantalla: lo dice ya el buscador.
+  if (!encontrados.length) return <p aria-hidden="true" style={{ margin: "26px 0", textAlign: "center", fontSize: 13.5, color: "var(--ink-soft)" }}>{t(idioma, "ajustes.sinResultados")}</p>;
   return (
     <Grupo>
       {encontrados.map(({ clave, destino, etiqueta, apartado }) => (
@@ -55,23 +46,22 @@ function Resultados({ texto, hay, entrar, idioma }) {
 }
 
 function Portada({ perfil, entrar, idioma }) {
-  const { label } = IDIOMAS_DISPONIBLES.find((i) => i.key === idioma);
-  const fila = (destino, dibujo, titulo, valor) => <FilaEntra icono={<Redondel dibujo={dibujo} />} titulo={titulo} valor={valor} onClick={() => entrar(destino)} />;
+  const fila = (destino, dibujo, valor) => <FilaEntra icono={<Redondel dibujo={dibujo} />} titulo={filaDe(idioma, destino)} valor={valor} onClick={() => entrar(destino)} />;
   return (
     <>
       <Grupo>
         <FilaEntra icono={<Cara perfil={perfil} />} titulo={t(idioma, "ajustes.tuPerfil")} ayuda={t(idioma, "ajustes.tuPerfil.detalle")} onClick={() => entrar("perfil")} />
       </Grupo>
       <Grupo>
-        {fila("ajustes-idioma", "globo", t(idioma, "ajustes.idioma"), label)}
-        {fila("ajustes-notificaciones", "campana", t(idioma, "ajustes.notificaciones"))}
+        {fila("ajustes-idioma", "globo", idiomaPuesto(idioma).label)}
+        {fila("ajustes-notificaciones", "campana")}
       </Grupo>
-      <Grupo>{fila("ajustes-fitdraft", "pesas", t(idioma, "fitdraft.area"))}</Grupo>
+      <Grupo>{fila("ajustes-fitdraft", "pesas")}</Grupo>
       <Grupo>
-        {fila("ajustes-privacidad", "escudo", t(idioma, "ajustes.filaPrivacidad"))}
-        {fila("ajustes-licencias", "papeles", t(idioma, "ajustes.filaLicencias"))}
+        {fila("ajustes-privacidad", "escudo")}
+        {fila("ajustes-licencias", "papeles")}
       </Grupo>
-      <Grupo>{fila("ajustes-cuenta", "perfil", t(idioma, "ajustes.cuenta"))}</Grupo>
+      <Grupo>{fila("ajustes-cuenta", "perfil")}</Grupo>
     </>
   );
 }

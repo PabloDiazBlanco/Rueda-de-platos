@@ -2,7 +2,7 @@
 // Lo que encuentra el buscador de Ajustes: cada ajuste, en qué apartado está y cómo se llama. Las otras palabras con las que se le busca están en
 // los textos, `ajustes.buscar.<clave>`. Sin JSX, para que validacion/ (grupo «Ajustes») compruebe que cada uno sale de verdad en su apartado, con
 // ese nombre, y que ninguna fila se queda fuera.
-import { t } from "i18n";
+import { t, IDIOMAS_DISPONIBLES } from "i18n";
 import { tituloDe } from "../marco/navegacion.js";
 
 // Por su clave, que es la que lleva su fila (`ajuste`, ui/ajustes/filas.jsx), y en el orden de las pantallas:
@@ -28,7 +28,7 @@ export const AJUSTES = {
   gimnasio: { en: "ajustes-fitdraft", textoKey: "entreno.gimnasio.habitual" },
   importar: { en: "ajustes-fitdraft", textoKey: "entreno.importar.boton" },
   recalcular: { en: "ajustes-fitdraft", textoKey: "entreno.ajustes.reconstruir" },
-  avatar: { en: "ajustes-fitdraft", textoKey: "fitdraft.avatar.titulo" },
+  avatar: { en: "ajustes-fitdraft", textoKey: "fitdraft.avatar.titulo", solo: "perfil" },
 
   politica: { en: "ajustes-privacidad", textoKey: "login.privacidad" },
   terminos: { en: "ajustes-privacidad", textoKey: "login.terminos" },
@@ -44,10 +44,19 @@ export const AJUSTES = {
   "eliminar-cuenta": { en: "ajustes-cuenta", textoKey: "perfilView.eliminarCuenta.boton" },
 };
 
-// El índice para `buscarAjuste` (logica/buscar-ajuste.js), en un idioma. `hay`: `{ avisosSinLlegar, periodo }`.
+// Cómo se llama cada apartado en su fila de la portada. Casi siempre, como la pantalla.
+const FILAS = { "ajustes-privacidad": "ajustes.filaPrivacidad", "ajustes-licencias": "ajustes.filaLicencias" };
+export const filaDe = (idioma, destino) => t(idioma, FILAS[destino] || tituloDe(destino));
+
+// Todo lo demás con lo que se encuentra un ajuste: lo que dice la fila de su apartado, sus otras palabras y, el idioma, también por el nombre de
+// cada uno en su propia lengua: quien tiene la app en uno que no entiende escribe «English» o «Euskara».
+const otrasDe = (idioma, clave, destino) =>
+  [filaDe(idioma, destino), t(idioma, "ajustes.buscar." + clave), ...(clave === "idioma" ? IDIOMAS_DISPONIBLES.map((i) => i.label) : [])].join(" ");
+
+// El índice para `buscarAjuste` (logica/buscar-ajuste.js), en un idioma. `hay`: `{ avisosSinLlegar, periodo, perfil }`.
 export const indiceEn = (idioma, hay) =>
   Object.entries(AJUSTES)
     .filter(([, { solo }]) => !solo || hay[solo])
     .map(([clave, { en, textoKey }]) => ({
-      clave, destino: en, etiqueta: t(idioma, textoKey), apartado: t(idioma, tituloDe(en)), otras: t(idioma, "ajustes.buscar." + clave),
+      clave, destino: en, etiqueta: t(idioma, textoKey), apartado: t(idioma, tituloDe(en)), otras: otrasDe(idioma, clave, en),
     }));

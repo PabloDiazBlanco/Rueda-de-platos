@@ -1,6 +1,7 @@
-// ---------- ui/ajustes/permiso-periodo.jsx ----------
+// ---------- ui/ajustes/periodo.jsx ----------
 // El permiso para guardar el período, en Ajustes › Privacidad: cuándo se dio y retirarlo. Aparte del de salud, porque retirar este no cuesta la
-// cuenta: borra los días y ya está. Los fallos de aquí se quedan en la consola, sin registro de errores (logica/registro-errores.js).
+// cuenta: borra los días y ya está. Los fallos de aquí se quedan en la consola, sin registro de errores (logica/registro-errores.js). Se llama
+// `periodo.jsx` a propósito: es el nombre que el servidor tampoco escribe nunca, si algún día la app se lo mandara (functions/registrarError.js).
 import React, { useState, useEffect, useRef } from "react";
 import { t } from "i18n";
 import { fechaDeFirma } from "consentimientos";

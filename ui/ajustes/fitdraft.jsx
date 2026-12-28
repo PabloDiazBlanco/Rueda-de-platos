@@ -11,11 +11,14 @@ export function FitdraftView({ perfil, onSave, entreno, params, idioma }) {
   return (
     <Apartado params={params}>
       <AjustesDeEntreno entreno={entreno} idioma={idioma} />
-      <Grupo titulo={t(idioma, "fitdraft.avatar.titulo")} pie={t(idioma, "fitdraft.avatar.ayuda")}>
-        <Fila ajuste="avatar" style={{ padding: 12 }}>
-          <ElegirAvatar valor={avatarDePerfil(perfil)} onCambio={(avatar) => onSave({ ...perfil, avatar }, perfil)} idioma={idioma} />
-        </Fila>
-      </Grupo>
+      {/* Sin perfil (se ha saltado el alta) no sale: elegirlo guardaría un perfil con el avatar y nada más. */}
+      {perfil && (
+        <Grupo titulo={t(idioma, "fitdraft.avatar.titulo")} pie={t(idioma, "fitdraft.avatar.ayuda")}>
+          <Fila ajuste="avatar" style={{ padding: 12 }}>
+            <ElegirAvatar valor={avatarDePerfil(perfil)} onCambio={(avatar) => onSave({ ...perfil, avatar }, perfil)} idioma={idioma} />
+          </Fila>
+        </Grupo>
+      )}
     </Apartado>
   );
 }
