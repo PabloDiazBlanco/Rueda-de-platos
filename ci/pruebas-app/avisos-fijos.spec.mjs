@@ -30,7 +30,10 @@ async function enLosCincoIdiomas(pagina, uid, textos, donde) {
     for (const aviso of donde(texto)) await seLeeEntero(pagina, aviso);
   }
 }
-const vaAntes = async (uno, otro) => expect((await uno.boundingBox()).y).toBeLessThan((await otro.boundingBox()).y);
+async function vaAntes(uno, otro) {
+  for (const pieza of [uno, otro]) await expect(pieza).toBeVisible(); // si falta una, se dice enseguida: medirla la esperaría hasta el final
+  expect((await uno.boundingBox()).y).toBeLessThan((await otro.boundingBox()).y);
+}
 
 test("Cruzados y el Constructor dicen siempre al pie que no sustituyen a un profesional", async ({ aparatos }) => {
   const { cuenta, a } = await cuentaNueva(aparatos, MOVIL_ESTRECHO);
