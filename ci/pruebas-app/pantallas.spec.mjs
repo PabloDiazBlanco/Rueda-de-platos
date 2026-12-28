@@ -63,7 +63,39 @@ test("Compra: abre la lista del último menú usado, y al volver el menú está 
   await expect(titulo(a, "Menú completo")).toBeVisible();
   await expect(boton(a, "Ver la del Menú simple")).toBeVisible();
 
-  // 4. Lo que la app ya no usa se borra del aparato al abrirla.
+  // 4. Cada menú tiene su semana elegida: no se pierde al mirar la lista del otro, ni pasa de una a otra. También después de entrar en «Limpieza y
+  //    casa» y volver, que es cuando podría salir una elección anterior.
+  const elegida = (nombre) => expect(boton(a, nombre)).toHaveAttribute("aria-pressed", "true");
+  const verLaOtra = async (nombre) => {
+    await boton(a, `Ver la del ${nombre}`).click();
+    await expect(titulo(a, nombre)).toBeVisible();
+  };
+  await boton(a, "Ciclo completo").click();
+  await verLaOtra("Menú simple");
+  await elegida("Semana 1");
+  await boton(a, "Semana 2").click();
+  await verLaOtra("Menú completo");
+  await elegida("Ciclo completo");
+  await tarjeta(a, "Limpieza y casa").click();
+  await boton(a, "← Compra").click();
+  await elegida("Ciclo completo");
+  await boton(a, "Semana 1").click();
+  await verLaOtra("Menú simple");
+  await elegida("Semana 2");
+  await verLaOtra("Menú completo");
+  await elegida("Semana 1");
+
+  // 5. Abrir un menú, sin generarlo ni mirar su lista, ya lo deja como el último usado.
+  await irA(a, "Menú simple");
+  await expect(boton(a, LISTA)).toBeVisible();
+  await pestana(a, "Compra").click();
+  await expect(titulo(a, "Menú simple")).toBeVisible();
+  await irA(a, "Menú completo");
+  await expect(boton(a, LISTA)).toBeVisible();
+  await pestana(a, "Compra").click();
+  await expect(titulo(a, "Menú completo")).toBeVisible();
+
+  // 6. Lo que la app ya no usa se borra del aparato al abrirla.
   await a.evaluate(() => localStorage.setItem("fooddraft:resumen-lado", "entreno"));
   await a.reload();
   await enLaApp(a);
