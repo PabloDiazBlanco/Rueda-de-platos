@@ -99,9 +99,8 @@ export function useNavegacion(enLaApp) {
   }, [vista]);
 
   const { destino, params } = pasos.pasoActual(vista.pila);
-  const enLaBase = vista.pila.length === 1;
   return {
-    destino, params, enLaBase, recordado, visita: vista.visita,
+    destino, params, recordado, visita: vista.visita,
     // El título de la pantalla de debajo, o null si debajo solo está el inicio: para volver a él está la casita.
     flecha: vista.pila.length > 2 ? tituloDe(vista.pila[vista.pila.length - 2].destino) : null,
     empezar, entrar, volver, volverA, abrirLoGuardado,

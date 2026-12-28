@@ -350,7 +350,7 @@ export function PesoView({ perfil, pesoTracking, onAddPeso, onUpdateConfig, onDi
       <button
         onClick={() => setShowConfig((v) => !v)}
         style={{
-          background: "none", border: "none", cursor: "pointer", padding: 0, marginBottom: 10,
+          background: "none", border: "none", cursor: "pointer", padding: 0, marginRight: 16, marginBottom: 10,
           fontFamily: FUENTE_TEXTO, fontSize: 12, fontWeight: 700, color: "var(--ink-soft)",
         }}
       >

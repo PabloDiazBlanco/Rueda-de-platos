@@ -61,8 +61,8 @@ export function Shell({ children }) {
         * { box-sizing: border-box; }
         button { font-family: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
         input, select { font-family: ${FUENTE_TEXTO}; font-size: 16px; }
-        /* Lo que se trae a la vista (scrollIntoView, un campo al enfocarlo) no queda detrás de la cabecera fija. */
-        html { scroll-padding-top: 96px; }
+        /* Lo que se trae a la vista (scrollIntoView, un campo al enfocarlo) no queda detrás de la cabecera fija, que en un móvil con muesca es más alta. */
+        html { scroll-padding-top: calc(96px + env(safe-area-inset-top)); }
         ::selection { background: var(--mustard); color: white; }
         @media (max-width: 480px) {
           main { padding-left: 14px !important; padding-right: 14px !important; }
