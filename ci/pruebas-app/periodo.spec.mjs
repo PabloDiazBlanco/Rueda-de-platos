@@ -8,7 +8,7 @@
 // el período. Un documento estropeado sí manda el aviso de siempre del motor, que es el mismo para cualquier clave y no dice cuál.
 
 import {
-  test, expect, boton, cuentaEnDosAparatos, irA, enLaApp, leerClave, escribirClave, documentosDe, avisosDeError, descargarMisDatos,
+  test, expect, boton, cuentaEnDosAparatos, irA, irAAjuste, enLaApp, leerClave, escribirClave, documentosDe, avisosDeError, descargarMisDatos,
   leerCSV, archivoDelZip, hoyEnEspana, masDias, noCruzarMedianoche, DATOS, LLEGA_EN, ABRE_EN, ERRORES_SIN_CONEXION,
 } from "./ayudas-app.mjs";
 
@@ -129,7 +129,7 @@ test("Período: sin conexión no se da ni se retira nada, ni al volver la red; c
 
   // 2. Con el perfil de hombre la pestaña no sale, pero en Ajustes se puede retirar. Sin conexión no se borra ni se dice que sí.
   await ponerSexo(cuenta.uid, "hombre");
-  await irA(b, "Ajustes");
+  await irAAjuste(b, "Privacidad y políticas");
   await expect(boton(b, RETIRAR)).toBeVisible({ timeout: LLEGA_EN });
   await B.conConexion(false);
   await boton(b, RETIRAR).click();
@@ -217,7 +217,7 @@ test("Período: con la red cortada en medio, la copia del móvil lo dice y sube 
   expect(await copiaDelMovil(a, cuenta.uid)).toBeNull();
 
   // 2. Se borra y se corta la firma: no se dice que sí, aunque los días ya no estén.
-  await irA(a, "Ajustes");
+  await irAAjuste(a, "Privacidad y políticas");
   const firma = await cortar(a, /"update":\{"name":"[^"]*periodo-2"/);
   await boton(a, RETIRAR).click();
   await boton(a, "Borrar el período").click();
@@ -227,7 +227,7 @@ test("Período: con la red cortada en medio, la copia del móvil lo dice y sube 
   expect(await firmasDelPeriodo(cuenta.uid)).toBe("periodo-1");
   await boton(a, "Cancelar").click();
 
-  // 3. Al volver a abrir Ajustes con la red bien, la firma que faltaba.
+  // 3. Al volver a abrir Ajustes con la red bien, la firma que faltaba: basta con la portada, sin entrar en Privacidad.
   await firma.quitar();
   await irA(a, "Período");
   await expect(a.getByText(PIDE)).toBeVisible();
@@ -246,10 +246,10 @@ test("Período: con la ventana de borrar abierta mientras otro aparato lo retira
   await expect(async () => irA(a, "Período")).toPass({ timeout: LLEGA_EN });
   await darPermiso(a);
   await expect(dia(a, hoy)).toBeVisible({ timeout: LLEGA_EN });
-  await irA(a, "Ajustes");
+  await irAAjuste(a, "Privacidad y políticas");
   await boton(a, RETIRAR).click();
 
-  await irA(b, "Ajustes");
+  await irAAjuste(b, "Privacidad y políticas");
   await boton(b, RETIRAR).click({ timeout: LLEGA_EN });
   await boton(b, "Borrar el período").click();
   await expect(b.getByText("Listo: tu período se ha borrado y tu permiso está retirado.")).toBeVisible({ timeout: LLEGA_EN });

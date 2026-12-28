@@ -6,7 +6,7 @@
 // envío (FCM no tiene emulador; la forma del mensaje la miran las pruebas de functions/), la bandeja de avisos (Chromium sin pantalla no
 // da permiso de notificaciones, así que se apunta lo que se manda enseñar) y el dedo: un toque hecho desde una prueba no deja abrir ni
 // poner delante una ventana, y también se apunta. Que el móvil enseñe uno y abra la app lo prueba una persona.
-import { test, expect, APP, boton, crearCuentaVerificada, entrar, hacerAlta, enLaApp, icono, irA, salirSinGuardar, estoyEnLaSemana, dejarListaSinConexion, filaComida, campo, noCruzarMedianoche, hoyEnEspana, masDias, nombreDelDia, LLEGA_EN, ABRE_EN } from "./ayudas-app.mjs";
+import { test, expect, APP, boton, crearCuentaVerificada, entrar, hacerAlta, enLaApp, icono, irA, irAAjuste, salirSinGuardar, estoyEnLaSemana, dejarListaSinConexion, filaComida, campo, noCruzarMedianoche, hoyEnEspana, masDias, nombreDelDia, LLEGA_EN, ABRE_EN } from "./ayudas-app.mjs";
 
 // Lo que llega al aparato cuando functions/buzonAvisos.js manda un aviso.
 const mensaje = (titulo, tag, dia) => ({ from: "1", notification: { title: titulo, body: "Texto", tag }, data: dia ? { tag, dia } : { tag } });
@@ -273,7 +273,7 @@ test("Un aviso pulsado con la app cargando o sin sesión no se pierde", async ({
   await enPeso(a);
 
   // 2. En la pantalla de entrar: al entrar, a su pantalla. Una sola vez: al recargar, la app se abre en el inicio.
-  await irA(a, "Ajustes");
+  await irAAjuste(a, "Mi cuenta");
   await boton(a, "Cerrar sesión").click();
   await boton(a, "Cerrar sesión").last().click();
   await expect(boton(a, "Iniciar sesión")).toBeVisible({ timeout: LLEGA_EN });

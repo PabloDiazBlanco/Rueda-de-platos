@@ -529,6 +529,13 @@ export async function irA(pagina, pantalla, { sinGuardar = false } = {}) {
   await icono(carpeta ? pagina.getByRole("dialog", { name: carpeta, exact: true }) : pagina, pantalla).click();
 }
 
+// Un apartado de Ajustes, por el nombre de su fila en la portada («Mi cuenta», «Privacidad y políticas»...).
+export async function irAAjuste(pagina, apartado) {
+  await irA(pagina, "Ajustes");
+  // Detrás del nombre va lo que hay puesto: «Idioma Español».
+  await pagina.getByRole("main").getByRole("button", { name: new RegExp(`^${literal(apartado)}`) }).click();
+}
+
 // Al irse de una pantalla con algo a medias, la app pregunta. Aquí se comprueba que lo hace, y se sale.
 export async function salirSinGuardar(pagina) {
   await expect(pagina.getByText("¿Salir sin guardar?", { exact: true })).toBeVisible();
@@ -591,7 +598,7 @@ export async function cerrarVentana(pagina) {
 // Ajustes → Privacidad → «Descargar una copia de mis datos»: espera a la descarga y devuelve los archivos del ZIP
 // (`{ nombre: Buffer }`).
 export async function descargarMisDatos(pagina) {
-  await irA(pagina, "Ajustes");
+  await irAAjuste(pagina, "Privacidad y políticas");
   const descarga = pagina.waitForEvent("download");
   await boton(pagina, "Descargar una copia de mis datos").click();
   const archivo = await (await descarga).path();

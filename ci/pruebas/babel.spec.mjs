@@ -112,10 +112,10 @@ test("la página de ahora con un cargador de antes: abre y pinta la interfaz, y 
   const deAntes = await clavesGuardadas(page);
   await page.evaluate(async () => {
     const [{ default: React }, { createRoot }, { cargarApp }] = await Promise.all(["react", "react-dom/client", "cargador-ui"].map((n) => import(n)));
-    const { SeccionLicencias } = await cargarApp({ entrada: "ui/ajustes/licencias.jsx" });
+    const { LicenciasView } = await cargarApp({ entrada: "ui/ajustes/licencias.jsx" });
     const caja = document.body.appendChild(document.createElement("div"));
     caja.id = "caja";
-    createRoot(caja).render(React.createElement(SeccionLicencias, { idioma: "es" }));
+    createRoot(caja).render(React.createElement(LicenciasView, { idioma: "es" }));
   });
   await expect(page.locator("#caja button svg")).toBeVisible();
 

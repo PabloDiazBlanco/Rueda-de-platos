@@ -19,7 +19,7 @@ import { comparar } from "./sincro-pruebas.js";
 const linea = (pila) => pila.map((p) => p.destino + (p.params ? JSON.stringify(p.params) : "")).join(" > ");
 // `comparar` mira clave a clave: un valor suelto se le pasa como `{ valor }`.
 const enClaves = (x) => (x !== null && typeof x === "object" ? x : { valor: x });
-const caso = (nombre, obtener, esperado) => ({ nombre, ejecutar: async () => comparar(enClaves(await obtener()), enClaves(esperado)) });
+export const caso = (nombre, obtener, esperado) => ({ nombre, ejecutar: async () => comparar(enClaves(await obtener()), enClaves(esperado)) });
 
 // ---------- La pila ----------
 // inicio → rutinas → la rutina r1, con la búsqueda y la altura de la lista apuntadas.
@@ -271,12 +271,14 @@ function Pintado({ alPintar, children }) {
   React.useEffect(alPintar);
   return children;
 }
-async function pintar(elemento, probar = () => {}) {
-  const raiz = createRoot(document.createElement("div"));
+// `probar(pinta, caja)`: con todo pintado; `pinta` lo cambia por otra cosa.
+export async function pintar(elemento, probar = () => {}) {
+  const caja = document.createElement("div");
+  const raiz = createRoot(caja);
   const pinta = (que) => new Promise((listo) => { raiz.render(h(Pintado, { alPintar: () => listo() }, que)); });
   await pinta(elemento);
   try {
-    return await probar(pinta);
+    return await probar(pinta, caja);
   } finally {
     await pinta(null); // lo desmonta todo, y espera a que se dé de baja
     raiz.unmount();
@@ -364,7 +366,7 @@ const repetidos = (claves) => claves.filter((c, i) => claves.indexOf(c) !== i);
 const PREFIJOS_NUEVOS = [
   "area.", "barra.", "cabecera.", "inicio.", "entreno.", "musculo.", "equipo.",
   "tipoEjercicio.", "tipoSerie.", "cuerpo.", "feedback.ejercicio", "fitdraft.", "antesDeEmpezar.",
-  "perfilView.anioFueraDeRango", "ajustes.privacidad.", "privacidad.", "foto.", "premiumView.pendiente",
+  "perfilView.anioFueraDeRango", "ajustes.", "privacidad.", "foto.", "premiumView.pendiente",
   "premiumView.avisoMetodos", "exportacion.", "avisoPolitica.", "pantalla.", "salir.", "compra.", "listaCompra.", "informes.", "etapas.",
 ];
 

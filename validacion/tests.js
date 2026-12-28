@@ -120,6 +120,7 @@ import { gruposEntrenoPlan } from "./entreno-plan-pruebas.js";
 import { gruposSeriesCalentamiento } from "./series-calentamiento-pruebas.js";
 import { gruposIdiomas } from "./idiomas-pruebas.js";
 import { gruposNavegacion } from "./navegacion-pruebas.js";
+import { gruposAjustes } from "./ajustes-pruebas.js";
 import { gruposBorrarAlimento } from "./borrar-alimento-pruebas.js";
 import { congelar } from "sincro-sellos";
 import { VERSION_COLA } from "sincro-cola";
@@ -1631,6 +1632,7 @@ export function crearGrupos(mod, carga) {
       ],
     },
     ...gruposNavegacion(mod),
+    ...gruposAjustes(mod),
     grupoEntrenoBiblioteca(),
     grupoEntrenoNombres(),
     grupoEntrenoCalculos(),
@@ -3919,7 +3921,7 @@ function grupoBuzonAvisos() {
               primera: primera.accion, primeraQuitar: primera.quitar, primeraDia: primera.firma.dia,
               renovado: renovado.accion, renovadoQuitar: renovado.quitar, renovadoToken: renovado.firma.token,
               otroDia: otroDia.accion, otroDiaQuitar: otroDia.quitar,
-              // De «sin permiso» a «con permiso» (botón «Recibirlos aquí»): se escribe y no hay token viejo que quitar.
+              // De «sin permiso» a «con permiso» («Recibir los avisos aquí»): se escribe y no hay token viejo que quitar.
               trasSinToken: trasSinToken.accion, trasSinTokenQuitar: trasSinToken.quitar,
             },
             {

@@ -1,0 +1,112 @@
+// Casos de Ajustes: el buscador (logica/buscar-ajuste.js) y su índice (ui/ajustes/indice.js), que se compara con los apartados pintados de verdad.
+// Los importa validacion/tests.js. No forma parte de la app. Los valores esperados, a mano. Lo que pasa al tocar un resultado (a la vista, resaltado
+// y con el foco), con el navegador, en ci/pruebas-app/ajustes.spec.mjs.
+import React from "react";
+import { buscarAjuste } from "buscar-ajuste";
+import { AJUSTES_POR_DEFECTO } from "entreno-almacen";
+import { clavesDeIdioma, t } from "i18n";
+import { AJUSTES, indiceEn } from "../ui/ajustes/indice.js";
+import { tituloDe } from "../ui/marco/navegacion.js";
+import { caso, pintar } from "./navegacion-pruebas.js";
+
+// ---------- El buscador ----------
+const INDICE = [
+  { clave: "pesaje", etiqueta: "Recordatorio de pesaje", apartado: "Notificaciones", otras: "avisos peso báscula" },
+  { clave: "descongelar", etiqueta: "Aviso para descongelar", apartado: "Notificaciones", otras: "avisos nevera" },
+  { clave: "peso", etiqueta: "Peso", apartado: "FitDraft", otras: "unidades kilos libras kg lb" },
+  { clave: "vibracion", etiqueta: "Vibración al acabar el descanso", apartado: "FitDraft", otras: "silencio" },
+  { clave: "esfuerzo", etiqueta: "Columna de esfuerzo (RIR)", apartado: "FitDraft", otras: "anotar" },
+  { clave: "salir", etiqueta: "Cerrar sesión", apartado: "Mi cuenta", otras: "desconectar" },
+];
+const busca = (texto) => buscarAjuste(texto, INDICE).map((a) => a.clave).join(" ");
+const cuantos = (texto) => buscarAjuste(texto, INDICE).length;
+
+const casosDelBuscador = [
+  caso("Por su nombre, por otra palabra o por su apartado, y con los mismos datos que tenía", () => ({
+    nombre: busca("descanso"), otra: busca("libras"), apartado: busca("cuenta"), entero: buscarAjuste("libras", INDICE)[0] === INDICE[2],
+  }), { nombre: "vibracion", otra: "peso", apartado: "salir", entero: true }),
+  caso("Sin mirar mayúsculas, tildes ni signos, en lo escrito y en lo guardado", () => ({
+    sinTilde: busca("VIBRACION"), conTilde: busca("vibración"), sesion: busca("cerrar sesion"), bascula: busca("bascula"), signos: busca("¿esfuerzo (rir)?"),
+  }), { sinTilde: "vibracion", conTilde: "vibracion", sesion: "salir", bascula: "pesaje", signos: "esfuerzo" }),
+  caso("Con varias palabras tienen que estar todas, en cualquier orden y aunque una esté en el nombre y otra no", () => ({
+    las2: busca("kilos peso"), delReves: busca("peso kilos"), faltaUna: busca("peso desconectar"), conApartado: busca("fitdraft kilos"),
+  }), { las2: "peso", delReves: "peso", faltaUna: "", conApartado: "peso" }),
+  // «peso» está en tres: el pesaje va antes en Ajustes, pero el que se llama así es el otro.
+  caso("Primero los que empiezan por lo escrito, y los demás en el orden de Ajustes", () => ({
+    peso: busca("peso"), aMedias: busca("p"), avisos: busca("aviso"), notificaciones: busca("notificaciones"),
+  }), { peso: "peso pesaje", aMedias: "peso pesaje descongelar", avisos: "descongelar pesaje", notificaciones: "pesaje descongelar" }),
+  caso("Mientras se escribe: vale un trozo de una palabra", () => ({ principio: busca("vib"), dentro: busca("congelar"), dos: busca("ce se") }),
+    { principio: "vibracion", dentro: "descongelar", dos: "salir" }),
+  caso("Sin nada escrito, con espacios o solo con signos, ninguno; y con algo que no está, tampoco", () => ({
+    nada: cuantos(""), espacios: cuantos("   "), signos: cuantos("?!"), noEsta: cuantos("cafetera"),
+  }), { nada: 0, espacios: 0, signos: 0, noEsta: 0 }),
+];
+
+// ---------- El índice y los apartados ----------
+const TODO = { avisosSinLlegar: true, periodo: true };
+const CON_AVISOS = { sexo: "mujer", idioma: "es", notificacionesPush: true, avisoDescongelar: true };
+// Lo que necesitan los apartados, con todo lo que pueden enseñar: el permiso del período dado y un aparato al que no le llegan los avisos.
+const contexto = (idioma, periodoActivo) => ({
+  idioma, params: null, entrar: () => {}, premium: { sabido: true, active: false },
+  data: { perfil: { ...CON_AVISOS, idioma }, pesoTracking: null },
+  perfil: { savePerfil: () => {}, repetirCuestionarioCatalogo: () => {} },
+  entreno: { ajustes: { ...AJUSTES_POR_DEFECTO }, catalogo: null, lista: [], cola: [], cambiarAjustes: () => {} },
+  cuerpo: { periodo: { doc: null, permiso: { activo: periodoActivo, version: "1", firma: "f1" }, copiaSinSubir: false, completarRetirada: async () => {} } },
+});
+
+// Las filas con ajuste de cada apartado, pintadas: `{ clave, apartado, texto }`, con el texto de la fila, el de su grupo y el título de la pantalla.
+async function filasPintadas(Pantalla, idioma, { permiso, periodo }) {
+  const antes = { estado: window.estadoAvisosEsteAparato, firma: window.leerFirmaPeriodo };
+  window.estadoAvisosEsteAparato = () => permiso;
+  window.leerFirmaPeriodo = async () => null;
+  try {
+    const filas = [];
+    for (const apartado of new Set(Object.values(AJUSTES).map((a) => a.en))) {
+      await pintar(React.createElement(Pantalla, { destino: apartado, ctx: contexto(idioma, periodo) }), (_, caja) => {
+        for (const fila of caja.querySelectorAll("[data-ajuste]")) {
+          const grupo = fila.closest("section").querySelector("h2");
+          filas.push({ clave: fila.dataset.ajuste, apartado, texto: [fila.textContent, grupo && grupo.textContent, t(idioma, tituloDe(apartado))].join(" | ") });
+        }
+      });
+    }
+    return filas;
+  } finally {
+    window.estadoAvisosEsteAparato = antes.estado;
+    window.leerFirmaPeriodo = antes.firma;
+  }
+}
+const enOrden = (claves) => [...claves].sort().join(" ");
+const primero = (idioma, texto) => (buscarAjuste(texto, indiceEn(idioma, {}))[0] || { clave: "nada" }).clave;
+
+const casosDelIndice = ({ Pantalla }) => [
+  caso("Cada ajuste del índice sale en su apartado, y cada fila con ajuste está en el índice, una vez", async () => {
+    const filas = await filasPintadas(Pantalla, "es", { permiso: "sin-pedir", periodo: true });
+    return enOrden(filas.map((f) => `${f.apartado}:${f.clave}`)) === enOrden(Object.entries(AJUSTES).map(([clave, { en }]) => `${en}:${clave}`)) || enOrden(filas.map((f) => f.clave));
+  }, true),
+  caso("Lo que solo sale a veces, el índice lo ofrece solo entonces", async () => {
+    const claves = async (cuando) => enOrden((await filasPintadas(Pantalla, "es", cuando)).map((f) => f.clave));
+    const enIndice = (hay) => enOrden(indiceEn("es", hay).map((a) => a.clave));
+    return {
+      todo: (await claves({ permiso: "sin-pedir", periodo: true })) === enIndice(TODO), bloqueado: (await claves({ permiso: "bloqueado", periodo: false })) === enIndice({ avisosSinLlegar: true }),
+      nada: (await claves({ permiso: "concedido", periodo: false })) === enIndice({}), deMas: indiceEn("es", TODO).length - indiceEn("es", {}).length,
+    };
+  }, { todo: true, bloqueado: true, nada: true, deMas: 2 }),
+  ...["es", "en", "ca", "gl", "eu"].map((idioma) => caso(`En la pantalla se llama igual que en el buscador, con el permiso por pedir y bloqueado (${idioma})`, async () => {
+    const etiquetas = Object.fromEntries(indiceEn(idioma, TODO).map((a) => [a.clave, a.etiqueta]));
+    const filas = [...await filasPintadas(Pantalla, idioma, { permiso: "sin-pedir", periodo: true }), ...await filasPintadas(Pantalla, idioma, { permiso: "bloqueado", periodo: true })];
+    return filas.filter((f) => !f.texto.includes(etiquetas[f.clave])).map((f) => f.clave).join(" ");
+  }, "")),
+  // Lo que escribiría cada persona en su idioma: kilos, libras, salir y borrar.
+  caso("Con otras palabras también se encuentra, en los cinco idiomas", () => Object.fromEntries(Object.entries({
+    es: ["kilos", "libras", "salir", "borrar"], en: ["kilos", "pounds", "log out", "delete"], ca: ["quilos", "lliures", "sortir", "esborrar"],
+    gl: ["quilos", "libras", "saír", "borrar"], eu: ["kiloak", "librak", "irten", "ezabatu"],
+  }).map(([idioma, palabras]) => [idioma, palabras.map((p) => primero(idioma, p)).join(" ")])),
+  Object.fromEntries(["es", "en", "ca", "gl", "eu"].map((idioma) => [idioma, "peso peso cerrar-sesion eliminar-cuenta"]))),
+  caso("Todos los ajustes tienen sus otras palabras, y no sobra ninguna", () =>
+    enOrden(clavesDeIdioma("es").filter((k) => k.startsWith("ajustes.buscar.")).map((k) => k.slice("ajustes.buscar.".length))) === enOrden(Object.keys(AJUSTES)), true),
+];
+
+export const gruposAjustes = (mod) => [
+  { grupo: "Ajustes: el buscador", casos: casosDelBuscador },
+  { grupo: "Ajustes: el índice y los apartados", casos: casosDelIndice(mod) },
+];

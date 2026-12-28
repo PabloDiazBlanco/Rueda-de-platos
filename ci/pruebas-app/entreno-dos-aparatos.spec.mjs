@@ -20,7 +20,7 @@
 //   validacion/, con el mes que el aparato no tenía cargado.
 
 import {
-  test, expect, cuentaEnDosAparatos, irA, boton, indicadorGuardado, leerClave, hoyEnEspana, noCruzarMedianoche,
+  test, expect, cuentaEnDosAparatos, irA, irAAjuste, boton, indicadorGuardado, leerClave, hoyEnEspana, noCruzarMedianoche,
   descargarMisDatos, archivoDelZip, leerCSV, crearCuentaVerificada, entrar, hacerAlta, enLaApp, LLEGA_EN, ERRORES_SIN_CONEXION,
 } from "./ayudas-app.mjs";
 
@@ -145,7 +145,7 @@ test("S3: un entreno visto avanzar en el otro aparato, terminado sin conexión, 
   // 4. A intenta cerrar sesión con el entreno sin enviar: la app avisa y ofrece esperar. Al volver la conexión, el entreno
   //    sale y la sesión se cierra sola. B lo recibe: la sesión abierta se cierra sola (D2), sin pastilla, y el entreno
   //    está entre los últimos. En el emulador, una sesión en el mes de hoy, con sus series, y nada en curso.
-  await irA(a, "Ajustes");
+  await irAAjuste(a, "Mi cuenta");
   await boton(a, "Cerrar sesión").click();
   await expect(a.getByText("Hay cambios sin guardar")).toBeVisible();
   await boton(a, "Esperar a que se guarden").click();

@@ -235,8 +235,9 @@ test("La carpeta con el teclado, el entreno a medias encima de la barra y la cab
   await muesca(59);
   await irA(a, "Entrenar");
   await boton(a, "Ajustes de entreno").click();
-  await expect(titulo(a)).toHaveText("Ajustes");
-  const deEntreno = a.getByRole("main").getByText("FitDraft", { exact: true }).first();
+  await expect(titulo(a)).toHaveText("FitDraft");
+  const deEntreno = a.getByRole("main").getByRole("heading", { name: "Descanso", exact: true });
+  await deEntreno.evaluate((grupo) => grupo.scrollIntoView({ block: "start" }));
   await expect.poll(() => a.evaluate(() => window.scrollY)).toBeGreaterThan(0);
   const cabecera = await a.getByRole("banner").boundingBox();
   expect(cabecera.height).toBeGreaterThan(130); // la muesca cuenta

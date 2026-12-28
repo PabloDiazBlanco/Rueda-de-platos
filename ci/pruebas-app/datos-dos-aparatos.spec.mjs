@@ -16,7 +16,7 @@
 // validacion/ prueba justo ese caso («AUTO_LINK no se aplica a un documento que ya va por el motor»).
 
 import {
-  test, expect, cuentaEnDosAparatos, irA, boton, campo, filaCon, botonIcono, indicadorGuardado, enLaApp, dejarListaSinConexion, leerClave,
+  test, expect, cuentaEnDosAparatos, irA, irAAjuste, boton, campo, filaCon, botonIcono, indicadorGuardado, enLaApp, dejarListaSinConexion, leerClave,
   descargarMisDatos, archivoDelZip, pendientesEnLaCola, DATOS, LLEGA_EN, AVISO_DESCARTADA, ERRORES_SIN_CONEXION,
 } from "./ayudas-app.mjs";
 
@@ -66,12 +66,10 @@ test("S2b, prueba 1: el perfil desde dos aparatos, con el formulario abierto en 
   }
 
   // 4. El idioma: B pasa a inglés en Ajustes, y A también, sin recargar. Después B vuelve a español, y A con él.
-  await irA(b, "Ajustes");
-  await b.getByRole("button", { name: /Español/ }).click();
-  await b.getByRole("button", { name: /English/ }).click();
+  await irAAjuste(b, "Idioma");
+  await boton(b, "English").click();
   await expect(a.getByRole("heading", { name: "Your details", exact: true })).toBeVisible({ timeout: LLEGA_EN });
-  await b.getByRole("button", { name: /English/ }).click();
-  await b.getByRole("button", { name: /Español/ }).click();
+  await boton(b, "Español").click();
   await expect(a.getByRole("heading", { name: "Tus datos", exact: true })).toBeVisible({ timeout: LLEGA_EN });
   await expect.poll(async () => (await perfilEnElEmulador(cuenta.uid))?.idioma, { timeout: LLEGA_EN }).toBe("es");
 
@@ -184,7 +182,7 @@ test("S2b, pruebas 6 y 7: abrir sin conexión con un cambio pendiente, y cerrar 
   await A.conConexion(false);
   await guardarNombre(a, "Antes de salir");
   await expect(indicadorGuardado(a)).toHaveText(SE_GUARDARA, { timeout: LLEGA_EN });
-  await irA(a, "Ajustes");
+  await irAAjuste(a, "Mi cuenta");
   await boton(a, "Cerrar sesión").click();
   await expect(a.getByText("Hay cambios sin guardar")).toBeVisible();
   await expect(boton(a, "Cerrar sesión igualmente")).toBeVisible();
@@ -227,7 +225,7 @@ test("S2b, prueba 8: «Descargar mis datos» lleva lo último, sin los campos de
   await A.conConexion(false);
   await irA(a, "Tus datos");
   await guardarNombre(a, "Sin descargar");
-  await irA(a, "Ajustes");
+  await irAAjuste(a, "Privacidad y políticas");
   let descargas = 0;
   a.on("download", () => descargas++);
   await boton(a, "Descargar una copia de mis datos").click();
@@ -242,8 +240,8 @@ test("S2b, prueba 10: «Repetir cuestionario» en un aparato lleva a los dos al 
   const cuestionario = (pagina) => pagina.getByText("A tu manera, sin esfuerzo", { exact: true });
 
   // 1. A repite el cuestionario desde Ajustes: B también pasa a él, sin recargar.
-  await irA(a, "Ajustes");
-  await boton(a, "Repetir cuestionario").click();
+  await irAAjuste(a, "Mi cuenta");
+  await boton(a, "Repetir el cuestionario de alimentos").click();
   await boton(a, "Sí, repetir cuestionario").click();
   await expect(cuestionario(a)).toBeVisible({ timeout: LLEGA_EN });
   await expect(cuestionario(b)).toBeVisible({ timeout: LLEGA_EN });
