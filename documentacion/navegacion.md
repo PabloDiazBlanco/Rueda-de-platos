@@ -143,7 +143,7 @@ el «?» de la cabecera.
   comidas lleva la suya siempre escrita, sin ×.
 - **En una pantalla premium**, solo para quien lo tiene: a los demás les sale en su lugar qué es, y mientras no se sabe, que se está cargando.
 - **Quitada, no vuelve en este aparato** (`fooddraft:explicaciones-vistas`, la lista de claves). No es un dato de la cuenta: en un móvil nuevo salen
-  otra vez. Si una pasa a decir otra cosa, con una clave nueva vuelve a salirle a quien había quitado la de antes.
+  otra vez. En otra pestaña que ya estuviera abierta se va al cambiar de pantalla o con el primer cambio, y no en el momento. Si una pasa a decir otra cosa, con una clave nueva vuelve a salirle a quien había quitado la de antes.
 - **El «?» está siempre**, también con la nota a la vista. La trae solo para esa visita: no deshace el haberla quitado. Sube hasta ella (la cabecera
   está a mano al final de una lista larga), le da el foco al texto, para que un lector de pantalla lo lea, y le marca el borde.
 - **Al quitarla el foco va al «?»**: si no, se perdería, y así se oye además cómo traerla de vuelta. Nada de esto se anima, así que «reducir

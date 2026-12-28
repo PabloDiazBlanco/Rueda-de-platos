@@ -255,7 +255,8 @@ igual. El diseño, con sus tres rondas de revisión y las decisiones de Pablo (D
   «¿Qué cocino?» → «Guardar como plato cerrado», con 1 vez cada 2 semanas y el id fijo `b_cerrados`, sin `name` (la
   pantalla dice siempre «Platos cerrados» en el idioma de la app, también en el de Pablo, que lo guarda en español: D9).
   Sus veces se cambian con el lápiz de siempre (`FrequencyModal`). No se borra (D7): vacío, no hace nada en el menú. Su
-  tarjeta no lleva papelera ni «Añadir al grupo» (está el botón de la pantalla, D2) ni línea de explicación.
+  tarjeta no lleva papelera ni «Añadir al grupo» (está el botón de la pantalla, D2). Su línea dice que cada vez se sortea uno por
+  su porcentaje, procurando no repetir (el de la última vez y los que ya han salido, mientras quede otro).
 - **Grupos de proteína** (Platos → Macros → Proteínas): «Crear grupo» abre el editor (`ui/catalogo/grupo.jsx`):
   nombre y frecuencia, «Un número de veces cada 2 semanas» (`cicloFrecuencia`, de 1 a 28) o «Distinto cada semana»
   (`weeklyPattern`). Empieza con 2 veces y sin platos (D5, D10); los platos se le añaden desde su tarjeta, «Añadir al
