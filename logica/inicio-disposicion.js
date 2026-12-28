@@ -43,5 +43,5 @@ export function disposicion(orden, { iconos, inicio, barra, seVe }) {
   const nuevas = [...propias].filter((clave) => seVe(clave) && !vistas.has(clave) && !iconos[clave].acceso);
   for (const clave of nuevas) (barra.includes(clave) && enLaBarra.length < MAXIMO_EN_LA_BARRA ? enLaBarra : alFinal).push(clave);
   const ultima = [...(ventanas.pop() || []), ...alFinal];
-  return { ventanas: [...ventanas, ultima].filter((claves) => claves.length), barra: enLaBarra };
+  return { ventanas: [...ventanas, ultima], barra: enLaBarra };
 }

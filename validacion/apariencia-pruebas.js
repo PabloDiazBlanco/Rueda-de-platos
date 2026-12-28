@@ -60,8 +60,9 @@ const casosDeLaOperacion = [
   json([1, 2, 3, 4].map(() => ({ fondo: MENTA })))),
   caso("Un fondo o un orden sin su forma no se guardan: la operación se aparta", () => {
     const malos = [
-      { fondo: "menta" }, { fondo: { cual: "", dibujos: true } }, { fondo: { cual: 3, dibujos: true } }, { fondo: { cual: "menta" } }, { fondo: ["menta"] },
+      { fondo: "menta" }, { fondo: { cual: "", dibujos: true } }, { fondo: { cual: 3, dibujos: true } }, { fondo: { cual: ["menta"], dibujos: true } }, { fondo: { cual: "menta" } }, { fondo: ["menta"] },
       { orden: ["cuerpo"] }, { orden: { ventanas: [["cuerpo"]] } }, { orden: { ventanas: ["cuerpo"], barra: [] } }, { orden: { ventanas: [["cuerpo", 1]], barra: [] } },
+      { orden: { ventanas: [["cuerpo"]], barra: ["perfil", 1] } }, { orden: { ventanas: [["cuerpo"], "informes"], barra: ["perfil"] } }, { orden: { ventanas: [["cuerpo", ["informes"]]], barra: ["perfil"] } },
       { orden: { ventanas: [[""]], barra: [] } }, { orden: { ventanas: "cuerpo", barra: [] } }, { orden: { ventanas: [[]], barra: [null] } }, { fondo: MENTA, orden: 5 },
     ];
     return malos.filter((cambios) => aplicar(DOC, cambiar("a1", cambios, T0)).resultados !== "apartada:lanza").length;
@@ -214,8 +215,10 @@ const casosDeLaDisposicion = [
     seis: seVe({ ventanas: [["inf", "reg"]], barra: ["car", "a-uno", "a-dos", "a-tres", "per", "aju", "ayu"] }),
     unoSinVerse: seVe({ ventanas: [["car", "inf", "reg"]], barra: ["a-uno", "a-dos", "a-tres", "per", "aju", "ayu"] }, ["per"]),
   }), { seis: "inf reg car ayu | a-uno a-dos a-tres per aju", unoSinVerse: "car inf reg | a-uno a-dos a-tres aju ayu" }),
-  caso("Lo repetido sale una vez, donde aparece primero, y las ventanas vacías no salen", () =>
-    seVe({ ventanas: [["inf", "inf", "car"], [], ["car"], ["reg"]], barra: ["inf", "per", "aju", "ayu", "per"] }), "inf car / reg | per aju ayu"),
+  caso("Lo repetido sale una vez, donde aparece primero, y las ventanas vacías no salen, tampoco la última para un icono nuevo", () => ({
+    repetido: seVe({ ventanas: [["inf", "inf", "car"], [], ["car"], ["reg"]], barra: ["inf", "per", "aju", "ayu", "per"] }),
+    ultima: seVe({ ventanas: [["car", "inf"], ["futuro"], []], barra: BARRA }),
+  }), { repetido: "inf car / reg | per aju ayu", ultima: "car inf reg | per aju ayu" }),
   caso("De una forma rara se aprovecha lo que se entienda", () => ({
     trozos: seVe({ ventanas: [null, "inf", ["inf", 7, {}, null]], barra: "per" }), soloLaBarra: seVe({ barra: ["ayu"] }),
   }), { trozos: "inf car reg | per aju ayu", soloLaBarra: "car inf reg | ayu per aju" }),
