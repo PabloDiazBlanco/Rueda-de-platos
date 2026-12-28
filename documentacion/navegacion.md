@@ -72,7 +72,8 @@ esperaba a que se terminara el entreno manda sobre el detalle.
   base: para eso están la barra y el menú lateral. Hace lo mismo que el «atrás».
 - **Cada pantalla vuelve como se dejó**: la altura de la página la guarda la pila, y lo elegido en ella (una búsqueda, los filtros, el mes), la
   propia pantalla con `useRecordado(clave, inicial)` en vez de `useState`. Dura mientras el paso siga en la pila: al abrirla desde la barra o el
-  menú, empieza limpia y arriba del todo. Si al volver aún no ha cargado lo suyo y es más corta, se queda hasta donde llegue.
+  menú, empieza limpia y arriba del todo. También vale para una pieza que se quita y se vuelve a poner sin salir de la pantalla (la lista de cada
+  menú en Compra): se lee lo último apuntado, no lo que había al entrar. Si al volver aún no ha cargado lo suyo y es más corta, se queda hasta donde llegue.
 - **Desde una notificación** (`useAvisoPulsado` en `app.jsx`; el recorrido entero, en `backend.md`, «Notificaciones push»): se navega a la
   pantalla de la que habla, cerrando el menú lateral y dejando un entreno en curso en su pastilla, sin terminarlo. Va con `empezar` y `deNuevo`:
   la pantalla se monta otra vez aunque ya se estuviera en ella (su `key` es la `visita` de `useNavegacion`, que cambia con cada movimiento), y así
