@@ -3,7 +3,8 @@
 // comida — limpieza, papel, bolsas... —, aprovechando el mueble que hay bajo el grifo de la cocina
 // dibujada. No tiene nada que ver con el catálogo ni con el menú: es texto libre que se tacha al
 // comprarlo. Además del panel que se abre desde el mueble, la misma lista sale en la vista de lista de
-// «¿Qué tengo?» y al final de la lista de la compra del Menú completo, para tenerlo todo junto en el súper.
+// «¿Qué tengo?», en Compra › Limpieza y casa y al final de la lista de la compra del Menú completo, para
+// tenerlo todo junto en el súper.
 // La lógica está en logica/despensa.js (anadirLimpieza y compañía) y se usa a través de useDespensa.
 import React, { useState } from "react";
 import { Trash2, Plus } from "lucide-react";
