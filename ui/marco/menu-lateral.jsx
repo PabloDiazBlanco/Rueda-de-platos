@@ -10,7 +10,7 @@ import { AREAS, COMUNES, visibleCon } from "./navegacion.js";
 // ---------- Menú lateral (drawer) ----------
 // Desde la navegación por áreas (octubre de 2026) lo que lista sale de ui/marco/navegacion.js: arriba,
 // cada área (FoodDraft, Entrenamiento, Cuerpo) con todas sus funciones; abajo, lo común (Compartir,
-// Ayuda, Documentos, Premium, Ajustes, Perfil). Tocar el nombre de un área lleva a la última pantalla
+// Ayuda, Premium, Ajustes, Perfil). Tocar el nombre de un área lleva a la última pantalla
 // que se visitó en ella (`onIrAArea`, lo resuelve app.jsx); tocar la flecha despliega sus funciones ahí
 // mismo, sin navegar — mismo patrón que tenía el menú desde la Tanda 2 con Configuración y Peso. El área
 // en la que se está sale resaltada y desplegada al abrir el menú, para que nunca haya dudas de dónde

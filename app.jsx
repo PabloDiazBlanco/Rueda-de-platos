@@ -25,6 +25,7 @@ import { useCuerpo } from "./ui/estado/cuerpo.js";
 import { useAvisoPulsado } from "./ui/estado/avisos.js";
 import { useNavegacion } from "./ui/estado/navegacion.js";
 import { useUltimaPantalla } from "./ui/estado/ultima-pantalla.js";
+import { borrarRestos } from "./ui/estado/restos.js";
 import { ConRecuerdo } from "./ui/comun/recordado.js";
 import { SalirSinGuardar } from "./ui/comun/salir-sin-guardar.jsx";
 import { useHayAlgoAMedias } from "./ui/comun/a-medias.js";
@@ -84,6 +85,7 @@ export default function RuedaDePlatos() {
   // hooks que los cambian (perfil, peso, catálogo, menús), en vez del `setData` de antes.
   const datos = useDatos();
   const { data, idioma, idiomaFallback, cargar: cargarDatos } = datos;
+  useEffect(borrarRestos, []);
   // <html lang> con el idioma de la interfaz (el de index.html es fijo, «es»): lo usan los lectores de pantalla,
   // la partición de palabras y el traductor del navegador.
   useEffect(() => { document.documentElement.lang = idioma; }, [idioma]);

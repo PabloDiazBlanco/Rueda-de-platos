@@ -9,8 +9,8 @@
 // validacion/ (grupo «Navegación») comprueba que casan entre ellas y con PANTALLAS, para que no se quede atrás ninguna pantalla nueva.
 import {
   Utensils, Dumbbell, PersonStanding, CalendarDays, ListChecks, Refrigerator, ChefHat, Apple, Package,
-  Shuffle, Camera, PieChart, Scale, Activity, Ruler, Share2, Mail, FileText, Sparkles, Settings, User,
-  ClipboardList, BookOpen, History, TrendingUp, Droplet, Moon,
+  Shuffle, Camera, PieChart, Scale, Footprints, ShoppingCart, Mail, Sparkles, Settings, User,
+  ClipboardList, BookOpen, History, TrendingUp, Droplet, Moon, Wrench,
 } from "lucide-react";
 
 // Donde abre la app, y lo que queda debajo de todo lo demás: con la flecha no se vuelve a ella, y un «atrás» más sale de la app.
@@ -25,8 +25,10 @@ export const DESTINOS_NAV = {
   "menus-root": { titulo: "barra.menus", pestana: "menus" },
   menu: { titulo: "drawer.menuCompleto", padre: "menus-root" },
   "menu-simple": { titulo: "drawer.menuSimple", padre: "menus-root" },
+  compra: { titulo: "barra.compra", pestana: "compra" },
+  "compra-limpieza": { titulo: "listaCompra.limpieza", padre: "compra" },
   despensa: { titulo: "barra.queTengo", pestana: "despensa" },
-  "config-root": { titulo: "barra.misComidas", pestana: "comidas" },
+  "config-root": { titulo: "barra.platos", pestana: "platos" },
   "macros-root": { titulo: "nav.macros", padre: "config-root" },
   proteina: { titulo: "categoria.proteina", padre: "macros-root" },
   carbo: { titulo: "categoria.carbo", padre: "macros-root" },
@@ -38,10 +40,10 @@ export const DESTINOS_NAV = {
   merienda: { titulo: "mealType.Merienda", padre: "especiales-root" },
   cerrado: { titulo: "categoria.cerrado", padre: "especiales-root" },
   especial: { titulo: "categoria.especial", padre: "especiales-root" },
-  combos: { titulo: "nav.combinaciones", padre: "config-root" },
-  cocinar: { titulo: "nav.queCocino", padre: "config-root" },
-  "reparto-comidas": { titulo: "perfilView.repartoComidas.titulo", padre: "config-root" },
-  alimentos: { titulo: "nav.alimentos", pestana: "alimentos" },
+  // Estas dos son raíces, porque también se abren sueltas, pero no tienen pestaña: resaltan la de Platos, donde están sus tarjetas.
+  combos: { titulo: "nav.combinaciones", pestana: "platos" },
+  cocinar: { titulo: "nav.queCocino", pestana: "platos" },
+  alimentos: { titulo: "barra.catalogo", pestana: "catalogo" },
 
   entreno: { titulo: "barra.entrenar", pestana: "entrenar" },
   "entreno-rutinas": { titulo: "barra.rutinas", pestana: "rutinas" },
@@ -53,33 +55,39 @@ export const DESTINOS_NAV = {
   "entreno-progreso": { titulo: "barra.progreso", pestana: "progreso" },
 
   "perfil-peso": { titulo: "barra.peso", pestana: "peso" },
-  // Medidas no tiene pestaña (hoy es «próximamente»), pero resalta la de Peso, que es donde estaba antes.
-  "perfil-medidas": { titulo: "perfilRoot.medidasCorporales", pestana: "peso" },
-  "actividad-diaria": { titulo: "barra.actividad", pestana: "actividad" },
   "cuerpo-sueno": { titulo: "barra.sueno", pestana: "sueno" },
-  "perfil-resumen": { titulo: "barra.resumen", pestana: "resumen" },
-  "cuerpo-informes": { titulo: "barra.informes", pestana: "informes" },
-  "cuerpo-constructor": { titulo: "pantalla.constructor", padre: "cuerpo-informes" },
+  "cuerpo-pasos": { titulo: "barra.pasos", pestana: "pasos" },
   "cuerpo-periodo": { titulo: "barra.periodo", pestana: "periodo" },
 
-  // La zona común: raíces sin pestaña.
-  compartir: { titulo: "drawer.compartir" },
-  feedback: { titulo: "drawer.feedback" },
-  "perfil-documentos": { titulo: "perfilRoot.documentos" },
+  informes: { titulo: "barra.informes", pestana: "informes" },
+  "informes-nutricion": { titulo: "cuerpo.resumen.nutricion", padre: "informes" },
+  "informes-entreno": { titulo: "cuerpo.resumen.entreno", padre: "informes" },
+  "cuerpo-informes": { titulo: "barra.cruzados", pestana: "cruzados" },
+  "cuerpo-constructor": { titulo: "barra.constructor", pestana: "constructor" },
+
+  // La zona común: raíces sin pestaña, y lo que cuelga de ellas.
+  perfil: { titulo: "tab.perfil" },
+  "perfil-datos": { titulo: "pantalla.tusDatos", padre: "perfil" },
+  "actividad-diaria": { titulo: "pantalla.objetivoActividad", padre: "perfil" },
+  "perfil-objetivos": { titulo: "pantalla.tusObjetivos", padre: "perfil" },
+  "reparto-comidas": { titulo: "perfilView.repartoComidas.titulo", padre: "perfil" },
+  "perfil-etapas": { titulo: "etapas.titulo", padre: "perfil" },
   "perfil-premium": { titulo: "perfilRoot.premium" },
   ajustes: { titulo: "drawer.ajustes" },
-  "perfil-datos": { titulo: "tab.perfil" },
+  feedback: { titulo: "pantalla.ayuda" },
+  compartir: { titulo: "pantalla.compartir", padre: "feedback" },
 };
 
-// Las pestañas de cada barra, en orden (máximo cinco). `soloMujer` y `ocultaConPeriodo`: ver `visibleCon`.
+// Las pestañas de cada barra, en orden (máximo cinco). `soloMujer`: ver `visibleCon`.
 export const BARRAS = [
   {
     clave: "fooddraft", etiqueta: "area.fooddraft",
     pestanas: [
       { clave: "menus", destino: "menus-root", etiqueta: "barra.menus", icono: CalendarDays },
+      { clave: "compra", destino: "compra", etiqueta: "barra.compra", icono: ShoppingCart },
       { clave: "despensa", destino: "despensa", etiqueta: "barra.queTengo", icono: Refrigerator },
-      { clave: "comidas", destino: "config-root", etiqueta: "barra.misComidas", icono: ChefHat },
-      { clave: "alimentos", destino: "alimentos", etiqueta: "barra.alimentos", icono: Apple },
+      { clave: "platos", destino: "config-root", etiqueta: "barra.platos", icono: ChefHat },
+      { clave: "catalogo", destino: "alimentos", etiqueta: "barra.catalogo", icono: Apple },
     ],
   },
   {
@@ -98,13 +106,17 @@ export const BARRAS = [
     clave: "cuerpo", etiqueta: "area.cuerpo",
     pestanas: [
       { clave: "peso", destino: "perfil-peso", etiqueta: "barra.peso", icono: Scale },
-      { clave: "actividad", destino: "actividad-diaria", etiqueta: "barra.actividad", icono: Activity },
       { clave: "sueno", destino: "cuerpo-sueno", etiqueta: "barra.sueno", icono: Moon },
-      // Con Período serían seis pestañas, y en un móvil de 375 px el nombre de la activa ya no se lee entero («Resú…»): entonces Resúmenes sale
-      // de la barra (decisión de Pablo, 27-oct-2026) y queda en el menú lateral.
-      { clave: "resumen", destino: "perfil-resumen", etiqueta: "barra.resumen", icono: PieChart, ocultaConPeriodo: true },
-      { clave: "informes", destino: "cuerpo-informes", etiqueta: "barra.informes", icono: Sparkles },
+      { clave: "pasos", destino: "cuerpo-pasos", etiqueta: "barra.pasos", icono: Footprints },
       { clave: "periodo", destino: "cuerpo-periodo", etiqueta: "barra.periodo", icono: Droplet, soloMujer: true },
+    ],
+  },
+  {
+    clave: "informes", etiqueta: "barra.informes",
+    pestanas: [
+      { clave: "informes", destino: "informes", etiqueta: "barra.informes", icono: PieChart },
+      { clave: "cruzados", destino: "cuerpo-informes", etiqueta: "barra.cruzados", icono: Sparkles },
+      { clave: "constructor", destino: "cuerpo-constructor", etiqueta: "barra.constructor", icono: Wrench },
     ],
   },
 ];
@@ -117,14 +129,14 @@ export const AREAS = [
     menu: [
       { destino: "menu", etiqueta: "drawer.menuCompleto", icono: CalendarDays },
       { destino: "menu-simple", etiqueta: "drawer.menuSimple", icono: ListChecks },
+      { destino: "compra", etiqueta: "barra.compra", icono: ShoppingCart },
       { destino: "despensa", etiqueta: "drawer.queTengo", icono: Refrigerator },
-      { destino: "config-root", etiqueta: "drawer.configuracionComidas", icono: ChefHat },
+      { destino: "config-root", etiqueta: "barra.platos", icono: ChefHat },
       { destino: "macros-root", etiqueta: "nav.macros", icono: Utensils },
       { destino: "especiales-root", etiqueta: "nav.comidasEspeciales", icono: Package },
       { destino: "combos", etiqueta: "nav.combinaciones", icono: Shuffle },
-      { destino: "alimentos", etiqueta: "nav.alimentos", icono: Apple },
+      { destino: "alimentos", etiqueta: "barra.catalogo", icono: Apple },
       { destino: "cocinar", etiqueta: "nav.queCocino", icono: Camera },
-      { destino: "reparto-comidas", etiqueta: "perfilView.repartoComidas.titulo", icono: PieChart },
     ],
   },
   {
@@ -139,16 +151,22 @@ export const AREAS = [
     ],
   },
   {
-    // El peso, las medidas y la actividad diaria los usan por igual la nutrición (objetivos de calorías) y el entreno, así que tienen área propia.
     clave: "cuerpo", etiqueta: "area.cuerpo", titulo: "header.tuCuerpo", icono: PersonStanding,
     menu: [
       { destino: "perfil-peso", etiqueta: "drawer.registroPeso", icono: Scale },
-      { destino: "perfil-medidas", etiqueta: "perfilRoot.medidasCorporales", icono: Ruler },
-      { destino: "actividad-diaria", etiqueta: "drawer.actividadDiaria", icono: Activity },
       { destino: "cuerpo-sueno", etiqueta: "cuerpo.sueno.menu", icono: Moon },
-      { destino: "perfil-resumen", etiqueta: "perfilRoot.resumenMensual", icono: PieChart },
-      { destino: "cuerpo-informes", etiqueta: "barra.informes", icono: Sparkles },
+      { destino: "cuerpo-pasos", etiqueta: "barra.pasos", icono: Footprints },
       { destino: "cuerpo-periodo", etiqueta: "barra.periodo", icono: Droplet, soloMujer: true },
+    ],
+  },
+  {
+    // Su propia pantalla no está en `menu`: es a la que lleva el nombre del área, que se llama igual.
+    clave: "informes", etiqueta: "barra.informes", titulo: "barra.informes", icono: PieChart,
+    menu: [
+      { destino: "informes-nutricion", etiqueta: "cuerpo.resumen.nutricion", icono: Utensils },
+      { destino: "informes-entreno", etiqueta: "cuerpo.resumen.entreno", icono: Dumbbell },
+      { destino: "cuerpo-informes", etiqueta: "barra.cruzados", icono: Sparkles },
+      { destino: "cuerpo-constructor", etiqueta: "barra.constructor", icono: Wrench },
     ],
   },
 ];
@@ -156,12 +174,10 @@ export const AREAS = [
 // Zona común: abajo en el menú lateral, sin barra inferior. Premium cambia de etiqueta según si ya
 // se tiene (`etiquetaPremium`) o no.
 export const COMUNES = [
-  { destino: "compartir", etiqueta: "drawer.compartir", icono: Share2 },
-  { destino: "feedback", etiqueta: "drawer.feedback", icono: Mail },
-  { destino: "perfil-documentos", etiqueta: "perfilRoot.documentos", icono: FileText },
+  { destino: "feedback", etiqueta: "pantalla.ayuda", icono: Mail },
   { destino: "perfil-premium", etiqueta: "perfilRoot.hazteremium", etiquetaPremium: "perfilRoot.premium", icono: Sparkles, color: "var(--mustard-dark)" },
   { destino: "ajustes", etiqueta: "drawer.ajustes", icono: Settings },
-  { destino: "perfil-datos", etiqueta: "tab.perfil", icono: User },
+  { destino: "perfil", etiqueta: "tab.perfil", icono: User },
 ];
 
 // Título de la cabecera en la zona común (las áreas llevan el suyo en `titulo`).
@@ -190,10 +206,6 @@ export function barraDe(destino) {
 export const barraPorClave = (clave) => BARRAS.find((b) => b.clave === clave);
 export const areaPorClave = (clave) => AREAS.find((a) => a.clave === clave);
 
-// ¿Se enseña esta pestaña o entrada del menú con este perfil? «Período» (I1) sale si el perfil tiene sexo
-// femenino, y entonces la pestaña Resúmenes se quita para que quepan (`ocultaConPeriodo`). La barra inferior y
-// el menú lateral filtran con esto.
-export function visibleCon(item, perfil) {
-  const mujer = !!(perfil && perfil.sexo === "mujer");
-  return (!item.soloMujer || mujer) && (!item.ocultaConPeriodo || !mujer);
-}
+// ¿Se enseña esta pestaña o entrada del menú con este perfil? «Período» (I1), solo si el perfil tiene sexo femenino. La barra inferior y el menú
+// lateral filtran con esto.
+export const visibleCon = (item, perfil) => !item.soloMujer || !!(perfil && perfil.sexo === "mujer");

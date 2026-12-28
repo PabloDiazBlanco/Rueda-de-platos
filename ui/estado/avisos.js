@@ -16,7 +16,9 @@ const delMensaje = () => conHora(window.avisoPulsado || null);
 const deLaDireccion = (almohadilla = window.location.hash) => conHora(avisoDeLaDireccion(almohadilla));
 
 // Al usarlo, y no antes, se borra de donde estaba: si no, recargar volvería a esa pantalla; y si se borrara nada más leerlo, se
-// perdería al recargar para actualizar la app (el de un mensaje, que no va en la dirección, sí se pierde al recargar). De la dirección, solo la «#» de un aviso: el resto (`?emulador=1`) se queda.
+// perdería al recargar para actualizar la app. Eso protege solo al que abrió la app, que sigue en la dirección. El que llega con la app ya abierta
+// se pierde si se recarga antes de atenderlo, venga en un mensaje o en la «#» (que la historia de la app quita de la dirección al momento).
+// De la dirección se borra solo la «#» de un aviso: el resto (`?emulador=1`) se queda.
 function olvidar() {
   window.avisoPulsado = null;
   if (deLaDireccion()) window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
