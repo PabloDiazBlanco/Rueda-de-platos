@@ -74,6 +74,12 @@ export const DESTINOS_NAV = {
   "perfil-etapas": { titulo: "etapas.titulo", padre: "perfil" },
   "perfil-premium": { titulo: "perfilRoot.premium" },
   ajustes: { titulo: "pantalla.ajustes" },
+  "ajustes-idioma": { titulo: "ajustes.idioma", padre: "ajustes" },
+  "ajustes-notificaciones": { titulo: "ajustes.notificaciones", padre: "ajustes" },
+  "ajustes-fitdraft": { titulo: "fitdraft.area", padre: "ajustes" },
+  "ajustes-privacidad": { titulo: "ajustes.privacidad.titulo", padre: "ajustes" },
+  "ajustes-licencias": { titulo: "cuerpo.licencias.titulo", padre: "ajustes" },
+  "ajustes-cuenta": { titulo: "ajustes.cuenta", padre: "ajustes" },
   feedback: { titulo: "pantalla.ayuda" },
   compartir: { titulo: "pantalla.compartir", padre: "feedback" },
 };

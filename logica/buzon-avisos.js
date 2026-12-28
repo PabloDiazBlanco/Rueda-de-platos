@@ -60,8 +60,8 @@ export function estadoDelPermiso({ soporta, permiso }) {
 // F3: qué decir en Ajustes sobre este aparato. Los interruptores son de la cuenta, así que en un aparato que nunca
 // dio el permiso Ajustes dice «activado» aunque ahí no llegue nada. Antes la única salida era apagar y encender,
 // y eso borraba el buzón entero (con un solo aviso activado) y dejaba sin avisos a los demás aparatos.
-// - `"recibir"`: hay algún aviso y este aparato aún no ha dado el permiso → «En este aparato no te llegan» con el
-//   botón «Recibirlos aquí», que pide el permiso y apunta el aparato sin tocar los interruptores.
+// - `"recibir"`: hay algún aviso y este aparato aún no ha dado el permiso → «En este aparato no te llegan» con la
+//   fila «Recibir los avisos aquí», que pide el permiso y apunta el aparato sin tocar los interruptores.
 // - `"bloqueado"`: el navegador los tiene bloqueados → se explica cómo desbloquearlos (un botón no serviría:
 //   el navegador ya no deja preguntar).
 // - `null`: sin avisos, con el permiso ya concedido o sin soporte (no hay nada que ofrecer).

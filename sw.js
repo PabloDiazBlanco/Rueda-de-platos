@@ -16,7 +16,7 @@ const FILES_TO_CACHE = [
   "./logica/buzon-avisos.js", "./logica/consentimientos.js", "./logica/zip.js", "./logica/xlsx.js",
   "./logica/exportacion.js", "./logica/versiones.js", "./logica/tamano-datos.js", "./logica/registro-errores.js", "./logica/sincro-sellos.js", "./logica/sincro-operaciones.js",
   "./logica/sincro-cola.js", "./logica/sincro-motor.js", "./logica/datos-operaciones.js", "./logica/sincro-registro.js", "./logica/comidas-meses.js", "./logica/decisiones.js",
-  "./logica/grupos.js", "./logica/entorno-firebase.js", "./logica/pila-navegacion.js", "./logica/historia-pasos.js",
+  "./logica/grupos.js", "./logica/entorno-firebase.js", "./logica/pila-navegacion.js", "./logica/historia-pasos.js", "./logica/buscar-ajuste.js",
   "./adaptadores/react.js", "./adaptadores/react-dom-client.js", "./adaptadores/lucide-react.js",
 ];
 

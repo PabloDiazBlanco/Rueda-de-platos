@@ -10,8 +10,14 @@ import { ObjetivosView } from "../perfil/objetivos.jsx";
 import { RepartoComidasView } from "../perfil/reparto-comidas.jsx";
 import { EtapasView } from "../perfil/etapas.jsx";
 import { PremiumView } from "../premium/premium.jsx";
-import { SettingsView } from "../ajustes/ajustes.jsx";
+import { AjustesView } from "../ajustes/ajustes.jsx";
 import { CompartirView, FeedbackView } from "../ajustes/compartir.jsx";
+import { CuentaView } from "../ajustes/cuenta.jsx";
+import { FitdraftView } from "../ajustes/fitdraft.jsx";
+import { IdiomaView } from "../ajustes/idioma.jsx";
+import { LicenciasView } from "../ajustes/licencias.jsx";
+import { NotificacionesView } from "../ajustes/notificaciones.jsx";
+import { PrivacidadView } from "../ajustes/privacidad.jsx";
 import { AvisoActividad } from "../entreno/aviso-actividad.jsx";
 
 export const PANTALLAS_GENERALES = {
@@ -48,14 +54,24 @@ export const PANTALLAS_GENERALES = {
 
   "perfil-premium": ({ idioma, premium }) => <PremiumView premium={premium} idioma={idioma} />,
 
-  // Con `params: { seccion: "entreno" }` se abre ya en los ajustes de entreno (que viven aquí desde el
-  // 25-oct-2026; antes eran el destino `entreno-ajustes`, que ya no existe).
-  ajustes: ({ data, idioma, perfil, entreno, cuerpo, params }) => (
-    <SettingsView
-      perfil={data.perfil} data={data} onSave={perfil.savePerfil} onRepetirCuestionario={perfil.repetirCuestionarioCatalogo}
-      entreno={entreno} periodo={cuerpo.periodo} params={params} idioma={idioma}
-    />
+  // Con `params: { ajuste }` (el buscador), un apartado se abre con ese ajuste a la vista (ui/ajustes/filas.jsx).
+  ajustes: ({ data, idioma, cuerpo, entrar }) => <AjustesView perfil={data.perfil} periodo={cuerpo.periodo} entrar={entrar} idioma={idioma} />,
+
+  "ajustes-idioma": ({ data, idioma, perfil, params }) => <IdiomaView perfil={data.perfil} onSave={perfil.savePerfil} params={params} idioma={idioma} />,
+
+  "ajustes-notificaciones": ({ data, idioma, perfil, premium, params }) => (
+    <NotificacionesView perfil={data.perfil} data={data} premium={premium} onSave={perfil.savePerfil} params={params} idioma={idioma} />
   ),
+
+  "ajustes-fitdraft": ({ data, idioma, perfil, entreno, params }) => (
+    <FitdraftView perfil={data.perfil} onSave={perfil.savePerfil} entreno={entreno} params={params} idioma={idioma} />
+  ),
+
+  "ajustes-privacidad": ({ idioma, cuerpo, entrar, params }) => <PrivacidadView periodo={cuerpo.periodo} entrar={entrar} params={params} idioma={idioma} />,
+
+  "ajustes-licencias": ({ idioma, params }) => <LicenciasView params={params} idioma={idioma} />,
+
+  "ajustes-cuenta": ({ idioma, perfil, params }) => <CuentaView onRepetirCuestionario={perfil.repetirCuestionarioCatalogo} params={params} idioma={idioma} />,
 
   // Ayuda. Desde la ficha de un ejercicio llega con `params: { categoria: "ejercicio",
   // ejercicioId }`, y la pantalla ofrece arriba el correo ya rellenado con ese ejercicio.

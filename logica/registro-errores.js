@@ -155,13 +155,13 @@ export const OPERACIONES_SIN_AVISO = Object.freeze([
 
 // De estos no se manda el lugar, ni se busca otro más abajo en la pila (diría lo mismo dando un rodeo). Como
 // `app.excepcion` exige lugar, un error suelto de aquí no llega nunca: es lo que se quiere.
-export const ARCHIVOS_SIN_LUGAR = Object.freeze(["logica/periodo.js", "ui/cuerpo/periodo.jsx"]);
+export const ARCHIVOS_SIN_LUGAR = Object.freeze(["logica/periodo.js", "ui/cuerpo/periodo.jsx", "ui/ajustes/permiso-periodo.jsx"]);
 // De estos, y de todo ui/cuerpo/, solo el archivo, sin la línea: usan el período para una parte de lo que hacen, y así se
 // sabe que ha fallado un informe pero no cuál. Una lista de líneas se quedaría vieja al primer cambio; para que no se
 // quede vieja esta, un caso de validacion/ busca quién usa los datos del período y falla si falta alguno.
 export const ARCHIVOS_SIN_LINEA = Object.freeze([
   "logica/cuerpo-series.js", "logica/informes.js", "logica/exportacion.js", "logica/consentimientos.js",
-  "ui/ajustes/exportar.js", "ui/ajustes/privacidad.jsx", "ui/estado/cuerpo.js",
+  "ui/ajustes/exportar.js", "ui/estado/cuerpo.js",
 ]);
 const CARPETA_SIN_LINEA = "ui/cuerpo/";
 

@@ -292,10 +292,10 @@ window.estadoAvisosEsteAparato = estadoDeEsteAparato;
 
 // Pide permiso de notificaciones al navegador y comprueba que FCM da un token para este aparato. No escribe
 // nada: el buzón lo escribe sincronizarBuzonAvisos en cuanto el perfil guarda el cambio (aquí aún no se sabe qué
-// interruptor se está activando), o el botón «Recibirlos aquí» de Ajustes justo después. Antes también guardaba el
+// interruptor se está activando), o la fila «Recibir los avisos aquí» de Ajustes justo después. Antes también guardaba el
 // token de antes; sin esa escritura, activar los avisos sin conexión ya no se queda «pidiendo…».
 // Lanza errores con un `.code` reconocible (mismo patrón que window.deleteAccount) para que Ajustes
-// (ui/ajustes/ajustes.jsx) pueda traducirlos a un mensaje en el idioma de la interfaz en vez de
+// (ui/ajustes/notificaciones.jsx) pueda traducirlos a un mensaje en el idioma de la interfaz en vez de
 // mostrar el texto en español de aquí abajo, que es solo un mensaje de repuesto.
 window.requestPushPermission = async function () {
   if (!soportaPushNotifications()) {
@@ -541,7 +541,7 @@ async function limpiarTokenDeAntes(uid) {
 
 // Pone el buzón al día con el perfil: la llama app.jsx al abrirse la app y cada vez que cambian el idioma, uno de
 // los dos interruptores (en este aparato o, sincronizado, en otro) o, con el recordatorio de pesaje activado, el
-// seguimiento de peso (pesarse, pausar, cambiar la frecuencia); y Ajustes tras «Recibirlos aquí». Los datos de
+// seguimiento de peso (pesarse, pausar, cambiar la frecuencia); y Ajustes tras «Recibir los avisos aquí». Los datos de
 // pesaje llegan ya preparados con datosPesajeBuzon (logica/buzon-avisos.js): **quien la llame tiene que pasarlos**;
 // sin ellos, con el recordatorio activado, el buzón diría «sin seguimiento de peso» y no llegaría. Qué hace lo
 // deciden planSincronizacion y decidirBuzon (logica/buzon-avisos.js); en resumen:

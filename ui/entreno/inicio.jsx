@@ -148,9 +148,7 @@ export function EntrenarView({ entreno, idioma, entrar, aviso }) {
       )}
 
       <div style={{ marginTop: 24 }}>
-        {/* Los ajustes de entreno son una sección de Ajustes (zona común): este enlace abre Ajustes ya
-            desplazado hasta ella. */}
-        <BotonTexto onClick={() => entrar("ajustes", { seccion: "entreno" })} color="var(--ink-soft)">
+        <BotonTexto onClick={() => entrar("ajustes-fitdraft")} color="var(--ink-soft)">
           <Settings size={14} /> {t(idioma, "entreno.ajustes.titulo")}
         </BotonTexto>
       </div>

@@ -27,7 +27,7 @@ import { Shell } from "../marco/cabecera.jsx";
 import { Field, inputStyle } from "../comun/modal.jsx";
 import { BotonCerrarSesionAlta } from "../comun/cerrar-sesion.jsx";
 import { ErrorCarga } from "../comun/error-carga.jsx";
-import { DeleteAccountModal } from "../ajustes/ajustes.jsx";
+import { DeleteAccountModal } from "../ajustes/eliminar-cuenta.jsx";
 import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
 
 // Lo que pinta auth-bootstrap.jsx (lo exporta app.jsx). Lleva su propio Shell: se enseña antes de montar la app.

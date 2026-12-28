@@ -50,8 +50,8 @@ export { calcularObjetivosPerfil };
 export { fechaISO, esDiaSugeridoPeso, esCambioRadical, calcularTendenciaPeso, evaluarTendencia };
 export { resumenNutrientesSemana };
 export { calcularResumenMensual, pesoEnMes };
-// Y las pantallas que existen, para el grupo «Navegación».
-export { DESTINOS };
+// Y las pantallas que existen, para los grupos «Navegación» y «Ajustes».
+export { DESTINOS, Pantalla };
 // La pantalla «Antes de empezar» (consentimientos y edad mínima): la pinta auth-bootstrap.jsx antes de montar este
 // componente, con el mismo módulo de la interfaz que ya ha cargado (cargador-ui.js solo devuelve lo que exporta
 // app.jsx). Mientras falte alguna firma, la app no se monta y no lee ni guarda nada.

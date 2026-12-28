@@ -345,7 +345,7 @@ export default [
     // - las banderas del selector de idioma, con sus colores oficiales;
     // - la imagen de «Compartir», que se pinta en un <canvas>: el canvas no entiende var(--…), así que copia los
     //   colores del tema en su tabla COLORES (si el tema cambia, esa tabla se cambia a mano).
-    files: ["ui/despensa/alimentos.jsx", "ui/despensa/dibujos.jsx", "ui/comun/idioma.jsx", "ui/comun/compartir.jsx"],
+    files: ["ui/despensa/alimentos.jsx", "ui/despensa/dibujos.jsx", "ui/ajustes/idioma.jsx", "ui/comun/compartir.jsx"],
     rules: { "fooddraft/color-del-tema": "off", "fooddraft/color-a-mano": "off" },
   },
   {

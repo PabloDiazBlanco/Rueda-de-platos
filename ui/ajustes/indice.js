@@ -1,0 +1,53 @@
+// ---------- ui/ajustes/indice.js ----------
+// Lo que encuentra el buscador de Ajustes: cada ajuste, en qué apartado está y cómo se llama. Las otras palabras con las que se le busca están en
+// los textos, `ajustes.buscar.<clave>`. Sin JSX, para que validacion/ (grupo «Ajustes») compruebe que cada uno sale de verdad en su apartado, con
+// ese nombre, y que ninguna fila se queda fuera.
+import { t } from "i18n";
+import { tituloDe } from "../marco/navegacion.js";
+
+// Por su clave, que es la que lleva su fila (`ajuste`, ui/ajustes/filas.jsx), y en el orden de las pantallas:
+// - `en`: su apartado (`DESTINOS_NAV`). `textoKey`: su nombre.
+// - `solo`: no está siempre: sale con lo que diga `hay` (`indiceEn`).
+export const AJUSTES = {
+  idioma: { en: "ajustes-idioma", textoKey: "ajustes.idioma" },
+
+  pesaje: { en: "ajustes-notificaciones", textoKey: "perfil.notificaciones.label" },
+  descongelar: { en: "ajustes-notificaciones", textoKey: "ajustes.descongelar.label" },
+  "recibir-aqui": { en: "ajustes-notificaciones", textoKey: "ajustes.esteAparato.recibirAqui", solo: "avisosSinLlegar" },
+
+  peso: { en: "ajustes-fitdraft", textoKey: "entreno.ajustes.peso" },
+  distancia: { en: "ajustes-fitdraft", textoKey: "entreno.ajustes.distancia" },
+  semana: { en: "ajustes-fitdraft", textoKey: "entreno.ajustes.inicioSemana" },
+  rellenar: { en: "ajustes-fitdraft", textoKey: "entreno.ajustes.precargar" },
+  esfuerzo: { en: "ajustes-fitdraft", textoKey: "entreno.ajustes.esfuerzo" },
+  "entre-series": { en: "ajustes-fitdraft", textoKey: "entreno.ajustes.descansoNormal" },
+  "tras-calentar": { en: "ajustes-fitdraft", textoKey: "entreno.ajustes.descansoCalentamiento" },
+  sonido: { en: "ajustes-fitdraft", textoKey: "entreno.ajustes.sonido" },
+  vibracion: { en: "ajustes-fitdraft", textoKey: "entreno.ajustes.vibracion" },
+  paseo: { en: "ajustes-fitdraft", textoKey: "fitdraft.ajustes.paseo" },
+  gimnasio: { en: "ajustes-fitdraft", textoKey: "entreno.gimnasio.habitual" },
+  importar: { en: "ajustes-fitdraft", textoKey: "entreno.importar.boton" },
+  recalcular: { en: "ajustes-fitdraft", textoKey: "entreno.ajustes.reconstruir" },
+  avatar: { en: "ajustes-fitdraft", textoKey: "fitdraft.avatar.titulo" },
+
+  politica: { en: "ajustes-privacidad", textoKey: "login.privacidad" },
+  terminos: { en: "ajustes-privacidad", textoKey: "login.terminos" },
+  salud: { en: "ajustes-privacidad", textoKey: "ajustes.privacidad.retirar" },
+  periodo: { en: "ajustes-privacidad", textoKey: "barra.periodo", solo: "periodo" },
+  descargar: { en: "ajustes-privacidad", textoKey: "perfilRoot.descargarDatos" },
+
+  librerias: { en: "ajustes-licencias", textoKey: "cuerpo.licencias.librerias" },
+  mapa: { en: "ajustes-licencias", textoKey: "cuerpo.licencias.mapaTitulo" },
+
+  cuestionario: { en: "ajustes-cuenta", textoKey: "ajustes.repetirCuestionario.titulo" },
+  "cerrar-sesion": { en: "ajustes-cuenta", textoKey: "cerrarSesion.boton" },
+  "eliminar-cuenta": { en: "ajustes-cuenta", textoKey: "perfilView.eliminarCuenta.boton" },
+};
+
+// El índice para `buscarAjuste` (logica/buscar-ajuste.js), en un idioma. `hay`: `{ avisosSinLlegar, periodo }`.
+export const indiceEn = (idioma, hay) =>
+  Object.entries(AJUSTES)
+    .filter(([, { solo }]) => !solo || hay[solo])
+    .map(([clave, { en, textoKey }]) => ({
+      clave, destino: en, etiqueta: t(idioma, textoKey), apartado: t(idioma, tituloDe(en)), otras: t(idioma, "ajustes.buscar." + clave),
+    }));

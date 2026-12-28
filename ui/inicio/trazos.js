@@ -1,5 +1,5 @@
 // ---------- ui/inicio/trazos.js ----------
-// Las formas de los dibujos del inicio y de las barras. Los pinta ui/inicio/dibujos.jsx. Solo datos y sin imports, para que validacion/ compruebe
+// Las formas de los dibujos del inicio, de las barras y de Ajustes. Los pinta ui/inicio/dibujos.jsx. Solo datos y sin imports, para que validacion/ compruebe
 // que ningún icono pide un dibujo que no existe.
 
 // Cada dibujo son sus piezas, en una rejilla de 48 × 48: [relleno, forma].
@@ -82,6 +82,20 @@ export const DIBUJOS = {
   ayuda: [
     ["medio", "M15 8h18a9 9 0 0 1 9 9v8a9 9 0 0 1-9 9h-8l-9 8v-8h-1a9 9 0 0 1-9-9v-8a9 9 0 0 1 9-9z"],
     ["nada", "M20 18a4 4 0 1 1 5.7 3.6c-1.2.6-1.7 1.3-1.7 2.6M24 28.8v.1"],
+  ],
+
+  // Los de las filas de Ajustes (ui/ajustes/ajustes.jsx), siempre solo con la línea.
+  globo: [
+    ["medio", [24, 24, 17]], ["nada", "M7 24h34M24 7c6 5 7 11 7 17s-1 12-7 17c-6-5-7-11-7-17s1-12 7-17z"],
+  ],
+  campana: [
+    ["medio", "M10 34c3-3 3.5-6 3.5-13a10.5 10.5 0 0 1 21 0c0 7 .5 10 3.5 13z"], ["nada", "M20 39a4.5 4.5 0 0 0 8 0M24 7V5"],
+  ],
+  escudo: [
+    ["medio", "M24 5l15 5v12c0 10-6 17-15 21C15 39 9 32 9 22V10z"], ["nada", "M17 24l5 5 9.5-10"],
+  ],
+  papeles: [
+    ["suave", "M15 5h13l10 10v23a5 5 0 0 1-5 5H15a5 5 0 0 1-5-5V10a5 5 0 0 1 5-5z"], ["medio", "M28 5v7a3 3 0 0 0 3 3h7z"], ["nada", "M17 23h14M17 29.5h14M17 36h8"],
   ],
 };
 
