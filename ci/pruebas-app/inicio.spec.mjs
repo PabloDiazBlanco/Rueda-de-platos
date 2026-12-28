@@ -195,6 +195,7 @@ test("La carpeta con el teclado, el entreno a medias encima de la barra y la cab
   await a.keyboard.press("Enter");
   const hoja = a.getByRole("dialog", { name: "FitDraft", exact: true });
   await expect(hoja).toBeFocused();
+  expect(await a.evaluate(() => document.body.style.overflow)).toBe("hidden"); // lo de detrás no se desplaza
   expect(await hoja.evaluate((e) => [e, e.parentElement].flatMap((x) => x.getAnimations()).length)).toBe(0);
   await a.keyboard.press("Tab");
   await expect(icono(hoja, "Entrenar")).toBeFocused();
@@ -204,6 +205,7 @@ test("La carpeta con el teclado, el entreno a medias encima de la barra y la cab
   await expect(icono(hoja, "Entrenar")).toBeFocused();
   await a.keyboard.press("Escape");
   await expect(hoja).toHaveCount(0);
+  expect(await a.evaluate(() => document.body.style.overflow)).toBe("");
   await expect(deFitDraft).toBeFocused();
   await deFitDraft.click();
   await expect(hoja).toBeVisible();
@@ -228,13 +230,82 @@ test("La carpeta con el teclado, el entreno a medias encima de la barra y la cab
   await expect(boton(a, "Añadir ejercicio")).toBeVisible();
   await boton(a, "Minimizar").click();
 
-  // 3. En una lista larga, la casita y el título siguen arriba.
+  // 3. Con la muesca de un iPhone la cabecera es más alta, y lo que se trae a la vista tampoco queda debajo.
+  const muesca = async (top) => (await a.context().newCDPSession(a)).send("Emulation.setSafeAreaInsetsOverride", { insets: { top } });
+  await muesca(59);
+  await irA(a, "Entrenar");
+  await boton(a, "Ajustes de entreno").click();
+  await expect(titulo(a)).toHaveText("Ajustes");
+  const deEntreno = a.getByRole("main").getByText("FitDraft", { exact: true }).first();
+  await expect.poll(() => a.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  const cabecera = await a.getByRole("banner").boundingBox();
+  expect(cabecera.height).toBeGreaterThan(130); // la muesca cuenta
+  expect((await deEntreno.boundingBox()).y).toBeGreaterThan(cabecera.height + 10);
+  await muesca(0);
+
+  // 4. En una lista larga, la casita y el título siguen arriba.
   await irA(a, "Ejercicios");
   await a.evaluate(() => window.scrollTo(0, 1500));
   await expect.poll(() => a.evaluate(() => window.scrollY)).toBeGreaterThan(1000);
   expect((await a.getByRole("banner").boundingBox()).y).toBe(0);
   await casita(a).click();
   await expect(titulo(a)).toHaveText("FoodDraft");
+
+  await aparatos.comprobarAlFinal();
+});
+
+// El premium contesta cuando la prueba quiere (`window.soltarPremium()`), o nunca: es una red lenta, o la escucha que falla y se repite sin avisar.
+// Se pone antes de cargar la página, y el puente de verdad (auth-bootstrap.jsx) queda envuelto en cuanto aparece.
+function retenerPremium() {
+  let puente;
+  const retenido = (avisar) => {
+    let ultimo = null;
+    let suelto = false;
+    window.soltarPremium = () => { suelto = true; if (ultimo) avisar(ultimo); };
+    return puente((estado) => { ultimo = estado; if (suelto) avisar(estado); });
+  };
+  Object.defineProperty(window, "subscribePremiumStatus", { get: () => puente && retenido, set: (f) => { puente = f; } });
+}
+
+test("Mientras no se sabe si se tiene premium no sale ningún candado ni «es premium», y si no llega a saberse, se dice", async ({ aparatos }) => {
+  const cuenta = await crearCuentaVerificada();
+  await darPremium(cuenta.uid);
+  const aparato = await aparatos.abrir("A", MOVIL);
+  const a = await aparato.pestana();
+  await entrar(a, cuenta);
+  await hacerAlta(a);
+  await aparato.contexto.addInitScript(retenerPremium);
+  await a.reload();
+  await enLaApp(a);
+
+  // 1. Ningún candado: ni en las carpetas ni en la barra y las tarjetas de Informes.
+  for (const carpeta of ["Nutrición", "Cuerpo"]) {
+    await abrirCarpeta(a, carpeta);
+    await expect(candados(a)).toHaveCount(0);
+    await a.keyboard.press("Escape");
+  }
+  await irA(a, "Informes");
+  await expect(candados(a)).toHaveCount(0);
+
+  // 2. Las cinco pantallas con algo premium esperan, sin decir que lo es.
+  const SIN_COMPROBAR = /^No se ha podido comprobar si tienes premium/;
+  const espera = a.getByRole("main").getByRole("status").filter({ hasText: new RegExp(`^Cargando…$|${SIN_COMPROBAR.source}`) });
+  const constructor = async () => { await irA(a, "Informes"); await pestana(a, "Constructor").click(); };
+  for (const abrir of [...["Peso", "¿Qué cocino?", "Nutrición"].map((pantalla) => () => irA(a, pantalla)), constructor, () => irA(a, "Cruzados")]) {
+    await abrir();
+    await expect(espera.last()).toBeVisible();
+    await expect(boton(a, "Ver premium")).toHaveCount(0);
+  }
+
+  // 3. No se queda en «Cargando…» para siempre. Y cuando por fin contesta, la pantalla se abre sola.
+  await expect(espera).toHaveText(SIN_COMPROBAR, { timeout: LLEGA_EN });
+  await expect(candados(a)).toHaveCount(0);
+  await a.evaluate(() => window.soltarPremium());
+  await expect(espera).toHaveCount(0);
+  await expect(a.getByRole("main").getByRole("button", { name: /constructor/i }).first()).toBeVisible();
+  await irA(a, "Peso");
+  await expect(a.getByLabel(/peso de hoy/i)).toBeVisible();
+  await expect(boton(a, "Ver premium")).toHaveCount(0);
 
   await aparatos.comprobarAlFinal();
 });
