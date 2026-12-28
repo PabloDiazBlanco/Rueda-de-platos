@@ -53,6 +53,32 @@ async function abrirEntrenar(pagina) {
   await boton(pagina, "Lista").click(); // una cuenta nueva lo abre en el dibujo del gimnasio
 }
 
+// Un entreno en curso con una serie hecha, con la sesión en pantalla.
+async function empezarConUnaSerie(pagina) {
+  await abrirEntrenar(pagina);
+  await boton(pagina, "Empezar entreno vacío").click();
+  await boton(pagina, "Añadir ejercicio").click();
+  if (await boton(pagina, "Buscar").isVisible()) await boton(pagina, "Buscar").click();
+  await pagina.getByPlaceholder("Buscar ejercicio…").fill(PRESS);
+  await pagina.getByRole("button", { name: new RegExp(`^${PRESS}`) }).first().click();
+  await boton(pagina, "Añadir (1)").click();
+  await pagina.getByLabel("kg · 1").fill("60");
+  await pagina.getByLabel("reps · 1").fill("8");
+  await pagina.getByRole("button", { name: "Marcar serie como hecha" }).first().click();
+}
+async function guardarEntreno(pagina) {
+  await boton(pagina, "Terminar").first().click();
+  await boton(pagina, "Guardar entreno").click();
+}
+// Una rutina nueva con el nombre puesto y sin guardar. Devuelve el campo del nombre.
+async function rutinaAMedias(pagina) {
+  await irA(pagina, "Rutinas");
+  await boton(pagina, "Nueva rutina").click();
+  const nombre = pagina.getByPlaceholder("Ej.: Torso");
+  await nombre.fill("Pierna");
+  return nombre;
+}
+
 test("Atrás: una ventana, una pantalla cada vez, y al final se sale; al recargar se empieza en el menú", async ({ aparatos }) => {
   const cuenta = await crearCuentaVerificada();
   const a = await abrir(aparatos);
@@ -225,6 +251,37 @@ test("Atrás con algo a medias: pregunta antes de perderlo, y no pregunta al gua
   await expect(boton(a, "Cambié algo")).toHaveCount(0);
   await expect(filaComida(a, "Comida")).toBeVisible();
   await ningunaSinTocar(a);
+  await aparatos.comprobarAlFinal();
+});
+
+test("Lo que termina con otra cosa a medias en pantalla no se la lleva", async ({ aparatos }) => {
+  await noCruzarMedianoche();
+  const cuenta = await crearCuentaVerificada();
+  const a = await abrir(aparatos);
+  await entrar(a, cuenta);
+  await hacerAlta(a);
+
+  // Borrar un entreno espera a la red. Si mientras tanto se ha ido a escribir una rutina, al terminar no se mueve de ahí.
+  await empezarConUnaSerie(a);
+  await guardarEntreno(a);
+  await expect(boton(a, "Corregir")).toBeVisible({ timeout: LLEGA_EN });
+  let soltar;
+  const suelta = new Promise((listo) => { soltar = listo; });
+  let retenidas = 0;
+  await a.route(/documents:commit/, async (ruta) => { retenidas += 1; await suelta; await ruta.continue(); });
+  await boton(a, "Borrar entreno").click();
+  await boton(a, "Borrar").click();
+  await expect.poll(() => retenidas).toBeGreaterThan(0);
+  const nombre = await rutinaAMedias(a);
+  soltar();
+  await a.waitForTimeout(3000); // si fuera a moverse, ya lo habría hecho
+  await expect(nombre).toHaveValue("Pierna");
+  await expect(pregunta(a)).toHaveCount(0);
+  await nombre.blur(); // la barra se esconde mientras se escribe
+  await boton(a, "Historial").click();
+  await boton(a, "Salir").click();
+  await enLaPestana(a, "Historial");
+  await expect(a.getByText("Ningún entreno este mes.")).toBeVisible();
   await aparatos.comprobarAlFinal();
 });
 

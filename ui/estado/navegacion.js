@@ -7,7 +7,8 @@
 // - `entrar(destino, params)`: un enlace dentro de una pantalla. Añade un paso, y la flecha vuelve a ella.
 // - `volver()`: la flecha. El «atrás» del móvil, igual, si no hay nada abierto que cerrar antes.
 // - `volverA(destino, params)`: la propia pantalla al terminar (guardar una rutina, borrar un entreno). No pregunta: en ese instante el formulario
-//   aún cuenta como «a medias».
+//   aún cuenta como «a medias». Si mientras tanto se ha ido a otra (borrar un entreno espera a la red), no hace nada: se llevaría a la persona de
+//   donde esté, y con ella lo que tenga a medias.
 // Los tres primeros preguntan si hay algo a medias (ui/comun/a-medias.js).
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as pasos from "pila-navegacion";
@@ -51,7 +52,9 @@ export function useNavegacion(enLaApp) {
 
   const empezar = (destino, params, opciones) => pedir((pila) => pasos.empezar(pila, destino, params, antepasadosDe(destino), opciones));
   const entrar = (destino, params) => pedir((pila) => pasos.entrar(pila, destino, params));
-  const volverA = (destino, params) => mover((pila) => pasos.volverA(pila, destino, params, antepasadosDe(destino)));
+  // Nadie se ha movido desde que se pintó lo que ahora termina.
+  const sigueAhi = () => ahora.current.visita === vista.visita;
+  const volverA = (destino, params) => mover((pila) => (sigueAhi() ? pasos.volverA(pila, destino, params, antepasadosDe(destino)) : pila));
   const volver = () => pedir(pasos.volver);
 
   const pasosAbiertos = usePasosAbiertos();
