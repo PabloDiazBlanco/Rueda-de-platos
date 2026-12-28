@@ -5,7 +5,7 @@
 // `page.goBack()` no. Por eso cada aparato cuenta las que se crean sin un toque después del último «atrás», y tiene que haber cero. El gesto en
 // un móvil lo prueba una persona.
 import {
-  test, expect, crearCuentaVerificada, darPremium, entrar, hacerAlta, enLaApp, irA, boton, campo, estoyEnLaSemana, filaComida, noCruzarMedianoche, LLEGA_EN,
+  test, expect, crearCuentaVerificada, darPremium, entrar, hacerAlta, enLaApp, irA, boton, campo, estoyEnLaSemana, filaComida, noCruzarMedianoche, LLEGA_EN, APP, ABRE_EN,
 } from "./ayudas-app.mjs";
 
 const PREGUNTA = "¿Salir sin guardar?";
@@ -13,6 +13,7 @@ const PRESS = "Press de banca con barra";
 
 // Se ejecuta en la página antes que la app.
 function contarEntradas() {
+  window.__creadas = 0;
   window.__sinTocar = 0;
   window.__tocado = false;
   const tocar = (e) => { if (e.isTrusted && e.key !== "Escape") window.__tocado = true; };
@@ -21,6 +22,7 @@ function contarEntradas() {
   window.addEventListener("popstate", () => { if (window.__volviendo) window.__tocado = false; window.__volviendo = false; }, true);
   const crear = window.history.pushState;
   window.history.pushState = function (...datos) {
+    window.__creadas += 1;
     if (!window.__tocado) window.__sinTocar += 1;
     return crear.apply(this, datos);
   };
@@ -153,6 +155,17 @@ test("Atrás: una ventana, una pantalla cada vez, y al final se sale; al recarga
   await expect.poll(() => a.evaluate(() => window.history.state.fooddraft.paso)).toBe(0);
   await a.goBack();
   await expect(a.getByRole("button", { name: "Abrir menú" })).toHaveCount(0);
+
+  // 6. Abierta desde un aviso: hay una pantalla que deshacer sin que nadie haya tocado nada. La entrada se crea con el primer toque, no antes.
+  await a.goto(`${APP}#aviso=recordatorio-pesaje&dia=`);
+  await expect(boton(a, "Peso")).toHaveAttribute("aria-current", "page", { timeout: ABRE_EN });
+  await a.waitForTimeout(700);
+  const entradas = () => a.evaluate(() => ({ creadas: window.__creadas, sinTocar: window.__sinTocar, paso: window.history.state.fooddraft.paso }));
+  expect(await entradas()).toEqual({ creadas: 0, sinTocar: 0, paso: 0 });
+  await a.mouse.click(5, 300); // el margen de la página, donde no hay nada
+  expect(await entradas()).toEqual({ creadas: 1, sinTocar: 0, paso: 1 });
+  await atras(a);
+  await enLaBase(a);
   await aparatos.comprobarAlFinal();
 });
 
