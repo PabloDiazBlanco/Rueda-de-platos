@@ -162,12 +162,9 @@ export default function RuedaDePlatos() {
     entreno.ocultarSesion();
     nav.empezar(a.destino, a.params, { deNuevo: true });
   });
-  // Elegir pantalla en la barra o en el menú lateral olvida el aviso que espera. Guardar una rutina también navega, pero no pasa por aquí, y
+  // Irse a otra pantalla con la barra o el menú lateral olvida el aviso que espera. Guardar una rutina también navega, pero no pasa por aquí, y
   // entonces el aviso sí tiene que llegar a su sitio.
-  const elegir = (destino) => {
-    olvidarAviso();
-    nav.empezar(destino);
-  };
+  const elegir = (destino) => nav.empezar(destino, null, { alMoverse: olvidarAviso });
 
   // Antes que el error de carga: con datos de una versión más nueva, los cargadores también fallan (su lectura no
   // pasa), pero reintentar no lo arreglaría; lo que hace falta es la versión nueva de la app. Los hooks siguen

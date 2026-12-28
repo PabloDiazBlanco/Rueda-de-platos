@@ -190,12 +190,23 @@ test("Un aviso pulsado con algo a medio escribir espera a que se cierre, y no se
   await a.getByRole("button", { name: /^Proteínas/ }).click();
   await sigueAhi(() => expect(boton(a, "← Macros")).toBeVisible());
 
-  // Si es la persona quien se va a otra pantalla, manda ella: el aviso se olvida.
+  // Ir a irse a otra pantalla y quedarse («Seguir aquí») no lo olvida: al guardar, va.
   await irA(a, "Rutinas");
   await boton(a, "Nueva rutina").click();
   await rutina.fill("Pierna");
   await llegaYSeToca(PESAJE);
   await rutina.blur(); // la barra se esconde mientras se escribe
+  await boton(a, "Ejercicios").click();
+  await boton(a, "Seguir aquí").click();
+  await boton(a, "Guardar").click();
+  await enPeso(a);
+
+  // Si es la persona quien se va a otra pantalla, manda ella: el aviso se olvida.
+  await irA(a, "Rutinas");
+  await boton(a, "Nueva rutina").click();
+  await rutina.fill("Pierna");
+  await llegaYSeToca(PESAJE);
+  await rutina.blur();
   await boton(a, "Ejercicios").click();
   await salirSinGuardar(a);
   await sigueAhi(() => expect(boton(a, "Ejercicios")).toHaveAttribute("aria-current", "page"));

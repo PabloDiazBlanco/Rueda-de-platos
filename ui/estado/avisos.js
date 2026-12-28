@@ -25,7 +25,7 @@ function olvidar() {
 // `listo`: la app ya se ve (con los datos cargados y el alta hecha) y no hay nada a medio escribir (ui/comun/a-medias.js). Hasta
 // entonces, el aviso espera: quien lo pulsa con la sesión cerrada llega a su pantalla después de entrar. `abrir({ aviso, dia })` se
 // llama una vez por cada aviso pulsado; si se pulsan dos mientras se espera, vale el último. Devuelve la función que olvida el que
-// espera, para cuando la persona elige ella otra pantalla: si no, al irse de lo que tenía a medias acabaría en la del aviso.
+// espera, para cuando la persona se va ella a otra pantalla: si no, al irse de lo que tenía a medias acabaría en la del aviso.
 export function useAvisoPulsado(listo, abrir) {
   const [pulsado, setPulsado] = useState(() => delMensaje() || deLaDireccion());
   // El último atendido. Con el estado no basta: `abrir` cambia de pantalla, y si es dentro de un toque (cerrar lo que había a medias), React pinta

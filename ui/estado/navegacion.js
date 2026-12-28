@@ -3,7 +3,8 @@
 // altura de la página. app.jsx lo monta, y a las pantallas les llega `entrar` y `volverA`. De quién cuelga cada una, en ui/marco/navegacion.js.
 //
 // Qué se usa en cada caso:
-// - `empezar(destino, params)`: la barra de abajo, el menú lateral, un aviso pulsado. Olvida lo recorrido.
+// - `empezar(destino, params, { deNuevo, alMoverse })`: la barra de abajo, el menú lateral, un aviso pulsado. Olvida lo recorrido. `alMoverse()` se
+//   llama solo si de verdad se cambia de pantalla: no si ya se estaba en ella, ni si se contesta «Seguir aquí».
 // - `entrar(destino, params)`: un enlace dentro de una pantalla. Añade un paso, y la flecha vuelve a ella.
 // - `volver()`: la flecha. El «atrás» del móvil, igual, si no hay nada abierto que cerrar antes.
 // - `volverA(destino, params)`: la propia pantalla al terminar (guardar una rutina, borrar un entreno). No pregunta: en ese instante el formulario
@@ -35,25 +36,27 @@ export function useNavegacion(enLaApp) {
   const ahora = useRef(vista);
   const [pregunta, setPregunta] = useState(null); // { salir }: lo que se hará si la respuesta es «Salir»
 
-  function mover(transformar) {
+  function mover(transformar, alMoverse) {
     const { pila, visita } = ahora.current;
     if (transformar(pila) === pila) return;
     ahora.current = { pila: transformar(pasos.conScroll(pila, window.scrollY)), visita: visita + 1 };
     setVista(ahora.current);
+    if (alMoverse) alMoverse();
   }
   const preguntar = (salir) => setPregunta({ salir });
   // Un instante después: el campo que se acaba de soltar, o la ventana que se cierra a la vez que se navega (al crear un ejercicio se abre su
   // ficha), aún cuentan como a medias hasta que React lo pinta.
-  function pedir(transformar) {
+  function pedir(transformar, alMoverse) {
     soltarElCampo();
     queueMicrotask(() => {
       const { pila } = ahora.current;
-      if (hayAlgoAMedias() && transformar(pila) !== pila) preguntar(() => mover(transformar));
-      else mover(transformar);
+      if (hayAlgoAMedias() && transformar(pila) !== pila) preguntar(() => mover(transformar, alMoverse));
+      else mover(transformar, alMoverse);
     });
   }
 
-  const empezar = (destino, params, opciones) => pedir((pila) => pasos.empezar(pila, destino, params, antepasadosDe(destino), opciones));
+  const empezar = (destino, params, { deNuevo = false, alMoverse } = {}) =>
+    pedir((pila) => pasos.empezar(pila, destino, params, antepasadosDe(destino), { deNuevo }), alMoverse);
   const entrar = (destino, params) => pedir((pila) => pasos.entrar(pila, destino, params));
   // Nadie se ha movido desde que se pintó lo que ahora termina.
   const sigueAhi = () => ahora.current.visita === vista.visita;
