@@ -194,7 +194,7 @@ export function InformesView({ data, datos, premium, entreno, cuerpo, idioma, on
   if (!premium.active) {
     return (
       <div style={{ maxWidth: 480 }}>
-        <PremiumRequiredNotice titulo={t(idioma, "cuerpo.informes.premiumTitulo")} texto={t(idioma, "cuerpo.informes.premiumTexto")} onGoPremium={onGoPremium} idioma={idioma} />
+        <PremiumRequiredNotice premium={premium} titulo={t(idioma, "cuerpo.informes.premiumTitulo")} texto={t(idioma, "cuerpo.informes.premiumTexto")} onGoPremium={onGoPremium} idioma={idioma} />
       </div>
     );
   }

@@ -569,6 +569,7 @@ export default {
   "perfilRoot.descargarDatos": "Deskargatu nire datuen kopia bat",
 
   "premiumNotice.verPremium": "Ikusi premium",
+  "premiumNotice.sinComprobar": "Ezin izan da egiaztatu premium duzun (konexioa izan ohi da). Bere kabuz saiatzen jarraitzen du.",
   "premiumNotice.cocinar.titulo": "\"Zer sukaldatu?\" premium eginbidea da",
   "premiumNotice.cocinar.texto": "Bidali daukazunaren argazkia eta jaso zure katalogoko elikagai hutsekin egindako ideiak, makro errealekin — premium harpidetzaren parte.",
   "premiumNotice.peso.titulo": "Pisuaren jarraipena premium eginbidea da",

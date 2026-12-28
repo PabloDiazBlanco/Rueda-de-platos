@@ -580,6 +580,7 @@ export default {
   "perfilRoot.descargarDatos": "Descargar una copia de mis datos",
 
   "premiumNotice.verPremium": "Ver premium",
+  "premiumNotice.sinComprobar": "No se ha podido comprobar si tienes premium (suele ser la conexión). Se sigue intentando solo.",
   "premiumNotice.cocinar.titulo": "\"¿Qué cocino?\" es premium",
   "premiumNotice.cocinar.texto": "Manda una foto de lo que tengas y recibe ideas hechas solo con alimentos de tu propio catálogo, con macros reales — parte de la suscripción premium.",
   "premiumNotice.peso.titulo": "El seguimiento de peso es premium",

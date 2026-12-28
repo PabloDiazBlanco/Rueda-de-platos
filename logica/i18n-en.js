@@ -569,6 +569,7 @@ export default {
   "perfilRoot.descargarDatos": "Download a copy of my data",
 
   "premiumNotice.verPremium": "See premium",
+  "premiumNotice.sinComprobar": "We couldn’t check whether you have premium (usually the connection). It keeps trying on its own.",
   "premiumNotice.cocinar.titulo": "\"What do I cook?\" is premium",
   "premiumNotice.cocinar.texto": "Send a photo of what you have and get ideas made only with food from your own catalog, with real macros — part of the premium subscription.",
   "premiumNotice.peso.titulo": "Weight tracking is premium",

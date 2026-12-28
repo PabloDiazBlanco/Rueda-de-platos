@@ -149,6 +149,7 @@ export const PANTALLAS_NUTRICION = {
     />
   ) : (
     <PremiumRequiredNotice
+      premium={premium}
       titulo={t(idioma, "premiumNotice.cocinar.titulo")}
       texto={t(idioma, "premiumNotice.cocinar.texto")}
       onGoPremium={() => entrar("perfil-premium")}

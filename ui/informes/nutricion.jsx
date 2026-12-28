@@ -54,6 +54,7 @@ export function InformeNutricionView({ data, datos, premium, onGoPremium, idioma
       {premium.active ? <Peso {...comun} /> : (
         <div style={{ maxWidth: 480 }}>
           <PremiumRequiredNotice
+            premium={premium}
             titulo={t(idioma, "premiumNotice.resumen.titulo")}
             texto={t(idioma, "premiumNotice.resumen.texto")}
             onGoPremium={onGoPremium}

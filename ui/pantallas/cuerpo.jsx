@@ -26,6 +26,7 @@ export const PANTALLAS_CUERPO = {
         />
       ) : (
         <PremiumRequiredNotice
+          premium={premium}
           titulo={t(idioma, "premiumNotice.peso.titulo")}
           texto={t(idioma, "premiumNotice.peso.texto")}
           onGoPremium={() => entrar("perfil-premium")}

@@ -453,13 +453,20 @@ export function useDatos() {
 // webhook de Stripe) — aquí solo nos suscribimos a los cambios en vivo, vía el puente que
 // expone auth-bootstrap.jsx. Así, si pagas mientras tienes la app abierta, se desbloquea sola
 // en cuanto el webhook confirma el pago, sin recargar nada.
-// `sabido`: ya ha contestado. Antes, `active: false` solo quiere decir que aún no se sabe, y no se pinta ningún candado (`conCandado`).
+// `sabido`: ya ha contestado. Antes, `active: false` solo quiere decir que aún no se sabe: no se pinta ningún candado (`conCandado`) y lo premium
+// dice «Cargando…» (`PremiumRequiredNotice`). `tarda`: lleva un rato sin contestar. Si la escucha falla, el puente la repite sin avisar aquí, y sin
+// este límite «Cargando…» se podría quedar para siempre. Si contesta después, todo pasa a lo que toque.
+const ESPERA_DEL_PREMIUM_MS = 10000;
 export function usePremium() {
-  const [premium, setPremium] = useState({ active: false, sabido: false });
+  const [premium, setPremium] = useState({ active: false, sabido: false, tarda: false });
   useEffect(() => {
     if (typeof window.subscribePremiumStatus !== "function") return;
-    const unsub = window.subscribePremiumStatus((estado) => setPremium({ ...estado, sabido: true }));
-    return unsub;
+    const espera = setTimeout(() => setPremium((antes) => ({ ...antes, tarda: !antes.sabido })), ESPERA_DEL_PREMIUM_MS);
+    const unsub = window.subscribePremiumStatus((estado) => setPremium({ ...estado, sabido: true, tarda: false }));
+    return () => {
+      clearTimeout(espera);
+      unsub();
+    };
   }, []);
   return premium;
 }
