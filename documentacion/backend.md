@@ -114,6 +114,9 @@ fuera del despliegue. `functions/borrarCuenta.js` no es una función sino lo com
 - La app se entera en vivo con `window.subscribePremiumStatus` (`onSnapshot` sobre `users/{uid}`). Si la escucha
   falla, se apunta en la consola y se vuelve a escuchar sola (5 s, 15 s, 30 s y luego cada minuto); mientras tanto se
   mantiene lo último que se sabía, así que un corte de red no quita el premium.
+- Al abrir la app, hasta que contesta no se sabe si se tiene (`sabido`, `usePremium`): no sale ningún candado, y lo que es premium dice
+  «Cargando…» en vez de «es premium». Si a los 10 s sigue sin contestar (`tarda`), dice que no se ha podido comprobar. Todo lo premium pasa
+  por `PremiumRequiredNotice` (`ui/premium/premium.jsx`), que es quien lo mira: hay que darle `premium`.
 - **Qué premium toca lo decide Stripe, no el aviso** (`functions/estadoPremium.js`, con sus pruebas: `npm run
   test:premium`). Ante cualquiera de los avisos atendidos, `stripeWebhook` pide a Stripe la suscripción tal como está
   ahora (`subscriptions.retrieve` con `latest_invoice`) y escribe `premium { active, pendiente, … }`. Así da igual el

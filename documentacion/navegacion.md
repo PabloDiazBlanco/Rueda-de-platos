@@ -97,7 +97,8 @@ esperaba a que se terminara el entreno manda sobre el detalle.
 - **El inicio** (`ui/inicio/inicio.jsx`): cuatro iconos por fila. Lo que hay y en qué orden lo dice `DE_SERIE`; con `soloMujer` (Período), solo con
   perfil de mujer (`visibleCon`), y sin él los demás corren un sitio.
 - **Una carpeta** enseña en pequeño sus cuatro primeros iconos y se abre en una hoja encima de todo. Se cierra tocando fuera, con «atrás» y con
-  Escape, y el foco vuelve a ella; mientras está abierta, el tabulador no sale de la hoja. No se queda abierta debajo de la pantalla a la que se va.
+  Escape, y el foco vuelve a ella; mientras está abierta, el tabulador no sale de la hoja. Lo de detrás se oscurece y se desenfoca, porque el
+  título de la carpeta cae sobre los nombres de los iconos. No se queda abierta debajo de la pantalla a la que se va.
 - **Los accesos directos**: «Empezar entreno» abre Rutinas, también con un entreno a medias (para seguirlo está su pastilla). «Menú de hoy» abre el
   último menú que se ha usado en este aparato (`destinoMenuDeHoy`, `logica/menu-en-uso.js`: el mismo del que Compra saca la lista) o, si no hay
   ninguno, Menús. Se distinguen solo en el nombre que lee un lector de pantalla («…, acceso directo»).

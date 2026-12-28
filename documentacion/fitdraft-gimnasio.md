@@ -29,7 +29,7 @@ FINALES», bloque ENTRENO / FITDRAFT); maquetas `local/ideas/esteticas/v3-01-gim
 
 - **Vista Dibujo de Entrenar** (`gimnasio-vista.jsx`); la otra es **Lista**. La primera vez sale el dibujo y
   luego se recuerda la última (`localStorage`, `fooddraft:vista-gimnasio`). El plano ocupa la pantalla entre
-  la cabecera y abajo (fijo, z-index 5; la barra de cristal flota encima). Es una planta vista desde arriba
+  la cabecera y abajo (fijo, z-index 5; la barra de abajo flota encima). Es una planta vista desde arriba
   con canto, de 600 × 1010 unidades: arriba siete zonas (las cinco de los avisos de grupos, esterillas y
   cardio) con 25 máquinas para los 80 ejercicios (cada uno en una sola), abajo la oficina y la recepción.
 - **Sistema híbrido** (`MapaGimnasio`): mapa con arrastre, pellizco, doble toque, rueda y + / −, donde el zoom
