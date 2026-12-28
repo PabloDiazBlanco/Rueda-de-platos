@@ -200,10 +200,11 @@ export function DetalleSesionView({ entreno, idioma, entrar, volverA, params }) 
   const mes = params && params.inicio ? mesDe(params.inicio) : entreno.mesActual();
   const [cargado, setCargado] = useState(!!entreno.meses[mes]);
   const [editando, setEditando] = useState(null); // copia de la sesión mientras se corrige
-  useAMedias(!!editando);
   // La sesión tal como estaba al empezar a corregirla: se manda solo lo cambiado desde ella (R4, S3b), aunque entretanto otro
   // aparato la haya corregido en otras cosas.
   const antesDeCorregir = useRef(null);
+  // Con «Corregir» recién tocado, o con todo como estaba, no hay nada que perder.
+  useAMedias(!!editando && JSON.stringify(editando) !== JSON.stringify(antesDeCorregir.current));
   const [borrar, setBorrar] = useState(false);
   const [comoRutina, setComoRutina] = useState(null); // nombre de la rutina nueva
   const [aviso, setAviso] = useState("");

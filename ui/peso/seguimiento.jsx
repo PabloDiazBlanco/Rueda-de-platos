@@ -91,7 +91,7 @@ export function PesoView({ perfil, pesoTracking, onAddPeso, onUpdateConfig, onDi
   const [actualizarPesoToggle, setActualizarPesoToggle] = useState(true);
   const [pausando, setPausando] = useState(false);
   const [motivoPausa, setMotivoPausa] = useState("");
-  useAMedias(!!pesoInput.trim() || pausando);
+  useAMedias(!!pesoInput.trim() || !!motivoPausa.trim()); // el hueco del motivo, abierto y vacío, no es nada que perder
 
   const hoy = new Date();
   const hoyISO = fechaISO(hoy);

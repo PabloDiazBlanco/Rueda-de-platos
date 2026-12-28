@@ -5,7 +5,7 @@
 // `page.goBack()` no. Por eso cada aparato cuenta las que se crean sin un toque después del último «atrás», y tiene que haber cero. El gesto en
 // un móvil lo prueba una persona.
 import {
-  test, expect, crearCuentaVerificada, entrar, hacerAlta, enLaApp, irA, boton, campo, estoyEnLaSemana, filaComida, noCruzarMedianoche, LLEGA_EN,
+  test, expect, crearCuentaVerificada, darPremium, entrar, hacerAlta, enLaApp, irA, boton, campo, estoyEnLaSemana, filaComida, noCruzarMedianoche, LLEGA_EN,
 } from "./ayudas-app.mjs";
 
 const PREGUNTA = "¿Salir sin guardar?";
@@ -309,6 +309,50 @@ test("Lo que termina con otra cosa a medias en pantalla no se la lleva", async (
   await expect(a.getByText("Pierna", { exact: true })).toBeVisible();
   await boton(a, "Historial").click();
   await expect(a.getByText("1 entreno este mes")).toBeVisible();
+  await aparatos.comprobarAlFinal();
+});
+
+test("Sin nada cambiado no se pregunta, aunque el formulario esté abierto", async ({ aparatos }) => {
+  await noCruzarMedianoche();
+  const cuenta = await crearCuentaVerificada();
+  await darPremium(cuenta.uid); // el registro de peso es de premium
+  const a = await abrir(aparatos);
+  await entrar(a, cuenta);
+  await hacerAlta(a);
+
+  // 1. Corregir un entreno pasado: abierto, o cambiado y dejado como estaba, se sale sin más. Con un peso cambiado, pregunta.
+  await empezarConUnaSerie(a);
+  await guardarEntreno(a);
+  const corregir = boton(a, "Corregir");
+  await expect(corregir).toBeVisible({ timeout: LLEGA_EN });
+  await corregir.click();
+  await a.getByLabel("kg · 1").fill("65");
+  await atras(a);
+  await expect(pregunta(a)).toBeVisible();
+  await boton(a, "Seguir aquí").click();
+  await a.getByLabel("kg · 1").fill("60");
+  await atras(a);
+  await enLaPestana(a, "Historial");
+  await expect(pregunta(a)).toHaveCount(0);
+
+  // 2. Pausar el ciclo de peso: el motivo es opcional, y con el hueco vacío no hay nada que perder.
+  await irA(a, "Registro de peso");
+  await expect(a.getByLabel("Peso de hoy")).toBeVisible({ timeout: LLEGA_EN });
+  if (await boton(a, "Vale").isVisible()) await boton(a, "Vale").click(); // «Hoy toca pesarte», que solo sale algunos días
+  await a.getByLabel("Peso de hoy").fill("75");
+  await boton(a, "Guardar").click();
+  const pausar = boton(a, "⏸ Pausar ciclo");
+  const motivo = a.getByPlaceholder("Motivo (opcional)");
+  await pausar.click();
+  await motivo.fill("Viaje");
+  await atras(a);
+  await expect(pregunta(a)).toBeVisible();
+  await boton(a, "Seguir aquí").click();
+  await motivo.fill("");
+  await atras(a);
+  await enLaBase(a);
+  await expect(pregunta(a)).toHaveCount(0);
+  await ningunaSinTocar(a);
   await aparatos.comprobarAlFinal();
 });
 
