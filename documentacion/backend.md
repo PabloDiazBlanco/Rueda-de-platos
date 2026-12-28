@@ -309,9 +309,8 @@ repositorio: es un documento interno. Aquí, solo cómo funciona el script.
 - Dos avisos comparten permiso, cada uno con su interruptor en Ajustes: el recordatorio de pesaje
   (`perfil.notificacionesPush`) y el aviso para descongelar (`perfil.avisoDescongelar`). Son de la cuenta: el
   buzón lleva los dos y la lista de aparatos, y llegan a todos los aparatos con el permiso concedido. Un aparato
-  sin permiso ve en Ajustes «En este dispositivo no te llegan» con el botón «Recibirlos aquí» (o, si el navegador
-  las tiene bloqueadas, cómo desbloquearlas). Pulsar «Activadas» en un aviso también apunta el aparato, aunque el
-  aviso ya estuviera activado (el perfil no cambia y el efecto de `app.jsx` no se lanzaría).
+  sin permiso ve en Ajustes «Recibir los avisos aquí», que lo apunta sin tocar los interruptores (o, si el navegador
+  las tiene bloqueadas, cómo desbloquearlas).
 - En iPhone/Safari solo llegan si la PWA está instalada de verdad; no se puede evitar con código.
 - **Funciones** (`buzonAvisos.js`, compartido, `recorrerBuzones`): piden solo los buzones con su aviso activado
   (`collectionGroup("avisos").where("pesaje" | "descongelar", "==", true)`), por páginas y unas pocas cuentas a
@@ -461,7 +460,7 @@ borran solos a los 30 días, y dos alertas que los leen mandan un correo a quien
 - **Nunca escribe** quién es, las cabeceras (la IP, el navegador entero), el mensaje del error ni lo recibido tal cual. Un
   campo que no conoce, o sin su forma, se tira y el resto se escribe. La forma es estricta para que no quepan un texto, un
   peso o un uid, pero no es una lista: una sola palabra en minúsculas pasa por `causa`. Las listas cerradas le tocan a la
-  app; esto es la segunda barrera. `lugar` se tira también si es del período (`logica/periodo.js`, `ui/cuerpo/periodo.jsx`):
+  app; esto es la segunda barrera. `lugar` se tira también si es del período (`logica/periodo.js`, `ui/cuerpo/periodo.jsx`, `ui/ajustes/permiso-periodo.jsx`):
   diría que en ese aparato se lleva.
 - **Limpia lo recibido antes de dárselo a la librería de Firebase**, que escribe por su cuenta lo que no entiende (un cuerpo
   sin su `data` sale entero, y sin mirar App Check). Por eso `registrarError` no es el `onCall` a secas, sino una función
@@ -501,7 +500,7 @@ devuelve nada y no lanza nunca. Va **al lado** del `console.warn` de cada sitio,
 - **Un fallo de una operación del período no se cuenta de ninguna forma** (`OPERACIONES_SIN_AVISO`), ni quitándole el nombre: las
   demás operaciones sí lo llevan, y un aviso del motor sin él señalaría a estas. A cambio, si guardar el período fallara a todo
   el mundo, esta alarma no lo diría. Una operación nueva del período se añade a esa lista (un caso compara las dos).
-- **El período tampoco sale por el lugar**: de sus dos archivos no se manda el lugar, y de los que usan sus datos (`ARCHIVOS_SIN_LINEA` y
+- **El período tampoco sale por el lugar**: de sus archivos (`ARCHIVOS_SIN_LUGAR`) no se manda el lugar, y de los que usan sus datos (`ARCHIVOS_SIN_LINEA` y
   todo `ui/cuerpo/`), solo el archivo. Un caso busca quién los usa y falla si falta alguno en la lista.
 - **Límites**: cada código con su lugar y su operación, una vez por visita, y 10 en total. Un mismo error que pasa por dos sitios
   cuenta en el primero. Sin conexión, esperan en la memoria; si se cierra la app, se pierden.

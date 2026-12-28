@@ -151,7 +151,7 @@ ui/estado/              hooks: datos.js (useDatos, usePremium, useCargaInicial, 
                           van por el motor de sincronización (sincronizacion.md), y perfil, peso, catálogo y menús mandan
                           operaciones de data-v1 por useDatos; motor.js (no es un hook) es lo que comparten los tres: el
                           motor de la sesión y hacer una operación sin que la pantalla se rompa
-ui/comun/               piezas reutilizadas: modal, tarjetas, idioma, categorias (iconos y colores),
+ui/comun/               piezas reutilizadas: modal, tarjetas, categorias (iconos y colores),
                           cerrar-sesion, compartir (BotonCompartir), bloqueo-scroll (useBloqueoScroll),
                           a-medias (useAMedias, useSinGuardar, useHaCambiado: si hay algo a medio escribir), atras
                           (useAtras: qué se cierra con «atrás»), ventana (useVentana: lo que tienen en común las ventanas),
@@ -205,6 +205,7 @@ datos-iniciales.js     FOODS_SEED, CATEGORIAS_ALIMENTOS, initialData (cuenta nue
 cuestionario.js        opciones del cuestionario de alta y construirIngredientesDesdeCuestionario (con la
                          proteína predeterminada, que pasa a ser la «base» del motor, A9)
 migraciones.js         migrateData (también los números de cada plato de un grupo semanal, con grupos.js)
+buscar-ajuste.js       el buscador de Ajustes (buscarAjuste). Usa normalizarTexto, de entreno-ejercicios
 pila-navegacion.js     los pasos dados por la app (pila de pantallas): empezar, entrar, volver, volverA... Sin imports
 historia-pasos.js      las cuentas del «atrás» del navegador: cuántas entradas hacen falta, en cuál se está y cuándo se
                          puede crear una (queHacer, alLlegar, alVencer). Sin imports. Las dos, en navegacion.md
@@ -275,7 +276,7 @@ buzon-avisos.js        el buzón de avisos sin Firebase (R8): todo lo que decide
                          estadoDelPermiso y avisoEsteAparato (la línea «En este aparato no te llegan» de
                          Ajustes); tokensConSitio (hacer sitio con la lista llena); las claves de localStorage
                          (firma, limpieza, estrenar token) y MAX_DISPOSITIVOS (el mismo tope que
-                         firestore.rules). Lo importan auth-bootstrap.jsx, app.jsx y ui/ajustes/ajustes.jsx
+                         firestore.rules). Lo importan auth-bootstrap.jsx, app.jsx y ui/ajustes/notificaciones.jsx
 consentimientos.js     las firmas de consentimiento y la edad mínima sin Firebase (etapa 2 de la auditoría):
                          EDAD_MINIMA (18) y EDAD_MAXIMA (los mismos números que firestore.rules), VERSIONES de
                          cada texto, idsConsentimientos, consentimientosPendientes (qué falta por firmar),

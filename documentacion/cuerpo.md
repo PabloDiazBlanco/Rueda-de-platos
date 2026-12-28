@@ -214,9 +214,9 @@ Desde la versión 2 se guardan las de verdad:
     activado, hasta que llega la foto, marcar un día se descarta: el calendario sale cuando el permiso **se ve**, no cuando
     contesta el servidor. Mientras, sigue en «Guardando…», y pasados 20 s dice además que está tardando (no que ha fallado: el
     permiso puede estar ya guardado).
-  - **Se retira en Ajustes → Privacidad** (`PermisoPeriodo`, `ui/ajustes/privacidad.jsx`), también con perfil de hombre: la pestaña
+  - **Se retira en Ajustes → Privacidad** (`PermisoPeriodo`, `ui/ajustes/permiso-periodo.jsx`), también con perfil de hombre: la pestaña
     ya no se ve, y sería la única forma de borrarlo. La ventana guarda el permiso que había al abrirla: si otro aparato lo ha
-    vuelto a dar, no borra y lo dice. Al abrir Ajustes se firma la retirada que se quedara a medias. Si el
+    vuelto a dar, no borra y lo dice. Al abrir Ajustes se firma la retirada que se quedara a medias, sin tener que entrar en Privacidad. Si el
     servidor no contesta en 20 s, la ventana dice que no se ha podido confirmar y se puede cerrar (el botón pasa de
     «Cancelar» a «Cerrar», porque aquel intento sigue y ya no se puede parar); si acaba bien, sale «borrado».
   - **Con un texto nuevo** (`VERSION_TEXTO_PERIODO`), el permiso sale encima del calendario, que se ve y no se toca hasta aceptarlo.

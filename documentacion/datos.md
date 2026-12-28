@@ -315,9 +315,8 @@ y R17). No es una clave de `window.storage`: tiene campos propios y lo escribe d
   lista; si el navegador renueva el token, el nuevo entra y el viejo sale; con la lista llena, se reescribe
   entera quitando los más antiguos. Un aparato **sin permiso** (o sin token) pone al día igualmente `idioma`,
   `pesaje`, `descongelar` y los datos de pesaje con `updateDoc`, sin tocar `tokens`; si no hay buzón, no hace
-  nada (lo creará el primer aparato con permiso). En Ajustes, ese aparato ve «En este dispositivo no te llegan»
-  con el botón «Recibirlos aquí», que pide el permiso y lo apunta sin tocar los interruptores; pulsar «Activadas»
-  en uno de los dos avisos también lo apunta, aunque ya estuviera activado.
+  nada (lo creará el primer aparato con permiso). En Ajustes → Notificaciones, ese aparato ve
+  «Recibir los avisos aquí», que pide el permiso y lo apunta sin tocar los interruptores.
   Desde R4 (S2b), los datos principales se escuchan en vivo: un cambio del idioma, de un aviso o del seguimiento de peso
   hecho en otro aparato llega a cada aparato abierto, y cada uno puede reescribir el buzón una vez (su firma ya no
   coincide), con lo mismo. No es un bucle (recibir no escribe en `data-v1`, y la segunda vez la firma ya está al día) y se
@@ -390,8 +389,8 @@ alguna, enseña «Antes de empezar» (`ui/onboarding/antes-de-empezar.jsx`) con 
 - **Ajustes → «Privacidad»** (`ui/ajustes/privacidad.jsx`) enseña lo firmado, con su fecha (como número: día/mes/año;
   en euskera, año/mes/día, `fechaDeFirma`) y su versión (`resumenFirmas`), y los enlaces a los términos y la política.
 - **Retirar el consentimiento de salud equivale a eliminar la cuenta** (sin esos datos la app no funciona): el botón
-  de «Privacidad» lo explica, ofrece descargar antes una copia de los datos y abre la misma ventana de «Eliminar
-  cuenta» de Ajustes, que borra `users/{uid}` entero, firmas incluidas. No hay un borrado aparte.
+  de «Privacidad» lo explica, ofrece descargar antes una copia de los datos y lleva a la misma ventana de «Eliminar
+  mi cuenta» de Ajustes → Mi cuenta, que borra `users/{uid}` entero, firmas incluidas. No hay un borrado aparte.
 - **El permiso del período** no es una de esas tres firmas: no se pide al entrar y se puede dar, retirar y volver a dar sin
   perder la cuenta. Es un **libro numerado**, `periodo-1` a `periodo-99`: `{ tipo: "periodo", accion: "dar" | "retirar",
   version, fecha }`. Qué toca firmar lo deciden `siguienteFirmaAlDar` y `siguienteFirmaAlRetirar`, comparando la última firma

@@ -14,7 +14,7 @@ por músculo del **resumen mensual** y al **terminar un entreno** y en su detall
 - Los trazados de `ui/comun/mapa-trazados.js` son de **react-native-body-highlighter 3.2.0, licencia MIT,
   Copyright (c) 2022 ELABBASSI Hicham**, con el aviso MIT entero arriba. **No quites el aviso.**
 - Ese aviso (texto A, aprobado por Pablo) va de la mano de otros tres textos que hay que mantener coherentes:
-  - B: la sección «Licencias de terceros» de Ajustes (`ui/ajustes/licencias.jsx`), con la licencia MIT entera
+  - B: la pantalla «Licencias de terceros», en Ajustes → Licencias (`ui/ajustes/licencias.jsx`), con la licencia MIT entera
     en inglés y las librerías que carga la app, con su licencia comprobada.
   - C: el párrafo de terceros del `LICENSE`.
   - D: la frase de `terminos.propiedadTexto` en los cinco idiomas.

@@ -241,12 +241,10 @@ memoria: con dos aparatos se pisaban (una rutina cambiada en uno la borraba el o
   `entreno-rutinas` y `entreno-rutina` (`params: { id }`, editor), `entreno-ejercicios` (biblioteca),
   `entreno-ejercicio` (ficha), `entreno-historial` y `entreno-sesion` (`params: { id, inicio }`, detalle
   corregible).
-- **Los ajustes del entreno** no son un destino: son la sección «FitDraft» de Ajustes (título
-  `fitdraft.area`; el avatar y `SeccionAjustesEntreno`, `ui/entreno/ajustes.jsx`), antes de cerrar sesión y
-  eliminar la cuenta: unidades, interruptores (también el paseo del descanso), descansos,
-  importar y recalcular el índice. Exportar los entrenos ya no está aquí: van con todo lo demás en «Descargar mis
-  datos» (Ajustes → Privacidad), con una tabla de entrenos, otra de series y otra de series previstas (`logica/exportacion.js`). El enlace «Ajustes de entreno» de Entrenar abre Ajustes con `params: {
-  seccion: "entreno" }`, que la desplaza hasta ella.
+- **Los ajustes del entreno** son el apartado «FitDraft» de Ajustes (`ajustes-fitdraft`, `ajustes.md`), que abre también
+  «Ajustes de entreno», en Entrenar: `AjustesDeEntreno` (`ui/entreno/ajustes.jsx`: unidades, lo de anotar, descansos y paseo, gimnasio habitual,
+  importar y recalcular el índice) y el avatar. Exportar los entrenos ya no está aquí: van con todo lo demás en «Descargar mis
+  datos» (Ajustes → Privacidad), con una tabla de entrenos, otra de series y otra de series previstas (`logica/exportacion.js`).
 - **El entreno en curso no es un destino**: es una capa a pantalla completa (`sesion.jsx`, z-index 45) que
   pinta `app.jsx` cuando `entreno.sesionVisible`; ˅ la minimiza y queda la **pastilla** (`pastilla.jsx`,
   z-index 31, encima de la barra o abajo del todo en la zona común). Mientras se ve: Wake Lock, cronómetro y

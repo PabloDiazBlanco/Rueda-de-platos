@@ -53,7 +53,7 @@ La app abre en el **inicio**, y todo lo demás se abre desde él:
 | Icono Informes | Los del mes (Nutrición y Entreno, desde sus tarjetas), Cruzados y Constructor | Informes, Cruzados, Constructor |
 | Iconos Período y Premium | Cada uno, su pantalla | — |
 | Accesos directos | «Menú de hoy» y «Empezar entreno» | La de donde llevan |
-| Barra del inicio | Perfil (con sus cinco tarjetas), Ajustes y Ayuda (con Compartir) | — |
+| Barra del inicio | Perfil (con sus cinco tarjetas), Ajustes (con sus seis apartados, `ajustes.md`) y Ayuda (con Compartir) | — |
 
 - **Raíces y lo que cuelga de ellas**: una raíz se abre desde su icono o su pestaña, sin flecha; lo demás, desde la tarjeta de su raíz, y la flecha
   vuelve a ella también si se llega por un enlace. Combinaciones y «¿Qué cocino?» son raíces sin pestaña propia: resaltan la de Platos, porque
@@ -118,7 +118,7 @@ esperaba a que se terminara el entreno manda sobre el detalle.
     guardará al volver la conexión» (con la nube tachada), «Guardando…» o «Guardado» (`sincronizacion.md`, «Lo que ve la persona»).
 - **Aviso discreto** (`ui/comun/aviso-motor.jsx`, R4): un cambio descartado porque lo que editaba se había borrado
   en otro aparato (D-R4-2). Abajo, encima de la barra, sin tapar nada que se pueda tocar, y se va solo.
-- **Cerrar sesión** (`ui/comun/cerrar-sesion.jsx`, con una confirmación breve) está en Ajustes y, en
+- **Cerrar sesión** (`ui/comun/cerrar-sesion.jsx`, con una confirmación breve) está en Ajustes → Mi cuenta y, en
   pequeño arriba a la derecha, en las pantallas de antes de la app («Antes de empezar», asistente de perfil y
   cuestionario), por si se ha entrado con otra cuenta. Lo cierra `window.signOutUser` (`auth-bootstrap.jsx`). Con
   cambios del motor aún sin enviar, la confirmación lo dice y deja esperar a que salgan o cerrar igualmente (D-R4-4).

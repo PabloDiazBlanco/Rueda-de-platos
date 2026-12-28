@@ -395,7 +395,8 @@ de otras ni de lo que dejó la anterior.
   espera a ver **ese** cambio ahí, por el nombre de su operación y lo que lleva (no uno cualquiera, que dejaría pasar la
   espera sin él): en Actions, una recarga 2 ms después del indicador lo perdió una vez.
 - **Moverse por la app**: `irA(pagina, "Ajustes")` va como una persona desde cualquier sitio: la casita, la carpeta si está en una, y el
-  icono; las que se abren desde una tarjeta (`irA(pagina, "Tus datos")`), por la pantalla de la que cuelgan. Solo ella sabe por dónde se llega a
+  icono; las que se abren desde una tarjeta (`irA(pagina, "Tus datos")`), por la pantalla de la que cuelgan, y los apartados de Ajustes, con
+  `irAAjuste(pagina, "Mi cuenta")`. Solo ellas saben por dónde se llega a
   cada una. Un icono o una pestaña se busca con `icono(contenedor, "Peso")`, porque su nombre puede llevar más detrás («Peso, premium»). Muchos formularios
   escriben la etiqueta como un texto suelto encima del campo, sin `<label>`: `campo(pagina, "Peso dentro del grupo")`
   busca el campo que va con ese texto, como lo lee una persona. Los botones que solo son un icono se encuentran por su
@@ -459,6 +460,9 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
   y en «Menú de hoy»; de la compra se vuelve a ese menú en el mismo día, se llegue a él por donde se llegue; la carpeta con el teclado; la pastilla
   del entreno a medias encima de la barra. Y **mide los nombres** del inicio y de las barras a 320 px en los cinco idiomas: que ninguno se sale, se
   corta ni toca al de al lado. En Linux las letras no son las mismas que en un móvil: lo que se comprueba es el hueco, con la fuente de cada máquina.
+- `ajustes.spec.mjs` (`ajustes.md`): el buscador encuentra «Peso» con «kilos», entra con la fila a la vista, resaltada y con el foco, y se cambia la
+  unidad; retirar el consentimiento de salud llega a la ventana de eliminar la cuenta; los avisos, con el permiso del navegador y el buzón puestos
+  por la prueba (los de verdad necesitan los servidores de Google); y todo lo que se toca mide 44 px o más.
 - `pantallas.spec.mjs` (cada pantalla en su sitio): Compra abre la lista del último menú usado, se puede ver la del otro y al volver el menú está
   en el mismo día; y se llega a todo lo de Informes, Perfil, Platos, Catálogo, Pasos y Ayuda, y se vuelve.
 - `fecha-menu.spec.mjs` (la fecha del menú): se cambia en un aparato y se ve en el otro, también sin conexión y cerrando la pestaña; uno
@@ -513,7 +517,7 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
   un toque sin conexión que se descarta y se avisa; sin conexión no se firma ni se borra nada, tampoco al volver la red; con perfil de
   hombre se puede borrar; y un documento estropeado no impide abrir la app. El registro de errores no recibe nada que lo cuente.
   Con la red cortada en un punto concreto (`cortar`, por lo que lleva dentro cada escritura): la copia que no sube lo dice y sube al volver
-  la red (o cuando esta contesta por fin, si ni contestaba ni fallaba: `retener`), el permiso que tarda lo dice, el borrado que se queda sin firmar se firma al abrir Ajustes, el que no contesta deja cerrar la ventana a los 20 s, y con ella
+  la red (o cuando esta contesta por fin, si ni contestaba ni fallaba: `retener`), el permiso que tarda lo dice, el borrado que se queda sin firmar se firma al abrir Ajustes (sin entrar en Privacidad), el que no contesta deja cerrar la ventana a los 20 s, y con ella
   abierta mientras el otro aparato vuelve a dar permiso no se borra lo nuevo sin decirlo.
 - `sueno-pasos.spec.mjs` (el sueño de 0 a 24 h y los pasos de otros días): una noche de 2 h y otra de 13 h, guardadas y vistas tal cual en
   los dos aparatos y en la descarga, con un tercero **sin actualizar** (la app de ahora, con la versión 1 del diario en
