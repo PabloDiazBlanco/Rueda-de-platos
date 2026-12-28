@@ -1002,6 +1002,11 @@ window.deleteAccount = async function (password) {
 // enteraba hasta recargar) y el error no quedaba en ningún sitio (auditoría de noviembre de 2026, R10). Ahora se apunta
 // en la consola y se vuelve a escuchar sola al cabo de un rato (más rato cada vez que falla seguido, hasta un minuto).
 // Mientras tanto se mantiene lo último que se sabía: un corte de red no le quita el premium a nadie.
+//
+// Sin red, Firestore no falla ni se calla: contesta con lo que tiene en el aparato, y si aún no había leído el documento, eso es «no existe». No es un
+// «no tiene premium», así que no se avisa de nada (la app dice «Cargando…» y luego que no se ha podido comprobar, `usePremium`). De ahí
+// `includeMetadataChanges`, como en la escucha del motor: a quien de verdad no tiene documento, al volver la red el servidor le dice lo mismo que ya
+// decía el aparato, y sin esa opción Firestore no avisa de que ahora sí es la respuesta buena.
 const ESPERA_PREMIUM_MS = [5000, 15000, 30000, 60000];
 window.subscribePremiumStatus = function (callback) {
   const user = auth.currentUser;
@@ -1016,7 +1021,9 @@ window.subscribePremiumStatus = function (callback) {
   const escuchar = () => {
     dejarDeEscuchar = onSnapshot(
       doc(db, "users", user.uid),
+      { includeMetadataChanges: true },
       (snap) => {
+        if (snap.metadata.fromCache && !snap.exists()) return;
         fallosSeguidos = 0;
         const datos = snap.data() || {};
         callback(datos.premium || { active: false });
