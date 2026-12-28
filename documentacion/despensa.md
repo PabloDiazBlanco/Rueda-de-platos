@@ -114,7 +114,7 @@ con un punto en el botón de su zona y un aviso arriba de «¿Qué tengo?» que 
 (`localStorage`, `fooddraft:aviso-stock-cerrado`). Solo automático, sin mínimos a mano (decisión de Pablo).
 
 **Limpieza y casa** (`despensa.limpieza`): lista de la compra de lo que no es comida, en texto libre, fuera
-del catálogo y del menú. Se ve debajo del fregadero, en la vista de lista y al final de la lista de la
+del catálogo y del menú. Se ve debajo del fregadero (con la misma explicación que en Compra › Limpieza y casa: `navegacion.md`), en la vista de lista y al final de la lista de la
 compra del Menú completo.
 
 **Emoji de cada alimento** (F3, `food.emoji`, opcional): los de `FOODS_SEED` traen uno distinto cada uno (lo

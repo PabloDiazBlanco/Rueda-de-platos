@@ -138,6 +138,9 @@ el «?» de la cabecera.
   «?» y la nota no pueden dejar de casar, y ninguna pantalla sabe nada de esto. `validacion/explicaciones-pruebas.js` tiene la lista escrita a mano.
 - **Las que dicen lo mismo comparten la clave**, y quitada en una, quitada en todas: la de los porcentajes (carbohidratos, verduras, desayuno, media
   mañana y merienda) y la de los objetivos (Tus datos, y Objetivo y actividad).
+- **Dos sitios sin la cabecera del «?»** usan el mismo texto: bajo el fregadero (`ui/despensa/fregadero.jsx`, una ventana) sale la nota de Limpieza y
+  casa, que es la misma lista; se quita igual, el foco va a la lista y vuelve con el «?» de esa pantalla. Y en el alta, el paso del reparto de
+  comidas lleva la suya siempre escrita, sin ×.
 - **En una pantalla premium**, solo para quien lo tiene: a los demás les sale en su lugar qué es, y mientras no se sabe, que se está cargando.
 - **Quitada, no vuelve en este aparato** (`fooddraft:explicaciones-vistas`, la lista de claves). No es un dato de la cuenta: en un móvil nuevo salen
   otra vez. Si una pasa a decir otra cosa, con una clave nueva vuelve a salirle a quien había quitado la de antes.
@@ -147,7 +150,7 @@ el «?» de la cabecera.
   movimiento» no cambia nada.
 - **Lo que se queda fijo, escrito en su pantalla**: los avisos de salud, de privacidad y de seguridad, y lo que dice qué hace un ajuste, un botón o una
   gráfica. En Peso están los dos casos: cada cuánto pesarse es la explicación; que no se verá el número hasta cerrar el ciclo, para no obsesionarse,
-  es un aviso de salud y no se puede quitar. Los de salud y privacidad están apuntados, con su pantalla, en `AVISOS_FIJOS`
+  es un aviso de salud y no se puede quitar. En Cruzados y el Constructor, el pie (`cuerpo.md`). Los de salud y privacidad están apuntados, con su pantalla, en `AVISOS_FIJOS`
   (`validacion/explicaciones-pruebas.js`): **uno nuevo se añade ahí**, y si deja de enseñarse sale en rojo.
 - **El título tiene que caber al lado del «?»** a 320 px, en los cinco idiomas y con el estado de guardado más largo: puede ocupar dos líneas, pero
   ninguna palabra se sale. Lo mide `ci/pruebas-app/explicaciones.spec.mjs`.
