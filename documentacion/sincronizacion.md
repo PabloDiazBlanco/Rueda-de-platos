@@ -63,7 +63,7 @@ casos (`logica/datos-operaciones.js`, abajo, «Las operaciones de data-v1»), si
 | `logica/cuerpo-diario.js` | Las primeras claves y operaciones del registro (`CLAVES_CUERPO`, `OPERACIONES_CUERPO`): sueño, pasos y favoritos |
 | `logica/datos-operaciones.js` | Las de `data-v1` (`CLAVES_DATOS`, `OPERACIONES_DATOS`), su migración y su poda, y lo que manda cada pantalla (`cambiosParaEditar` y las `op…`, con `cambiosEntre`, `argsPonerPesada` y `argsCerrarCiclo`) |
 | `logica/apariencia-operaciones.js` | La de cómo está puesto el inicio (`editarApariencia`), que también escribe en `data-v1`. Abajo, «La apariencia» |
-| `logica/sincro-registro.js` | El registro de la app (`registroDeLaApp`): las áreas que van por el motor (`AREAS_DEL_MOTOR`: Cuerpo, `data-v1` y el entreno), juntas sin que un nombre repetido tape a otro (`juntarAreas`, lanza; también si una clave fija encaja en un patrón). Lo crea `auth-bootstrap.jsx` y lo usa `validacion/` tal cual |
+| `logica/sincro-registro.js` | El registro de la app (`registroDeLaApp`): las áreas que van por el motor (`AREAS_DEL_MOTOR`: Cuerpo, `data-v1`, la apariencia del inicio, el entreno, los menús, la despensa, las comidas por meses y el período), juntas sin que un nombre repetido tape a otro (`juntarAreas`, lanza; también si una clave fija encaja en un patrón). Lo crea `auth-bootstrap.jsx` y lo usa `validacion/` tal cual |
 | `logica/menu-operaciones.js` | Las de los menús (`CLAVES_MENUS`, `OPERACIONES_MENUS`): generar, deshacer y las raciones de un hueco, su migración (`migrarMenu`, `migrarHistorial`), el menú actual (`entradaActual`) y lo que manda cada pantalla (`opGenerar`, `opDeshacer`, `opHueco`). Abajo, «Los menús en el motor (S4a)» |
 | `logica/despensa-operaciones.js` | Las de la despensa (`CLAVES_DESPENSA`, `OPERACIONES_DESPENSA`): recuentos y movimientos, la compra, la confirmación, la limpieza, y las tres que tocan también `data-v1` (marcar y desmarcar una comida, borrar un alimento); su migración determinista, su poda y su `selloMaximo`, y lo que manda cada pantalla. Abajo, «La despensa en el motor (S4b)» |
 | `logica/comidas-meses.js` | Las comidas hechas por meses (S5): la clave del mes con plantilla (`PATRONES_COMIDAS`), su migración, las operaciones de comidas (con `data-v1` en la versión 1, en él; con la 2, en el mes), juntar los dos sitios (`fusionarComidas`, `juntarLegado`), la mudanza (`pasarComidasAMeses`, directa) y qué meses leer. Conectado desde S5b (el registro, la despensa, `useDatos`, la descarga). Abajo, «Las comidas por meses (S5a)» y «… en la app (S5b)» |
@@ -209,6 +209,8 @@ que empieza hoy `useDatos`, ya migrado): la primera operación lo crea.
   ha hecho nadie.
 - **`null` es «lo volvió a poner como estaba»**, y no lo mismo que quitar el campo: deja su sello, y así no lo deshace un cambio más viejo que llegue
   después. Para saber si hay algo que mandar, los dos cuentan igual (`opApariencia`): quien no ha cambiado nada no escribe nada.
+- **«Volver a como estaba» manda los dos campos a `null` en cuanto haya uno que quitar** (`opInicioDeSerie`), también el que en ese aparato ya está de
+  serie: si otro lo había cambiado antes sin conexión, sin ese sello aparecería al rato. Lo que se cambie después, gana.
 - **Un campo que esta copia no conoce se guarda sin mirarlo**: lo manda otra pestaña con una versión más nueva, que comparte la cola. Los que sí conoce
   se apartan si no tienen su forma.
 - No pasa por `conPerfil`: ni crea un perfil ni apunta decisiones.

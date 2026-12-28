@@ -161,7 +161,7 @@ de la app» y «Cobertura y mutación», abajo):
    (sin publicar), para que un fallo se vea antes de llegar a `main`.
 5. **ESLint** (menos de un minuto): primero las pruebas de las reglas (`npm run test:eslint`) y después ESLint
    sobre todo el repositorio (`npm run lint`). Corren las dos aunque falle la primera. Lo que mira, abajo.
-6. **Pruebas de la app** (`npm run app`, entre 23 y 26 minutos): la app con sesión contra los emuladores de Auth y Firestore,
+6. **Pruebas de la app** (`npm run app`, unos 25-30 minutos): la app con sesión contra los emuladores de Auth y Firestore,
    con dos aparatos y sin conexión. Guarda siempre su informe, con un vídeo de cada ventana. Lo que mira, abajo.
 7. **Mutación de lo nuevo** (`npm run mutacion`, solo en las ramas; de segundos a unos minutos, según lo que cambie la
    rama en `logica/`): Stryker cambia a propósito las líneas nuevas y pasa `validacion/` con cada cambio. Informa y no
@@ -465,7 +465,7 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
   por la prueba (los de verdad necesitan los servidores de Google); y todo lo que se toca mide 44 px o más.
 - `a-tu-gusto.spec.mjs` (`navegacion.md`, «El inicio a tu gusto»): mirar no escribe nada; el fondo se ve en el inicio y en ninguna otra pantalla, sigue
   al recargar y llega al otro aparato, también cambiado sin conexión; volver a como estaba lo quita en los dos y no toca nada más; un orden de los
-  iconos ya guardado se respeta; y el apartado cabe a 320 px en los cinco idiomas.
+  iconos ya guardado se respeta; el apartado cabe a 320 px en los cinco idiomas; y con el teclado se ve en qué fondo se está.
 - `explicaciones.spec.mjs` (`navegacion.md`, «Las explicaciones»): la nota se quita con la ×, no vuelve al recargar y el «?» la trae desde el final de
   una lista larga; a dónde va el foco cada vez, también con el teclado; en Peso, que lo que cuida de la salud no se va con ella; y a 320 px, que cada
   título cabe al lado del «?» en los cinco idiomas. Y que la nota de la lista de limpieza, quitada bajo el fregadero, tampoco sale en su pantalla.
@@ -555,7 +555,7 @@ ver si la prueba hace lo mismo que la prueba a mano (el punto de decisión de 15
 aparato al otro tiene 20 s (a mano, «unos segundos»), y abrir la app, 30 s; cada prueba, 5 minutos como mucho. Las que
 apuntan algo «de hoy» (una comida, una pesada, un entreno, una noche) y lo buscan después: si faltan menos de 3 minutos
 para la medianoche de España, esperan a que pase (`noCruzarMedianoche`), para no apuntar un día y buscar en el siguiente.
-En GitHub, toda la tanda tarda entre 23 y 26 minutos. El trabajo tiene 45: con menos, unas pocas pruebas más o un día lento la cortarían a medias.
+En GitHub, toda la tanda tarda unos 25-30 minutos. El trabajo tiene 45: con menos, unas pocas pruebas más o un día lento la cortarían a medias.
 
 ## Cobertura y mutación
 

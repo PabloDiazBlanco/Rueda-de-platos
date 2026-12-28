@@ -147,8 +147,11 @@ cambiarlo. **A quien no ha tocado nada no se le dice nada** fuera de Ajustes, y 
 - **Los fondos** (`FONDOS`): ocho, con dibujitos o sin ellos; de serie, Crema con dibujitos. Son CSS, sin imágenes que descargar: los dibujitos son
   los de los iconos, en un SVG que se repite (`mosaico`). Solo cambian el inicio: en las demás pantallas `Shell` pinta el papel de siempre.
 - **Un fondo nuevo**: su entrada en `FONDOS`, su nombre (`ajustes.fondo.<clave>`) en los cinco idiomas y su clave en la lista de
-  `validacion/apariencia-pruebas.js`. **Los nombres de los iconos se tienen que leer encima** (contraste de 4,5 a 1, también sobre un dibujito): lo
-  calcula ese archivo. Con `oscuro`, van en blanco y con sombra.
+  `validacion/fondos-pruebas.js`. **Los nombres de los iconos se tienen que leer encima** (contraste de 4,5 a 1, también sobre un dibujito): lo
+  calcula ese archivo. Los `puntos` no entran en esa cuenta porque son motas, y el mismo archivo comprueba que no crezcan. `detras`, el color del borde
+  del punto rojo, tiene que ser uno de los que se ven.
+- **Con `oscuro`**, los nombres van en blanco y con sombra, y los iconos sueltos, con una raya fina y clara por dentro (`borde`, de `pintura`): sin ella,
+  el de las pesas se confundía con el fondo. Las carpetas no la necesitan, porque son de papel claro. En los demás fondos no hay raya.
 
 ## Las explicaciones
 

@@ -41,14 +41,19 @@ en los cinco idiomas y los compara con el índice.
 - **Un solo interruptor en toda la app**, `FilaInterruptor` (`role="switch"`): se toca en toda la fila, y encendido se nota también sin el color
   (la bola a la derecha y una ✓ dentro). No se hace otro.
 - Lo que se toca mide 44 px de alto como mínimo; lo comprueba `ci/pruebas-app/ajustes.spec.mjs` en los apartados (y `a-tu-gusto.spec.mjs`, en Pantalla de inicio y Fondo).
-- **La pregunta de antes de hacer algo que se nota** es siempre la misma ventana, `Confirmar` (`ui/comun/confirmar.jsx`).
+- **La pregunta de antes de hacer algo que se nota** es `Confirmar` (`ui/comun/confirmar.jsx`), y las nuevas la usan. Hoy la llevan «Volver a como
+  estaba» y «Repetir el cuestionario»; cerrar sesión, eliminar la cuenta, retirar el consentimiento de salud y las dos del período tienen cada una su
+  ventana, hecha con `ModalShell`: cambiar `Confirmar` no las cambia.
+- **El foco del teclado** se pinta por dentro de lo que se toca, porque por fuera lo cortaría el borde del grupo. En Fondo va por dentro de la
+  miniatura, oscuro y blanco: así no pisa el nombre y se distingue del marco verde de la elegida, también cuando es la misma.
 - **No hay botón de guardar**: cada ajuste se aplica al tocarlo.
 - En verde y negrita, lo que hace algo; en óxido, lo que borra o retira.
 
 ## El buscador
 
 - `buscarAjuste(texto, indice)` no mira mayúsculas ni tildes, y se quedan los ajustes que tienen **todas** las palabras escritas, aunque estén a
-  medias, en su nombre, el de su apartado (el título de la pantalla y lo que dice su fila, `filaDe`) o sus otras palabras. El idioma se encuentra
+  medias, en su nombre, el de su apartado y el de aquel del que cuelga (el título de la pantalla y lo que dice su fila, `filaDe`) o sus otras palabras.
+  Debajo de cada resultado sale el camino entero («Ajustes › Pantalla de inicio › Fondo»), que se saca del `padre` de `DESTINOS_NAV`. El idioma se encuentra
   además por el nombre de cada uno en su lengua («English»), para quien tiene la app en uno que no entiende. Primero, aquellos cuyo nombre empieza por lo escrito; los demás, en el orden de las pantallas.
 - Un resultado abre su apartado con `params: { ajuste }`. La fila se trae al centro de la pantalla, se resalta un par de segundos y se lleva el foco
   (en la opción elegida, si hay varias; en el gimnasio habitual, en la fila y no en el campo, para que no salga el teclado). Con «reducir
@@ -59,7 +64,8 @@ en los cinco idiomas y los compara con el índice.
 
 ## Lo que no se ve a primera vista
 
-- **«Volver a como estaba al principio»** quita el orden y el fondo, y no el avatar ni ningún dato. Después lleva al inicio, que es donde se ve.
+- **«Volver a como estaba al principio»** quita el orden y el fondo, y no el avatar ni ningún dato. Con cambiar uno de los dos, guarda los dos
+  (`sincronizacion.md`, «La apariencia»). Después lleva al inicio, que es donde se ve.
 - **La retirada del período que se quedó a medias se completa al abrir la portada** (`useCompletarRetirada`), y también al abrir Privacidad: quien
   creyó que ya estaba hecho no tiene por qué volver a entrar allí.
 - **El archivo del permiso se llama `periodo.jsx`** porque por ese nombre lo reconoce el servidor para no escribirlo nunca (`backend.md`). Con otro,
