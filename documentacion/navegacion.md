@@ -19,12 +19,13 @@ Léelo antes de tocar `ui/marco/` (navegación, cabecera, menú lateral, barra i
 
 ## Reglas de esta área
 
-- **Al añadir una pantalla**: su destino en `PANTALLAS` y su entrada en `DESTINOS_NAV` (`navegacion.js`), con su título y su madre (`de`) o la
+- **Al añadir una pantalla**: su destino en `PANTALLAS` y su entrada en `DESTINOS_NAV` (`navegacion.js`), con su título y su madre (`padre`) o la
   pestaña de la que es raíz. Si se olvida, lo marca `validacion/` (grupo «Navegación»).
 - **Al añadir una pestaña**: entrada en `pestanas` con icono de `lucide-react` (monocromo, de línea) y su
   etiqueta `barra.*` en los cinco idiomas. Caben cinco por área. El mismo grupo de `validacion/` comprueba
   que todas las claves de la navegación (y las de los prefijos `area.`, `barra.`, `pantalla.`, `entreno.`, `cuerpo.`...)
   existen en los cinco diccionarios.
+- **Un formulario cuenta como a medias por lo que ha cambiado**, no por estar abierto: si no, «¿Salir sin guardar?» sale sin nada que perder.
 - **Desde una pantalla se navega con `entrar` y `volverA`** (van en `ctx`), y **ninguna pinta su propia flecha**: la pone `app.jsx`.
 - **Una ventana, hoja o capa nueva** se hace con las cajas de siempre (`ModalShell`, `CapaCompleta`, `HojaInferior`, `MarcoPanel`), que ya se
   cierran con «atrás» y con Escape. Una pieza propia que se pueda cerrar o que tenga pasos por dentro llama a `useAtras`.
@@ -56,6 +57,10 @@ La app son tres **áreas** y una zona **común** sin área:
 | `entrar(destino, params)` | Un enlace dentro de una pantalla | Un paso más |
 | `volver()` | La flecha y el «atrás» | Un paso menos |
 | `volverA(destino, params)` | La pantalla al terminar (guardar una rutina, borrar un entreno) | Vuelve a ese destino si está debajo; si no, como `empezar`. **Nunca pregunta** |
+| `abrirLoGuardado(destino, params)` | El entreno en curso, al guardarse | Como `empezar`, y pregunta: debajo de su capa puede haber una rutina a medias |
+
+`volverA` y `abrirLoGuardado` no hacen nada si mientras tanto se ha cambiado de pantalla: borrar un entreno espera a la red, y un aviso que
+esperaba a que se terminara el entreno manda sobre el detalle.
 
 - **La flecha** («← Rutinas»), arriba y en un solo sitio (`app.jsx`), dice el título de la pantalla de debajo. No sale si debajo solo está la
   base: para eso están la barra y el menú lateral. Hace lo mismo que el «atrás».
@@ -70,8 +75,8 @@ La app son tres **áreas** y una zona **común** sin área:
   guarde o se cierre (10 minutos como mucho; después se olvida). `ModalShell` y `CapaCompleta` cuentan siempre, **salvo con `soloVer`**, para
   las que solo enseñan algo o guardan cada cosa al tocarla (el detalle de una comida, la lista de la compra). Una pantalla o una hoja con un
   formulario propio lo dice con `useAMedias(condición)` o, si sigue en pantalla después de guardar, con `useSinGuardar(valores)`. Lo que se
-  guarda al salir del campo se guarda al irse. No cuentan los filtros, las búsquedas ni el montaje del constructor de informes. Elegir otra
-  pantalla en la barra o en el menú lateral olvida el aviso que esperaba.
+  guarda al salir del campo se guarda al irse. No cuentan los filtros, las búsquedas ni el montaje del constructor de informes. Irse a otra
+  pantalla con la barra o el menú lateral olvida el aviso que esperaba (`alMoverse` de `empezar`); contestar «Seguir aquí», no.
 - **«¿Salir sin guardar?»** sale al irse con algo a medias: por la flecha, el «atrás», la barra, el menú lateral o un enlace. «Seguir aquí» (y
   «atrás», Escape o tocar fuera de la pregunta) deja todo como estaba. No sale con `volverA`, ni con la × de una ventana o al tocar fuera de ella.
 - **Última pantalla de cada área**: al tocar un área en el menú lateral se vuelve adonde se estaba
@@ -128,10 +133,13 @@ pila. En la base, sin nada abierto, salen de la app. Escape cierra lo mismo, per
   para que el siguiente «atrás» saque de la app se esté donde se esté. Si hacen falta y no hay toque, se espera al siguiente. Moverse por las que ya
   existen (`history.go`) se puede siempre.
 - Las que sobran por delante se aprovechan: son solo números.
+- **Un cambio de «#»** (la reserva de `sw.js` para un aviso con la app abierta, o la dirección tocada a mano) crea él una entrada. Se numera como
+  una más, se le quita la «#» y, como sobra, se retrocede enseguida. `useAvisoPulsado` lee el aviso del propio cambio (`newURL`), no de la
+  dirección. Si está esperando a algo a medias y se recarga, se pierde, como el que llega por mensaje.
 - Si un `history.go` no contesta en medio segundo, manda la entrada en la que se está de verdad (`alVencer`).
 - Varios «atrás» seguidos sobre un formulario a medias abren y cierran la pregunta; nunca lo pierden.
 - `page.goBack()` de Playwright no ve el salto de Chrome: por eso `ci/pruebas-app/atras.spec.mjs` cuenta las entradas creadas sin un toque y exige
-  cero. El gesto en un móvil lo prueba una persona.
+  cero, también al abrir la app desde un aviso, que es cuando hace falta una sin que nadie haya tocado nada. El gesto en un móvil lo prueba una persona.
 
 ## Capas (`z-index`)
 
