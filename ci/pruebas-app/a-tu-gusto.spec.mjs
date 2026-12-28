@@ -12,10 +12,11 @@ const VOLVER = "Volver a como estaba al principio";
 const titulo = (pagina) => pagina.getByRole("banner").getByRole("heading", { level: 1 });
 const dibujitos = (pagina) => pagina.getByRole("switch", { name: "Dibujitos de fondo" });
 const apariencia = async (cuenta) => (await leerClave(cuenta.uid, DATOS)).apariencia;
-// Todo lo demás de la cuenta, sin los sellos del motor, que cambian con cada operación.
+// Todo lo demás de la cuenta, sin los sellos del motor, que cambian con cada operación. Los dos avisos, apagados si no están: la migración los pone, y
+// se guardan con la primera operación que escriba después del alta, sea la que sea.
 async function loDemas(cuenta) {
-  const { apariencia: _suya, _sellos, ...resto } = await leerClave(cuenta.uid, DATOS);
-  return resto;
+  const { apariencia: _suya, _sellos, perfil, ...resto } = await leerClave(cuenta.uid, DATOS);
+  return { ...resto, perfil: { notificacionesPush: false, avisoDescongelar: false, ...perfil } };
 }
 async function abrirFondo(pagina) {
   await irAAjuste(pagina, "Pantalla de inicio");
