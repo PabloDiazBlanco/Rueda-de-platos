@@ -266,7 +266,7 @@ jobs:
   app:
     name: Pruebas de la app (emuladores)
     runs-on: ubuntu-latest
-    # Tardan entre 23 y 26 minutos, y sin este trabajo en verde no se publica: hace falta margen. Con 30, unas pocas pruebas más, o un día lento de
+    # Tardan unos 25-30 minutos, y sin este trabajo en verde no se publica: hace falta margen. Con 30, unas pocas pruebas más, o un día lento de
     # GitHub, las cortarían a medias sin que nada hubiera fallado.
     timeout-minutes: 45
     defaults:

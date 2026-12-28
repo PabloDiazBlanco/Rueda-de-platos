@@ -14,6 +14,7 @@ const pestana = (pagina, nombre) => icono(pagina.getByRole("navigation"), nombre
 const jueves = (pagina) => pagina.getByRole("button", { name: /^Jueves( \(hoy\))?$/ });
 const candados = (contenedor) => contenedor.locator('[data-marca="candado"]');
 const puntos = (contenedor) => contenedor.locator('[data-marca="aviso"]');
+const bordeDe = (punto) => punto.evaluate((e) => getComputedStyle(e).borderTopColor);
 
 async function cuentaNueva(aparatos, tamano) {
   const cuenta = await crearCuentaVerificada();
@@ -104,8 +105,10 @@ test("Cada icono lleva a su pantalla, con su título y su barra, y la casita vue
   await casita(a).click();
   await expect(boton(a, "Nutrición, carpeta, hay algo que se acaba")).toBeVisible({ timeout: LLEGA_EN });
   await expect(puntos(a)).toHaveCount(1);
+  expect(await bordeDe(puntos(a))).toBe("rgb(241, 237, 224)"); // el del fondo Crema, #f1ede0, que es lo que tiene detrás
   await abrirCarpeta(a, "Nutrición");
   await expect(puntos(a.getByRole("dialog"))).toHaveCount(1);
+  expect(await bordeDe(puntos(a.getByRole("dialog")))).toBe("rgb(246, 242, 230)"); // y el de la hoja, #f6f2e6
   await expect(boton(a, "¿Qué tengo?, hay algo que se acaba")).toBeVisible();
 
   await aparatos.comprobarAlFinal();

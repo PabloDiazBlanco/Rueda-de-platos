@@ -50,5 +50,10 @@ export function opApariencia(actual, cambios) {
   return nuevos.length ? { nombre: "editarApariencia", args: { cambios: Object.fromEntries(nuevos) } } : null;
 }
 
-// Volver a como estaba al principio: el orden, las ventanas, los accesos directos y el fondo. El avatar no es del inicio y se queda.
-export const opInicioDeSerie = (actual) => opApariencia(actual, { orden: null, fondo: null });
+// Volver a como estaba al principio: el orden, las ventanas, los accesos directos y el fondo. El avatar no es del inicio y se queda. Si hay algo que
+// quitar van los dos campos, también el que aquí ya está de serie: otro aparato pudo cambiarlo antes sin conexión, y sin su sello aparecería después,
+// cuando la persona ya ha dicho que quiere el del primer día. Sin nada que quitar, no se escribe.
+export function opInicioDeSerie(actual) {
+  const cambios = { orden: null, fondo: null };
+  return opApariencia(actual, cambios) && { nombre: "editarApariencia", args: { cambios } };
+}

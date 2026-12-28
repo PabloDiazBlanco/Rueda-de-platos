@@ -1,16 +1,15 @@
-// Casos de cómo pone cada persona su inicio: la operación que lo guarda (logica/apariencia-operaciones.js), qué se pinta con lo guardado
-// (logica/inicio-disposicion.js) y los ocho fondos (ui/inicio/fondos.js). Los importa validacion/tests.js. No forma parte de la app. Los valores
+// Casos de cómo pone cada persona su inicio: la operación que lo guarda (logica/apariencia-operaciones.js) y qué se pinta con lo guardado
+// (logica/inicio-disposicion.js). Los fondos, en fondos-pruebas.js. Los importa validacion/tests.js. No forma parte de la app. Los valores
 // esperados, a mano. Lo que pide un navegador (elegir un fondo y verlo, recargar, otro aparato), en ci/pruebas-app/a-tu-gusto.spec.mjs.
 import { aparienciaDe, opApariencia, opInicioDeSerie, OPERACIONES_APARIENCIA } from "apariencia-operaciones";
 import { CLAVE_DATOS, migrarDatos, opPerfil } from "datos-operaciones";
 import { construirExportacion } from "exportacion";
-import { tieneTraduccion, IDIOMAS_DISPONIBLES } from "i18n";
 import { disposicion } from "inicio-disposicion";
 import { migrateData } from "migraciones";
 import { crearRegistro, aplicarOperacion } from "sincro-operaciones";
 import { AREAS_DEL_MOTOR, juntarAreas, registroDeLaApp } from "sincro-registro";
 import { congelar } from "sincro-sellos";
-import { FONDOS, FONDO_DE_SERIE, fondoCon, fondoPuesto, pintura } from "../ui/inicio/fondos.js";
+import { fondoCon } from "../ui/inicio/fondos.js";
 import { catalogoDelInicio, DE_SERIE } from "../ui/marco/navegacion.js";
 import { caso } from "./navegacion-pruebas.js";
 import { abrir, canon, crearAparato, crearMundo, crearNube, escriturasDe, estadosCola, json, T0, HORA } from "./sincro-pruebas.js";
@@ -74,6 +73,7 @@ const casosDeLaOperacion = [
 ];
 
 // ---------- Lo que manda la pantalla ----------
+const VOLVER = json({ nombre: "editarApariencia", args: { cambios: { orden: null, fondo: null } } });
 const casosDeLoQueSeManda = [
   caso("Solo lo que cambia: para esto, «null» y que no haya nada son lo mismo", () => {
     const conMenta = { apariencia: { fondo: MENTA, orden: null } };
@@ -85,10 +85,13 @@ const casosDeLoQueSeManda = [
     nuevo: json({ nombre: "editarApariencia", args: { cambios: { fondo: MENTA } } }), igual: null, soloUno: json({ nombre: "editarApariencia", args: { cambios: { fondo: null } } }),
     nadaDeNada: null, sinDatos: null,
   }),
-  caso("Volver a como estaba al principio: el orden y el fondo, y no el avatar ni lo que no conoce. Sin haber cambiado nada, no hay nada que mandar", () => {
-    const actual = { apariencia: { fondo: MENTA, orden: orden(["cuerpo"]), aspecto: { piel: "media" }, futuro: 1 } };
-    return { manda: json(opInicioDeSerie(actual).args.cambios), nueva: opInicioDeSerie({ version: 2 }), yaVuelta: opInicioDeSerie({ apariencia: { fondo: null, orden: null } }) };
-  }, { manda: json({ orden: null, fondo: null }), nueva: null, yaVuelta: null }),
+  caso("Volver a como estaba al principio: el orden y el fondo, y no el avatar ni lo que no conoce. Con uno solo cambiado van los dos; sin ninguno, nada", () => {
+    const manda = (apariencia) => json(opInicioDeSerie({ apariencia }));
+    return {
+      losDos: manda({ fondo: MENTA, orden: orden(["cuerpo"]), aspecto: { piel: "media" }, futuro: 1 }), soloFondo: manda({ fondo: MENTA }), soloOrden: manda({ orden: orden(["cuerpo"]), fondo: null }),
+      nueva: opInicioDeSerie({ version: 2 }), yaVuelta: opInicioDeSerie({ apariencia: { fondo: null, orden: null } }), soloLoDemas: opInicioDeSerie({ apariencia: { aspecto: { piel: "media" }, futuro: 1 } }),
+    };
+  }, { losDos: VOLVER, soloFondo: VOLVER, soloOrden: VOLVER, nueva: null, yaVuelta: null, soloLoDemas: null }),
 ];
 
 // ---------- Con dos aparatos ----------
@@ -106,6 +109,8 @@ async function dosAparatos(doc, registroDeB = REG) {
   return { mundo, nube, A, B, a, b, escritas: () => escriturasDe(nube, D) - antes };
 }
 const guardado = (nube) => json(aparienciaDe(nube.doc(D)));
+// En la nube y en los dos aparatos, los dos campos vacíos y las colas sin nada.
+const TRES_DE_SERIE = Array(3).fill(canon({ orden: null, fondo: null })).join(" ");
 
 const casosConDosAparatos = [
   caso("Abrir, mirar, tocar el fondo que ya está puesto y volver a lo de serie sin haber cambiado nada: no se escribe", async () => {
@@ -137,6 +142,35 @@ const casosConDosAparatos = [
     await mundo.avanzar(10000);
     return { nube: guardado(nube), enA: json(aparienciaDe(valor(a))) };
   }, { nube: json({ orden: orden(["premium"], ["cuerpo"]) }), enA: json({ orden: orden(["premium"], ["cuerpo"]) }) }),
+  // Lo que manda el botón de verdad (`opInicioDeSerie`), y con lo del otro aparato sin haber llegado aún: ahí no se ve que haya un orden que quitar.
+  caso("Volver a como estaba gana a lo que el otro aparato cambió antes sin conexión, aunque aquí ese campo no se hubiera tocado", async () => {
+    const vuelta = async (enA, enB) => {
+      const { mundo, nube, B, a, b } = await dosAparatos(DOC);
+      hacer(a, opApariencia(valor(a), enA));
+      await mundo.avanzar(10000);
+      B.desconectar();
+      hacer(b, opApariencia(valor(b), enB));
+      await mundo.avanzar(1000);
+      hacer(a, opInicioDeSerie(valor(a)));
+      await mundo.avanzar(1000);
+      B.conectar();
+      await mundo.avanzar(10000);
+      return [aparienciaDe(nube.doc(D)), aparienciaDe(valor(a)), aparienciaDe(valor(b))].map(canon).join(" ") + estadosCola(a) + estadosCola(b);
+    };
+    return { conFondo: await vuelta({ fondo: MENTA }, { orden: orden(["cuerpo"]) }), conOrden: await vuelta({ orden: orden(["cuerpo"]) }, { fondo: NOCHE }) };
+  }, { conFondo: TRES_DE_SERIE, conOrden: TRES_DE_SERIE }),
+  caso("Y lo que se cambia después de volver a como estaba, en cualquiera de los dos, se queda", async () => {
+    const { mundo, nube, B, a, b } = await dosAparatos(DOC);
+    fondoEn(a, MENTA);
+    await mundo.avanzar(10000);
+    B.desconectar();
+    hacer(a, opInicioDeSerie(valor(a)));
+    await mundo.avanzar(1000);
+    hacer(b, opApariencia(valor(b), { orden: orden(["cuerpo"]) }));
+    B.conectar();
+    await mundo.avanzar(10000);
+    return { nube: canon(aparienciaDe(nube.doc(D))), enA: canon(aparienciaDe(valor(a))) };
+  }, { nube: canon({ fondo: null, orden: orden(["cuerpo"]) }), enA: canon({ fondo: null, orden: orden(["cuerpo"]) }) }),
   caso("Tres fondos seguidos sin conexión esperan como uno solo, y se escribe una vez", async () => {
     const { mundo, nube, A, a, escritas } = await dosAparatos(DOC);
     A.desconectar();
@@ -233,82 +267,10 @@ const casosDeLaDisposicion = [
   }, { mujer: true, hombre: false, sinPerfil: 7, movido: "periodo a-menu-hoy nutricion fitdraft cuerpo informes premium" }),
 ];
 
-// ---------- Los fondos ----------
-const CLAVES_DE_FONDO = Object.keys(FONDOS);
-const IGUAL_QUE_DE_SERIE = [undefined, null, "menta", 7, [], ["cual"], {}, { cual: "" }, { cual: 3 }, { dibujos: "sí" }, { cual: "galaxia", dibujos: true }, { cual: "toString" }];
-
-// La luminancia y el contraste de WCAG 2, y un color con transparencia puesto encima de otro. Los colores, de 0 a 255.
-const aRGB = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-const encima = (de, color, alfa) => de.map((c, i) => c * (1 - alfa) + color[i] * alfa);
-const luminancia = (rgb) => [0.2126, 0.7152, 0.0722].reduce((suma, peso, i) => {
-  const c = rgb[i] / 255;
-  return suma + peso * (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
-}, 0);
-const contraste = (a, b) => {
-  const [claro, oscuro] = [luminancia(a), luminancia(b)].sort((x, y) => y - x);
-  return (claro + 0.05) / (oscuro + 0.05);
-};
-const TINTA = "#2b2b26"; // --ink, el de los nombres en los claros
-// Todo lo que puede caer detrás de una letra: cada color liso del fondo, con cualquier combinación de los que lo cubren a medias y de los dibujitos.
-function detrasDeLasLetras({ capas, trazo, fuerza }) {
-  const lisos = [...capas.matchAll(/#[0-9a-f]{6}(?![0-9a-f])/g)].map(([hex]) => aRGB(hex));
-  const aMedias = [...capas.matchAll(/#[0-9a-f]{8}/g)].map(([hex]) => [aRGB(hex), parseInt(hex.slice(7), 16) / 255]);
-  return [...aMedias, [aRGB(trazo), fuerza]].reduce((todos, [color, alfa]) => [...todos, ...todos.map((de) => encima(de, color, alfa))], lisos);
-}
-const peorContraste = (cual) => {
-  const letra = aRGB(FONDOS[cual].oscuro ? "#ffffff" : TINTA);
-  return Math.min(...detrasDeLasLetras(FONDOS[cual]).map((de) => contraste(letra, de)));
-};
-
-const casosDeLosFondos = [
-  // Van en la cuenta: cambiar una dejaría a quien la eligió con el de serie.
-  caso("Los ocho, con claves que no cambian nunca, y con su nombre en los cinco idiomas", () => ({
-    claves: CLAVES_DE_FONDO.join(" "), deSerie: json(FONDO_DE_SERIE),
-    sinNombre: IDIOMAS_DISPONIBLES.flatMap(({ key }) => CLAVES_DE_FONDO.filter((cual) => !tieneTraduccion(key, "ajustes.fondo." + cual)).map((cual) => `${key}:${cual}`)).join(" "),
-  }), { claves: "crema menta azulejo mantel tarde cielo gimnasio noche", deSerie: json({ cual: "crema", dibujos: true }), sinNombre: "" }),
-  caso("Lo guardado que falta, que no tiene sentido o que esta copia no conoce se ve como lo de serie", () => ({
-    malos: IGUAL_QUE_DE_SERIE.filter((x) => json(fondoPuesto(x)) !== json(FONDO_DE_SERIE)).length, bueno: json(fondoPuesto(NOCHE)), sinDibujos: json(fondoPuesto({ cual: "galaxia", dibujos: false })),
-  }), { malos: 0, bueno: json(NOCHE), sinDibujos: json({ cual: "crema", dibujos: false }) }),
-  caso("Al tocar algo se guarda entero, sin perder lo que no se ha tocado; y si ya se ve así, no se guarda", () => ({
-    primero: json(fondoCon(undefined, { cual: "menta" })), dibujos: json(fondoCon(MENTA, { dibujos: false })), yaEsta: fondoCon(MENTA, { cual: "menta" }), deSerie: fondoCon(null, { cual: "crema" }),
-    vuelta: json(fondoCon(MENTA, { cual: "crema" })), roto: json(fondoCon("abc", { dibujos: false })),
-    // Los dibujitos, con un fondo de una versión más nueva: el fondo sigue siendo el suyo.
-    masNuevo: json(fondoCon({ cual: "galaxia", dibujos: true, brillo: 2 }, { dibujos: false })),
-  }), {
-    primero: json(MENTA), dibujos: json({ cual: "menta", dibujos: false }), yaEsta: null, deSerie: null, vuelta: json({ cual: "crema", dibujos: true }),
-    roto: json({ cual: "crema", dibujos: false }), masNuevo: json({ brillo: 2, cual: "galaxia", dibujos: false }),
-  }),
-  // Blanco sobre negro, 21; y el gris #767676 sobre blanco es el ejemplo de siempre: 4,54.
-  caso("Los nombres de los iconos se leen en los ocho, también encima de un dibujito: 4,5 a 1 o más", () => ({
-    cuenta: contraste([0, 0, 0], [255, 255, 255]).toFixed(2), gris: contraste(aRGB("#767676"), aRGB("#ffffff")).toFixed(2),
-    noSeLeen: CLAVES_DE_FONDO.filter((cual) => !(peorContraste(cual) >= 4.5)).join(" "),
-  }), { cuenta: "21.00", gris: "4.54", noSeLeen: "" }),
-  caso("La letra es blanca solo en los dos oscuros; los dibujitos, una imagen más que se pone o se quita", () => {
-    const [con, sin] = [true, false].map((dibujos) => CLAVES_DE_FONDO.map((cual) => pintura({ cual, dibujos })));
-    return {
-      blanca: CLAVES_DE_FONDO.filter((_, i) => con[i].letra === "#fff" && con[i].sombra !== "none").join(" "), oscura: con.filter((p) => p.letra === "var(--ink)" && p.sombra === "none").length,
-      conDibujos: con.filter((p, i) => p.background.endsWith(", " + sin[i].background) && p.background.startsWith('url("data:image/svg+xml,')).length,
-      sinDibujos: sin.filter((p) => !p.background.includes("url(")).length,
-    };
-  }, { blanca: "gimnasio noche", oscura: 6, conDibujos: 8, sinDibujos: 8 }),
-  // Una imagen mal escrita no da ningún error: simplemente no sale. 8 columnas y 15 filas, con las del borde repetidas al otro lado.
-  caso("La imagen de los dibujitos está bien escrita: 120 puestos, y cada uno es uno de los doce", () => {
-    const [, codificada] = /^url\("data:image\/svg\+xml,([^"]*)"\)/.exec(pintura(FONDO_DE_SERIE).background);
-    const svg = new DOMParser().parseFromString(decodeURIComponent(codificada), "image/svg+xml");
-    const puestos = [...svg.querySelectorAll("use")];
-    return {
-      error: svg.querySelectorAll("parsererror").length, puestos: puestos.length, sinDibujo: puestos.filter((u) => !svg.getElementById(u.getAttribute("href").slice(1))).length,
-      distintos: new Set(puestos.map((u) => u.getAttribute("href"))).size, valido: CSS.supports("background", pintura(FONDO_DE_SERIE).background),
-    };
-  }, { error: 0, puestos: 120, sinDibujo: 0, distintos: 12, valido: true }),
-  caso("Los ocho son CSS que el navegador entiende", () => CLAVES_DE_FONDO.filter((cual) => !CSS.supports("background", pintura({ cual, dibujos: true }).background)).join(" "), ""),
-];
-
 export const gruposApariencia = () => [
   { grupo: "El inicio a tu gusto: la operación que lo guarda", casos: casosDeLaOperacion },
   { grupo: "El inicio a tu gusto: lo que manda la pantalla", casos: casosDeLoQueSeManda },
   { grupo: "El inicio a tu gusto: con dos aparatos", casos: casosConDosAparatos },
   { grupo: "El inicio a tu gusto: lo guardado, al leerlo y al descargarlo", casos: casosDeLosDatos },
   { grupo: "El inicio a tu gusto: qué hay y en qué orden", casos: casosDeLaDisposicion },
-  { grupo: "El inicio a tu gusto: los fondos", casos: casosDeLosFondos },
 ];

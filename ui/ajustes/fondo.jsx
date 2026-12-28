@@ -13,6 +13,15 @@ export function FondoView({ apariencia, params, idioma }) {
   const { fondo, cambiarFondo } = apariencia;
   return (
     <Apartado params={params}>
+      {/* Con el teclado, en cuál se está: un marco oscuro y blanco por dentro de la miniatura. Por fuera no hay sitio, porque el verde de la elegida
+          llega casi a la de al lado; y así se ven los dos cuando es la misma, y ninguno toca el nombre. */}
+      <style>{`
+        .opcion-fondo:focus-visible { outline: none; }
+        .opcion-fondo:focus-visible > :first-child::after {
+          content: ""; position: absolute; inset: 0; border-radius: inherit;
+          outline: 3px solid var(--ink); outline-offset: -3px; box-shadow: inset 0 0 0 5px var(--card);
+        }
+      `}</style>
       <Grupo>
         <Fila ajuste="fondo" style={{ padding: "14px 10px" }}>
           <div role="group" aria-label={t(idioma, "ajustes.fondo")} style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "14px 6px" }}>
@@ -34,7 +43,7 @@ function Opcion({ nombre, background, elegida, onClick }) {
   const banda = { position: "absolute", left: 0, right: 0, background: "var(--green-dark)" };
   return (
     <button
-      type="button" aria-pressed={elegida} onClick={onClick}
+      type="button" className="opcion-fondo" aria-pressed={elegida} onClick={onClick}
       style={{
         display: "flex", flexDirection: "column", alignItems: "center", gap: 7, minWidth: 0, padding: 0, border: "none", background: "none",
         fontFamily: FUENTE_TEXTO, fontSize: 12, fontWeight: elegida ? 700 : 600, color: elegida ? "var(--green-dark)" : "inherit",

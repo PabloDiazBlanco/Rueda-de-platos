@@ -13,7 +13,7 @@ import { Icono } from "./icono.jsx";
 // `empezar(destino)`: abre una pantalla desde cero, con la de la que cuelga debajo. `avisos`: qué puntos rojos hay (`{ despensa }`).
 export function InicioView({ empezar, apariencia, perfil, premium, avisos, menuCompleto, menuSimple, idioma }) {
   const [abierta, setAbierta] = useState(null); // { carpeta, boton }
-  const { letra, sombra, detras } = pintura(apariencia.fondo);
+  const { letra, sombra, borde, detras } = pintura(apariencia.fondo);
   const marcasDe = (icono) => ({ aviso: !!avisos[icono.aviso], candado: conCandado(icono, premium) });
   const dentroDe = (carpeta) => iconosDe(DE_SERIE.carpetas[carpeta.clave], perfil);
   const ir = ({ destino, menuDeHoy }) =>
@@ -40,7 +40,7 @@ export function InicioView({ empezar, apariencia, perfil, premium, avisos, menuC
         {iconosDe(apariencia.inicio.ventanas.flat(), perfil).map((icono) => (icono.carpeta ? (
           <CarpetaCerrada key={icono.clave} carpeta={icono} iconos={dentroDe(icono)} marcasDe={marcasDe} fondo={detras} idioma={idioma} onAbrir={(e) => setAbierta({ carpeta: icono, boton: e.currentTarget })} />
         ) : (
-          <Icono key={icono.clave} icono={icono} marcas={marcasDe(icono)} fondo={detras} idioma={idioma} onClick={() => ir(icono)} />
+          <Icono key={icono.clave} icono={icono} marcas={marcasDe(icono)} fondo={detras} borde={borde} idioma={idioma} onClick={() => ir(icono)} />
         )))}
       </div>
       {abierta && <CarpetaAbierta carpeta={abierta.carpeta} iconos={dentroDe(abierta.carpeta)} marcasDe={marcasDe} boton={abierta.boton} idioma={idioma} onCerrar={cerrar} onIr={ir} />}

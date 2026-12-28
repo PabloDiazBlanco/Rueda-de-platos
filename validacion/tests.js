@@ -122,6 +122,7 @@ import { gruposIdiomas } from "./idiomas-pruebas.js";
 import { gruposNavegacion } from "./navegacion-pruebas.js";
 import { gruposAjustes } from "./ajustes-pruebas.js";
 import { gruposApariencia } from "./apariencia-pruebas.js";
+import { gruposFondos } from "./fondos-pruebas.js";
 import { gruposExplicaciones } from "./explicaciones-pruebas.js";
 import { gruposBorrarAlimento } from "./borrar-alimento-pruebas.js";
 import { congelar } from "sincro-sellos";
@@ -1636,6 +1637,7 @@ export function crearGrupos(mod, carga) {
     ...gruposNavegacion(mod),
     ...gruposAjustes(mod),
     ...gruposApariencia(),
+    ...gruposFondos(mod),
     ...gruposExplicaciones(),
     grupoEntrenoBiblioteca(),
     grupoEntrenoNombres(),

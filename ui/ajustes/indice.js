@@ -3,7 +3,7 @@
 // los textos, `ajustes.buscar.<clave>`. Sin JSX, para que validacion/ (grupo «Ajustes») compruebe que cada uno sale de verdad en su apartado, con
 // ese nombre, y que ninguna fila se queda fuera.
 import { t, IDIOMAS_DISPONIBLES } from "i18n";
-import { tituloDe } from "../marco/navegacion.js";
+import { antepasadosDe, tituloDe } from "../marco/navegacion.js";
 
 // Por su clave, que es la que lleva su fila (`ajuste`, ui/ajustes/filas.jsx), y en el orden de las pantallas:
 // - `en`: su apartado (`DESTINOS_NAV`). `textoKey`: su nombre.
@@ -52,15 +52,19 @@ export const AJUSTES = {
 const FILAS = { "ajustes-privacidad": "ajustes.filaPrivacidad", "ajustes-licencias": "ajustes.filaLicencias" };
 export const filaDe = (idioma, destino) => t(idioma, FILAS[destino] || tituloDe(destino));
 
-// Todo lo demás con lo que se encuentra un ajuste: lo que dice la fila de su apartado, sus otras palabras y, el idioma, también por el nombre de
-// cada uno en su propia lengua: quien tiene la app en uno que no entiende escribe «English» o «Euskara».
+// Por dónde se llega a un apartado desde la portada, con él al final: Pantalla de inicio y Fondo. La portada no va: está en todos, y buscar «ajustes»
+// los encontraría todos.
+const camino = (destino) => [...antepasadosDe(destino).slice(1), destino];
+
+// Todo lo demás con lo que se encuentra un ajuste: lo que dicen las filas por las que se llega a su apartado, sus otras palabras y, el idioma, también
+// por el nombre de cada uno en su propia lengua: quien tiene la app en uno que no entiende escribe «English» o «Euskara».
 const otrasDe = (idioma, clave, destino) =>
-  [filaDe(idioma, destino), t(idioma, "ajustes.buscar." + clave), ...(clave === "idioma" ? IDIOMAS_DISPONIBLES.map((i) => i.label) : [])].join(" ");
+  [...camino(destino).map((d) => filaDe(idioma, d)), t(idioma, "ajustes.buscar." + clave), ...(clave === "idioma" ? IDIOMAS_DISPONIBLES.map((i) => i.label) : [])].join(" ");
 
 // El índice para `buscarAjuste` (logica/buscar-ajuste.js), en un idioma. `hay`: `{ avisosSinLlegar, periodo, perfil }`.
 export const indiceEn = (idioma, hay) =>
   Object.entries(AJUSTES)
     .filter(([, { solo }]) => !solo || hay[solo])
     .map(([clave, { en, textoKey }]) => ({
-      clave, destino: en, etiqueta: t(idioma, textoKey), apartado: t(idioma, tituloDe(en)), otras: otrasDe(idioma, clave, en),
+      clave, destino: en, etiqueta: t(idioma, textoKey), apartado: camino(en).map((d) => t(idioma, tituloDe(d))).join(" › "), otras: otrasDe(idioma, clave, en),
     }));

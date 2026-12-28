@@ -4,9 +4,10 @@
 import { DIBUJOS, GIRO } from "./trazos.js";
 
 // Por la clave con la que se guarda en la cuenta, que no se cambia nunca. En el orden en que se enseñan.
-// - `capas`: lo que se pinta, de CSS, de arriba abajo. `puntos`: motas sueltas de menos de 2 px, que van encima.
-// - `oscuro`: los nombres de los iconos, en blanco. En todos se tienen que leer (contraste de 4,5 a 1, también encima de un dibujito): lo comprueba
-//   validacion/, con estos colores. Los puntos no cuentan: no llegan a tapar un trazo de una letra, que además lleva su sombra.
+// - `capas`: lo que se pinta, de CSS, de arriba abajo. `puntos`: motas sueltas que van encima, llenas hasta 1 px del centro y borradas antes de los 2.
+// - `oscuro`: los nombres de los iconos, en blanco, y los iconos, con una raya fina (`BORDE_DEL_ICONO`). En todos se tienen que leer los nombres
+//   (contraste de 4,5 a 1, también encima de un dibujito): lo comprueba validacion/, con estos colores. Los puntos no cuentan, y por eso comprueba
+//   también lo que miden: así no llegan a tapar un trazo de una letra, que además lleva su sombra.
 // - `detras`: el color liso que más se le parece, para el borde del punto rojo.
 // - `trazo` y `fuerza`: el color de los dibujitos y cuánto se notan.
 export const FONDOS = {
@@ -96,16 +97,20 @@ function mosaico(color, fuerza) {
 
 // ---------- Cómo se pinta ----------
 const SOMBRA_DE_LA_LETRA = "0 1px 3px rgba(0,0,0,0.5)";
+// En los oscuros, por dentro del icono: el de «Empezar entreno» es casi del color del fondo, y sin ella parecía un dibujo suelto. En todos igual, para
+// que no parezca una marca de ese. Con menos fuerza no llega a 3 a 1 contra el fondo, lo que se pide a lo que no es letra (lo comprueba validacion/).
+const BORDE_DEL_ICONO = "inset 0 0 0 1.5px rgba(255,255,255,0.5)";
 const hechas = new Map(); // el mosaico son miles de letras, y el inicio se pinta a menudo
 
-// `fondo`: el de `fondoPuesto`. Devuelve `{ background, letra, sombra, detras }`: lo de detrás de todo, y el color y la sombra de los nombres.
+// `fondo`: el de `fondoPuesto`. Devuelve lo de detrás de todo (`background`), el color y la sombra de los nombres (`letra`, `sombra`), la raya de los
+// iconos si la llevan (`borde`) y `detras`.
 export function pintura({ cual, dibujos }) {
   const clave = `${cual} ${dibujos}`;
   if (!hechas.has(clave)) {
     const { puntos, capas, oscuro, detras, trazo, fuerza } = FONDOS[cual];
     hechas.set(clave, {
       background: [dibujos && mosaico(trazo, fuerza), puntos, capas].filter(Boolean).join(", "),
-      letra: oscuro ? "#fff" : "var(--ink)", sombra: oscuro ? SOMBRA_DE_LA_LETRA : "none", detras,
+      letra: oscuro ? "#fff" : "var(--ink)", sombra: oscuro ? SOMBRA_DE_LA_LETRA : "none", borde: oscuro ? BORDE_DEL_ICONO : null, detras,
     });
   }
   return hechas.get(clave);

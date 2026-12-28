@@ -6,7 +6,7 @@ import { buscarAjuste } from "buscar-ajuste";
 import { AJUSTES_POR_DEFECTO } from "entreno-almacen";
 import { clavesDeIdioma, t } from "i18n";
 import { AJUSTES, filaDe, indiceEn } from "../ui/ajustes/indice.js";
-import { tituloDe } from "../ui/marco/navegacion.js";
+import { antepasadosDe, tituloDe } from "../ui/marco/navegacion.js";
 import { caso, pintar } from "./navegacion-pruebas.js";
 
 const APARIENCIA = { inicio: { ventanas: [], barra: [] }, fondo: { cual: "crema", dibujos: true }, cambiarFondo: () => {}, volverAlPrincipio: () => {} };
@@ -111,13 +111,21 @@ const casosDelIndice = ({ Pantalla }) => [
     gl: ["fondo", "papel tapiz", "debuxiños", "restablecer"], eu: ["atzeko planoa", "horma papera", "marrazkitxoak", "berrezarri"],
   }).map(([idioma, palabras]) => [idioma, palabras.map((p) => primero(idioma, p)).join(" ")])),
   Object.fromEntries(["es", "en", "ca", "gl", "eu"].map((idioma) => [idioma, "fondo fondo dibujos volver-al-principio"]))),
-  // El texto exacto de cada fila de la portada, sin contar su valor («Español»): encuentra todo lo de su apartado y, si solo hay eso, nada más.
+  // El texto exacto de cada fila, sin contar su valor («Español»): encuentra todo lo de su apartado, también lo que está una pantalla más adentro.
   caso("Cada apartado se encuentra por lo que dice su fila, en los cinco idiomas", () => ["es", "en", "ca", "gl", "eu"].flatMap((idioma) =>
     [...new Set(Object.values(AJUSTES).map((a) => a.en))].filter((destino) => {
-      const suyos = Object.entries(AJUSTES).filter(([, a]) => a.en === destino).map(([clave]) => clave);
+      const suyos = Object.entries(AJUSTES).filter(([, a]) => a.en === destino || antepasadosDe(a.en).includes(destino)).map(([clave]) => clave);
       const encontrados = buscarAjuste(filaDe(idioma, destino), indiceEn(idioma, TODO)).map((a) => a.clave);
       return !suyos.every((clave) => encontrados.includes(clave));
     }).map((destino) => `${idioma}:${destino}`)).join(" "), ""),
+  // El camino que se enseña es el que hay que seguir. «Ajustes» lo pone la portada, y no cuenta para buscar: está en todos.
+  caso("Dónde está cada uno: el camino entero desde la portada, y «Ajustes» no los encuentra todos", () => {
+    const donde = (idioma) => Object.fromEntries(indiceEn(idioma, TODO).map((a) => [a.clave, a.apartado]));
+    const { fondo, dibujos, "volver-al-principio": volver, peso } = donde("es");
+    return { fondo, dibujos, volver, peso, enEuskera: donde("eu").fondo, ajustes: buscarAjuste("ajustes", indiceEn("es", TODO)).length };
+  }, {
+    fondo: "Pantalla de inicio › Fondo", dibujos: "Pantalla de inicio › Fondo", volver: "Pantalla de inicio", peso: "FitDraft", enEuskera: "Hasierako pantaila › Atzeko planoa", ajustes: 0,
+  }),
   // Quien tiene la app en un idioma que no entiende escribe el nombre del suyo. En los cinco, los cinco.
   caso("El idioma se encuentra por el nombre de cada uno en su lengua, esté la app en el que esté", () => ["es", "en", "ca", "gl", "eu"].flatMap((idioma) =>
     ["Español", "English", "Català", "Galego", "Euskara", "language"].filter((nombre) => primero(idioma, nombre) !== "idioma").map((nombre) => `${idioma}:${nombre}`)).join(" "), ""),

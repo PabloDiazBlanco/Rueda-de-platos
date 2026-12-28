@@ -1,6 +1,6 @@
 // El inicio a tu gusto (ui/inicio/fondos.js, Ajustes › Pantalla de inicio; documentacion/navegacion.md): el fondo se ve en el inicio y en ninguna otra
 // pantalla, se queda al recargar y llega al otro aparato; «Volver a como estaba al principio» no toca nada más; y quien no cambia nada no escribe nada.
-// Las cuentas (qué operación gana, el contraste de los nombres), en validacion/apariencia-pruebas.js.
+// Las cuentas (qué operación gana, el contraste de los nombres), en validacion/apariencia-pruebas.js y validacion/fondos-pruebas.js.
 import {
   test, expect, crearCuentaVerificada, cuentaEnDosAparatos, dejarListaSinConexion, entrar, hacerAlta, enLaApp, irA, irAAjuste, casita, boton,
   leerClave, escribirClave, pendientesEnLaCola, DATOS, LLEGA_EN, ERRORES_SIN_CONEXION,
@@ -84,7 +84,7 @@ test("El fondo se elige, se ve solo en el inicio, sigue al recargar y llega al o
   await expect(titulo(b)).toHaveText("FoodDraft");
   await seVe(b, "Crema", true);
   await seVe(a, "Crema", true);
-  await expect.poll(() => apariencia(cuenta), { timeout: LLEGA_EN }).toEqual({ fondo: null });
+  await expect.poll(() => apariencia(cuenta), { timeout: LLEGA_EN }).toEqual({ orden: null, fondo: null });
   expect(await loDemas(cuenta)).toEqual(resto);
 
   await aparatos.comprobarAlFinal();
@@ -130,7 +130,26 @@ test("Sin conexión el fondo cambia igual y sale solo al volver la red; y el ord
   await aparatos.comprobarAlFinal({ admitidos: { A: ERRORES_SIN_CONEXION } });
 });
 
-test("El apartado cabe a 320 px en los cinco idiomas, y todo se toca en 44 px", async ({ aparatos }) => {
+// Con el teclado: el marco de dónde se está va dentro de la miniatura, así que no puede tocar el nombre ni confundirse con el verde de la elegida.
+async function elFocoSeVe(pagina) {
+  const marcos = () => pagina.getByRole("main").locator("[aria-pressed]").evaluateAll((opciones) => opciones
+    .filter((o) => getComputedStyle(o.firstElementChild, "::after").content !== "none")
+    .map((o) => {
+      const { outlineStyle, outlineWidth, outlineOffset } = getComputedStyle(o.firstElementChild, "::after");
+      return `${o.textContent}: ${outlineStyle} ${outlineWidth} a ${outlineOffset}, y en el botón ${getComputedStyle(o).outlineStyle}`;
+    }));
+  const como = "solid 3px a -3px, y en el botón none";
+  expect(await marcos()).toEqual([]);
+  await boton(pagina, "← Pantalla de inicio").focus();
+  await pagina.keyboard.press("Tab");
+  await expect(boton(pagina, "Crema")).toBeFocused();
+  await expect(boton(pagina, "Crema")).toHaveAttribute("aria-pressed", "true");
+  expect(await marcos()).toEqual([`Crema: ${como}`]);
+  await pagina.keyboard.press("Tab");
+  expect(await marcos()).toEqual([`Menta: ${como}`]);
+}
+
+test("El apartado cabe a 320 px en los cinco idiomas, y todo se toca en 44 px; con el teclado se ve en qué fondo se está", async ({ aparatos }) => {
   const cuenta = await crearCuentaVerificada();
   const a = await (await aparatos.abrir("A", ESTRECHO)).pestana();
   await entrar(a, cuenta);
@@ -148,6 +167,7 @@ test("El apartado cabe a 320 px en los cinco idiomas, y todo se toca en 44 px", 
     });
   })).map((mal) => `${donde}: ${mal}`));
   await abrirFondo(a);
+  await elFocoSeVe(a);
   for (const idioma of IDIOMAS) {
     const datos = await leerClave(cuenta.uid, DATOS);
     await escribirClave(cuenta.uid, DATOS, { ...datos, perfil: { ...datos.perfil, idioma } });
