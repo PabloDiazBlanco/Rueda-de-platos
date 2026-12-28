@@ -6,7 +6,7 @@
 // envío (FCM no tiene emulador; la forma del mensaje la miran las pruebas de functions/), la bandeja de avisos (Chromium sin pantalla no
 // da permiso de notificaciones, así que se apunta lo que se manda enseñar) y el dedo: un toque hecho desde una prueba no deja abrir ni
 // poner delante una ventana, y también se apunta. Que el móvil enseñe uno y abra la app lo prueba una persona.
-import { test, expect, APP, boton, crearCuentaVerificada, entrar, hacerAlta, enLaApp, irA, estoyEnLaSemana, dejarListaSinConexion, filaComida, campo, noCruzarMedianoche, hoyEnEspana, masDias, nombreDelDia, LLEGA_EN, ABRE_EN } from "./ayudas-app.mjs";
+import { test, expect, APP, boton, crearCuentaVerificada, entrar, hacerAlta, enLaApp, irA, salirSinGuardar, estoyEnLaSemana, dejarListaSinConexion, filaComida, campo, noCruzarMedianoche, hoyEnEspana, masDias, nombreDelDia, LLEGA_EN, ABRE_EN } from "./ayudas-app.mjs";
 
 // Lo que llega al aparato cuando functions/buzonAvisos.js manda un aviso.
 const mensaje = (titulo, tag, dia) => ({ from: "1", notification: { title: titulo, body: "Texto", tag }, data: dia ? { tag, dia } : { tag } });
@@ -183,7 +183,7 @@ test("Un aviso pulsado con algo a medio escribir espera a que se cierre, y no se
   await llegaYSeToca(PESAJE);
   await rutina.blur(); // la barra se esconde mientras se escribe
   await boton(a, "Ejercicios").click();
-  await boton(a, "Salir").click(); // «¿Salir sin guardar?»
+  await salirSinGuardar(a);
   await sigueAhi(() => expect(boton(a, "Ejercicios")).toHaveAttribute("aria-current", "page"));
 
   // El perfil, que sigue en pantalla después de guardar: espera con un cambio sin guardar, y va al guardarlo.

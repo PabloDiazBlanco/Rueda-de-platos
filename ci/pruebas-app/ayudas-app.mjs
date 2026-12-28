@@ -510,6 +510,12 @@ export async function irA(pagina, pantalla) {
   await destino.click();
 }
 
+// Al irse de una pantalla con algo a medias, la app pregunta. Aquí se comprueba que lo hace, y se sale.
+export async function salirSinGuardar(pagina) {
+  await expect(pagina.getByText("¿Salir sin guardar?", { exact: true })).toBeVisible();
+  await boton(pagina, "Salir").click();
+}
+
 // El indicador de guardado de la cabecera («Guardado», «Guardando…», «Se guardará al volver la conexión»...).
 export const indicadorGuardado = (pagina) => pagina.getByRole("status");
 

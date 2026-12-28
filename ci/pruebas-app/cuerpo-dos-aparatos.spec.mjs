@@ -8,7 +8,7 @@
 // Las estrellas de los informes (la prueba 5) van con las premium (premium.spec.mjs).
 
 import {
-  test, expect, cuentaEnDosAparatos, irA, indicadorGuardado, leerClave, hoyEnEspana, noCruzarMedianoche,
+  test, expect, cuentaEnDosAparatos, irA, salirSinGuardar, indicadorGuardado, leerClave, hoyEnEspana, noCruzarMedianoche,
   LLEGA_EN, ERRORES_SIN_CONEXION,
 } from "./ayudas-app.mjs";
 
@@ -54,6 +54,7 @@ test("S1b: el sueño y los pasos en dos aparatos, con un formulario que se está
   //    volver la conexión se quedan las dos cosas, en el emulador y en los dos aparatos.
   await A.conConexion(false);
   await irA(a, "Actividad diaria");
+  await salirSinGuardar(a); // las 9 h del punto 2, que no se han apuntado
   await a.getByLabel("Pasos de hoy").fill("5000");
   await a.getByLabel("Pasos de hoy").press("Tab");
   await expect(indicadorGuardado(a)).toHaveText(SE_GUARDARA, { timeout: LLEGA_EN });

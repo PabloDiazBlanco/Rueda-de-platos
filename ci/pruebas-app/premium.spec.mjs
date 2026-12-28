@@ -8,7 +8,7 @@
 // - S1b, prueba 5 (la que nunca se hizo): las estrellas de los informes, de un aparato al otro y sin conexión.
 
 import {
-  test, expect, cuentaEnDosAparatos, darPremium, irA, boton, botonIcono, indicadorGuardado, leerClave, hoyEnEspana,
+  test, expect, cuentaEnDosAparatos, darPremium, irA, salirSinGuardar, boton, botonIcono, indicadorGuardado, leerClave, hoyEnEspana,
   noCruzarMedianoche, DATOS, LLEGA_EN, AVISO_DESCARTADA, ERRORES_SIN_CONEXION, PROYECTO,
 } from "./ayudas-app.mjs";
 
@@ -169,6 +169,7 @@ test("S2b, prueba 9 (premium): «¿Qué cocino?» → «Guardar como plato cerra
   await expect(a.getByPlaceholder("Ej: Salmón")).toBeHidden();
   for (const pagina of [a, b]) {
     await irA(pagina, "Comidas especiales");
+    if (pagina === a) await salirSinGuardar(a); // las recetas siguen en pantalla, y pedirlas otra vez gasta cuota
     await boton(pagina, "Platos cerrados").click();
     await expect(pagina.getByText("Huevos con arroz y tomate", { exact: true })).toBeVisible({ timeout: LLEGA_EN });
     await expect(pagina.getByText("Grupo · 1× cada 2 semanas", { exact: true })).toBeVisible();
@@ -193,6 +194,7 @@ test("S2b, prueba 9 (premium): «¿Qué cocino?» → «Guardar como plato cerra
   await expect(a.getByPlaceholder("Ej: Salmón")).toBeHidden();
   for (const pagina of [a, b]) {
     await irA(pagina, "Comidas especiales");
+    if (pagina === a) await salirSinGuardar(a); // las recetas siguen en pantalla, y pedirlas otra vez gasta cuota
     await boton(pagina, "Platos cerrados").click();
     // Con dos grupos, cada plato saldría dos veces (una por tarjeta): primero se espera a que llegue, y después se cuenta.
     await expect(pagina.getByText("Segundo plato cerrado", { exact: true }).first()).toBeVisible({ timeout: LLEGA_EN });
