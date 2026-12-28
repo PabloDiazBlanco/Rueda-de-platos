@@ -112,7 +112,6 @@ export default {
   "error.sinConexion": "Ez dago konexiorik. Egiaztatu interneteko konexioa eta saiatu berriro.",
 
   "tab.perfil": "Profila",
-  "header.tuRecetario": "Zure errezetategia",
   "header.guardando": "Gordetzen…",
   "header.guardado": "Gordeta",
   "header.sinGuardar": "Gorde gabe",
@@ -175,17 +174,6 @@ export default {
   "perfil.notificaciones.error.token-failed": "Ezin izan dira jakinarazpenak aktibatu. Saiatu berriro.",
   "perfil.notificaciones.error.generico": "Ezin izan dira jakinarazpenak aktibatu. Saiatu berriro.",
 
-  "drawer.abrir": "Ireki menua",
-  "drawer.cerrar": "Itxi menua",
-  "drawer.ajustes": "Ezarpenak",
-  "drawer.repartoComidas.desc": "Egunean zenbat otordu egiten dituzun, eta bakoitzak zenbateko pisua duen.",
-  "drawer.registroPeso": "Pisu-erregistroa",
-  "drawer.expandir": "Erakutsi aukerak",
-  "drawer.colapsar": "Ezkutatu aukerak",
-  "drawer.menuCompleto": "Menu osoa",
-  "drawer.menuCompleto.desc": "kaloriak, makroak, gramoak",
-  "drawer.menuSimple": "Menu sinplea",
-  "drawer.menuSimple.desc": "konbinazioak bakarrik",
   "menuSimple.intro": "Sortzaile bera, baina kaloriarik, makrorik edo gramorik gabe — egunero zer konbinatu ideia bakarrik. Xehetasun osoa nahi baduzu, erabili Menu osoa.",
   "menuSimple.garbanzos": "Garbantzuak",
 
@@ -318,8 +306,6 @@ export default {
   "compra.irAMenus": "Joan Menuetara",
   "listaCompra.cicloCompleto": "Ziklo osoa",
   "listaCompra.sinMenu": "Oraindik ez dago menurik. Bat sortzen duzunean, erosi beharrekoa hemen agertuko da.",
-  "drawer.queTengo": "Zer dut?",
-  "despensa.titulo": "Despentsa, hozkailua eta izozkailua",
   "despensa.intro": "Etxean daukazuna, gutxi gorabeherako gramotan (ez da ezer pisatu behar). Menu osoaren erosketa-zerrendak dagoeneko daukazuna kentzen du, eta otordu bat betetzat markatzean hemendik deskontatzen da. Barazkiak eta frutak kopururik gabe apuntatzen dira: badituzun ala ez bakarrik.",
   "despensa.anadir": "Gehitu elikagaia",
   "despensa.anadirBoton": "Gehitu",
@@ -579,9 +565,7 @@ export default {
   "deleteAccount.sesionCaducada": "Segurtasunagatik, berretsi berriro zure identitatea eta saiatu berriro.",
   "deleteAccount.noSeHaBorrado": "Ezin izan da osatu eta ez da ezer ezabatu. Egiaztatu konexioa eta saiatu berriro.",
 
-  "perfilRoot.funcionPremium": "premium eginbidea",
   "perfilRoot.premium": "Premium",
-  "perfilRoot.hazteremium": "Egin zaitez premium",
   "perfilRoot.descargarDatos": "Deskargatu nire datuen kopia bat",
 
   "premiumNotice.verPremium": "Ikusi premium",
@@ -1010,12 +994,11 @@ export default {
   "terminos.leyAplicableTexto": "Baldintza hauek Espainiako legeriaren mende daude.",
   "terminos.volver": "← Itzuli FoodDraft-era",
 
-  // Navegación por áreas (oct. 2026): nombres de las áreas, títulos de la cabecera y pestañas de la barra inferior
+  // Los nombres de las áreas y las pestañas de las barras de abajo
   "area.fooddraft": "FoodDraft",
+  "area.nutricion": "Elikadura",
   "area.cuerpo": "Gorputza",
-  "header.tuEntreno": "Zure entrenamendua",
-  "header.tuCuerpo": "Zure gorputza",
-  "header.tuCuenta": "Zure kontua",
+  "barra.general": "Orokorra",
   "barra.menus": "Menuak",
   "barra.compra": "Erosketak",
   "barra.queTengo": "Zer dut?",
@@ -1025,7 +1008,24 @@ export default {
   "barra.sueno": "Loa",
   "barra.pasos": "Urratsak",
 
+  // El inicio (ui/inicio/): los iconos que no se llaman como su pantalla, y lo que se dice en voz alta de cada uno. «\u00AD» es un guion opcional: solo
+  // se ve si el nombre no cabe en su icono y se parte.
+  "cabecera.irAlInicio": "Joan hasierara",
+  "inicio.combinaciones": "Konbina\u00ADzioak",
+  "inicio.menuDeHoy": "Gaurko menua",
+  "inicio.empezarEntreno": "Hasi entrenatzen",
+  "inicio.carpeta": "karpeta",
+  "inicio.accesoDirecto": "lasterbidea",
+  "inicio.esPremium": "premium",
+  "inicio.seAcaba": "zerbait amaitzen ari da",
+
   // Los títulos de la flecha de volver («← Rutina») que no son ninguna pestaña, y la pregunta antes de perder algo a medias.
+  "pantalla.ajustes": "Ezarpenak",
+  "pantalla.repartoComidas.desc": "Egunean zenbat otordu egiten dituzun, eta bakoitzak zenbateko pisua duen.",
+  "pantalla.menuCompleto": "Menu osoa",
+  "pantalla.menuCompleto.desc": "kaloriak, makroak, gramoak",
+  "pantalla.menuSimple": "Menu sinplea",
+  "pantalla.menuSimple.desc": "konbinazioak bakarrik",
   "pantalla.rutina": "Errutina",
   "pantalla.ejercicio": "Ariketa",
   "pantalla.entreno": "Entrenamendua",
@@ -1956,7 +1956,6 @@ export default {
   "cuerpo.cons.faltaCorto": "Zerbait falta da",
   "cuerpo.cons.faltaTres": "Aukeratu hiru gauza desberdin ikuspegi honetarako.",
   "cuerpo.cons.entreDos": "{a} eta {b} artean: {pista}",
-  "cuerpo.sueno.menu": "Loa",
   "cuerpo.sueno.queTal": "Zer moduz bart?",
   "cuerpo.sueno.anoche": "Bart",
   "cuerpo.sueno.nocheDel": "{fecha} goizean amaitutako gaua",

@@ -8,7 +8,7 @@ import { InformesView } from "../cuerpo/informes.jsx";
 import { ConstructorView } from "../cuerpo/constructor.jsx";
 
 export const PANTALLAS_INFORMES = {
-  informes: ({ idioma, entrar }) => <InformesRaizView entrar={entrar} idioma={idioma} />,
+  informes: ({ idioma, entrar, premium }) => <InformesRaizView entrar={entrar} premium={premium} idioma={idioma} />,
 
   "informes-nutricion": ({ data, datos, idioma, entrar, premium }) => (
     <InformeNutricionView data={data} datos={datos} premium={premium} onGoPremium={() => entrar("perfil-premium")} idioma={idioma} />

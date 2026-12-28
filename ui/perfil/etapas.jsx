@@ -10,7 +10,7 @@ import { t } from "i18n";
 import { etapasDe } from "decisiones";
 import { formatFechaCorta } from "peso";
 import { formatoNumero } from "../entreno/comun.jsx";
-import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
+import { FUENTE_TEXTO } from "../estilos.js";
 
 // En euskera el año va delante, como en el resto de la app.
 const fechaConAnio = (f, idioma) => (idioma === "eu" ? `${f.slice(0, 4)} ${formatFechaCorta(f, idioma)}` : `${formatFechaCorta(f, idioma)} ${f.slice(0, 4)}`);
@@ -103,12 +103,11 @@ function Etapa({ etapa, idioma }) {
 export function EtapasView({ decisiones, idioma }) {
   const etapas = etapasDe(decisiones);
   return (
-    <section aria-labelledby="tus-etapas" style={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 12, padding: "16px 18px 6px", maxWidth: 480, boxSizing: "border-box" }}>
-      <h3 id="tus-etapas" style={{ margin: 0, fontFamily: FUENTE_TITULOS, fontWeight: 400, fontSize: 18, color: "var(--green-dark)" }}>{t(idioma, "etapas.titulo")}</h3>
-      <p style={{ margin: "4px 0 10px", fontFamily: FUENTE_TEXTO, fontSize: 12, color: "var(--ink-soft)", lineHeight: 1.45 }}>{t(idioma, etapas.length ? "etapas.intro" : "etapas.vacia")}</p>
+    <div style={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 12, padding: "16px 18px 6px", maxWidth: 480, boxSizing: "border-box" }}>
+      <p style={{ margin: "0 0 10px", fontFamily: FUENTE_TEXTO, fontSize: 12, color: "var(--ink-soft)", lineHeight: 1.45 }}>{t(idioma, etapas.length ? "etapas.intro" : "etapas.vacia")}</p>
       <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
         {etapas.map((e) => <Etapa key={(e.desde || "inicio") + e.etapa} etapa={e} idioma={idioma} />)}
       </ul>
-    </section>
+    </div>
   );
 }

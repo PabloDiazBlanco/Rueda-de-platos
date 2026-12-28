@@ -3,7 +3,7 @@
 // altura de la página. app.jsx lo monta, y a las pantallas les llega `entrar` y `volverA`. De quién cuelga cada una, en ui/marco/navegacion.js.
 //
 // Qué se usa en cada caso:
-// - `empezar(destino, params, { deNuevo, alMoverse })`: la barra de abajo, el menú lateral, un aviso pulsado. Olvida lo recorrido. `alMoverse()` se
+// - `empezar(destino, params, { deNuevo, alMoverse })`: la barra de abajo, un icono del inicio, la casita, un aviso pulsado. Olvida lo recorrido. `alMoverse()` se
 //   llama solo si de verdad se cambia de pantalla: no si ya se estaba en ella, ni si se contesta «Seguir aquí».
 // - `entrar(destino, params)`: un enlace dentro de una pantalla. Añade un paso, y la flecha vuelve a ella.
 // - `volver()`: la flecha. El «atrás» del móvil, igual, si no hay nada abierto que cerrar antes.
@@ -102,7 +102,7 @@ export function useNavegacion(enLaApp) {
   const enLaBase = vista.pila.length === 1;
   return {
     destino, params, enLaBase, recordado, visita: vista.visita,
-    // El título de la pantalla de debajo, o null si debajo solo está la base: para volver a ella está la barra.
+    // El título de la pantalla de debajo, o null si debajo solo está el inicio: para volver a él está la casita.
     flecha: vista.pila.length > 2 ? tituloDe(vista.pila[vista.pila.length - 2].destino) : null,
     empezar, entrar, volver, volverA, abrirLoGuardado,
     pregunta: pregunta && {

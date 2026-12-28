@@ -112,7 +112,6 @@ export default {
   "error.sinConexion": "No connection. Check your internet and try again.",
 
   "tab.perfil": "Profile",
-  "header.tuRecetario": "Your recipe book",
   "header.guardando": "Saving…",
   "header.guardado": "Saved",
   "header.sinGuardar": "Not saved",
@@ -175,17 +174,6 @@ export default {
   "perfil.notificaciones.error.token-failed": "Couldn't turn on notifications. Please try again.",
   "perfil.notificaciones.error.generico": "Couldn't turn on notifications. Please try again.",
 
-  "drawer.abrir": "Open menu",
-  "drawer.cerrar": "Close menu",
-  "drawer.ajustes": "Settings",
-  "drawer.repartoComidas.desc": "How many meals you have a day, and how much weight each one carries.",
-  "drawer.registroPeso": "Weigh-in log",
-  "drawer.expandir": "Show options",
-  "drawer.colapsar": "Hide options",
-  "drawer.menuCompleto": "Full menu",
-  "drawer.menuCompleto.desc": "calories, macros, grams",
-  "drawer.menuSimple": "Simple menu",
-  "drawer.menuSimple.desc": "just the combinations",
   "menuSimple.intro": "The same generator, but with no calories, macros or grams — just the idea of what to combine each day. Want the full detail? Use Full menu.",
   "menuSimple.garbanzos": "Chickpeas",
 
@@ -318,8 +306,6 @@ export default {
   "compra.irAMenus": "Go to Menus",
   "listaCompra.cicloCompleto": "Full cycle",
   "listaCompra.sinMenu": "There’s no menu yet. Once you generate one, what you need to buy shows up here.",
-  "drawer.queTengo": "What do I have?",
-  "despensa.titulo": "Pantry, fridge and freezer",
   "despensa.intro": "What you have at home, in approximate grams (no need to weigh anything). The Full menu shopping list subtracts what you already have, and marking a meal as completed takes it out of here. Vegetables and fruit are tracked without amounts: only whether you have them.",
   "despensa.anadir": "Add food",
   "despensa.anadirBoton": "Add",
@@ -579,9 +565,7 @@ export default {
   "deleteAccount.sesionCaducada": "For security, please confirm your identity again and try once more.",
   "deleteAccount.noSeHaBorrado": "It couldn’t be completed and nothing has been deleted. Check your connection and try again.",
 
-  "perfilRoot.funcionPremium": "premium feature",
   "perfilRoot.premium": "Premium",
-  "perfilRoot.hazteremium": "Go premium",
   "perfilRoot.descargarDatos": "Download a copy of my data",
 
   "premiumNotice.verPremium": "See premium",
@@ -1010,12 +994,11 @@ export default {
   "terminos.leyAplicableTexto": "These terms are governed by Spanish law.",
   "terminos.volver": "← Back to FoodDraft",
 
-  // Navegación por áreas (oct. 2026): nombres de las áreas, títulos de la cabecera y pestañas de la barra inferior
+  // Los nombres de las áreas y las pestañas de las barras de abajo
   "area.fooddraft": "FoodDraft",
+  "area.nutricion": "Nutrition",
   "area.cuerpo": "Body",
-  "header.tuEntreno": "Your training",
-  "header.tuCuerpo": "Your body",
-  "header.tuCuenta": "Your account",
+  "barra.general": "General",
   "barra.menus": "Menus",
   "barra.compra": "Shopping",
   "barra.queTengo": "What I have",
@@ -1025,7 +1008,24 @@ export default {
   "barra.sueno": "Sleep",
   "barra.pasos": "Steps",
 
+  // El inicio (ui/inicio/): los iconos que no se llaman como su pantalla, y lo que se dice en voz alta de cada uno. «\u00AD» es un guion opcional: solo
+  // se ve si el nombre no cabe en su icono y se parte.
+  "cabecera.irAlInicio": "Go to home",
+  "inicio.combinaciones": "Combina\u00ADtions",
+  "inicio.menuDeHoy": "Today’s menu",
+  "inicio.empezarEntreno": "Start workout",
+  "inicio.carpeta": "folder",
+  "inicio.accesoDirecto": "shortcut",
+  "inicio.esPremium": "premium",
+  "inicio.seAcaba": "something is running out",
+
   // Los títulos de la flecha de volver («← Rutina») que no son ninguna pestaña, y la pregunta antes de perder algo a medias.
+  "pantalla.ajustes": "Settings",
+  "pantalla.repartoComidas.desc": "How many meals you have a day, and how much weight each one carries.",
+  "pantalla.menuCompleto": "Full menu",
+  "pantalla.menuCompleto.desc": "calories, macros, grams",
+  "pantalla.menuSimple": "Simple menu",
+  "pantalla.menuSimple.desc": "just the combinations",
   "pantalla.rutina": "Routine",
   "pantalla.ejercicio": "Exercise",
   "pantalla.entreno": "Workout",
@@ -1956,7 +1956,6 @@ export default {
   "cuerpo.cons.faltaCorto": "Something's missing",
   "cuerpo.cons.faltaTres": "Pick three different things for this view.",
   "cuerpo.cons.entreDos": "Between {a} and {b}: {pista}",
-  "cuerpo.sueno.menu": "Sleep",
   "cuerpo.sueno.queTal": "How was last night?",
   "cuerpo.sueno.anoche": "Last night",
   "cuerpo.sueno.nocheDel": "Night ending on {fecha}",

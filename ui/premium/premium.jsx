@@ -50,9 +50,9 @@ export function PremiumView({ premium, idioma }) {
     <div style={{ maxWidth: 480 }}>
       <div style={{ textAlign: "center", marginBottom: 20 }}>
         <Sparkles size={30} color="var(--mustard-dark)" style={{ marginBottom: 8 }} />
-        <h1 style={{ fontFamily: FUENTE_TITULOS, fontSize: 24, color: "var(--green-dark)", margin: "0 0 4px" }}>
+        <h2 style={{ fontFamily: FUENTE_TITULOS, fontSize: 24, color: "var(--green-dark)", margin: "0 0 4px" }}>
           {premium.active ? t(idioma, "premiumView.yaEres") : pendiente ? t(idioma, "premiumView.pendienteTitulo") : t(idioma, "premiumView.hazte")}
-        </h1>
+        </h2>
         {!premium.active && !pendiente && (
           <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 13, color: "var(--ink-soft)" }}>
             {t(idioma, "premiumView.precio")}

@@ -1,35 +1,25 @@
 // ---------- ui/marco/barra-inferior.jsx ----------
-// Barra inferior flotante «de cristal» de cada área (navegación por áreas, octubre de 2026): una
-// píldora fija abajo, separada de los bordes, a través de la que se ve la pantalla que se desplaza por
-// detrás. Lleva las pestañas principales del área en la que se está (ui/marco/navegacion.js); en la zona
-// común (Ajustes, Perfil, Premium...) no se pinta, porque esas pantallas no son de ningún área.
+// La barra de abajo: la general, en el inicio, y las de Nutrición, FitDraft, Cuerpo e Informes (`BARRAS`, ui/marco/navegacion.js). Es la misma pieza
+// con dos aspectos, los del boceto: la del inicio, una banda verde pegada abajo, a juego con la cabecera; las de las áreas, una píldora de papel que
+// flota. Fuera de ellas (Perfil, Ajustes, Premium, Período...) no hay barra: para salir están la flecha y la casita.
 //
-// Decisiones de diseño (ver local/ideas/gimnasio/03-diseno-modulo-entreno.md, §3.3):
-// - Cristal claro (fondo del color de las tarjetas al 72 % + desenfoque), no oscuro como el «liquid
-//   glass» de iPhone, para ir con el papel beige y los verdes de FoodDraft. Sin soporte de
-//   backdrop-filter, o con «reducir transparencia» activado en el sistema, el fondo es sólido.
-// - Solo la pestaña activa enseña su nombre: así caben cinco pestañas en los cinco idiomas. Las demás
-//   lo llevan como aria-label y como title (que se ve al pasar el ratón en escritorio).
-// - Se esconde mientras se escribe en un campo de texto: en el móvil, el teclado la subiría justo
-//   encima de lo que se está tecleando (pesos, nombres...).
-// - Capa (z-index) 30: por debajo de la pastilla de entreno (31), del menú lateral (40/41), de la sesión
-//   de entreno y los paneles de la nevera (45) y de los modales (50), que así la tapan.
+// - **Los nombres están siempre a la vista y enteros**, debajo de su dibujo. Con cinco pestañas, a 320 px y en los cinco idiomas, solo caben si
+//   cada una ocupa lo que mide su nombre, en vez de un quinto cada una («¿Qué tengo?» necesita el doble que «Menús»), y con la letra algo menor en
+//   los móviles más estrechos. Lo comprueba ci/pruebas-app/inicio.spec.mjs, midiéndolos.
+// - Se esconde mientras se escribe en un campo de texto: en el móvil, el teclado la subiría justo encima de lo que se está tecleando.
+// - Capa (z-index) 30: por encima de la cabecera (20) y por debajo de la pastilla de entreno (31), las capas a pantalla completa (45) y los
+//   modales (50), que así la tapan.
 import React, { useState, useEffect } from "react";
 import { t } from "i18n";
 import { FUENTE_TEXTO } from "../estilos.js";
-import { barraPorClave, pestanaDe, visibleCon } from "./navegacion.js";
+import { Dibujo } from "../inicio/dibujos.jsx";
+import { Candado, nombreHablado } from "../inicio/icono.jsx";
+import { SOMBRA } from "../inicio/tema.js";
+import { conCandado, iconosDe, pestanaDe } from "./navegacion.js";
 
-// Altura que ocupa la barra con su margen: lo que <main> deja libre abajo para que lo último de cada
-// pantalla no quede escondido detrás (lo usa app.jsx).
-export const RELLENO_BARRA = "calc(96px + env(safe-area-inset-bottom))";
-
-function prefiereMenosMovimiento() {
-  try {
-    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  } catch (e) {
-    return false;
-  }
-}
+// Lo que ocupa la barra con su margen: lo que <main> deja libre abajo para que lo último de cada pantalla no quede escondido detrás (app.jsx), y
+// dónde se apoya la pastilla del entreno en curso (ui/entreno/pastilla.jsx).
+export const ALTO_BARRA = 92;
 
 // ¿Es un campo en el que se escribe con el teclado? Casillas, radios, botones y deslizadores no lo son:
 // enfocarlos no saca el teclado del móvil, así que no hace falta esconder la barra.
@@ -64,75 +54,64 @@ export function useEscribiendo() {
   return escribiendo;
 }
 
-// `clave`: la de la barra (`barraDe`); sin ella no se pinta.
-export function BarraInferior({ clave, destino, empezar, idioma, perfil }) {
-  const [reducido] = useState(prefiereMenosMovimiento);
+const LETRA = { fontFamily: FUENTE_TEXTO, fontWeight: 700, whiteSpace: "nowrap" };
+const ASPECTOS = {
+  banda: {
+    barra: { left: 0, right: 0, bottom: 0, padding: "9px 8px calc(10px + env(safe-area-inset-bottom))", borderRadius: "26px 26px 0 0", background: "var(--green-dark)" },
+    pestana: () => ({ gap: 3, color: "var(--green-soft)", fontSize: 11.5 }),
+    dibujo: { width: 46, height: 46, borderRadius: "50%", background: "rgba(255,255,255,0.12)" },
+    trazo: { size: 29 },
+  },
+  pildora: {
+    barra: {
+      left: 12, right: 12, bottom: "calc(12px + env(safe-area-inset-bottom))", maxWidth: 420, margin: "0 auto", padding: 4, borderRadius: 26,
+      background: "var(--card)", border: "1px solid var(--borde-flotante)", boxShadow: SOMBRA.barra,
+    },
+    pestana: (activa) => ({
+      gap: 2, padding: "6px 0", borderRadius: 21, fontSize: "clamp(10px, 3.15vw, 12px)",
+      background: activa ? "var(--green-soft)" : "transparent", color: activa ? "var(--green-dark)" : "var(--ink-soft)",
+    }),
+    dibujo: {},
+    trazo: { size: 25, grosor: 2.8, soloLinea: true },
+  },
+};
+
+// `barra`: la de `barraDe`; sin ella no se pinta.
+export function BarraInferior({ barra, destino, empezar, premium, perfil, idioma }) {
   const escribiendo = useEscribiendo();
-  const descripcion = barraPorClave(clave);
-  if (!descripcion) return null;
-  // Pestañas que dependen del perfil (hoy, «Período»: solo con sexo femenino).
-  const pestanas = descripcion.pestanas.filter((p) => visibleCon(p, perfil));
+  if (!barra) return null;
+  const aspecto = ASPECTOS[barra.clave === "general" ? "banda" : "pildora"];
   const activa = pestanaDe(destino);
+  const escondida = { transform: "translateY(calc(100% + 24px + env(safe-area-inset-bottom)))", pointerEvents: "none" };
 
   return (
     <>
-      {/* Lo que no se puede escribir en línea: el desenfoque con su prefijo de Safari y las dos salidas
-          a fondo sólido (navegador sin backdrop-filter y «reducir transparencia»). */}
       <style>{`
-        .barra-cristal {
-          background: var(--cristal);
-          -webkit-backdrop-filter: blur(18px) saturate(1.6);
-          backdrop-filter: blur(18px) saturate(1.6);
-        }
-        @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-          .barra-cristal { background: var(--card); }
-        }
-        @media (prefers-reduced-transparency: reduce) {
-          .barra-cristal { background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none; }
-        }
+        @media (prefers-reduced-motion: no-preference) { .barra-inferior { transition: transform 150ms ease-out; } }
       `}</style>
       <nav
-        className="barra-cristal"
-        aria-label={t(idioma, descripcion.etiqueta)}
+        className="barra-inferior"
+        aria-label={t(idioma, barra.etiqueta)}
         aria-hidden={escribiendo ? true : undefined}
-        style={{
-          position: "fixed", left: 12, right: 12, bottom: "calc(12px + env(safe-area-inset-bottom))",
-          maxWidth: 420, margin: "0 auto", height: 60, zIndex: 30, boxSizing: "border-box",
-          display: "flex", alignItems: "center", gap: 4, padding: "0 6px",
-          borderRadius: 999, border: "1px solid var(--cristal-borde)",
-          boxShadow: "0 6px 24px rgba(31,77,56,0.12), 0 1px 3px rgba(31,77,56,0.08)",
-          transform: escribiendo ? "translateY(calc(100% + 24px + env(safe-area-inset-bottom)))" : "none",
-          transition: reducido ? "none" : "transform 150ms ease-out",
-          pointerEvents: escribiendo ? "none" : "auto",
-        }}
+        style={{ position: "fixed", zIndex: 30, boxSizing: "border-box", display: "flex", ...aspecto.barra, ...(escribiendo && escondida) }}
       >
-        {pestanas.map((p) => {
-          const esActiva = p.clave === activa;
-          const Icono = p.icono;
-          const nombre = t(idioma, p.etiqueta);
+        {iconosDe(barra.pestanas, perfil).map((icono) => {
+          const candado = conCandado(icono, premium);
           return (
             <button
-              key={p.clave}
+              key={icono.clave}
               type="button"
-              onClick={() => empezar(p.destino)}
-              aria-label={nombre}
-              title={nombre}
-              aria-current={esActiva ? "page" : undefined}
+              onClick={() => empezar(icono.destino)}
+              aria-label={nombreHablado(icono.etiqueta, { candado }, idioma)}
+              aria-current={icono.clave === activa ? "page" : undefined}
               tabIndex={escribiendo ? -1 : 0}
-              style={{
-                flex: esActiva ? "0 1 auto" : "1 1 0", minWidth: 44, height: 48, minHeight: 44,
-                display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
-                padding: esActiva ? "0 14px" : 0, borderRadius: 999, border: "none",
-                background: esActiva ? "var(--cristal-activo)" : "transparent",
-                color: esActiva ? "var(--green-dark)" : "var(--ink-soft)", overflow: "hidden",
-              }}
+              style={{ flex: "1 1 auto", border: "none", background: "none", padding: 0, display: "flex", flexDirection: "column", alignItems: "center", ...LETRA, ...aspecto.pestana(icono.clave === activa) }}
             >
-              <Icono size={22} strokeWidth={1.8} style={{ flexShrink: 0 }} />
-              {esActiva && (
-                <span style={{ fontFamily: FUENTE_TEXTO, fontSize: 13, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                  {nombre}
-                </span>
-              )}
+              <span style={{ position: "relative", display: "grid", placeItems: "center", ...aspecto.dibujo }}>
+                <Dibujo nombre={icono.dibujo} {...aspecto.trazo} />
+                {candado && <Candado size={16} fuera={7} debajo={1} />}
+              </span>
+              <span>{t(idioma, icono.etiqueta)}</span>
             </button>
           );
         })}

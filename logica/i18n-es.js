@@ -116,7 +116,6 @@ export default {
   "error.sinConexion": "No hay conexión. Comprueba tu internet y vuelve a probar.",
 
   "tab.perfil": "Perfil",
-  "header.tuRecetario": "Tu recetario",
   "header.guardando": "Guardando…",
   "header.guardado": "Guardado",
   "header.sinGuardar": "Sin guardar",
@@ -179,17 +178,6 @@ export default {
   "perfil.notificaciones.error.token-failed": "No se han podido activar las notificaciones. Inténtalo de nuevo.",
   "perfil.notificaciones.error.generico": "No se han podido activar las notificaciones. Inténtalo de nuevo.",
 
-  "drawer.abrir": "Abrir menú",
-  "drawer.cerrar": "Cerrar menú",
-  "drawer.ajustes": "Ajustes",
-  "drawer.repartoComidas.desc": "Cuántas comidas haces al día, y qué peso tiene cada una.",
-  "drawer.registroPeso": "Registro de peso",
-  "drawer.expandir": "Mostrar opciones",
-  "drawer.colapsar": "Ocultar opciones",
-  "drawer.menuCompleto": "Menú completo",
-  "drawer.menuCompleto.desc": "calorías, macros, gramos",
-  "drawer.menuSimple": "Menú simple",
-  "drawer.menuSimple.desc": "solo las combinaciones",
   "menuSimple.intro": "El mismo generador, pero sin calorías ni macros ni gramos — solo la idea de qué combinar cada día. Si quieres el detalle completo, usa Menú completo.",
   "menuSimple.garbanzos": "Garbanzos",
 
@@ -329,8 +317,6 @@ export default {
   "compra.irAMenus": "Ir a Menús",
   "listaCompra.cicloCompleto": "Ciclo completo",
   "listaCompra.sinMenu": "Todavía no hay ningún menú. Cuando generes uno, aquí sale lo que hay que comprar.",
-  "drawer.queTengo": "¿Qué tengo?",
-  "despensa.titulo": "Despensa, nevera y congelador",
   "despensa.intro": "Lo que tienes en casa, en gramos aproximados (no hace falta pesar nada). La lista de la compra del Menú completo te resta lo que ya tienes, y al marcar una comida como completada se descuenta de aquí. La verdura y la fruta se apuntan sin cantidad: solo si las tienes.",
   "despensa.anadir": "Añadir alimento",
   "despensa.anadirBoton": "Añadir",
@@ -590,9 +576,7 @@ export default {
   "deleteAccount.sesionCaducada": "Por seguridad, vuelve a confirmar tu identidad e inténtalo de nuevo.",
   "deleteAccount.noSeHaBorrado": "No se ha podido completar y no se ha borrado nada. Comprueba la conexión e inténtalo de nuevo.",
 
-  "perfilRoot.funcionPremium": "función premium",
   "perfilRoot.premium": "Premium",
-  "perfilRoot.hazteremium": "Hazte premium",
   "perfilRoot.descargarDatos": "Descargar una copia de mis datos",
 
   "premiumNotice.verPremium": "Ver premium",
@@ -1027,12 +1011,11 @@ export default {
   "terminos.leyAplicableTexto": "Estos términos se rigen por la legislación española.",
   "terminos.volver": "← Volver a FoodDraft",
 
-  // Navegación por áreas (oct. 2026): nombres de las áreas, títulos de la cabecera y pestañas de la barra inferior
+  // Los nombres de las áreas y las pestañas de las barras de abajo
   "area.fooddraft": "FoodDraft",
+  "area.nutricion": "Nutrición",
   "area.cuerpo": "Cuerpo",
-  "header.tuEntreno": "Tu entreno",
-  "header.tuCuerpo": "Tu cuerpo",
-  "header.tuCuenta": "Tu cuenta",
+  "barra.general": "General",
   "barra.menus": "Menús",
   "barra.compra": "Compra",
   "barra.queTengo": "¿Qué tengo?",
@@ -1042,7 +1025,24 @@ export default {
   "barra.sueno": "Sueño",
   "barra.pasos": "Pasos",
 
+  // El inicio (ui/inicio/): los iconos que no se llaman como su pantalla, y lo que se dice en voz alta de cada uno. «\u00AD» es un guion opcional: solo
+  // se ve si el nombre no cabe en su icono y se parte.
+  "cabecera.irAlInicio": "Ir al inicio",
+  "inicio.combinaciones": "Combina\u00ADciones",
+  "inicio.menuDeHoy": "Menú de hoy",
+  "inicio.empezarEntreno": "Empezar entreno",
+  "inicio.carpeta": "carpeta",
+  "inicio.accesoDirecto": "acceso directo",
+  "inicio.esPremium": "premium",
+  "inicio.seAcaba": "hay algo que se acaba",
+
   // Los títulos de la flecha de volver («← Rutina») que no son ninguna pestaña, y la pregunta antes de perder algo a medias.
+  "pantalla.ajustes": "Ajustes",
+  "pantalla.repartoComidas.desc": "Cuántas comidas haces al día, y qué peso tiene cada una.",
+  "pantalla.menuCompleto": "Menú completo",
+  "pantalla.menuCompleto.desc": "calorías, macros, gramos",
+  "pantalla.menuSimple": "Menú simple",
+  "pantalla.menuSimple.desc": "solo las combinaciones",
   "pantalla.rutina": "Rutina",
   "pantalla.ejercicio": "Ejercicio",
   "pantalla.entreno": "Entreno",
@@ -1975,7 +1975,6 @@ export default {
   "cuerpo.cons.faltaCorto": "Falta algo",
   "cuerpo.cons.faltaTres": "Elige tres cosas distintas para esta vista.",
   "cuerpo.cons.entreDos": "Entre {a} y {b}: {pista}",
-  "cuerpo.sueno.menu": "Sueño",
   "cuerpo.sueno.queTal": "¿Qué tal anoche?",
   "cuerpo.sueno.anoche": "Anoche",
   "cuerpo.sueno.nocheDel": "Noche que acabó el {fecha}",

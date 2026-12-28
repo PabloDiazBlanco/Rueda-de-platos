@@ -195,7 +195,7 @@ export function TarjetaCerrarSesion({ idioma }) {
 }
 
 // En la pantalla de alta (asistente de perfil y cuestionario de alimentos): un botón pequeño arriba a
-// la derecha, donde estaba el flotante de antes. Ahí no hay barra superior ni menú lateral con los que
+// la derecha, donde estaba el flotante de antes. Ahí no hay cabecera ni barra con las que
 // chocar, y es la única salida mientras no se ha llegado a Ajustes.
 export function BotonCerrarSesionAlta({ idioma }) {
   const [confirmando, setConfirmando] = useState(false);

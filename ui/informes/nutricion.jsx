@@ -5,7 +5,7 @@
 // que acabó, no la de ahora.
 //
 // Desde octubre de 2026 es gratis (decisión del 23-oct, local/ideas/gimnasio/03-diseno-modulo-entreno.md,
-// §9): los resúmenes por separado son información del propio usuario que se calcula en el móvil, sin coste
+// §9): los informes por separado son información del propio usuario que se calcula en el móvil, sin coste
 // de servidor. Solo el apartado de Peso sigue necesitando premium, porque sus datos salen del seguimiento
 // de peso, que lo es. Lo que de verdad aporta valor extra — juntar entreno, comida y peso para
 // interpretarlos — son los informes cruzados (ui/cuerpo/informes.jsx), y esos son premium.

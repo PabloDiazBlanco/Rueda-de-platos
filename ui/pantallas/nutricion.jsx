@@ -5,6 +5,7 @@ import { Utensils, Package, CalendarDays, Layers, Camera, ListChecks } from "luc
 import { t } from "i18n";
 import { CATEGORY_META, MACRO_CATS, ESPECIALES_CATS } from "../comun/categorias.js";
 import { BigCardGrid } from "../comun/tarjetas.jsx";
+import { ICONOS, conCandado } from "../marco/navegacion.js";
 import { MenuView } from "../menu/menu-completo.jsx";
 import { MenuSimpleView } from "../menu/menu-simple.jsx";
 import { CompraView, CompraLimpiezaView } from "../menu/compra.jsx";
@@ -31,8 +32,8 @@ export const PANTALLAS_NUTRICION = {
     <BigCardGrid
       onSelect={entrar}
       cards={[
-        { key: "menu", label: t(idioma, "drawer.menuCompleto"), desc: t(idioma, "drawer.menuCompleto.desc"), icon: CalendarDays, color: "var(--green)" },
-        { key: "menu-simple", label: t(idioma, "drawer.menuSimple"), desc: t(idioma, "drawer.menuSimple.desc"), icon: ListChecks, color: "var(--olive)" },
+        { key: "menu", label: t(idioma, "pantalla.menuCompleto"), desc: t(idioma, "pantalla.menuCompleto.desc"), icon: CalendarDays, color: "var(--green)" },
+        { key: "menu-simple", label: t(idioma, "pantalla.menuSimple"), desc: t(idioma, "pantalla.menuSimple.desc"), icon: ListChecks, color: "var(--olive)" },
       ]}
     />
   ),
@@ -103,7 +104,7 @@ export const PANTALLAS_NUTRICION = {
         { key: "macros-root", label: t(idioma, "nav.macros"), desc: t(idioma, "nav.macros.desc"), icon: Utensils, color: "var(--green)" },
         { key: "especiales-root", label: t(idioma, "nav.comidasEspeciales"), desc: t(idioma, "nav.comidasEspeciales.desc"), icon: Package, color: "var(--rust)" },
         { key: "combos", label: t(idioma, "nav.combinaciones"), desc: t(idioma, "nav.combinaciones.desc"), icon: Layers, color: "var(--olive)" },
-        { key: "cocinar", label: t(idioma, "nav.queCocino"), desc: premium.active ? t(idioma, "nav.queCocino.descTuyo") : t(idioma, "perfilRoot.funcionPremium"), icon: Camera, color: "var(--rust)" },
+        { key: "cocinar", label: t(idioma, "nav.queCocino"), desc: t(idioma, "nav.queCocino.descTuyo"), icon: Camera, color: "var(--rust)", candado: conCandado(ICONOS["que-cocino"], premium) && t(idioma, "inicio.esPremium") },
       ]}
     />
   ),

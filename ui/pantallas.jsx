@@ -1,9 +1,9 @@
 // ---------- ui/pantallas.jsx ----------
 // Tabla de pantallas: qué se pinta para cada destino. Las de cada área están en su archivo de ui/pantallas/ y este las junta; el componente
 // principal (app.jsx) solo elige cuál pintar. `ctx` lleva todo lo que necesitan: los datos, el idioma, premium, los
-// hooks de ui/estado/ y la navegación (`entrar` y `volverA`, ui/estado/navegacion.js, y los `params` del destino).
+// hooks de ui/estado/ y la navegación (`entrar`, `empezar` y `volverA`, ui/estado/navegacion.js, y los `params` del destino).
 //
-// Ninguna pinta su propia flecha de volver: la pone app.jsx, igual en todas. Y todas se montan de nuevo en cada
+// Ninguna pinta su propia flecha de volver ni su título: los pone app.jsx, igual en todas. Y todas se montan de nuevo en cada
 // visita, así que no hace falta ninguna `key` para que no se arrastre lo de la anterior.
 import { PANTALLAS_NUTRICION } from "./pantallas/nutricion.jsx";
 import { PANTALLAS_ENTRENO } from "./pantallas/entreno.jsx";

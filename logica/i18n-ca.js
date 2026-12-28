@@ -112,7 +112,6 @@ export default {
   "error.sinConexion": "No hi ha connexió. Comprova la connexió a internet i torna-ho a provar.",
 
   "tab.perfil": "Perfil",
-  "header.tuRecetario": "El teu receptari",
   "header.guardando": "Desant…",
   "header.guardado": "Desat",
   "header.sinGuardar": "Sense desar",
@@ -175,17 +174,6 @@ export default {
   "perfil.notificaciones.error.token-failed": "No s'han pogut activar les notificacions. Torna-ho a provar.",
   "perfil.notificaciones.error.generico": "No s'han pogut activar les notificacions. Torna-ho a provar.",
 
-  "drawer.abrir": "Obre el menú",
-  "drawer.cerrar": "Tanca el menú",
-  "drawer.ajustes": "Ajustos",
-  "drawer.repartoComidas.desc": "Quants àpats fas al dia, i quin pes té cadascun.",
-  "drawer.registroPeso": "Registre de pes",
-  "drawer.expandir": "Mostra les opcions",
-  "drawer.colapsar": "Amaga les opcions",
-  "drawer.menuCompleto": "Menú complet",
-  "drawer.menuCompleto.desc": "calories, macros, grams",
-  "drawer.menuSimple": "Menú simple",
-  "drawer.menuSimple.desc": "només les combinacions",
   "menuSimple.intro": "El mateix generador, però sense calories ni macros ni grams — només la idea de què combinar cada dia. Si vols el detall complet, fes servir Menú complet.",
   "menuSimple.garbanzos": "Cigrons",
 
@@ -318,8 +306,6 @@ export default {
   "compra.irAMenus": "Ves a Menús",
   "listaCompra.cicloCompleto": "Cicle complet",
   "listaCompra.sinMenu": "Encara no hi ha cap menú. Quan en generis un, aquí surt el que cal comprar.",
-  "drawer.queTengo": "Què tinc?",
-  "despensa.titulo": "Rebost, nevera i congelador",
   "despensa.intro": "El que tens a casa, en grams aproximats (no cal pesar res). La llista de la compra del Menú complet et resta el que ja tens, i en marcar un àpat com a completat es descompta d'aquí. La verdura i la fruita s'apunten sense quantitat: només si en tens.",
   "despensa.anadir": "Afegeix un aliment",
   "despensa.anadirBoton": "Afegeix",
@@ -579,9 +565,7 @@ export default {
   "deleteAccount.sesionCaducada": "Per seguretat, torna a confirmar la teva identitat i torna-ho a provar.",
   "deleteAccount.noSeHaBorrado": "No s’ha pogut completar i no s’ha esborrat res. Comprova la connexió i torna-ho a provar.",
 
-  "perfilRoot.funcionPremium": "funció premium",
   "perfilRoot.premium": "Premium",
-  "perfilRoot.hazteremium": "Fes-te premium",
   "perfilRoot.descargarDatos": "Descarrega una còpia de les meves dades",
 
   "premiumNotice.verPremium": "Veure premium",
@@ -1010,12 +994,11 @@ export default {
   "terminos.leyAplicableTexto": "Aquests termes es regeixen per la legislació espanyola.",
   "terminos.volver": "← Torna a FoodDraft",
 
-  // Navegación por áreas (oct. 2026): nombres de las áreas, títulos de la cabecera y pestañas de la barra inferior
+  // Los nombres de las áreas y las pestañas de las barras de abajo
   "area.fooddraft": "FoodDraft",
+  "area.nutricion": "Nutrició",
   "area.cuerpo": "Cos",
-  "header.tuEntreno": "El teu entrenament",
-  "header.tuCuerpo": "El teu cos",
-  "header.tuCuenta": "El teu compte",
+  "barra.general": "General",
   "barra.menus": "Menús",
   "barra.compra": "Compra",
   "barra.queTengo": "Què tinc?",
@@ -1025,7 +1008,24 @@ export default {
   "barra.sueno": "Son",
   "barra.pasos": "Passos",
 
+  // El inicio (ui/inicio/): los iconos que no se llaman como su pantalla, y lo que se dice en voz alta de cada uno. «\u00AD» es un guion opcional: solo
+  // se ve si el nombre no cabe en su icono y se parte.
+  "cabecera.irAlInicio": "Ves a l’inici",
+  "inicio.combinaciones": "Combina\u00ADcions",
+  "inicio.menuDeHoy": "Menú d’avui",
+  "inicio.empezarEntreno": "Començar entrena\u00ADment",
+  "inicio.carpeta": "carpeta",
+  "inicio.accesoDirecto": "drecera",
+  "inicio.esPremium": "premium",
+  "inicio.seAcaba": "hi ha alguna cosa que s’acaba",
+
   // Los títulos de la flecha de volver («← Rutina») que no son ninguna pestaña, y la pregunta antes de perder algo a medias.
+  "pantalla.ajustes": "Ajustos",
+  "pantalla.repartoComidas.desc": "Quants àpats fas al dia, i quin pes té cadascun.",
+  "pantalla.menuCompleto": "Menú complet",
+  "pantalla.menuCompleto.desc": "calories, macros, grams",
+  "pantalla.menuSimple": "Menú simple",
+  "pantalla.menuSimple.desc": "només les combinacions",
   "pantalla.rutina": "Rutina",
   "pantalla.ejercicio": "Exercici",
   "pantalla.entreno": "Entrenament",
@@ -1956,7 +1956,6 @@ export default {
   "cuerpo.cons.faltaCorto": "Falta alguna cosa",
   "cuerpo.cons.faltaTres": "Tria tres coses diferents per a aquesta vista.",
   "cuerpo.cons.entreDos": "Entre {a} i {b}: {pista}",
-  "cuerpo.sueno.menu": "Son",
   "cuerpo.sueno.queTal": "Com va anar ahir a la nit?",
   "cuerpo.sueno.anoche": "Ahir a la nit",
   "cuerpo.sueno.nocheDel": "Nit que va acabar el {fecha}",

@@ -20,7 +20,7 @@ import { FUENTE_TEXTO } from "../estilos.js";
 
 export function FoodsView({ foods, ingredients, onEdit, onNew, onDelete, onNewFromPhoto, idioma }) {
   const [query, setQuery] = useRecordado("query", "");
-  // Igual que el menú lateral: cada categoría se expande de forma independiente, varias pueden
+  // Cada categoría se expande de forma independiente, varias pueden
   // estar abiertas a la vez (no es un acordeón de "una sola a la vez").
   const [expandido, setExpandido] = useRecordado("expandido", {});
   const fileInputRef = useRef(null);

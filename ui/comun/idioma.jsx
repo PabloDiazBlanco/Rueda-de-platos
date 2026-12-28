@@ -73,7 +73,7 @@ function FlagIcon({ lang, size = 20 }) {
   return null;
 }
 
-// ---------- Selector de idioma buscable, con banderas (Fase de menú lateral) ----------
+// ---------- Selector de idioma buscable, con banderas ----------
 // Sustituye a la fila de botones de idioma que había antes en Perfil — con 5 idiomas ya no cabían
 // bien en una fila, y esta forma escala sin rediseñar si se añaden más adelante. onChange se llama
 // al momento al elegir uno (no hace falta un botón "Guardar" aparte): igual que el interruptor de

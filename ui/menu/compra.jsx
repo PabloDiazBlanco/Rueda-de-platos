@@ -15,7 +15,7 @@ import { ListaCompraNeta } from "./lista-compra-neta.jsx";
 import { ListaCompraSimple } from "./lista-compra-simple.jsx";
 import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
 
-const NOMBRE = { completo: "drawer.menuCompleto", simple: "drawer.menuSimple" };
+const NOMBRE = { completo: "pantalla.menuCompleto", simple: "pantalla.menuSimple" };
 const tarjeta = { background: "var(--card)", border: "1px solid var(--line)", borderRadius: 12, padding: 14 };
 const boton = {
   fontFamily: FUENTE_TEXTO, fontSize: 12, fontWeight: 700, color: "var(--coffee)", background: "var(--coffee-soft)",

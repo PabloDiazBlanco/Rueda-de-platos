@@ -132,6 +132,9 @@ export function ProfileOnboarding({ onComplete, onSkip, idioma, anioDeclarado })
           />
         )}
         {paso === 4 && (
+          <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 13, fontWeight: 700, color: "var(--ink)", marginBottom: 4 }}>{t(idioma, "perfilView.repartoComidas.titulo")}</div>
+        )}
+        {paso === 4 && (
           <RepartoComidasFields
             presetId={presetId} presetActual={presetActual} pesos={pesos} setPesos={setPesos}
             onSelectPreset={selectPreset} sumaPesos={sumaPesos} repartoValido={repartoValido} idioma={idioma}

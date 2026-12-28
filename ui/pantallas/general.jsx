@@ -1,7 +1,8 @@
 // ---------- ui/pantallas/general.jsx ----------
-// Las pantallas que no son de ningún área: Perfil, Premium, Ajustes y Ayuda. Cómo funciona la tabla, en ui/pantallas.jsx.
+// Las pantallas que no son de ningún área: el inicio, Perfil, Premium, Ajustes y Ayuda. Cómo funciona la tabla, en ui/pantallas.jsx.
 import React from "react";
 import { nombreEjercicio } from "entreno-nombres";
+import { InicioView } from "../inicio/inicio.jsx";
 import { PerfilRaizView } from "../perfil/perfil-raiz.jsx";
 import { DatosView } from "../perfil/datos.jsx";
 import { ActividadDiariaView } from "../perfil/actividad.jsx";
@@ -14,6 +15,15 @@ import { CompartirView, FeedbackView } from "../ajustes/compartir.jsx";
 import { AvisoActividad } from "../entreno/aviso-actividad.jsx";
 
 export const PANTALLAS_GENERALES = {
+  // El punto rojo de «¿Qué tengo?» sale del mismo cálculo que el aviso que hay dentro: si está uno, está el otro. Cerrar el de dentro no lo apaga,
+  // porque lo que se acaba se sigue acabando.
+  inicio: ({ data, idioma, premium, empezar, menuCompleto, menuSimple, despensa }) => (
+    <InicioView
+      empezar={empezar} perfil={data.perfil} premium={premium} avisos={{ despensa: despensa.alertas.length > 0 }}
+      menuCompleto={menuCompleto} menuSimple={menuSimple} idioma={idioma}
+    />
+  ),
+
   perfil: ({ idioma, entrar }) => <PerfilRaizView entrar={entrar} idioma={idioma} />,
 
   "perfil-datos": ({ data, idioma, perfil }) => <DatosView perfil={data.perfil} onSave={perfil.savePerfil} idioma={idioma} />,

@@ -1,10 +1,13 @@
 // ---------- ui/marco/cabecera.jsx ----------
 // El marco común de la app: Shell (variables de color, tipografía y estilos de impresión), la
 // cabecera y el indicador de guardado.
-import React from "react";
-import { Check, CloudOff, Menu } from "lucide-react";
+import React, { useEffect, useRef } from "react";
+import { Check, CloudOff } from "lucide-react";
 import { t } from "i18n";
 import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
+import { useHoy } from "../comun/hoy.js";
+import { diaDeHoy } from "../menu/selector-dia.jsx";
+import { DibujoCasita } from "../inicio/dibujos.jsx";
 
 export function Shell({ children }) {
   return (
@@ -46,13 +49,8 @@ export function Shell({ children }) {
         "--macro-carb": "var(--coffee)",
         "--macro-carb-texto": "var(--coffee)",
         "--macro-carb-suave": "var(--coffee-soft)",
-        // Cristal de la barra inferior (ui/marco/barra-inferior.jsx): fondo de tarjeta al 60 % (con
-        // desenfoque detrás), borde verde oscuro translúcido y la cápsula de la pestaña activa. Era del
-        // 72 % hasta la parte estética (26-oct-2026): el usuario prefirió que se viera algo más lo de
-        // detrás. Sin `backdrop-filter`, o con «reducir transparencia», la barra usa --card, sólida.
-        "--cristal": "rgba(255,253,247,0.60)",
-        "--cristal-borde": "rgba(31,77,56,0.14)",
-        "--cristal-activo": "rgba(47,107,79,0.14)",
+        // El borde de lo que flota sobre un dibujo o sobre la pantalla: las barras de abajo y los botones del gimnasio.
+        "--borde-flotante": "rgba(31,77,56,0.14)",
         background: "var(--paper)",
         minHeight: "100%",
         fontFamily: FUENTE_TITULOS,
@@ -63,6 +61,8 @@ export function Shell({ children }) {
         * { box-sizing: border-box; }
         button { font-family: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
         input, select { font-family: ${FUENTE_TEXTO}; font-size: 16px; }
+        /* Lo que se trae a la vista (scrollIntoView, un campo al enfocarlo) no queda detrás de la cabecera fija. */
+        html { scroll-padding-top: 96px; }
         ::selection { background: var(--mustard); color: white; }
         @media (max-width: 480px) {
           main { padding-left: 14px !important; padding-right: 14px !important; }
@@ -73,59 +73,52 @@ export function Shell({ children }) {
   );
 }
 
-// `titulo`: clave i18n del título grande, que dice en qué área se está («Tu recetario», «Tu entreno»,
-// «Tu cuerpo» o «Tu cuenta» en la zona común; lo decide app.jsx con ui/marco/navegacion.js). `rotulo`, el
-// pequeño de arriba, es «FoodDraft», el nombre de la app, salvo en el área de entreno, que desde el
-// 26-oct-2026 se llama FitDraft (es una marca: no se traduce).
-// `estadoMotor`: lo que dice el motor de sincronización de los cambios que van por él (useEstadoMotor,
-// ui/estado/datos.js): desde R4 (S2b), también los datos principales.
-export function Header({ estadoMotor, idioma, onOpenMenu, titulo = "header.tuRecetario", rotulo = "FoodDraft" }) {
+// La cabecera de todas las pantallas: la casita para volver al inicio, el título de la pantalla y debajo cómo va el guardado. Se queda fija arriba:
+// en una lista larga la casita quedaría lejos. En el inicio no hay casita y, delante del guardado, está el día.
+// - `titulo`: la clave del título (`tituloDe`, ui/marco/navegacion.js). Es el único <h1>: ninguna pantalla repite el suyo por dentro.
+// - `visita`: cambia con cada pantalla (`useNavegacion`). Entonces el foco va al título, para que un lector de pantalla diga dónde se está.
+// - `onInicio`: la casita. Sin ella, es el inicio.
+// - `estadoMotor`: lo que dice el motor de sincronización de los cambios que van por él (useEstadoMotor, ui/estado/datos.js).
+export function Header({ titulo, visita, onInicio, estadoMotor, idioma }) {
+  const elTitulo = useRef(null);
+  const visitaAntes = useRef(visita);
+  useEffect(() => {
+    if (visitaAntes.current === visita) return;
+    visitaAntes.current = visita;
+    elTitulo.current.focus({ preventScroll: true });
+  }, [visita]);
   return (
     <header
       style={{
-        background: "var(--green-dark)",
-        color: "#fff",
-        padding: "22px 22px 26px",
-        position: "relative",
-        overflow: "hidden",
+        position: "sticky", top: 0, zIndex: 20, display: "flex", alignItems: "center", gap: 11, boxSizing: "border-box", minHeight: 76,
+        padding: "calc(12px + env(safe-area-inset-top)) 18px 14px", borderRadius: "0 0 26px 26px", background: "var(--green-dark)", color: "#fff",
       }}
     >
-      <div
-        style={{
-          position: "absolute",
-          right: -30,
-          top: -30,
-          width: 140,
-          height: 140,
-          borderRadius: "50%",
-          background: "rgba(255,255,255,0.05)",
-        }}
-      />
-      {/* Abre el menú lateral (ver DrawerMenu) — sustituye a la barra de pestañas de antes. Vive
-          en el propio Header porque este se pinta una sola vez fuera de <main>, así que el botón
-          queda accesible desde cualquier pantalla sin tener que repetirlo en cada una. */}
-      <button
-        onClick={onOpenMenu}
-        aria-label={t(idioma, "drawer.abrir")}
-        style={{
-          position: "absolute", top: 22, left: 22, zIndex: 2,
-          background: "rgba(255,255,255,0.12)", border: "none", borderRadius: 8,
-          padding: 7, display: "flex", cursor: "pointer",
-        }}
-      >
-        <Menu size={19} color="#fff" />
-      </button>
-      <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", position: "relative", paddingLeft: 42 }}>
-        <div>
-          <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 11, letterSpacing: 3, textTransform: "uppercase", opacity: 0.65, marginBottom: 4 }}>
-            {rotulo}
-          </div>
-          <h1 style={{ margin: 0, fontSize: 26, fontWeight: 400, letterSpacing: 0.3 }}>{t(idioma, titulo)}</h1>
+      {onInicio && (
+        <button
+          type="button"
+          onClick={onInicio}
+          aria-label={t(idioma, "cabecera.irAlInicio")}
+          style={{ flexShrink: 0, width: 44, height: 44, borderRadius: "50%", border: "none", padding: 0, background: "rgba(255,255,255,0.14)", color: "#fff", display: "grid", placeItems: "center" }}
+        >
+          <DibujoCasita />
+        </button>
+      )}
+      <div style={{ minWidth: 0 }}>
+        <h1 ref={elTitulo} tabIndex={-1} style={{ margin: 0, outline: "none", fontSize: onInicio ? 23 : 25, fontWeight: 400, lineHeight: 1.15 }}>{t(idioma, titulo)}</h1>
+        {/* El hueco de esta línea está siempre: si no, el título saltaría al aparecer «Guardado». */}
+        <div style={{ display: "flex", alignItems: "center", gap: 5, minHeight: 17, marginTop: 3, fontFamily: FUENTE_TEXTO, fontSize: 12.5, lineHeight: 1.3, color: "var(--green-soft)" }}>
+          {!onInicio && <DiaDeHoy idioma={idioma} />}
+          <SaveIndicator state={estadoGuardado(estadoMotor)} trasElDia={!onInicio} idioma={idioma} />
         </div>
-        <SaveIndicator state={estadoGuardado(estadoMotor)} idioma={idioma} />
       </div>
     </header>
   );
+}
+
+function DiaDeHoy({ idioma }) {
+  const hoy = useHoy(); // se pinta de nuevo a medianoche
+  return <span>{t(idioma, "dia." + diaDeHoy())} {Number(hoy.slice(8))}</span>;
 }
 
 // El indicador de guardado: lo que dice el motor de sincronización (R4). Lleva Cuerpo (desde S1b), los datos principales
@@ -147,32 +140,18 @@ export function estadoGuardado(estadoMotor) {
   return "idle";
 }
 
-function SaveIndicator({ state, idioma }) {
+function SaveIndicator({ state, trasElDia, idioma }) {
   const textos = { saving: "header.guardando", saved: "header.guardado", error: "header.sinGuardar", sinConexion: "header.sinConexion" };
-  const label = textos[state] ? t(idioma, textos[state]) : "";
-  if (!label) return <div style={{ width: 1 }} />;
+  if (!textos[state]) return null;
   const fuerte = state === "error" || state === "sinConexion";
   return (
-    <div
-      role="status"
-      style={{
-        fontFamily: FUENTE_TEXTO,
-        fontSize: 11,
-        opacity: fuerte ? 1 : 0.75,
-        fontWeight: fuerte ? 700 : undefined,
-        display: "flex",
-        alignItems: "center",
-        gap: 6,
-        // «Se guardará al volver la conexión» es largo: en un móvil estrecho pasa a dos líneas en vez de empujar el
-        // título.
-        maxWidth: 150,
-        textAlign: "right",
-        lineHeight: 1.3,
-      }}
-    >
-      {state === "saved" && <Check size={12} />}
-      {state === "sinConexion" && <CloudOff size={12} style={{ flexShrink: 0 }} />}
-      {label}
-    </div>
+    <>
+      {trasElDia && <span aria-hidden="true">·</span>}
+      <span role="status" style={{ display: "flex", alignItems: "center", gap: 5, fontWeight: fuerte ? 700 : undefined, color: fuerte ? "#fff" : undefined }}>
+        {state === "saved" && <Check size={12} aria-hidden="true" />}
+        {state === "sinConexion" && <CloudOff size={12} style={{ flexShrink: 0 }} aria-hidden="true" />}
+        {t(idioma, textos[state])}
+      </span>
+    </>
   );
 }

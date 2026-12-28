@@ -577,7 +577,7 @@ export function crearGrupos(mod, carga) {
     {
       // B2 (25-oct-2026): días del mes con todas las comidas marcadas y macros guardadas; «llegar» = al
       // menos el 90 % del objetivo del día. Objetivo: 150 g de proteína, 200 de carbohidratos y 70 de grasa.
-      grupo: "Resúmenes: cumplimiento de macros (B2)",
+      grupo: "Informes: cumplimiento de macros (B2)",
       casos: [
         {
           nombre: "3 días válidos: proteína 2 de 3 (67 %), carbohidratos 3 de 3, grasa 1 de 3; sin detalle e incompletos no cuentan",

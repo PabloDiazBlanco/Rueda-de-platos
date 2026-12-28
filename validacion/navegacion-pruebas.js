@@ -8,6 +8,9 @@ import {
 } from "pila-navegacion";
 import { CUENTAS_INICIALES, cuentasAlAbrir, queHacer, esToque, alTocar, alPedirIr, alCrear, alLlegar, alVencer } from "historia-pasos";
 import { tieneTraduccion, clavesDeIdioma, IDIOMAS_DISPONIBLES } from "i18n";
+import * as navegacion from "../ui/marco/navegacion.js";
+import { DIBUJOS } from "../ui/inicio/trazos.js";
+import { COLOR_ICONO } from "../ui/inicio/tema.js";
 import { useAtras, cerrarLaUltima, usePasosAbiertos } from "../ui/comun/atras.js";
 import { useHaCambiado } from "../ui/comun/a-medias.js";
 import { ConRecuerdo, useRecordado } from "../ui/comun/recordado.js";
@@ -19,22 +22,22 @@ const enClaves = (x) => (x !== null && typeof x === "object" ? x : { valor: x })
 const caso = (nombre, obtener, esperado) => ({ nombre, ejecutar: async () => comparar(enClaves(await obtener()), enClaves(esperado)) });
 
 // ---------- La pila ----------
-// menú → rutinas → la rutina r1, con la búsqueda y la altura de la lista apuntadas.
+// inicio → rutinas → la rutina r1, con la búsqueda y la altura de la lista apuntadas.
 function enLaRutina() {
-  let pila = empezar(pilaInicial("menu"), "rutinas", null, []);
+  let pila = empezar(pilaInicial("inicio"), "rutinas", null, []);
   pila = anotar(pila, { buscar: "press", soloPropias: true });
   return entrar(conScroll(pila, 340), "rutina", { id: "r1" });
 }
 const casosDeLaPila = [
   caso("Al abrir solo está la base, arriba del todo y sin nada apuntado", () => {
-    const paso = pasoActual(pilaInicial("menu"));
-    return { pasos: pilaInicial("menu").length, destino: paso.destino, params: paso.params, recuerdo: paso.recuerdo, scroll: paso.scroll };
-  }, { pasos: 1, destino: "menu", params: null, recuerdo: null, scroll: 0 }),
+    const paso = pasoActual(pilaInicial("inicio"));
+    return { pasos: pilaInicial("inicio").length, destino: paso.destino, params: paso.params, recuerdo: paso.recuerdo, scroll: paso.scroll };
+  }, { pasos: 1, destino: "inicio", params: null, recuerdo: null, scroll: 0 }),
   caso("Entrar añade un paso y volver lo quita; en la base, volver no hace nada", () => {
-    const base = pilaInicial("menu");
+    const base = pilaInicial("inicio");
     const dos = entrar(entrar(base, "rutinas"), "rutina", { id: "r1" });
     return { dos: linea(dos), una: linea(volver(dos)), ninguna: linea(volver(volver(dos))), enLaBase: volver(base) === base };
-  }, { dos: 'menu > rutinas > rutina{"id":"r1"}', una: "menu > rutinas", ninguna: "menu", enLaBase: true }),
+  }, { dos: 'inicio > rutinas > rutina{"id":"r1"}', una: "inicio > rutinas", ninguna: "inicio", enLaBase: true }),
   caso("Volver encuentra la pantalla como estaba: lo que apuntó y su altura", () => {
     const paso = pasoActual(volver(enLaRutina()));
     return { destino: paso.destino, buscar: paso.recuerdo.buscar, soloPropias: paso.recuerdo.soloPropias, scroll: paso.scroll };
@@ -42,52 +45,57 @@ const casosDeLaPila = [
   caso("Entrar donde ya se está no hace nada; con otros datos, sí", () => {
     const pila = enLaRutina();
     return { misma: entrar(pila, "rutina", { id: "r1" }) === pila, otra: linea(entrar(pila, "rutina", { id: "r2" })) };
-  }, { misma: true, otra: 'menu > rutinas > rutina{"id":"r1"} > rutina{"id":"r2"}' }),
+  }, { misma: true, otra: 'inicio > rutinas > rutina{"id":"r1"} > rutina{"id":"r2"}' }),
   caso("Una pestaña olvida lo recorrido y deja debajo de dónde cuelga la pantalla", () => {
     const pila = enLaRutina();
     return { raiz: linea(empezar(pila, "despensa", null, [])), colgada: linea(empezar(pila, "proteina", null, ["comidas", "macros"])) };
-  }, { raiz: "menu > despensa", colgada: "menu > comidas > macros > proteina" }),
+  }, { raiz: "inicio > despensa", colgada: "inicio > comidas > macros > proteina" }),
   caso("De una pestaña a otra, con los mismos pasos: se cambia", () =>
-    linea(empezar(empezar(pilaInicial("menu"), "peso", null, []), "sueno", null, [])),
-  "menu > sueno"),
+    linea(empezar(empezar(pilaInicial("inicio"), "peso", null, []), "sueno", null, [])),
+  "inicio > sueno"),
   caso("Tocar la pestaña en la que se está no hace nada, aunque la pantalla haya apuntado algo; lo que viene de un aviso, sí", () => {
-    const pila = anotar(empezar(pilaInicial("menu"), "menu", { dia: "2026-12-28" }, ["menus"]), { elegido: "Lunes" });
+    const pila = anotar(empezar(pilaInicial("inicio"), "menu", { dia: "2026-12-28" }, ["menus"]), { elegido: "Lunes" });
     const repetir = (opciones) => empezar(pila, "menu", { dia: "2026-12-28" }, ["menus"], opciones);
     const nueva = repetir({ deNuevo: true });
     return { misma: repetir() === pila, deNuevo: linea(nueva), limpia: pasoActual(nueva).recuerdo };
-  }, { misma: true, deNuevo: 'menu > menus > menu{"dia":"2026-12-28"}', limpia: null }),
+  }, { misma: true, deNuevo: 'inicio > menus > menu{"dia":"2026-12-28"}', limpia: null }),
+  caso("La casita quita todo lo que hay encima del inicio, que vuelve por donde iba; en él, no hace nada", () => {
+    const base = conScroll(pilaInicial("inicio"), 120);
+    const pila = empezar(entrar(entrar(base, "rutinas"), "rutina", { id: "r1" }), "inicio", null, []);
+    return { queda: linea(pila), scroll: pasoActual(pila).scroll, yaEstaba: empezar(base, "inicio", null, []) === base };
+  }, { queda: "inicio", scroll: 120, yaEstaba: true }),
   caso("Al terminar se corta hasta la pantalla de antes, que vuelve como estaba", () => {
     const pila = entrar(enLaRutina(), "ejercicio", { id: "e1" });
     const cortada = volverA(pila, "rutinas", null, []);
     return { cortada: linea(cortada), scroll: pasoActual(cortada).scroll, buscar: pasoActual(cortada).recuerdo.buscar };
-  }, { cortada: "menu > rutinas", scroll: 340, buscar: "press" }),
+  }, { cortada: "inicio > rutinas", scroll: 340, buscar: "press" }),
   caso("Al terminar, si esa pantalla no está debajo, se abre con lo suyo; y con datos nuevos, la que está se cambia", () => {
-    const enElEntreno = empezar(pilaInicial("menu"), "sesion", { id: "s1" }, ["historial"]);
+    const enElEntreno = empezar(pilaInicial("inicio"), "sesion", { id: "s1" }, ["historial"]);
     return {
-      noEsta: linea(volverA(pilaInicial("menu"), "sesion", { id: "s1" }, ["historial"])),
+      noEsta: linea(volverA(pilaInicial("inicio"), "sesion", { id: "s1" }, ["historial"])),
       conOtros: linea(volverA(entrar(enElEntreno, "ficha", { id: "e1" }), "sesion", { id: "s2" }, ["historial"])),
       conLosMismos: volverA(enElEntreno, "sesion", { id: "s1" }, ["historial"]) === enElEntreno,
       yaAhi: volverA(enElEntreno, "sesion", null, ["historial"]) === enElEntreno,
     };
-  }, { noEsta: 'menu > historial > sesion{"id":"s1"}', conOtros: 'menu > historial > sesion{"id":"s2"}', conLosMismos: true, yaAhi: true }),
+  }, { noEsta: 'inicio > historial > sesion{"id":"s1"}', conOtros: 'inicio > historial > sesion{"id":"s2"}', conLosMismos: true, yaAhi: true }),
   caso("Si está dos veces, se corta hasta la última", () =>
-    linea(volverA(["ficha", "sesion", "ficha", "nota"].reduce((p, d) => entrar(p, d), pilaInicial("menu")), "ficha", null, [])),
-  "menu > ficha > sesion > ficha"),
+    linea(volverA(["ficha", "sesion", "ficha", "nota"].reduce((p, d) => entrar(p, d), pilaInicial("inicio")), "ficha", null, [])),
+  "inicio > ficha > sesion > ficha"),
   caso("Al terminar en la base, se corta hasta ella, sin poner debajo de dónde cuelga", () =>
-    linea(volverA(enLaRutina(), "menu", null, ["menus"])),
-  "menu"),
+    linea(volverA(enLaRutina(), "inicio", null, [])),
+  "inicio"),
   caso("Con más de veinte pasos se olvida el más antiguo, nunca la base", () => {
-    let pila = pilaInicial("menu");
+    let pila = pilaInicial("inicio");
     for (let i = 1; i <= 20; i++) pila = entrar(pila, "ficha", { i });
     return { tope: TOPE_DE_PASOS, pasos: pila.length, base: pila[0].destino, segundo: pila[1].params.i, ultimo: pasoActual(pila).params.i };
-  }, { tope: 20, pasos: 20, base: "menu", segundo: 2, ultimo: 20 }),
+  }, { tope: 20, pasos: 20, base: "inicio", segundo: 2, ultimo: 20 }),
   caso("Al salir de la app (se repite el alta) queda solo la base, con lo suyo", () => {
-    const base = pilaInicial("menu");
+    const base = pilaInicial("inicio");
     const pila = entrar(anotar(base, { dia: "Martes" }), "rutinas");
     return { queda: linea(alInicio(pila)), dia: pasoActual(alInicio(pila)).recuerdo.dia, yaEstaba: alInicio(base) === base };
-  }, { queda: "menu", dia: "Martes", yaEstaba: true }),
+  }, { queda: "inicio", dia: "Martes", yaEstaba: true }),
   caso("Apuntar no cambia la pila de antes", () => {
-    const antes = pilaInicial("menu");
+    const antes = pilaInicial("inicio");
     anotar(antes, { a: 1 });
     conScroll(antes, 50);
     return { recuerdo: antes[0].recuerdo, scroll: antes[0].scroll };
@@ -349,24 +357,31 @@ const casosDeAtras = [
 const lista = (claves) => claves.join(", ");
 const repetidos = (claves) => claves.filter((c, i) => claves.indexOf(c) !== i);
 
-// Prefijos de las claves de i18n creadas para la navegación por áreas y el módulo de entreno (anexo B
+// Prefijos de las claves de i18n creadas para la navegación y el módulo de entreno (anexo B
 // del plan): todas deben existir en los cinco idiomas, porque en pantalla una que falte no se nota. También las de
 // «Antes de empezar» (consentimientos y edad mínima, etapa 2 de la auditoría) y las de la política de privacidad: un
 // texto legal que cae al español en otro idioma no informa a quien consiente.
 const PREFIJOS_NUEVOS = [
-  "area.", "barra.", "header.tuEntreno", "header.tuCuerpo", "header.tuCuenta", "entreno.", "musculo.", "equipo.",
+  "area.", "barra.", "cabecera.", "inicio.", "entreno.", "musculo.", "equipo.",
   "tipoEjercicio.", "tipoSerie.", "cuerpo.", "feedback.ejercicio", "fitdraft.", "antesDeEmpezar.",
   "perfilView.anioFueraDeRango", "ajustes.privacidad.", "privacidad.", "foto.", "premiumView.pendiente",
   "premiumView.avisoMetodos", "exportacion.", "avisoPolitica.", "pantalla.", "salir.", "compra.", "listaCompra.", "informes.", "etapas.",
 ];
 
-function casosDeLasTablas(destinos, { DESTINOS_NAV, BARRAS, AREAS, COMUNES, BASE, TITULO_COMUN, antepasadosDe, pestanaDe, barraDe, tituloDe, visibleCon }) {
+const MUJER = { sexo: "mujer" };
+const HOMBRE = { sexo: "hombre" };
+
+function casosDeLasTablas(destinos, { DESTINOS_NAV, BARRAS, ICONOS, DE_SERIE, BASE, antepasadosDe, pestanaDe, barraDe, tituloDe, iconosDe, conCandado }) {
+  const CLAVES = Object.keys(ICONOS);
   const PESTANAS = BARRAS.flatMap((b) => b.pestanas);
-  const enMenu = [...AREAS.flatMap((a) => a.menu), ...COMUNES];
+  const COLOCADOS = [...DE_SERIE.inicio, ...Object.values(DE_SERIE.carpetas).flat(), ...DE_SERIE.barra];
+  const claveDeBarra = (destino) => (barraDe(destino) || { clave: null }).clave;
+  const donde = (destino) => `${claveDeBarra(destino)} ${pestanaDe(destino)} ${antepasadosDe(destino).join(">")}`.trim();
+  const queSeVe = (claves, perfil) => iconosDe(claves, perfil).map((i) => i.clave);
   return [
     caso("Toda pantalla está descrita, y todo lo descrito es una pantalla", () => ({
       sinDescribir: lista(destinos.filter((d) => !DESTINOS_NAV[d])),
-      inexistentes: lista([...Object.keys(DESTINOS_NAV), ...PESTANAS.map((p) => p.destino), ...enMenu.map((m) => m.destino), BASE].filter((d) => !destinos.includes(d))),
+      inexistentes: lista([...Object.keys(DESTINOS_NAV), ...CLAVES.filter((c) => !ICONOS[c].carpeta).map((c) => ICONOS[c].destino), BASE].filter((d) => !destinos.includes(d))),
     }), { sinDescribir: "", inexistentes: "" }),
     caso("De quién cuelga cada una: existe, no da vueltas y acaba en una pantalla que no cuelga de ninguna", () => ({
       malPadre: lista(Object.keys(DESTINOS_NAV).filter((d) => DESTINOS_NAV[d].padre && !DESTINOS_NAV[DESTINOS_NAV[d].padre])),
@@ -378,38 +393,52 @@ function casosDeLasTablas(destinos, { DESTINOS_NAV, BARRAS, AREAS, COMUNES, BASE
         return !!actual;
       })),
     }), { malPadre: "", conLasDosCosas: "", conVueltas: "" }),
-    caso("Se puede llegar a toda pantalla que no cuelga de otra: desde su pestaña o desde el menú", () => {
-      const abribles = [...PESTANAS, ...enMenu].map((x) => x.destino);
-      return lista(Object.keys(DESTINOS_NAV).filter((d) => !DESTINOS_NAV[d].padre && !abribles.includes(d)));
+    caso("Se puede llegar desde el inicio a toda pantalla que no cuelga de otra: con su icono o con su pestaña", () => {
+      const abribles = [...COLOCADOS, ...PESTANAS].map((c) => ICONOS[c].destino);
+      return lista(Object.keys(DESTINOS_NAV).filter((d) => d !== BASE && !DESTINOS_NAV[d].padre && !abribles.includes(d)));
     }, ""),
-    caso("Las pestañas: sin repetir, cinco como mucho a la vez, y cada una resalta la suya", () => ({
-      repetidas: lista(repetidos(PESTANAS.map((p) => p.clave))),
-      desconocidas: lista(Object.values(DESTINOS_NAV).map((d) => d.pestana).filter((p) => p && !PESTANAS.some((x) => x.clave === p))),
-      malResaltada: lista(PESTANAS.filter((p) => pestanaDe(p.destino) !== p.clave).map((p) => p.clave)),
-      demasiadas: lista(BARRAS.filter((b) => ["mujer", "hombre"].some((sexo) => b.pestanas.filter((p) => visibleCon(p, { sexo })).length > 5)).map((b) => b.clave)),
-      barrasYAreas: lista(BARRAS.map((b) => b.clave)) === lista(AREAS.map((a) => a.clave)),
-    }), { repetidas: "", desconocidas: "", malResaltada: "", demasiadas: "", barrasYAreas: true }),
-    caso("Algunas conocidas: su barra, su pestaña, de quién cuelgan y su título", () => ({
-      proteina: `${barraDe("proteina")} ${pestanaDe("proteina")} ${antepasadosDe("proteina").join(">")}`,
-      menu: `${barraDe("menu")} ${pestanaDe("menu")} ${antepasadosDe("menu").join(">")}`,
-      peso: `${barraDe("perfil-peso")} ${pestanaDe("perfil-peso")} ${antepasadosDe("perfil-peso").length}`,
-      ajustes: `${barraDe("ajustes")} ${pestanaDe("ajustes")} ${antepasadosDe("ajustes").length}`,
-      // Raíces sin pestaña propia: resaltan la de Platos, donde están sus tarjetas, y no llevan nada debajo.
-      cocinar: `${pestanaDe("cocinar")} ${antepasadosDe("cocinar").length}`,
-      limpieza: `${pestanaDe("compra-limpieza")} ${antepasadosDe("compra-limpieza").join(">")}`,
-      objetivos: `${barraDe("perfil-objetivos")} ${pestanaDe("perfil-objetivos")} ${antepasadosDe("perfil-objetivos").join(">")}`,
-      informe: `${barraDe("informes-entreno")} ${pestanaDe("informes-entreno")} ${antepasadosDe("informes-entreno").join(">")}`,
-      titulo: tituloDe("entreno-rutina"),
+    caso("Los iconos: los que se colocan existen y no se repiten, ninguno se queda sin sitio y todos tienen su dibujo y su color", () => ({
+      desconocidos: lista([...COLOCADOS, ...PESTANAS].filter((c) => !ICONOS[c])),
+      repetidos: lista([...repetidos(COLOCADOS), ...repetidos(PESTANAS)]),
+      sinSitio: lista(CLAVES.filter((c) => !COLOCADOS.includes(c) && !PESTANAS.includes(c))),
+      sinDibujo: lista(CLAVES.filter((c) => !ICONOS[c].carpeta && !DIBUJOS[ICONOS[c].dibujo])),
+      sinColor: lista([...DE_SERIE.inicio, ...Object.values(DE_SERIE.carpetas).flat()].filter((c) => !ICONOS[c].carpeta && !COLOR_ICONO[ICONOS[c].dibujo])),
+      carpetas: lista(CLAVES.filter((c) => ICONOS[c].carpeta)) === lista(Object.keys(DE_SERIE.carpetas)),
+    }), { desconocidos: "", repetidos: "", sinSitio: "", sinDibujo: "", sinColor: "", carpetas: true }),
+    // Se guardarán en la cuenta (el orden que elija cada persona): cambiar una descolocaría el inicio de quien ya la tenga. Una nueva se añade aquí.
+    caso("Las claves de los iconos no cambian nunca", () => lista(CLAVES), "nutricion, fitdraft, cuerpo, menus, que-tengo, compra, que-cocino, platos, combinaciones, catalogo, "
+      + "entrenar, rutinas, ejercicios, historial, progreso, peso, sueno, pasos, periodo, informes, cruzados, constructor, premium, perfil, ajustes, ayuda, a-menu-hoy, a-empezar-entreno"),
+    caso("Período solo se ve con perfil de mujer, y sin él los demás corren un sitio", () => ({
+      mujer: lista(queSeVe(DE_SERIE.inicio, MUJER)), hombre: lista(queSeVe(DE_SERIE.inicio, HOMBRE)), sinPerfil: queSeVe(["periodo"], null).length,
     }), {
-      proteina: "fooddraft platos config-root>macros-root", menu: "fooddraft menus menus-root", peso: "cuerpo peso 0", ajustes: "null null 0",
-      cocinar: "platos 0", limpieza: "compra compra", objetivos: "null null perfil", informe: "informes informes informes", titulo: "pantalla.rutina",
+      mujer: "nutricion, fitdraft, cuerpo, informes, periodo, premium, a-menu-hoy, a-empezar-entreno",
+      hombre: "nutricion, fitdraft, cuerpo, informes, premium, a-menu-hoy, a-empezar-entreno", sinPerfil: 0,
+    }),
+    caso("Cada icono se llama como su pantalla, salvo los que dicen otra cosa", () => lista(iconosDe(["menus", "a-menu-hoy", "cuerpo"], HOMBRE).map((i) => i.etiqueta)),
+      "barra.menus, inicio.menuDeHoy, area.cuerpo"),
+    caso("El candado: solo en lo premium, y solo cuando ya se sabe que no se tiene", () => ({
+      no: conCandado(ICONOS.peso, { active: false, sabido: true }), si: conCandado(ICONOS.peso, { active: true, sabido: true }),
+      aunNoSeSabe: conCandado(ICONOS.peso, { active: false, sabido: false }), gratis: conCandado(ICONOS.sueno, { active: false, sabido: true }),
+      cuales: lista(CLAVES.filter((c) => conCandado(ICONOS[c], { active: false, sabido: true }))),
+    }), { no: true, si: false, aunNoSeSabe: false, gratis: false, cuales: "que-cocino, peso, cruzados, constructor" }),
+    caso("Las pestañas: cinco como mucho, y cada una resalta la suya", () => ({
+      desconocidas: lista(Object.values(DESTINOS_NAV).map((d) => d.pestana).filter((p) => p && !PESTANAS.includes(p))),
+      malResaltada: lista(PESTANAS.filter((c) => !DE_SERIE.barra.includes(c) && pestanaDe(ICONOS[c].destino) !== c)),
+      demasiadas: lista(BARRAS.filter((b) => b.pestanas.length > 5).map((b) => b.clave)),
+    }), { desconocidas: "", malResaltada: "", demasiadas: "" }),
+    caso("Algunas conocidas: su barra, su pestaña, de quién cuelgan y su título", () => ({
+      inicio: donde("inicio"), proteina: donde("proteina"), menu: donde("menu"), peso: donde("perfil-peso"),
+      // Sin barra: el perfil y lo suyo, y Período, que va suelto.
+      ajustes: donde("ajustes"), objetivos: donde("perfil-objetivos"), periodo: donde("cuerpo-periodo"),
+      // Raíces sin pestaña propia: resaltan la de Platos, donde están sus tarjetas, y no llevan nada debajo.
+      cocinar: donde("cocinar"), limpieza: donde("compra-limpieza"), informe: donde("informes-entreno"), titulo: tituloDe("entreno-rutina"),
+    }), {
+      inicio: "general null", proteina: "nutricion platos config-root>macros-root", menu: "nutricion menus menus-root", peso: "cuerpo peso",
+      ajustes: "null null", objetivos: "null null perfil", periodo: "null null",
+      cocinar: "nutricion platos", limpieza: "nutricion compra compra", informe: "informes informes informes", titulo: "pantalla.rutina",
     }),
     caso("Traducciones completas de lo nuevo (navegación y prefijos nuevos, cinco idiomas)", () => {
-      const deNavegacion = [
-        TITULO_COMUN,
-        ...Object.values(DESTINOS_NAV).map((d) => d.titulo),
-        ...[...BARRAS, ...AREAS, ...PESTANAS, ...enMenu].flatMap((x) => [x.etiqueta, x.titulo, x.etiquetaPremium].filter(Boolean)),
-      ];
+      const deNavegacion = [...Object.values(DESTINOS_NAV).map((d) => d.titulo), ...[...BARRAS, ...iconosDe(CLAVES, MUJER)].map((x) => x.etiqueta)];
       const porPrefijo = clavesDeIdioma("es").filter((k) => PREFIJOS_NUEVOS.some((p) => k.startsWith(p)));
       const claves = [...new Set([...deNavegacion, ...porPrefijo])];
       return lista(IDIOMAS_DISPONIBLES.flatMap(({ key }) => claves.filter((clave) => !tieneTraduccion(key, clave)).map((clave) => `${key}:${clave}`)));
@@ -417,8 +446,8 @@ function casosDeLasTablas(destinos, { DESTINOS_NAV, BARRAS, AREAS, COMUNES, BASE
   ];
 }
 
-// Las pantallas y sus tablas salen de la interfaz ya cargada (app.jsx): llevan iconos, y esta página no los tiene por su cuenta.
-export const gruposNavegacion = ({ DESTINOS, navegacion }) => [
+// Las pantallas que existen salen de la interfaz ya cargada (app.jsx); sus tablas son un archivo sin JSX y se leen directamente.
+export const gruposNavegacion = ({ DESTINOS }) => [
   { grupo: "Navegación", casos: casosDeLasTablas(DESTINOS, navegacion) },
   { grupo: "Navegación: los pasos dados", casos: casosDeLaPila },
   { grupo: "Navegación: el «atrás» del navegador", casos: casosDeLaHistoria },

@@ -1211,7 +1211,7 @@ function FlagIcon({ lang, size = 20 }) {
 // ---------- Selector de idioma (bienvenida/login) ----------
 // Solo cambia el idioma de estas pantallas de antes de iniciar sesión (y se recuerda en
 // localStorage vía guardarIdiomaLocal, ver logica/i18n.js) — una vez dentro de la app con sesión
-// iniciada, manda perfil.idioma, elegible también desde Perfil (Ajustes, en el menú lateral).
+// iniciada, manda perfil.idioma, elegible también desde Ajustes.
 function IdiomaSwitch({ idioma, onChange }) {
   return (
     <div style={{ position: "absolute", top: 14, right: 14, display: "flex", gap: 5 }}>

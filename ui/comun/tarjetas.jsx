@@ -5,9 +5,10 @@ import React from "react";
 import { Plus, AlertCircle, ChevronRight } from "lucide-react";
 import { t } from "i18n";
 import { FUENTE_TEXTO } from "../estilos.js";
+import { Candado } from "../inicio/icono.jsx";
 
-// Rejilla de tarjetas grandes: se reutiliza tanto para el nivel 2 (Macros / Comidas especiales /
-// Combinaciones / Alimentos) como para el nivel 3 (las categorías dentro de cada grupo).
+// Rejilla de tarjetas grandes: las de Menús, Platos, Informes y Perfil, y las categorías dentro de Macros y de Comidas especiales.
+// `candado`: si la tarjeta lo lleva, lo que quiere decir («premium»), que es como se lee en voz alta.
 export function BigCardGrid({ cards, onSelect }) {
   return (
     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
@@ -17,12 +18,16 @@ export function BigCardGrid({ cards, onSelect }) {
           <button
             key={c.key}
             onClick={() => onSelect(c.key)}
+            aria-label={c.candado ? [c.label, c.candado, c.desc].join(", ") : undefined}
             style={{
               cursor: "pointer", background: "var(--card)", border: "1px solid var(--line)", borderRadius: 12,
               padding: "18px 12px", textAlign: "center", fontFamily: FUENTE_TEXTO,
             }}
           >
-            <Icon size={24} color={c.color} style={{ marginBottom: 6 }} />
+            <span style={{ position: "relative", display: "inline-block", marginBottom: 6 }}>
+              <Icon size={24} color={c.color} style={{ display: "block" }} />
+              {c.candado && <Candado size={20} fuera={14} debajo={2} />}
+            </span>
             <div style={{ fontSize: 13.5, fontWeight: 700, color: c.color }}>{c.label}</div>
             {c.desc && <div style={{ fontSize: 10.5, color: "var(--ink-soft)", marginTop: 2 }}>{c.desc}</div>}
           </button>

@@ -1,7 +1,7 @@
 // ---------- ui/entreno/sesion.jsx ----------
 // El entreno en curso (diseño, §4.2): la pantalla que más importa. No es una pestaña sino una capa a
 // pantalla completa (z-index 45, como el interior de la nevera), con su propia barra arriba y sin
-// cabecera ni menú, para que un toque sin querer en ☰ no saque a nadie de la sesión. ˅ la minimiza
+// cabecera ni barra, para que un toque sin querer en la casita no saque a nadie de la sesión. ˅ la minimiza
 // (queda la pastilla «Entreno en curso» en cualquier pantalla) y «Terminar» lleva al resumen final.
 //
 // Reglas de oro de la tabla (las pone en práctica fila-serie.jsx): «anterior» = lo de la última vez,

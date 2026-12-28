@@ -112,7 +112,6 @@ export default {
   "error.sinConexion": "Non hai conexión. Comproba a túa conexión a internet e téntao de novo.",
 
   "tab.perfil": "Perfil",
-  "header.tuRecetario": "O teu receitario",
   "header.guardando": "Gardando…",
   "header.guardado": "Gardado",
   "header.sinGuardar": "Sen gardar",
@@ -175,17 +174,6 @@ export default {
   "perfil.notificaciones.error.token-failed": "Non se puideron activar as notificacións. Téntao de novo.",
   "perfil.notificaciones.error.generico": "Non se puideron activar as notificacións. Téntao de novo.",
 
-  "drawer.abrir": "Abrir menú",
-  "drawer.cerrar": "Pechar menú",
-  "drawer.ajustes": "Axustes",
-  "drawer.repartoComidas.desc": "Cantas comidas fas ao día, e que peso ten cada unha.",
-  "drawer.registroPeso": "Rexistro de peso",
-  "drawer.expandir": "Amosar opcións",
-  "drawer.colapsar": "Agochar opcións",
-  "drawer.menuCompleto": "Menú completo",
-  "drawer.menuCompleto.desc": "calorías, macros, gramos",
-  "drawer.menuSimple": "Menú simple",
-  "drawer.menuSimple.desc": "só as combinacións",
   "menuSimple.intro": "O mesmo xerador, pero sen calorías nin macros nin gramos — só a idea de que combinar cada día. Se queres o detalle completo, usa Menú completo.",
   "menuSimple.garbanzos": "Garavanzos",
 
@@ -318,8 +306,6 @@ export default {
   "compra.irAMenus": "Ir a Menús",
   "listaCompra.cicloCompleto": "Ciclo completo",
   "listaCompra.sinMenu": "Aínda non hai ningún menú. Cando xeres un, aquí sae o que hai que mercar.",
-  "drawer.queTengo": "Que teño?",
-  "despensa.titulo": "Despensa, neveira e conxelador",
   "despensa.intro": "O que tes na casa, en gramos aproximados (non fai falta pesar nada). A lista da compra do Menú completo réstache o que xa tes, e ao marcar unha comida como completada descóntase de aquí. A verdura e a froita apúntanse sen cantidade: só se as tes.",
   "despensa.anadir": "Engadir alimento",
   "despensa.anadirBoton": "Engadir",
@@ -579,9 +565,7 @@ export default {
   "deleteAccount.sesionCaducada": "Por seguridade, volve confirmar a túa identidade e téntao de novo.",
   "deleteAccount.noSeHaBorrado": "Non se puido completar e non se borrou nada. Comproba a conexión e téntao de novo.",
 
-  "perfilRoot.funcionPremium": "función premium",
   "perfilRoot.premium": "Premium",
-  "perfilRoot.hazteremium": "Faite premium",
   "perfilRoot.descargarDatos": "Descargar unha copia dos meus datos",
 
   "premiumNotice.verPremium": "Ver premium",
@@ -1010,12 +994,11 @@ export default {
   "terminos.leyAplicableTexto": "Estes termos réxense pola lexislación española.",
   "terminos.volver": "← Volver a FoodDraft",
 
-  // Navegación por áreas (oct. 2026): nombres de las áreas, títulos de la cabecera y pestañas de la barra inferior
+  // Los nombres de las áreas y las pestañas de las barras de abajo
   "area.fooddraft": "FoodDraft",
+  "area.nutricion": "Nutrición",
   "area.cuerpo": "Corpo",
-  "header.tuEntreno": "O teu adestramento",
-  "header.tuCuerpo": "O teu corpo",
-  "header.tuCuenta": "A túa conta",
+  "barra.general": "Xeral",
   "barra.menus": "Menús",
   "barra.compra": "Compra",
   "barra.queTengo": "Que teño?",
@@ -1025,7 +1008,24 @@ export default {
   "barra.sueno": "Sono",
   "barra.pasos": "Pasos",
 
+  // El inicio (ui/inicio/): los iconos que no se llaman como su pantalla, y lo que se dice en voz alta de cada uno. «\u00AD» es un guion opcional: solo
+  // se ve si el nombre no cabe en su icono y se parte.
+  "cabecera.irAlInicio": "Ir ao inicio",
+  "inicio.combinaciones": "Combina\u00ADcións",
+  "inicio.menuDeHoy": "Menú de hoxe",
+  "inicio.empezarEntreno": "Comezar a adestrar",
+  "inicio.carpeta": "cartafol",
+  "inicio.accesoDirecto": "atallo",
+  "inicio.esPremium": "premium",
+  "inicio.seAcaba": "hai algo que se acaba",
+
   // Los títulos de la flecha de volver («← Rutina») que no son ninguna pestaña, y la pregunta antes de perder algo a medias.
+  "pantalla.ajustes": "Axustes",
+  "pantalla.repartoComidas.desc": "Cantas comidas fas ao día, e que peso ten cada unha.",
+  "pantalla.menuCompleto": "Menú completo",
+  "pantalla.menuCompleto.desc": "calorías, macros, gramos",
+  "pantalla.menuSimple": "Menú simple",
+  "pantalla.menuSimple.desc": "só as combinacións",
   "pantalla.rutina": "Rutina",
   "pantalla.ejercicio": "Exercicio",
   "pantalla.entreno": "Adestramento",
@@ -1956,7 +1956,6 @@ export default {
   "cuerpo.cons.faltaCorto": "Falta algo",
   "cuerpo.cons.faltaTres": "Escolle tres cousas distintas para esta vista.",
   "cuerpo.cons.entreDos": "Entre {a} e {b}: {pista}",
-  "cuerpo.sueno.menu": "Sono",
   "cuerpo.sueno.queTal": "Que tal onte á noite?",
   "cuerpo.sueno.anoche": "Onte á noite",
   "cuerpo.sueno.nocheDel": "Noite que rematou o {fecha}",

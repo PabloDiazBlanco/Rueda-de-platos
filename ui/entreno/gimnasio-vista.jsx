@@ -47,7 +47,7 @@ export function leerVista() {
 export function SelectorVista({ vista, onCambiar, idioma, flotante }) {
   return (
     <div role="group" aria-label={t(idioma, "fitdraft.vista.etiqueta")} style={{
-      display: "inline-flex", gap: 2, padding: 2, borderRadius: 999, border: "1px solid var(--cristal-borde)",
+      display: "inline-flex", gap: 2, padding: 2, borderRadius: 999, border: "1px solid var(--borde-flotante)",
       background: flotante ? "rgba(255,253,247,0.9)" : "var(--card)", boxShadow: flotante ? "0 2px 8px rgba(31,77,56,0.1)" : "none",
     }}>
       {["dibujo", "lista"].map((v) => (
@@ -64,7 +64,7 @@ export function SelectorVista({ vista, onCambiar, idioma, flotante }) {
 
 const botonFlotante = (activo) => ({
   display: "inline-flex", alignItems: "center", gap: 5, minHeight: 36, padding: "6px 11px", borderRadius: 999, cursor: "pointer",
-  border: "1px solid var(--cristal-borde)", boxShadow: "0 2px 8px rgba(31,77,56,0.1)", fontFamily: FUENTE_TEXTO, fontSize: 12, fontWeight: 700,
+  border: "1px solid var(--borde-flotante)", boxShadow: "0 2px 8px rgba(31,77,56,0.1)", fontFamily: FUENTE_TEXTO, fontSize: 12, fontWeight: 700,
   background: activo ? "var(--green-dark)" : "rgba(255,253,247,0.92)", color: activo ? "#fff" : "var(--green-dark)",
 });
 
@@ -118,7 +118,7 @@ export function VistaGimnasio({ entreno, idioma, entrar, empezar, onVista }) {
   const genero = avatarDePerfil(entreno.perfil);
 
   // Dónde empieza el dibujo: justo debajo de la cabecera (la vista ocupa la pantalla hasta abajo, y la barra
-  // de cristal flota encima, como en la maqueta).
+  // flota encima, como en la maqueta).
   useEffect(() => {
     function medir() {
       const main = marcaRef.current && marcaRef.current.closest("main");
@@ -245,7 +245,7 @@ export function VistaGimnasio({ entreno, idioma, entrar, empezar, onVista }) {
               <Layers size={17} />
             </button>
             {!pasear && (
-              <div style={{ display: "flex", flexDirection: "column", borderRadius: 12, overflow: "hidden", border: "1px solid var(--cristal-borde)", boxShadow: "0 2px 8px rgba(31,77,56,0.1)" }}>
+              <div style={{ display: "flex", flexDirection: "column", borderRadius: 12, overflow: "hidden", border: "1px solid var(--borde-flotante)", boxShadow: "0 2px 8px rgba(31,77,56,0.1)" }}>
                 <button onClick={() => mapa.current && mapa.current.zoom(1.6)} aria-label={t(idioma, "fitdraft.acercar")} style={{ width: 36, height: 36, border: "none", background: "rgba(255,253,247,0.92)", color: "var(--green-dark)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}><Plus size={17} /></button>
                 <button onClick={() => mapa.current && mapa.current.zoom(1 / 1.6)} aria-label={t(idioma, "fitdraft.alejar")} style={{ width: 36, height: 36, border: "none", borderTop: "1px solid var(--line)", background: "rgba(255,253,247,0.92)", color: "var(--green-dark)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}><Minus size={17} /></button>
               </div>

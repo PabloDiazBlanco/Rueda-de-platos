@@ -14,7 +14,7 @@ import { t } from "i18n";
 import { ZONAS } from "despensa";
 import { fechaISO } from "peso";
 import { SectionIntro } from "../comun/tarjetas.jsx";
-import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
+import { FUENTE_TEXTO } from "../estilos.js";
 import { VistaDibujo } from "./cocina.jsx";
 import { VistaLista } from "./lista.jsx";
 import { AnadirAlimentoModal } from "./anadir.jsx";
@@ -118,9 +118,6 @@ export function DespensaView({ data, despensa, idioma, onIrACocinar }) {
 
   return (
     <>
-      <h2 style={{ fontFamily: FUENTE_TITULOS, fontSize: 20, fontWeight: 400, color: "var(--green-dark)", margin: "0 0 4px" }}>
-        {t(idioma, "despensa.titulo")}
-      </h2>
       <SectionIntro text={t(idioma, "despensa.intro")} />
 
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap", marginBottom: 16 }}>
