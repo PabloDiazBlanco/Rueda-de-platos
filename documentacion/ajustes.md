@@ -61,7 +61,7 @@ en los cinco idiomas y los compara con el índice.
   creyó que ya estaba hecho no tiene por qué volver a entrar allí.
 - **El archivo del permiso se llama `periodo.jsx`** porque por ese nombre lo reconoce el servidor para no escribirlo nunca (`backend.md`). Con otro,
   se quedaría sin esa segunda barrera; lo comprueba `validacion/`.
-- **El recordatorio de pesaje llega también sin Premium**: el servidor no lo mira. Lo que no se puede es apuntar el peso, y la fila lo dice.
+- **El recordatorio de pesaje no llega sin Premium**: el servidor no lo manda (`backend.md`), y la fila lo dice. El interruptor se puede tocar igual.
 - **Al recibir los avisos en este aparato**, la fila que se ha tocado desaparece y en su sitio queda «Listo…», con el foco si se había perdido.
 - **Sin perfil** (quien se salta el alta) no sale el avatar, ni en el buscador: elegirlo guardaría un perfil a medias.
 - **Un idioma que esta copia de la app no conoce** sale como español (`idiomaPuesto`), que es en lo que se ven entonces los textos.

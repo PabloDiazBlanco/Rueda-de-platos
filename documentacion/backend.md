@@ -27,7 +27,7 @@ fuera del despliegue. `functions/borrarCuenta.js` no es una función sino lo com
 | `stripeWebhook` | HTTP (lo llama Stripe) | Única pieza que escribe `users/{uid}.premium`; verifica la firma de Stripe |
 | `createCheckoutSession` / `createPortalSession` | callable | Devuelven la URL de pago o de gestión de la suscripción |
 | `analyzeFoodPhoto` / `suggestRecipes` | callable | Gemini con premium + cuota (ver `ia.md`) |
-| `sendWeighInReminders` | programada, 09:00 Europe/Madrid | Push diario de recordatorio de pesaje a quien le toca ese día, a todos sus aparatos. Lee solo los buzones con el recordatorio activado y decide con lo que traen; solo abre `data-v1` si el buzón es de una app sin actualizar o está a medias |
+| `sendWeighInReminders` | programada, 09:00 Europe/Madrid | Push diario de recordatorio de pesaje a quien le toca ese día y tiene Premium, a todos sus aparatos. Lee solo los buzones con el recordatorio activado y decide con lo que traen; solo abre `data-v1` si el buzón es de una app sin actualizar o está a medias |
 | `deleteAccount` | callable | Elimina la cuenta de verdad: cancela la suscripción de Stripe, borra `users/{uid}` entero (`recursiveDelete`) y la cuenta de Auth. La llama `window.deleteAccount` tras reautenticar |
 | `sendDefrostReminders` | programada, 21:30 Europe/Madrid | Push «revisa las comidas de mañana por si tienes que descongelar algo o comprar» a quien tenga el aviso activado (C8, gratis). Solo lee los buzones con ese aviso activado: ningún dato de la cuenta |
 | `registrarError` | callable, sin sesión | Escribe en los registros de Google Cloud un aviso pequeño de un fallo de la app, sin decir de quién es («Registro de errores y alertas», abajo). La llama `window.registrarError` |
@@ -138,7 +138,7 @@ fuera del despliegue. `functions/borrarCuenta.js` no es una función sino lo com
 - **Gratis**: generador de menús, objetivos, catálogo, Menú simple, lista de la compra, despensa, todo el
   entreno (sin límites: rutinas, ejercicios propios, historial, gráficas, récords e importar), el
   resumen mensual (nutrición y entreno), sueño, pasos, período y «Descargar mis datos» (es un derecho: nunca premium).
-- **Premium**: seguimiento de peso (y con él el apartado de peso del resumen), las funciones de Gemini y los
+- **Premium**: seguimiento de peso (y con él el apartado de peso del resumen y el recordatorio de pesaje), las funciones de Gemini y los
   informes cruzados y el constructor del área Cuerpo.
 
 ## Eliminar la cuenta
@@ -329,11 +329,16 @@ repositorio: es un documento interno. Aquí, solo cómo funciona el script.
   siguiente aviso, con una línea `WARNING` por aparato. Si en toda la pasada no ha salido **ninguno** y alguno ha fallado,
   una `ERROR` al final («…: no ha salido ningún aviso…», `avisarSiNoHaSalidoNinguno`), que es la que manda un correo
   («Registro de errores y alertas», abajo). El día del pesaje es el de la ejecución programada (`scheduleTime`), no el del reloj.
+- **El de pesaje, solo con Premium** (`tienePremium`, en `sendWeighInReminders.js`): sin él no se puede apuntar el peso. Mira
+  `users/{uid}.premium.active`, como las demás funciones, y solo de quien ese día lo recibiría: una lectura más por aviso, no por
+  cuenta. No va en el buzón porque lo escribe la app, y así vale desde el día en que empieza o se acaba. No apaga el interruptor:
+  si se hace Premium, el aviso vuelve solo. Si no se puede leer, **se avisa** (peor es dejar sin él a quien paga), con una línea
+  `WARNING`; si no se ha podido leer de nadie, una `ERROR` al final. El de descongelar es gratis y no mira nada de esto.
 - **Registro de diagnóstico, a propósito**: cada ejecución deja, al final (con páginas, el total no se sabe hasta
   leer la última), una línea con cuántas cuentas tocaban («Recordatorio de pesaje: N candidato(s) con el
   recordatorio activado (A decidido(s) con el buzón y B abriendo sus datos)», «Aviso para descongelar: N
   buzón(es)…») y, por cuenta, el uid y por qué se envía («enviado a N de M aparato(s)») o se omite («…, se
-  omite»); en el pesaje, con «(según el buzón)» o «(según sus datos)». Cuando «abriendo sus datos» se quede en 0
+  omite»); en el pesaje, con «(según el buzón)» o «(según sus datos)», o «sin Premium, se omite». Cuando «abriendo sus datos» se quede en 0
   de forma estable, ya no quedan buzones de antes. Si falta un índice, una línea de aviso (`WARNING`) «falta el
   índice de «pesaje»…» (plan B, abajo); si hay que volver a pedir una página, otra «fallo pasajero al leer una
   página de buzones…». Sin datos de salud. Se consulta en Google Cloud → Logging → Explorador de registros,
@@ -343,7 +348,7 @@ repositorio: es un documento interno. Aquí, solo cómo funciona el script.
   documento y cada página que se pide), que los tokens caducados o inválidos salen y que un fallo pasajero no
   quita a nadie; la escala (páginas de 2, tandas de 2, el plan B al principio y a mitad, el reintento de una
   página tras un fallo pasajero) y los dos caminos del pesaje (con los datos en el buzón no se abre `data-v1`; sin
-  ellos, o con «sin seguimiento», sí; y deciden igual). Las funciones no se
+  ellos, o con «sin seguimiento», sí; y deciden igual) y su Premium (con él, sin él, caducado, pendiente y sin poder leerlo). Las funciones no se
   pueden desplegar en el proyecto de pruebas, así que esta es su prueba antes de producción.
 
 ### Escala e índices (tanda B)
@@ -411,6 +416,12 @@ Con unas pocas cuentas daba igual; con miles, se quedaría sin memoria o lanzar�
    funciones de antes tampoco rompe nada (ignoran los campos nuevos y siguen abriendo `data-v1`).
 4. **La app**: `git push`. Desde ahí, cada cuenta pasa sola al camino del buzón la primera vez que abre la app
    nueva con el recordatorio activado.
+
+### Orden de publicación del pesaje solo con Premium
+
+Primero la función (`firebase deploy --only functions:sendWeighInReminders --project prod`) y después la app: Ajustes dice que sin
+Premium el recordatorio no llega, y con la función de antes no sería cierto. Al revés no se rompe nada. No hay reglas ni índices que
+publicar, y la app de antes funciona igual con la función nueva.
 
 ### Paso del token de antes al buzón (R8)
 
