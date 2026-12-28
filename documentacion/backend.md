@@ -460,7 +460,7 @@ borran solos a los 30 días, y dos alertas que los leen mandan un correo a quien
 - **Nunca escribe** quién es, las cabeceras (la IP, el navegador entero), el mensaje del error ni lo recibido tal cual. Un
   campo que no conoce, o sin su forma, se tira y el resto se escribe. La forma es estricta para que no quepan un texto, un
   peso o un uid, pero no es una lista: una sola palabra en minúsculas pasa por `causa`. Las listas cerradas le tocan a la
-  app; esto es la segunda barrera. `lugar` se tira también si es del período (`logica/periodo.js`, `ui/cuerpo/periodo.jsx`, `ui/ajustes/permiso-periodo.jsx`):
+  app; esto es la segunda barrera. `lugar` se tira también si es del período (`logica/periodo.js`, `ui/cuerpo/periodo.jsx`, `ui/ajustes/periodo.jsx`):
   diría que en ese aparato se lleva.
 - **Limpia lo recibido antes de dárselo a la librería de Firebase**, que escribe por su cuenta lo que no entiende (un cuerpo
   sin su `data` sale entero, y sin mirar App Check). Por eso `registrarError` no es el `onCall` a secas, sino una función

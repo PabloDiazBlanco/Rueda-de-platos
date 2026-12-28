@@ -13,11 +13,12 @@ Léelo antes de tocar `ui/ajustes/`, `logica/buscar-ajuste.js`, `ui/entreno/ajus
 | `ajustes-idioma` | `idioma.jsx` (`IdiomaView`; las banderas, `FlagIcon`) | Los cinco idiomas |
 | `ajustes-notificaciones` | `notificaciones.jsx` | Los dos avisos y si este aparato los recibe (`backend.md`) |
 | `ajustes-fitdraft` | `fitdraft.jsx`, con `ui/entreno/ajustes.jsx` e `importar.jsx` | Unidades, lo de anotar, descansos, gimnasio habitual, importar, recalcular y el avatar (`entreno.md`) |
-| `ajustes-privacidad` | `privacidad.jsx`, con `permiso-periodo.jsx` y `descargar.jsx` | La política y los términos, lo firmado, retirar el consentimiento de salud, el permiso del período y descargar los datos (`datos.md`, `cuerpo.md`) |
+| `ajustes-privacidad` | `privacidad.jsx`, con `periodo.jsx` y `descargar.jsx` | La política y los términos, lo firmado, retirar el consentimiento de salud, el permiso del período y descargar los datos (`datos.md`, `cuerpo.md`) |
 | `ajustes-licencias` | `licencias.jsx` | Las librerías y el mapa corporal (`mapa-corporal.md`) |
 | `ajustes-cuenta` | `cuenta.jsx`, con `eliminar-cuenta.jsx` y `ui/comun/cerrar-sesion.jsx` | Repetir el cuestionario, cerrar sesión y eliminar la cuenta |
 
-- `ui/ajustes/filas.jsx`: las piezas con las que se hacen todos. `ui/ajustes/indice.js` y `logica/buscar-ajuste.js`: el buscador.
+- `ui/ajustes/filas.jsx`: las piezas con las que se hacen todos. `ui/ajustes/indice.js` y `logica/buscar-ajuste.js`: el buscador; el campo es
+  `ui/comun/buscador.jsx`, que no sabe qué se busca.
 - `compartir.jsx` y `exportar.js` están en la misma carpeta y no son apartados: compartir la app (se abre desde Ayuda) y reunir los datos que se
   descargan.
 
@@ -45,17 +46,25 @@ en los cinco idiomas y los compara con el índice.
 ## El buscador
 
 - `buscarAjuste(texto, indice)` no mira mayúsculas ni tildes, y se quedan los ajustes que tienen **todas** las palabras escritas, aunque estén a
-  medias, en su nombre, el de su apartado o sus otras palabras. Primero, aquellos cuyo nombre empieza por lo escrito; los demás, en el orden de las pantallas.
+  medias, en su nombre, el de su apartado (el título de la pantalla y lo que dice su fila, `filaDe`) o sus otras palabras. El idioma se encuentra
+  además por el nombre de cada uno en su lengua («English»), para quien tiene la app en uno que no entiende. Primero, aquellos cuyo nombre empieza por lo escrito; los demás, en el orden de las pantallas.
 - Un resultado abre su apartado con `params: { ajuste }`. La fila se trae al centro de la pantalla, se resalta un par de segundos y se lleva el foco
   (en la opción elegida, si hay varias; en el gimnasio habitual, en la fila y no en el campo, para que no salga el teclado). Con «reducir
   movimiento» el color cambia de golpe.
 - Solo se lleva una vez: al volver atrás desde otra pantalla, el apartado queda por donde iba. Y lo escrito en el buscador sigue ahí al volver a la
   portada.
+- Un lector de pantalla oye cuántos hay («3 ajustes encontrados»): `resumen`, en `Buscador`.
 
 ## Lo que no se ve a primera vista
 
-- **La retirada del período que se quedó a medias se completa al abrir la portada** (`useCompletarRetirada`), no al entrar en Privacidad: quien
-  creyó que ya estaba hecho no tiene por qué volver allí. A cualquier apartado se llega pasando por la portada, menos a FitDraft desde Entrenar.
+- **La retirada del período que se quedó a medias se completa al abrir la portada** (`useCompletarRetirada`), y también al abrir Privacidad: quien
+  creyó que ya estaba hecho no tiene por qué volver a entrar allí.
+- **El archivo del permiso se llama `periodo.jsx`** porque por ese nombre lo reconoce el servidor para no escribirlo nunca (`backend.md`). Con otro,
+  se quedaría sin esa segunda barrera; lo comprueba `validacion/`.
+- **El recordatorio de pesaje llega también sin Premium**: el servidor no lo mira. Lo que no se puede es apuntar el peso, y la fila lo dice.
+- **Al recibir los avisos en este aparato**, la fila que se ha tocado desaparece y en su sitio queda «Listo…», con el foco si se había perdido.
+- **Sin perfil** (quien se salta el alta) no sale el avatar, ni en el buscador: elegirlo guardaría un perfil a medias.
+- **Un idioma que esta copia de la app no conoce** sale como español (`idiomaPuesto`), que es en lo que se ven entonces los textos.
 - **«Retirar el consentimiento de salud»** abre su ventana en Privacidad y, al seguir, lleva a Mi cuenta con la de eliminar la cuenta ya abierta
   (`params: { eliminar: true }`). Es la misma ventana: no hay otro borrado.
 - **La ventana abierta de Mi cuenta se recuerda** (`useRecordado`): al volver a la pantalla no se abre otra vez la que se cerró.
