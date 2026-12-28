@@ -9,7 +9,7 @@ gráficas, `local/ideas/esteticas/09-graficas.html`. El mapa corporal tiene su p
 
 ## Archivos
 
-- `ui/cuerpo/`: `informes.jsx` (`textosInforme`), `constructor.jsx`, `graficas.jsx`, `sueno.jsx`,
+- `ui/cuerpo/`: `informes.jsx` (`textosInforme`), `constructor.jsx`, `pie-informes.jsx`, `graficas.jsx`, `sueno.jsx`,
   `pasos.jsx`, `periodo.jsx` (el permiso y el calendario; `leerCopiaPeriodo`).
 - `ui/peso/`: `seguimiento.jsx` (seguimiento de peso, premium), `bascula.jsx`, `grafica.jsx` (la gráfica y
   `documentoSeguimiento`, para compartir).
@@ -137,6 +137,10 @@ Desde la versión 2 se guardan las de verdad:
   puestos, más la **pregunta libre** de 3 o 4 variables; con 3 o más, cinco vistas (apiladas, juntas, tabla,
   color, tiras). Cada hueco enseña su texto en la frase («el sueño») con el `select` nativo invisible encima.
   Las variables con parámetro: `rm:<ejercicioId>` y `series:<músculo>`.
+- **El pie de los dos** (`ui/cuerpo/pie-informes.jsx`, `PieInformes`): que una relación no es una causa, y que los informes no
+  sustituyen a un profesional. Es un aviso de salud: siempre escrito, y en una sola pieza para que una pantalla no pueda perder
+  uno. Quien haga otra pantalla que interprete datos del cuerpo lo pone también. Lo mira `validacion/explicaciones-pruebas.js`,
+  con los demás avisos fijos.
 - **Gráficas del área** (`ui/cuerpo/graficas.jsx`): las piezas del criterio de gráficas, `useSerieCuerpo` y
   los nombres de las variables. Las usa también Progreso del entreno.
 - **Sueño** (`sueno.jsx`, destino `cuerpo-sueno`, pestaña de la barra; gratis):
