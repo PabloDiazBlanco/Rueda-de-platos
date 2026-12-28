@@ -163,8 +163,8 @@ test("Los avisos: encender pide el permiso, apagar uno no quita el aparato si qu
   expect(await queHizo(a)).toEqual(["apuntar true false, 3 por semana"]);
   expect(await enLaCuenta()).toBe("true false");
   // La fila se ha ido, y el foco no se pierde: está en lo que dice que ha ido bien, hasta que se apaga el aviso.
-  const listo = a.getByText("Listo: los avisos llegan también a este dispositivo.");
-  await expect(a.locator(":focus")).toHaveText("Listo: los avisos llegan también a este dispositivo.");
+  const listo = a.getByText("Listo: este dispositivo ya puede recibir los avisos.");
+  await expect(a.locator(":focus")).toHaveText("Listo: este dispositivo ya puede recibir los avisos.");
   await pesaje.click();
   await expect(listo).toHaveCount(0);
 

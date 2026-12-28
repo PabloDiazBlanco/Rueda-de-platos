@@ -1660,7 +1660,7 @@ export default {
   "ajustes.esteAparato.noLlegan": "Gailu honetan ez zaizkizu abisuak iristen: gailu bakoitzak bere jakinarazpen-baimena behar du.",
   "ajustes.esteAparato.recibirAqui": "Jaso abisuak hemen",
   "ajustes.esteAparato.bloqueados": "Gailu honetan ez zaizkizu abisuak iristen: nabigatzaileak FoodDraft-en jakinarazpenak blokeatuta ditu. Hemen jasotzeko, baimendu itzazu nabigatzailearen ezarpenetan (edo telefonoarenetan, aplikazioa instalatuta baduzu) eta ireki berriro aplikazioa.",
-  "ajustes.esteAparato.yaLlegan": "Eginda: abisuak gailu honetara ere iristen dira.",
+  "ajustes.esteAparato.yaLlegan": "Eginda: gailu honek jada jaso ditzake abisuak.",
 
   "queCocino.modo.conLoQueTengo": "Daukadanarekin",
   "queCocino.modo.restaurante": "Jatetxe estiloan",

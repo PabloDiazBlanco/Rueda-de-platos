@@ -73,7 +73,7 @@ function InterruptorDeAviso({ cual, campo, titulo, ayuda, perfil, onSave, apunta
   );
 }
 
-// Lo que queda en el sitio de «Recibir los avisos aquí» cuando ya se reciben. La fila que se ha tocado desaparece, y el foco con ella: si nadie lo ha
+// Lo que queda en el sitio de «Recibir los avisos aquí» cuando este aparato ya puede recibirlos. La fila que se ha tocado desaparece, y el foco con ella: si nadie lo ha
 // llevado a otro sitio mientras contestaba el navegador, viene aquí, y así un lector de pantalla dice que ha ido bien.
 function YaLlegan({ idioma }) {
   const texto = useRef(null);

@@ -1660,7 +1660,7 @@ export default {
   "ajustes.esteAparato.noLlegan": "En aquest dispositiu no t’arriben els avisos: cada dispositiu necessita el seu propi permís de notificacions.",
   "ajustes.esteAparato.recibirAqui": "Rebre els avisos aquí",
   "ajustes.esteAparato.bloqueados": "En aquest dispositiu no t’arriben els avisos: el navegador té bloquejades les notificacions de FoodDraft. Per rebre’ls aquí, permet-les als ajustos del navegador (o del telèfon, si tens l’app instal·lada) i torna a obrir l’app.",
-  "ajustes.esteAparato.yaLlegan": "Fet: els avisos arriben també a aquest dispositiu.",
+  "ajustes.esteAparato.yaLlegan": "Fet: aquest dispositiu ja pot rebre els avisos.",
 
   "queCocino.modo.conLoQueTengo": "Amb el que tinc",
   "queCocino.modo.restaurante": "Tipus restaurant",

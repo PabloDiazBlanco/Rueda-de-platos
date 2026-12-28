@@ -1660,7 +1660,7 @@ export default {
   "ajustes.esteAparato.noLlegan": "You won’t get the reminders on this device: each device needs its own notification permission.",
   "ajustes.esteAparato.recibirAqui": "Get the reminders here",
   "ajustes.esteAparato.bloqueados": "You won’t get the reminders on this device: your browser is blocking notifications from FoodDraft. To get them here, allow them in your browser settings (or your phone’s, if you installed the app) and open the app again.",
-  "ajustes.esteAparato.yaLlegan": "Done: this device gets the reminders too.",
+  "ajustes.esteAparato.yaLlegan": "Done: this device can now get the reminders.",
 
   "queCocino.modo.conLoQueTengo": "With what I have",
   "queCocino.modo.restaurante": "Restaurant style",
