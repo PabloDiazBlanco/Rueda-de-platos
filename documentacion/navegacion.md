@@ -150,8 +150,10 @@ el «?» de la cabecera.
   movimiento» no cambia nada.
 - **Lo que se queda fijo, escrito en su pantalla**: los avisos de salud, de privacidad y de seguridad, y lo que dice qué hace un ajuste, un botón o una
   gráfica. En Peso están los dos casos: cada cuánto pesarse es la explicación; que no se verá el número hasta cerrar el ciclo, para no obsesionarse,
-  es un aviso de salud y no se puede quitar. En Cruzados y el Constructor, el pie (`cuerpo.md`). Los de salud y privacidad están apuntados, con su pantalla, en `AVISOS_FIJOS`
-  (`validacion/explicaciones-pruebas.js`): **uno nuevo se añade ahí**, y si deja de enseñarse sale en rojo.
+  es un aviso de salud y no se puede quitar. En Cruzados y el Constructor, el pie, y en Peso, que la valoración es orientativa (`cuerpo.md`); en el lector de etiquetas, que la
+  foto va a Google (`ia.md`). Los de salud y privacidad están apuntados, con su pantalla, en `AVISOS_FIJOS`
+  (`validacion/explicaciones-pruebas.js`): **uno nuevo se añade ahí**, y si desaparece del código sale en rojo. Que se vean lo mira
+  `ci/pruebas-app/avisos-fijos.spec.mjs` con esos tres.
 - **El título tiene que caber al lado del «?»** a 320 px, en los cinco idiomas y con el estado de guardado más largo: puede ocupar dos líneas, pero
   ninguna palabra se sale. Lo mide `ci/pruebas-app/explicaciones.spec.mjs`.
 

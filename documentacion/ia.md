@@ -26,6 +26,9 @@ cálculo puramente local.
 - **Las macros nunca vienen de la IA**: si se guarda una receta, las calcula la app con `composedMacros`.
 - Al cambiar lo que recibe una función, despliégala antes de subir la app (ver `backend.md`).
 - Lo que se manda a Gemini tiene que estar en la política de privacidad (`privacidad.*` en `logica/i18n-<idioma>.js`).
+- **Se dice en la pantalla antes de mandar nada**: «¿Qué cocino?» (`queCocino.cuotaYPrivacidad`) y el lector de etiquetas (`foodsView.fotoAGoogle`,
+  `AvisoFotoAGoogle` en `ui/catalogo/alimentos.jsx`): al lado de «Añadir con foto», antes de abrir la cámara, y encima del botón que la envía, que
+  también sirve para volver a leerla. La foto sale al tocar ese botón, no al elegirla. Son avisos de privacidad: siempre escritos y sin ×.
 - **Las fotos nunca van tal cual salen del móvil**: `reducirFoto` (`ui/comun/reducir-foto.js`) las vuelve a dibujar en
   un `<canvas>` (como mucho 1600 px por el lado largo, JPEG al 0,85, fondo blanco para los PNG transparentes) antes de
   mandarlas, en el lector de etiquetas y en «¿Qué cocino?». Así no viajan los datos ocultos del archivo (EXIF: la

@@ -162,6 +162,9 @@ Desde la versión 2 se guardan las de verdad:
   imagen. Cabecera con la tendencia (si la hay), las pesadas por años (la fecha corta no lleva año y el
   histórico completo puede abarcar varios) con las atípicas y su motivo, y en la imagen la misma gráfica que
   en pantalla (`serieGraficaPeso` calcula los puntos y el rango para las dos). Sustituye al PDF.
+- **La valoración del ritmo al cerrar un ciclo** (`evaluarTendencia`, `ui/peso/seguimiento.jsx`) lleva siempre debajo que es orientativa y no
+  sustituye a un profesional (`pesoView.valoracionOrientativa`): es donde la app más interpreta el cuerpo, y además ofrece cambiar las calorías. Va
+  antes de esa casilla y no se puede quitar.
 - **Báscula** (`ui/peso/bascula.jsx`, en el registro de peso): cinta bajo la línea roja, lupa donde se
   escribe, pies que se suben. Sin nada escrito, la cinta descansa en el peso del perfil (no en el del día: el
   ciclo abierto no enseña cifras). Con «reducir movimiento», sin animaciones.
