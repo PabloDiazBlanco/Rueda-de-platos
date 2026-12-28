@@ -196,10 +196,12 @@ export function PesoView({ perfil, pesoTracking, onAddPeso, onUpdateConfig, onDi
                 </span>
                 {evaluacion && <NivelBadge nivel={evaluacion.nivel} idioma={idioma} />}
               </div>
+              {/* La valoración nunca va sin decir que es orientativa: aquí se juzga el ritmo y, debajo, se ofrece cambiar las calorías. */}
               {evaluacion && (
-                <p style={{ fontFamily: FUENTE_TEXTO, fontSize: 12.5, color: "var(--ink-soft)", lineHeight: 1.55, marginTop: 10 }}>
-                  {evaluacion.mensaje}
-                </p>
+                <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 12.5, color: "var(--ink-soft)", lineHeight: 1.55, marginTop: 10 }}>
+                  <p style={{ margin: 0 }}>{evaluacion.mensaje}</p>
+                  <p style={{ margin: "6px 0 0" }}>{t(idioma, "pesoView.valoracionOrientativa")}</p>
+                </div>
               )}
 
               {ultimaNormal && (

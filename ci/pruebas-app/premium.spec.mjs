@@ -9,7 +9,7 @@
 
 import {
   test, expect, cuentaEnDosAparatos, darPremium, irA, boton, botonIcono, indicadorGuardado, leerClave, hoyEnEspana,
-  noCruzarMedianoche, DATOS, LLEGA_EN, AVISO_DESCARTADA, ERRORES_SIN_CONEXION, PROYECTO,
+  noCruzarMedianoche, DATOS, LLEGA_EN, AVISO_DESCARTADA, ERRORES_SIN_CONEXION, contestarFuncion,
 } from "./ayudas-app.mjs";
 
 const SE_GUARDARA = "Se guardará al volver la conexión";
@@ -112,33 +112,10 @@ function recetaFija(catalogo) {
   }];
 }
 
-// Las funciones de la app van al emulador de funciones (127.0.0.1:5001, firebase.json), que aquí no está en marcha: la
-// llamada a `suggestRecipes` se contesta desde la prueba. Una función «callable» es un POST con `{ data }` que responde
-// `{ result }`; el navegador pregunta antes si puede (CORS, un OPTIONS), y se le dice que sí.
-async function contestarQueCocino(pagina) {
-  const pedidos = [];
-  await pagina.route(`http://127.0.0.1:5001/${PROYECTO}/*/suggestRecipes`, async (ruta) => {
-    const cors = {
-      "Access-Control-Allow-Origin": "*",
-      "Access-Control-Allow-Headers": "*",
-      "Access-Control-Allow-Methods": "POST, OPTIONS",
-    };
-    if (ruta.request().method() === "OPTIONS") return ruta.fulfill({ status: 204, headers: cors });
-    const { data } = ruta.request().postDataJSON();
-    pedidos.push(data);
-    return ruta.fulfill({
-      status: 200,
-      headers: { ...cors, "Content-Type": "application/json" },
-      body: JSON.stringify({ result: { recetas: recetaFija(data.catalogo) } }),
-    });
-  });
-  return pedidos;
-}
-
 test("S2b, prueba 9 (premium): «¿Qué cocino?» → «Guardar como plato cerrado», sin grupo de cerrados y con él", async ({ aparatos }) => {
   const { cuenta, a, b } = await cuentaEnDosAparatos(aparatos);
   await darPremium(cuenta.uid);
-  const pedidos = await contestarQueCocino(a);
+  const pedidos = await contestarFuncion(a, "suggestRecipes", ({ catalogo }) => ({ recetas: recetaFija(catalogo) }));
 
   // 1. «¿Qué cocino?» con algo escrito: sale la receta fija. La app ha mandado el texto y su catálogo.
   await irA(a, "¿Qué cocino?");

@@ -468,8 +468,10 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
   iconos ya guardado se respeta; y el apartado cabe a 320 px en los cinco idiomas.
 - `explicaciones.spec.mjs` (`navegacion.md`, «Las explicaciones»): la nota se quita con la ×, no vuelve al recargar y el «?» la trae desde el final de
   una lista larga; a dónde va el foco cada vez, también con el teclado; en Peso, que lo que cuida de la salud no se va con ella; y a 320 px, que cada
-  título cabe al lado del «?» en los cinco idiomas. Y que Cruzados y el Constructor llevan siempre al pie que no sustituyen a un profesional, y que
-  la nota de la lista de limpieza, quitada bajo el fregadero, tampoco sale en su pantalla.
+  título cabe al lado del «?» en los cinco idiomas. Y que la nota de la lista de limpieza, quitada bajo el fregadero, tampoco sale en su pantalla.
+- `avisos-fijos.spec.mjs` (los avisos que no se quitan): Cruzados y el Constructor dicen al pie que no sustituyen a un profesional; en Peso, la
+  valoración del ciclo dice que es orientativa antes de ofrecer el cambio de calorías; y el lector de etiquetas, que la foto va a Google, antes de
+  hacerla, de enviarla y de volver a leerla (la función se contesta desde la prueba: `contestarFuncion`). Los tres, enteros a 320 px en los cinco idiomas.
 - `pantallas.spec.mjs` (cada pantalla en su sitio): Compra abre la lista del último menú usado, se puede ver la del otro y al volver el menú está
   en el mismo día; y se llega a todo lo de Informes, Perfil, Platos, Catálogo, Pasos y Ayuda, y se vuelve.
 - `fecha-menu.spec.mjs` (la fecha del menú): se cambia en un aparato y se ve en el otro, también sin conexión y cerrando la pestaña; uno
@@ -520,7 +522,7 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
 - `cuerpo-dos-aparatos.spec.mjs` (S1b): la noche apuntada en uno llega al otro, también a su formulario, pero un
   formulario que se está tocando no se pisa; los pasos apuntados sin conexión en uno y la noche corregida en el otro se
   quedan los dos.
-- `periodo.spec.mjs` (el período en la cuenta): el permiso, lo que había en el móvil, marcar desde los dos, la descarga y retirarlo, con
+- `periodo.spec.mjs` (el período en la cuenta): el permiso, con todo lo que se firma escrito, lo que había en el móvil, marcar desde los dos, la descarga y retirarlo, con
   un toque sin conexión que se descarta y se avisa; sin conexión no se firma ni se borra nada, tampoco al volver la red; con perfil de
   hombre se puede borrar; y un documento estropeado no impide abrir la app. El registro de errores no recibe nada que lo cuente.
   Con la red cortada en un punto concreto (`cortar`, por lo que lleva dentro cada escritura): la copia que no sube lo dice y sube al volver

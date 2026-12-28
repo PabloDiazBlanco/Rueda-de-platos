@@ -2,7 +2,7 @@
 // Aquí, lo que pide un navegador: a dónde va el foco, que no vuelva al recargar, que se suba hasta ella desde el final de una lista y que el título
 // quepa al lado del «?» en el móvil más estrecho, en los cinco idiomas. Las demás cuentas, en validacion/explicaciones-pruebas.js.
 import {
-  test, expect, crearCuentaVerificada, darPremium, entrar, hacerAlta, enLaApp, irA, casita, boton, icono, leerClave, escribirClave, DATOS, LLEGA_EN,
+  test, expect, cuentaNueva, darPremium, enLaApp, irA, casita, boton, LLEGA_EN,
 } from "./ayudas-app.mjs";
 
 const titulo = (pagina) => pagina.getByRole("banner").getByRole("heading", { level: 1 });
@@ -10,14 +10,6 @@ const nota = (pagina) => pagina.getByRole("note");
 const quitar = (pagina) => boton(pagina, "Quitar la explicación");
 const ver = (pagina) => boton(pagina, "Ver la explicación");
 const altura = (pagina) => pagina.evaluate(() => window.scrollY);
-
-async function cuentaNueva(aparatos, viewport) {
-  const cuenta = await crearCuentaVerificada();
-  const a = await (await aparatos.abrir("A", { viewport })).pestana();
-  await entrar(a, cuenta);
-  await hacerAlta(a);
-  return { cuenta, a };
-}
 
 test("La explicación se quita con la ×, no vuelve al recargar y el «?» la trae, con el foco siempre en su sitio", async ({ aparatos }) => {
   const { cuenta, a } = await cuentaNueva(aparatos, { width: 375, height: 640 });
@@ -131,32 +123,6 @@ test("El título, la casita y el «?» caben a 320 px en los cinco idiomas, y to
   const { malos, medidos } = await a.evaluate(titulosQueNoCaben);
   expect(medidos).toBe(27 * 5);
   expect(malos).toEqual([]);
-  await aparatos.comprobarAlFinal();
-});
-
-test("Cruzados y el Constructor dicen siempre al pie que no sustituyen a un profesional, y se lee entero a 320 px en los cinco idiomas", async ({ aparatos }) => {
-  const { cuenta, a } = await cuentaNueva(aparatos, { width: 320, height: 640 });
-  await darPremium(cuenta.uid);
-  await irA(a, "Cruzados");
-  const avisos = {
-    es: /no sustituyen la valoración de un profesional/, en: /don’t replace advice from a nutrition, training or health professional/,
-    ca: /no substitueixen la valoració d’un professional/, gl: /non substitúen a valoración dun profesional/, eu: /ez dute ordezten .* profesional baten balorazioa/,
-  };
-  const pie = (idioma) => a.getByRole("main").getByText(avisos[idioma]);
-  const seLeeEntero = async (idioma) => {
-    await expect(pie(idioma)).toBeVisible({ timeout: LLEGA_EN });
-    await pie(idioma).scrollIntoViewIfNeeded();
-    const { x, width } = await pie(idioma).boundingBox();
-    expect(x >= 0 && x + width <= 320).toBe(true);
-    expect(await a.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-  };
-  await seLeeEntero("es");
-  await icono(a.getByRole("navigation"), "Constructor").click();
-  for (const idioma of Object.keys(avisos)) {
-    const datos = await leerClave(cuenta.uid, DATOS);
-    await escribirClave(cuenta.uid, DATOS, { ...datos, perfil: { ...datos.perfil, idioma } });
-    await seLeeEntero(idioma);
-  }
   await aparatos.comprobarAlFinal();
 });
 

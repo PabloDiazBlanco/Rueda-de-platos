@@ -365,6 +365,23 @@ export function avisosDeError(pagina) {
   return avisos;
 }
 
+// Las funciones de la app van al emulador de funciones (127.0.0.1:5001, firebase.json), que aquí no está en marcha: la llamada a `nombre` se
+// contesta desde la prueba, con `resultado(datos)`. Una función «callable» es un POST con `{ data }` que responde `{ result }`; el navegador
+// pregunta antes si puede (CORS, un OPTIONS), y se le dice que sí. Devuelve lo que se va pidiendo.
+export async function contestarFuncion(pagina, nombre, resultado) {
+  const pedidos = [];
+  await pagina.route(`http://127.0.0.1:5001/${PROYECTO}/*/${nombre}`, async (ruta) => {
+    const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "POST, OPTIONS" };
+    if (ruta.request().method() === "OPTIONS") return ruta.fulfill({ status: 204, headers: cors });
+    const { data } = ruta.request().postDataJSON();
+    pedidos.push(data);
+    return ruta.fulfill({
+      status: 200, headers: { ...cors, "Content-Type": "application/json" }, body: JSON.stringify({ result: resultado(data) }),
+    });
+  });
+  return pedidos;
+}
+
 // ---------- La app, como la usa una persona ----------
 
 // Un botón por su texto exacto, como lo lee una persona.
@@ -491,6 +508,15 @@ export async function hacerAlta(pagina) {
   // La bienvenida de la primera vez sale cuando el servidor confirma el alta (uno o dos segundos).
   await boton(pagina, "Vamos allá").click();
   await expect(boton(pagina, "Vamos allá")).toBeHidden();
+}
+
+// Una cuenta nueva, con el alta hecha, en un aparato de ese tamaño.
+export async function cuentaNueva(aparatos, viewport) {
+  const cuenta = await crearCuentaVerificada();
+  const a = await (await aparatos.abrir("A", { viewport })).pestana();
+  await entrar(a, cuenta);
+  await hacerAlta(a);
+  return { cuenta, a };
 }
 
 // Una pantalla por su nombre, «Menú completo», «Ajustes»..., como la abriría una persona desde cualquier sitio: la casita, su carpeta si está en
