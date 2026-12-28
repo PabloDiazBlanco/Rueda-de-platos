@@ -14,6 +14,7 @@
 import React, { useState, useEffect } from "react";
 import { ChevronLeft, ChevronRight, Droplet, Heart, Lock, Info } from "lucide-react";
 import { t } from "i18n";
+import { sumarMeses } from "entreno-calculo";
 import { migrarPeriodo, prediccionPeriodo, listasDelPeriodo, queHacerConLaCopia, VERSION_PERIODO } from "periodo";
 import { pidePermisoPeriodo } from "consentimientos";
 import { esVersionMayor, versionGuardada, errorVersionMayor, EVENTO_VERSION_MAYOR } from "versiones";
@@ -188,11 +189,6 @@ function PeriodoIlegible({ periodo, idioma }) {
 
 // ---------- La pantalla ----------
 const dos = (n) => String(n).padStart(2, "0");
-function sumarMes(mes, n) {
-  const [a, m] = mes.split("-").map(Number);
-  const d = new Date(a, m - 1 + n, 15);
-  return `${d.getFullYear()}-${dos(d.getMonth() + 1)}`;
-}
 
 export function PeriodoView({ perfil, periodo, idioma }) {
   if (!perfil || perfil.sexo !== "mujer") {
@@ -268,9 +264,9 @@ function Calendario({ periodo, idioma, soloVer }) {
       </div>
 
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 4 }}>
-        <button onClick={() => setMes(sumarMes(mes, -1))} aria-label={t(idioma, "entreno.historial.mesAnterior")} style={flecha}><ChevronLeft size={20} /></button>
+        <button onClick={() => setMes(sumarMeses(mes, -1))} aria-label={t(idioma, "entreno.historial.mesAnterior")} style={flecha}><ChevronLeft size={20} /></button>
         <h2 style={{ margin: 0, fontFamily: FUENTE_TITULOS, fontWeight: 400, fontSize: 19, color: "var(--green-dark)" }}>{nombreMes(mes, idioma)}</h2>
-        <button onClick={() => setMes(sumarMes(mes, 1))} aria-label={t(idioma, "entreno.historial.mesSiguiente")} style={flecha}><ChevronRight size={20} /></button>
+        <button onClick={() => setMes(sumarMeses(mes, 1))} aria-label={t(idioma, "entreno.historial.mesSiguiente")} style={flecha}><ChevronRight size={20} /></button>
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 4, fontFamily: FUENTE_TEXTO }}>

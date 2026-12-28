@@ -475,7 +475,7 @@ function grupoAppDosAparatos() {
     grupo: "Sincronización (R4, S2b): la app con dos aparatos",
     casos: [
       {
-        // A abre Perfil (su copia: peso 60). B, desde Actividad diaria o el cierre de un ciclo, pone 59 (sin copia: lo que
+        // A abre Perfil (su copia: peso 60). B, desde Objetivo y actividad o el cierre de un ciclo, pone 59 (sin copia: lo que
         // ve). A, sin tocar el peso, cambia el nombre y guarda `{ ...perfil de ahora, nombre, peso: 60 del formulario }`
         // con su copia. Quedan los dos cambios en la nube y en las dos pantallas: Ana A, 59 kg, bmr 1280. Sin avisos y
         // con las colas vacías.

@@ -113,6 +113,7 @@ import { gruposPropiedadesMigraciones } from "./migraciones-propiedades-pruebas.
 import { gruposDecisiones } from "./decisiones-pruebas.js";
 import { gruposNoLaHice } from "./no-la-hice-pruebas.js";
 import { gruposFechaDelMenu } from "./fecha-menu-pruebas.js";
+import { gruposPantallas } from "./pantallas-pruebas.js";
 import { gruposSuenoPasos } from "./sueno-pasos-pruebas.js";
 import { gruposPeriodoNube } from "./periodo-nube-pruebas.js";
 import { gruposEntrenoPlan } from "./entreno-plan-pruebas.js";
@@ -1659,6 +1660,7 @@ export function crearGrupos(mod, carga) {
     ...gruposDecisiones(),
     ...gruposNoLaHice(),
     ...gruposFechaDelMenu(),
+    ...gruposPantallas(),
     ...gruposSuenoPasos(),
     ...gruposPeriodoNube(),
     ...gruposEntrenoPlan(),

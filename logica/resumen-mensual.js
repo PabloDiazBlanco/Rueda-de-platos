@@ -65,6 +65,21 @@ export function etapaAlAcabarElMes(decisiones, mesISO, hoy = new Date()) {
   return objetivos && objetivos.kcal ? { etapa, kcal: objetivos.kcal } : null;
 }
 
+// La gráfica de las comidas de un mes: de cada día, qué parte de las que tocaban se hizo (`valor`, de 0 a 100). Los días que no han llegado, null:
+// un hueco no es un 0. Solo cuentan los tipos que tocaban ese día; una comida de más no pasa del 100 %.
+export function comidasPorDiaDelMes(data, mesISO, hoy = new Date()) {
+  const hoyISO = `${mesDe(hoy)}-${dos(hoy.getDate())}`;
+  return Array.from({ length: diasDelMes(mesISO) }, (_, i) => {
+    const fecha = `${mesISO}-${dos(i + 1)}`;
+    if (fecha > hoyISO) return { fecha, valor: null };
+    const delDia = (data.comidasCompletadas || {})[fecha] || {};
+    const tipos = tiposDelDia(data, fecha);
+    const tocaban = tipos.length || 4;
+    const hechas = (tipos.length ? tipos : Object.keys(delDia)).filter((tipo) => estaHecha(delDia[tipo])).length;
+    return { fecha, valor: Math.round((Math.min(hechas, tocaban) / tocaban) * 100) };
+  });
+}
+
 // Pesadas (historial de ciclos ya cerrados + el ciclo abierto actual) que caen dentro del mes
 // indicado, con el cambio de peso de la primera a la última pesada de ese periodo. Devuelve null
 // si no hay ninguna pesada registrada ese mes — el resumen premium debe saber mostrar que falta

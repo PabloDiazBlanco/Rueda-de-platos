@@ -3,7 +3,7 @@
 // áreas distintas — el entreno registrado, las comidas marcadas como hechas, el peso y lo declarado en el
 // perfil — para ayudar a interpretar el progreso (local/ideas/gimnasio/03-diseno-modulo-entreno.md, §8 y
 // §9). Todo es **solo lectura**: ningún informe ni aviso cambia los objetivos; como mucho sugiere revisar
-// «Actividad diaria», y la decisión es siempre del usuario. Alimentar el gasto con lo registrado tocaría
+// «Objetivo y actividad», y la decisión es siempre del usuario. Alimentar el gasto con lo registrado tocaría
 // calcularObjetivosPerfil y, según CLAUDE.md, necesitaría antes su propio estudio en los PDFs explicativos.
 import { duracionEfectiva, volumenSesion, fechaLocal, semanaDe, sumarDias } from "entreno-calculo";
 import { pesoEnMes } from "resumen-mensual";
@@ -107,7 +107,7 @@ export function informeCruzadoMes({ data, sesionesMes, sesionesMesAnterior, ejer
 
 // ---------- Aviso de actividad (fase K3) ----------
 // Si lo que se registra se aleja mucho de lo declarado en el perfil durante varias semanas, se sugiere
-// revisar «Actividad diaria», porque calcularObjetivosPerfil usa lo declarado para las calorías (diseño,
+// revisar «Objetivo y actividad», porque calcularObjetivosPerfil usa lo declarado para las calorías (diseño,
 // §8.1, decidido el 23-oct). Es una sugerencia que acepta el usuario; nunca cambia nada solo, y no hay
 // notificación push.
 

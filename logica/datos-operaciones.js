@@ -281,7 +281,7 @@ const fechaDeOperacion = (fecha, ctx) => fecha ?? diaUTC(ctx.creada);
 const esFechaOpcional = (f) => f === undefined || esFecha(f);
 
 const OPERACIONES_PERFIL = {
-  // { cambios, quitar?, anio, fecha? }: guardar en Perfil, Actividad diaria, Reparto de comidas o Ajustes (savePerfil). Solo
+  // { cambios, quitar?, anio, fecha? }: guardar en Perfil, Objetivo y actividad, Reparto de comidas o Ajustes (savePerfil). Solo
   // los campos cambiados respecto a lo que había al abrir la pantalla (§5.3: un Perfil abierto desde ayer que solo
   // cambia el nombre no devuelve el peso de ayer). Crea el perfil si falta (quien saltó el alta: es un objeto único de
   // la cuenta). Como savePerfil:
@@ -1118,7 +1118,7 @@ export function cambiosParaEditar(antes, despues, actual, { noQuitar = [], ignor
   return quitar.length ? { cambios, quitar } : { cambios };
 }
 
-// Guardar en Perfil, Actividad diaria, Reparto de comidas o Ajustes (savePerfil): `despues` es el perfil que quiere la
+// Guardar en Perfil, Objetivo y actividad, Reparto de comidas o Ajustes (savePerfil): `despues` es el perfil que quiere la
 // pantalla y `antes`, la copia de la que partió (la de cuando se abrió el formulario, o la que extiende con `...perfil`
 // tras esperar algo, como el permiso de las notificaciones). Sin `antes` (undefined) se toma lo que se ve ahora: vale para
 // lo que se aplica al momento de tocarlo. Un `antes` null es un perfil que aún no existe (quien saltó el alta). La

@@ -9,7 +9,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { ChevronLeft, ChevronRight, Pencil, Trash2, ClipboardList, X, Medal } from "lucide-react";
 import { t } from "i18n";
 import { camposDeTipo } from "entreno-ejercicios";
-import { resumenSesion, seriesConRecord, fechaLocal } from "entreno-calculo";
+import { resumenSesion, seriesConRecord, fechaLocal, sumarMeses } from "entreno-calculo";
 import { compararConPlan, sustituidoPor } from "entreno-plan";
 import { mesDe } from "entreno-almacen";
 import { Field, inputStyle, ModalShell, ModalBtn } from "../comun/modal.jsx";
@@ -24,12 +24,6 @@ import {
 import { FilaSesion } from "./inicio.jsx";
 import { textoSerie, documentoSesion, MapaSesion } from "./terminar.jsx";
 import { etiquetasSeries, deTexto, unidadTiempo, COLOR_SERIE } from "./fila-serie.jsx";
-
-function sumarMes(mes, n) {
-  const [a, m] = mes.split("-").map(Number);
-  const d = new Date(a, m - 1 + n, 15);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-}
 
 export function HistorialView({ entreno, idioma, entrar }) {
   const actual = entreno.mesActual();
@@ -65,9 +59,9 @@ export function HistorialView({ entreno, idioma, entrar }) {
   return (
     <div>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
-        <button onClick={() => setMes(sumarMes(mes, -1))} aria-label={t(idioma, "entreno.historial.mesAnterior")} style={flecha}><ChevronLeft size={20} /></button>
+        <button onClick={() => setMes(sumarMeses(mes, -1))} aria-label={t(idioma, "entreno.historial.mesAnterior")} style={flecha}><ChevronLeft size={20} /></button>
         <h2 style={{ margin: 0, fontFamily: FUENTE_TITULOS, fontWeight: 400, fontSize: 19, color: "var(--green-dark)" }}>{nombreMes(mes, idioma)}</h2>
-        <button onClick={() => setMes(sumarMes(mes, 1))} disabled={mes >= actual} aria-label={t(idioma, "entreno.historial.mesSiguiente")} style={{ ...flecha, opacity: mes >= actual ? 0.3 : 1, cursor: mes >= actual ? "default" : "pointer" }}><ChevronRight size={20} /></button>
+        <button onClick={() => setMes(sumarMeses(mes, 1))} disabled={mes >= actual} aria-label={t(idioma, "entreno.historial.mesSiguiente")} style={{ ...flecha, opacity: mes >= actual ? 0.3 : 1, cursor: mes >= actual ? "default" : "pointer" }}><ChevronRight size={20} /></button>
       </div>
 
       {gimnasios.length > 1 && (
