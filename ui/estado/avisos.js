@@ -13,7 +13,7 @@ import { avisoDeLaDireccion } from "buzon-avisos";
 const ESPERA_MAX_MS = 10 * 60 * 1000;
 const conHora = (aviso) => aviso && { ...aviso, hora: Date.now() };
 const delMensaje = () => conHora(window.avisoPulsado || null);
-const deLaDireccion = () => conHora(avisoDeLaDireccion(window.location.hash));
+const deLaDireccion = (almohadilla = window.location.hash) => conHora(avisoDeLaDireccion(almohadilla));
 
 // Al usarlo, y no antes, se borra de donde estaba: si no, recargar volvería a esa pantalla; y si se borrara nada más leerlo, se
 // perdería al recargar para actualizar la app (el de un mensaje, que no va en la dirección, sí se pierde al recargar). De la dirección, solo la «#» de un aviso: el resto (`?emulador=1`) se queda.
@@ -34,8 +34,12 @@ export function useAvisoPulsado(listo, abrir) {
 
   useEffect(() => {
     const alPulsar = () => setPulsado(delMensaje());
-    // Por si el navegador lleva a la dirección del aviso la ventana que ya había, en vez de abrir otra.
-    const alCambiarLaDireccion = () => setPulsado((antes) => deLaDireccion() || antes);
+    // Por si el navegador lleva a la dirección del aviso la ventana que ya había, en vez de abrir otra. La «#» se mira en el propio cambio: de la
+    // dirección ya la ha quitado la historia de la app (ui/estado/historia.js).
+    const alCambiarLaDireccion = (e) => {
+      const { hash } = new URL(e.newURL);
+      setPulsado((antes) => deLaDireccion(hash) || antes);
+    };
     window.addEventListener("aviso-pulsado", alPulsar);
     window.addEventListener("hashchange", alCambiarLaDireccion);
     return () => {

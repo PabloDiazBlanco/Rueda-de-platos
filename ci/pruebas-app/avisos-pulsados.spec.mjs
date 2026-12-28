@@ -176,6 +176,20 @@ test("Un aviso pulsado con algo a medio escribir espera a que se cierre, y no se
   await rutina.fill(""); // como estaba al abrirla: ya no hay nada que perder
   await enPeso(a);
 
+  // Lo mismo si llega por la «#» de la dirección. Una vez atendido no vuelve, aunque se pase otra vez por la entrada que creó en la historia (la
+  // tercera: la rutina era la segunda pantalla).
+  await irA(a, "Rutinas");
+  await boton(a, "Nueva rutina").click();
+  await rutina.fill("Pierna");
+  await a.evaluate(() => { window.location.hash = "aviso=recordatorio-pesaje&dia="; });
+  await sigueAhi(() => expect(rutina).toHaveValue("Pierna"));
+  await rutina.fill("");
+  await enPeso(a);
+  await irA(a, "Mis comidas");
+  await a.getByRole("button", { name: /^Macros/ }).click();
+  await a.getByRole("button", { name: /^Proteínas/ }).click();
+  await sigueAhi(() => expect(boton(a, "← Macros")).toBeVisible());
+
   // Si es la persona quien se va a otra pantalla, manda ella: el aviso se olvida.
   await irA(a, "Rutinas");
   await boton(a, "Nueva rutina").click();

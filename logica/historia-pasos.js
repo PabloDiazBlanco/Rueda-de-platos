@@ -43,11 +43,12 @@ export const alCrear = (cuentas) => ({ ...cuentas, esta: cuentas.esta + 1, cima:
 
 // Ha cambiado la entrada (`popstate`). `paso`: su número, o null si no lleva. Contesta las cuentas nuevas y, además:
 // - `atras`: es un «atrás» de la persona. Se deshace **una** cosa, sea cual sea el salto (con el botón apretado se puede saltar varias).
-// - `numerar`: la entrada es de un cambio de «#» (un aviso, o la dirección tocada a mano), que crea una sin número: hay que ponérselo. Lleva
-//   el mismo que la de debajo: no hay nada más que deshacer, y así se queda en la dirección hasta que se atienda el aviso. Por eso un «atrás»
-//   que llega al mismo número también cuenta.
+// - `numerar`: la entrada es de un cambio de «#» (un aviso, o la dirección tocada a mano), que crea una sin número: hay que ponérselo. Lleva el
+//   siguiente, como cualquier otra, aunque no haya nada más que deshacer: sobra una, y se quita sola al cuadrar. Con el número de la de debajo
+//   habría dos iguales, los saltos se quedarían cortos y su respuesta parecería un «atrás» de la persona.
+// Un «atrás» puede llegar al mismo número en el que se estaba: el que escribe `alVencer` puede ser el de la entrada de debajo.
 export function alLlegar(cuentas, paso) {
-  if (paso === null) return { cuentas: { ...cuentas, cima: cuentas.esta, tocado: false, destino: null }, atras: false, numerar: true };
+  if (paso === null) return { cuentas: { ...alCrear(cuentas), tocado: false, destino: null }, atras: false, numerar: true };
   const llegado = { ...cuentas, esta: paso, cima: Math.max(cuentas.cima, paso), destino: null, repetido: false, escrita: false };
   const esLaPedida = paso === cuentas.destino || (cuentas.escrita && paso === cuentas.esta);
   if (esLaPedida) return { cuentas: llegado, atras: false, numerar: false };

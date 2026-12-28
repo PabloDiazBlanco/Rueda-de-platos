@@ -128,6 +128,7 @@ function navegadorFalso(alAtras) {
   function llegar() {
     const r = alLlegar(c, entradas[i]);
     c = r.cuentas;
+    if (r.numerar) entradas[i] = c.esta;
     if (r.atras) alAtras(n);
     cuadrar();
   }
@@ -137,6 +138,13 @@ function navegadorFalso(alAtras) {
     activada = false;
     if (i === 0) { n.fuera = true; return; }
     i -= 1;
+    llegar();
+  };
+  // Un cambio de «#»: borra las de delante y deja una sin número. `quiere`: lo que hace falta después, si el aviso ha cambiado de pantalla.
+  n.almohadilla = (quiere = c.quiere) => {
+    entradas = [...entradas.slice(0, i + 1), null];
+    i += 1;
+    c = { ...c, quiere };
     llegar();
   };
   n.estado = () => `${i} de ${entradas.length - 1}`;
@@ -181,10 +189,21 @@ const casosDeLaHistoria = [
     const llegada = alLlegar(cuentas({ quiere: 0, esta: 0, cima: 2 }), 1);
     return { atras: llegada.atras, luego: queHacer(llegada.cuentas).a };
   }, { atras: false, luego: 0 }),
-  caso("Un cambio de «#» recibe el número de la de debajo, y volver de él sí cuenta", () => {
-    const enLaAlmohadilla = alLlegar(cuentas({ quiere: 1, esta: 1, cima: 3, tocado: true }), null);
-    return { ...resumen(enLaAlmohadilla), alVolver: alLlegar(enLaAlmohadilla.cuentas, 1).atras };
-  }, { esta: 1, cima: 1, tocado: false, destino: null, repetido: false, escrita: false, atras: false, numerar: true, alVolver: true }),
+  caso("Un cambio de «#» es una entrada más, que sobra: se vuelve a la de debajo, y si lo hace antes la persona, cuenta", () => {
+    const enLaAlmohadilla = alLlegar(cuentas({ quiere: 1, esta: 1, cima: 3, tocado: true, destino: 0 }), null);
+    return { ...resumen(enLaAlmohadilla), luego: toca(enLaAlmohadilla.cuentas), alVolver: alLlegar(enLaAlmohadilla.cuentas, 1).atras };
+  }, { esta: 2, cima: 2, tocado: false, destino: null, repetido: false, escrita: false, atras: false, numerar: true, luego: "ir 1", alVolver: true }),
+  // Cuatro entradas (0 a 3) y la de la «#», la 4. La pantalla del aviso pide una sola: se retrocede de la 4 a la 1.
+  caso("Un aviso por la «#» en el tercer paso lleva a su pantalla, sin ningún «atrás» de más", () => {
+    const conAviso = (llega) => {
+      let atras = 0;
+      const n = navegadorFalso(() => { atras += 1; });
+      for (let k = 1; k <= 3; k++) { n.tocar(); n.querer(k); }
+      llega(n);
+      return `${n.estado()}, ${atras} atrás, ${n.mal} sin tocar`;
+    };
+    return { aLaVez: conAviso((n) => n.almohadilla(1)), despues: conAviso((n) => { n.almohadilla(); n.querer(1); }), quieta: conAviso((n) => n.almohadilla()) };
+  }, { aLaVez: "1 de 4, 0 atrás, 0 sin tocar", despues: "1 de 4, 0 atrás, 0 sin tocar", quieta: "3 de 4, 0 atrás, 0 sin tocar" }),
   caso("Si no contesta y se está de más, se escribe el número y no se insiste; una respuesta tarde no es un «atrás»", () => {
     const vencida = alVencer(cuentas({ quiere: 0, esta: 2, cima: 2, destino: 0 }), 2);
     return { ...resumen(vencida), tarde: alLlegar(vencida.cuentas, 0).atras, trasTocar: alTocar(vencida.cuentas).escrita };
@@ -196,6 +215,10 @@ const casosDeLaHistoria = [
   caso("Tras escribir el número, un «atrás» de verdad sigue contando", () =>
     alLlegar(cuentas({ quiere: 1, esta: 1, cima: 1, escrita: true }), 0).atras,
   true),
+  caso("Y si la de debajo lleva ese mismo número, volver a ella también, en cuanto se ha tocado", () => {
+    const vencida = alVencer(cuentas({ quiere: 1, esta: 2, cima: 2, destino: 1 }), 2).cuentas;
+    return { sinTocar: alLlegar(vencida, 1).atras, tocado: alLlegar(alTocar(vencida), 1).atras };
+  }, { sinTocar: false, tocado: true }),
   caso("Si no contesta y se está de menos, se intenta una vez más y después se dan por perdidas las de delante", () => {
     const primera = alVencer(cuentas({ quiere: 1, esta: 0, cima: 1, destino: 1 }), 0);
     const otraVez = queHacer(primera.cuentas);

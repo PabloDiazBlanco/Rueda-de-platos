@@ -15,6 +15,9 @@ const pasoDeLaEntrada = () => {
 const conPaso = (paso) => ({ ...window.history.state, fooddraft: { paso } });
 // Sin dirección: la entrada conserva la suya, que en la app no cambia nunca.
 const escribirPaso = (paso) => window.history.replaceState(conPaso(paso), "");
+// La de un cambio de «#» se queda sin ella: la entrada sigue ahí delante y se aprovecha, y al volver a pisarla el aviso se atendería otra vez.
+// Quien la necesita (ui/estado/avisos.js) la lee del propio cambio.
+const numerarSinAlmohadilla = (paso) => window.history.replaceState(conPaso(paso), "", window.location.pathname + window.location.search);
 
 // Se pone a escuchar. Devuelve `querer(n)`, cuántas entradas hacen falta, y `cerrar()`.
 export function abrirHistoria(alAtras) {
@@ -46,7 +49,7 @@ export function abrirHistoria(alAtras) {
     clearTimeout(espera);
     const resultado = alLlegar(cuentas, pasoDeLaEntrada());
     cuentas = resultado.cuentas;
-    if (resultado.numerar) escribirPaso(cuentas.esta);
+    if (resultado.numerar) numerarSinAlmohadilla(cuentas.esta);
     if (resultado.atras) alAtras();
     // Un instante después: lo que se acaba de cerrar cambia `quiere` al repintarse. Antes, se avanzaría para retroceder enseguida.
     clearTimeout(vuelta);

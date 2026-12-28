@@ -134,6 +134,16 @@ test("Atrás: una ventana, una pantalla cada vez, y al final se sale; al recarga
   await atras(a);
   await enLaBase(a);
 
+  //    Igual si llega por la «#» con la app abierta, que crea ella una entrada.
+  await hastaProteinas();
+  await a.evaluate(() => { window.location.hash = "aviso=recordatorio-pesaje&dia="; });
+  await enLaPestana(a, "Peso");
+  await a.waitForTimeout(700);
+  await enLaPestana(a, "Peso");
+  await atras(a);
+  await enLaBase(a);
+  expect(new URL(a.url()).hash).toBe("");
+
   // 5. Recargar en el tercer paso: se empieza en el menú, y un «atrás» ya sale de la app.
   await hastaProteinas();
   await a.reload();
