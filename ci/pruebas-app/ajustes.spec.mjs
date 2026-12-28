@@ -38,6 +38,7 @@ test("El buscador: «kilos» encuentra Peso, entra con la fila a la vista y se c
   await irA(a, "Ajustes");
   await buscador(a).fill("kilos peso");
   await expect(resultados(a)).toHaveText(["PesoAjustes › FitDraft"]);
+  await expect(a.getByRole("main").getByRole("status")).toHaveText("1 ajuste encontrado"); // lo que dice un lector de pantalla
   await resultados(a).click();
   await expect(titulo(a)).toHaveText("FitDraft");
   await aLaVista(a, "peso");
@@ -51,7 +52,8 @@ test("El buscador: «kilos» encuentra Peso, entra con la fila a la vista y se c
   await boton(a, "← Ajustes").click();
   await expect(buscador(a)).toHaveValue("kilos peso");
   await buscador(a).fill("cafetera");
-  await expect(a.getByText("No hay ningún ajuste con ese nombre.")).toBeVisible();
+  await expect(a.getByRole("main").getByRole("status")).toHaveText("No hay ningún ajuste con ese nombre.");
+  await expect(a.getByRole("main").locator("p").filter({ hasText: "No hay ningún ajuste con ese nombre." })).toBeVisible();
   await buscador(a).fill("");
   await expect(resultados(a).filter({ hasText: "Tu perfil" })).toBeVisible();
 
@@ -107,7 +109,7 @@ const ponerPermiso = (pagina, permiso) => pagina.evaluate((p) => {
     if (window.permiso === "bloqueado") throw Object.assign(new Error("no"), { code: "permission-denied" });
     window.permiso = "concedido";
   };
-  window.sincronizarBuzonAvisos = ({ pesaje, descongelar }) => { window.pasos.push(`apuntar ${pesaje} ${descongelar}`); };
+  window.sincronizarBuzonAvisos = ({ pesaje, descongelar, pesoVecesSemana }) => { window.pasos.push(`apuntar ${pesaje} ${descongelar}, ${pesoVecesSemana} por semana`); };
   window.disablePushNotifications = async () => { window.pasos.push("quitar"); };
 }, permiso);
 const queHizo = (pagina) => pagina.evaluate(() => window.pasos.splice(0));
@@ -128,7 +130,7 @@ test("Los avisos: encender pide el permiso, apagar uno no quita el aparato si qu
   await pesaje.click();
   await expect(pesaje).toBeChecked();
   await expect.poll(enLaCuenta, { timeout: LLEGA_EN }).toBe("true false");
-  expect(await queHizo(a)).toContain("apuntar true false");
+  expect(await queHizo(a)).toContain("apuntar true false, 3 por semana");
   await descongelar.click();
   await expect(descongelar).toBeChecked();
   await expect.poll(enLaCuenta, { timeout: LLEGA_EN }).toBe("true true");
@@ -149,16 +151,22 @@ test("Los avisos: encender pide el permiso, apagar uno no quita el aparato si qu
   expect(await enLaCuenta()).toBe("false false");
 
   // 3. Un aviso encendido desde otro aparato y este sin permiso: «Recibir los avisos aquí» lo apunta sin tocar los interruptores.
+  //    Con cuántas veces por semana toca pesarse (tres, como toda cuenta nueva): sin eso, el buzón diría «sin seguimiento».
   await ponerPermiso(a, "sin-pedir");
-  await descongelar.click();
-  await expect.poll(enLaCuenta, { timeout: LLEGA_EN }).toBe("false true");
+  await pesaje.click();
+  await expect.poll(enLaCuenta, { timeout: LLEGA_EN }).toBe("true false");
   await ponerPermiso(a, "sin-pedir");
   await buscar(a, "no llegan", "Recibir los avisos aquí");
   await aLaVista(a, "recibir-aqui");
-  await boton(a, "Recibir los avisos aquí").click();
+  await boton(a, "Recibir los avisos aquí").press("Enter");
   await expect(fila(a, "recibir-aqui")).toHaveCount(0);
-  expect(await queHizo(a)).toEqual(["apuntar false true"]);
-  expect(await enLaCuenta()).toBe("false true");
+  expect(await queHizo(a)).toEqual(["apuntar true false, 3 por semana"]);
+  expect(await enLaCuenta()).toBe("true false");
+  // La fila se ha ido, y el foco no se pierde: está en lo que dice que ha ido bien, hasta que se apaga el aviso.
+  const listo = a.getByText("Listo: los avisos llegan también a este dispositivo.");
+  await expect(a.locator(":focus")).toHaveText("Listo: los avisos llegan también a este dispositivo.");
+  await pesaje.click();
+  await expect(listo).toHaveCount(0);
 
   await aparatos.comprobarAlFinal();
 });

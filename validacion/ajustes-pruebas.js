@@ -5,7 +5,7 @@ import React from "react";
 import { buscarAjuste } from "buscar-ajuste";
 import { AJUSTES_POR_DEFECTO } from "entreno-almacen";
 import { clavesDeIdioma, t } from "i18n";
-import { AJUSTES, indiceEn } from "../ui/ajustes/indice.js";
+import { AJUSTES, filaDe, indiceEn } from "../ui/ajustes/indice.js";
 import { tituloDe } from "../ui/marco/navegacion.js";
 import { caso, pintar } from "./navegacion-pruebas.js";
 
@@ -43,26 +43,26 @@ const casosDelBuscador = [
 ];
 
 // ---------- El índice y los apartados ----------
-const TODO = { avisosSinLlegar: true, periodo: true };
+const TODO = { avisosSinLlegar: true, periodo: true, perfil: true };
 const CON_AVISOS = { sexo: "mujer", idioma: "es", notificacionesPush: true, avisoDescongelar: true };
 // Lo que necesitan los apartados, con todo lo que pueden enseñar: el permiso del período dado y un aparato al que no le llegan los avisos.
-const contexto = (idioma, periodoActivo) => ({
+const contexto = (idioma, periodoActivo, perfil = { ...CON_AVISOS, idioma }) => ({
   idioma, params: null, entrar: () => {}, premium: { sabido: true, active: false },
-  data: { perfil: { ...CON_AVISOS, idioma }, pesoTracking: null },
+  data: { perfil, pesoTracking: null },
   perfil: { savePerfil: () => {}, repetirCuestionarioCatalogo: () => {} },
   entreno: { ajustes: { ...AJUSTES_POR_DEFECTO }, catalogo: null, lista: [], cola: [], cambiarAjustes: () => {} },
   cuerpo: { periodo: { doc: null, permiso: { activo: periodoActivo, version: "1", firma: "f1" }, copiaSinSubir: false, completarRetirada: async () => {} } },
 });
 
 // Las filas con ajuste de cada apartado, pintadas: `{ clave, apartado, texto }`, con el texto de la fila, el de su grupo y el título de la pantalla.
-async function filasPintadas(Pantalla, idioma, { permiso, periodo }) {
+async function filasPintadas(Pantalla, idioma, { permiso, periodo, perfil }) {
   const antes = { estado: window.estadoAvisosEsteAparato, firma: window.leerFirmaPeriodo };
   window.estadoAvisosEsteAparato = () => permiso;
   window.leerFirmaPeriodo = async () => null;
   try {
     const filas = [];
     for (const apartado of new Set(Object.values(AJUSTES).map((a) => a.en))) {
-      await pintar(React.createElement(Pantalla, { destino: apartado, ctx: contexto(idioma, periodo) }), (_, caja) => {
+      await pintar(React.createElement(Pantalla, { destino: apartado, ctx: contexto(idioma, periodo, perfil) }), (_, caja) => {
         for (const fila of caja.querySelectorAll("[data-ajuste]")) {
           const grupo = fila.closest("section").querySelector("h2");
           filas.push({ clave: fila.dataset.ajuste, apartado, texto: [fila.textContent, grupo && grupo.textContent, t(idioma, tituloDe(apartado))].join(" | ") });
@@ -76,7 +76,7 @@ async function filasPintadas(Pantalla, idioma, { permiso, periodo }) {
   }
 }
 const enOrden = (claves) => [...claves].sort().join(" ");
-const primero = (idioma, texto) => (buscarAjuste(texto, indiceEn(idioma, {}))[0] || { clave: "nada" }).clave;
+const primero = (idioma, texto) => (buscarAjuste(texto, indiceEn(idioma, { perfil: true }))[0] || { clave: "nada" }).clave;
 
 const casosDelIndice = ({ Pantalla }) => [
   caso("Cada ajuste del índice sale en su apartado, y cada fila con ajuste está en el índice, una vez", async () => {
@@ -87,10 +87,11 @@ const casosDelIndice = ({ Pantalla }) => [
     const claves = async (cuando) => enOrden((await filasPintadas(Pantalla, "es", cuando)).map((f) => f.clave));
     const enIndice = (hay) => enOrden(indiceEn("es", hay).map((a) => a.clave));
     return {
-      todo: (await claves({ permiso: "sin-pedir", periodo: true })) === enIndice(TODO), bloqueado: (await claves({ permiso: "bloqueado", periodo: false })) === enIndice({ avisosSinLlegar: true }),
-      nada: (await claves({ permiso: "concedido", periodo: false })) === enIndice({}), deMas: indiceEn("es", TODO).length - indiceEn("es", {}).length,
+      todo: (await claves({ permiso: "sin-pedir", periodo: true })) === enIndice(TODO), bloqueado: (await claves({ permiso: "bloqueado", periodo: false })) === enIndice({ avisosSinLlegar: true, perfil: true }),
+      nada: (await claves({ permiso: "concedido", periodo: false })) === enIndice({ perfil: true }),
+      sinPerfil: (await claves({ permiso: "sin-pedir", periodo: false, perfil: null })) === enIndice({}), deMas: indiceEn("es", TODO).length - indiceEn("es", {}).length,
     };
-  }, { todo: true, bloqueado: true, nada: true, deMas: 2 }),
+  }, { todo: true, bloqueado: true, nada: true, sinPerfil: true, deMas: 3 }),
   ...["es", "en", "ca", "gl", "eu"].map((idioma) => caso(`En la pantalla se llama igual que en el buscador, con el permiso por pedir y bloqueado (${idioma})`, async () => {
     const etiquetas = Object.fromEntries(indiceEn(idioma, TODO).map((a) => [a.clave, a.etiqueta]));
     const filas = [...await filasPintadas(Pantalla, idioma, { permiso: "sin-pedir", periodo: true }), ...await filasPintadas(Pantalla, idioma, { permiso: "bloqueado", periodo: true })];
@@ -102,6 +103,36 @@ const casosDelIndice = ({ Pantalla }) => [
     gl: ["quilos", "libras", "saír", "borrar"], eu: ["kiloak", "librak", "irten", "ezabatu"],
   }).map(([idioma, palabras]) => [idioma, palabras.map((p) => primero(idioma, p)).join(" ")])),
   Object.fromEntries(["es", "en", "ca", "gl", "eu"].map((idioma) => [idioma, "peso peso cerrar-sesion eliminar-cuenta"]))),
+  // El texto exacto de cada fila de la portada, sin contar su valor («Español»): encuentra todo lo de su apartado y, si solo hay eso, nada más.
+  caso("Cada apartado se encuentra por lo que dice su fila, en los cinco idiomas", () => ["es", "en", "ca", "gl", "eu"].flatMap((idioma) =>
+    [...new Set(Object.values(AJUSTES).map((a) => a.en))].filter((destino) => {
+      const suyos = Object.entries(AJUSTES).filter(([, a]) => a.en === destino).map(([clave]) => clave);
+      const encontrados = buscarAjuste(filaDe(idioma, destino), indiceEn(idioma, TODO)).map((a) => a.clave);
+      return !suyos.every((clave) => encontrados.includes(clave));
+    }).map((destino) => `${idioma}:${destino}`)).join(" "), ""),
+  // Quien tiene la app en un idioma que no entiende escribe el nombre del suyo. En los cinco, los cinco.
+  caso("El idioma se encuentra por el nombre de cada uno en su lengua, esté la app en el que esté", () => ["es", "en", "ca", "gl", "eu"].flatMap((idioma) =>
+    ["Español", "English", "Català", "Galego", "Euskara", "language"].filter((nombre) => primero(idioma, nombre) !== "idioma").map((nombre) => `${idioma}:${nombre}`)).join(" "), ""),
+  // Las que no daban nada en la revisión de la parte 2a, y las parecidas de los otros idiomas.
+  caso("Palabras muy normales: el plural, el verbo, la otra ortografía", () => ({
+    es: ["idiomas", "lenguaje", "cambiar idioma", "descansos", "descansar", "gym", "cerrar cuenta"].map((p) => primero("es", p)).join(" "),
+    en: ["license", "licenses", "signout", "change language", "resting"].map((p) => primero("en", p)).join(" "),
+    ca: ["tancar", "descarregar", "cancellar", "eliminar", "descansos"].map((p) => primero("ca", p)).join(" "),
+    gl: ["linguas", "descansar", "pechar conta"].map((p) => primero("gl", p)).join(" "),
+    eu: ["desizoztu", "osasuna", "atsedenak", "itxi kontua"].map((p) => primero("eu", p)).join(" "),
+  }), {
+    es: "idioma idioma idioma entre-series entre-series gimnasio cerrar-sesion", en: "librerias librerias cerrar-sesion idioma entre-series",
+    ca: "cerrar-sesion descargar eliminar-cuenta eliminar-cuenta entre-series", gl: "idioma entre-series cerrar-sesion", eu: "descongelar salud entre-series cerrar-sesion",
+  }),
+  // «fr»: elegido en otro aparato con una app más nueva. Los textos salen en español, y es lo que dice la fila.
+  caso("Con un idioma que esta copia de la app no conoce, Ajustes abre, y en Idioma sale marcado el español", async () => {
+    const visto = {};
+    await pintar(React.createElement(Pantalla, { destino: "ajustes", ctx: contexto("fr", false) }), (_, caja) => { visto.portada = /IdiomaEspañol/.test(caja.textContent); });
+    await pintar(React.createElement(Pantalla, { destino: "ajustes-idioma", ctx: contexto("fr", false) }), (_, caja) => {
+      visto.marcado = [...caja.querySelectorAll('[aria-pressed="true"]')].map((b) => b.textContent).join();
+    });
+    return visto;
+  }, { portada: true, marcado: "Español" }),
   caso("Todos los ajustes tienen sus otras palabras, y no sobra ninguna", () =>
     enOrden(clavesDeIdioma("es").filter((k) => k.startsWith("ajustes.buscar.")).map((k) => k.slice("ajustes.buscar.".length))) === enOrden(Object.keys(AJUSTES)), true),
 ];
