@@ -173,7 +173,7 @@ documento se crea con la primera (una cuenta que no ha hecho nada todavía no lo
 
 ### 5.1 `perfil`
 
-Se **sobrescribe campo a campo** al guardar (Perfil, Actividad diaria, Reparto de comidas, Ajustes, el cierre de un
+Se **sobrescribe campo a campo** al guardar (Tus datos, Objetivo y actividad, Reparto de comidas, Ajustes, el cierre de un
 ciclo de peso): desde R4 (S2) solo los campos que se han cambiado, cada uno con su hora en `_sellos` (antes, el perfil
 entero). El valor anterior de los datos que cambian los cálculos queda en el historial (5.7); el de los demás se pierde (H1).
 
@@ -614,7 +614,7 @@ cuenta y se borran con «Eliminar cuenta» en ese aparato.
 | `fooddraft:pendientes:<uid>` (y sus variantes por pestaña e ilegible, `datos.md`) | Cola del motor de sincronización (`sincronizacion.md`): `{ version, ops, tocada }`, cada operación `{ id, op, args, creada, claves, estado, ... }` con sus datos en `args`. Desde S1b lleva el sueño, los pasos y las estrellas mientras no llegan a la cuenta, desde S2 los cambios de los datos principales (perfil, pesadas, comidas hechas, catálogo, listas), desde S3 los del entreno (el entreno en curso, los terminados, rutinas y ajustes), desde S4a los de los menús y desde S4b los de la despensa | **S** (el sueño, los pasos, las pesadas, las comidas hechas, el perfil, los entrenos) | Copia: lo pendiente aún no está en la nube; lo apartado no llegará (la exportación lo saca aparte, `soloEsteAparato.cambiosSinGuardar`) |
 | `fooddraft:buzon-avisos:<uid>` | Lo último que este aparato escribió en el buzón | — | Técnica |
 | `fooddraft:verificacion-enviada:<uid>`, `fooddraft:push-token-v1-borrado:<uid>`, `rueda-de-platos:migrated:<uid>` | Marcas técnicas | — | — |
-| `fooddraft:avisos-estrenar-token`, `fooddraft:idioma`, `fooddraft:politica-vista`, `fooddraft:ultima-pantalla`, vistas, avisos y juegos | Comodidades del navegador, sin cuenta (lista en `datos.md`) | — | — |
+| `fooddraft:avisos-estrenar-token`, `fooddraft:idioma`, `fooddraft:politica-vista`, `fooddraft:ultima-pantalla`, `fooddraft:menu-en-uso`, vistas, avisos y juegos | Comodidades del navegador, sin cuenta (lista en `datos.md`) | — | — |
 
 ---
 

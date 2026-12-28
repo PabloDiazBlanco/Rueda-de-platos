@@ -469,8 +469,11 @@ en el dispositivo desde el que se elimina, las claves de esa cuenta (las que aca
 | `fooddraft:idioma` | Idioma antes de haber perfil | no |
 | `fooddraft:politica-vista` | La fecha del último cambio de la política de privacidad que este aparato ya ha avisado (`avisarDeLaPolitica`) | no |
 | `fooddraft:ultima-pantalla` | Última pantalla de cada área (para el menú lateral) | no |
-| `fooddraft:resumen-lado`, `fooddraft:vista-despensa`, `fooddraft:vista-gimnasio`, `fooddraft:capas-gimnasio` | Vistas elegidas | no |
+| `fooddraft:menu-en-uso` | El último menú que se ha usado (`completo` o `simple`): de cuál abre Compra la lista | no |
+| `fooddraft:vista-despensa`, `fooddraft:vista-gimnasio`, `fooddraft:capas-gimnasio` | Vistas elegidas | no |
 | `fooddraft:aviso-stock-cerrado`, `fooddraft:agua-fregadero`, `fooddraft:vitro-usada`, `fooddraft:puerta-gym`, `fooddraft:monitor-gym` | Avisos y juegos | no |
+
+Lo que la app guardaba en el aparato y ya no usa se borra al abrirla: la lista está en `ui/estado/restos.js`.
 
 ## Limitaciones conocidas
 

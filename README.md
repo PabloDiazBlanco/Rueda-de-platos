@@ -83,12 +83,12 @@ Rueda-de-platos/
 │
 ├── ui/                              la interfaz (React), un archivo por pantalla o pieza
 │   ├── archivos.json                  lista de archivos de ui/ (cargador + modo sin conexión)
-│   ├── estilos.js, pantallas.jsx      tipografías; tabla destino → pantalla
+│   ├── estilos.js, pantallas.jsx      tipografías; tabla destino → pantalla (por áreas, en pantallas/)
 │   ├── estado/                        hooks: datos, menú, catálogo, perfil, peso, despensa, entreno, cuerpo
 │   ├── comun/                         piezas reutilizadas (modal, compartir, mapa corporal, avatar...)
 │   ├── marco/                         Shell, cabecera, menú lateral, barra inferior de cristal y
-│   │                                  navegacion.js (áreas FoodDraft · FitDraft · Cuerpo)
-│   └── menu/, catalogo/, perfil/, onboarding/, peso/, premium/, ajustes/, despensa/, entreno/, cuerpo/
+│   │                                  navegacion.js (áreas FoodDraft · FitDraft · Cuerpo · Informes)
+│   └── menu/, catalogo/, perfil/, onboarding/, peso/, premium/, ajustes/, despensa/, entreno/, cuerpo/, informes/
 │
 ├── logica/                          lógica de negocio, sin JSX ni React
 │   ├── comun.js, macros.js, seleccion.js         utilidades, macros por alimento, sorteo ponderado
@@ -101,6 +101,7 @@ Rueda-de-platos/
 │   ├── datos-iniciales.js, cuestionario.js       catálogo base; cuestionario del alta
 │   ├── migraciones.js                            migrateData (datos de versiones anteriores)
 │   ├── despensa.js, lista-compra-neta.js         lo que hay en casa; lista de la compra neta
+│   ├── menu-en-uso.js                            de qué menú abre Compra la lista
 │   ├── nevera.js                                 dónde va cada cosa en la nevera dibujada
 │   ├── entreno-ejercicios.js, entreno-nombres.js biblioteca de 80 ejercicios y sus nombres
 │   ├── entreno-calculo.js, entreno-sesion.js     1RM, volumen, récords; el entreno en curso

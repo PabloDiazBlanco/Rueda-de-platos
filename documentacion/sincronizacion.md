@@ -169,7 +169,7 @@ deciden como hoy: `cambiosEntre` (solo lo cambiado desde que se abrió la pantal
 
 | Hoy (`setData` en `ui/estado/`) | Operación | Lo que cambia con el motor |
 |---|---|---|
-| `savePerfil` (Perfil, Actividad diaria, Reparto, Ajustes) | `editarPerfil {cambios, quitar?, anio, fecha?}` | Solo los campos cambiados, cada uno con su sello; crea el perfil si falta. Cambiar de fase pone la calibración a 0 siempre; la calibración de la pantalla se ignora. No toca `perfilOnboardingDone` (no terminaría el «Repetir el cuestionario» del otro aparato) |
+| `savePerfil` (Tus datos, Objetivo y actividad, Reparto, Ajustes) | `editarPerfil {cambios, quitar?, anio, fecha?}` | Solo los campos cambiados, cada uno con su sello; crea el perfil si falta. Cambiar de fase pone la calibración a 0 siempre; la calibración de la pantalla se ignora. No toca `perfilOnboardingDone` (no terminaría el «Repetir el cuestionario» del otro aparato) |
 | `guardarPerfilInicial` | `guardarPerfilInicial {perfil, anio, fecha?}` | Solo si no hay perfil; si ya lo puso otro aparato, descartada |
 | — (nueva) | `ponerDecisionesAlDia {fecha, zona?}` | El historial de decisiones al día con lo que ya hay, y la zona del aparato con su sello (`decisiones.zona`). No cambia ninguna decisión. Con el alta sin terminar, o sin nada que apuntar, hecha |
 | `skipPerfil` · `saltarCatalogoOnboarding` | `saltarPerfil {}` · `saltarCatalogoAlta {}` | Solo con el alta en marcha (saltar el perfil, además, sin perfil); si no, no hacen nada (no se pierde nada) |
@@ -252,7 +252,7 @@ Qué guarda y con qué fecha: `diccionario-datos.md`, 5.7. Las reglas, en `logic
   si se comparara con lo que se ve ahora, guardar devolvería a lo de antes lo que otro aparato haya cambiado entretanto en
   los campos que aquí no se han tocado (§5.3 del diseño). Por eso `cambiosParaEditar(antes, despues, actual)` manda solo lo
   que la pantalla ha cambiado **desde su copia** y que además **no es ya lo que se ve**. Quién pasa qué:
-  - Perfil, Actividad diaria y Reparto de comidas: la copia del perfil de cuando se abrió la pantalla (`useRef`), que pasa a
+  - Tus datos, Objetivo y actividad y Reparto de comidas (`useGuardarPerfil`, `ui/perfil/guardar.jsx`): la copia del perfil de cuando se abrió la pantalla, que pasa a
     ser lo guardado tras guardar bien;
   - Ajustes: el mismo `perfil` que extiende (`onSave({ ...perfil, campo }, perfil)`), también tras esperar el permiso de
     las notificaciones (si entretanto llega un cambio de otro aparato, ese `perfil` ya es viejo);
@@ -635,7 +635,7 @@ S5b conecta lo de S5a. Desde entonces **`data-v1` está en la versión 2** y las
   vieja). Mientras no se hace, todo sigue como antes, en el legado. La persona no nota nada. Una cuenta nueva no la necesita.
 - **Las pantallas**:
   - **Menú completo**: «Completada hoy» y «Hecha» salen de `data.comidasCompletadas`, con los meses del menú en uso;
-  - **Resumen mensual** (`ui/peso/resumen-mensual.jsx`): hasta tener la foto del mes elegido dice «Cargando…»; si no se puede
+  - **Informes → Nutrición** (`ui/informes/nutricion.jsx`): hasta tener la foto del mes elegido dice «Cargando…»; si no se puede
     leer, `cuerpo.resumen.mesSinLeer` (5 idiomas, D3) en vez de un 0 inventado. El recuadro de las comidas y la gráfica salen solo
     con el mes listo;
   - **informes y constructor** (`useSerieCuerpo`, `ui/cuerpo/graficas.jsx`): con premium, leen una vez los meses de la ventana de
@@ -941,7 +941,7 @@ S5b conecta lo de S5a. Desde entonces **`data-v1` está en la versión 2** y las
     vez) saca el aviso de D-R4-2, cuyo texto («lo que editabas se había borrado en otro dispositivo») no encaja del todo
     con el alta. Cambiarlo es un texto nuevo: decisión de Pablo, apuntada. Lo mismo, en menor medida, con una marca de la
     lista de un menú que el otro aparato ha sustituido («borrado»);
-  - un formulario abierto (Perfil, Actividad diaria, Reparto de comidas, un editor del catálogo) no se pone al día con lo
+  - un formulario abierto (Tus datos, Objetivo y actividad, Reparto de comidas, un editor del catálogo) no se pone al día con lo
     que llega de otro aparato mientras está abierto: enseña lo de cuando se abrió, aunque no lo pisa al guardar;
   - **resuelto en S5b**: `comidasCompletadas` y sus sellos crecían dentro de `data-v1` (~190 KB al año con los sellos podados);
     desde S5b van a un documento por mes (arriba, «Las comidas por meses en la app (S5b)»);

@@ -140,13 +140,14 @@ cargador y `sw.js`).
 ```
 ui/archivos.json        lista de TODOS los archivos de ui/
 ui/estilos.js           tipografías (FUENTE_TEXTO, FUENTE_TITULOS, FUENTE_MONO)
-ui/pantallas.jsx        tabla destino (`tab`) → pantalla (PANTALLAS)
+ui/pantallas.jsx        tabla destino → pantalla: junta las de ui/pantallas/, una por área
 ui/estado/              hooks: datos.js (useDatos, usePremium, useCargaInicial, useVersionMayor, useEstadoMotor), menu.js (useMenu, el mismo
                           para Menú completo y simple), catalogo.js, perfil.js, peso.js, despensa.js
                           (useDespensa), entreno.js (useEntreno), cuerpo.js (useCuerpo),
                           avisos.js (useAvisoPulsado: el aviso push que se acaba de pulsar), navegacion.js (useNavegacion: la
                           pila de pasos, la flecha y la pregunta «¿Salir sin guardar?»; con historia.js, el «atrás» del
-                          navegador) y ultima-pantalla.js (la de cada área). useDatos, useCuerpo y useEntreno
+                          navegador), ultima-pantalla.js (la de cada área), menu-en-uso.js (el último menú usado) y
+                          restos.js (lo que ya no se usa y se borra del aparato). useDatos, useCuerpo y useEntreno
                           van por el motor de sincronización (sincronizacion.md), y perfil, peso, catálogo y menús mandan
                           operaciones de data-v1 por useDatos; motor.js (no es un hook) es lo que comparten los tres: el
                           motor de la sesión y hacer una operación sin que la pantalla se rompa
@@ -164,7 +165,7 @@ ui/comun/               piezas reutilizadas: modal, tarjetas, idioma, categorias
                           de FitDraft y el monitor)
 ui/marco/               Shell (variables de tema y estilos de impresión, en cabecera.jsx), cabecera, menú
                           lateral, navegacion.js (de quién cuelga cada pantalla, barras y menú) y barra-inferior.jsx
-ui/menu/ catalogo/ perfil/ onboarding/ peso/ premium/ ajustes/ despensa/ entreno/ cuerpo/
+ui/menu/ catalogo/ perfil/ onboarding/ peso/ premium/ ajustes/ despensa/ entreno/ cuerpo/ informes/
                         una carpeta por pantalla o grupo de pantallas
 ```
 
@@ -193,7 +194,8 @@ grupos.js              grupos del catálogo (bloques, diseño 14): la regla com�
                          (lineaDelGrupo, numeroDelPlato, estadoEditorGrupo, totalesDeLaSemana). Sin imports
 peso.js                seguimiento de peso: tendencia, cambios atípicos, ciclos, días sugeridos
 salud-publica.js       resumenNutrientesSemana: sal, azúcares y fibra contra los umbrales de la OMS
-resumen-mensual.js     calcularResumenMensual, pesoEnMes, cumplimientoMacrosMes, etapaAlAcabarElMes
+resumen-mensual.js     calcularResumenMensual, pesoEnMes, cumplimientoMacrosMes, etapaAlAcabarElMes,
+                         comidasPorDiaDelMes
 decisiones.js          el historial de las decisiones del perfil y de la zona horaria (`decisiones` de data-v1): decisionesTras
                          (lo que escribe cada cambio del perfil) y decisionesAlAbrir (al abrir la app), y para leerlo valorEnFecha, objetivosDelDia, comidasDelDia y etapasDe
 i18n.js                los idiomas, la función t() y cuándo se carga cada uno («Los textos, un archivo por idioma»)
@@ -221,6 +223,7 @@ despensa.js            stock de la despensa: zonas, menú confirmado, descontar 
                          destachar compras, queda poco (alertasStock), limpieza, fecha de cambio
                          (sellarCambios), migrarDespensa, lo que se manda a «¿Qué cocino?»
                          (resumenDespensaParaIA)
+menu-en-uso.js         menuEnUso: de qué menú abre Compra la lista. Sin imports
 lista-compra-neta.js   necesidadesComida, calcularListaNeta (lista de la compra menos lo que hay)
 comida-real.js         lo comido de verdad («Cambié algo», «No la hice») y lo planificado: lineasComida,
                          propuestaGramos, comidaReal, registroComida, registroNoHecha, huecoPropuesto,
@@ -281,7 +284,7 @@ consentimientos.js     las firmas de consentimiento y la edad mínima sin Fireba
                          resumenFirmas y fechaDeFirma (lo firmado, para Ajustes), VERSIONES_ANTERIORES e
                          idsFirmasGuardadas (todas las firmas que puede tener una cuenta, para «Descargar mis
                          datos»). Lo importan auth-bootstrap.jsx, app.jsx, ui/onboarding/antes-de-empezar.jsx,
-                         ui/perfil/campos.jsx, ui/perfil/perfil.jsx y ui/ajustes/privacidad.jsx
+                         ui/perfil/campos.jsx, ui/perfil/datos.jsx y ui/ajustes/privacidad.jsx
 zip.js                 ZIP sin comprimir escrito a mano (no hay librerías): crearZip, leerZip (relee y comprueba
                          cada CRC-32), crc32 y fechaDos. Lo usa «Descargar mis datos»
 xlsx.js                libro de Excel sencillo escrito a mano (un ZIP de XML): crearXlsx, partesXlsx, celdaXml,

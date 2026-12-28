@@ -8,7 +8,8 @@ Léelo antes de tocar `ui/marco/` (navegación, cabecera, menú lateral, barra i
 
 - `ui/marco/navegacion.js` (sin JSX): la única descripción de la navegación: qué pantallas hay, de quién cuelga cada una, cómo se titula, y
   qué lleva cada barra y el menú lateral.
-- `ui/pantallas.jsx`: `PANTALLAS`, la tabla destino → pantalla.
+- `ui/pantallas.jsx`: la tabla destino → pantalla. Las de cada área están en su archivo de `ui/pantallas/` (`nutricion`, `entreno`, `cuerpo`,
+  `informes` y `general`), y este las junta.
 - `ui/estado/navegacion.js` (`useNavegacion`): por dónde va la persona. Lo monta `app.jsx`. Usa la pila (`logica/pila-navegacion.js`), la
   historia del navegador (`ui/estado/historia.js`, con las cuentas en `logica/historia-pasos.js`) y la pregunta
   (`ui/comun/salir-sin-guardar.jsx`).
@@ -19,11 +20,11 @@ Léelo antes de tocar `ui/marco/` (navegación, cabecera, menú lateral, barra i
 
 ## Reglas de esta área
 
-- **Al añadir una pantalla**: su destino en `PANTALLAS` y su entrada en `DESTINOS_NAV` (`navegacion.js`), con su título y su madre (`padre`) o la
+- **Al añadir una pantalla**: su destino en la tabla de su área (`ui/pantallas/`) y su entrada en `DESTINOS_NAV` (`navegacion.js`), con su título y su madre (`padre`) o la
   pestaña de la que es raíz. Si se olvida, lo marca `validacion/` (grupo «Navegación»).
 - **Al añadir una pestaña**: entrada en `pestanas` con icono de `lucide-react` (monocromo, de línea) y su
   etiqueta `barra.*` en los cinco idiomas. Caben cinco por área. El mismo grupo de `validacion/` comprueba
-  que todas las claves de la navegación (y las de los prefijos `area.`, `barra.`, `pantalla.`, `entreno.`, `cuerpo.`...)
+  que todas las claves de la navegación (y las de los prefijos `barra.`, `pantalla.`, `compra.`, `informes.`, `entreno.`, `cuerpo.`...)
   existen en los cinco diccionarios.
 - **Un formulario cuenta como a medias por lo que ha cambiado**, no por estar abierto: si no, «¿Salir sin guardar?» sale sin nada que perder.
 - **Desde una pantalla se navega con `entrar` y `volverA`** (van en `ctx`), y **ninguna pinta su propia flecha**: la pone `app.jsx`.
@@ -37,14 +38,19 @@ Léelo antes de tocar `ui/marco/` (navegación, cabecera, menú lateral, barra i
 
 ## Cómo funciona
 
-La app son tres **áreas** y una zona **común** sin área:
+La app son cuatro **áreas** y una zona **común** sin área:
 
 | Área | Clave | Qué tiene |
 |---|---|---|
-| FoodDraft | `fooddraft` | Nutrición: menús, catálogo, despensa, «¿Qué cocino?» |
+| FoodDraft | `fooddraft` | Nutrición: Menús, Compra (con «Limpieza y casa»), ¿Qué tengo?, Platos (macros, comidas especiales, combinaciones y «¿Qué cocino?») y Catálogo |
 | FitDraft | `entreno` | Entreno (la clave interna sigue siendo `entreno`) |
-| Cuerpo | `cuerpo` | Peso, actividad diaria (con los pasos), sueño, informes, período, resúmenes. «Medidas» es solo un aviso de «próximamente» (`MedidasPlaceholderView`) |
-| Común | — | Compartir, Ayuda y comentarios, Documentos, Premium, Ajustes, Perfil |
+| Cuerpo | `cuerpo` | Peso, Sueño, Pasos y Período |
+| Informes | `informes` | Los del mes (Nutrición y Entreno, desde sus tarjetas), Cruzados y Constructor |
+| Común | — | Perfil (cinco tarjetas: Tus datos, Objetivo y actividad, Tus objetivos, Reparto de comidas y Tus etapas), Ajustes, Premium y Ayuda (con Compartir) |
+
+- **Raíces y lo que cuelga de ellas**: una raíz se abre desde su pestaña o desde el menú, sin flecha; lo demás, desde la tarjeta de su raíz, y
+  la flecha vuelve a ella también si se llega por un enlace. Combinaciones y «¿Qué cocino?» son raíces sin pestaña propia: resaltan la de
+  Platos, porque también se abren sueltas.
 
 - **Las tablas** (`navegacion.js`): `DESTINOS_NAV` dice de cada pantalla su título y de quién cuelga; `BARRAS`, las pestañas de cada barra;
   `AREAS` y `COMUNES`, lo que lista el menú lateral. De ahí salen `antepasadosDe`, `tituloDe`, `barraDe` y `pestanaDe`.
@@ -83,8 +89,7 @@ esperaba a que se terminara el entreno manda sobre el detalle.
   (`localStorage`, `fooddraft:ultima-pantalla`); si no hay, a su primera pestaña. Una última pantalla
   recordada que ya no sea de su área se ignora. La app abre siempre en `menu`.
 - **Solo con perfil de mujer**: lo marcado con `soloMujer` (la pestaña Período). La barra y el menú lateral
-  filtran con `visibleCon(item, perfil)`. Con Período visible, Resúmenes sale de la barra de Cuerpo para que
-  quepan cinco (`ocultaConPeriodo`); sigue en el menú lateral.
+  filtran con `visibleCon(item, perfil)`.
 - **Menú lateral**: arriba las áreas, desplegables con todas sus funciones (la actual, resaltada y
   desplegada); abajo lo común, con Premium en mostaza. Un área sin pantallas no se lista.
 - **Barra inferior**: píldora flotante de cristal claro (fondo `--cristal` al 60 % con desenfoque; fondo

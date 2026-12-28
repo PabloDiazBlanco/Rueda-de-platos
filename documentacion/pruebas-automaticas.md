@@ -396,7 +396,8 @@ de otras ni de lo que dejó la anterior.
   espera a ver **ese** cambio ahí, por el nombre de su operación y lo que lleva (no uno cualquiera, que dejaría pasar la
   espera sin él): en Actions, una recarga 2 ms después del indicador lo perdió una vez.
 - **Moverse por la app**: `irA(pagina, "Ajustes")` usa el menú lateral (solo dentro de él: la barra de abajo repite
-  nombres como «Alimentos» o «Rutinas») y despliega los grupos plegados hasta encontrar la pantalla. Muchos formularios
+  nombres como «Catálogo» o «Rutinas») y despliega los grupos plegados hasta encontrar la pantalla; las que se abren desde una
+  tarjeta (`irA(pagina, "Tus datos")`), por la pantalla de la que cuelgan. Muchos formularios
   escriben la etiqueta como un texto suelto encima del campo, sin `<label>`: `campo(pagina, "Peso dentro del grupo")`
   busca el campo que va con ese texto, como lo lee una persona. Los botones que solo son un icono se encuentran por su
   dibujo dentro de su fila: `botonIcono(filaCon(pagina, "Plato 1", "pencil"), "pencil")` (los nombres de lucide-react).
@@ -438,7 +439,7 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
   quite en A. La 3: marcar en A sin conexión («Se guardará al volver la conexión»), que B no la vea, cerrar la pestaña,
   abrir otra con conexión y que la marca salga sola y llegue a B. Ahí mira primero el emulador (que la pestaña nueva la
   ha enviado) y después B (que la ha recibido), para que un fallo diga qué mitad se paró, y que ningún aparato diga «Los
-  datos de esta cuenta ya no están en el servidor» (el fallo del motor que encontró esta prueba). La 4: en Resúmenes, un
+  datos de esta cuenta ya no están en el servidor» (el fallo del motor que encontró esta prueba). La 4: en Informes → Nutrición, un
   mes que no es ni el actual ni el anterior, con sus cifras leídas del servidor; otro sin conexión, con el aviso «No se
   han podido leer las comidas de este mes» en vez de un 0, y sus cifras solas al volver la red; y «Descargar mis datos»
   con `comidasDesde`, `comidasHasta` y las comidas de todos los meses. Y la Cena marcada sin conexión en A y la Comida en
@@ -454,6 +455,8 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
   aparato lo ve en «Tus etapas» sin recargar; volver a la app y recargar no escribe nada; un aparato con el reloj 120 días
   atrasado que solo abre la app no toca el historial; y un aparato en Tokio y otro en
   Madrid (`aparatos.abrir("B", { timezoneId })`) no se contestan: la zona solo se apunta al terminar el alta, abrir o volver.
+- `pantallas.spec.mjs` (cada pantalla en su sitio): Compra abre la lista del último menú usado, se puede ver la del otro y al volver el menú está
+  en el mismo día; y se llega a todo lo de Informes, Perfil, Platos, Catálogo, Pasos y Ayuda, y se vuelve.
 - `fecha-menu.spec.mjs` (la fecha del menú): se cambia en un aparato y se ve en el otro, también sin conexión y cerrando la pestaña; uno
   acabado se repite como nuevo y se deshace; uno sin fecha sigue sin ella hasta que se dice; y el Menú simple tiene la suya. Y la compra sin los
   días de antes del menú, con un menú y unas fechas fijas: lo que piden las dos listas, lo que se comparte, y que el menú sigue confirmado. **Una prueba
