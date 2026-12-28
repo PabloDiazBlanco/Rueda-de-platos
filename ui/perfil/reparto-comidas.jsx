@@ -53,15 +53,11 @@ export function RepartoComidasView({ perfil, onSave, idioma }) {
 
 // El contenido en sí de "Reparto de comidas", sin estado propio ni botón de guardar — lo maneja
 // quien lo use: RepartoComidasView (guarda al momento) o el asistente de alta por pasos, Tanda 3
-// (guarda junto con el resto del perfil al terminar el asistente entero), que le pone el título: en la
-// pantalla lo lleva la cabecera.
+// (guarda junto con el resto del perfil al terminar el asistente entero), que le pone el título y la
+// explicación: en la pantalla los llevan la cabecera y la nota.
 export function RepartoComidasFields({ presetId, presetActual, pesos, setPesos, onSelectPreset, sumaPesos, repartoValido, idioma }) {
   return (
     <>
-      <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 12, color: "var(--ink-soft)", marginBottom: 14, lineHeight: 1.5 }}>
-        {t(idioma, "perfilView.repartoComidas.intro")}
-      </div>
-
       <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 18 }}>
         {PRESETS_COMIDAS.map((preset) => {
           const elegido = preset.id === presetId;

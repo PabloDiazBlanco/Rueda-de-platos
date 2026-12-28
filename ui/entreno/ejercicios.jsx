@@ -32,7 +32,6 @@ export function EjerciciosView({ entreno, idioma, onAbrir }) {
 
   return (
     <div>
-      <TextoSuave style={{ marginBottom: 12 }}>{t(idioma, "entreno.ejercicios.intro")}</TextoSuave>
       <FiltrosEjercicios
         idioma={idioma} texto={texto} setTexto={setTexto} musculo={musculo} setMusculo={setMusculo}
         equipo={equipo} setEquipo={setEquipo} soloFavoritos={soloFavoritos} setSoloFavoritos={setSoloFavoritos}

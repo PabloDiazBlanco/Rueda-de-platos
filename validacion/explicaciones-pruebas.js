@@ -18,11 +18,13 @@ const casosDeLasPantallas = [
   caso("Las pantallas que tienen una, y la de cada una", () => lista(conNota(CON_PREMIUM).map((d) => `${d} ${explicacionDe(d, CON_PREMIUM).replace("explicacion.", "")}`)),
     "menu menuCompleto, menu-simple menuSimple, compra-limpieza limpieza, despensa queTengo, proteina proteinas, carbo porcentajes, verdura porcentajes, grasa grasas, "
     + "desayuno porcentajes, media_manana porcentajes, merienda porcentajes, cerrado cerrados, especial especiales, combos combinaciones, cocinar queCocino, "
-    + "alimentos catalogo, perfil-peso peso, informes-nutricion informeNutricion, perfil-datos tusObjetivos, actividad-diaria tusObjetivos, feedback ayuda, compartir compartir"),
+    + "alimentos catalogo, entreno-ejercicios ejercicios, perfil-peso peso, informes-nutricion informeNutricion, cuerpo-informes cruzados, "
+    + "cuerpo-constructor constructor, perfil-datos tusObjetivos, actividad-diaria tusObjetivos, reparto-comidas reparto, perfil-etapas etapas, "
+    + "feedback ayuda, compartir compartir"),
   caso("En las que son premium, solo para quien lo tiene: ni sin él ni mientras no se sabe", () => {
     const faltan = (premium) => lista(conNota(CON_PREMIUM).filter((d) => !conNota(premium).includes(d)));
     return { sin: faltan(SIN_PREMIUM), sinSaberse: faltan(SIN_SABERSE) };
-  }, { sin: "cocinar, perfil-peso", sinSaberse: "cocinar, perfil-peso" }),
+  }, { sin: "cocinar, perfil-peso, cuerpo-informes, cuerpo-constructor", sinSaberse: "cocinar, perfil-peso, cuerpo-informes, cuerpo-constructor" }),
   // Un texto que ya estuviera fijo en una pantalla (un aviso de salud, por ejemplo) no puede servir de explicación: se podría quitar.
   caso("Cada una tiene su propio texto, en los cinco idiomas, y no sobra ninguno", () => {
     const enUso = [...new Set(Object.values(DESTINOS_NAV).map((d) => d.explicacion).filter(Boolean))];
@@ -70,6 +72,9 @@ const casosDeLosAvisos = [
     const lleva = async (archivo) => (await codigoDe(archivo)).split("<PieInformes ").length - 1;
     return { enCruzados: await lleva("ui/cuerpo/informes.jsx"), enConstructor: await lleva("ui/cuerpo/constructor.jsx") };
   }, { enCruzados: 1, enConstructor: 1 }),
+  // El alta no tiene cabecera ni «?»: allí la explicación del reparto va escrita, sin ×.
+  caso("Al darse de alta, el paso del reparto de comidas sigue explicado", async () =>
+    (await codigoDe("ui/onboarding/asistente-perfil.jsx")).includes('t(idioma, "explicacion.reparto")'), true),
 ];
 
 // ---------- Quitarla y traerla ----------
@@ -124,6 +129,17 @@ const casosDeQuitarYTraer = [
     (await ir()).quitar();
     return { guardado: guardado(), otra: estado(await ir("b", 2)) };
   }), { guardado: '["b","a"]', otra: "quitada 0" }),
+  caso("Tampoco si se quitó sin que esta se volviera a pintar", () => conGuardado(null, async (ir, guardado) => {
+    const antes = await ir();
+    localStorage.setItem(CLAVE, '["b"]');
+    antes.quitar();
+    return guardado();
+  }), '["b","a"]'),
+  caso("Quitada en un sitio que la comparte, al llegar al otro ya no está", () => conGuardado(null, async (ir) => {
+    await ir("b", 1);
+    localStorage.setItem(CLAVE, '["a"]'); // la quita la otra copia, la de bajo el fregadero
+    return estado(await ir("a", 2));
+  }), "quitada 0"),
   caso("Con algo guardado que no se entiende, salen todas, y al quitar una se arregla", async () => {
     const con = (valor) => conGuardado(valor, async (ir, guardado) => {
       const alLlegar = estado(await ir());

@@ -134,6 +134,10 @@ export function ProfileOnboarding({ onComplete, onSkip, idioma, anioDeclarado })
         {paso === 4 && (
           <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 13, fontWeight: 700, color: "var(--ink)", marginBottom: 4 }}>{t(idioma, "perfilView.repartoComidas.titulo")}</div>
         )}
+        {/* Aquí no hay cabecera con su «?»: la misma explicación que en la pantalla, siempre escrita. */}
+        {paso === 4 && (
+          <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 12, color: "var(--ink-soft)", marginBottom: 14, lineHeight: 1.5 }}>{t(idioma, "explicacion.reparto")}</div>
+        )}
         {paso === 4 && (
           <RepartoComidasFields
             presetId={presetId} presetActual={presetActual} pesos={pesos} setPesos={setPesos}

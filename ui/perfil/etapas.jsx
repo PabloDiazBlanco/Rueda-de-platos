@@ -68,14 +68,14 @@ function Cambio({ cambio, idioma }) {
   );
 }
 
-function Etapa({ etapa, idioma }) {
+function Etapa({ etapa, primera, idioma }) {
   const [abierta, setAbierta] = useState(false);
   const kcal = deA(etapa.kcal, idioma, 0);
   const peso = deA(etapa.peso, idioma, 1);
   const cifras = [kcal && t(idioma, "resumenMensual.kcalDia", { n: kcal }), peso && t(idioma, "etapas.peso", { n: peso })].filter(Boolean).join(" · ");
   const suave = { fontSize: 12, color: "var(--ink-soft)", marginTop: 2, lineHeight: 1.4 };
   return (
-    <li style={{ borderTop: "1px solid var(--line)" }}>
+    <li style={{ borderTop: primera ? "none" : "1px solid var(--line)" }}>
       <button
         type="button"
         onClick={() => setAbierta(!abierta)}
@@ -103,10 +103,10 @@ function Etapa({ etapa, idioma }) {
 export function EtapasView({ decisiones, idioma }) {
   const etapas = etapasDe(decisiones);
   return (
-    <div style={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 12, padding: "16px 18px 6px", maxWidth: 480, boxSizing: "border-box" }}>
-      <p style={{ margin: "0 0 10px", fontFamily: FUENTE_TEXTO, fontSize: 12, color: "var(--ink-soft)", lineHeight: 1.45 }}>{t(idioma, etapas.length ? "etapas.intro" : "etapas.vacia")}</p>
+    <div style={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 12, padding: etapas.length ? "6px 18px" : "16px 18px 6px", maxWidth: 480, boxSizing: "border-box" }}>
+      {!etapas.length && <p style={{ margin: "0 0 10px", fontFamily: FUENTE_TEXTO, fontSize: 12, color: "var(--ink-soft)", lineHeight: 1.45 }}>{t(idioma, "etapas.vacia")}</p>}
       <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
-        {etapas.map((e) => <Etapa key={(e.desde || "inicio") + e.etapa} etapa={e} idioma={idioma} />)}
+        {etapas.map((e, i) => <Etapa key={(e.desde || "inicio") + e.etapa} etapa={e} primera={i === 0} idioma={idioma} />)}
       </ul>
     </div>
   );

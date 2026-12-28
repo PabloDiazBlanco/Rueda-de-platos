@@ -205,7 +205,6 @@ export function InformesView({ data, datos, premium, entreno, cuerpo, idioma, on
     <div style={{ maxWidth: 520 }}>
       {/* La mini gráfica de cada fila se esconde en pantallas muy estrechas, para que quepan la cifra y los botones. */}
       <style>{"@media (max-width: 400px) { .cuerpo-mini { display: none; } }"}</style>
-      <TextoSuave style={{ marginBottom: 12 }}>{t(idioma, "cuerpo.inf.intro")}</TextoSuave>
       {incompleto && <AvisoMesesSinLeer idioma={idioma} clave="cuerpo.mesesSinLeer" />}
       <PanelFavoritos cuerpo={cuerpo} idioma={idioma} entreno={entreno} onAbrir={setAbierto} onAbrirMontaje={(spec) => entrar("cuerpo-constructor", { spec })} />
 

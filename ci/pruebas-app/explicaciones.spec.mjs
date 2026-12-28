@@ -129,7 +129,7 @@ test("El título, la casita y el «?» caben a 320 px en los cinco idiomas, y to
   }
   expect(await a.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   const { malos, medidos } = await a.evaluate(titulosQueNoCaben);
-  expect(medidos).toBe(22 * 5);
+  expect(medidos).toBe(27 * 5);
   expect(malos).toEqual([]);
   await aparatos.comprobarAlFinal();
 });
@@ -157,5 +157,33 @@ test("Cruzados y el Constructor dicen siempre al pie que no sustituyen a un prof
     await escribirClave(cuenta.uid, DATOS, { ...datos, perfil: { ...datos.perfil, idioma } });
     await seLeeEntero(idioma);
   }
+  await aparatos.comprobarAlFinal();
+});
+
+test("La lista de limpieza se explica igual bajo el fregadero y en su pantalla: quitada en una, quitada en la otra", async ({ aparatos }) => {
+  const { a } = await cuentaNueva(aparatos, { width: 320, height: 640 });
+  await irA(a, "¿Qué tengo?");
+  await boton(a, "Abrir el mueble del fregadero").click();
+  const panel = a.getByRole("dialog", { name: "Bajo el fregadero" });
+  await expect(nota(panel)).toHaveText("Lo que apuntes aquí sale también en la lista de la compra del Menú completo.");
+  const { x, width, height } = await quitar(panel).boundingBox();
+  expect(Math.min(width, height)).toBeGreaterThanOrEqual(44);
+  expect(x + width).toBeLessThanOrEqual(320);
+
+  // Aquí no hay «?»: el foco va a la lista, que es lo que queda. La nota de «¿Qué tengo?», debajo, es otra y sigue.
+  await quitar(panel).click();
+  await expect(nota(panel)).toHaveCount(0);
+  await expect(panel.getByRole("group", { name: "Limpieza y casa" })).toBeFocused();
+  await boton(panel, "Volver").click();
+  await expect(panel).toHaveCount(0);
+  await expect(nota(a)).toHaveCount(1);
+
+  // En Limpieza y casa, sin recargar, tampoco está, y su «?» la trae.
+  await irA(a, "Compra");
+  await a.getByRole("main").getByRole("button", { name: /Limpieza y casa/ }).click();
+  await expect(titulo(a)).toHaveText("Limpieza y casa");
+  await expect(nota(a)).toHaveCount(0);
+  await ver(a).click();
+  await expect(nota(a)).toHaveText(/^Lo que apuntes aquí/);
   await aparatos.comprobarAlFinal();
 });

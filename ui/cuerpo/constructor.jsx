@@ -223,7 +223,6 @@ export function ConstructorView({ data, datos, premium, entreno, cuerpo, idioma,
 
   return (
     <div style={{ maxWidth: 520 }}>
-      <TextoSuave style={{ marginBottom: 10 }}>{t(idioma, "cuerpo.cons.intro")}</TextoSuave>
       {incompleto && <AvisoMesesSinLeer idioma={idioma} clave="cuerpo.mesesSinLeer" />}
 
       {/* Temas y preguntas hechas */}
