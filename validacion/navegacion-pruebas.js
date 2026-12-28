@@ -317,12 +317,30 @@ const casosDeAtras = [
       React.useEffect(() => { visto.push(buscar); if (!buscar) setBuscar("press"); }, [buscar, setBuscar]);
       return otro;
     }
-    const conPaso = (recuerdo) => h(ConRecuerdo, { value: { recuerdo, anotar: anotar_ } }, h(Lista));
+    const conPaso = (recuerdo) => h(ConRecuerdo, { value: { leer: () => recuerdo, anotar: anotar_ } }, h(Lista));
     await pintar(conPaso(null));
     const primera = visto.splice(0).join("|");
     await pintar(conPaso(apuntado));
     return { primera, alVolver: visto.join("|") };
   }, { primera: "|press", alVolver: "press" }),
+  caso("Una pieza que se quita y se vuelve a poner sin salir de la pantalla sigue como estaba, y la de otro nombre empieza de cero", async () => {
+    let apuntado = null;
+    const visto = [];
+    // El mismo valor durante toda la visita, como el que da useNavegacion: lo que cambia es lo que devuelve `leer`.
+    const paso = { leer: () => apuntado, anotar: (datos) => { apuntado = { ...apuntado, ...datos }; } };
+    function Lista({ de, elegir }) {
+      const [semana, setSemana] = useRecordado("semana-" + de, () => 1);
+      React.useEffect(() => { if (elegir) setSemana(elegir); }, [elegir, setSemana]);
+      React.useEffect(() => { visto.push(`${de} ${semana}`); }, [de, semana]);
+      return null;
+    }
+    const pantalla = (de, elegir) => h(ConRecuerdo, { value: paso }, h(Lista, { key: de, de, elegir }));
+    await pintar(pantalla("completo", 2), async (repintar) => {
+      await repintar(pantalla("simple"));
+      await repintar(pantalla("completo"));
+    });
+    return visto.join(", ");
+  }, "completo 1, completo 2, simple 1, completo 2"),
 ];
 
 // ---------- Las tablas ----------

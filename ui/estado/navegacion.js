@@ -86,15 +86,17 @@ export function useNavegacion(enLaApp) {
   useEffect(() => { window.history.scrollRestoration = "manual"; }, []);
   useLayoutEffect(() => { window.scrollTo(0, pasos.pasoActual(vista.pila).scroll); }, [vista, enLaApp]);
 
-  // Lo que recuerda cada pantalla (ui/comun/recordado.js). `anotar` solo vale para la visita en la que se dio: una pantalla que se está yendo no
-  // apunta nada en el paso de la que llega.
-  const recordado = useMemo(() => ({
-    recuerdo: pasos.pasoActual(vista.pila).recuerdo,
-    anotar: (datos) => {
-      const { pila, visita } = ahora.current;
-      if (visita === vista.visita) ahora.current = { pila: pasos.anotar(pila, datos), visita };
-    },
-  }), [vista]);
+  // Lo que recuerda cada pantalla (ui/comun/recordado.js). Las dos valen solo para la visita en la que se dieron: una pantalla que se está
+  // yendo no lee ni apunta nada en el paso de la que llega. Y las dos van a lo de ahora: `vista` no tiene lo apuntado desde que se entró.
+  const recordado = useMemo(() => {
+    const esLaMisma = () => ahora.current.visita === vista.visita;
+    return {
+      leer: () => (esLaMisma() ? pasos.pasoActual(ahora.current.pila).recuerdo : null),
+      anotar: (datos) => {
+        if (esLaMisma()) ahora.current = { ...ahora.current, pila: pasos.anotar(ahora.current.pila, datos) };
+      },
+    };
+  }, [vista]);
 
   const { destino, params } = pasos.pasoActual(vista.pila);
   const enLaBase = vista.pila.length === 1;
