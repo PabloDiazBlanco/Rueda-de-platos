@@ -6,12 +6,13 @@ Léelo antes de tocar `ui/ajustes/`, `logica/buscar-ajuste.js`, `ui/entreno/ajus
 ## Archivos
 
 - `ui/ajustes/ajustes.jsx`: la portada (`AjustesView`, destino `ajustes`): el buscador, «Tu perfil» y las filas de los apartados.
-- Los seis apartados, cada uno con su destino, que cuelga de `ajustes`:
+- Los siete apartados, cada uno con su destino, que cuelga de `ajustes`:
 
 | Destino | Archivo | Qué tiene |
 |---|---|---|
 | `ajustes-idioma` | `idioma.jsx` (`IdiomaView`; las banderas, `FlagIcon`) | Los cinco idiomas |
 | `ajustes-notificaciones` | `notificaciones.jsx` | Los dos avisos y si este aparato los recibe (`backend.md`) |
+| `ajustes-inicio`, y de él cuelga `ajustes-fondo` | `pantalla-inicio.jsx` y `fondo.jsx` | El fondo del inicio y sus dibujitos, y volver a como estaba al principio (`navegacion.md`, «El inicio a tu gusto») |
 | `ajustes-fitdraft` | `fitdraft.jsx`, con `ui/entreno/ajustes.jsx` e `importar.jsx` | Unidades, lo de anotar, descansos, gimnasio habitual, importar, recalcular y el avatar (`entreno.md`) |
 | `ajustes-privacidad` | `privacidad.jsx`, con `periodo.jsx` y `descargar.jsx` | La política y los términos, lo firmado, retirar el consentimiento de salud, el permiso del período y descargar los datos (`datos.md`, `cuerpo.md`) |
 | `ajustes-licencias` | `licencias.jsx` | Las librerías y el mapa corporal (`mapa-corporal.md`) |
@@ -39,7 +40,8 @@ en los cinco idiomas y los compara con el índice.
   `FilaElegible` (una de una lista), `FilaAccion` (hace algo), `FilaTexto` y `Nota`. `Fila`, suelta, para lo que no encaja en ninguna.
 - **Un solo interruptor en toda la app**, `FilaInterruptor` (`role="switch"`): se toca en toda la fila, y encendido se nota también sin el color
   (la bola a la derecha y una ✓ dentro). No se hace otro.
-- Lo que se toca mide 44 px de alto como mínimo; lo comprueba `ci/pruebas-app/ajustes.spec.mjs` en todos los apartados.
+- Lo que se toca mide 44 px de alto como mínimo; lo comprueba `ci/pruebas-app/ajustes.spec.mjs` en los apartados (y `a-tu-gusto.spec.mjs`, en Pantalla de inicio y Fondo).
+- **La pregunta de antes de hacer algo que se nota** es siempre la misma ventana, `Confirmar` (`ui/comun/confirmar.jsx`).
 - **No hay botón de guardar**: cada ajuste se aplica al tocarlo.
 - En verde y negrita, lo que hace algo; en óxido, lo que borra o retira.
 
@@ -57,6 +59,7 @@ en los cinco idiomas y los compara con el índice.
 
 ## Lo que no se ve a primera vista
 
+- **«Volver a como estaba al principio»** quita el orden y el fondo, y no el avatar ni ningún dato. Después lleva al inicio, que es donde se ve.
 - **La retirada del período que se quedó a medias se completa al abrir la portada** (`useCompletarRetirada`), y también al abrir Privacidad: quien
   creyó que ya estaba hecho no tiene por qué volver a entrar allí.
 - **El archivo del permiso se llama `periodo.jsx`** porque por ese nombre lo reconoce el servidor para no escribirlo nunca (`backend.md`). Con otro,

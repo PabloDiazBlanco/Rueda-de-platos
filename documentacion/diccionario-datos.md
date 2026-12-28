@@ -169,6 +169,7 @@ documento se crea con la primera (una cuenta que no ha hecho nada todavía no lo
 | `foods`, `ingredients`, `blocks`, `rules` | Catálogo de comidas y reglas del menú (5.5) | `migrateData` completa |
 | `listaCompra`, `listaCompraSimple` | Lo marcado en las dos listas de la compra (5.6) | `migrateData` las crea vacías |
 | `decisiones` | El historial de las decisiones del perfil y de la zona horaria, con sus fechas (5.7) | **No se sabe**: nadie las ha apuntado todavía. `migrateData` no lo crea ni se inventa nada |
+| `apariencia` | Cómo ha puesto su pantalla de inicio (5.8) | Como viene de serie: no ha cambiado nada. `migrateData` no lo crea |
 | `_sellos` | **Técnico (T)**: la hora del último cambio de cada dato, `{ "<ruta>": [ms, id de la operación] }` (rutas como `perfil.peso`, `pesadas.<id>`, `comidas.<fecha>.<tipo>`, `foods.<id>.kcal`, `listaCompraSimple.marcados.<fila>`), para decidir qué cambio gana entre dos aparatos (R4, `sincronizacion.md`). Un dato quitado conserva su sello; los de más de 400 días se podan, salvo los que impiden que vuelva un alimento de serie borrado (o un campo suyo) | Sin el campo = ningún cambio por el motor todavía. No es de la persona: **no sale en la exportación** |
 
 ### 5.1 `perfil`
@@ -362,6 +363,18 @@ de ese momento, para no perder el valor de antes. Un perfil muy antiguo con `act
 - un cambio que pierde frente a otro más nuevo de otro aparato solo queda en el historial si llegó antes que él;
 - `objetivos` son los que la app tenía guardados, con los que trabajaban los menús. Si se recalibran las fórmulas, los nuevos entran con
   el siguiente cambio del perfil, no el día en que se publican.
+
+### 5.8 `apariencia`
+
+Cómo ha puesto cada persona su pantalla de inicio (`navegacion.md`, «El inicio a tu gusto»). Es solo comodidad: no es de salud, no dice nada de lo que
+come o entrena y **no sirve para estudios**. Lo escribe `editarApariencia` (`logica/apariencia-operaciones.js`), cada campo entero. Campo **opcional**:
+no sube la `version`, y una copia vieja de la app lo conserva sin tocarlo. Sale en `datos.json` («Descargar mis datos») tal cual, y en ninguna tabla.
+
+| Campo | Qué es | Tipo y unidad | Si falta | Salud | Origen · clase | Para estudios |
+|---|---|---|---|---|---|---|
+| `apariencia.orden` | Qué iconos hay en el inicio y en qué orden: `{ ventanas: [[claves], …], barra: [claves] }`. Las claves, las de `ICONOS` (`ui/marco/navegacion.js`); puede haber alguna que esta versión no conozca. **Hoy la app lo lee y no lo escribe**: aún no se pueden mover | objeto de listas de texto | el de serie. `null` = lo volvió a poner como estaba | — | U · T | No |
+| `apariencia.fondo.cual` | El fondo | `crema`, `menta`, `azulejo` (en pantalla, «Cocina»), `mantel`, `tarde` («Atardecer»), `cielo`, `gimnasio`, `noche`; puede haber otro de una versión más nueva | `crema`. `apariencia.fondo` a `null` = lo volvió a poner como estaba | — | U · T | No |
+| `apariencia.fondo.dibujos` | Si el fondo lleva dibujitos | sí/no | = sí | — | U · T | No |
 
 ## 6. Menús
 

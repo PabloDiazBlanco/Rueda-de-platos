@@ -252,7 +252,7 @@ corporal y las gráficas de Cuerpo) no se avisa de sus colores propios, pero **l
 `var(--…)`. Solo en tres no se mira nada: la comida y la cocina (un marrón de pan que coincide con `--coffee` es
 casualidad, no «el café de la app»), las banderas y la imagen de «Compartir» (un `<canvas>`, que no entiende
 variables). La lista y el porqué de cada uno, en `eslint.config.mjs`. `ui/despensa/tema.js`,
-`ui/entreno/gimnasio-tema.js` y `ui/inicio/tema.js` son de colores, como Shell: los dibujos leen de ellos.
+`ui/entreno/gimnasio-tema.js`, `ui/inicio/tema.js` y `ui/inicio/fondos.js` son de colores, como Shell: los dibujos leen de ellos.
 
 ### Las reglas de Sonar
 
@@ -463,6 +463,9 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
 - `ajustes.spec.mjs` (`ajustes.md`): el buscador encuentra «Peso» con «kilos», entra con la fila a la vista, resaltada y con el foco, y se cambia la
   unidad; retirar el consentimiento de salud llega a la ventana de eliminar la cuenta; los avisos, con el permiso del navegador y el buzón puestos
   por la prueba (los de verdad necesitan los servidores de Google); y todo lo que se toca mide 44 px o más.
+- `a-tu-gusto.spec.mjs` (`navegacion.md`, «El inicio a tu gusto»): mirar no escribe nada; el fondo se ve en el inicio y en ninguna otra pantalla, sigue
+  al recargar y llega al otro aparato, también cambiado sin conexión; volver a como estaba lo quita en los dos y no toca nada más; un orden de los
+  iconos ya guardado se respeta; y el apartado cabe a 320 px en los cinco idiomas.
 - `explicaciones.spec.mjs` (`navegacion.md`, «Las explicaciones»): la nota se quita con la ×, no vuelve al recargar y el «?» la trae desde el final de
   una lista larga; a dónde va el foco cada vez, también con el teclado; en Peso, que lo que cuida de la salud no se va con ella; y a 320 px, que cada
   título cabe al lado del «?» en los cinco idiomas. Y que Cruzados y el Constructor llevan siempre al pie que no sustituyen a un profesional, y que

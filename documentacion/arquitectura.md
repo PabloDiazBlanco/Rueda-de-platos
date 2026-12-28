@@ -146,12 +146,12 @@ ui/estado/              hooks: datos.js (useDatos, usePremium, useCargaInicial, 
                           (useDespensa), entreno.js (useEntreno), cuerpo.js (useCuerpo),
                           avisos.js (useAvisoPulsado: el aviso push que se acaba de pulsar), navegacion.js (useNavegacion: la
                           pila de pasos, la flecha y la pregunta «¿Salir sin guardar?»; con historia.js, el «atrás» del
-                          navegador), menu-en-uso.js (el último menú usado) y
+                          navegador), menu-en-uso.js (el último menú usado), apariencia.js (useApariencia: cómo está puesto el inicio) y
                           restos.js (lo que ya no se usa y se borra del aparato). useDatos, useCuerpo y useEntreno
                           van por el motor de sincronización (sincronizacion.md), y perfil, peso, catálogo y menús mandan
                           operaciones de data-v1 por useDatos; motor.js (no es un hook) es lo que comparten los tres: el
                           motor de la sesión y hacer una operación sin que la pantalla se rompa
-ui/comun/               piezas reutilizadas: modal, tarjetas, buscador (el campo de buscar), categorias (iconos y colores),
+ui/comun/               piezas reutilizadas: modal, confirmar (la pregunta de antes de hacer algo), tarjetas, buscador (el campo de buscar), categorias (iconos y colores),
                           cerrar-sesion, compartir (BotonCompartir), bloqueo-scroll (useBloqueoScroll),
                           a-medias (useAMedias, useSinGuardar, useHaCambiado: si hay algo a medio escribir), atras
                           (useAtras: qué se cierra con «atrás»), ventana (useVentana: lo que tienen en común las ventanas),
@@ -166,7 +166,7 @@ ui/comun/               piezas reutilizadas: modal, tarjetas, buscador (el campo
                           de FitDraft y el monitor)
 ui/marco/               Shell (variables de tema y estilos de impresión, en cabecera.jsx), cabecera, navegacion.js
                           (de quién cuelga cada pantalla, los iconos del inicio y las barras) y barra-inferior.jsx
-ui/inicio/              el inicio, donde abre la app: iconos, carpetas, sus dibujos y sus colores (navegacion.md)
+ui/inicio/              el inicio, donde abre la app: iconos, carpetas, sus dibujos, sus colores y sus fondos (navegacion.md)
 ui/menu/ catalogo/ perfil/ onboarding/ peso/ premium/ ajustes/ despensa/ entreno/ cuerpo/ informes/
                         una carpeta por pantalla o grupo de pantallas
 ```
@@ -207,6 +207,7 @@ cuestionario.js        opciones del cuestionario de alta y construirIngredientes
                          proteína predeterminada, que pasa a ser la «base» del motor, A9)
 migraciones.js         migrateData (también los números de cada plato de un grupo semanal, con grupos.js)
 buscar-ajuste.js       el buscador de Ajustes (buscarAjuste). Usa normalizarTexto, de entreno-ejercicios
+inicio-disposicion.js  qué iconos hay en el inicio y dónde, con lo guardado (disposicion). Sin imports
 pila-navegacion.js     los pasos dados por la app (pila de pantallas): empezar, entrar, volver, volverA... Sin imports
 historia-pasos.js      las cuentas del «atrás» del navegador: cuántas entradas hacen falta, en cuál se está y cuándo se
                          puede crear una (queHacer, alLlegar, alVencer). Sin imports. Las dos, en navegacion.md
@@ -302,6 +303,8 @@ sincro-cola.js         la cola del aparato sin tocar localStorage: leerla, compa
                          grupos de envío, ritmo y esperas, errores permanentes, nombres de las claves de la cola
 sincro-motor.js        el motor (crearMotor): cola con cerrojos, escucha, envío, versiones, cerrar; y
                          entornoDelNavegador. No toca nada global: auth-bootstrap.jsx le pasa la nube y el entorno
+apariencia-operaciones.js  cómo ha puesto cada persona su inicio, en data-v1: la operación (OPERACIONES_APARIENCIA), aparienciaDe y lo que
+                         manda la pantalla (opApariencia, opInicioDeSerie). Lo importan sincro-registro.js y ui/estado/apariencia.js
 datos-operaciones.js   los datos principales (data-v1) como operaciones del motor (R4, S2): perfil y alta, peso,
                          catálogo, comidas hechas y listas de la compra (OPERACIONES_DATOS, CLAVES_DATOS), la migración
                          del motor (migrarDatos: migrateData más los ids que falten) y su poda (podarDatos), y lo que
@@ -381,14 +384,15 @@ nada:
 | `sincro-cola` | versiones, sincro-sellos, sincro-operaciones (`ordenar`) |
 | `sincro-motor` | sincro-sellos, sincro-operaciones, sincro-cola, versiones (`errorVersionMayor`) |
 | `datos-operaciones` | migraciones, datos-iniciales, objetivos, peso, decisiones, sincro-sellos, sincro-operaciones (los resultados), grupos (`patronesAlDia` y lo que usan las operaciones de los grupos) |
+| `apariencia-operaciones` | datos-operaciones (`editarCampos` y compañía: un campo se edita como los demás de data-v1), sincro-sellos, sincro-operaciones (los resultados) |
 | `menu-operaciones` | sincro-sellos, sincro-operaciones (los resultados), versiones (`exigirVersionConocida`), datos-operaciones (`reiniciarListaEnDatos`: generar y deshacer reinician la lista en la misma operación) |
 | `despensa-operaciones` | sincro-sellos, sincro-operaciones (los resultados), versiones, despensa, macros (`platoSinAlimento`), lista-compra-neta (`necesidadesComida`), comida-real (`necesidadesComidaReal`), datos-operaciones (`quitarAlimento`, que aplica la de dos claves), comidas-meses (marcar y desmarcar en su sitio, desde S5b) |
-| `sincro-registro` | sincro-operaciones (`crearRegistro`), cuerpo-diario, datos-operaciones, entreno-operaciones, menu-operaciones, despensa-operaciones, comidas-meses, periodo |
+| `sincro-registro` | sincro-operaciones (`crearRegistro`), cuerpo-diario, datos-operaciones, entreno-operaciones, menu-operaciones, despensa-operaciones, comidas-meses, periodo, apariencia-operaciones |
 | `comidas-meses` | datos-operaciones (`OPERACIONES_COMIDAS`: con data-v1 en la versión 1 se escribe con ellas; `CLAVE_DATOS`, `rutaComida`, `datosNuevos`), versiones, sincro-sellos, sincro-operaciones (los resultados), grupos (`patronesAlDia`) |
 
 No importan nada: `comun`, `macros`, `seleccion`, `objetivos`, `i18n` (salvo sus textos), `nevera`,
 `mapa-corporal`, `consentimientos`, `zip`, `entreno-ejercicios`, `entreno-nombres`,
-`entreno-calculo`, `sincro-sellos`, `grupos` y `entorno-firebase`. `auth-bootstrap.jsx` carga `sincro-motor` y `sincro-registro` (que trae las
+`entreno-calculo`, `sincro-sellos`, `grupos`, `inicio-disposicion` y `entorno-firebase`. `auth-bootstrap.jsx` carga `sincro-motor` y `sincro-registro` (que trae las
 operaciones de las áreas: `cuerpo-diario`, `datos-operaciones`, `entreno-operaciones`, `menu-operaciones`,
 `despensa-operaciones`, `comidas-meses` y `periodo`) con un `import()` dinámico al entrar en la app; si fallaran, la carga de todas las claves de la
 cuenta falla como sin conexión y

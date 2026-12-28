@@ -9,7 +9,9 @@ Léelo antes de tocar `ui/inicio/` (el inicio y sus carpetas), `ui/marco/` (nave
 - `ui/marco/navegacion.js` (sin JSX): la única descripción de la navegación: qué pantallas hay, de quién cuelga cada una, cómo se titula, y
   qué iconos hay, en qué orden salen de serie en el inicio y en sus carpetas, y qué lleva cada barra.
 - `ui/inicio/`: `inicio.jsx` (la rejilla), `carpeta.jsx` (cerrada y abierta), `icono.jsx` (el icono, el punto rojo y el candado), `dibujos.jsx` y
-  `trazos.js` (los dibujos, los del boceto) y `tema.js` (sus colores).
+  `trazos.js` (los dibujos, los del boceto), `tema.js` (sus colores) y `fondos.js` (los ocho fondos).
+- `logica/inicio-disposicion.js` (qué iconos se pintan y dónde, con lo guardado), `logica/apariencia-operaciones.js` (cómo se guarda) y
+  `ui/estado/apariencia.js` (`useApariencia`): abajo, «El inicio a tu gusto».
 - `ui/pantallas.jsx`: la tabla destino → pantalla. Las de cada área están en su archivo de `ui/pantallas/` (`nutricion`, `entreno`, `cuerpo`,
   `informes` y `general`), y este las junta.
 - `ui/estado/navegacion.js` (`useNavegacion`): por dónde va la persona. Lo monta `app.jsx`. Usa la pila (`logica/pila-navegacion.js`), la
@@ -28,7 +30,7 @@ Léelo antes de tocar `ui/inicio/` (el inicio y sus carpetas), `ui/marco/` (nave
 - **Al añadir un icono o una pestaña**: su entrada en `ICONOS`, con su dibujo (`trazos.js`), su color (`tema.js`) si va en el inicio, y su nombre en
   los cinco idiomas si no es el de su pantalla; y su sitio en `DE_SERIE` (el inicio o una carpeta) o en `BARRAS` (cinco pestañas como mucho). El
   mismo grupo comprueba que nada queda sin dibujo, sin sitio o repetido, y que todas las claves de la navegación existen en los cinco diccionarios.
-- **La clave de un icono no se cambia nunca**: será lo que se guarde en la cuenta cuando se puedan mover. `validacion/` tiene la lista escrita a mano.
+- **La clave de un icono o de un fondo no se cambia nunca**: es lo que se guarda en la cuenta. `validacion/` tiene las dos listas escritas a mano.
 - **Los nombres de las barras se ven siempre y enteros**, también a 320 px y en los cinco idiomas. `ci/pruebas-app/inicio.spec.mjs` los mide: si uno
   nuevo no cabe, se acorta el nombre, no la letra.
 - **Una pantalla que haya que explicar** no pone su propio texto de entrada: lleva su clave en `explicacion` de `DESTINOS_NAV`, y de lo demás se
@@ -56,7 +58,7 @@ La app abre en el **inicio**, y todo lo demás se abre desde él:
 | Icono Informes | Los del mes (Nutrición y Entreno, desde sus tarjetas), Cruzados y Constructor | Informes, Cruzados, Constructor |
 | Iconos Período y Premium | Cada uno, su pantalla | — |
 | Accesos directos | «Menú de hoy» y «Empezar entreno» | La de donde llevan |
-| Barra del inicio | Perfil (con sus cinco tarjetas), Ajustes (con sus seis apartados, `ajustes.md`) y Ayuda (con Compartir) | — |
+| Barra del inicio | Perfil (con sus cinco tarjetas), Ajustes (con sus siete apartados, `ajustes.md`) y Ayuda (con Compartir) | — |
 
 - **Raíces y lo que cuelga de ellas**: una raíz se abre desde su icono o su pestaña, sin flecha; lo demás, desde la tarjeta de su raíz, y la flecha
   vuelve a ella también si se llega por un enlace. Combinaciones y «¿Qué cocino?» son raíces sin pestaña propia: resaltan la de Platos, porque
@@ -97,7 +99,8 @@ esperaba a que se terminara el entreno manda sobre el detalle.
   pantalla con la barra, la casita o un icono olvida el aviso que esperaba (`alMoverse` de `empezar`); contestar «Seguir aquí», no.
 - **«¿Salir sin guardar?»** sale al irse con algo a medias: por la flecha, el «atrás», la barra, la casita o un enlace. «Seguir aquí» (y
   «atrás», Escape o tocar fuera de la pregunta) deja todo como estaba. No sale con `volverA`, ni con la × de una ventana o al tocar fuera de ella.
-- **El inicio** (`ui/inicio/inicio.jsx`): cuatro iconos por fila. Lo que hay y en qué orden lo dice `DE_SERIE`; con `soloMujer` (Período), solo con
+- **El inicio** (`ui/inicio/inicio.jsx`): cuatro iconos por fila. Lo que hay y en qué orden lo dice `DE_SERIE`, si la persona no lo ha
+  cambiado (abajo, «El inicio a tu gusto»); con `soloMujer` (Período), solo con
   perfil de mujer (`visibleCon`), y sin él los demás corren un sitio.
 - **Una carpeta** enseña en pequeño sus cuatro primeros iconos y se abre en una hoja encima de todo. Se cierra tocando fuera, con «atrás» y con
   Escape, y el foco vuelve a ella; mientras está abierta, el tabulador no sale de la hoja. Lo de detrás se oscurece y se desenfoca, porque el
@@ -128,6 +131,24 @@ esperaba a que se terminara el entreno manda sobre el detalle.
   cambios del motor aún sin enviar, la confirmación lo dice y deja esperar a que salgan o cerrar igualmente (D-R4-4).
 - **«Antes de empezar»** (`ui/onboarding/antes-de-empezar.jsx`) no es una pantalla de `PANTALLAS`: la pinta
   `auth-bootstrap.jsx` antes de montar la app, sin cabecera ni barra (`arquitectura.md`, «Cuentas»).
+
+## El inicio a tu gusto
+
+Lo que cada persona cambia de su inicio va con la cuenta (`apariencia`, en `data-v1`: `diccionario-datos.md`, 5.8) y se ve igual en todos sus
+aparatos. Hoy se puede cambiar el fondo, en Ajustes › Pantalla de inicio. El orden de los iconos ya se lee y se respeta, pero aún no hay por dónde
+cambiarlo. **A quien no ha tocado nada no se le dice nada** fuera de Ajustes, y abrir la app o mirar no escribe nada.
+
+- **Lo guardado no se corrige nunca**: `disposicion` y `fondoPuesto` deciden qué se pinta con ello, y lo que no entienden se queda como estaba. Puede
+  ser de una versión más nueva de la app, en otro aparato.
+- **`disposicion(orden, { iconos, inicio, barra, seVe })`** da `{ ventanas, barra }`. Un icono que no existía cuando se guardó el orden va al final de
+  la última ventana (o a la barra, si es de los suyos y cabe). **Un acceso directo que no está es que se ha quitado**, y no vuelve solo. Uno que
+  ahora no se ve (Período) guarda su sitio. En la barra, cinco como mucho y ninguna carpeta: lo que no puede estar pasa al final. Los iconos y su
+  sitio de serie se los da `catalogoDelInicio(perfil)` (`navegacion.js`). Si llegan varias ventanas, hoy se pintan seguidas.
+- **Los fondos** (`FONDOS`): ocho, con dibujitos o sin ellos; de serie, Crema con dibujitos. Son CSS, sin imágenes que descargar: los dibujitos son
+  los de los iconos, en un SVG que se repite (`mosaico`). Solo cambian el inicio: en las demás pantallas `Shell` pinta el papel de siempre.
+- **Un fondo nuevo**: su entrada en `FONDOS`, su nombre (`ajustes.fondo.<clave>`) en los cinco idiomas y su clave en la lista de
+  `validacion/apariencia-pruebas.js`. **Los nombres de los iconos se tienen que leer encima** (contraste de 4,5 a 1, también sobre un dibujito): lo
+  calcula ese archivo. Con `oscuro`, van en blanco y con sombra.
 
 ## Las explicaciones
 
