@@ -463,6 +463,9 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
 - `ajustes.spec.mjs` (`ajustes.md`): el buscador encuentra «Peso» con «kilos», entra con la fila a la vista, resaltada y con el foco, y se cambia la
   unidad; retirar el consentimiento de salud llega a la ventana de eliminar la cuenta; los avisos, con el permiso del navegador y el buzón puestos
   por la prueba (los de verdad necesitan los servidores de Google); y todo lo que se toca mide 44 px o más.
+- `explicaciones.spec.mjs` (`navegacion.md`, «Las explicaciones»): la nota se quita con la ×, no vuelve al recargar y el «?» la trae desde el final de
+  una lista larga; a dónde va el foco cada vez, también con el teclado; en Peso, que lo que cuida de la salud no se va con ella; y a 320 px, que cada
+  título cabe al lado del «?» en los cinco idiomas.
 - `pantallas.spec.mjs` (cada pantalla en su sitio): Compra abre la lista del último menú usado, se puede ver la del otro y al volver el menú está
   en el mismo día; y se llega a todo lo de Informes, Perfil, Platos, Catálogo, Pasos y Ayuda, y se vuelve.
 - `fecha-menu.spec.mjs` (la fecha del menú): se cambia en un aparato y se ve en el otro, también sin conexión y cerrando la pestaña; uno

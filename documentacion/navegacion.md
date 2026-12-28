@@ -18,6 +18,7 @@ Léelo antes de tocar `ui/inicio/` (el inicio y sus carpetas), `ui/marco/` (nave
 - `ui/comun/atras.js` (qué se cierra con «atrás»), `ui/comun/ventana.js` (lo que tienen en común las ventanas), `ui/comun/a-medias.js` (qué se
   perdería) y `ui/comun/recordado.js` (lo que recuerda cada pantalla).
 - `ui/marco/barra-inferior.jsx`, `ui/marco/cabecera.jsx` (con `Shell`).
+- `ui/comun/explicacion.jsx` (la nota de una pantalla) y `ui/comun/explicaciones-vistas.js` (cuáles se han quitado): abajo, «Las explicaciones».
 
 ## Reglas de esta área
 
@@ -30,6 +31,8 @@ Léelo antes de tocar `ui/inicio/` (el inicio y sus carpetas), `ui/marco/` (nave
 - **La clave de un icono no se cambia nunca**: será lo que se guarde en la cuenta cuando se puedan mover. `validacion/` tiene la lista escrita a mano.
 - **Los nombres de las barras se ven siempre y enteros**, también a 320 px y en los cinco idiomas. `ci/pruebas-app/inicio.spec.mjs` los mide: si uno
   nuevo no cabe, se acorta el nombre, no la letra.
+- **Una pantalla que haya que explicar** no pone su propio texto de entrada: lleva su clave en `explicacion` de `DESTINOS_NAV`, y de lo demás se
+  encarga `app.jsx`. **Un aviso de salud, de privacidad o de seguridad nunca va ahí**, porque se podría quitar (abajo, «Las explicaciones»).
 - **Ninguna pantalla repite su título por dentro**: lo pone la cabecera, y es el único `<h1>`.
 - **Un formulario cuenta como a medias por lo que ha cambiado**, no por estar abierto: si no, «¿Salir sin guardar?» sale sin nada que perder.
 - **Desde una pantalla se navega con `entrar` y `volverA`** (van en `ctx`), y **ninguna pinta su propia flecha**: la pone `app.jsx`.
@@ -59,9 +62,9 @@ La app abre en el **inicio**, y todo lo demás se abre desde él:
   vuelve a ella también si se llega por un enlace. Combinaciones y «¿Qué cocino?» son raíces sin pestaña propia: resaltan la de Platos, porque
   también tienen allí su tarjeta.
 
-- **Las tablas** (`navegacion.js`, que no importa nada: también la leen las pruebas): `DESTINOS_NAV` dice de cada pantalla su título y de quién
-  cuelga; `ICONOS`, a dónde va cada icono, con qué dibujo y qué marcas puede llevar; `DE_SERIE`, dónde está cada uno; `BARRAS`, las pestañas de cada
-  barra, que son esos mismos iconos. De ahí salen `antepasadosDe`, `tituloDe`, `barraDe`, `pestanaDe`, `iconosDe` y `conCandado`.
+- **Las tablas** (`navegacion.js`, que no importa nada: también la leen las pruebas): `DESTINOS_NAV` dice de cada pantalla su título, de quién
+  cuelga y qué la explica; `ICONOS`, a dónde va cada icono, con qué dibujo y qué marcas puede llevar; `DE_SERIE`, dónde está cada uno; `BARRAS`, las pestañas de cada
+  barra, que son esos mismos iconos. De ahí salen `antepasadosDe`, `tituloDe`, `explicacionDe`, `barraDe`, `pestanaDe`, `iconosDe` y `conCandado`.
 - **La pila** (`logica/pila-navegacion.js`): las pantallas que hay debajo de la que se ve. La primera es la **base** (`BASE`), donde abre la app
   (`inicio`), y no se quita nunca. No se guarda: al recargar se empieza en ella. Tope de 20 pasos (se olvida el más antiguo después de la base).
 
@@ -112,8 +115,9 @@ esperaba a que se terminara el entreno manda sobre el detalle.
   el foco (`useEscribiendo`: el teclado del móvil la subiría encima), y `<main>` deja libre abajo lo que ocupa (`ALTO_BARRA`), que es también donde
   se apoya la pastilla del entreno en curso.
 - **Cabecera** (`Header`, `ui/marco/cabecera.jsx`): la casita, el título de la pantalla (`tituloDe`) y, debajo, cómo va el guardado; en el inicio, sin
-  casita y con el día delante. Se queda fija arriba. Al cambiar de pantalla el foco va al título, para que un lector de pantalla diga dónde se está.
-  Lo que se trae a la vista con `scrollIntoView` no queda detrás de ella (`scroll-padding-top`, en `Shell`).
+  casita y con el día delante. A la derecha, solo en las pantallas con explicación, el «?». Se queda fija arriba. Al cambiar de pantalla el foco va al título, para que un lector de pantalla diga dónde se está.
+  Lo que se trae a la vista con `scrollIntoView` no queda detrás de ella (`scroll-padding-top`, en `Shell`: lo más alta que
+  llega a ser).
   - **El guardado** (`estadoGuardado`), uno solo para los datos principales y lo que va por el motor de sincronización (R4): «Sin guardar», «Se
     guardará al volver la conexión» (con la nube tachada), «Guardando…» o «Guardado» (`sincronizacion.md`, «Lo que ve la persona»).
 - **Aviso discreto** (`ui/comun/aviso-motor.jsx`, R4): un cambio descartado porque lo que editaba se había borrado
@@ -124,6 +128,28 @@ esperaba a que se terminara el entreno manda sobre el detalle.
   cambios del motor aún sin enviar, la confirmación lo dice y deja esperar a que salgan o cerrar igualmente (D-R4-4).
 - **«Antes de empezar»** (`ui/onboarding/antes-de-empezar.jsx`) no es una pantalla de `PANTALLAS`: la pinta
   `auth-bootstrap.jsx` antes de montar la app, sin cabecera ni barra (`arquitectura.md`, «Cuentas»).
+
+## Las explicaciones
+
+Algunas pantallas tienen una nota arriba del todo que dice **una sola cosa**, la que no se ve mirando la pantalla. Se quita con su × y vuelve con
+el «?» de la cabecera.
+
+- **Cuál es la de cada una**, en `DESTINOS_NAV` (`explicacion`, una clave `explicacion.*`). La pinta `app.jsx`, entre la flecha y la pantalla: así el
+  «?» y la nota no pueden dejar de casar, y ninguna pantalla sabe nada de esto. `validacion/explicaciones-pruebas.js` tiene la lista escrita a mano.
+- **Las que dicen lo mismo comparten la clave**, y quitada en una, quitada en todas: la de los porcentajes (carbohidratos, verduras, desayuno, media
+  mañana y merienda) y la de los objetivos (Tus datos, y Objetivo y actividad).
+- **En una pantalla premium**, solo para quien lo tiene: a los demás les sale en su lugar qué es, y mientras no se sabe, que se está cargando.
+- **Quitada, no vuelve en este aparato** (`fooddraft:explicaciones-vistas`, la lista de claves). No es un dato de la cuenta: en un móvil nuevo salen
+  otra vez. Si una pasa a decir otra cosa, con una clave nueva vuelve a salirle a quien había quitado la de antes.
+- **El «?» está siempre**, también con la nota a la vista. La trae solo para esa visita: no deshace el haberla quitado. Sube hasta ella (la cabecera
+  está a mano al final de una lista larga), le da el foco al texto, para que un lector de pantalla lo lea, y le marca el borde.
+- **Al quitarla el foco va al «?»**: si no, se perdería, y así se oye además cómo traerla de vuelta. Nada de esto se anima, así que «reducir
+  movimiento» no cambia nada.
+- **Lo que se queda fijo, escrito en su pantalla**: los avisos de salud, de privacidad y de seguridad, y lo que dice qué hace un ajuste, un botón o una
+  gráfica. En Peso están los dos casos: cada cuánto pesarse es la explicación; que no se verá el número hasta cerrar el ciclo, para no obsesionarse,
+  es un aviso de salud y no se puede quitar.
+- **El título tiene que caber al lado del «?»** a 320 px, en los cinco idiomas y con el estado de guardado más largo: puede ocupar dos líneas, pero
+  ninguna palabra se sale. Lo mide `ci/pruebas-app/explicaciones.spec.mjs`.
 
 ## Volver atrás
 

@@ -158,6 +158,7 @@ ui/comun/               piezas reutilizadas: modal, tarjetas, buscador (el campo
                           recordado (useRecordado: lo que recuerda una pantalla), salir-sin-guardar, hoy (useHoy, el
                           día de hoy, que cambia a medianoche con la app abierta; useDiaElegido), error-carga
                           (pantalla de reintento y «Actualiza FoodDraft»), aviso-motor (el aviso discreto de D-R4-2),
+                          explicacion y explicaciones-vistas (la nota de cada pantalla, que se quita: navegacion.md),
                           aviso-politica (la política ha cambiado), registrar (registrarError, al registro de errores),
                           errores (mensajeErrorFuncion), meses-comidas (useMesesDeComidas: los meses de comidas que
                           enseña una pantalla),
