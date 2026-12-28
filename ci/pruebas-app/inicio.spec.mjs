@@ -3,7 +3,7 @@
 // vuelve siempre al menú del que se ha salido, y que los nombres de las barras caben enteros en el móvil más estrecho, en los cinco idiomas.
 import {
   test, expect, crearCuentaVerificada, darPremium, entrar, hacerAlta, enLaApp, irA, abrirCarpeta, casita, icono, boton, estoyEnLaSemana, noCruzarMedianoche,
-  leerClave, escribirClave, DATOS, LLEGA_EN,
+  leerClave, escribirClave, DATOS, LLEGA_EN, ERRORES_SIN_CONEXION,
 } from "./ayudas-app.mjs";
 
 const MOVIL = { viewport: { width: 375, height: 812 } };
@@ -254,18 +254,19 @@ test("La carpeta con el teclado, el entreno a medias encima de la barra y la cab
   await aparatos.comprobarAlFinal();
 });
 
-// El premium contesta cuando la prueba quiere (`window.soltarPremium()`), o nunca: es una red lenta, o la escucha que falla y se repite sin avisar.
-// Se pone antes de cargar la página, y el puente de verdad (auth-bootstrap.jsx) queda envuelto en cuanto aparece.
+// La app no pregunta por el premium hasta que la prueba quiere (`window.preguntarPremium()`). Mientras, es como una red lenta, o como la escucha que
+// falla y se repite sin avisar. Se pone antes de cargar la página, y el puente de verdad (auth-bootstrap.jsx) queda envuelto en cuanto aparece.
 function retenerPremium() {
   let puente;
   const retenido = (avisar) => {
-    let ultimo = null;
-    let suelto = false;
-    window.soltarPremium = () => { suelto = true; if (ultimo) avisar(ultimo); };
-    return puente((estado) => { ultimo = estado; if (suelto) avisar(estado); });
+    let dejar = () => {};
+    window.preguntarPremium = () => { dejar = puente(avisar); };
+    return () => dejar();
   };
   Object.defineProperty(window, "subscribePremiumStatus", { get: () => puente && retenido, set: (f) => { puente = f; } });
 }
+
+const SIN_COMPROBAR = /^No se ha podido comprobar si tienes premium/;
 
 test("Mientras no se sabe si se tiene premium no sale ningún candado ni «es premium», y si no llega a saberse, se dice", async ({ aparatos }) => {
   const cuenta = await crearCuentaVerificada();
@@ -288,7 +289,6 @@ test("Mientras no se sabe si se tiene premium no sale ningún candado ni «es pr
   await expect(candados(a)).toHaveCount(0);
 
   // 2. Las cinco pantallas con algo premium esperan, sin decir que lo es.
-  const SIN_COMPROBAR = /^No se ha podido comprobar si tienes premium/;
   const espera = a.getByRole("main").getByRole("status").filter({ hasText: new RegExp(`^Cargando…$|${SIN_COMPROBAR.source}`) });
   const constructor = async () => { await irA(a, "Informes"); await pestana(a, "Constructor").click(); };
   for (const abrir of [...["Peso", "¿Qué cocino?", "Nutrición"].map((pantalla) => () => irA(a, pantalla)), constructor, () => irA(a, "Cruzados")]) {
@@ -300,7 +300,7 @@ test("Mientras no se sabe si se tiene premium no sale ningún candado ni «es pr
   // 3. No se queda en «Cargando…» para siempre. Y cuando por fin contesta, la pantalla se abre sola.
   await expect(espera).toHaveText(SIN_COMPROBAR, { timeout: LLEGA_EN });
   await expect(candados(a)).toHaveCount(0);
-  await a.evaluate(() => window.soltarPremium());
+  await a.evaluate(() => window.preguntarPremium());
   await expect(espera).toHaveCount(0);
   await expect(a.getByRole("main").getByRole("button", { name: /constructor/i }).first()).toBeVisible();
   await irA(a, "Peso");
@@ -308,6 +308,51 @@ test("Mientras no se sabe si se tiene premium no sale ningún candado ni «es pr
   await expect(boton(a, "Ver premium")).toHaveCount(0);
 
   await aparatos.comprobarAlFinal();
+});
+
+test("Sin red al preguntar por el premium no se da por hecho que no se tiene; al volver se sabe, y solo se pierde al cancelar", async ({ aparatos }) => {
+  // Dos cuentas a la vez: la de A paga y la de B no. Las dos están en Peso cuando se corta la red, y entonces se pregunta.
+  const abrir = async (nombre, paga) => {
+    const cuenta = await crearCuentaVerificada();
+    if (paga) await darPremium(cuenta.uid);
+    const aparato = await aparatos.abrir(nombre, MOVIL);
+    const pagina = await aparato.pestana();
+    await entrar(pagina, cuenta);
+    await hacerAlta(pagina);
+    await aparato.contexto.addInitScript(retenerPremium);
+    await pagina.reload();
+    await irA(pagina, "Peso");
+    await aparato.conConexion(false);
+    await pagina.evaluate(() => window.preguntarPremium());
+    return { cuenta, aparato, pagina };
+  };
+  const [{ cuenta, aparato, pagina: a }, { aparato: otro, pagina: b }] = await Promise.all([abrir("A", true), abrir("B", false)]);
+  const suPeso = a.getByLabel(/peso de hoy/i);
+
+  // 1. A ninguna de las dos se le dice «es premium» ni se le pone candado: que no se ha podido comprobar.
+  for (const pagina of [a, b]) {
+    await expect(pagina.getByRole("main").getByRole("status")).toHaveText(SIN_COMPROBAR, { timeout: LLEGA_EN });
+    await expect(boton(pagina, "Ver premium")).toHaveCount(0);
+    await expect(candados(pagina)).toHaveCount(0);
+  }
+
+  // 2. Al volver la red, a cada una lo suyo, sin tocar nada.
+  await Promise.all([aparato.conConexion(true), otro.conConexion(true)]);
+  await expect(suPeso).toBeVisible({ timeout: LLEGA_EN });
+  await expect(boton(b, "Ver premium")).toBeVisible({ timeout: LLEGA_EN });
+  await expect(candados(b)).toHaveCount(1);
+
+  // 3. Con el premium ya sabido, un corte no lo quita, aunque mientras tanto se cancele. Al volver la red, sí.
+  await aparato.conConexion(false);
+  await darPremium(cuenta.uid, false);
+  await a.waitForTimeout(1000); // lo que se comprueba es que no pase nada
+  await expect(suPeso).toBeVisible();
+  await expect(candados(a)).toHaveCount(0);
+  await aparato.conConexion(true);
+  await expect(boton(a, "Ver premium")).toBeVisible({ timeout: LLEGA_EN });
+  await expect(candados(a)).toHaveCount(1);
+
+  await aparatos.comprobarAlFinal({ admitidos: { A: ERRORES_SIN_CONEXION, B: ERRORES_SIN_CONEXION } });
 });
 
 // Lo que se sale de su sitio entre los nombres de los botones de `selector`: cada línea de cada nombre, medida como se pinta. Tiene que quedar dentro

@@ -117,13 +117,13 @@ export async function crearCuentaVerificada() {
 }
 
 // Premium, como lo deja el webhook de Stripe: `users/<uid>` → `premium.active: true` (solo lo escriben las funciones; aquí,
-// el administrador del emulador). La app lo escucha en vivo (`window.subscribePremiumStatus`): no hace falta recargar.
-export async function darPremium(uid) {
+// el administrador del emulador). La app lo escucha en vivo (`window.subscribePremiumStatus`): no hace falta recargar. `activo: false`, al cancelar.
+export async function darPremium(uid, activo = true) {
   await json(
     await pedir(`${DOCUMENTOS}/users/${uid}?updateMask.fieldPaths=premium`, {
       method: "PATCH",
       headers: COMO_ADMINISTRADOR,
-      body: JSON.stringify({ fields: { premium: { mapValue: { fields: { active: { booleanValue: true } } } } } }),
+      body: JSON.stringify({ fields: { premium: { mapValue: { fields: { active: { booleanValue: activo } } } } } }),
     }),
     "Dar premium en el emulador"
   );
