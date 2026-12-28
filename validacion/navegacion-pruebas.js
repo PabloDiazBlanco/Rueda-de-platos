@@ -47,6 +47,9 @@ const casosDeLaPila = [
     const pila = enLaRutina();
     return { raiz: linea(empezar(pila, "despensa", null, [])), colgada: linea(empezar(pila, "proteina", null, ["comidas", "macros"])) };
   }, { raiz: "menu > despensa", colgada: "menu > comidas > macros > proteina" }),
+  caso("De una pestaña a otra, con los mismos pasos: se cambia", () =>
+    linea(empezar(empezar(pilaInicial("menu"), "peso", null, []), "sueno", null, [])),
+  "menu > sueno"),
   caso("Tocar la pestaña en la que se está no hace nada, aunque la pantalla haya apuntado algo; lo que viene de un aviso, sí", () => {
     const pila = anotar(empezar(pilaInicial("menu"), "menu", { dia: "2026-12-28" }, ["menus"]), { elegido: "Lunes" });
     const repetir = (opciones) => empezar(pila, "menu", { dia: "2026-12-28" }, ["menus"], opciones);
@@ -70,6 +73,9 @@ const casosDeLaPila = [
   caso("Si está dos veces, se corta hasta la última", () =>
     linea(volverA(["ficha", "sesion", "ficha", "nota"].reduce((p, d) => entrar(p, d), pilaInicial("menu")), "ficha", null, [])),
   "menu > ficha > sesion > ficha"),
+  caso("Al terminar en la base, se corta hasta ella, sin poner debajo de dónde cuelga", () =>
+    linea(volverA(enLaRutina(), "menu", null, ["menus"])),
+  "menu"),
   caso("Con más de veinte pasos se olvida el más antiguo, nunca la base", () => {
     let pila = pilaInicial("menu");
     for (let i = 1; i <= 20; i++) pila = entrar(pila, "ficha", { i });
@@ -183,6 +189,13 @@ const casosDeLaHistoria = [
     const vencida = alVencer(cuentas({ quiere: 0, esta: 2, cima: 2, destino: 0 }), 2);
     return { ...resumen(vencida), tarde: alLlegar(vencida.cuentas, 0).atras, trasTocar: alTocar(vencida.cuentas).escrita };
   }, { esta: 0, cima: 0, tocado: false, destino: null, repetido: false, escrita: true, escribir: true, tarde: false, trasTocar: false }),
+  caso("Si no contesta, pero ya se está donde se quería, no se escribe nada ni hace falta más", () => {
+    const vencida = alVencer(cuentas({ quiere: 1, esta: 3, cima: 3, destino: 1 }), 1);
+    return { esta: vencida.cuentas.esta, escribir: vencida.escribir, luego: queHacer(vencida.cuentas).hacer };
+  }, { esta: 1, escribir: false, luego: "nada" }),
+  caso("Tras escribir el número, un «atrás» de verdad sigue contando", () =>
+    alLlegar(cuentas({ quiere: 1, esta: 1, cima: 1, escrita: true }), 0).atras,
+  true),
   caso("Si no contesta y se está de menos, se intenta una vez más y después se dan por perdidas las de delante", () => {
     const primera = alVencer(cuentas({ quiere: 1, esta: 0, cima: 1, destino: 1 }), 0);
     const otraVez = queHacer(primera.cuentas);
