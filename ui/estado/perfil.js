@@ -25,7 +25,7 @@ export function usePerfil(datos) {
     return resultado;
   };
 
-  // Guarda el perfil (Perfil, Actividad diaria, Reparto de comidas, Ajustes) y recalcula los objetivos con él. Manda
+  // Guarda el perfil (Tus datos, Objetivo y actividad, Reparto de comidas, Ajustes) y recalcula los objetivos con él. Manda
   // **solo los campos que la pantalla ha cambiado** desde `antes`, la copia del perfil de la que partió (la de cuando se
   // abrió el formulario, o la que extiende con `...perfil`): un formulario abierto desde hace rato no devuelve los valores
   // viejos de lo que no ha tocado (diseño de R4, §5.3). Sin `antes`, lo que se ve ahora. Si la etapa

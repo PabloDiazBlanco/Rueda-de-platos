@@ -3,7 +3,7 @@
 // después de qué comida) y, según eso, una **recomendación** transparente sobre comer algo antes. No toca el
 // reparto de macros ni ninguna fórmula: solo informa (la regla está en recomendacionPreentreno,
 // logica/objetivos.js, con sus casos en validacion/). Se pregunta al final del asistente de alta (paso del
-// reparto, porque depende de qué comidas hay) y se edita en «Actividad diaria»; en los días de entreno, el
+// reparto, porque depende de qué comidas hay) y se edita en «Objetivo y actividad»; en los días de entreno, el
 // menú enseña una línea corta.
 import React from "react";
 import { Dumbbell } from "lucide-react";
@@ -79,7 +79,7 @@ export function MomentoEntrenoFields({ valor, onCambio, comidas, idioma }) {
   );
 }
 
-// La recomendación completa (en el asistente y en Actividad diaria), o nada si no hay respuesta.
+// La recomendación completa (en el asistente y en Objetivo y actividad), o nada si no hay respuesta.
 export function AvisoPreentreno({ perfil, idioma }) {
   const r = recomendacionPreentreno(perfil);
   if (!r) return null;

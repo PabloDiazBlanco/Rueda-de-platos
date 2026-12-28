@@ -1,5 +1,5 @@
 // ---------- ui/perfil/etapas.jsx ----------
-// «Tus etapas», en Perfil: cada etapa (volumen, definición, mantenimiento) con sus fechas, sus calorías y su peso de referencia
+// Perfil › Tus etapas: cada etapa (volumen, definición, mantenimiento) con sus fechas, sus calorías y su peso de referencia
 // y, al tocar una, qué más cambió mientras duró. Es gratis: son decisiones de la propia persona. Sale del historial de decisiones
 // (logica/decisiones.js), que se guarda solo; aquí no se cambia nada.
 // Cuando no se sabe desde cuándo (lo de antes de que la app lo apuntara), se dice: no se inventa una fecha.
@@ -100,13 +100,12 @@ function Etapa({ etapa, idioma }) {
   );
 }
 
-export function TusEtapas({ decisiones, idioma }) {
+export function EtapasView({ decisiones, idioma }) {
   const etapas = etapasDe(decisiones);
-  if (!etapas.length) return null;
   return (
-    <section aria-labelledby="tus-etapas" style={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 12, padding: "16px 18px 6px", maxWidth: 480, marginTop: 22, boxSizing: "border-box" }}>
+    <section aria-labelledby="tus-etapas" style={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 12, padding: "16px 18px 6px", maxWidth: 480, boxSizing: "border-box" }}>
       <h3 id="tus-etapas" style={{ margin: 0, fontFamily: FUENTE_TITULOS, fontWeight: 400, fontSize: 18, color: "var(--green-dark)" }}>{t(idioma, "etapas.titulo")}</h3>
-      <p style={{ margin: "4px 0 10px", fontFamily: FUENTE_TEXTO, fontSize: 12, color: "var(--ink-soft)", lineHeight: 1.45 }}>{t(idioma, "etapas.intro")}</p>
+      <p style={{ margin: "4px 0 10px", fontFamily: FUENTE_TEXTO, fontSize: 12, color: "var(--ink-soft)", lineHeight: 1.45 }}>{t(idioma, etapas.length ? "etapas.intro" : "etapas.vacia")}</p>
       <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
         {etapas.map((e) => <Etapa key={(e.desde || "inicio") + e.etapa} etapa={e} idioma={idioma} />)}
       </ul>
