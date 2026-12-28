@@ -2,9 +2,7 @@
 // Perfil › Tus datos: nombre, sexo, año de nacimiento, altura y peso. El día a día y los entrenos (actividad.jsx) y el reparto de comidas
 // (reparto-comidas.jsx) tienen su pantalla. El idioma llega como prop: lo decide Ajustes.
 import React, { useState } from "react";
-import { t } from "i18n";
 import { anioDeclarado } from "consentimientos";
-import { SectionIntro } from "../comun/tarjetas.jsx";
 import { DatosPersonalesFields, anioNacimientoValido } from "./campos.jsx";
 import { useGuardarPerfil, BotonGuardar } from "./guardar.jsx";
 
@@ -27,7 +25,6 @@ export function DatosView({ perfil, onSave, idioma }) {
 
   return (
     <>
-      <SectionIntro text={t(idioma, "perfilView.intro")} />
       <div style={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 12, padding: "18px 18px 20px", maxWidth: 480 }}>
         <DatosPersonalesFields
           nombre={nombre} setNombre={setNombre}

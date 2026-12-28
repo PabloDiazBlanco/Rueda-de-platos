@@ -33,6 +33,8 @@
   "ui/comun/elegir-alimento.jsx",
   "ui/comun/error-carga.jsx",
   "ui/comun/errores.js",
+  "ui/comun/explicacion.jsx",
+  "ui/comun/explicaciones-vistas.js",
   "ui/comun/hoy.js",
   "ui/comun/idioma-cargado.js",
   "ui/comun/mapa-corporal.jsx",

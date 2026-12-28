@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { Sparkles, AlertCircle, Link2, Share2, Mail, Lightbulb, Globe, Lock, Dumbbell } from "lucide-react";
 import { t } from "i18n";
-import { SectionIntro, TarjetaFila } from "../comun/tarjetas.jsx";
+import { TarjetaFila } from "../comun/tarjetas.jsx";
 import { FUENTE_TEXTO, FUENTE_MONO } from "../estilos.js";
 
 // ---------- Compartir ----------
@@ -38,7 +38,6 @@ export function CompartirView({ idioma }) {
 
   return (
     <>
-      <SectionIntro text={t(idioma, "compartir.intro")} />
       <div style={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 12, padding: "18px 18px 20px", maxWidth: 480 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, background: "var(--paper)", border: "1px solid var(--line)", borderRadius: 8, padding: "10px 12px" }}>
           <Link2 size={15} color="var(--ink-soft)" style={{ flexShrink: 0 }} />
@@ -98,7 +97,6 @@ export function FeedbackView({ idioma, ejercicio, onCompartir }) {
 
   return (
     <>
-      <SectionIntro text={t(idioma, "feedback.intro")} />
       {ejercicio && (
         <button
           onClick={() => abrirCorreo("ejercicio", "feedback.ejercicio.cuerpo", { nombre: ejercicio.nombre, id: ejercicio.id, idioma })}

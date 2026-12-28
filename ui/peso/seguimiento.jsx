@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { DIAS_SEMANA_CORTO, DIAS_SUGERIDOS_PESO, PESO_FRECUENCIAS, PESO_DURACIONES, MOTIVOS_CAMBIO_PESO, RANGOS_PROGRESION, fechaISO, formatFechaCorta, esDiaSugeridoPeso, esCambioRadical, calcularTendenciaPeso, evaluarTendencia } from "peso";
 import { t } from "i18n";
 import { ModalShell, Field, inputStyle, ModalBtn } from "../comun/modal.jsx";
-import { SectionIntro, MacroPill } from "../comun/tarjetas.jsx";
+import { MacroPill } from "../comun/tarjetas.jsx";
 import { PesoLineChart, documentoSeguimiento } from "./grafica.jsx";
 import { Bascula } from "./bascula.jsx";
 import { BotonCompartir } from "../comun/compartir.jsx";
@@ -147,7 +147,8 @@ export function PesoView({ perfil, pesoTracking, onAddPeso, onUpdateConfig, onDi
 
   return (
     <div style={{ maxWidth: 480 }}>
-      <SectionIntro text={t(idioma, "pesoView.intro")} />
+      {/* Es salud y no una explicación más: va siempre escrito, y no en la nota que se quita con la × (documentacion/navegacion.md, «Las explicaciones»). */}
+      <p style={{ margin: "0 0 16px", fontFamily: FUENTE_TEXTO, fontSize: 13, lineHeight: 1.5, color: "var(--ink-soft)" }}>{t(idioma, "pesoView.hastaElCierre")}</p>
 
       {recordatorioAbierto && (
         <RecordatorioPesoModal onClose={() => { setRecordatorioAbierto(false); onDismissReminder(); }} idioma={idioma} />

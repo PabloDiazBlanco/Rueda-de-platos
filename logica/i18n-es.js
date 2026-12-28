@@ -177,10 +177,8 @@ export default {
   "perfil.notificaciones.error.token-failed": "No se han podido activar las notificaciones. Inténtalo de nuevo.",
   "perfil.notificaciones.error.generico": "No se han podido activar las notificaciones. Inténtalo de nuevo.",
 
-  "menuSimple.intro": "El mismo generador, pero sin calorías ni macros ni gramos — solo la idea de qué combinar cada día. Si quieres el detalle completo, usa Menú completo.",
   "menuSimple.garbanzos": "Garbanzos",
 
-  "actividadDiaria.intro": "Tu tipo de día a día, tus entrenamientos habituales y tu objetivo actual — se usan para calcular tus calorías y macros.",
 
   "ajustes.buscador": "Buscar un ajuste",
   "ajustes.sinResultados": "No hay ningún ajuste con ese nombre.",
@@ -232,13 +230,11 @@ export default {
   "ajustes.repetirCuestionario.confirmTexto": "Esto sustituirá la selección de alimentos que hiciste en el cuestionario (proteínas, carbohidratos, verduras y grasas). Si has creado bloques o reglas de combinación a mano desde «Platos», revísalos después por si queda alguno suelto. Tus menús ya generados y tu seguimiento de peso no se ven afectados.",
   "ajustes.repetirCuestionario.confirmar": "Sí, repetir cuestionario",
 
-  "compartir.intro": "FoodDraft no está en ninguna tienda de apps todavía, así que no se puede buscar por nombre — la forma más fácil de que alguien la pruebe es pasarle este enlace.",
   "compartir.copiar": "Copiar enlace",
   "compartir.copiado": "¡Copiado!",
   "compartir.compartirApps": "Compartir con otras apps",
   "compartir.mensaje": "Prueba FoodDraft: genera tus menús semanales sin tener que pensarlo cada día.",
 
-  "feedback.intro": "Elige sobre qué quieres escribirnos y te abrimos un correo ya listo para enviar.",
   "feedback.bug": "Algo no funciona bien",
   "feedback.bug.asunto": "FoodDraft — Algo no funciona bien",
   "feedback.bug.cuerpo": "Cuéntanos qué ha pasado y en qué pantalla:",
@@ -268,7 +264,6 @@ export default {
   "mealType.Desayuno": "Desayuno", "mealType.Media mañana": "Media mañana", "mealType.Comida": "Comida",
   "mealType.Merienda": "Merienda", "mealType.Cena": "Cena",
 
-  "menu.intro": "Genera un ciclo de 2 semanas respetando todas las frecuencias, bloques y probabilidades definidos. Cada vez que pulses el botón, se sortea un menú nuevo.",
   "menu.verObjetivos": "🎯 Ver objetivos",
   "menu.generarOtro": "Generar otro menú",
   "menu.generarPrimero": "Generar menú (2 semanas)",
@@ -357,7 +352,6 @@ export default {
   "compra.irAMenus": "Ir a Menús",
   "listaCompra.cicloCompleto": "Ciclo completo",
   "listaCompra.sinMenu": "Todavía no hay ningún menú. Cuando generes uno, aquí sale lo que hay que comprar.",
-  "despensa.intro": "Lo que tienes en casa, en gramos aproximados (no hace falta pesar nada). La lista de la compra del Menú completo te resta lo que ya tienes, y al marcar una comida como completada se descuenta de aquí. La verdura y la fruta se apuntan sin cantidad: solo si las tienes.",
   "despensa.anadir": "Añadir alimento",
   "despensa.anadirBoton": "Añadir",
   "despensa.vacia": "Todavía no has apuntado nada. Añade lo que tengas en casa, o confirma un menú y tacha su lista de la compra: lo que compres se irá apuntando solo.",
@@ -578,7 +572,6 @@ export default {
   "cuestionario.alimento.frutosSecos": "Frutos secos",
   "cuestionario.alimento.queso": "Queso",
 
-  "perfilView.intro": "Estos datos se usan para calcular tus objetivos diarios de calorías y macros. Cámbialos cuando quieras — se recalculan solos al guardar.",
   "perfilView.repartoComidas.titulo": "Reparto de comidas",
   "perfilView.repartoComidas.intro": "Elige cuántas comidas haces al día y qué peso tiene cada una sobre tu objetivo diario — se usa tanto para generar el menú como para tu fracción de comidas completadas del informe de Nutrición. Comida y Cena están siempre presentes.",
   "perfilView.recomendado": "Recomendado",
@@ -628,7 +621,6 @@ export default {
   "premiumNotice.resumen.titulo": "El apartado de peso es premium",
   "premiumNotice.resumen.texto": "Sale del seguimiento de peso, que es premium: con él verás aquí tu peso del mes y su tendencia. El resto del informe es gratis.",
 
-  "resumenMensual.intro": "Cuenta las comidas que has marcado como completadas desde el detalle de cada comida en el Menú — se guarda con fecha real, aunque regeneres el menú.",
   "resumenMensual.completadas": "{completadas} de {esperadas} comidas completadas",
   "resumenMensual.basadoEn": "Basado en {n} comidas al día (configurado en tu perfil)",
   "resumenMensual.objetivoActual": "Objetivo actual",
@@ -732,7 +724,7 @@ export default {
   "printSeguimiento.tendencia": "Tendencia: {signo}{pct}%/semana",
   "printSeguimiento.atipica": "Atípica{detalle}",
 
-  "pesoView.intro": "Pésate 2-3 veces por semana, repartidas a lo largo de la semana. Mientras el ciclo esté abierto no verás el número evolucionar — solo al cerrarlo, para no obsesionarte con las variaciones del día a día.",
+  "pesoView.hastaElCierre": "Mientras el ciclo esté abierto no verás el número evolucionar — solo al cerrarlo, para no obsesionarte con las variaciones del día a día.",
   "pesoView.cicloTerminado": "Ciclo terminado — {n} pesadas registradas",
   "pesoView.pausadoDelAl": "⏸ Pausado del {inicio} al {fin}{detalle}",
   "pesoView.pctSemana": "{signo}{pct}%/semana",
@@ -798,15 +790,6 @@ export default {
   "nav.queCocino": "¿Qué cocino?",
   "nav.queCocino.descTuyo": "con lo que tengas",
 
-  "catalogo.proteina.intro": "Cada proteína especial ocupa un número fijo de comidas por semana o por ciclo de 2 semanas. El pollo no tiene regla propia: rellena todo lo que sobra, así que es la base natural del menú.",
-  "catalogo.carbo.intro": "Se sortean por probabilidad en cada comida que no sea un plato cerrado. Los porcentajes deberían sumar 100%.",
-  "catalogo.verdura.intro": "Se sortean por probabilidad, igual que los carbohidratos. Los porcentajes deberían sumar 100%.",
-  "catalogo.grasa.intro": "Opciones de grasa (aceite, aguacate, frutos secos, queso...). Cuando el motor de objetivos necesite completar grasa en una comida, sorteará entre estas por probabilidad — si no añades ninguna, seguirá usando aceite de oliva por defecto.",
-  "catalogo.desayuno.intro": "Opciones completas de desayuno, sin combinar con nada más. Cada 2 semanas (14 desayunos) se reparte exactamente según estos porcentajes, mezclando el orden al azar. Los porcentajes deberían sumar 100%.",
-  "catalogo.mediaManana.intro": "Opciones completas de media mañana, sin combinar con nada más. Cada 2 semanas (14 comidas) se reparte exactamente según estos porcentajes, mezclando el orden al azar. Los porcentajes deberían sumar 100%.",
-  "catalogo.merienda.intro": "Opciones completas de merienda, sin combinar con nada más. Cada 2 semanas (14 meriendas) se reparte exactamente según estos porcentajes, mezclando el orden al azar. Los porcentajes deberían sumar 100%.",
-  "catalogo.cerrado.intro": "Van enteros, sin combinar con carbo ni verdura. El grupo entero aparece con la frecuencia del bloque; dentro, se sortea cuál plato toca.",
-  "catalogo.especial.intro": "No compiten por un hueco de proteína: se superponen sobre la comida que toque ese día.",
   "catalogo.especial.extraNote": "Modificador: mezcla 50/50 con el carbo del día",
   "catalogo.anadirProteina": "Añadir proteína",
   "catalogo.anadirCarbohidrato": "Añadir carbohidrato",
@@ -880,7 +863,6 @@ export default {
   "ruleLevel.alta": "Alta",
   "ruleLevel.maxima": "Máxima (forzada)",
 
-  "foodsView.intro": "Catálogo central de alimentos con sus valores por 100 g. Los ingredientes del menú se enlazan aquí, así que al corregir un valor se actualiza en todos los sitios donde se use.",
   "foodsView.buscar": "Buscar categoría o alimento…",
   "foodsView.categoriaVacia": "Todavía no hay alimentos en esta categoría.",
   "foodsView.anadirConFoto": "Añadir con foto",
@@ -945,7 +927,6 @@ export default {
   "plato.faltaAlimentoEn": "Falta un alimento ({platos})",
   "plato.faltaAlimentoAyuda": "El alimento que había aquí se borró. Elige otro o quita esta fila.",
 
-  "rulesView.intro": "Reglas de afinidad entre alimentos concretos: haz menos o más probable (o directamente imposible u obligatoria) una combinación de proteína, carbo, verdura o garbanzos dentro de una misma comida.",
   "rulesView.nuevaRegla": "Nueva regla",
   "rulesView.sinReglas": "Todavía no has creado ninguna regla. Las combinaciones se sortean con total libertad hasta que añadas la primera.",
   "rulesView.alimentoEliminado": "(alimento eliminado)",
@@ -1069,6 +1050,25 @@ export default {
   // El inicio (ui/inicio/): los iconos que no se llaman como su pantalla, y lo que se dice en voz alta de cada uno. «\u00AD» es un guion opcional: solo
   // se ve si el nombre no cabe en su icono y se parte.
   "cabecera.irAlInicio": "Ir al inicio",
+  "explicacion.quitar": "Quitar la explicación",
+  "explicacion.ver": "Ver la explicación",
+  "explicacion.menuCompleto": "Cada vez que lo generas sale un menú distinto para dos semanas, con tus platos y tus reglas.",
+  "explicacion.menuSimple": "Solo dice qué comer cada día. Las calorías y los gramos están en el Menú completo.",
+  "explicacion.limpieza": "Lo que apuntes aquí sale también en la lista de la compra del Menú completo.",
+  "explicacion.queTengo": "Lo que apuntes aquí se descuenta de la lista de la compra del Menú completo.",
+  "explicacion.proteinas": "Cada proteína sale las veces que le pongas, y la «Base del menú» rellena el resto.",
+  "explicacion.porcentajes": "Cuanto más porcentaje le pongas, más veces saldrá en tus menús.",
+  "explicacion.grasas": "De aquí sale la grasa que le falte a una comida. Si no hay ninguna, se usa aceite de oliva.",
+  "explicacion.cerrados": "Salen tal cual, sin añadirles carbohidratos ni verdura.",
+  "explicacion.especiales": "Se añaden a la comida que toque ese día, sin quitarle el sitio a la proteína.",
+  "explicacion.combinaciones": "Elige qué alimentos salen juntos siempre, a menudo, poco o nunca.",
+  "explicacion.queCocino": "Dinos qué tienes en casa y te proponemos recetas.",
+  "explicacion.catalogo": "Si corriges un alimento aquí, cambia en todos los platos que lo llevan.",
+  "explicacion.peso": "Pésate 2 o 3 veces por semana, en días repartidos.",
+  "explicacion.informeNutricion": "Cuenta las comidas que has marcado como completadas, aunque luego generes otro menú.",
+  "explicacion.tusObjetivos": "De lo que pongas aquí salen tus calorías y tus macros de cada día.",
+  "explicacion.ayuda": "Elige un tema y se abre un correo ya preparado.",
+  "explicacion.compartir": "FoodDraft aún no está en ninguna tienda de aplicaciones: para que alguien la pruebe, pásale este enlace.",
   "inicio.combinaciones": "Combina\u00ADciones",
   "inicio.menuDeHoy": "Menú de hoy",
   "inicio.empezarEntreno": "Empezar entreno",
@@ -1679,7 +1679,6 @@ export default {
   "ajustes.esteAparato.bloqueados": "En este dispositivo no te llegan los avisos: el navegador tiene bloqueadas las notificaciones de FoodDraft. Para recibirlos aquí, permítelas en los ajustes del navegador (o del teléfono, si tienes la app instalada) y vuelve a abrir la app.",
   "ajustes.esteAparato.yaLlegan": "Listo: los avisos llegan también a este dispositivo.",
 
-  "queCocino.intro": "Dinos qué tienes —tu despensa, una foto o una lista— y te proponemos recetas con ingredientes y pasos.",
   "queCocino.modo.conLoQueTengo": "Con lo que tengo",
   "queCocino.modo.restaurante": "Tipo restaurante",
   "queCocino.modo.conLoQueTengoAyuda": "Recetas que puedes hacer ya, solo con lo que hay en casa (más sal, aceite y especias), eligiendo lo que combina bien en vez de mezclarlo todo.",

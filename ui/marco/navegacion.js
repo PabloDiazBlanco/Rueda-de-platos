@@ -19,31 +19,33 @@ export const BASE = "inicio";
 //   tenga que acordarse de ponerla.
 // - `pestana`: las que no cuelgan de ninguna (las **raíces**) dicen qué pestaña resaltan. Las que cuelgan, la de su raíz. Sin ella, no hay barra.
 // - `barra`: la del inicio, que no resalta ninguna pestaña: ninguna lleva a él.
+// - `explicacion`: lo que dice su nota, la que se quita con la × y vuelve con el «?» de la cabecera (ui/comun/explicacion.jsx). Las que explican lo
+//   mismo comparten la clave: quitada en una, quitada en todas. Un aviso de salud o de privacidad no va aquí, sino fijo en su pantalla.
 export const DESTINOS_NAV = {
   inicio: { titulo: "area.fooddraft", barra: "general" },
 
   "menus-root": { titulo: "barra.menus", pestana: "menus" },
-  menu: { titulo: "pantalla.menuCompleto", padre: "menus-root" },
-  "menu-simple": { titulo: "pantalla.menuSimple", padre: "menus-root" },
+  menu: { titulo: "pantalla.menuCompleto", padre: "menus-root", explicacion: "explicacion.menuCompleto" },
+  "menu-simple": { titulo: "pantalla.menuSimple", padre: "menus-root", explicacion: "explicacion.menuSimple" },
   compra: { titulo: "barra.compra", pestana: "compra" },
-  "compra-limpieza": { titulo: "listaCompra.limpieza", padre: "compra" },
-  despensa: { titulo: "barra.queTengo", pestana: "que-tengo" },
+  "compra-limpieza": { titulo: "listaCompra.limpieza", padre: "compra", explicacion: "explicacion.limpieza" },
+  despensa: { titulo: "barra.queTengo", pestana: "que-tengo", explicacion: "explicacion.queTengo" },
   "config-root": { titulo: "barra.platos", pestana: "platos" },
   "macros-root": { titulo: "nav.macros", padre: "config-root" },
-  proteina: { titulo: "categoria.proteina", padre: "macros-root" },
-  carbo: { titulo: "categoria.carbo", padre: "macros-root" },
-  verdura: { titulo: "categoria.verdura", padre: "macros-root" },
-  grasa: { titulo: "categoria.grasa", padre: "macros-root" },
+  proteina: { titulo: "categoria.proteina", padre: "macros-root", explicacion: "explicacion.proteinas" },
+  carbo: { titulo: "categoria.carbo", padre: "macros-root", explicacion: "explicacion.porcentajes" },
+  verdura: { titulo: "categoria.verdura", padre: "macros-root", explicacion: "explicacion.porcentajes" },
+  grasa: { titulo: "categoria.grasa", padre: "macros-root", explicacion: "explicacion.grasas" },
   "especiales-root": { titulo: "nav.comidasEspeciales", padre: "config-root" },
-  desayuno: { titulo: "mealType.Desayuno", padre: "especiales-root" },
-  media_manana: { titulo: "mealType.Media mañana", padre: "especiales-root" },
-  merienda: { titulo: "mealType.Merienda", padre: "especiales-root" },
-  cerrado: { titulo: "categoria.cerrado", padre: "especiales-root" },
-  especial: { titulo: "categoria.especial", padre: "especiales-root" },
+  desayuno: { titulo: "mealType.Desayuno", padre: "especiales-root", explicacion: "explicacion.porcentajes" },
+  media_manana: { titulo: "mealType.Media mañana", padre: "especiales-root", explicacion: "explicacion.porcentajes" },
+  merienda: { titulo: "mealType.Merienda", padre: "especiales-root", explicacion: "explicacion.porcentajes" },
+  cerrado: { titulo: "categoria.cerrado", padre: "especiales-root", explicacion: "explicacion.cerrados" },
+  especial: { titulo: "categoria.especial", padre: "especiales-root", explicacion: "explicacion.especiales" },
   // Estas dos son raíces, porque tienen su propio icono, pero no pestaña: resaltan la de Platos, donde están sus tarjetas.
-  combos: { titulo: "nav.combinaciones", pestana: "platos" },
-  cocinar: { titulo: "nav.queCocino", pestana: "platos" },
-  alimentos: { titulo: "barra.catalogo", pestana: "catalogo" },
+  combos: { titulo: "nav.combinaciones", pestana: "platos", explicacion: "explicacion.combinaciones" },
+  cocinar: { titulo: "nav.queCocino", pestana: "platos", explicacion: "explicacion.queCocino" },
+  alimentos: { titulo: "barra.catalogo", pestana: "catalogo", explicacion: "explicacion.catalogo" },
 
   entreno: { titulo: "barra.entrenar", pestana: "entrenar" },
   "entreno-rutinas": { titulo: "barra.rutinas", pestana: "rutinas" },
@@ -54,12 +56,12 @@ export const DESTINOS_NAV = {
   "entreno-sesion": { titulo: "pantalla.entreno", padre: "entreno-historial" },
   "entreno-progreso": { titulo: "barra.progreso", pestana: "progreso" },
 
-  "perfil-peso": { titulo: "barra.peso", pestana: "peso" },
+  "perfil-peso": { titulo: "barra.peso", pestana: "peso", explicacion: "explicacion.peso" },
   "cuerpo-sueno": { titulo: "barra.sueno", pestana: "sueno" },
   "cuerpo-pasos": { titulo: "barra.pasos", pestana: "pasos" },
 
   informes: { titulo: "barra.informes", pestana: "informes" },
-  "informes-nutricion": { titulo: "cuerpo.resumen.nutricion", padre: "informes" },
+  "informes-nutricion": { titulo: "cuerpo.resumen.nutricion", padre: "informes", explicacion: "explicacion.informeNutricion" },
   "informes-entreno": { titulo: "cuerpo.resumen.entreno", padre: "informes" },
   "cuerpo-informes": { titulo: "barra.cruzados", pestana: "cruzados" },
   "cuerpo-constructor": { titulo: "barra.constructor", pestana: "constructor" },
@@ -67,8 +69,8 @@ export const DESTINOS_NAV = {
   // Las que no son de ningún área: raíces sin pestaña, y lo que cuelga de ellas.
   "cuerpo-periodo": { titulo: "barra.periodo" },
   perfil: { titulo: "tab.perfil" },
-  "perfil-datos": { titulo: "pantalla.tusDatos", padre: "perfil" },
-  "actividad-diaria": { titulo: "pantalla.objetivoActividad", padre: "perfil" },
+  "perfil-datos": { titulo: "pantalla.tusDatos", padre: "perfil", explicacion: "explicacion.tusObjetivos" },
+  "actividad-diaria": { titulo: "pantalla.objetivoActividad", padre: "perfil", explicacion: "explicacion.tusObjetivos" },
   "perfil-objetivos": { titulo: "pantalla.tusObjetivos", padre: "perfil" },
   "reparto-comidas": { titulo: "perfilView.repartoComidas.titulo", padre: "perfil" },
   "perfil-etapas": { titulo: "etapas.titulo", padre: "perfil" },
@@ -80,8 +82,8 @@ export const DESTINOS_NAV = {
   "ajustes-privacidad": { titulo: "ajustes.privacidad.titulo", padre: "ajustes" },
   "ajustes-licencias": { titulo: "cuerpo.licencias.titulo", padre: "ajustes" },
   "ajustes-cuenta": { titulo: "ajustes.cuenta", padre: "ajustes" },
-  feedback: { titulo: "pantalla.ayuda" },
-  compartir: { titulo: "pantalla.compartir", padre: "feedback" },
+  feedback: { titulo: "pantalla.ayuda", explicacion: "explicacion.ayuda" },
+  compartir: { titulo: "pantalla.compartir", padre: "feedback", explicacion: "explicacion.compartir" },
 };
 
 // Cada icono:
@@ -160,6 +162,13 @@ export function antepasadosDe(destino) {
 }
 
 export const tituloDe = (destino) => DESTINOS_NAV[destino].titulo;
+
+// La clave de la explicación de una pantalla, o null. En una premium, solo para quien lo tiene: a los demás les sale en su lugar qué es, y la nota
+// explicaría algo que no están viendo.
+export function explicacionDe(destino, premium) {
+  const esPremium = Object.values(ICONOS).some((icono) => icono.destino === destino && icono.premium);
+  return esPremium && !premium.active ? null : DESTINOS_NAV[destino].explicacion || null;
+}
 
 // La pestaña que se resalta: la suya si es una raíz o, si cuelga de otra, la de su raíz. null en las que no son de ningún área.
 export const pestanaDe = (destino) => DESTINOS_NAV[antepasadosDe(destino)[0] || destino].pestana || null;

@@ -3,7 +3,6 @@
 import React from "react";
 import { Shuffle, Undo2 } from "lucide-react";
 import { t } from "i18n";
-import { SectionIntro } from "../comun/tarjetas.jsx";
 import { useApuntarMenuEnUso } from "../estado/menu-en-uso.js";
 import { documentoMenu } from "./exportar.js";
 import { BotonCompartir } from "../comun/compartir.jsx";
@@ -27,8 +26,6 @@ export function MenuSimpleView({ menu, onGenerate, generando, onUndo, puedeDesha
 
   return (
     <>
-      <SectionIntro text={t(idioma, "menuSimple.intro")} />
-
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 18 }}>
         <button
           onClick={onGenerate}

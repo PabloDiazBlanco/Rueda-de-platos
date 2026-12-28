@@ -173,10 +173,8 @@ export default {
   "perfil.notificaciones.error.token-failed": "Ezin izan dira jakinarazpenak aktibatu. Saiatu berriro.",
   "perfil.notificaciones.error.generico": "Ezin izan dira jakinarazpenak aktibatu. Saiatu berriro.",
 
-  "menuSimple.intro": "Sortzaile bera, baina kaloriarik, makrorik edo gramorik gabe — egunero zer konbinatu ideia bakarrik. Xehetasun osoa nahi baduzu, erabili Menu osoa.",
   "menuSimple.garbanzos": "Garbantzuak",
 
-  "actividadDiaria.intro": "Zure eguneroko jarduera mota, ohiko entrenamenduak eta uneko helburua — zure kaloriak eta makroak kalkulatzeko erabiltzen dira.",
 
   "ajustes.buscador": "Bilatu ezarpen bat",
   "ajustes.sinResultados": "Ez dago izen horretako ezarpenik.",
@@ -228,13 +226,11 @@ export default {
   "ajustes.repetirCuestionario.confirmTexto": "Honek galdetegian egindako elikagaien hautaketa ordeztuko du (proteinak, karbohidratoak, barazkiak eta gantzak). «Platerak» ataletik eskuz sortu badituzu blokeak edo konbinazio-arauak, egiaztatu itzazu gero, solte gera daitezkeelako. Jada sortutako zure menuak eta pisuaren jarraipena ez dira eraginpean geratzen.",
   "ajustes.repetirCuestionario.confirmar": "Bai, galdetegia errepikatu",
 
-  "compartir.intro": "FoodDraft ez dago oraindik aplikazio-dendarik batean ere, beraz ezin da izenez bilatu — norbaitek probatzeko modurik errazena esteka hau bidaltzea da.",
   "compartir.copiar": "Kopiatu esteka",
   "compartir.copiado": "Kopiatuta!",
   "compartir.compartirApps": "Partekatu beste aplikazioekin",
   "compartir.mensaje": "Probatu FoodDraft: zure asteroko menuak sortzen ditu, egunero pentsatu beharrik gabe.",
 
-  "feedback.intro": "Aukeratu zeri buruz idatzi nahi diguzun, eta bidaltzeko prest dagoen mezu elektroniko bat irekiko dizugu.",
   "feedback.bug": "Zerbaitek ez du ondo funtzionatzen",
   "feedback.bug.asunto": "FoodDraft — Zerbaitek ez du ondo funtzionatzen",
   "feedback.bug.cuerpo": "Kontaiguzu zer gertatu den eta zein pantailatan:",
@@ -260,7 +256,6 @@ export default {
   "mealType.Desayuno": "Gosaria", "mealType.Media mañana": "Hamaiketakoa", "mealType.Comida": "Bazkaria",
   "mealType.Merienda": "Askaria", "mealType.Cena": "Afaria",
 
-  "menu.intro": "2 asteko zikloa sortzen du, ezarritako maiztasun, bloke eta probabilitate guztiak errespetatuz. Botoia sakatzen duzun bakoitzean, menu berri bat zozketatzen da.",
   "menu.verObjetivos": "🎯 Ikusi helburuak",
   "menu.generarOtro": "Sortu beste menu bat",
   "menu.generarPrimero": "Sortu menua (2 aste)",
@@ -346,7 +341,6 @@ export default {
   "compra.irAMenus": "Joan Menuetara",
   "listaCompra.cicloCompleto": "Ziklo osoa",
   "listaCompra.sinMenu": "Oraindik ez dago menurik. Bat sortzen duzunean, erosi beharrekoa hemen agertuko da.",
-  "despensa.intro": "Etxean daukazuna, gutxi gorabeherako gramotan (ez da ezer pisatu behar). Menu osoaren erosketa-zerrendak dagoeneko daukazuna kentzen du, eta otordu bat betetzat markatzean hemendik deskontatzen da. Barazkiak eta frutak kopururik gabe apuntatzen dira: badituzun ala ez bakarrik.",
   "despensa.anadir": "Gehitu elikagaia",
   "despensa.anadirBoton": "Gehitu",
   "despensa.vacia": "Oraindik ez duzu ezer apuntatu. Gehitu etxean daukazuna, edo berretsi menu bat eta marratu haren erosketa-zerrenda: erosten duzuna bera bakarrik apuntatuko da.",
@@ -567,7 +561,6 @@ export default {
   "cuestionario.alimento.frutosSecos": "Fruitu lehorrak",
   "cuestionario.alimento.queso": "Gazta",
 
-  "perfilView.intro": "Datu hauek zure eguneroko kaloria eta makro helburuak kalkulatzeko erabiltzen dira. Aldatu nahi duzunean — automatikoki berriz kalkulatzen dira gordetzean.",
   "perfilView.repartoComidas.titulo": "Otorduen banaketa",
   "perfilView.repartoComidas.intro": "Aukeratu egunean zenbat otordu egiten dituzun eta bakoitzak zure eguneroko helburuan zenbateko pisua duen — menua sortzeko eta Elikadura txosteneko betetako otorduen zatia kalkulatzeko erabiltzen da. Bazkaria eta Afaria beti daude.",
   "perfilView.recomendado": "Gomendatua",
@@ -617,7 +610,6 @@ export default {
   "premiumNotice.resumen.titulo": "Pisuaren atala premium da",
   "premiumNotice.resumen.texto": "Pisuaren jarraipenetik dator, premium dena: harekin hileko pisua eta bere joera ikusiko dituzu hemen. Txostenaren gainerakoa doakoa da.",
 
-  "resumenMensual.intro": "Menuko otordu bakoitzaren xehetasunetik bete gisa markatu dituzun otorduak zenbatzen ditu — data errealarekin gordetzen da, menua berriz sortu arren.",
   "resumenMensual.completadas": "{esperadas}etik {completadas} otordu bete dira",
   "resumenMensual.basadoEn": "Egunean {n} otordutan oinarrituta (zure profilean konfiguratua)",
   "resumenMensual.objetivoActual": "Uneko helburua",
@@ -721,7 +713,7 @@ export default {
   "printSeguimiento.tendencia": "Joera: {signo}% {pct}/astea",
   "printSeguimiento.atipica": "Atipikoa{detalle}",
 
-  "pesoView.intro": "Pisatu zaitez astean 2-3 aldiz, astean zehar banatuta. Zikloa irekita dagoen bitartean ez duzu zenbakia nola aldatzen den ikusiko — itxi arte bakarrik, eguneroko aldaketekin obsesionatu ez zaitezen.",
+  "pesoView.hastaElCierre": "Zikloa irekita dagoen bitartean ez duzu zenbakia nola aldatzen den ikusiko — itxi arte bakarrik, eguneroko aldaketekin obsesionatu ez zaitezen.",
   "pesoView.cicloTerminado": "Zikloa amaituta — {n} pisatze erregistratuta",
   "pesoView.pausadoDelAl": "⏸ {inicio}tik {fin}ra pausatuta{detalle}",
   "pesoView.pctSemana": "{signo}% {pct}/astea",
@@ -787,15 +779,6 @@ export default {
   "nav.queCocino": "Zer sukaldatu?",
   "nav.queCocino.descTuyo": "daukazunarekin",
 
-  "catalogo.proteina.intro": "Proteina berezi bakoitzak astean edo 2 asteko zikloan otordu-kopuru finko bat hartzen du. Oilaskoak ez du bere araurik: geratzen den guztia betetzen du, beraz menuaren oinarri naturala da.",
-  "catalogo.carbo.intro": "Plater itxia ez den otordu bakoitzean probabilitatearen arabera zozketatzen dira. Ehunekoek % 100 batu beharko lukete.",
-  "catalogo.verdura.intro": "Probabilitatearen arabera zozketatzen dira, karbohidratoak bezala. Ehunekoek % 100 batu beharko lukete.",
-  "catalogo.grasa.intro": "Gantza-aukerak (olioa, aguakatea, fruitu lehorrak, gazta...). Helburu-motorrak otordu batean gantza osatu behar duenean, hauen artean zozketatuko du probabilitatearen arabera — bat ere gehitzen ez baduzu, oliba-olioa erabiltzen jarraituko du lehenetsi gisa.",
-  "catalogo.desayuno.intro": "Gosari osoen aukerak, besterik gabe konbinatu gabe. 2 astero (14 gosari) ehuneko hauen arabera zehatz-mehatz banatzen da, ordena ausaz nahastuz. Ehunekoek % 100 batu beharko lukete.",
-  "catalogo.mediaManana.intro": "Hamaiketako osoen aukerak, besterik gabe konbinatu gabe. 2 astero (14 otordu) ehuneko hauen arabera zehatz-mehatz banatzen da, ordena ausaz nahastuz. Ehunekoek % 100 batu beharko lukete.",
-  "catalogo.merienda.intro": "Askari osoen aukerak, besterik gabe konbinatu gabe. 2 astero (14 askari) ehuneko hauen arabera zehatz-mehatz banatzen da, ordena ausaz nahastuz. Ehunekoek % 100 batu beharko lukete.",
-  "catalogo.cerrado.intro": "Osorik doaz, karbohidratorik edo barazkirik gabe konbinatuta. Talde osoa blokearen maiztasunarekin agertzen da; barruan, zein plater tokatzen den zozketatzen da.",
-  "catalogo.especial.intro": "Ez dute proteina-lekurik lehiatzen: egun horretan tokatzen den otorduaren gainean gainjartzen dira.",
   "catalogo.especial.extraNote": "Modifikatzailea: egun horretako karbohidratoarekin 50/50 nahasten da",
   "catalogo.anadirProteina": "Gehitu proteina",
   "catalogo.anadirCarbohidrato": "Gehitu karbohidratoa",
@@ -869,7 +852,6 @@ export default {
   "ruleLevel.alta": "Altua",
   "ruleLevel.maxima": "Maximoa (behartua)",
 
-  "foodsView.intro": "Elikagaien katalogo zentrala, 100 g-ko balioekin. Menuko osagaiak hemen lotzen dira, beraz balio bat zuzentzean erabiltzen den leku guztietan eguneratzen da.",
   "foodsView.buscar": "Bilatu kategoria edo elikagaia…",
   "foodsView.categoriaVacia": "Kategoria honetan oraindik ez dago elikagairik.",
   "foodsView.anadirConFoto": "Gehitu argazkiarekin",
@@ -934,7 +916,6 @@ export default {
   "plato.faltaAlimentoEn": "Elikagai bat falta da ({platos})",
   "plato.faltaAlimentoAyuda": "Hemen zegoen elikagaia ezabatu egin zen. Aukeratu beste bat edo kendu errenkada hau.",
 
-  "rulesView.intro": "Elikagai zehatzen arteko afinitate-arauak: proteina, karbohidratoa, barazkia edo garbantzuen konbinazio bat probableago edo probabilitate txikiagokoa (edo zuzenean ezinezkoa edo derrigorrezkoa) egiten du otordu berean.",
   "rulesView.nuevaRegla": "Arau berria",
   "rulesView.sinReglas": "Oraindik ez duzu araurik sortu. Konbinazioak erabateko askatasunez zozketatzen dira lehena gehitu arte.",
   "rulesView.alimentoEliminado": "(elikagaia ezabatuta)",
@@ -1052,6 +1033,25 @@ export default {
   // El inicio (ui/inicio/): los iconos que no se llaman como su pantalla, y lo que se dice en voz alta de cada uno. «\u00AD» es un guion opcional: solo
   // se ve si el nombre no cabe en su icono y se parte.
   "cabecera.irAlInicio": "Joan hasierara",
+  "explicacion.quitar": "Kendu azalpena",
+  "explicacion.ver": "Ikusi azalpena",
+  "explicacion.menuCompleto": "Sortzen duzun bakoitzean, bi asteko menu desberdin bat ateratzen da, zure platerekin eta zure arauekin.",
+  "explicacion.menuSimple": "Egun bakoitzean zer jan bakarrik esaten du. Kaloriak eta gramoak Menu osoan daude.",
+  "explicacion.limpieza": "Hemen apuntatzen duzuna Menu osoaren erosketa-zerrendan ere agertzen da.",
+  "explicacion.queTengo": "Hemen apuntatzen duzuna Menu osoaren erosketa-zerrendatik kentzen da.",
+  "explicacion.proteinas": "Proteina bakoitza jartzen diozun adina aldiz ateratzen da, eta «Menuaren oinarria» denak gainerakoa betetzen du.",
+  "explicacion.porcentajes": "Zenbat eta ehuneko handiagoa jarri, orduan eta gehiagotan aterako da zure menuetan.",
+  "explicacion.grasas": "Otordu bati falta zaion gantza hemendik ateratzen da. Bat ere ez badago, oliba-olioa erabiltzen da.",
+  "explicacion.cerrados": "Dauden bezala ateratzen dira, karbohidratorik eta barazkirik gehitu gabe.",
+  "explicacion.especiales": "Egun horretan tokatzen den otorduari gehitzen zaizkio, proteinari lekurik kendu gabe.",
+  "explicacion.combinaciones": "Aukeratu zein elikagai ateratzen diren elkarrekin beti, sarri, gutxitan edo inoiz ez.",
+  "explicacion.queCocino": "Esaiguzu zer duzun etxean, eta errezetak proposatuko dizkizugu.",
+  "explicacion.catalogo": "Elikagai bat hemen zuzentzen baduzu, hura daramaten plater guztietan aldatzen da.",
+  "explicacion.peso": "Pisatu zaitez astean 2 edo 3 aldiz, egunak tartekatuz.",
+  "explicacion.informeNutricion": "Bete gisa markatu dituzun otorduak zenbatzen ditu, gero beste menu bat sortu arren.",
+  "explicacion.tusObjetivos": "Hemen jartzen duzunetik ateratzen dira zure eguneroko kaloriak eta makroak.",
+  "explicacion.ayuda": "Aukeratu gai bat, eta dena prest duen mezu elektroniko bat irekiko da.",
+  "explicacion.compartir": "FoodDraft ez dago oraindik aplikazio-dendarik batean ere: norbaitek proba dezan, bidali esteka hau.",
   "inicio.combinaciones": "Konbina\u00ADzioak",
   "inicio.menuDeHoy": "Gaurko menua",
   "inicio.empezarEntreno": "Hasi entrenatzen",
@@ -1662,7 +1662,6 @@ export default {
   "ajustes.esteAparato.bloqueados": "Gailu honetan ez zaizkizu abisuak iristen: nabigatzaileak FoodDraft-en jakinarazpenak blokeatuta ditu. Hemen jasotzeko, baimendu itzazu nabigatzailearen ezarpenetan (edo telefonoarenetan, aplikazioa instalatuta baduzu) eta ireki berriro aplikazioa.",
   "ajustes.esteAparato.yaLlegan": "Eginda: abisuak gailu honetara ere iristen dira.",
 
-  "queCocino.intro": "Esaiguzu zer duzun —zure jakitokia, argazki bat edo zerrenda bat— eta errezetak proposatuko dizkizugu, osagai eta urratsekin.",
   "queCocino.modo.conLoQueTengo": "Daukadanarekin",
   "queCocino.modo.restaurante": "Jatetxe estiloan",
   "queCocino.modo.conLoQueTengoAyuda": "Orain egin ditzakezun errezetak, etxean dagoenarekin bakarrik (gehi gatza, olioa eta espeziak), ondo konbinatzen dena aukeratuz, dena nahastu beharrean.",

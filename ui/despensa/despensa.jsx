@@ -13,7 +13,6 @@ import { Plus, Refrigerator, List, AlertTriangle, X } from "lucide-react";
 import { t } from "i18n";
 import { ZONAS } from "despensa";
 import { fechaISO } from "peso";
-import { SectionIntro } from "../comun/tarjetas.jsx";
 import { FUENTE_TEXTO } from "../estilos.js";
 import { VistaDibujo } from "./cocina.jsx";
 import { VistaLista } from "./lista.jsx";
@@ -118,8 +117,6 @@ export function DespensaView({ data, despensa, idioma, onIrACocinar }) {
 
   return (
     <>
-      <SectionIntro text={t(idioma, "despensa.intro")} />
-
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap", marginBottom: 16 }}>
         <div style={{ display: "flex", gap: 2, padding: 3, borderRadius: 9, background: "var(--line)" }}>
           {botonVista("dibujo", Refrigerator, "despensa.vista.dibujo")}

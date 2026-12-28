@@ -7,7 +7,6 @@ import { uid } from "comun";
 import { t } from "i18n";
 import { ModalShell, Field, inputStyle, ModalBtn, IconBtn } from "../comun/modal.jsx";
 import { useHaCambiado } from "../comun/a-medias.js";
-import { SectionIntro } from "../comun/tarjetas.jsx";
 import { FUENTE_TEXTO } from "../estilos.js";
 
 // Elementos que pueden participar en una regla de combinación: proteínas (incluidos los miembros
@@ -25,8 +24,6 @@ export function ruleItemLabel(ingredients, id, idioma) {
 export function RulesView({ rules, ingredients, onEdit, onNew, onDelete, idioma }) {
   return (
     <>
-      <SectionIntro text={t(idioma, "rulesView.intro")} />
-
       <button
         onClick={onNew}
         style={{

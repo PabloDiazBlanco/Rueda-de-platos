@@ -12,7 +12,7 @@ import { reducirFoto } from "../comun/reducir-foto.js";
 import { CATEGORIAS_ALIMENTOS } from "datos-iniciales";
 import { ModalShell, Field, inputStyle, ModalBtn, IconBtn } from "../comun/modal.jsx";
 import { useHaCambiado } from "../comun/a-medias.js";
-import { SectionIntro, MacroPill } from "../comun/tarjetas.jsx";
+import { MacroPill } from "../comun/tarjetas.jsx";
 import { useRecordado } from "../comun/recordado.js";
 import { emojiCarpeta } from "../despensa/piezas.jsx";
 import { BotonCompartir } from "../comun/compartir.jsx";
@@ -74,8 +74,6 @@ export function FoodsView({ foods, ingredients, onEdit, onNew, onDelete, onNewFr
 
   return (
     <>
-      <SectionIntro text={t(idioma, "foodsView.intro")} />
-
       <div style={{ position: "relative", marginBottom: 12 }}>
         <Search size={14} style={{ position: "absolute", left: 10, top: 11, color: "var(--ink-soft)" }} />
         <input

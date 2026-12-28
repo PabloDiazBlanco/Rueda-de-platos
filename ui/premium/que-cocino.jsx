@@ -18,7 +18,6 @@ import { t } from "i18n";
 import { mensajeErrorFuncion } from "../comun/errores.js";
 import { reducirFoto } from "../comun/reducir-foto.js";
 import { inputStyle } from "../comun/modal.jsx";
-import { SectionIntro } from "../comun/tarjetas.jsx";
 import { PensandoCocina, esperaMinimaPensando } from "./cocinando.jsx";
 import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
 import { useAMedias } from "../comun/a-medias.js";
@@ -101,8 +100,6 @@ export function SuggestMealsView({ data, despensa, onGuardarComoCerrado, idioma 
 
   return (
     <>
-      <SectionIntro text={t(idioma, "queCocino.intro")} />
-
       <div role="group" style={{ display: "flex", gap: 8, maxWidth: 480, marginBottom: 8 }}>
         {botonModo("conLoQueTengo", ChefHat, t(idioma, "queCocino.modo.conLoQueTengo"))}
         {botonModo("restaurante", Sparkles, t(idioma, "queCocino.modo.restaurante"))}

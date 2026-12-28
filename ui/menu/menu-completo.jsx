@@ -11,7 +11,6 @@ import { t } from "i18n";
 import { entradaActual } from "menu-operaciones";
 import { mesDeFechaComida, mesesDelMenu } from "comidas-meses";
 import { useMesesDeComidas } from "../comun/meses-comidas.js";
-import { SectionIntro } from "../comun/tarjetas.jsx";
 import { useRecordado } from "../comun/recordado.js";
 import { useApuntarMenuEnUso } from "../estado/menu-en-uso.js";
 import { MealDetailModal } from "./detalle-comida.jsx";
@@ -74,20 +73,6 @@ export function MenuView({ menu, onGenerate, generando, onUndo, puedeDeshacer, m
 
   return (
     <>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12, marginBottom: 6 }}>
-        <SectionIntro text={t(idioma, "menu.intro")} />
-        <button
-          onClick={() => setEditingObjetivos(true)}
-          style={{
-            fontFamily: FUENTE_TEXTO, fontSize: 12, fontWeight: 700,
-            color: "var(--green-dark)", background: "var(--green-soft)", border: "none",
-            borderRadius: 8, padding: "7px 12px", display: "flex", alignItems: "center", gap: 6,
-            flexShrink: 0, whiteSpace: "nowrap",
-          }}
-        >
-          {t(idioma, "menu.verObjetivos")}
-        </button>
-      </div>
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 18 }}>
         <button
           onClick={onGenerate}
@@ -131,6 +116,17 @@ export function MenuView({ menu, onGenerate, generando, onUndo, puedeDeshacer, m
             {t(idioma, "menu.deshacer")}
           </button>
         )}
+        <button
+          onClick={() => setEditingObjetivos(true)}
+          style={{
+            fontFamily: FUENTE_TEXTO, fontSize: 12, fontWeight: 700,
+            color: "var(--green-dark)", background: "var(--green-soft)", border: "none",
+            borderRadius: 8, padding: "7px 12px", display: "flex", alignItems: "center", gap: 6,
+            flexShrink: 0, marginLeft: "auto", whiteSpace: "nowrap",
+          }}
+        >
+          {t(idioma, "menu.verObjetivos")}
+        </button>
       </div>
 
       {/* Mientras «se genera» (C11), la animación ocupa el sitio del menú. */}

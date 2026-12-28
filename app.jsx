@@ -26,6 +26,8 @@ import { useAvisoPulsado } from "./ui/estado/avisos.js";
 import { useNavegacion } from "./ui/estado/navegacion.js";
 import { borrarRestos } from "./ui/estado/restos.js";
 import { ConRecuerdo } from "./ui/comun/recordado.js";
+import { useExplicacion } from "./ui/comun/explicaciones-vistas.js";
+import { Explicacion } from "./ui/comun/explicacion.jsx";
 import { SalirSinGuardar } from "./ui/comun/salir-sin-guardar.jsx";
 import { useHayAlgoAMedias } from "./ui/comun/a-medias.js";
 import { Shell, Header } from "./ui/marco/cabecera.jsx";
@@ -39,7 +41,7 @@ import { AvisoMotor } from "./ui/comun/aviso-motor.jsx";
 import { AvisoPolitica } from "./ui/comun/aviso-politica.jsx";
 import { BackLink } from "./ui/comun/tarjetas.jsx";
 import { Pantalla, DESTINOS } from "./ui/pantallas.jsx";
-import { BASE, barraDe, tituloDe } from "./ui/marco/navegacion.js";
+import { BASE, barraDe, explicacionDe, tituloDe } from "./ui/marco/navegacion.js";
 import { ModalesCatalogo } from "./ui/catalogo/modales.jsx";
 import { SesionEnCurso } from "./ui/entreno/sesion.jsx";
 import { PastillaEntreno, ALTO_PASTILLA } from "./ui/entreno/pastilla.jsx";
@@ -146,6 +148,7 @@ export default function RuedaDePlatos() {
 
   const enLaApp = !loading && !errorCarga && !versionMayor && !estadoMotor.cuentaEliminada && !!(data && data.perfilOnboardingDone);
   const nav = useNavegacion(enLaApp);
+  const explicacion = useExplicacion(explicacionDe(nav.destino, premium), nav.visita);
 
   // Al pulsar una notificación, a la pantalla de la que habla (ui/estado/avisos.js). Con algo a medio escribir, espera a que se guarde
   // o se cierre: cambiar de pantalla lo borraría. Lo que solo tapa se aparta: la carpeta abierta del inicio se va con él y un entreno
@@ -246,13 +249,17 @@ export default function RuedaDePlatos() {
 
   return (
     <Shell>
-      <Header titulo={tituloDe(destino)} visita={nav.visita} onInicio={destino === BASE ? null : () => elegir(BASE)} estadoMotor={estadoMotor} idioma={idioma} />
+      <Header
+        titulo={tituloDe(destino)} visita={nav.visita} onInicio={destino === BASE ? null : () => elegir(BASE)} explicacion={explicacion}
+        estadoMotor={estadoMotor} idioma={idioma}
+      />
 
       {/* Con barra (y con la pastilla del entreno en curso), <main> deja libre abajo lo que ocupan, para que lo último de cada pantalla no quede
           escondido detrás. */}
       <main style={{ padding: "20px 22px", paddingBottom: `calc(${(barra ? ALTO_BARRA : 60) + (hayPastilla ? ALTO_PASTILLA : 0)}px + env(safe-area-inset-bottom))` }}>
         <AvisoPolitica idioma={idioma} />
         {nav.flecha && <BackLink label={t(idioma, nav.flecha)} onClick={nav.volver} />}
+        {explicacion && explicacion.abierta && <Explicacion key={explicacion.clave} texto={explicacion.clave} traidas={explicacion.traidas} onQuitar={explicacion.quitar} idioma={idioma} />}
         <ConRecuerdo value={nav.recordado}>
           <Pantalla key={nav.visita} destino={destino} ctx={ctx} />
         </ConRecuerdo>

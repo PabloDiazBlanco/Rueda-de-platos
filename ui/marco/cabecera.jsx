@@ -61,8 +61,9 @@ export function Shell({ children }) {
         * { box-sizing: border-box; }
         button { font-family: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
         input, select { font-family: ${FUENTE_TEXTO}; font-size: 16px; }
-        /* Lo que se trae a la vista (scrollIntoView, un campo al enfocarlo) no queda detrás de la cabecera fija, que en un móvil con muesca es más alta. */
-        html { scroll-padding-top: calc(96px + env(safe-area-inset-top)); }
+        /* Lo que se trae a la vista (scrollIntoView, un campo al enfocarlo) no queda detrás de la cabecera fija, que en un móvil con muesca es más alta.
+           118 px es lo más que mide sin ella: a 320 px, con el «?» al lado, un título en dos líneas y «Se guardará al volver la conexión» en otras dos. */
+        html { scroll-padding-top: calc(118px + env(safe-area-inset-top)); }
         ::selection { background: var(--mustard); color: white; }
         @media (max-width: 480px) {
           main { padding-left: 14px !important; padding-right: 14px !important; }
@@ -73,13 +74,20 @@ export function Shell({ children }) {
   );
 }
 
+const botonRedondo = {
+  flexShrink: 0, display: "grid", placeItems: "center", width: 44, height: 44, padding: 0, border: "none", borderRadius: "50%",
+  background: "rgba(255,255,255,0.14)", color: "#fff", fontFamily: FUENTE_TEXTO, fontSize: 19, fontWeight: 700,
+};
+
 // La cabecera de todas las pantallas: la casita para volver al inicio, el título de la pantalla y debajo cómo va el guardado. Se queda fija arriba:
 // en una lista larga la casita quedaría lejos. En el inicio no hay casita y, delante del guardado, está el día.
 // - `titulo`: la clave del título (`tituloDe`, ui/marco/navegacion.js). Es el único <h1>: ninguna pantalla repite el suyo por dentro.
 // - `visita`: cambia con cada pantalla (`useNavegacion`). Entonces el foco va al título, para que un lector de pantalla diga dónde se está.
 // - `onInicio`: la casita. Sin ella, es el inicio.
+// - `explicacion`: si la pantalla tiene una (`useExplicacion`, ui/comun/explicaciones-vistas.js), el «?» que la trae de vuelta. La cabecera no se lo
+//   pregunta a la pantalla: lo dice `DESTINOS_NAV`.
 // - `estadoMotor`: lo que dice el motor de sincronización de los cambios que van por él (useEstadoMotor, ui/estado/datos.js).
-export function Header({ titulo, visita, onInicio, estadoMotor, idioma }) {
+export function Header({ titulo, visita, onInicio, explicacion, estadoMotor, idioma }) {
   const elTitulo = useRef(null);
   const visitaAntes = useRef(visita);
   useEffect(() => {
@@ -94,17 +102,8 @@ export function Header({ titulo, visita, onInicio, estadoMotor, idioma }) {
         padding: "calc(12px + env(safe-area-inset-top)) 18px 14px", borderRadius: "0 0 26px 26px", background: "var(--green-dark)", color: "#fff",
       }}
     >
-      {onInicio && (
-        <button
-          type="button"
-          onClick={onInicio}
-          aria-label={t(idioma, "cabecera.irAlInicio")}
-          style={{ flexShrink: 0, width: 44, height: 44, borderRadius: "50%", border: "none", padding: 0, background: "rgba(255,255,255,0.14)", color: "#fff", display: "grid", placeItems: "center" }}
-        >
-          <DibujoCasita />
-        </button>
-      )}
-      <div style={{ minWidth: 0 }}>
+      {onInicio && <button type="button" onClick={onInicio} aria-label={t(idioma, "cabecera.irAlInicio")} style={botonRedondo}><DibujoCasita /></button>}
+      <div style={{ flex: 1, minWidth: 0 }}>
         <h1 ref={elTitulo} tabIndex={-1} style={{ margin: 0, outline: "none", fontSize: onInicio ? 23 : 25, fontWeight: 400, lineHeight: 1.15 }}>{t(idioma, titulo)}</h1>
         {/* El hueco de esta línea está siempre: si no, el título saltaría al aparecer «Guardado». */}
         <div style={{ display: "flex", alignItems: "center", gap: 5, minHeight: 17, marginTop: 3, fontFamily: FUENTE_TEXTO, fontSize: 12.5, lineHeight: 1.3, color: "var(--green-soft)" }}>
@@ -112,6 +111,7 @@ export function Header({ titulo, visita, onInicio, estadoMotor, idioma }) {
           <SaveIndicator state={estadoGuardado(estadoMotor)} trasElDia={!onInicio} idioma={idioma} />
         </div>
       </div>
+      {explicacion && <button ref={explicacion.boton} type="button" onClick={explicacion.ver} aria-label={t(idioma, "explicacion.ver")} style={botonRedondo}>?</button>}
     </header>
   );
 }

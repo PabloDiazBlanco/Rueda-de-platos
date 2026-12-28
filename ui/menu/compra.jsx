@@ -9,7 +9,7 @@ import { t } from "i18n";
 import { leerMenuEnUso, useApuntarMenuEnUso } from "../estado/menu-en-uso.js";
 import { useHoy } from "../comun/hoy.js";
 import { useRecordado } from "../comun/recordado.js";
-import { TarjetaFila, SectionIntro } from "../comun/tarjetas.jsx";
+import { TarjetaFila } from "../comun/tarjetas.jsx";
 import { ListaLimpieza } from "../despensa/fregadero.jsx";
 import { ListaCompraNeta } from "./lista-compra-neta.jsx";
 import { ListaCompraSimple } from "./lista-compra-simple.jsx";
@@ -68,9 +68,6 @@ function SinMenu({ onIr, idioma }) {
 // Lo que no es comida: la misma lista que está debajo del fregadero de «¿Qué tengo?», a mano también desde la compra.
 export function CompraLimpiezaView({ despensa, idioma }) {
   return (
-    <>
-      <SectionIntro text={t(idioma, "despensa.limpieza.intro")} />
-      <section style={tarjeta}><ListaLimpieza despensa={despensa} idioma={idioma} /></section>
-    </>
+    <section style={tarjeta}><ListaLimpieza despensa={despensa} idioma={idioma} /></section>
   );
 }

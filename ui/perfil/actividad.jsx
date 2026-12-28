@@ -4,8 +4,6 @@
 import React, { useState } from "react";
 import { NIVELES_ACTIVIDAD_LEGACY } from "objetivos";
 import { uid } from "comun";
-import { t } from "i18n";
-import { SectionIntro } from "../comun/tarjetas.jsx";
 import { ActividadDiariaFields } from "./campos.jsx";
 import { MomentoEntrenoFields } from "./preentreno.jsx";
 import { useGuardarPerfil, BotonGuardar } from "./guardar.jsx";
@@ -38,7 +36,6 @@ export function ActividadDiariaView({ perfil, onSave, idioma, aviso }) {
   return (
     <>
       {aviso && <div style={{ maxWidth: 480 }}>{aviso}</div>}
-      <SectionIntro text={t(idioma, "actividadDiaria.intro")} />
       <div style={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 12, padding: "18px 18px 20px", maxWidth: 480 }}>
         <ActividadDiariaFields
           palBase={palBase} setPalBase={setPalBase}

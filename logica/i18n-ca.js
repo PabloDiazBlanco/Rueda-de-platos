@@ -173,10 +173,8 @@ export default {
   "perfil.notificaciones.error.token-failed": "No s'han pogut activar les notificacions. Torna-ho a provar.",
   "perfil.notificaciones.error.generico": "No s'han pogut activar les notificacions. Torna-ho a provar.",
 
-  "menuSimple.intro": "El mateix generador, però sense calories ni macros ni grams — només la idea de què combinar cada dia. Si vols el detall complet, fes servir Menú complet.",
   "menuSimple.garbanzos": "Cigrons",
 
-  "actividadDiaria.intro": "El teu tipus de dia a dia, els teus entrenaments habituals i el teu objectiu actual — es fan servir per calcular les teves calories i macros.",
 
   "ajustes.buscador": "Cerca un ajust",
   "ajustes.sinResultados": "No hi ha cap ajust amb aquest nom.",
@@ -228,13 +226,11 @@ export default {
   "ajustes.repetirCuestionario.confirmTexto": "Això substituirà la selecció d'aliments que vas fer al qüestionari (proteïnes, carbohidrats, verdures i greixos). Si has creat blocs o regles de combinació a mà des de «Plats», revisa'ls després per si en queda algun solt. Els teus menús ja generats i el seguiment de pes no es veuen afectats.",
   "ajustes.repetirCuestionario.confirmar": "Sí, repetir qüestionari",
 
-  "compartir.intro": "FoodDraft encara no és a cap botiga d'aplicacions, així que no es pot buscar pel nom — la manera més fàcil que algú la provi és passar-li aquest enllaç.",
   "compartir.copiar": "Copia l'enllaç",
   "compartir.copiado": "Copiat!",
   "compartir.compartirApps": "Comparteix amb altres apps",
   "compartir.mensaje": "Prova FoodDraft: genera els teus menús setmanals sense haver-hi de pensar cada dia.",
 
-  "feedback.intro": "Tria sobre què vols escriure'ns i t'obrim un correu ja preparat per enviar.",
   "feedback.bug": "Alguna cosa no funciona bé",
   "feedback.bug.asunto": "FoodDraft — Alguna cosa no funciona bé",
   "feedback.bug.cuerpo": "Explica'ns què ha passat i en quina pantalla:",
@@ -260,7 +256,6 @@ export default {
   "mealType.Desayuno": "Esmorzar", "mealType.Media mañana": "Mig matí", "mealType.Comida": "Dinar",
   "mealType.Merienda": "Berenar", "mealType.Cena": "Sopar",
 
-  "menu.intro": "Genera un cicle de 2 setmanes respectant totes les freqüències, blocs i probabilitats definits. Cada vegada que polsis el botó, se sortejarà un menú nou.",
   "menu.verObjetivos": "🎯 Veure objectius",
   "menu.generarOtro": "Genera un altre menú",
   "menu.generarPrimero": "Genera el menú (2 setmanes)",
@@ -346,7 +341,6 @@ export default {
   "compra.irAMenus": "Ves a Menús",
   "listaCompra.cicloCompleto": "Cicle complet",
   "listaCompra.sinMenu": "Encara no hi ha cap menú. Quan en generis un, aquí surt el que cal comprar.",
-  "despensa.intro": "El que tens a casa, en grams aproximats (no cal pesar res). La llista de la compra del Menú complet et resta el que ja tens, i en marcar un àpat com a completat es descompta d'aquí. La verdura i la fruita s'apunten sense quantitat: només si en tens.",
   "despensa.anadir": "Afegeix un aliment",
   "despensa.anadirBoton": "Afegeix",
   "despensa.vacia": "Encara no has apuntat res. Afegeix el que tinguis a casa, o confirma un menú i ratlla la seva llista de la compra: el que compris s'anirà apuntant sol.",
@@ -567,7 +561,6 @@ export default {
   "cuestionario.alimento.frutosSecos": "Fruits secs",
   "cuestionario.alimento.queso": "Formatge",
 
-  "perfilView.intro": "Aquestes dades es fan servir per calcular els teus objectius diaris de calories i macros. Canvia-les quan vulguis — es recalculen soles en desar.",
   "perfilView.repartoComidas.titulo": "Repartiment d'àpats",
   "perfilView.repartoComidas.intro": "Tria quants àpats fas al dia i quin pes té cadascun sobre el teu objectiu diari — es fa servir tant per generar el menú com per a la teva fracció d'àpats completats de l’informe de Nutrició. Dinar i Sopar hi són sempre presents.",
   "perfilView.recomendado": "Recomanat",
@@ -617,7 +610,6 @@ export default {
   "premiumNotice.resumen.titulo": "L’apartat de pes és prèmium",
   "premiumNotice.resumen.texto": "Surt del seguiment de pes, que és prèmium: amb ell hi veuràs el teu pes del mes i la seva tendència. La resta de l’informe és gratuïta.",
 
-  "resumenMensual.intro": "Compta els àpats que has marcat com a completats des del detall de cada àpat al Menú — es desa amb data real, encara que regeneris el menú.",
   "resumenMensual.completadas": "{completadas} de {esperadas} àpats completats",
   "resumenMensual.basadoEn": "Basat en {n} àpats al dia (configurat al teu perfil)",
   "resumenMensual.objetivoActual": "Objectiu actual",
@@ -721,7 +713,7 @@ export default {
   "printSeguimiento.tendencia": "Tendència: {signo}{pct}%/setmana",
   "printSeguimiento.atipica": "Atípica{detalle}",
 
-  "pesoView.intro": "Pesa't 2-3 vegades per setmana, repartides al llarg de la setmana. Mentre el cicle estigui obert no veuràs el número evolucionar — només en tancar-lo, per no obsessionar-te amb les variacions del dia a dia.",
+  "pesoView.hastaElCierre": "Mentre el cicle estigui obert no veuràs el número evolucionar — només en tancar-lo, per no obsessionar-te amb les variacions del dia a dia.",
   "pesoView.cicloTerminado": "Cicle acabat — {n} pesades registrades",
   "pesoView.pausadoDelAl": "⏸ Pausat del {inicio} al {fin}{detalle}",
   "pesoView.pctSemana": "{signo}{pct}%/setmana",
@@ -787,15 +779,6 @@ export default {
   "nav.queCocino": "Què cuino?",
   "nav.queCocino.descTuyo": "amb el que tinguis",
 
-  "catalogo.proteina.intro": "Cada proteïna especial ocupa un nombre fix d'àpats per setmana o per cicle de 2 setmanes. El pollastre no té regla pròpia: omple tot el que sobra, així que és la base natural del menú.",
-  "catalogo.carbo.intro": "Se sortegen per probabilitat a cada àpat que no sigui un plat tancat. Els percentatges haurien de sumar 100%.",
-  "catalogo.verdura.intro": "Se sortegen per probabilitat, igual que els carbohidrats. Els percentatges haurien de sumar 100%.",
-  "catalogo.grasa.intro": "Opcions de greix (oli, alvocat, fruits secs, formatge...). Quan el motor d'objectius necessiti completar greix en un àpat, sortejarà entre aquests per probabilitat — si no n'afegeixes cap, continuarà fent servir oli d'oliva per defecte.",
-  "catalogo.desayuno.intro": "Opcions completes d'esmorzar, sense combinar amb res més. Cada 2 setmanes (14 esmorzars) es reparteix exactament segons aquests percentatges, barrejant l'ordre a l'atzar. Els percentatges haurien de sumar 100%.",
-  "catalogo.mediaManana.intro": "Opcions completes de mig matí, sense combinar amb res més. Cada 2 setmanes (14 àpats) es reparteix exactament segons aquests percentatges, barrejant l'ordre a l'atzar. Els percentatges haurien de sumar 100%.",
-  "catalogo.merienda.intro": "Opcions completes de berenar, sense combinar amb res més. Cada 2 setmanes (14 berenars) es reparteix exactament segons aquests percentatges, barrejant l'ordre a l'atzar. Els percentatges haurien de sumar 100%.",
-  "catalogo.cerrado.intro": "Van sencers, sense combinar amb carbo ni verdura. El grup sencer apareix amb la freqüència del bloc; dins seu, se sorteja quin plat toca.",
-  "catalogo.especial.intro": "No competeixen per un forat de proteïna: se superposen sobre l'àpat que toqui aquell dia.",
   "catalogo.especial.extraNote": "Modificador: barreja 50/50 amb el carbo del dia",
   "catalogo.anadirProteina": "Afegeix proteïna",
   "catalogo.anadirCarbohidrato": "Afegeix carbohidrat",
@@ -869,7 +852,6 @@ export default {
   "ruleLevel.alta": "Alta",
   "ruleLevel.maxima": "Màxima (forçada)",
 
-  "foodsView.intro": "Catàleg central d'aliments amb els seus valors per 100 g. Els ingredients del menú s'enllacen aquí, així que en corregir un valor s'actualitza a tots els llocs on es faci servir.",
   "foodsView.buscar": "Cerca una categoria o un aliment…",
   "foodsView.categoriaVacia": "Encara no hi ha aliments en aquesta categoria.",
   "foodsView.anadirConFoto": "Afegeix amb foto",
@@ -934,7 +916,6 @@ export default {
   "plato.faltaAlimentoEn": "Falta un aliment ({platos})",
   "plato.faltaAlimentoAyuda": "L'aliment que hi havia aquí es va esborrar. Tria'n un altre o treu aquesta fila.",
 
-  "rulesView.intro": "Regles d'afinitat entre aliments concrets: fes menys o més probable (o directament impossible o obligatòria) una combinació de proteïna, carbo, verdura o cigrons dins d'un mateix àpat.",
   "rulesView.nuevaRegla": "Regla nova",
   "rulesView.sinReglas": "Encara no has creat cap regla. Les combinacions se sortegen amb total llibertat fins que n'afegeixis la primera.",
   "rulesView.alimentoEliminado": "(aliment eliminat)",
@@ -1052,6 +1033,25 @@ export default {
   // El inicio (ui/inicio/): los iconos que no se llaman como su pantalla, y lo que se dice en voz alta de cada uno. «\u00AD» es un guion opcional: solo
   // se ve si el nombre no cabe en su icono y se parte.
   "cabecera.irAlInicio": "Ves a l’inici",
+  "explicacion.quitar": "Treu l’explicació",
+  "explicacion.ver": "Mostra l’explicació",
+  "explicacion.menuCompleto": "Cada vegada que el generes surt un menú diferent per a dues setmanes, amb els teus plats i les teves regles.",
+  "explicacion.menuSimple": "Només diu què menjar cada dia. Les calories i els grams són al Menú complet.",
+  "explicacion.limpieza": "El que apuntis aquí surt també a la llista de la compra del Menú complet.",
+  "explicacion.queTengo": "El que apuntis aquí es descompta de la llista de la compra del Menú complet.",
+  "explicacion.proteinas": "Cada proteïna surt les vegades que li posis, i la «Base del menú» omple la resta.",
+  "explicacion.porcentajes": "Com més percentatge li posis, més vegades sortirà als teus menús.",
+  "explicacion.grasas": "D’aquí surt el greix que falti en un àpat. Si no n’hi ha cap, es fa servir oli d’oliva.",
+  "explicacion.cerrados": "Surten tal com són, sense afegir-hi carbohidrats ni verdura.",
+  "explicacion.especiales": "S’afegeixen a l’àpat que toqui aquell dia, sense treure el lloc a la proteïna.",
+  "explicacion.combinaciones": "Tria quins aliments surten junts sempre, sovint, poc o mai.",
+  "explicacion.queCocino": "Digues-nos què tens a casa i et proposem receptes.",
+  "explicacion.catalogo": "Si corregeixes un aliment aquí, canvia a tots els plats que en porten.",
+  "explicacion.peso": "Pesa’t 2 o 3 vegades per setmana, en dies repartits.",
+  "explicacion.informeNutricion": "Compta els àpats que has marcat com a completats, encara que després generis un altre menú.",
+  "explicacion.tusObjetivos": "Del que posis aquí surten les teves calories i els teus macros de cada dia.",
+  "explicacion.ayuda": "Tria un tema i s’obre un correu ja preparat.",
+  "explicacion.compartir": "FoodDraft encara no és a cap botiga d’aplicacions: perquè algú la provi, passa-li aquest enllaç.",
   "inicio.combinaciones": "Combina\u00ADcions",
   "inicio.menuDeHoy": "Menú d’avui",
   "inicio.empezarEntreno": "Començar entrena\u00ADment",
@@ -1662,7 +1662,6 @@ export default {
   "ajustes.esteAparato.bloqueados": "En aquest dispositiu no t’arriben els avisos: el navegador té bloquejades les notificacions de FoodDraft. Per rebre’ls aquí, permet-les als ajustos del navegador (o del telèfon, si tens l’app instal·lada) i torna a obrir l’app.",
   "ajustes.esteAparato.yaLlegan": "Fet: els avisos arriben també a aquest dispositiu.",
 
-  "queCocino.intro": "Digues-nos què tens —el teu rebost, una foto o una llista— i et proposem receptes amb ingredients i passos.",
   "queCocino.modo.conLoQueTengo": "Amb el que tinc",
   "queCocino.modo.restaurante": "Tipus restaurant",
   "queCocino.modo.conLoQueTengoAyuda": "Receptes que pots fer ja, només amb el que hi ha a casa (més sal, oli i espècies), triant el que combina bé en lloc de barrejar-ho tot.",

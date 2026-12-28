@@ -1,5 +1,5 @@
 // ---------- ui/comun/tarjetas.jsx ----------
-// Piezas de presentación reutilizadas en muchas pantallas: introducciones, rejillas de tarjetas,
+// Piezas de presentación reutilizadas en muchas pantallas: rejillas de tarjetas,
 // enlaces de vuelta, distintivos de macros y de suma de probabilidades.
 import React from "react";
 import { Plus, AlertCircle, ChevronRight } from "lucide-react";
@@ -84,23 +84,6 @@ export function MacroPill({ label, value, color, bg }) {
     >
       {label} {value}
     </span>
-  );
-}
-
-export function SectionIntro({ text }) {
-  return (
-    <p
-      style={{
-        fontFamily: FUENTE_TEXTO,
-        fontSize: 13,
-        color: "var(--ink-soft)",
-        maxWidth: 640,
-        margin: "4px 0 18px 0",
-        lineHeight: 1.5,
-      }}
-    >
-      {text}
-    </p>
   );
 }
 

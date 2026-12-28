@@ -15,7 +15,6 @@ import { OBJETIVO_ETAPAS, calcularObjetivosPerfil } from "objetivos";
 import { calcularTendenciaPeso, fechaISO } from "peso";
 import { calcularResumenMensual, pesoEnMes, cumplimientoMacrosMes, etapaAlAcabarElMes, comidasPorDiaDelMes } from "resumen-mensual";
 import { t } from "i18n";
-import { SectionIntro } from "../comun/tarjetas.jsx";
 import { useRecordado } from "../comun/recordado.js";
 import { useMesesDeComidas } from "../comun/meses-comidas.js";
 import { aDatos } from "../cuerpo/graficas.jsx";
@@ -71,7 +70,6 @@ function Comidas({ data, mes, hoy, resumen, objetivos, comidasListas, avisoComid
   const [grafica, setGrafica] = useState(false);
   return (
     <Apartado onGrafica={comidasListas ? () => setGrafica(true) : null} idioma={idioma}>
-      <SectionIntro text={t(idioma, "resumenMensual.intro")} />
       {comidasListas ? (
         <>
           <div style={{ fontFamily: FUENTE_TITULOS, fontSize: 40, color: "var(--green-dark)", lineHeight: 1 }}>{resumen.porcentaje}%</div>

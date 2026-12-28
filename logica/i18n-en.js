@@ -173,10 +173,8 @@ export default {
   "perfil.notificaciones.error.token-failed": "Couldn't turn on notifications. Please try again.",
   "perfil.notificaciones.error.generico": "Couldn't turn on notifications. Please try again.",
 
-  "menuSimple.intro": "The same generator, but with no calories, macros or grams — just the idea of what to combine each day. Want the full detail? Use Full menu.",
   "menuSimple.garbanzos": "Chickpeas",
 
-  "actividadDiaria.intro": "Your day-to-day activity type, your usual training, and your current goal — used to calculate your calories and macros.",
 
   "ajustes.buscador": "Search settings",
   "ajustes.sinResultados": "There’s no setting with that name.",
@@ -228,13 +226,11 @@ export default {
   "ajustes.repetirCuestionario.confirmTexto": "This will replace the food selection you made in the questionnaire (proteins, carbs, veggies and fats). If you've created blocks or combination rules by hand from “Dishes”, check them afterwards in case any are left dangling. Your already-generated menus and weight tracking are not affected.",
   "ajustes.repetirCuestionario.confirmar": "Yes, redo questionnaire",
 
-  "compartir.intro": "FoodDraft isn't in any app store yet, so it can't be found by name — the easiest way for someone to try it is to send them this link.",
   "compartir.copiar": "Copy link",
   "compartir.copiado": "Copied!",
   "compartir.compartirApps": "Share with other apps",
   "compartir.mensaje": "Try FoodDraft: it generates your weekly menus so you don't have to think about it every day.",
 
-  "feedback.intro": "Pick what you want to write to us about, and we'll open an email ready to send.",
   "feedback.bug": "Something isn't working",
   "feedback.bug.asunto": "FoodDraft — Something isn't working",
   "feedback.bug.cuerpo": "Tell us what happened and on which screen:",
@@ -260,7 +256,6 @@ export default {
   "mealType.Desayuno": "Breakfast", "mealType.Media mañana": "Mid-morning snack", "mealType.Comida": "Lunch",
   "mealType.Merienda": "Afternoon snack", "mealType.Cena": "Dinner",
 
-  "menu.intro": "Generates a 2-week cycle honoring every frequency, block and probability you've set. Each time you press the button, a new menu is drawn.",
   "menu.verObjetivos": "🎯 View goals",
   "menu.generarOtro": "Generate another menu",
   "menu.generarPrimero": "Generate menu (2 weeks)",
@@ -346,7 +341,6 @@ export default {
   "compra.irAMenus": "Go to Menus",
   "listaCompra.cicloCompleto": "Full cycle",
   "listaCompra.sinMenu": "There’s no menu yet. Once you generate one, what you need to buy shows up here.",
-  "despensa.intro": "What you have at home, in approximate grams (no need to weigh anything). The Full menu shopping list subtracts what you already have, and marking a meal as completed takes it out of here. Vegetables and fruit are tracked without amounts: only whether you have them.",
   "despensa.anadir": "Add food",
   "despensa.anadirBoton": "Add",
   "despensa.vacia": "You haven't added anything yet. Add what you have at home, or confirm a menu and tick off its shopping list: whatever you buy will be added automatically.",
@@ -567,7 +561,6 @@ export default {
   "cuestionario.alimento.frutosSecos": "Nuts",
   "cuestionario.alimento.queso": "Cheese",
 
-  "perfilView.intro": "This information is used to calculate your daily calorie and macro goals. Change it whenever you want — it recalculates itself when you save.",
   "perfilView.repartoComidas.titulo": "Meal split",
   "perfilView.repartoComidas.intro": "Choose how many meals you have a day and how much weight each one carries toward your daily goal — it's used both to generate the menu and for your completed-meals fraction in the Nutrition report. Lunch and Dinner are always present.",
   "perfilView.recomendado": "Recommended",
@@ -617,7 +610,6 @@ export default {
   "premiumNotice.resumen.titulo": "The weight section is premium",
   "premiumNotice.resumen.texto": "It comes from weight tracking, which is premium: with it you’ll see your weight for the month and its trend here. The rest of the report is free.",
 
-  "resumenMensual.intro": "Counts the meals you've marked as completed from each meal's detail in Menu — saved with the real date, even if you regenerate the menu.",
   "resumenMensual.completadas": "{completadas} of {esperadas} meals completed",
   "resumenMensual.basadoEn": "Based on {n} meals a day (set in your profile)",
   "resumenMensual.objetivoActual": "Current goal",
@@ -721,7 +713,7 @@ export default {
   "printSeguimiento.tendencia": "Trend: {signo}{pct}%/week",
   "printSeguimiento.atipica": "Unusual{detalle}",
 
-  "pesoView.intro": "Weigh yourself 2-3 times a week, spread across the week. While the cycle is open you won't see the number evolve — only when you close it, so you don't obsess over day-to-day swings.",
+  "pesoView.hastaElCierre": "While the cycle is open you won't see the number evolve — only when you close it, so you don't obsess over day-to-day swings.",
   "pesoView.cicloTerminado": "Cycle finished — {n} weigh-ins logged",
   "pesoView.pausadoDelAl": "⏸ Paused from {inicio} to {fin}{detalle}",
   "pesoView.pctSemana": "{signo}{pct}%/week",
@@ -787,15 +779,6 @@ export default {
   "nav.queCocino": "What do I cook?",
   "nav.queCocino.descTuyo": "with what you have",
 
-  "catalogo.proteina.intro": "Each special protein takes up a fixed number of meals per week or per 2-week cycle. Chicken has no rule of its own: it fills in whatever's left, so it's the natural base of the menu.",
-  "catalogo.carbo.intro": "Drawn by probability for any meal that isn't a closed dish. The percentages should add up to 100%.",
-  "catalogo.verdura.intro": "Drawn by probability, same as carbs. The percentages should add up to 100%.",
-  "catalogo.grasa.intro": "Fat options (oil, avocado, nuts, cheese...). When the goals engine needs to top up fat in a meal, it'll draw among these by probability — if you haven't added any, it'll keep using olive oil by default.",
-  "catalogo.desayuno.intro": "Complete breakfast options, not combined with anything else. Every 2 weeks (14 breakfasts) it's split exactly according to these percentages, shuffling the order at random. The percentages should add up to 100%.",
-  "catalogo.mediaManana.intro": "Complete mid-morning snack options, not combined with anything else. Every 2 weeks (14 meals) it's split exactly according to these percentages, shuffling the order at random. The percentages should add up to 100%.",
-  "catalogo.merienda.intro": "Complete afternoon snack options, not combined with anything else. Every 2 weeks (14 snacks) it's split exactly according to these percentages, shuffling the order at random. The percentages should add up to 100%.",
-  "catalogo.cerrado.intro": "These go whole, not combined with carbs or veg. The whole group appears with the block's frequency; within it, which dish comes up is drawn at random.",
-  "catalogo.especial.intro": "They don't compete for a protein slot: they layer on top of whatever meal comes up that day.",
   "catalogo.especial.extraNote": "Modifier: mixed 50/50 with the day's carb",
   "catalogo.anadirProteina": "Add protein",
   "catalogo.anadirCarbohidrato": "Add carb",
@@ -869,7 +852,6 @@ export default {
   "ruleLevel.alta": "High",
   "ruleLevel.maxima": "Maximum (forced)",
 
-  "foodsView.intro": "Central food catalog with values per 100 g. Menu ingredients link here, so fixing a value updates it everywhere it's used.",
   "foodsView.buscar": "Search category or food…",
   "foodsView.categoriaVacia": "No foods in this category yet.",
   "foodsView.anadirConFoto": "Add with photo",
@@ -934,7 +916,6 @@ export default {
   "plato.faltaAlimentoEn": "A food is missing ({platos})",
   "plato.faltaAlimentoAyuda": "The food that was here was deleted. Choose another or remove this row.",
 
-  "rulesView.intro": "Affinity rules between specific foods: make a combination of protein, carb, veg or chickpeas within the same meal less or more likely (or outright impossible or mandatory).",
   "rulesView.nuevaRegla": "New rule",
   "rulesView.sinReglas": "You haven't created any rules yet. Combinations are drawn completely freely until you add the first one.",
   "rulesView.alimentoEliminado": "(deleted food)",
@@ -1052,6 +1033,25 @@ export default {
   // El inicio (ui/inicio/): los iconos que no se llaman como su pantalla, y lo que se dice en voz alta de cada uno. «\u00AD» es un guion opcional: solo
   // se ve si el nombre no cabe en su icono y se parte.
   "cabecera.irAlInicio": "Go to home",
+  "explicacion.quitar": "Hide the explanation",
+  "explicacion.ver": "Show the explanation",
+  "explicacion.menuCompleto": "Each time you generate it you get a different two-week menu, made from your dishes and your rules.",
+  "explicacion.menuSimple": "It only says what to eat each day. Calories and grams are in the Full menu.",
+  "explicacion.limpieza": "What you add here also shows up in the Full menu shopping list.",
+  "explicacion.queTengo": "What you add here is taken off the Full menu shopping list.",
+  "explicacion.proteinas": "Each protein comes up as many times as you set, and the “Base of the menu” fills in the rest.",
+  "explicacion.porcentajes": "The higher the percentage, the more often it comes up in your menus.",
+  "explicacion.grasas": "This is where a meal gets any fat it’s missing. If there’s nothing here, olive oil is used.",
+  "explicacion.cerrados": "They come up just as they are, with no carbs or veg added.",
+  "explicacion.especiales": "They’re added to whatever meal comes up that day, without replacing the protein.",
+  "explicacion.combinaciones": "Choose which foods come up together always, often, rarely or never.",
+  "explicacion.queCocino": "Tell us what you have at home and we’ll suggest recipes.",
+  "explicacion.catalogo": "If you correct a food here, it changes in every dish that uses it.",
+  "explicacion.peso": "Weigh yourself 2 or 3 times a week, on days that are spread out.",
+  "explicacion.informeNutricion": "It counts the meals you’ve marked as completed, even if you generate another menu later.",
+  "explicacion.tusObjetivos": "Your daily calories and macros come from what you enter here.",
+  "explicacion.ayuda": "Choose a topic and an email opens, already set up.",
+  "explicacion.compartir": "FoodDraft isn’t in any app store yet: to let someone try it, send them this link.",
   "inicio.combinaciones": "Combina\u00ADtions",
   "inicio.menuDeHoy": "Today’s menu",
   "inicio.empezarEntreno": "Start workout",
@@ -1662,7 +1662,6 @@ export default {
   "ajustes.esteAparato.bloqueados": "You won’t get the reminders on this device: your browser is blocking notifications from FoodDraft. To get them here, allow them in your browser settings (or your phone’s, if you installed the app) and open the app again.",
   "ajustes.esteAparato.yaLlegan": "Done: this device gets the reminders too.",
 
-  "queCocino.intro": "Tell us what you have — your pantry, a photo or a list — and we’ll suggest recipes with ingredients and steps.",
   "queCocino.modo.conLoQueTengo": "With what I have",
   "queCocino.modo.restaurante": "Restaurant style",
   "queCocino.modo.conLoQueTengoAyuda": "Recipes you can make right now with only what’s at home (plus salt, oil and spices), picking what goes well together instead of mixing everything.",
