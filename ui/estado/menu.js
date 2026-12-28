@@ -30,6 +30,7 @@ import { MENUS, HISTORY_MAX as MAX_HISTORIAL, opGenerar, opDeshacer, opHueco, op
 import { fechaConocida, inicioAlGenerar, inicioPorDefecto } from "menu-fechas";
 import { fechaISO } from "peso";
 import { motorDeLaSesion, hacerConMotor } from "./motor.js";
+import { apuntarMenuEnUso } from "./menu-en-uso.js";
 
 // Vive en logica/menu-operaciones.js (lo necesita la operación); se sigue exportando aquí por quien lo importe.
 export const HISTORY_MAX = MAX_HISTORIAL;
@@ -117,6 +118,7 @@ export function useMenu({ menu: nombreMenu, claveMenu, claveHistorial, campoList
   // pantalla durante la espera el menú se genera igual.
   function generar() {
     if (temporizadorGenerar.current) return;
+    apuntarMenuEnUso(nombreMenu);
     if (prefiereMenosMovimiento()) {
       generarYa();
       return;

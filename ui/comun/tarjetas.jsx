@@ -2,7 +2,7 @@
 // Piezas de presentación reutilizadas en muchas pantallas: introducciones, rejillas de tarjetas,
 // enlaces de vuelta, distintivos de macros y de suma de probabilidades.
 import React from "react";
-import { Plus, AlertCircle } from "lucide-react";
+import { Plus, AlertCircle, ChevronRight } from "lucide-react";
 import { t } from "i18n";
 import { FUENTE_TEXTO } from "../estilos.js";
 
@@ -29,6 +29,27 @@ export function BigCardGrid({ cards, onSelect }) {
         );
       })}
     </div>
+  );
+}
+
+// Una fila que lleva a otra pantalla: su dibujo (`emoji` o `icono`), el nombre, una línea que dice qué hay y la flecha. Para una sola cosa suelta;
+// varias juntas van en BigCardGrid.
+export function TarjetaFila({ emoji, icono: Icono, titulo, detalle, onClick }) {
+  return (
+    <button
+      onClick={onClick}
+      style={{
+        display: "flex", alignItems: "center", gap: 11, width: "100%", marginBottom: 14, padding: "11px 13px", textAlign: "left", cursor: "pointer",
+        background: "var(--card)", border: "1px solid var(--line)", borderRadius: 12, fontFamily: FUENTE_TEXTO,
+      }}
+    >
+      <span aria-hidden="true" style={{ display: "flex", fontSize: 19 }}>{Icono ? <Icono size={20} color="var(--green-dark)" /> : emoji}</span>
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <span style={{ display: "block", fontSize: 13.5, fontWeight: 700, color: "var(--ink)" }}>{titulo}</span>
+        <span style={{ display: "block", fontSize: 11.5, color: "var(--ink-soft)", marginTop: 1 }}>{detalle}</span>
+      </span>
+      <ChevronRight size={18} color="var(--ink-soft)" aria-hidden="true" />
+    </button>
   );
 }
 

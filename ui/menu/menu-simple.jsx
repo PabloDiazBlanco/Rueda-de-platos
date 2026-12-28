@@ -1,10 +1,10 @@
 // ---------- ui/menu/menu-simple.jsx ----------
 // Pantalla de Menú simple: el mismo generador, sin calorías ni cantidades.
-import React, { useState } from "react";
+import React from "react";
 import { Shuffle, Undo2 } from "lucide-react";
 import { t } from "i18n";
 import { SectionIntro } from "../comun/tarjetas.jsx";
-import { ListaCompraModal } from "./lista-compra.jsx";
+import { useApuntarMenuEnUso } from "../estado/menu-en-uso.js";
 import { documentoMenu } from "./exportar.js";
 import { BotonCompartir } from "../comun/compartir.jsx";
 import { HistoryPanel } from "./historial.jsx";
@@ -20,8 +20,8 @@ import { FUENTE_TEXTO } from "../estilos.js";
 // motor nuevo: aquí sencillamente no se pide ni se muestra la parte de cantidades. Lleva su propio
 // ciclo, su propio historial y su propia lista de la compra, separados de Menú completo — las dos
 // pantallas conviven sin pisarse.
-export function MenuSimpleView({ menu, onGenerate, generando, onUndo, puedeDeshacer, menuWeek: semanaGuardada, setMenuWeek: guardarSemana, fecha, diaPedido, onInicio, onRepetir, history, data, onToggleMarcadoCompra, idioma }) {
-  const [showListaCompra, setShowListaCompra] = useState(false);
+export function MenuSimpleView({ menu, onGenerate, generando, onUndo, puedeDeshacer, menuWeek: semanaGuardada, setMenuWeek: guardarSemana, fecha, diaPedido, onInicio, onRepetir, history, data, onListaCompra, idioma }) {
+  useApuntarMenuEnUso("simple");
   // La semana y el día que se enseñan (uno solo a la vez); al abrir la pantalla, hoy.
   const { hoy, semana: menuWeek, dia, fechaDe, esHoy, elegirSemana, elegirDia } = useDiaDelMenu({ fecha, semana: semanaGuardada, setSemana: guardarSemana, diaPedido });
 
@@ -101,6 +101,7 @@ export function MenuSimpleView({ menu, onGenerate, generando, onUndo, puedeDesha
               <button
                 key={w}
                 onClick={() => elegirSemana(w)}
+                aria-pressed={menuWeek === w}
                 style={{
                   fontFamily: FUENTE_TEXTO,
                   fontSize: 12.5,
@@ -122,7 +123,7 @@ export function MenuSimpleView({ menu, onGenerate, generando, onUndo, puedeDesha
               idioma={idioma}
             />
             <button
-              onClick={() => setShowListaCompra(true)}
+              onClick={() => onListaCompra(menuWeek)}
               style={{
                 fontFamily: FUENTE_TEXTO, fontSize: 12, fontWeight: 700,
                 color: "var(--coffee)", background: "var(--coffee-soft)", border: "none",
@@ -164,20 +165,6 @@ export function MenuSimpleView({ menu, onGenerate, generando, onUndo, puedeDesha
       )}
 
       <HistoryPanel history={history} idioma={idioma} />
-
-      {showListaCompra && (
-        <ListaCompraModal
-          data={data}
-          menu={menu}
-          menuWeek={menuWeek}
-          fecha={fecha}
-          listaCompra={data.listaCompraSimple || { marcados: {}, generadoEn: null }}
-          onToggle={onToggleMarcadoCompra}
-          onClose={() => setShowListaCompra(false)}
-          idioma={idioma}
-          conCantidades={false}
-        />
-      )}
     </>
   );
 }
