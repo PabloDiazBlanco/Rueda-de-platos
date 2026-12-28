@@ -69,7 +69,7 @@ export function InformeNutricionView({ data, datos, premium, onGoPremium, idioma
 function Comidas({ data, mes, hoy, resumen, objetivos, comidasListas, avisoComidas, idioma }) {
   const [grafica, setGrafica] = useState(false);
   return (
-    <Apartado titulo={t(idioma, "cuerpo.resumen.nutricion")} onGrafica={comidasListas ? () => setGrafica(true) : null} idioma={idioma}>
+    <Apartado onGrafica={comidasListas ? () => setGrafica(true) : null} idioma={idioma}>
       <SectionIntro text={t(idioma, "resumenMensual.intro")} />
       {comidasListas ? (
         <>

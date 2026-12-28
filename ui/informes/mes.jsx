@@ -27,14 +27,16 @@ export function SelectorMes({ mes, setMes, actual, idioma }) {
   );
 }
 
-// `onGrafica`: si se pasa, el botón verde «Gráfica» junto al título (criterio de gráficas).
+// `titulo`: el primero no lo lleva, porque diría lo mismo que la cabecera. `onGrafica`: si se pasa, el botón verde «Gráfica» junto al título (criterio de gráficas).
 export function Apartado({ titulo, children, onGrafica, idioma }) {
   return (
     <section style={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 12, padding: "16px 18px", marginBottom: 14, maxWidth: 480 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "0 0 10px" }}>
-        <h3 style={{ flex: 1, margin: 0, fontFamily: FUENTE_TITULOS, fontWeight: 400, fontSize: 18, color: "var(--green-dark)" }}>{titulo}</h3>
-        {onGrafica && <BotonGrafica onClick={onGrafica} idioma={idioma} />}
-      </div>
+      {(titulo || onGrafica) && (
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 8, margin: "0 0 10px" }}>
+          {titulo && <h3 style={{ flex: 1, margin: 0, fontFamily: FUENTE_TITULOS, fontWeight: 400, fontSize: 18, color: "var(--green-dark)" }}>{titulo}</h3>}
+          {onGrafica && <BotonGrafica onClick={onGrafica} idioma={idioma} />}
+        </div>
+      )}
       {children}
     </section>
   );

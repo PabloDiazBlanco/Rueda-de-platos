@@ -26,7 +26,7 @@ export function InformeEntrenoView({ data, entreno, idioma }) {
   return (
     <>
       <SelectorMes mes={mes} setMes={setMes} actual={actual} idioma={idioma} />
-      <Apartado titulo={t(idioma, "cuerpo.resumen.entreno")}>
+      <Apartado>
         {cifras.sesiones ? (
           <>
             <Fila etiqueta={t(idioma, "cuerpo.resumen.entrenos")} valor={cifras.sesiones} />
