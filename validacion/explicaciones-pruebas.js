@@ -42,9 +42,19 @@ const casosDeLasPantallas = [
 // enseñe (le pasó a `cuerpo.informes.aviso`), sale aquí. Uno que se quite a propósito se quita también de esta lista, y es una decisión de Pablo. La
 // clave acabada en punto es de las que se completan al pintarlas.
 const AVISOS_FIJOS = {
-  "ui/peso/seguimiento.jsx": ["pesoView.hastaElCierre", "anomaliaPeso.texto", "pesoView.sinPesadasSuficientes"],
-  "ui/menu/estadisticas.jsx": ["saludPublica.titulo", "saludPublica.sobreDias", "saludPublica.calculoIncompleto"],
-  "ui/cuerpo/periodo.jsx": ["periodo.aviso", "periodo.privacidad", "periodo.permiso.entrada", "periodo.permiso.casilla"],
+  "ui/onboarding/antes-de-empezar.jsx": [
+    "antesDeEmpezar.menor.texto", "antesDeEmpezar.salud.que", "antesDeEmpezar.salud.uso", "antesDeEmpezar.salud.casilla", "antesDeEmpezar.terminos.casilla",
+  ],
+  "ui/ajustes/privacidad.jsx": ["ajustes.privacidad.intro", "ajustes.privacidad.retirarTexto", "ajustes.privacidad.descargarAyuda"],
+  "ui/ajustes/periodo.jsx": ["ajustes.privacidad.periodoTexto", "ajustes.privacidad.periodoCopia", "ajustes.privacidad.periodoCopiaTexto"],
+  "ui/peso/seguimiento.jsx": ["pesoView.hastaElCierre", "anomaliaPeso.texto", "pesoView.sinPesadasSuficientes", "pesoView.noCambiaEtapa"],
+  "ui/menu/estadisticas.jsx": [
+    "saludPublica.titulo", "saludPublica.sobreDias", "saludPublica.azucarAjustado", "saludPublica.calculoIncompleto",
+    "saludPublica.detalleSal", "saludPublica.detalleAzucares", "saludPublica.detalleFibra",
+  ],
+  "ui/cuerpo/periodo.jsx": [
+    "periodo.aviso", "periodo.privacidad", "periodo.permiso.entrada", "periodo.permiso.", "periodo.permiso.politica", "periodo.permiso.casilla", "periodo.permiso.noHaceFalta",
+  ],
   "ui/cuerpo/sueno.jsx": ["cuerpo.sueno.recomendado"],
   "ui/cuerpo/pie-informes.jsx": ["cuerpo.inf.honestidad", "cuerpo.informes.aviso"],
   "ui/premium/que-cocino.jsx": ["queCocino.cuotaYPrivacidad"],
