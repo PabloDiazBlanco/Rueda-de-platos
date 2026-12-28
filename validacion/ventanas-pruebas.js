@@ -1,6 +1,6 @@
 // Casos de las páginas del inicio: cuántas filas de iconos caben y cómo se reparten (logica/inicio-disposicion.js). Qué iconos hay y en qué orden, en
 // apariencia-pruebas.js. Los importa validacion/tests.js. No forma parte de la app. Los valores esperados, a mano. Lo que pide una pantalla de verdad
-// (medir, pasar de página, girar el móvil), en ci/pruebas-app/ventanas.spec.mjs.
+// (medir, pasar de página, girar el móvil), en ci/pruebas-app/ventanas.spec.mjs y pasar-pagina.spec.mjs.
 import { disposicion, enPaginas, filasQueCaben, iconosPorPagina, paginaDe } from "inicio-disposicion";
 import { catalogoDelInicio, DE_SERIE } from "../ui/marco/navegacion.js";
 import { caso } from "./navegacion-pruebas.js";
@@ -63,9 +63,10 @@ const casosDeRecordarla = [
     const paginas = enPaginas([{ ventana: 0, claves: [..."abcde"] }, { ventana: 2, claves: [..."fghij"] }], 4); // 0:abcd 0:e 2:fghi 2:j
     return {
       nada: paginaDe(paginas, null), icono: paginaDe(paginas, { ventana: 2, icono: "j" }), deOtraVentana: paginaDe(paginas, { ventana: 2, icono: "e" }),
+      deLaPrimera: paginaDe(paginas, { ventana: 2, icono: "a" }),
       sinIcono: paginaDe(paginas, { ventana: 2, icono: "z" }), eraVacia: paginaDe(paginas, { ventana: 2, icono: null }), sinVentana: paginaDe(paginas, { ventana: 1, icono: "z" }),
     };
-  }, { nada: 0, icono: 3, deOtraVentana: 1, sinIcono: 2, eraVacia: 2, sinVentana: 0 }),
+  }, { nada: 0, icono: 3, deOtraVentana: 1, deLaPrimera: 0, sinIcono: 2, eraVacia: 2, sinVentana: 0 }),
 ];
 
 export const gruposVentanas = () => [

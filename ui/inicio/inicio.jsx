@@ -20,8 +20,9 @@ export function InicioView({ marco, empezar, apariencia, perfil, premium, avisos
   const dentroDe = (carpeta) => iconosDe(DE_SERIE.carpetas[carpeta.clave], perfil);
   const ir = ({ destino, menuDeHoy }) =>
     empezar(menuDeHoy ? destinoMenuDeHoy({ apuntado: leerMenuEnUso(), completo: menuCompleto, simple: menuSimple }) : destino);
+  // El foco vuelve a la carpeta. Si con ella abierta se ha girado el móvil, puede haber caído en otra página: la pista va a esa.
   function cerrar() {
-    botonDe(abierta.carpeta.clave).focus({ preventScroll: true });
+    botonDe(abierta.carpeta.clave).focus();
     setAbierta(null);
   }
   const pintar = (claves) => iconosDe(claves, perfil).map((icono) => (icono.carpeta ? (

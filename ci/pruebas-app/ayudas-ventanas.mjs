@@ -1,0 +1,76 @@
+// Lo que comparten las pruebas de las páginas del inicio (ventanas.spec.mjs y pasar-pagina.spec.mjs). No es una prueba.
+import { expect, crearCuentaVerificada, entrar, hacerAlta, leerClave, escribirClave, DATOS, LLEGA_EN } from "./ayudas-app.mjs";
+
+export const MOVIL = { width: 375, height: 812 };
+export const BAJO = { width: 375, height: 667 };
+export const ESTRECHO = { width: 320, height: 568 };
+export const TUMBADO = { width: 640, height: 320 };
+
+// La app solo tiene once iconos que se puedan poner en el inicio (sin contar los de dentro de las carpetas). Para llegar a 25, la prueba le añade accesos
+// directos que no existen, con dibujos y nombres de los que sí, y escribe el orden en la cuenta, como lo dejaría la persona.
+export const DE_SERIE = ["nutricion", "fitdraft", "cuerpo", "informes", "periodo", "premium", "a-menu-hoy", "a-empezar-entreno"];
+const DE_MENTIRA = ["nevera", "compra", "cocino", "platos", "combos", "alimentos", "pesas", "rutinas", "ejercicios", "historial", "progreso", "peso", "sueno", "pasos", "informes", "periodo", "menu"]
+  .map((dibujo, i) => ({ clave: `a-${dibujo}-de-mentira`, dibujo, etiqueta: ["inicio.menuDeHoy", "inicio.empezarEntreno", "inicio.combinaciones"][i % 3] }));
+export const LOS_25 = [...DE_SERIE, ...DE_MENTIRA.map(({ clave }) => clave)];
+async function conAccesosDeMentira(contexto) {
+  await contexto.route("**/ui/marco/navegacion.js*", async (ruta) => {
+    const respuesta = await ruta.fetch();
+    const mas = DE_MENTIRA.map(({ clave, ...icono }) => `ICONOS["${clave}"] = ${JSON.stringify({ ...icono, destino: "ajustes", acceso: true })};`);
+    await ruta.fulfill({ response: respuesta, body: [await respuesta.text(), ...mas].join("\n") });
+  });
+}
+
+// Una cuenta nueva en una app con esos accesos. Sin service worker, que contestaría él y se saltaría lo de arriba. `poner(ventanas)`: el orden, en su cuenta.
+export async function abrir(aparatos, viewport, opciones = {}) {
+  const cuenta = await crearCuentaVerificada();
+  const aparato = await aparatos.abrir("A", { viewport, serviceWorkers: "block", ...opciones });
+  await conAccesosDeMentira(aparato.contexto);
+  const a = await aparato.pestana();
+  await entrar(a, cuenta);
+  await hacerAlta(a);
+  const poner = async (...ventanas) => {
+    const datos = await leerClave(cuenta.uid, DATOS);
+    await escribirClave(cuenta.uid, DATOS, { ...datos, apariencia: { orden: { ventanas, barra: ["perfil", "ajustes", "ayuda"] } } });
+    await expect.poll(() => iconosPorPagina(a), { timeout: LLEGA_EN }).toEqual(expect.arrayContaining([expect.stringContaining(ventanas.at(-1).at(-1))]));
+  };
+  return { cuenta, a, poner };
+}
+
+export const icono = (a, clave) => a.locator(`main [data-icono="${clave}"]`);
+export const punto = (a, n, total) => a.getByRole("button", { name: `Página ${n} de ${total}`, exact: true });
+export const puntos = (a) => a.getByRole("group", { name: "Páginas del inicio", exact: true });
+export const pastilla = (a) => a.getByRole("button", { name: /^Volver al entreno/ });
+export const iconosPorPagina = (a) => a.locator(".pista-inicio > div").evaluateAll((paginas) => paginas.map((p) => [...p.querySelectorAll("button")].map((b) => b.dataset.icono).join(" ")));
+export const cuantosPorPagina = async (a) => (await iconosPorPagina(a)).map((p) => p.split(" ").length).join(" ");
+// Los que se ven enteros, con su nombre: entre la cabecera y los puntos, o lo que haya encima de ellos.
+export const aLaVista = (a) => a.evaluate(() => {
+  const arriba = document.querySelector("header").getBoundingClientRect().bottom;
+  const abajo = Math.min(document.querySelector("nav").parentElement.getBoundingClientRect().top, document.querySelector(".pista-inicio").getBoundingClientRect().bottom);
+  return [...document.querySelectorAll(".pista-inicio button")].filter((b) => {
+    const r = b.getBoundingClientRect();
+    return r.left >= 0 && r.right <= window.innerWidth && r.top >= arriba && r.bottom <= abajo;
+  }).map((b) => b.dataset.icono);
+});
+export const seVeLaDe = (a, clave) => expect.poll(() => aLaVista(a)).toContain(clave);
+export const seDesplaza = (a) => a.evaluate(() => {
+  window.scrollTo(0, 1000);
+  const cuanto = window.scrollY;
+  window.scrollTo(0, 0);
+  return cuanto > 0;
+});
+
+// Un dedo que se arrastra. Por el protocolo del navegador: los gestos que hace Playwright no son los de un dedo de verdad. Se para antes de levantarse: con
+// impulso, el navegador sin pantalla de las pruebas se queda a medio camino, también en una página que no tiene nada de la app.
+export async function arrastrar(a, [x, y], [aX, aY]) {
+  const cdp = await a.context().newCDPSession(a);
+  const PASOS = 8;
+  const dedo = (type, i) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x: x + (aX - x) * (i / PASOS), y: y + (aY - y) * (i / PASOS) }] });
+  await dedo("touchStart", 0);
+  for (let i = 1; i <= PASOS; i++) {
+    await dedo("touchMove", i);
+    await a.waitForTimeout(16);
+  }
+  await a.waitForTimeout(200);
+  await dedo("touchEnd");
+  await cdp.detach();
+}
