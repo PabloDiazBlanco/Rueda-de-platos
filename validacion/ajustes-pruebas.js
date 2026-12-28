@@ -9,6 +9,8 @@ import { AJUSTES, filaDe, indiceEn } from "../ui/ajustes/indice.js";
 import { tituloDe } from "../ui/marco/navegacion.js";
 import { caso, pintar } from "./navegacion-pruebas.js";
 
+const APARIENCIA = { inicio: { ventanas: [], barra: [] }, fondo: { cual: "crema", dibujos: true }, cambiarFondo: () => {}, volverAlPrincipio: () => {} };
+
 // ---------- El buscador ----------
 const INDICE = [
   { clave: "pesaje", etiqueta: "Recordatorio de pesaje", apartado: "Notificaciones", otras: "avisos peso báscula" },
@@ -47,7 +49,7 @@ const TODO = { avisosSinLlegar: true, periodo: true, perfil: true };
 const CON_AVISOS = { sexo: "mujer", idioma: "es", notificacionesPush: true, avisoDescongelar: true };
 // Lo que necesitan los apartados, con todo lo que pueden enseñar: el permiso del período dado y un aparato al que no le llegan los avisos.
 const contexto = (idioma, periodoActivo, perfil = { ...CON_AVISOS, idioma }) => ({
-  idioma, params: null, entrar: () => {}, premium: { sabido: true, active: false },
+  idioma, params: null, entrar: () => {}, empezar: () => {}, apariencia: APARIENCIA, premium: { sabido: true, active: false },
   data: { perfil, pesoTracking: null },
   perfil: { savePerfil: () => {}, repetirCuestionarioCatalogo: () => {} },
   entreno: { ajustes: { ...AJUSTES_POR_DEFECTO }, catalogo: null, lista: [], cola: [], cambiarAjustes: () => {} },
@@ -103,6 +105,12 @@ const casosDelIndice = ({ Pantalla }) => [
     gl: ["quilos", "libras", "saír", "borrar"], eu: ["kiloak", "librak", "irten", "ezabatu"],
   }).map(([idioma, palabras]) => [idioma, palabras.map((p) => primero(idioma, p)).join(" ")])),
   Object.fromEntries(["es", "en", "ca", "gl", "eu"].map((idioma) => [idioma, "peso peso cerrar-sesion eliminar-cuenta"]))),
+  // El fondo, como se diga: por su nombre, «papel tapiz» y el color; y lo de deshacer los cambios.
+  caso("El fondo del inicio y volver a como estaba se encuentran, en los cinco idiomas", () => Object.fromEntries(Object.entries({
+    es: ["fondo", "papel tapiz", "dibujitos", "restablecer"], en: ["background", "wallpaper", "drawings", "reset"], ca: ["fons de pantalla", "color", "dibuixets", "restablir"],
+    gl: ["fondo", "papel tapiz", "debuxiños", "restablecer"], eu: ["atzeko planoa", "horma papera", "marrazkitxoak", "berrezarri"],
+  }).map(([idioma, palabras]) => [idioma, palabras.map((p) => primero(idioma, p)).join(" ")])),
+  Object.fromEntries(["es", "en", "ca", "gl", "eu"].map((idioma) => [idioma, "fondo fondo dibujos volver-al-principio"]))),
   // El texto exacto de cada fila de la portada, sin contar su valor («Español»): encuentra todo lo de su apartado y, si solo hay eso, nada más.
   caso("Cada apartado se encuentra por lo que dice su fila, en los cinco idiomas", () => ["es", "en", "ca", "gl", "eu"].flatMap((idioma) =>
     [...new Set(Object.values(AJUSTES).map((a) => a.en))].filter((destino) => {

@@ -22,6 +22,7 @@ import { usePeso } from "./ui/estado/peso.js";
 import { useDespensa } from "./ui/estado/despensa.js";
 import { useEntreno } from "./ui/estado/entreno.js";
 import { useCuerpo } from "./ui/estado/cuerpo.js";
+import { useApariencia } from "./ui/estado/apariencia.js";
 import { useAvisoPulsado } from "./ui/estado/avisos.js";
 import { useNavegacion } from "./ui/estado/navegacion.js";
 import { borrarRestos } from "./ui/estado/restos.js";
@@ -31,6 +32,7 @@ import { Explicacion } from "./ui/comun/explicacion.jsx";
 import { SalirSinGuardar } from "./ui/comun/salir-sin-guardar.jsx";
 import { useHayAlgoAMedias } from "./ui/comun/a-medias.js";
 import { Shell, Header } from "./ui/marco/cabecera.jsx";
+import { pintura } from "./ui/inicio/fondos.js";
 import { BarraInferior, ALTO_BARRA } from "./ui/marco/barra-inferior.jsx";
 import { ProfileOnboarding } from "./ui/onboarding/asistente-perfil.jsx";
 import { PantallaAntesDeEmpezar } from "./ui/onboarding/antes-de-empezar.jsx";
@@ -113,6 +115,7 @@ export default function RuedaDePlatos() {
   const peso = usePeso(datos);
   const entreno = useEntreno(data);
   const cuerpo = useCuerpo();
+  const apariencia = useApariencia(datos);
   const reintentarCarga = useCargaInicial(
     [cargarDatos, menuCompleto.cargar, menuSimple.cargar, despensa.cargar, entreno.cargar, cuerpo.cargar],
     (fallos, { ilegible }) => {
@@ -242,15 +245,17 @@ export default function RuedaDePlatos() {
   }
 
   const { destino, params, entrar, volverA } = nav;
-  const barra = barraDe(destino);
+  // La barra del inicio y su fondo, como los tenga puestos la persona.
+  const enInicio = destino === BASE;
+  const barra = enInicio ? { ...barraDe(BASE), pestanas: apariencia.inicio.barra } : barraDe(destino);
   const hayPastilla = !!entreno.borrador && !entreno.sesionVisible;
   // `datos` (el hook): las pantallas que leen comidas de meses que no son el actual ni el anterior los piden con él (R4, S5b).
-  const ctx = { data, datos, idioma, premium, entrar, empezar: elegir, volverA, params, menuCompleto, menuSimple, catalogo, perfil, peso, despensa, entreno, cuerpo };
+  const ctx = { data, datos, idioma, premium, entrar, empezar: elegir, volverA, params, menuCompleto, menuSimple, catalogo, perfil, peso, despensa, entreno, cuerpo, apariencia };
 
   return (
-    <Shell>
+    <Shell fondo={enInicio ? pintura(apariencia.fondo).background : undefined}>
       <Header
-        titulo={tituloDe(destino)} visita={nav.visita} onInicio={destino === BASE ? null : () => elegir(BASE)} explicacion={explicacion}
+        titulo={tituloDe(destino)} visita={nav.visita} onInicio={enInicio ? null : () => elegir(BASE)} explicacion={explicacion}
         estadoMotor={estadoMotor} idioma={idioma}
       />
 

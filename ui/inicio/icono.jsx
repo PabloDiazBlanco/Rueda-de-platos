@@ -52,7 +52,8 @@ export function BotonDelInicio({ etiqueta, marcas, idioma, onClick, children, ..
       {...resto}
       style={{
         display: "flex", flexDirection: "column", alignItems: "center", gap: 6, minWidth: 0, padding: 0, border: "none", background: "none",
-        fontFamily: FUENTE_TEXTO, fontSize: 12, fontWeight: 600, lineHeight: 1.15, textAlign: "center", color: "var(--ink)",
+        fontFamily: FUENTE_TEXTO, fontSize: 12, fontWeight: 600, lineHeight: 1.15, textAlign: "center", color: "inherit",
+        textShadow: "inherit", // la de los fondos oscuros: el navegador se la quita a los botones
       }}
     >
       <span style={{ position: "relative", display: "block" }}>{children}</span>
@@ -67,8 +68,8 @@ export const CuadroDeColor = ({ dibujo, lado, radio, size, grosor, sombra }) => 
   </span>
 );
 
-// `icono`: el de `iconosDe` (ui/marco/navegacion.js). `marcas`: `{ aviso, candado }`.
-export function Icono({ icono, marcas, fondo = "var(--paper)", idioma, onClick }) {
+// `icono`: el de `iconosDe` (ui/marco/navegacion.js). `marcas`: `{ aviso, candado }`. `fondo`: el de `PuntoRojo`.
+export function Icono({ icono, marcas, fondo, idioma, onClick }) {
   return (
     <BotonDelInicio etiqueta={icono.etiqueta} marcas={{ ...marcas, acceso: icono.acceso }} idioma={idioma} onClick={onClick}>
       <CuadroDeColor dibujo={icono.dibujo} lado={LADO} radio={18} size={43} sombra={SOMBRA.icono} />

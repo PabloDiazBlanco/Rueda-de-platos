@@ -320,7 +320,7 @@ export default [
   },
   {
     // Donde viven los colores (CLAUDE.md): el tema de Shell y los de los dibujos de la despensa, del gimnasio y del inicio.
-    files: ["ui/marco/cabecera.jsx", "ui/despensa/tema.js", "ui/entreno/gimnasio-tema.js", "ui/inicio/tema.js"],
+    files: ["ui/marco/cabecera.jsx", "ui/despensa/tema.js", "ui/entreno/gimnasio-tema.js", "ui/inicio/tema.js", "ui/inicio/fondos.js"],
     rules: { "fooddraft/color-del-tema": "off", "fooddraft/color-a-mano": "off" },
   },
   {

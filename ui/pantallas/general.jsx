@@ -14,18 +14,20 @@ import { AjustesView } from "../ajustes/ajustes.jsx";
 import { CompartirView, FeedbackView } from "../ajustes/compartir.jsx";
 import { CuentaView } from "../ajustes/cuenta.jsx";
 import { FitdraftView } from "../ajustes/fitdraft.jsx";
+import { FondoView } from "../ajustes/fondo.jsx";
 import { IdiomaView } from "../ajustes/idioma.jsx";
 import { LicenciasView } from "../ajustes/licencias.jsx";
 import { NotificacionesView } from "../ajustes/notificaciones.jsx";
+import { PantallaInicioView } from "../ajustes/pantalla-inicio.jsx";
 import { PrivacidadView } from "../ajustes/privacidad.jsx";
 import { AvisoActividad } from "../entreno/aviso-actividad.jsx";
 
 export const PANTALLAS_GENERALES = {
   // El punto rojo de «¿Qué tengo?» sale del mismo cálculo que el aviso que hay dentro: si está uno, está el otro. Cerrar el de dentro no lo apaga,
   // porque lo que se acaba se sigue acabando.
-  inicio: ({ data, idioma, premium, empezar, menuCompleto, menuSimple, despensa }) => (
+  inicio: ({ data, idioma, premium, empezar, menuCompleto, menuSimple, despensa, apariencia }) => (
     <InicioView
-      empezar={empezar} perfil={data.perfil} premium={premium} avisos={{ despensa: despensa.alertas.length > 0 }}
+      empezar={empezar} apariencia={apariencia} perfil={data.perfil} premium={premium} avisos={{ despensa: despensa.alertas.length > 0 }}
       menuCompleto={menuCompleto} menuSimple={menuSimple} idioma={idioma}
     />
   ),
@@ -56,6 +58,12 @@ export const PANTALLAS_GENERALES = {
 
   // Con `params: { ajuste }` (el buscador), un apartado se abre con ese ajuste a la vista (ui/ajustes/filas.jsx).
   ajustes: ({ data, idioma, cuerpo, entrar }) => <AjustesView perfil={data.perfil} periodo={cuerpo.periodo} entrar={entrar} idioma={idioma} />,
+
+  "ajustes-inicio": ({ idioma, apariencia, entrar, empezar, params }) => (
+    <PantallaInicioView apariencia={apariencia} entrar={entrar} empezar={empezar} params={params} idioma={idioma} />
+  ),
+
+  "ajustes-fondo": ({ idioma, apariencia, params }) => <FondoView apariencia={apariencia} params={params} idioma={idioma} />,
 
   "ajustes-idioma": ({ data, idioma, perfil, params }) => <IdiomaView perfil={data.perfil} onSave={perfil.savePerfil} params={params} idioma={idioma} />,
 

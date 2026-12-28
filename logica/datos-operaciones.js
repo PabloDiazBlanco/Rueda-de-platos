@@ -207,11 +207,12 @@ export const CLAVES_DATOS = {
 };
 
 // ---------- Editar campos ----------
+// Las usa también logica/apariencia-operaciones.js.
 
 // Los campos que cambia una operación «editar» a partir de sus datos: `cambios` (campo → valor nuevo) y `quitar` (los
 // campos que se dejan vacíos, como la sal de un alimento que se borra en el formulario: en JSON no se puede mandar
 // `undefined`). Un campo no puede ir en los dos, e `id` no se edita. Si no queda ninguno, la operación no cambia nada.
-function camposEditados(a, nombre, { ignorar = [] } = {}) {
+export function camposEditados(a, nombre, { ignorar = [] } = {}) {
   exigir(a && esObjeto(a.cambios), `${nombre}: cambios no válidos`);
   exigir(a.quitar === undefined || (Array.isArray(a.quitar) && a.quitar.every(esCampo)), `${nombre}: quitar no válido`);
   const cambios = Object.entries(a.cambios).filter(([c]) => !ignorar.includes(c));
@@ -244,11 +245,11 @@ function aplicarCampos(objeto, ganan) {
   for (const campo of ganan.quitar) delete o[campo];
   return o;
 }
-function editarCampos(objeto, doc, campos, ctx, rutaDe, padres = []) {
+export function editarCampos(objeto, doc, campos, ctx, rutaDe, padres = []) {
   const r = camposQueGanan(doc, campos, ctx, rutaDe, padres);
   return { objeto: r.cambia ? aplicarCampos(objeto, r.ganan) : objeto, doc: r.doc, cambia: r.cambia, ganan: r.ganan };
 }
-const datosDeEdicion = (a, rutaDe, ignorar = []) => {
+export const datosDeEdicion = (a, rutaDe, ignorar = []) => {
   if (!a || !esObjeto(a.cambios)) return null;
   return [...Object.keys(a.cambios), ...(Array.isArray(a.quitar) ? a.quitar : [])].filter((c) => !ignorar.includes(c)).map((c) => dato(rutaDe(c)));
 };

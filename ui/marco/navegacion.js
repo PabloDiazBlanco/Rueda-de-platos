@@ -5,7 +5,7 @@
 // - `DESTINOS_NAV`: de cada pantalla (las claves de PANTALLAS, ui/pantallas.jsx), su título y dónde cae.
 // - `ICONOS`: todo lo que se puede tocar para ir a un sitio, con su dibujo: los iconos del inicio y de sus carpetas y las pestañas de las barras.
 // - `BARRAS`: qué iconos son las pestañas de cada barra de abajo (ui/marco/barra-inferior.jsx).
-// - `DE_SERIE`: qué hay en el inicio, dentro de cada carpeta y en la barra general (ui/inicio/inicio.jsx).
+// - `DE_SERIE`: qué hay en el inicio, dentro de cada carpeta y en la barra general, mientras la persona no lo cambie (ui/estado/apariencia.js).
 //
 // validacion/ (grupo «Navegación») comprueba que casan entre ellas y con PANTALLAS, para que no se quede atrás ninguna pantalla nueva.
 
@@ -76,6 +76,8 @@ export const DESTINOS_NAV = {
   "perfil-etapas": { titulo: "etapas.titulo", padre: "perfil", explicacion: "explicacion.etapas" },
   "perfil-premium": { titulo: "perfilRoot.premium" },
   ajustes: { titulo: "pantalla.ajustes" },
+  "ajustes-inicio": { titulo: "ajustes.inicio", padre: "ajustes" },
+  "ajustes-fondo": { titulo: "ajustes.fondo", padre: "ajustes-inicio" },
   "ajustes-idioma": { titulo: "ajustes.idioma", padre: "ajustes" },
   "ajustes-notificaciones": { titulo: "ajustes.notificaciones", padre: "ajustes" },
   "ajustes-fitdraft": { titulo: "fitdraft.area", padre: "ajustes" },
@@ -181,6 +183,9 @@ export function barraDe(destino) {
 
 // ¿Se enseña este icono con este perfil? «Período» (I1), solo si el perfil tiene sexo femenino.
 export const visibleCon = (icono, perfil) => !icono.soloMujer || !!(perfil && perfil.sexo === "mujer");
+
+// Lo que hay para poner en el inicio, para `disposicion` (logica/inicio-disposicion.js).
+export const catalogoDelInicio = (perfil) => ({ iconos: ICONOS, inicio: DE_SERIE.inicio, barra: DE_SERIE.barra, seVe: (clave) => visibleCon(ICONOS[clave], perfil) });
 
 // Los iconos de una lista de claves que se ven con este perfil, cada uno con su clave y su etiqueta.
 export const iconosDe = (claves, perfil) =>

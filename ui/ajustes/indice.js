@@ -11,6 +11,10 @@ import { tituloDe } from "../marco/navegacion.js";
 export const AJUSTES = {
   idioma: { en: "ajustes-idioma", textoKey: "ajustes.idioma" },
 
+  "volver-al-principio": { en: "ajustes-inicio", textoKey: "ajustes.inicio.volver" },
+  fondo: { en: "ajustes-fondo", textoKey: "ajustes.fondo" },
+  dibujos: { en: "ajustes-fondo", textoKey: "ajustes.fondo.dibujos" },
+
   pesaje: { en: "ajustes-notificaciones", textoKey: "perfil.notificaciones.label" },
   descongelar: { en: "ajustes-notificaciones", textoKey: "ajustes.descongelar.label" },
   "recibir-aqui": { en: "ajustes-notificaciones", textoKey: "ajustes.esteAparato.recibirAqui", solo: "avisosSinLlegar" },

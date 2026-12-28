@@ -56,6 +56,7 @@ function Portada({ perfil, entrar, idioma }) {
         {fila("ajustes-idioma", "globo", idiomaPuesto(idioma).label)}
         {fila("ajustes-notificaciones", "campana")}
       </Grupo>
+      <Grupo>{fila("ajustes-inicio", "menu")}</Grupo>
       <Grupo>{fila("ajustes-fitdraft", "pesas")}</Grupo>
       <Grupo>
         {fila("ajustes-privacidad", "escudo")}

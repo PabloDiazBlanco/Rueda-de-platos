@@ -4,9 +4,8 @@
 import React from "react";
 import { t } from "i18n";
 import { ConfirmarCerrarSesion } from "../comun/cerrar-sesion.jsx";
-import { ModalShell, ModalBtn } from "../comun/modal.jsx";
+import { Confirmar } from "../comun/confirmar.jsx";
 import { useRecordado } from "../comun/recordado.js";
-import { FUENTE_TEXTO } from "../estilos.js";
 import { DeleteAccountModal } from "./eliminar-cuenta.jsx";
 import { Apartado, FilaAccion, Grupo } from "./filas.jsx";
 
@@ -27,36 +26,22 @@ export function CuentaView({ onRepetirCuestionario, params, idioma }) {
         <FilaAccion ajuste="eliminar-cuenta" titulo={t(idioma, "perfilView.eliminarCuenta.boton")} color="var(--rust)" onClick={() => setVentana("eliminar")} />
       </Grupo>
 
+      {/* Un solo paso, sin volver a pedir la contraseña: cambia los alimentos y los bloques, pero no borra la cuenta, el peso ni los menús, y desde
+          Platos se puede volver a editar todo a mano. */}
       {ventana === "repetir" && (
-        <ConfirmRepetirCuestionarioModal
-          onCancel={cerrar}
-          onConfirm={() => {
+        <Confirmar
+          titulo={t(idioma, "ajustes.repetirCuestionario.titulo")} si={t(idioma, "ajustes.repetirCuestionario.confirmar")} variante="danger"
+          onSi={() => {
             cerrar();
             onRepetirCuestionario();
           }}
-          idioma={idioma}
-        />
+          onNo={cerrar} idioma={idioma}
+        >
+          {t(idioma, "ajustes.repetirCuestionario.confirmTexto")}
+        </Confirmar>
       )}
       {ventana === "salir" && <ConfirmarCerrarSesion onCancel={cerrar} idioma={idioma} />}
       {ventana === "eliminar" && <DeleteAccountModal onClose={cerrar} idioma={idioma} />}
     </Apartado>
-  );
-}
-
-// Confirmación simple (sin reautenticación, a diferencia de eliminar cuenta): repetir el
-// cuestionario reemplaza los ingredientes/bloques actuales, pero no es una acción destructiva de
-// verdad — no borra cuenta ni datos de peso/menús, y siempre se puede volver a editar a mano desde
-// Platos después. Por eso un solo paso de confirmación es suficiente.
-function ConfirmRepetirCuestionarioModal({ onCancel, onConfirm, idioma }) {
-  return (
-    <ModalShell onClose={onCancel} title={t(idioma, "ajustes.repetirCuestionario.titulo")}>
-      <p style={{ fontFamily: FUENTE_TEXTO, fontSize: 13.5, color: "var(--ink)", margin: 0 }}>
-        {t(idioma, "ajustes.repetirCuestionario.confirmTexto")}
-      </p>
-      <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 18 }}>
-        <ModalBtn onClick={onCancel} variant="ghost">{t(idioma, "common.cancelar")}</ModalBtn>
-        <ModalBtn onClick={onConfirm} variant="danger">{t(idioma, "ajustes.repetirCuestionario.confirmar")}</ModalBtn>
-      </div>
-    </ModalShell>
   );
 }

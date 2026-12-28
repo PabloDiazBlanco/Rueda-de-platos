@@ -1,17 +1,19 @@
 // ---------- ui/inicio/inicio.jsx ----------
 // El inicio: donde abre la app y a donde lleva la casita de la cabecera. Los iconos de cada cosa, tres carpetas con lo de cada área y dos accesos
-// directos. Qué hay y en qué orden lo dice `DE_SERIE` (ui/marco/navegacion.js); aquí solo se pinta. La cabecera y la barra de abajo las pone
-// app.jsx, como en todas las pantallas.
+// directos. Qué hay y en qué orden lo dice `apariencia` (ui/estado/apariencia.js); aquí solo se pinta. La cabecera, la barra de abajo y el fondo los
+// pone app.jsx, como en todas las pantallas; aquí, el color de los nombres, que depende del fondo.
 import React, { useState } from "react";
 import { destinoMenuDeHoy } from "menu-en-uso";
 import { leerMenuEnUso } from "../estado/menu-en-uso.js";
 import { DE_SERIE, conCandado, iconosDe } from "../marco/navegacion.js";
 import { CarpetaAbierta, CarpetaCerrada } from "./carpeta.jsx";
+import { pintura } from "./fondos.js";
 import { Icono } from "./icono.jsx";
 
 // `empezar(destino)`: abre una pantalla desde cero, con la de la que cuelga debajo. `avisos`: qué puntos rojos hay (`{ despensa }`).
-export function InicioView({ empezar, perfil, premium, avisos, menuCompleto, menuSimple, idioma }) {
+export function InicioView({ empezar, apariencia, perfil, premium, avisos, menuCompleto, menuSimple, idioma }) {
   const [abierta, setAbierta] = useState(null); // { carpeta, boton }
+  const { letra, sombra, detras } = pintura(apariencia.fondo);
   const marcasDe = (icono) => ({ aviso: !!avisos[icono.aviso], candado: conCandado(icono, premium) });
   const dentroDe = (carpeta) => iconosDe(DE_SERIE.carpetas[carpeta.clave], perfil);
   const ir = ({ destino, menuDeHoy }) =>
@@ -34,11 +36,11 @@ export function InicioView({ empezar, perfil, premium, avisos, menuCompleto, men
         @keyframes carpeta-velo { from { background-color: transparent; } }
         @keyframes carpeta-crece { from { opacity: 0; transform: translate(var(--desde-x), var(--desde-y)) scale(0.2); } }
       `}</style>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "17px 0", alignItems: "start", maxWidth: 420, margin: "0 auto" }}>
-        {iconosDe(DE_SERIE.inicio, perfil).map((icono) => (icono.carpeta ? (
-          <CarpetaCerrada key={icono.clave} carpeta={icono} iconos={dentroDe(icono)} marcasDe={marcasDe} idioma={idioma} onAbrir={(e) => setAbierta({ carpeta: icono, boton: e.currentTarget })} />
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "17px 0", alignItems: "start", maxWidth: 420, margin: "0 auto", color: letra, textShadow: sombra }}>
+        {iconosDe(apariencia.inicio.ventanas.flat(), perfil).map((icono) => (icono.carpeta ? (
+          <CarpetaCerrada key={icono.clave} carpeta={icono} iconos={dentroDe(icono)} marcasDe={marcasDe} fondo={detras} idioma={idioma} onAbrir={(e) => setAbierta({ carpeta: icono, boton: e.currentTarget })} />
         ) : (
-          <Icono key={icono.clave} icono={icono} marcas={marcasDe(icono)} idioma={idioma} onClick={() => ir(icono)} />
+          <Icono key={icono.clave} icono={icono} marcas={marcasDe(icono)} fondo={detras} idioma={idioma} onClick={() => ir(icono)} />
         )))}
       </div>
       {abierta && <CarpetaAbierta carpeta={abierta.carpeta} iconos={dentroDe(abierta.carpeta)} marcasDe={marcasDe} boton={abierta.boton} idioma={idioma} onCerrar={cerrar} onIr={ir} />}

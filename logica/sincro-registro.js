@@ -7,6 +7,7 @@
 // Qué lleva (documentacion/sincronizacion.md, «Qué claves van ya por el motor»):
 // - el sueño, los pasos y los favoritos de los informes (logica/cuerpo-diario.js, desde S1b);
 // - los datos principales, `data-v1` (logica/datos-operaciones.js, desde S2b);
+// - cómo ha puesto cada persona su inicio, que también va en `data-v1` (logica/apariencia-operaciones.js);
 // - el entreno: el catálogo, el índice, el borrador y los meses, estos con plantilla (logica/entreno-operaciones.js, desde
 //   S3b);
 // - los menús completo y simple y sus historiales (logica/menu-operaciones.js, desde S4a);
@@ -18,6 +19,7 @@
 import { crearRegistro } from "sincro-operaciones";
 import { CLAVES_CUERPO, OPERACIONES_CUERPO } from "cuerpo-diario";
 import { CLAVES_DATOS, OPERACIONES_DATOS } from "datos-operaciones";
+import { OPERACIONES_APARIENCIA } from "apariencia-operaciones";
 import { CLAVES_ENTRENO, PATRONES_ENTRENO, OPERACIONES_ENTRENO } from "entreno-operaciones";
 import { CLAVES_MENUS, OPERACIONES_MENUS } from "menu-operaciones";
 import { CLAVES_DESPENSA, OPERACIONES_DESPENSA } from "despensa-operaciones";
@@ -28,6 +30,7 @@ import { CLAVES_PERIODO, OPERACIONES_PERIODO } from "periodo";
 export const AREAS_DEL_MOTOR = Object.freeze([
   { area: "cuerpo", claves: CLAVES_CUERPO, operaciones: OPERACIONES_CUERPO },
   { area: "datos", claves: CLAVES_DATOS, operaciones: OPERACIONES_DATOS },
+  { area: "apariencia", claves: {}, operaciones: OPERACIONES_APARIENCIA },
   { area: "entreno", claves: CLAVES_ENTRENO, patrones: PATRONES_ENTRENO, operaciones: OPERACIONES_ENTRENO },
   { area: "menus", claves: CLAVES_MENUS, operaciones: OPERACIONES_MENUS },
   { area: "despensa", claves: CLAVES_DESPENSA, operaciones: OPERACIONES_DESPENSA },

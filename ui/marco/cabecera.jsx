@@ -9,7 +9,8 @@ import { useHoy } from "../comun/hoy.js";
 import { diaDeHoy } from "../menu/selector-dia.jsx";
 import { DibujoCasita } from "../inicio/dibujos.jsx";
 
-export function Shell({ children }) {
+// `fondo`: lo que se ve detrás de todo, si no es el papel de siempre (los del inicio, ui/inicio/fondos.js).
+export function Shell({ fondo = "var(--paper)", children }) {
   return (
     <div
       style={{
@@ -51,8 +52,8 @@ export function Shell({ children }) {
         "--macro-carb-suave": "var(--coffee-soft)",
         // El borde de lo que flota sobre un dibujo o sobre la pantalla: las barras de abajo y los botones del gimnasio.
         "--borde-flotante": "rgba(31,77,56,0.14)",
-        background: "var(--paper)",
-        minHeight: "100%",
+        background: fondo,
+        minHeight: "100vh",
         fontFamily: FUENTE_TITULOS,
         color: "var(--ink)",
       }}
