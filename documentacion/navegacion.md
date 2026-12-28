@@ -2,15 +2,16 @@
 
 Léelo antes de tocar `ui/inicio/` (el inicio y sus carpetas), `ui/marco/` (navegación, cabecera, barras de abajo), `ui/pantallas.jsx`,
 `ui/estado/navegacion.js`, el «atrás» o una ventana nueva. El porqué de todo está en `local/ideas/inicio-escritorio/diseno.md`: el de la pila y el
-«atrás», en §1; el del inicio, las barras y la cabecera, en §2.
+«atrás», en §1; el del inicio, las barras y la cabecera, en §2; el de las ventanas y las páginas del inicio, en §4.
 
 ## Archivos
 
 - `ui/marco/navegacion.js` (sin JSX): la única descripción de la navegación: qué pantallas hay, de quién cuelga cada una, cómo se titula, y
   qué iconos hay, en qué orden salen de serie en el inicio y en sus carpetas, y qué lleva cada barra.
-- `ui/inicio/`: `inicio.jsx` (la rejilla), `carpeta.jsx` (cerrada y abierta), `icono.jsx` (el icono, el punto rojo y el candado), `dibujos.jsx` y
+- `ui/inicio/`: `inicio.jsx` (los iconos), `ventanas.jsx` (la pista con sus páginas), `medida.js` (cuántas filas caben), `pagina.js` (en qué página se
+  está), `puntos.jsx` (los puntos de debajo), `carpeta.jsx` (cerrada y abierta), `icono.jsx` (el icono, el punto rojo y el candado), `dibujos.jsx` y
   `trazos.js` (los dibujos, los del boceto), `tema.js` (sus colores) y `fondos.js` (los ocho fondos).
-- `logica/inicio-disposicion.js` (qué iconos se pintan y dónde, con lo guardado), `logica/apariencia-operaciones.js` (cómo se guarda) y
+- `logica/inicio-disposicion.js` (qué iconos se pintan y dónde, con lo guardado, y en qué páginas), `logica/apariencia-operaciones.js` (cómo se guarda) y
   `ui/estado/apariencia.js` (`useApariencia`): abajo, «El inicio a tu gusto».
 - `ui/pantallas.jsx`: la tabla destino → pantalla. Las de cada área están en su archivo de `ui/pantallas/` (`nutricion`, `entreno`, `cuerpo`,
   `informes` y `general`), y este las junta.
@@ -99,7 +100,7 @@ esperaba a que se terminara el entreno manda sobre el detalle.
   pantalla con la barra, la casita o un icono olvida el aviso que esperaba (`alMoverse` de `empezar`); contestar «Seguir aquí», no.
 - **«¿Salir sin guardar?»** sale al irse con algo a medias: por la flecha, el «atrás», la barra, la casita o un enlace. «Seguir aquí» (y
   «atrás», Escape o tocar fuera de la pregunta) deja todo como estaba. No sale con `volverA`, ni con la × de una ventana o al tocar fuera de ella.
-- **El inicio** (`ui/inicio/inicio.jsx`): cuatro iconos por fila. Lo que hay y en qué orden lo dice `DE_SERIE`, si la persona no lo ha
+- **El inicio** (`ui/inicio/inicio.jsx`): cuatro iconos por fila, en las páginas que haga falta (abajo, «Las ventanas y las páginas del inicio»). Lo que hay y en qué orden lo dice `DE_SERIE`, si la persona no lo ha
   cambiado (abajo, «El inicio a tu gusto»); con `soloMujer` (Período), solo con
   perfil de mujer (`visibleCon`), y sin él los demás corren un sitio.
 - **Una carpeta** enseña en pequeño sus cuatro primeros iconos y se abre en una hoja encima de todo. Se cierra tocando fuera, con «atrás» y con
@@ -115,8 +116,9 @@ esperaba a que se terminara el entreno manda sobre el detalle.
 - **La barra de abajo** (`ui/marco/barra-inferior.jsx`) es una sola pieza con dos aspectos: la del inicio, una banda verde pegada abajo; las de las
   áreas, una píldora de papel que flota, con la pestaña en la que se está resaltada. Cada pestaña ocupa lo que mide su nombre, que va debajo del
   dibujo. Tocar una lleva a su raíz. Período, Premium, Perfil, Ajustes y Ayuda no tienen barra dentro. Se esconde mientras un campo de texto tiene
-  el foco (`useEscribiendo`: el teclado del móvil la subiría encima), y `<main>` deja libre abajo lo que ocupa (`ALTO_BARRA`), que es también donde
-  se apoya la pastilla del entreno en curso.
+  el foco (`useEscribiendo`: el teclado del móvil la subiría encima). La de las áreas flota, y `<main>` deja libre abajo lo que ocupa (`ALTO_BARRA`), que
+  es también donde se apoya la pastilla del entreno en curso. **En el inicio no flota ninguna de las dos**: están en el pie (`PIE_DEL_INICIO`), al final
+  de la página, y se miden.
 - **Cabecera** (`Header`, `ui/marco/cabecera.jsx`): la casita, el título de la pantalla (`tituloDe`) y, debajo, cómo va el guardado; en el inicio, sin
   casita y con el día delante. A la derecha, solo en las pantallas con explicación, el «?». Se queda fija arriba. Al cambiar de pantalla el foco va al título, para que un lector de pantalla diga dónde se está.
   Lo que se trae a la vista con `scrollIntoView` no queda detrás de ella (`scroll-padding-top`, en `Shell`: lo más alta que
@@ -143,7 +145,9 @@ cambiarlo. **A quien no ha tocado nada no se le dice nada** fuera de Ajustes, y 
 - **`disposicion(orden, { iconos, inicio, barra, seVe })`** da `{ ventanas, barra }`. Un icono que no existía cuando se guardó el orden va al final de
   la última ventana (o a la barra, si es de los suyos y cabe). **Un acceso directo que no está es que se ha quitado**, y no vuelve solo. Uno que
   ahora no se ve (Período) guarda su sitio. En la barra, cinco como mucho y ninguna carpeta: lo que no puede estar pasa al final. Los iconos y su
-  sitio de serie se los da `catalogoDelInicio(perfil)` (`navegacion.js`). Si llegan varias ventanas, hoy se pintan seguidas.
+  sitio de serie se los da `catalogoDelInicio(perfil)` (`navegacion.js`). Cada ventana es `{ ventana, claves }`, y **`ventana` es su puesto en lo
+  guardado**, no el que ocupa en pantalla: una que se queda sin nada que enseñar (la que solo tiene Período, para quien no lo ve) no se pinta, y las de
+  después no cambian de número. Es el que hay que usar para guardar algo en la que se está viendo.
 - **Los fondos** (`FONDOS`): ocho, con dibujitos o sin ellos; de serie, Crema con dibujitos. Son CSS, sin imágenes que descargar: los dibujitos son
   los de los iconos, en un SVG que se repite (`mosaico`). Solo cambian el inicio: en las demás pantallas `Shell` pinta el papel de siempre.
 - **Un fondo nuevo**: su entrada en `FONDOS`, su nombre (`ajustes.fondo.<clave>`) en los cinco idiomas y su clave en la lista de
@@ -152,6 +156,35 @@ cambiarlo. **A quien no ha tocado nada no se le dice nada** fuera de Ajustes, y 
   del punto rojo, tiene que ser uno de los que se ven.
 - **Con `oscuro`**, los nombres van en blanco y con sombra, y los iconos sueltos, con una raya fina y clara por dentro (`borde`, de `pintura`): sin ella,
   el de las pesas se confundía con el fondo. Las carpetas no la necesitan, porque son de papel claro. En los demás fondos no hay raya.
+
+## Las ventanas y las páginas del inicio
+
+Una **ventana** es donde la persona puso un icono, y va en la cuenta. Una **página** es lo que cabe en su pantalla: una ventana se parte en las que hagan
+falta y se pasa de una a otra de lado. **El inicio nunca se alarga hacia abajo.** El reparto no se guarda, porque en otro móvil caben otros iconos.
+Con lo de serie, los ocho caben en una página, y entonces no hay puntos ni nada que diga que hay páginas.
+
+- **Qué cabe** (`usePaginas`, `ui/inicio/medida.js`): el alto de la pantalla menos el de la cabecera, el aviso de la política, los puntos y el pie (la
+  barra y la pastilla del entreno), entre lo que mide una fila (`filasQueCaben`, `enPaginas`). Se cuenta antes de pintar y cada vez que algo de eso cambia
+  de tamaño (`ResizeObserver`): al girar, al salir la pastilla, con la letra más grande.
+- **Nada de lo que se mide puede depender de cuántas filas salgan**, o sería una rueda sin fin. Por eso no se mide la pista; el sitio de los puntos está
+  siempre, también con una sola página; y el alto es el de la pantalla con la barra de direcciones a la vista (`100svh`), que no cambia al esconderse
+  esa barra. **Algo nuevo que ocupe sitio en el inicio** va dentro de una de esas cajas, o en una más que se mida.
+- **Todas las filas miden lo de la del nombre más alto**: así un nombre de dos líneas no hace que en una página quepa una fila menos que en otra.
+- **La única vez que la página se desplaza hacia abajo** es cuando no cabe ni una fila (el móvil tumbado con un entreno en curso, o con la letra muy
+  grande): se pinta una por página y el pie sigue a la vista. En los demás casos no se mueve nada: `html` lleva la clase `inicio-quieto`.
+- **`100vh`** es más de lo que se ve en un móvil con la barra de direcciones a la vista. Lo piden `html`, `body` y `#root` (`index.html`) y `Shell`. En el
+  inicio, `Shell` mide `100dvh` y los otros tres, lo que mida él (la clase `en-el-inicio`). En las demás pantallas todo sigue igual.
+- **La pista** (`ui/inicio/ventanas.jsx`) la mueve el navegador, con `scroll-snap`: no hay código de gestos. Va de lado a lado de la pantalla y es
+  transparente, porque el fondo es de `Shell` y no se mueve con ella. Con «reducir movimiento» pasa de golpe.
+- **En qué página se está** (`usePagina`, `ui/inicio/pagina.js`) se recuerda por su primer icono y su ventana, y dura lo que el paso (`useRecordado`):
+  se vuelve a ella con la casita y con «atrás», y al abrir la app se empieza en la primera. **Solo se apunta cuando la persona cambia de página**: al
+  girar el móvil se enseña la página donde ha caído ese icono, y al girar otra vez, la de antes.
+- **Los puntos** (`ui/inicio/puntos.jsx`): uno por página, de 44 px. Si no caben (con 320 px, a partir de ocho), «3 de 9» entre dos flechas. Los que no
+  son el de la página que se ve llevan menos fuerza (`FUERZA_DEL_PUNTO`, `fondos.js`), pero se tienen que distinguir en los ocho fondos.
+- **Con el teclado** el tabulador recorre todos los iconos, y la pista va detrás. Cada página es un grupo con su nombre («Página 2 de 3»), y un lector de
+  pantalla lo dice al cambiar. En los textos se dice «página» porque es lo que se ve; «ventana» es la de la persona. Un icono que cambia de página es
+  otro botón: si tenía el foco, lo recibe el nuevo (`useNoPerderElFoco`).
+- **`touch-action` no se hereda dentro de la pista**, porque se desplaza ella: quien ponga un gesto propio en el inicio tiene que decirlo en ella y fuera.
 
 ## Las explicaciones
 
@@ -220,8 +253,8 @@ pila. En la base, sin nada abierto, salen de la app. Escape cierra lo mismo, per
 |---|---|
 | Gimnasio dibujado de Entrenar (fijo bajo la cabecera) · sus botones | 5 · 6-7 |
 | Cabecera (fija arriba) | 20 |
-| Barra de abajo · botón de cerrar sesión de la pantalla de alta (donde no hay barra) | 30 |
-| Pastilla de entreno en curso | 31 |
+| Barra de abajo · pie del inicio (su barra y la pastilla) · botón de cerrar sesión de la pantalla de alta (donde no hay barra) | 30 |
+| Pastilla de entreno en curso, fuera del inicio | 31 |
 | Sesión de entreno, `CapaCompleta`, paneles de la nevera, carpeta abierta del inicio | 45 |
 | Modales y mapa de la rutina (`ui/entreno/mapa-rutina.jsx`) | 50 |
 | Aviso discreto del motor de sincronización (`ui/comun/aviso-motor.jsx`): puede llegar con cualquier capa abierta | 60 |

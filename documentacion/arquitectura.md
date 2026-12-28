@@ -166,7 +166,7 @@ ui/comun/               piezas reutilizadas: modal, confirmar (la pregunta de an
                           de FitDraft y el monitor)
 ui/marco/               Shell (variables de tema y estilos de impresión, en cabecera.jsx), cabecera, navegacion.js
                           (de quién cuelga cada pantalla, los iconos del inicio y las barras) y barra-inferior.jsx
-ui/inicio/              el inicio, donde abre la app: iconos, carpetas, sus dibujos, sus colores y sus fondos (navegacion.md)
+ui/inicio/              el inicio, donde abre la app: iconos, carpetas, páginas, sus dibujos, sus colores y sus fondos (navegacion.md)
 ui/menu/ catalogo/ perfil/ onboarding/ peso/ premium/ ajustes/ despensa/ entreno/ cuerpo/ informes/
                         una carpeta por pantalla o grupo de pantallas
 ```
@@ -207,7 +207,7 @@ cuestionario.js        opciones del cuestionario de alta y construirIngredientes
                          proteína predeterminada, que pasa a ser la «base» del motor, A9)
 migraciones.js         migrateData (también los números de cada plato de un grupo semanal, con grupos.js)
 buscar-ajuste.js       el buscador de Ajustes (buscarAjuste). Usa normalizarTexto, de entreno-ejercicios
-inicio-disposicion.js  qué iconos hay en el inicio y dónde, con lo guardado (disposicion). Sin imports
+inicio-disposicion.js  qué iconos hay en el inicio y dónde, con lo guardado (disposicion), y en cuántas páginas caben (enPaginas). Sin imports
 pila-navegacion.js     los pasos dados por la app (pila de pantallas): empezar, entrar, volver, volverA... Sin imports
 historia-pasos.js      las cuentas del «atrás» del navegador: cuántas entradas hacen falta, en cuál se está y cuándo se
                          puede crear una (queHacer, alLlegar, alVencer). Sin imports. Las dos, en navegacion.md
