@@ -17,8 +17,8 @@ codigo-traducido.json  → vacío aquí; al publicar, GitHub lo rellena con la i
 cargador-ui.js         → carga auth-bootstrap.jsx, app.jsx y ui/ (Babel, solo si hace falta, + registro de módulos
                           propio, sin build)
 app.jsx                → componente principal: reúne los hooks de ui/estado/, decide si toca carga,
-                          alta o app, lleva la navegación (destino, datos y última pantalla de cada
-                          área) y pinta la pantalla elegida con su cabecera y su barra inferior
+                          alta o app, lleva la navegación y pinta la pantalla elegida con su
+                          cabecera y su barra de abajo
 sw.js                  → service worker; tiene que estar en la raíz para que su alcance cubra toda la app
 manifest.json, icon.svg, privacidad.html, terminos.html
 ```
@@ -146,7 +146,7 @@ ui/estado/              hooks: datos.js (useDatos, usePremium, useCargaInicial, 
                           (useDespensa), entreno.js (useEntreno), cuerpo.js (useCuerpo),
                           avisos.js (useAvisoPulsado: el aviso push que se acaba de pulsar), navegacion.js (useNavegacion: la
                           pila de pasos, la flecha y la pregunta «¿Salir sin guardar?»; con historia.js, el «atrás» del
-                          navegador), ultima-pantalla.js (la de cada área), menu-en-uso.js (el último menú usado) y
+                          navegador), menu-en-uso.js (el último menú usado) y
                           restos.js (lo que ya no se usa y se borra del aparato). useDatos, useCuerpo y useEntreno
                           van por el motor de sincronización (sincronizacion.md), y perfil, peso, catálogo y menús mandan
                           operaciones de data-v1 por useDatos; motor.js (no es un hook) es lo que comparten los tres: el
@@ -163,8 +163,9 @@ ui/comun/               piezas reutilizadas: modal, tarjetas, idioma, categorias
                           enseña una pantalla),
                           mapa-corporal.jsx y sus trazados MIT (mapa-trazados.js), avatar.jsx (el chibi
                           de FitDraft y el monitor)
-ui/marco/               Shell (variables de tema y estilos de impresión, en cabecera.jsx), cabecera, menú
-                          lateral, navegacion.js (de quién cuelga cada pantalla, barras y menú) y barra-inferior.jsx
+ui/marco/               Shell (variables de tema y estilos de impresión, en cabecera.jsx), cabecera, navegacion.js
+                          (de quién cuelga cada pantalla, los iconos del inicio y las barras) y barra-inferior.jsx
+ui/inicio/              el inicio, donde abre la app: iconos, carpetas, sus dibujos y sus colores (navegacion.md)
 ui/menu/ catalogo/ perfil/ onboarding/ peso/ premium/ ajustes/ despensa/ entreno/ cuerpo/ informes/
                         una carpeta por pantalla o grupo de pantallas
 ```

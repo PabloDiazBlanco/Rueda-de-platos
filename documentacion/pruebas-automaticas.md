@@ -251,8 +251,8 @@ dibujan con su paleta propia (la báscula, la animación de «¿Qué cocino?», 
 corporal y las gráficas de Cuerpo) no se avisa de sus colores propios, pero **los del tema sí se marcan**: van con
 `var(--…)`. Solo en tres no se mira nada: la comida y la cocina (un marrón de pan que coincide con `--coffee` es
 casualidad, no «el café de la app»), las banderas y la imagen de «Compartir» (un `<canvas>`, que no entiende
-variables). La lista y el porqué de cada uno, en `eslint.config.mjs`. `ui/despensa/tema.js` y
-`ui/entreno/gimnasio-tema.js` son de colores, como Shell: los dibujos leen de ellos.
+variables). La lista y el porqué de cada uno, en `eslint.config.mjs`. `ui/despensa/tema.js`,
+`ui/entreno/gimnasio-tema.js` y `ui/inicio/tema.js` son de colores, como Shell: los dibujos leen de ellos.
 
 ### Las reglas de Sonar
 
@@ -354,8 +354,7 @@ comentario sobra y ESLint lo marca como error, para que no se acumulen excepcion
 - `new Function` en `cargador-ui.js` (ejecuta lo que Babel acaba de transformar), la expresión regular de caracteres de
   control de `logica/xlsx.js` (quitarlos es lo que busca) y el bucle de `sesionDeEnvio` de `logica/sincro-motor.js`
   (`vivo` lo cambia `cerrar()` durante el `await`, y ESLint no lo ve);
-- tres colores: `COLOR_HEX` de las gráficas (se mezclan con números), el tono calculado de la calidad del sueño y el velo
-  del menú lateral.
+- dos colores: `COLOR_HEX` de las gráficas (se mezclan con números) y el tono calculado de la calidad del sueño.
 
 **Hoy no hay ningún aviso**, así que cualquiera que salga es nuevo. Se mira cada uno: si es un fallo, se arregla; si
 es a propósito, se deja con su excepción y su porqué.
@@ -395,9 +394,9 @@ de otras ni de lo que dejó la anterior.
   milisegundos después, al conseguir su cerrojo. Antes de recargar o cerrar una pestaña con un cambio sin enviar, se
   espera a ver **ese** cambio ahí, por el nombre de su operación y lo que lleva (no uno cualquiera, que dejaría pasar la
   espera sin él): en Actions, una recarga 2 ms después del indicador lo perdió una vez.
-- **Moverse por la app**: `irA(pagina, "Ajustes")` usa el menú lateral (solo dentro de él: la barra de abajo repite
-  nombres como «Catálogo» o «Rutinas») y despliega los grupos plegados hasta encontrar la pantalla; las que se abren desde una
-  tarjeta (`irA(pagina, "Tus datos")`), por la pantalla de la que cuelgan. Muchos formularios
+- **Moverse por la app**: `irA(pagina, "Ajustes")` va como una persona desde cualquier sitio: la casita, la carpeta si está en una, y el
+  icono; las que se abren desde una tarjeta (`irA(pagina, "Tus datos")`), por la pantalla de la que cuelgan. Solo ella sabe por dónde se llega a
+  cada una. Un icono o una pestaña se busca con `icono(contenedor, "Peso")`, porque su nombre puede llevar más detrás («Peso, premium»). Muchos formularios
   escriben la etiqueta como un texto suelto encima del campo, sin `<label>`: `campo(pagina, "Peso dentro del grupo")`
   busca el campo que va con ese texto, como lo lee una persona. Los botones que solo son un icono se encuentran por su
   dibujo dentro de su fila: `botonIcono(filaCon(pagina, "Plato 1", "pencil"), "pencil")` (los nombres de lucide-react).
@@ -427,7 +426,7 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
 - `cuenta-nueva.spec.mjs`: el alta por la interfaz deja en el emulador las tres firmas (`edad`, `salud-…` y
   `terminos-…`) y `data-v1` con el perfil del asistente, el catálogo del cuestionario y el alta terminada; y el premium
   que escribe el administrador le llega a la app sin recargar: la pantalla Premium pasa de «Hazte premium» a «Ya eres
-  premium», y el menú lateral deja de ofrecerlo. Se mira lo que se ve, que sale del estado de la app (`usePremium`):
+  premium», y a Peso se le va el candado. Se mira lo que se ve, que sale del estado de la app (`usePremium`):
   una escucha abierta desde la prueba solo diría que el emulador lo tiene, y seguiría en verde con la de la app rota.
 - `arranque-oculto.spec.mjs`: abrir la app con la sesión iniciada y ocultar la página justo cuando Firebase la comprueba (la
   petición `accounts:lookup`, que se retiene un momento): la app abre igual, sin recargar. Ocultarla es de mentira
@@ -455,6 +454,11 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
   aparato lo ve en «Tus etapas» sin recargar; volver a la app y recargar no escribe nada; un aparato con el reloj 120 días
   atrasado que solo abre la app no toca el historial; y un aparato en Tokio y otro en
   Madrid (`aparatos.abrir("B", { timezoneId })`) no se contestan: la zona solo se apunta al terminar el alta, abrir o volver.
+- `inicio.spec.mjs` (el inicio, sus carpetas y las barras): cada icono abre su pantalla, con su título, su barra y el foco en el título, y la casita
+  vuelve; los candados se van al pagar y el punto rojo sale cuando algo se acaba; el último menú usado se recuerda al volver a abrir la app, en Compra
+  y en «Menú de hoy»; de la compra se vuelve a ese menú en el mismo día, se llegue a él por donde se llegue; la carpeta con el teclado; la pastilla
+  del entreno a medias encima de la barra. Y **mide los nombres** del inicio y de las barras a 320 px en los cinco idiomas: que ninguno se sale, se
+  corta ni toca al de al lado. En Linux las letras no son las mismas que en un móvil: lo que se comprueba es el hueco, con la fuente de cada máquina.
 - `pantallas.spec.mjs` (cada pantalla en su sitio): Compra abre la lista del último menú usado, se puede ver la del otro y al volver el menú está
   en el mismo día; y se llega a todo lo de Informes, Perfil, Platos, Catálogo, Pasos y Ayuda, y se vuelve.
 - `fecha-menu.spec.mjs` (la fecha del menú): se cambia en un aparato y se ve en el otro, también sin conexión y cerrando la pestaña; uno
@@ -463,7 +467,7 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
   que genera un menú y mira el día de hoy tiene que usar `estoyEnLaSemana(pagina, "Semana 1")`**: en sábado y domingo el menú nuevo
   empieza el lunes que viene, y sin eso fallaría solo los fines de semana.
 - `atras.spec.mjs` (`navegacion.md`, «Volver atrás»): el «atrás» cierra una ventana, después deshace las pantallas de una en una, y en la primera
-  sale de la app; recargar; un aviso pulsado; la pregunta «¿Salir sin guardar?» con la flecha, la barra y varios «atrás» sin pausa (una rutina,
+  sale de la app; una carpeta abierta y la casita; recargar; un aviso pulsado; la pregunta «¿Salir sin guardar?» con la flecha, la barra y varios «atrás» sin pausa (una rutina,
   la nota y el selector del entreno, «Cambié algo»); el alta, de paso en paso; y que cada pantalla vuelve como se dejó. Cuenta las entradas de
   la historia creadas sin que la persona toque la página, y exige cero: es lo que haría que Chrome se saliera de la app, y `page.goBack()` no lo
   ve.

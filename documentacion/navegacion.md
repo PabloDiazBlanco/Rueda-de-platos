@@ -1,13 +1,15 @@
 # Navegación
 
-Léelo antes de tocar `ui/marco/` (navegación, cabecera, menú lateral, barra inferior), `ui/pantallas.jsx`, `ui/estado/navegacion.js`, el
-«atrás» o una ventana nueva. El porqué de las áreas está en `local/ideas/gimnasio/03-diseno-modulo-entreno.md` (§3), y el de la pila y el
-«atrás», en `local/ideas/inicio-escritorio/diseno.md` (§1).
+Léelo antes de tocar `ui/inicio/` (el inicio y sus carpetas), `ui/marco/` (navegación, cabecera, barras de abajo), `ui/pantallas.jsx`,
+`ui/estado/navegacion.js`, el «atrás» o una ventana nueva. El porqué de todo está en `local/ideas/inicio-escritorio/diseno.md`: el de la pila y el
+«atrás», en §1; el del inicio, las barras y la cabecera, en §2.
 
 ## Archivos
 
 - `ui/marco/navegacion.js` (sin JSX): la única descripción de la navegación: qué pantallas hay, de quién cuelga cada una, cómo se titula, y
-  qué lleva cada barra y el menú lateral.
+  qué iconos hay, en qué orden salen de serie en el inicio y en sus carpetas, y qué lleva cada barra.
+- `ui/inicio/`: `inicio.jsx` (la rejilla), `carpeta.jsx` (cerrada y abierta), `icono.jsx` (el icono, el punto rojo y el candado), `dibujos.jsx` y
+  `trazos.js` (los dibujos, los del boceto) y `tema.js` (sus colores).
 - `ui/pantallas.jsx`: la tabla destino → pantalla. Las de cada área están en su archivo de `ui/pantallas/` (`nutricion`, `entreno`, `cuerpo`,
   `informes` y `general`), y este las junta.
 - `ui/estado/navegacion.js` (`useNavegacion`): por dónde va la persona. Lo monta `app.jsx`. Usa la pila (`logica/pila-navegacion.js`), la
@@ -15,17 +17,20 @@ Léelo antes de tocar `ui/marco/` (navegación, cabecera, menú lateral, barra i
   (`ui/comun/salir-sin-guardar.jsx`).
 - `ui/comun/atras.js` (qué se cierra con «atrás»), `ui/comun/ventana.js` (lo que tienen en común las ventanas), `ui/comun/a-medias.js` (qué se
   perdería) y `ui/comun/recordado.js` (lo que recuerda cada pantalla).
-- `ui/estado/ultima-pantalla.js`: la última pantalla de cada área, para el menú lateral.
-- `ui/marco/menu-lateral.jsx`, `ui/marco/barra-inferior.jsx`, `ui/marco/cabecera.jsx` (con `Shell`).
+- `ui/marco/barra-inferior.jsx`, `ui/marco/cabecera.jsx` (con `Shell`).
 
 ## Reglas de esta área
 
 - **Al añadir una pantalla**: su destino en la tabla de su área (`ui/pantallas/`) y su entrada en `DESTINOS_NAV` (`navegacion.js`), con su título y su madre (`padre`) o la
-  pestaña de la que es raíz. Si se olvida, lo marca `validacion/` (grupo «Navegación»).
-- **Al añadir una pestaña**: entrada en `pestanas` con icono de `lucide-react` (monocromo, de línea) y su
-  etiqueta `barra.*` en los cinco idiomas. Caben cinco por área. El mismo grupo de `validacion/` comprueba
-  que todas las claves de la navegación (y las de los prefijos `barra.`, `pantalla.`, `compra.`, `informes.`, `entreno.`, `cuerpo.`...)
-  existen en los cinco diccionarios.
+  pestaña de la que es raíz. Si no cuelga de otra, necesita además un icono o una pestaña por donde llegar. Si se olvida, lo marca `validacion/`
+  (grupo «Navegación»).
+- **Al añadir un icono o una pestaña**: su entrada en `ICONOS`, con su dibujo (`trazos.js`), su color (`tema.js`) si va en el inicio, y su nombre en
+  los cinco idiomas si no es el de su pantalla; y su sitio en `DE_SERIE` (el inicio o una carpeta) o en `BARRAS` (cinco pestañas como mucho). El
+  mismo grupo comprueba que nada queda sin dibujo, sin sitio o repetido, y que todas las claves de la navegación existen en los cinco diccionarios.
+- **La clave de un icono no se cambia nunca**: será lo que se guarde en la cuenta cuando se puedan mover. `validacion/` tiene la lista escrita a mano.
+- **Los nombres de las barras se ven siempre y enteros**, también a 320 px y en los cinco idiomas. `ci/pruebas-app/inicio.spec.mjs` los mide: si uno
+  nuevo no cabe, se acorta el nombre, no la letra.
+- **Ninguna pantalla repite su título por dentro**: lo pone la cabecera, y es el único `<h1>`.
 - **Un formulario cuenta como a medias por lo que ha cambiado**, no por estar abierto: si no, «¿Salir sin guardar?» sale sin nada que perder.
 - **Desde una pantalla se navega con `entrar` y `volverA`** (van en `ctx`), y **ninguna pinta su propia flecha**: la pone `app.jsx`.
 - **Una ventana, hoja o capa nueva** se hace con las cajas de siempre (`ModalShell`, `CapaCompleta`, `HojaInferior`, `MarcoPanel`), que ya se
@@ -38,28 +43,31 @@ Léelo antes de tocar `ui/marco/` (navegación, cabecera, menú lateral, barra i
 
 ## Cómo funciona
 
-La app son cuatro **áreas** y una zona **común** sin área:
+La app abre en el **inicio**, y todo lo demás se abre desde él:
 
-| Área | Clave | Qué tiene |
+| Dónde está | Qué tiene | Barra de abajo |
 |---|---|---|
-| FoodDraft | `fooddraft` | Nutrición: Menús, Compra (con «Limpieza y casa»), ¿Qué tengo?, Platos (macros, comidas especiales, combinaciones y «¿Qué cocino?») y Catálogo |
-| FitDraft | `entreno` | Entreno (la clave interna sigue siendo `entreno`) |
-| Cuerpo | `cuerpo` | Peso, Sueño, Pasos y Período |
-| Informes | `informes` | Los del mes (Nutrición y Entreno, desde sus tarjetas), Cruzados y Constructor |
-| Común | — | Perfil (cinco tarjetas: Tus datos, Objetivo y actividad, Tus objetivos, Reparto de comidas y Tus etapas), Ajustes, Premium y Ayuda (con Compartir) |
+| Carpeta Nutrición | Menús, ¿Qué tengo?, Compra (con «Limpieza y casa»), ¿Qué cocino?, Platos (macros y comidas especiales), Combinaciones y Catálogo | Menús, Compra, ¿Qué tengo?, Platos, Catálogo |
+| Carpeta FitDraft | Entrenar, Rutinas, Ejercicios, Historial y Progreso | Los mismos cinco |
+| Carpeta Cuerpo | Peso, Sueño y Pasos | Los mismos tres |
+| Icono Informes | Los del mes (Nutrición y Entreno, desde sus tarjetas), Cruzados y Constructor | Informes, Cruzados, Constructor |
+| Iconos Período y Premium | Cada uno, su pantalla | — |
+| Accesos directos | «Menú de hoy» y «Empezar entreno» | La de donde llevan |
+| Barra del inicio | Perfil (con sus cinco tarjetas), Ajustes y Ayuda (con Compartir) | — |
 
-- **Raíces y lo que cuelga de ellas**: una raíz se abre desde su pestaña o desde el menú, sin flecha; lo demás, desde la tarjeta de su raíz, y
-  la flecha vuelve a ella también si se llega por un enlace. Combinaciones y «¿Qué cocino?» son raíces sin pestaña propia: resaltan la de
-  Platos, porque también se abren sueltas.
+- **Raíces y lo que cuelga de ellas**: una raíz se abre desde su icono o su pestaña, sin flecha; lo demás, desde la tarjeta de su raíz, y la flecha
+  vuelve a ella también si se llega por un enlace. Combinaciones y «¿Qué cocino?» son raíces sin pestaña propia: resaltan la de Platos, porque
+  también tienen allí su tarjeta.
 
-- **Las tablas** (`navegacion.js`): `DESTINOS_NAV` dice de cada pantalla su título y de quién cuelga; `BARRAS`, las pestañas de cada barra;
-  `AREAS` y `COMUNES`, lo que lista el menú lateral. De ahí salen `antepasadosDe`, `tituloDe`, `barraDe` y `pestanaDe`.
+- **Las tablas** (`navegacion.js`, que no importa nada: también la leen las pruebas): `DESTINOS_NAV` dice de cada pantalla su título y de quién
+  cuelga; `ICONOS`, a dónde va cada icono, con qué dibujo y qué marcas puede llevar; `DE_SERIE`, dónde está cada uno; `BARRAS`, las pestañas de cada
+  barra, que son esos mismos iconos. De ahí salen `antepasadosDe`, `tituloDe`, `barraDe`, `pestanaDe`, `iconosDe` y `conCandado`.
 - **La pila** (`logica/pila-navegacion.js`): las pantallas que hay debajo de la que se ve. La primera es la **base** (`BASE`), donde abre la app
-  (`menu`), y no se quita nunca. No se guarda: al recargar se empieza en ella. Tope de 20 pasos (se olvida el más antiguo después de la base).
+  (`inicio`), y no se quita nunca. No se guarda: al recargar se empieza en ella. Tope de 20 pasos (se olvida el más antiguo después de la base).
 
 | Función | Quién la usa | Qué hace |
 |---|---|---|
-| `empezar(destino, params)` | La barra, el menú lateral, un aviso pulsado | Olvida lo recorrido: queda la base, de quién cuelga la pantalla y ella |
+| `empezar(destino, params)` | Un icono, la barra, la casita, un aviso pulsado | Olvida lo recorrido: queda la base, de quién cuelga la pantalla y ella. Hacia la base, solo ella |
 | `entrar(destino, params)` | Un enlace dentro de una pantalla | Un paso más |
 | `volver()` | La flecha y el «atrás» | Un paso menos |
 | `volverA(destino, params)` | La pantalla al terminar (guardar una rutina, borrar un entreno) | Vuelve a ese destino si está debajo; si no, como `empezar`. **Nunca pregunta** |
@@ -68,14 +76,14 @@ La app son cuatro **áreas** y una zona **común** sin área:
 `volverA` y `abrirLoGuardado` no hacen nada si mientras tanto se ha cambiado de pantalla: borrar un entreno espera a la red, y un aviso que
 esperaba a que se terminara el entreno manda sobre el detalle.
 
-- **La flecha** («← Rutinas»), arriba y en un solo sitio (`app.jsx`), dice el título de la pantalla de debajo. No sale si debajo solo está la
-  base: para eso están la barra y el menú lateral. Hace lo mismo que el «atrás».
+- **La flecha** («← Rutinas»), arriba y en un solo sitio (`app.jsx`), dice el título de la pantalla de debajo. No sale si debajo solo está el
+  inicio: para eso está la casita. Hace lo mismo que el «atrás».
 - **Cada pantalla vuelve como se dejó**: la altura de la página la guarda la pila, y lo elegido en ella (una búsqueda, los filtros, el mes), la
-  propia pantalla con `useRecordado(clave, inicial)` en vez de `useState`. Dura mientras el paso siga en la pila: al abrirla desde la barra o el
-  menú, empieza limpia y arriba del todo. También vale para una pieza que se quita y se vuelve a poner sin salir de la pantalla (la lista de cada
+  propia pantalla con `useRecordado(clave, inicial)` en vez de `useState`. Dura mientras el paso siga en la pila: al abrirla desde la barra o un
+  icono, empieza limpia y arriba del todo. También vale para una pieza que se quita y se vuelve a poner sin salir de la pantalla (la lista de cada
   menú en Compra): se lee lo último apuntado, no lo que había al entrar. Si al volver aún no ha cargado lo suyo y es más corta, se queda hasta donde llegue.
 - **Desde una notificación** (`useAvisoPulsado` en `app.jsx`; el recorrido entero, en `backend.md`, «Notificaciones push»): se navega a la
-  pantalla de la que habla, cerrando el menú lateral y dejando un entreno en curso en su pastilla, sin terminarlo. Va con `empezar` y `deNuevo`:
+  pantalla de la que habla, dejando un entreno en curso en su pastilla, sin terminarlo. Va con `empezar` y `deNuevo`:
   la pantalla se monta otra vez aunque ya se estuviera en ella (su `key` es la `visita` de `useNavegacion`, que cambia con cada movimiento), y así
   lleva a su día un menú que ya estaba abierto en otro.
 - **Algo a medias** (`ui/comun/a-medias.js`): cambiar de pantalla borra lo que solo vive en ella, así que el aviso pulsado espera a que se
@@ -83,28 +91,30 @@ esperaba a que se terminara el entreno manda sobre el detalle.
   las que solo enseñan algo o guardan cada cosa al tocarla (el detalle de una comida, la lista de la compra). Una pantalla o una hoja con un
   formulario propio lo dice con `useAMedias(condición)` o, si sigue en pantalla después de guardar, con `useSinGuardar(valores)`. Lo que se
   guarda al salir del campo se guarda al irse. No cuentan los filtros, las búsquedas ni el montaje del constructor de informes. Irse a otra
-  pantalla con la barra o el menú lateral olvida el aviso que esperaba (`alMoverse` de `empezar`); contestar «Seguir aquí», no.
-- **«¿Salir sin guardar?»** sale al irse con algo a medias: por la flecha, el «atrás», la barra, el menú lateral o un enlace. «Seguir aquí» (y
+  pantalla con la barra, la casita o un icono olvida el aviso que esperaba (`alMoverse` de `empezar`); contestar «Seguir aquí», no.
+- **«¿Salir sin guardar?»** sale al irse con algo a medias: por la flecha, el «atrás», la barra, la casita o un enlace. «Seguir aquí» (y
   «atrás», Escape o tocar fuera de la pregunta) deja todo como estaba. No sale con `volverA`, ni con la × de una ventana o al tocar fuera de ella.
-- **Última pantalla de cada área**: al tocar un área en el menú lateral se vuelve adonde se estaba
-  (`localStorage`, `fooddraft:ultima-pantalla`); si no hay, a su primera pestaña. Una última pantalla
-  recordada que ya no sea de su área se ignora. La app abre siempre en `menu`.
-- **Solo con perfil de mujer**: lo marcado con `soloMujer` (la pestaña Período). La barra y el menú lateral
-  filtran con `visibleCon(item, perfil)`.
-- **Menú lateral**: arriba las áreas, desplegables con todas sus funciones (la actual, resaltada y
-  desplegada); abajo lo común, con Premium en mostaza. Un área sin pantallas no se lista.
-- **Barra inferior**: píldora flotante de cristal claro (fondo `--cristal` al 60 % con desenfoque; fondo
-  sólido sin `backdrop-filter` o con «reducir transparencia»), solo en las pantallas de un área. Solo la
-  pestaña activa enseña su nombre (las demás, como `aria-label` y `title`); tocar una pestaña lleva a su
-  raíz. Se esconde mientras un campo de texto tiene el foco (`useEscribiendo`: el teclado del móvil la
-  subiría encima), y `<main>` deja libre abajo lo que ocupa (`RELLENO_BARRA`). Las variables del cristal
-  están en `Shell`.
-- **Cabecera**: el título grande dice el área («Tu recetario», «Tu entreno», «Tu cuerpo»; «Tu cuenta» en la
-  zona común); el rótulo pequeño es «FoodDraft», salvo en FitDraft, que dice «FitDraft» (el `rotulo` de su
-  entrada en `AREAS`; es una marca, no se traduce). A la derecha, el indicador de guardado (`estadoGuardado`), uno
-  solo para los datos principales y lo que va por el motor de sincronización (R4): «Sin guardar», «Se guardará al
-  volver la conexión» (con la nube tachada; en un móvil estrecho, en dos líneas), «Guardando…» o «Guardado»
-  (`sincronizacion.md`, «Lo que ve la persona»).
+- **El inicio** (`ui/inicio/inicio.jsx`): cuatro iconos por fila. Lo que hay y en qué orden lo dice `DE_SERIE`; con `soloMujer` (Período), solo con
+  perfil de mujer (`visibleCon`), y sin él los demás corren un sitio.
+- **Una carpeta** enseña en pequeño sus cuatro primeros iconos y se abre en una hoja encima de todo. Se cierra tocando fuera, con «atrás» y con
+  Escape, y el foco vuelve a ella; mientras está abierta, el tabulador no sale de la hoja. No se queda abierta debajo de la pantalla a la que se va.
+- **Los accesos directos**: «Empezar entreno» abre Rutinas, también con un entreno a medias (para seguirlo está su pastilla). «Menú de hoy» abre el
+  último menú que se ha usado en este aparato (`destinoMenuDeHoy`, `logica/menu-en-uso.js`: el mismo del que Compra saca la lista) o, si no hay
+  ninguno, Menús. Se distinguen solo en el nombre que lee un lector de pantalla («…, acceso directo»).
+- **Las marcas**: el **punto rojo** sale en ¿Qué tengo? y en su carpeta cuando algo de la despensa se está acabando (`alertasStock`,
+  `logica/despensa.js`), aunque su aviso se haya cerrado por hoy. El **candado** sale en lo que es premium (icono, pestaña y tarjeta) solo cuando ya se sabe que no se tiene (`sabido` de `usePremium`): si
+  no, a quien paga le parpadearía al abrir. Son adornos: a quien usa lector de pantalla se lo dice el nombre del botón. Lo premium se abre igual, y
+  dentro explica qué es.
+- **La barra de abajo** (`ui/marco/barra-inferior.jsx`) es una sola pieza con dos aspectos: la del inicio, una banda verde pegada abajo; las de las
+  áreas, una píldora de papel que flota, con la pestaña en la que se está resaltada. Cada pestaña ocupa lo que mide su nombre, que va debajo del
+  dibujo. Tocar una lleva a su raíz. Período, Premium, Perfil, Ajustes y Ayuda no tienen barra dentro. Se esconde mientras un campo de texto tiene
+  el foco (`useEscribiendo`: el teclado del móvil la subiría encima), y `<main>` deja libre abajo lo que ocupa (`ALTO_BARRA`), que es también donde
+  se apoya la pastilla del entreno en curso.
+- **Cabecera** (`Header`, `ui/marco/cabecera.jsx`): la casita, el título de la pantalla (`tituloDe`) y, debajo, cómo va el guardado; en el inicio, sin
+  casita y con el día delante. Se queda fija arriba. Al cambiar de pantalla el foco va al título, para que un lector de pantalla diga dónde se está.
+  Lo que se trae a la vista con `scrollIntoView` no queda detrás de ella (`scroll-padding-top`, en `Shell`).
+  - **El guardado** (`estadoGuardado`), uno solo para los datos principales y lo que va por el motor de sincronización (R4): «Sin guardar», «Se
+    guardará al volver la conexión» (con la nube tachada), «Guardando…» o «Guardado» (`sincronizacion.md`, «Lo que ve la persona»).
 - **Aviso discreto** (`ui/comun/aviso-motor.jsx`, R4): un cambio descartado porque lo que editaba se había borrado
   en otro aparato (D-R4-2). Abajo, encima de la barra, sin tapar nada que se pueda tocar, y se va solo.
 - **Cerrar sesión** (`ui/comun/cerrar-sesion.jsx`, con una confirmación breve) está en Ajustes y, en
@@ -112,7 +122,7 @@ esperaba a que se terminara el entreno manda sobre el detalle.
   cuestionario), por si se ha entrado con otra cuenta. Lo cierra `window.signOutUser` (`auth-bootstrap.jsx`). Con
   cambios del motor aún sin enviar, la confirmación lo dice y deja esperar a que salgan o cerrar igualmente (D-R4-4).
 - **«Antes de empezar»** (`ui/onboarding/antes-de-empezar.jsx`) no es una pantalla de `PANTALLAS`: la pinta
-  `auth-bootstrap.jsx` antes de montar la app, sin cabecera, barra ni menú (`arquitectura.md`, «Cuentas»).
+  `auth-bootstrap.jsx` antes de montar la app, sin cabecera ni barra (`arquitectura.md`, «Cuentas»).
 
 ## Volver atrás
 
@@ -123,7 +133,7 @@ pila. En la base, sin nada abierto, salen de la app. Escape cierra lo mismo, per
   «atrás» cierra la última en abrirse.
   - `hayCambios`: antes de cerrarla se pregunta «¿Salir sin guardar?».
   - `cuantas`: cuántos «atrás» se come (el paso 4 del alta, tres: se vuelve de paso en paso, sin preguntar, porque lo escrito sigue ahí).
-  - `activo`: para una pieza que siempre está montada (el menú lateral) o que tarda en irse (los paneles de la nevera).
+  - `activo`: para una pieza que siempre está montada o que tarda en irse (los paneles de la nevera).
 - **Las ventanas** (`ModalShell`, `CapaCompleta`) lo hacen con `useVentana`. Si no se les dice `hayCambios`, cuenta haber escrito algo dentro con el
   teclado. Como red vale, pero no ve lo que se elige con botones ni sabe si se ha dejado como estaba: las que se rellenan lo dicen ellas, casi
   siempre con `useHaCambiado(valores)` (`ui/comun/a-medias.js`), que compara con lo que había al abrirse.
@@ -152,15 +162,14 @@ pila. En la base, sin nada abierto, salen de la app. Escape cierra lo mismo, per
 | Capa | `z-index` |
 |---|---|
 | Gimnasio dibujado de Entrenar (fijo bajo la cabecera) · sus botones | 5 · 6-7 |
-| Barra inferior · botón de cerrar sesión de la pantalla de alta (donde no hay barra) | 30 |
+| Cabecera (fija arriba) | 20 |
+| Barra de abajo · botón de cerrar sesión de la pantalla de alta (donde no hay barra) | 30 |
 | Pastilla de entreno en curso | 31 |
-| Menú lateral | 40 / 41 |
-| Sesión de entreno, `CapaCompleta`, paneles de la nevera | 45 |
+| Sesión de entreno, `CapaCompleta`, paneles de la nevera, carpeta abierta del inicio | 45 |
 | Modales y mapa de la rutina (`ui/entreno/mapa-rutina.jsx`) | 50 |
 | Aviso discreto del motor de sincronización (`ui/comun/aviso-motor.jsx`): puede llegar con cualquier capa abierta | 60 |
 | `HistoriaScreen` de `auth-bootstrap.jsx` («Por qué existe esta app») | 9999 |
 
-Las capas a pantalla completa (sesión, `CapaCompleta`, paneles de la nevera) bloquean el scroll con
+Las capas a pantalla completa (sesión, `CapaCompleta`, paneles de la nevera, carpeta) bloquean el scroll con
 `useBloqueoScroll` (`ui/comun/bloqueo-scroll.js`), un contador común. El mapa de la rutina es también a
-pantalla completa y todavía no lo usa (pendiente de la limpieza). El resto de `z-index` del código (cabecera
-2, frutero y mosca 3, desplegable de idioma 5, piezas del gimnasio 4-7, puertas 1-2) son contextos locales.
+pantalla completa y todavía no lo usa (pendiente de la limpieza). El resto de `z-index` del código (frutero y mosca 3, desplegable de idioma 5, piezas del gimnasio 4-7, puertas 1-2) son contextos locales.

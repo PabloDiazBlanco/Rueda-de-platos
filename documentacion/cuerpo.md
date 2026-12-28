@@ -218,8 +218,7 @@ Desde la versión 2 se guardan las de verdad:
     ya no se ve, y sería la única forma de borrarlo. La ventana guarda el permiso que había al abrirla: si otro aparato lo ha
     vuelto a dar, no borra y lo dice. Al abrir Ajustes se firma la retirada que se quedara a medias. Si el
     servidor no contesta en 20 s, la ventana dice que no se ha podido confirmar y se puede cerrar (el botón pasa de
-    «Cancelar» a «Cerrar», porque aquel intento sigue y ya no se puede parar); si acaba bien, sale «borrado». Con el permiso retirado, también desde otro aparato, este olvida que la última pantalla de Cuerpo fue
-    Período y no lo vuelve a recordar (`periodoRetirado`, `app.jsx`).
+    «Cancelar» a «Cerrar», porque aquel intento sigue y ya no se puede parar); si acaba bien, sale «borrado».
   - **Con un texto nuevo** (`VERSION_TEXTO_PERIODO`), el permiso sale encima del calendario, que se ve y no se toca hasta aceptarlo.
   - **Un documento dañado solo deja sin Período** (`periodo.errorLectura`), no la app. «Descargar mis datos» sí falla, como con
     cualquier otra clave: un archivo incompleto no se puede dar por completo.
