@@ -122,7 +122,7 @@ export function MenuView({ menu, onGenerate, generando, onUndo, puedeDeshacer, m
             fontFamily: FUENTE_TEXTO, fontSize: 12, fontWeight: 700,
             color: "var(--green-dark)", background: "var(--green-soft)", border: "none",
             borderRadius: 8, padding: "7px 12px", display: "flex", alignItems: "center", gap: 6,
-            flexShrink: 0, marginLeft: "auto", whiteSpace: "nowrap",
+            flexShrink: 0, whiteSpace: "nowrap",
           }}
         >
           {t(idioma, "menu.verObjetivos")}

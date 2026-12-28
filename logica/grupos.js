@@ -109,14 +109,17 @@ export function grupoDeCerrados(bloques) {
 
 // ---------- Para las pantallas ----------
 
-// Qué línea de explicación lleva la tarjeta de un grupo de proteína (la traduce la interfaz, `catalogo.grupo.linea.*`).
+// Qué línea de explicación lleva la tarjeta de un grupo (la traduce la interfaz, `catalogo.grupo.linea.*`).
 // Desde este cambio ningún grupo enseña su `distribucion` (decisión de Pablo, D4: las de sus grupos se quedaban mal en
 // cuanto cambiaba algo del grupo): todos llevan una de estas, que siempre dicen lo que hace el menú:
+// - "cerrado": el de platos cerrados. El menú sortea por el porcentaje y evita el de la última vez y los que ya han salido, mientras quede
+//   otro (menu-generador.js, paso 1). Vale con cualquier número de veces;
 // - "semanal": «Distinto cada semana», también sin platos todavía;
 // - "faltanNumeros": tiene patrón, pero a algún plato le faltan sus números: el menú cae a las veces;
 // - "unaVez": 1 vez cada 2 semanas (sale uno, por peso, sin repetir el de la vez anterior: lastPicksFromHistory);
 // - "veces": 2 veces o más (cada vez se sortea uno por su peso).
 export function lineaDelGrupo(bloque, ingredientes) {
+  if (esObjeto(bloque) && bloque.category === "cerrado") return "cerrado";
   if (tienePatron(bloque)) {
     const hayPlatos = platosDelGrupo(ingredientes, bloque.id).length > 0;
     return hayPlatos && !usaPatron(bloque, ingredientes) ? "faltanNumeros" : "semanal";

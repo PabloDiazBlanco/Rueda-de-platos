@@ -109,7 +109,7 @@ function grupoRegla() {
       },
       {
         // La línea de la tarjeta: con patrón y sin platos, «semanal»; con patrón y un plato sin números, «faltanNumeros»;
-        // completo, «semanal»; 1 vez, «unaVez»; 3, «veces». El número de cada plato: con patrón, sus dos números (o null,
+        // completo, «semanal»; 1 vez, «unaVez»; 3, «veces»; el de cerrados, la suya, salga las veces que salga. El número de cada plato: con patrón, sus dos números (o null,
         // «—»); sin patrón, el peso (0 sin peso o si no es un número, como cuenta el sorteo). El estado del editor lleva todos
         // los platos del grupo, también los inactivos. Los totales de cada semana no cuentan un plato sin números ni uno mal
         // formado: 2 + 0 y 1 + 1. El grupo de cerrados es el primero de esa carpeta.
@@ -118,7 +118,7 @@ function grupoRegla() {
           const S = { id: "g", weeklyPattern: [{ counts: [] }, { counts: [] }] };
           const conUno = [{ id: "p", blockId: "g", vecesSemanas: [1, 0] }];
           const conOtro = [...conUno, { id: "h", blockId: "g" }];
-          const lineas = [lineaDelGrupo(S, []), lineaDelGrupo(S, conOtro), lineaDelGrupo(S, conUno), lineaDelGrupo({ id: "g", cicloFrecuencia: 1 }, []), lineaDelGrupo({ id: "g", cicloFrecuencia: 3 }, [])].join(",");
+          const lineas = [lineaDelGrupo(S, []), lineaDelGrupo(S, conOtro), lineaDelGrupo(S, conUno), lineaDelGrupo({ id: "g", cicloFrecuencia: 1 }, []), lineaDelGrupo({ id: "g", cicloFrecuencia: 3 }, []), lineaDelGrupo({ category: "cerrado", cicloFrecuencia: 1 }, []), lineaDelGrupo({ category: "cerrado", cicloFrecuencia: 4 }, [])].join(",");
           const nums = [numeroDelPlato(S, { vecesSemanas: [2, 1] }), numeroDelPlato(S, {}), numeroDelPlato({ id: "g" }, { peso: 3 }), numeroDelPlato({ id: "g" }, {}), numeroDelPlato({ id: "g" }, { peso: "x" })];
           const editor = estadoEditorGrupo(POLLO, [PICADA, { id: "o", blockId: "otro" }, { ...HAMB, active: false }]);
           return comparar(
@@ -127,7 +127,7 @@ function grupoRegla() {
               cerrados: grupoDeCerrados([{ id: "a", category: "proteina" }, { id: "c1", category: "cerrado" }, { id: "c2", category: "cerrado" }]).id, sinCerrados: grupoDeCerrados([]),
             },
             {
-              lineas: "semanal,faltanNumeros,semanal,unaVez,veces",
+              lineas: "semanal,faltanNumeros,semanal,unaVez,veces,cerrado,cerrado",
               nums: json([{ semanas: [2, 1] }, { semanas: null }, { peso: 3 }, { peso: 0 }, { peso: 0 }]),
               editor: canon({ name: "Pollo", cicloFrecuencia: 4, semanal: true, platos: { p: { peso: 3, vecesSemanas: [2, 1] }, h: { peso: 1, vecesSemanas: [0, 1] } } }),
               totales: json([2, 2]), cerrados: "c1", sinCerrados: null,

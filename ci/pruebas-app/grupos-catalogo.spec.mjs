@@ -90,6 +90,7 @@ test("Grupos, pruebas 11 y 12: platos cerrados sin grupo, un grupo de proteína 
   await boton(a, "Guardar").click();
   for (const pagina of [a, b]) {
     await expect(pagina.getByText("Grupo · 1× cada 2 semanas", { exact: true })).toBeVisible({ timeout: LLEGA_EN });
+    await expect(pagina.getByText("Cada vez que le toca al grupo, se sortea cuál de sus platos sale, según su porcentaje y procurando no repetir.")).toBeVisible();
     await expect(pagina.getByText("Prueba cerrado", { exact: true })).toBeVisible();
     await expect(boton(pagina, "Añadir plato cerrado")).toBeVisible();
   }
