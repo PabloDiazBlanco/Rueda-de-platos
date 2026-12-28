@@ -9,7 +9,10 @@
 // - `volverA(destino, params)`: la propia pantalla al terminar (guardar una rutina, borrar un entreno). No pregunta: en ese instante el formulario
 //   aún cuenta como «a medias». Si mientras tanto se ha ido a otra (borrar un entreno espera a la red), no hace nada: se llevaría a la persona de
 //   donde esté, y con ella lo que tenga a medias.
-// Los tres primeros preguntan si hay algo a medias (ui/comun/a-medias.js).
+// - `abrirLoGuardado(destino, params)`: lo que se acaba de guardar en una capa que tapaba la pantalla (el entreno en curso). Debajo sigue la
+//   pantalla de antes, quizá con una rutina a medias: por eso sí pregunta. Como `volverA`, nada si ya se ha ido a otra: un aviso que esperaba a que
+//   se terminara el entreno se atiende al cerrarse la capa, y su pantalla manda sobre el detalle.
+// Todos menos `volverA` preguntan si hay algo a medias (ui/comun/a-medias.js).
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as pasos from "pila-navegacion";
 import { BASE, antepasadosDe, tituloDe } from "../marco/navegacion.js";
@@ -55,6 +58,7 @@ export function useNavegacion(enLaApp) {
   // Nadie se ha movido desde que se pintó lo que ahora termina.
   const sigueAhi = () => ahora.current.visita === vista.visita;
   const volverA = (destino, params) => mover((pila) => (sigueAhi() ? pasos.volverA(pila, destino, params, antepasadosDe(destino)) : pila));
+  const abrirLoGuardado = (destino, params) => pedir((pila) => (sigueAhi() ? pasos.empezar(pila, destino, params, antepasadosDe(destino)) : pila));
   const volver = () => pedir(pasos.volver);
 
   const pasosAbiertos = usePasosAbiertos();
@@ -95,7 +99,7 @@ export function useNavegacion(enLaApp) {
     destino, params, enLaBase, recordado, visita: vista.visita,
     // El título de la pantalla de debajo, o null si debajo solo está la base: para volver a ella está la barra.
     flecha: vista.pila.length > 2 ? tituloDe(vista.pila[vista.pila.length - 2].destino) : null,
-    empezar, entrar, volver, volverA,
+    empezar, entrar, volver, volverA, abrirLoGuardado,
     pregunta: pregunta && {
       seguir: () => setPregunta(null),
       salir: () => { setPregunta(null); pregunta.salir(); },

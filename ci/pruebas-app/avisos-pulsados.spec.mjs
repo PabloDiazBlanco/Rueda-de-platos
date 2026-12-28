@@ -206,7 +206,26 @@ test("Un aviso pulsado con algo a medio escribir espera a que se cierre, y no se
   await sigueAhi(() => expect(nota).toHaveValue("Bien"));
   await boton(a, "Volver").click();
   await enPeso(a);
-  await expect(a.getByRole("button", { name: /^Volver al entreno/ })).toBeVisible();
+  const pastilla = a.getByRole("button", { name: /^Volver al entreno/ });
+  await expect(pastilla).toBeVisible();
+  //    Y si se guarda, también: el aviso manda sobre el detalle del entreno, que se abriría a la vez.
+  await irA(a, "Historial");
+  await pastilla.click();
+  await boton(a, "Añadir ejercicio").click();
+  if (await boton(a, "Buscar").isVisible()) await boton(a, "Buscar").click();
+  await a.getByRole("button", { name: /^Press de banca con barra/ }).first().click();
+  await boton(a, "Añadir (1)").click();
+  await a.getByLabel("kg · 1").fill("60");
+  await a.getByLabel("reps · 1").fill("8");
+  await a.getByRole("button", { name: "Marcar serie como hecha" }).first().click();
+  await boton(a, "Terminar").first().click();
+  await nota.fill("Bien");
+  await llegaYSeToca(PESAJE);
+  await sigueAhi(() => expect(nota).toHaveValue("Bien"));
+  await boton(a, "Guardar entreno").click();
+  await enPeso(a);
+  await sigueAhi(() => enPeso(a));
+  await expect(pastilla).toHaveCount(0);
 
   await aparatos.comprobarAlFinal();
 });

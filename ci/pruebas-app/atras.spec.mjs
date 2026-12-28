@@ -282,6 +282,23 @@ test("Lo que termina con otra cosa a medias en pantalla no se la lleva", async (
   await boton(a, "Salir").click();
   await enLaPestana(a, "Historial");
   await expect(a.getByText("Ningún entreno este mes.")).toBeVisible();
+
+  // Terminar el entreno en curso con la rutina debajo: el entreno queda guardado, y antes de abrir su detalle se pregunta.
+  await empezarConUnaSerie(a);
+  await boton(a, "Minimizar").click();
+  await rutinaAMedias(a);
+  await nombre.blur();
+  const pastilla = a.getByRole("button", { name: /^Volver al entreno/ });
+  await pastilla.click();
+  await guardarEntreno(a);
+  await expect(pregunta(a)).toBeVisible();
+  await boton(a, "Seguir aquí").click();
+  await expect(nombre).toHaveValue("Pierna");
+  await expect(pastilla).toHaveCount(0);
+  await boton(a, "Guardar").click();
+  await expect(a.getByText("Pierna", { exact: true })).toBeVisible();
+  await boton(a, "Historial").click();
+  await expect(a.getByText("1 entreno este mes")).toBeVisible();
   await aparatos.comprobarAlFinal();
 });
 

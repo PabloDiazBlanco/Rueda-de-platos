@@ -277,7 +277,7 @@ export default function RuedaDePlatos() {
 
       {/* El entreno en curso: una capa a pantalla completa encima de cualquier pantalla (ver
           ui/entreno/sesion.jsx); al minimizarla queda la pastilla. */}
-      {entreno.sesionVisible && <SesionEnCurso entreno={entreno} idioma={idioma} onFicha={(id) => entrar("entreno-ejercicio", { id })} onGuardado={(s) => volverA("entreno-sesion", { id: s.id, inicio: s.inicio })} />}
+      {entreno.sesionVisible && <SesionEnCurso entreno={entreno} idioma={idioma} onFicha={(id) => entrar("entreno-ejercicio", { id })} onGuardado={(s) => nav.abrirLoGuardado("entreno-sesion", { id: s.id, inicio: s.inicio })} />}
 
       {nav.pregunta && <SalirSinGuardar onSeguir={nav.pregunta.seguir} onSalir={nav.pregunta.salir} idioma={idioma} />}
     </Shell>
