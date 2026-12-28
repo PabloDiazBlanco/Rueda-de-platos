@@ -17,7 +17,8 @@
 // repetir a nadie, que no tratan más de unas pocas cuentas a la vez y que, si falta el índice de la consulta,
 // siguen leyendo todos los buzones como antes (el emulador no exige índices: ese error se simula). Y los datos de
 // pesaje en el buzón (tanda B, M2): con ellos, el recordatorio decide sin abrir `data-v1`; sin ellos (buzón de una
-// app sin actualizar, o con un dato raro), lo abre como antes; y los dos caminos deciden igual.
+// app sin actualizar, o con un dato raro), lo abre como antes; y los dos caminos deciden igual. Y que el de pesaje solo
+// sale con Premium, mirándolo solo en quien ese día lo recibiría.
 
 const { describe, it, before, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
@@ -118,12 +119,20 @@ const ESCALA_DE_SERIE = { ...ESCALA };
 // ---------- Datos de prueba ----------
 const HACE_UN_RATO = Timestamp.fromDate(new Date("2026-11-03T18:00:00Z"));
 // Se escriben con docOriginal para que no cuenten como lecturas de las funciones.
-const ponerBuzon = (uid, datos, id = "push") =>
-  docOriginal(`users/${uid}/avisos/${id}`).set({
+const ponerBuzon = async (uid, datos, id = "push") => {
+  // Quien tiene el recordatorio de pesaje tiene también Premium, salvo que la prueba lo cambie después (ponerPremium).
+  if (datos.pesaje) await ponerPremium(uid, { active: true });
+  await docOriginal(`users/${uid}/avisos/${id}`).set({
     idioma: "es", pesaje: false, descongelar: false, tokens: [], actualizado: HACE_UN_RATO, ...datos,
   });
+};
+// La ficha de la cuenta, como la deja el webhook de Stripe; con `null`, sin ficha (nunca se ha acercado a Stripe).
+const ponerPremium = (uid, premium) => (premium ? docOriginal(`users/${uid}`).set({ premium }) : docOriginal(`users/${uid}`).delete());
 const ponerDatos = (uid, datos) => docOriginal(`users/${uid}/keys/rueda-de-platos:data-v1`).set({ value: JSON.stringify(datos) });
 const ponerTokenDeAntes = (uid, token) => docOriginal(`users/${uid}/keys/rueda-de-platos:push-token-v1`).set({ value: token });
+// De quién se han abierto los datos (`data-v1`) y de quién, la ficha con su Premium.
+const datosAbiertos = () => lecturas.filter((l) => l.includes("/keys/")).map((l) => l.split("/")[1]).sort();
+const fichasLeidas = () => lecturas.filter((l) => /^users\/[^/]+$/.test(l)).map((l) => l.split("/")[1]).sort();
 const leerBuzon = async (uid) => (await docOriginal(`users/${uid}/avisos/push`).get()).data();
 
 // Seguimiento de peso como lo guarda la app: 3 veces por semana (lunes, miércoles y viernes), sin pausas ni pesadas.
@@ -282,8 +291,9 @@ describe("Recordatorio de pesaje", () => {
     assert.deepEqual(enviados[0].webpush, { notification: { tag: "recordatorio-pesaje", renotify: true } });
     assert.deepEqual(enviados[0].data, { tag: "recordatorio-pesaje" });
 
-    const datosLeidos = lecturas.filter((l) => l.startsWith("users/")).map((l) => l.split("/")[1]).sort();
+    const datosLeidos = datosAbiertos();
     assert.deepEqual(datosLeidos, ["ana", "bea", "carla", "dani", "eva", "fede"]);
+    assert.deepEqual(fichasLeidas(), ["ana"]); // su Premium, solo a quien le toca
     assert.deepEqual(lecturas.filter((l) => l.startsWith("todas las cuentas")), ["todas las cuentas: avisos"]);
   });
 
@@ -362,7 +372,7 @@ describe("Escala (tanda B, M3): solo los buzones con el aviso, por páginas y un
       { filtro: "pesaje EQUAL true", documentos: 0 },
     ]);
     // Los datos solo de quien tiene el recordatorio: los de «eva» ni se abren.
-    const datosLeidos = lecturas.filter((l) => l.startsWith("users/")).map((l) => l.split("/")[1]).sort();
+    const datosLeidos = datosAbiertos();
     assert.deepEqual(datosLeidos, ["ana", "bea", "carla", "dani"]);
     assert.ok(registro.some((r) => r.texto ===
       "Recordatorio de pesaje: 4 candidato(s) con el recordatorio activado (0 decidido(s) con el buzón y 4 abriendo sus datos)"));
@@ -534,8 +544,8 @@ describe("Recordatorio de pesaje con los datos en el buzón (tanda B, M2)", () =
     assert.deepEqual(enviados.map((m) => m.tokens.join("+")).sort(), ["ana-1+ana-2", "gema-1"]);
     const deAna = enviados.find((m) => m.tokens[0] === "ana-1");
     assert.match(deAna.notification.body, /^Hoxe/);
-    // Ni un `data-v1`: solo la búsqueda de los buzones.
-    assert.deepEqual(lecturas, ["todas las cuentas: avisos"]);
+    // Ni un `data-v1`: solo la búsqueda de los buzones y la ficha (Premium) de las dos a las que les toca.
+    assert.deepEqual([...lecturas].sort(), ["todas las cuentas: avisos", "users/ana", "users/gema"]);
     const motivos = registro.map((r) => r.texto);
     for (const linea of [
       "bea: ya registrado hoy, se omite (según el buzón)",
@@ -573,7 +583,7 @@ describe("Recordatorio de pesaje con los datos en el buzón (tanda B, M2)", () =
     await sendWeighInReminders.run(MIERCOLES);
 
     assert.deepEqual(enviados.map((m) => m.tokens[0]).sort(), ["fede-1", "hugo-1", "juan-1", "kike-1"]);
-    const datosLeidos = lecturas.filter((l) => l.startsWith("users/")).map((l) => l.split("/")[1]).sort();
+    const datosLeidos = datosAbiertos();
     assert.deepEqual(datosLeidos, ["fede", "hugo", "ines", "juan", "lola"]);
     const motivos = registro.map((r) => r.texto);
     assert.ok(motivos.includes("ines: ciclo de peso en pausa, se omite (según sus datos)"));
@@ -632,5 +642,108 @@ describe("Recordatorio de pesaje con los datos en el buzón (tanda B, M2)", () =
     await sendWeighInReminders.run({ scheduleTime: "2026-11-05T08:00:00.000Z" });
     assert.deepEqual(avisados("-d"), ["dosPorSemana"]);
     assert.deepEqual(avisados("-b"), avisados("-d"));
+  });
+});
+
+describe("Recordatorio de pesaje: solo con Premium", () => {
+  const conPeso = (cambios = {}) => ({ pesaje: true, pesoVecesSemana: 3, pesoPausado: false, ultimaPesada: null, ...cambios });
+  const avisados = () => enviados.map((m) => m.tokens[0]).sort();
+  // Hace que leer la ficha de estas cuentas falle; el resto va al emulador como siempre.
+  async function sinPoderLeer(uids, accion) {
+    const docAntes = db.doc;
+    db.doc = (ruta) => {
+      const ref = docAntes(ruta);
+      if (!uids.some((uid) => ruta === `users/${uid}`)) return ref;
+      return { get: async () => { throw Object.assign(new Error("14 UNAVAILABLE simulado"), { code: 14 }); } };
+    };
+    try {
+      await accion();
+    } finally {
+      db.doc = docAntes;
+    }
+  }
+
+  it("con Premium llega; sin él, caducado, pendiente de cobro o con una ficha solo de cuotas, no", async () => {
+    // Por los dos caminos: «-b» con los datos en el buzón y «-d» abriendo `data-v1` (buzón de antes).
+    const casos = {
+      activo: { active: true, pendiente: false, subscriptionId: "sub_1" },
+      nunca: null,
+      caducado: { active: false, pendiente: false, stripeCustomerId: "cus_1", subscriptionId: "sub_2" },
+      pendiente: { active: false, pendiente: true, subscriptionId: "sub_3" },
+    };
+    for (const [nombre, premium] of Object.entries(casos)) {
+      await ponerBuzon(`${nombre}-b`, conPeso({ tokens: [`${nombre}-b`] }));
+      await ponerBuzon(`${nombre}-d`, { pesaje: true, tokens: [`${nombre}-d`] });
+      await ponerDatos(`${nombre}-d`, { perfil: { notificacionesPush: true }, pesoTracking: peso() });
+      await ponerPremium(`${nombre}-b`, premium);
+      await ponerPremium(`${nombre}-d`, premium);
+    }
+    await ponerBuzon("cuotas", conPeso({ tokens: ["cuotas"] }));
+    await docOriginal("users/cuotas").set({ usoFotos: { mes: "2026-11", contador: 1 } });
+
+    await sendWeighInReminders.run(MIERCOLES);
+
+    assert.deepEqual(avisados(), ["activo-b", "activo-d"]);
+    const motivos = registro.map((r) => r.texto);
+    for (const uid of ["nunca-b", "caducado-d", "pendiente-b", "cuotas"]) assert.ok(motivos.includes(`${uid}: sin Premium, se omite`), uid);
+    assert.equal(registro.filter((r) => r.nivel !== "info").length, 0);
+  });
+
+  it("se mira solo a quien hoy lo recibiría", async () => {
+    await ponerBuzon("ana", conPeso({ tokens: ["ana-1"] }));
+    await ponerBuzon("bea", conPeso({ ultimaPesada: "2026-11-04", tokens: ["bea-1"] })); // ya se ha pesado
+    await ponerBuzon("carla", conPeso({ pesoPausado: true, tokens: ["carla-1"] }));
+    await ponerBuzon("dani", conPeso({ pesoVecesSemana: 2, tokens: ["dani-1"] })); // hoy no le toca
+    await ponerBuzon("eva", conPeso({ tokens: [] })); // sin aparatos
+
+    await sendWeighInReminders.run(MIERCOLES);
+
+    assert.deepEqual(avisados(), ["ana-1"]);
+    assert.deepEqual(fichasLeidas(), ["ana"]);
+  });
+
+  it("no apaga nada: el buzón se queda igual y, si se hace Premium, el aviso vuelve solo", async () => {
+    await ponerBuzon("ana", conPeso({ tokens: ["ana-1"] }));
+    await ponerPremium("ana", null);
+    const antes = await leerBuzon("ana");
+
+    await sendWeighInReminders.run(MIERCOLES);
+    assert.deepEqual(avisados(), []);
+    assert.deepEqual(await leerBuzon("ana"), antes);
+    assert.equal((await docOriginal("users/ana").get()).exists, false); // tampoco le crea ficha
+
+    await ponerPremium("ana", { active: true });
+    await sendWeighInReminders.run({ scheduleTime: "2026-11-06T08:00:00.000Z" }); // el viernes
+    assert.deepEqual(avisados(), ["ana-1"]);
+  });
+
+  it("si no se puede leer si tiene Premium, se le avisa: es un WARNING, y las demás cuentas siguen igual", async () => {
+    for (const uid of ["ana", "bea", "carla"]) await ponerBuzon(uid, conPeso({ tokens: [`${uid}-1`] }));
+    await ponerPremium("carla", null);
+
+    await sinPoderLeer(["ana"], () => sendWeighInReminders.run(MIERCOLES));
+
+    assert.deepEqual(avisados(), ["ana-1", "bea-1"]);
+    assert.deepEqual(registro.filter((r) => r.nivel !== "info"), [
+      { nivel: "warn", texto: "ana: no se ha podido leer si tiene Premium; se le avisa igualmente" },
+    ]);
+  });
+
+  it("si no se puede leer de nadie, además una sola línea ERROR al final, que es la que manda el correo", async () => {
+    for (const uid of ["ana", "bea"]) await ponerBuzon(uid, conPeso({ tokens: [`${uid}-1`] }));
+
+    await sinPoderLeer(["ana", "bea"], () => sendWeighInReminders.run(MIERCOLES));
+
+    assert.deepEqual(avisados(), ["ana-1", "bea-1"]);
+    assert.deepEqual(registro.filter((r) => r.nivel === "error").map((r) => r.texto), [
+      "Recordatorio de pesaje: no se ha podido leer de nadie si tiene Premium (2 cuenta(s)); se les ha avisado sin saberlo",
+    ]);
+  });
+
+  it("el aviso para descongelar no cambia: llega sin Premium y sin mirar la ficha", async () => {
+    await ponerBuzon("ana", { descongelar: true, tokens: ["ana-1"] });
+    await sendDefrostReminders.run(MIERCOLES);
+    assert.deepEqual(avisados(), ["ana-1"]);
+    assert.deepEqual(lecturas, ["todas las cuentas: avisos"]);
   });
 });
