@@ -3,7 +3,7 @@
 // quien usa lector de pantalla se lo dice el nombre del botón («¿Qué tengo?, hay algo que se acaba»). La carpeta cerrada (ui/inicio/carpeta.jsx)
 // usa las mismas piezas.
 import React from "react";
-import { t } from "i18n";
+import { t, tSinCortes } from "i18n";
 import { FUENTE_TEXTO } from "../estilos.js";
 import { Dibujo, DibujoCandado } from "./dibujos.jsx";
 import { COLOR_AVISO, COLOR_ICONO, SOMBRA } from "./tema.js";
@@ -13,7 +13,7 @@ export const LADO = 62;
 // El nombre tal como se lee en voz alta. Algunos llevan un guion opcional, para partirse por donde toca, que ahí sobra.
 export function nombreHablado(etiqueta, { carpeta, acceso, candado, aviso }, idioma) {
   return [
-    t(idioma, etiqueta).replace(/\u00AD/g, ""),
+    tSinCortes(idioma, etiqueta),
     carpeta && t(idioma, "inicio.carpeta"),
     acceso && t(idioma, "inicio.accesoDirecto"),
     candado && t(idioma, "inicio.esPremium"),

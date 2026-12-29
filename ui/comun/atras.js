@@ -46,6 +46,9 @@ export function cerrarLaUltima(preguntar) {
   return true;
 }
 
+// ¿Hay algo abierto ahora mismo? Para quien lo pregunta en un gesto y no al pintar.
+export const hayAlgoAbierto = () => piezas.length > 0;
+
 const escuchar = (avisar) => {
   oyentes.add(avisar);
   return () => oyentes.delete(avisar);

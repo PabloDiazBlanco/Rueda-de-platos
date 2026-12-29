@@ -64,7 +64,7 @@ const camino = (destino) => [...antepasadosDe(destino).slice(1), destino];
 const otrasDe = (idioma, clave, destino) =>
   [...camino(destino).map((d) => filaDe(idioma, d)), t(idioma, "ajustes.buscar." + clave), ...(clave === "idioma" ? IDIOMAS_DISPONIBLES.map((i) => i.label) : [])].join(" ");
 
-// El índice para `buscarAjuste` (logica/buscar-ajuste.js), en un idioma. `hay`: `{ avisosSinLlegar, periodo, perfil }`.
+// El índice para `buscarPorPalabras` (logica/buscar-por-palabras.js), en un idioma. `hay`: `{ avisosSinLlegar, periodo, perfil }`.
 export const indiceEn = (idioma, hay) =>
   Object.entries(AJUSTES)
     .filter(([, { solo }]) => !solo || hay[solo])

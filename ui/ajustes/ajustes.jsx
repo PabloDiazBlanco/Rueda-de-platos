@@ -2,35 +2,31 @@
 // La portada de Ajustes: el buscador, «Tu perfil» y los apartados, cada uno en su archivo de esta carpeta y con su destino (ui/marco/navegacion.js).
 // En los apartados no hay botón de guardar, a diferencia de Perfil: cada ajuste se aplica al tocarlo.
 import React from "react";
-import { buscarAjuste } from "buscar-ajuste";
+import { buscarPorPalabras } from "buscar-por-palabras";
 import { t } from "i18n";
 import { AvatarChibi, avatarDePerfil } from "../comun/avatar.jsx";
-import { Buscador } from "../comun/buscador.jsx";
+import { Buscador, cuantosHay } from "../comun/buscador.jsx";
 import { useRecordado } from "../comun/recordado.js";
 import { Dibujo } from "../inicio/dibujos.jsx";
 import { Apartado, FilaEntra, Grupo } from "./filas.jsx";
 import { idiomaPuesto } from "./idioma.jsx";
 import { filaDe, indiceEn } from "./indice.js";
-import { avisoDeEsteAparato } from "./notificaciones.jsx";
-import { hayPeriodoQueRetirar, useCompletarRetirada } from "./periodo.jsx";
+import { useCompletarRetirada } from "./periodo.jsx";
+import { ajustesQueHay } from "./que-hay.js";
+
+const CUANTOS = { nada: "ajustes.sinResultados", uno: "ajustes.encontradoUno", varios: "ajustes.encontrados" };
 
 export function AjustesView({ perfil, periodo, entrar, idioma }) {
   const [texto, setTexto] = useRecordado("busqueda", ""); // al volver de un resultado, los demás siguen ahí
   useCompletarRetirada(periodo);
   const buscando = !!texto.trim();
-  const hay = { avisosSinLlegar: !!avisoDeEsteAparato(perfil), periodo: hayPeriodoQueRetirar(periodo), perfil: !!perfil };
-  const encontrados = buscando ? buscarAjuste(texto, indiceEn(idioma, hay)) : [];
+  const encontrados = buscando ? buscarPorPalabras(texto, indiceEn(idioma, ajustesQueHay(perfil, periodo))) : [];
   return (
     <Apartado>
-      <Buscador texto={texto} onCambio={setTexto} nombre={t(idioma, "ajustes.buscador")} resumen={buscando ? cuantosHay(encontrados.length, idioma) : ""} />
+      <Buscador texto={texto} onCambio={setTexto} nombre={t(idioma, "ajustes.buscador")} resumen={buscando ? cuantosHay(encontrados.length, CUANTOS, idioma) : ""} />
       {buscando ? <Resultados encontrados={encontrados} entrar={entrar} idioma={idioma} /> : <Portada perfil={perfil} entrar={entrar} idioma={idioma} />}
     </Apartado>
   );
-}
-
-function cuantosHay(n, idioma) {
-  if (!n) return t(idioma, "ajustes.sinResultados");
-  return n === 1 ? t(idioma, "ajustes.encontradoUno") : t(idioma, "ajustes.encontrados", { n });
 }
 
 function Resultados({ encontrados, entrar, idioma }) {

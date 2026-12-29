@@ -73,7 +73,13 @@ export function Shell({ fondo = "var(--paper)", enInicio, children }) {
         /* Y la página, lo que mida él: los 100vh que piden estos tres en index.html son más de lo que se ve, y dejarían deslizarla (ui/inicio/medida.js). */
         html.en-el-inicio, html.en-el-inicio body, html.en-el-inicio #root { min-height: 0; }
         /* Solo donde se sabe lo que se ve de verdad: si no, el pie podría quedar escondido, y habrá que poder llegar a él. */
-        @supports (height: 100dvh) { html.inicio-quieto { overflow: hidden; } }
+        @supports (height: 100dvh) {
+          html.inicio-quieto { overflow: hidden; }
+          /* Un dedo a lo alto no desplaza nada: abre el buscador de apps (ui/comun/deslizar.js). La pista de las ventanas se desplaza de lado por su cuenta, y
+             lo que se desplaza no hereda esto de lo de fuera. */
+          html.inicio-quieto:not(.ampliada) :is(.marco-inicio, .pista-inicio) { touch-action: pan-x pinch-zoom; }
+        }
+        html:not(.ampliada) .franja-buscador { touch-action: pan-x pinch-zoom; }
         /* Lo que cada pantalla deja a los lados. */
         main { --margen: 22px; }
         @media (max-width: 480px) { main { --margen: 14px; } }

@@ -1,7 +1,7 @@
 // ---------- ui/ajustes/compartir.jsx ----------
 // Ayuda (escribirnos un correo) y, desde ella, Compartir la app.
 import React, { useState } from "react";
-import { Sparkles, AlertCircle, Link2, Share2, Mail, Lightbulb, Globe, Lock, Dumbbell } from "lucide-react";
+import { Sparkles, AlertCircle, Link2, Share2, Mail, Lightbulb, Globe, Lock, Dumbbell, Search } from "lucide-react";
 import { t } from "i18n";
 import { TarjetaFila } from "../comun/tarjetas.jsx";
 import { FUENTE_TEXTO, FUENTE_MONO } from "../estilos.js";
@@ -88,7 +88,9 @@ const FEEDBACK_CATEGORIAS = [
 // `ejercicio` (opcional): { id, nombre } cuando se llega desde la ficha de un ejercicio («¿Datos erróneos
 // o que faltan?»). Entonces sale arriba una tarjeta destacada que abre el correo con el ejercicio, su id y
 // el idioma ya escritos, para no tener que preguntar «¿cuál?». No abre el correo sola: lo decide el usuario.
-export function FeedbackView({ idioma, ejercicio, onCompartir }) {
+//
+// `onBuscar(clic)`: abre el buscador de apps. Este es el único sitio donde se cuenta que existe, y desde donde lo abre quien no puede deslizar el dedo.
+export function FeedbackView({ idioma, ejercicio, onBuscar, onCompartir }) {
   function abrirCorreo(key, claveCuerpo, vars) {
     const asunto = encodeURIComponent(t(idioma, `feedback.${key}.asunto`));
     const cuerpo = encodeURIComponent(t(idioma, claveCuerpo || `feedback.${key}.cuerpo`, vars));
@@ -140,6 +142,7 @@ export function FeedbackView({ idioma, ejercicio, onCompartir }) {
         {t(idioma, "feedback.correoVisible", { correo: "draftedfood@gmail.com" })}
       </div>
       <div style={{ maxWidth: 480 }}>
+        <TarjetaFila icono={Search} titulo={t(idioma, "buscador.nombre")} detalle={t(idioma, "buscador.ayuda")} onClick={onBuscar} />
         <TarjetaFila icono={Share2} titulo={t(idioma, "pantalla.compartir")} detalle={t(idioma, "pantalla.compartir.desc")} onClick={onCompartir} />
       </div>
     </>

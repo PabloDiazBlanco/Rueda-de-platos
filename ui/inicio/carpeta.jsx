@@ -6,6 +6,7 @@ import React, { useEffect, useRef } from "react";
 import { t } from "i18n";
 import { useAtras } from "../comun/atras.js";
 import { useBloqueoScroll } from "../comun/bloqueo-scroll.js";
+import { darLaVuelta } from "../comun/tabulador.js";
 import { FUENTE_TITULOS } from "../estilos.js";
 import { BotonDelInicio, CuadroDeColor, Icono, LADO, PuntoRojo } from "./icono.jsx";
 import { COLOR_CARPETA, SOMBRA } from "./tema.js";
@@ -31,16 +32,6 @@ export function CarpetaCerrada({ carpeta, iconos, marcasDe, fondo, orden, idioma
       {aviso && <PuntoRojo fondo={fondo} fuera={4} />}
     </BotonDelInicio>
   );
-}
-
-// El tabulador da vueltas dentro de la hoja: lo de detrás está tapado.
-function darLaVuelta(e, hoja) {
-  if (e.key !== "Tab") return;
-  const botones = [...hoja.querySelectorAll("button")];
-  const [salida, entrada] = e.shiftKey ? [botones[0], botones[botones.length - 1]] : [botones[botones.length - 1], botones[0]];
-  if (document.activeElement !== salida && !(e.shiftKey && document.activeElement === hoja)) return;
-  e.preventDefault();
-  entrada.focus();
 }
 
 // `boton`: el de la carpeta, de donde crece la hoja.
