@@ -483,7 +483,11 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
   que el icono que se lleva no baile entre dos sitios, píxel a píxel; mantener y arrastrar de un tirón con tres ventanas, y seguir de una a otra desde el
   borde; los toques que no tienen que hacer nada (dos dedos quietos, soltar en su sitio, el menú del móvil); y el acceso que otro aparato quita mientras se
   lleva en el dedo. Chrome no le dice a la página que un dedo se ha movido hasta los 15 px: con menos, una prueba con el dedo no arrastra nada.
-- Las cuatro comparten `ayudas-ventanas.mjs`, y las dos de ordenar, `ayudas-ordenar.mjs`. La app no tiene tantos iconos que poner: los que faltan los añade la prueba a `navegacion.js` al servirlo, y por
+- `buscador.spec.mjs` (`navegacion.md`, «El buscador»): se abre al soltar el dedo y «atrás» lo cierra sin salir; ni a medias, ni cancelado, ni de lado, ni con la
+  pantalla ampliada, una carpeta abierta u ordenando; cómo se cierra; de «kilos» a cambiar la unidad; «Lo más usado», también al recargar; la rueda, el
+  teclado, y el móvil tumbado. **El primer gesto se hace sin haber mirado la página**: `page.evaluate`, los localizadores y las fotos de la traza la dan por
+  tocada, y la prueba saldría bien con un gesto que en un móvil no vale. Por eso va en una pestaña abierta con la traza parada, y lo cuenta ella por la consola.
+- Las cinco comparten `ayudas-ventanas.mjs`, y las dos de ordenar, `ayudas-ordenar.mjs`. La app no tiene tantos iconos que poner: los que faltan los añade la prueba a `navegacion.js` al servirlo, y por
   eso van sin service worker.
 - `explicaciones.spec.mjs` (`navegacion.md`, «Las explicaciones»): la nota se quita con la ×, no vuelve al recargar y el «?» la trae desde el final de
   una lista larga; a dónde va el foco cada vez, también con el teclado; en Peso, que lo que cuida de la salud no se va con ella; y a 320 px, que cada

@@ -12,6 +12,9 @@ Léelo antes de tocar `ui/inicio/` (el inicio y sus carpetas), `ui/marco/` (nave
   está), `parada.js` (que la pista se pare en ella), `puntos.jsx` (los puntos de debajo), `carpeta.jsx` (cerrada y abierta), `icono.jsx` (el icono, el
   punto rojo y el candado), `dibujos.jsx` y `trazos.js` (los dibujos, los del boceto), `tema.js` (sus colores) y `fondos.js` (los ocho fondos). Y para
   ordenarlo, `ordenar.jsx` (lo que solo se ve entonces), `arrastre.js` (los gestos) y `anadir-acceso.jsx` (la hoja de los accesos directos).
+- El buscador de apps: `ui/inicio/panel-buscar.jsx` (lo que se ve), `indice.js` (qué hay en él), `boton-buscar.jsx` (el botón que no se ve),
+  `ui/estado/buscador.js` (`useBuscador`: cuándo se abre), `ui/comun/deslizar.js` con `logica/gestos.js` (el dedo y la rueda), y `ui/estado/mas-usado.js` con
+  `logica/mas-usado.js`. Abajo, «El buscador».
 - `logica/inicio-disposicion.js` (qué iconos se pintan y dónde, con lo guardado, en qué páginas, y cómo se mueven), `logica/apariencia-operaciones.js`
   (cómo se guarda), `ui/estado/apariencia.js` (`useApariencia`) y `ui/estado/ordenar.js` (`useOrdenar`): abajo, «El inicio a tu gusto» y «Ordenar los iconos».
 - `ui/pantallas.jsx`: la tabla destino → pantalla. Las de cada área están en su archivo de `ui/pantallas/` (`nutricion`, `entreno`, `cuerpo`,
@@ -29,9 +32,11 @@ Léelo antes de tocar `ui/inicio/` (el inicio y sus carpetas), `ui/marco/` (nave
 - **Al añadir una pantalla**: su destino en la tabla de su área (`ui/pantallas/`) y su entrada en `DESTINOS_NAV` (`navegacion.js`), con su título y su madre (`padre`) o la
   pestaña de la que es raíz. Si no cuelga de otra, necesita además un icono o una pestaña por donde llegar. Si se olvida, lo marca `validacion/`
   (grupo «Navegación»).
-- **Al añadir un icono o una pestaña**: su entrada en `ICONOS`, con su dibujo (`trazos.js`), su color (`tema.js`) si va en el inicio, y su nombre en
+- **Al añadir un icono o una pestaña**: su entrada en `ICONOS`, con su dibujo (`trazos.js`), su color (`tema.js`), y su nombre en
   los cinco idiomas si no es el de su pantalla; y su sitio en `DE_SERIE` (el inicio o una carpeta) o en `BARRAS` (cinco pestañas como mucho). El
   mismo grupo comprueba que nada queda sin dibujo, sin sitio o repetido, y que todas las claves de la navegación existen en los cinco diccionarios.
+- **Una pantalla o un icono nuevos salen solos en el buscador**, y necesitan sus otras palabras: `buscar.<destino>` o `buscar.<clave del icono>`, en los cinco
+  idiomas (abajo, «El buscador»). Si la pantalla no se puede abrir sin decirle cuál (una rutina, un ejercicio), `conDatos: true` en `DESTINOS_NAV`, y no sale.
 - **La clave de un icono o de un fondo no se cambia nunca**: es lo que se guarda en la cuenta. `validacion/` tiene las dos listas escritas a mano.
 - **Los nombres de las barras se ven siempre y enteros**, también a 320 px y en los cinco idiomas. `ci/pruebas-app/inicio.spec.mjs` los mide: si uno
   nuevo no cabe, se acorta el nombre, no la letra. En la del inicio, donde se ponen accesos directos de nombre largo, se parten en líneas; una palabra que
@@ -113,7 +118,7 @@ esperaba a que se terminara el entreno manda sobre el detalle.
   ninguno, Menús. Los demás llevan a una pantalla, la misma que su icono. Se distinguen solo en el nombre que lee un lector de pantalla («…, acceso
   directo»).
 - **A dónde va un icono** lo dice `destinoDelIcono` (`ui/estado/menu-en-uso.js`), y lo abre una sola función, `irAlIcono` (`app.jsx`): la usan el inicio,
-  las carpetas y la barra, porque el mismo icono puede estar en cualquiera de los tres.
+  las carpetas, la barra y el buscador, porque el mismo icono puede estar en cualquiera de los cuatro. También es la que lo apunta para «Lo más usado».
 - **Las marcas**: el **punto rojo** sale en ¿Qué tengo? y en su carpeta cuando algo de la despensa se está acabando (`alertasStock`,
   `logica/despensa.js`), aunque su aviso se haya cerrado por hoy; en la barra, solo en la del inicio: en la de Nutrición ya se está dentro. El **candado** sale en lo que es premium (icono, pestaña y tarjeta) solo cuando ya se sabe que no se tiene (`sabido` de `usePremium`): si
   no, a quien paga le parpadearía al abrir. Son adornos: a quien usa lector de pantalla se lo dice el nombre del botón. Lo premium se abre igual, y
@@ -233,8 +238,61 @@ Con lo de serie, los ocho caben en una página, y entonces no hay puntos ni nada
   pantalla lo dice al cambiar. En los textos se dice «página» porque es lo que se ve; «ventana» es la de la persona. Un icono que cambia de página es
   otro botón: si tenía el foco, lo recibe el nuevo (`useNoPerderElFoco`). Y si era de un punto que ya no está, el de la página que se ve.
 - **`touch-action` no se hereda dentro de la pista**, porque se desplaza ella: quien ponga un gesto propio en el inicio tiene que decirlo en ella y fuera.
-  Hoy solo lo llevan los iconos mientras se ordenan (`pinch-zoom`, en `ui/inicio/ordenar.jsx`): un dedo los arrastra a ellos, y no a la página; con dos se
-  sigue ampliando la pantalla.
+  Lo llevan los iconos mientras se ordenan (`pinch-zoom`, en `ui/inicio/ordenar.jsx`): un dedo los arrastra a ellos, y no a la página; con dos se
+  sigue ampliando la pantalla. Y el inicio entero, por el buscador (`pan-x pinch-zoom`, en `Shell`; abajo).
+
+## El buscador
+
+Deslizando un dedo hacia arriba en el inicio se abre un panel con **todas las apps**, lo más usado arriba, y un campo que encuentra apps, pantallas, accesos
+directos y ajustes. No busca platos, alimentos ni ejercicios: cada uno tiene ya el suyo. **No tiene ningún botón a la vista, a propósito.**
+
+**Cómo se abre** (`ui/estado/buscador.js`)
+
+| Con qué | El foco va | Notas |
+|---|---|---|
+| Un dedo hacia arriba, desde cualquier parte del inicio | Al panel: en el campo saldría el teclado y taparía los iconos | 60 px o más, el doble de alto que de ancho; se mira dónde se suelta |
+| La rueda del ratón o dos dedos en un panel táctil, hacia abajo | Al campo | 60 px sumados; con Control se amplía la página y no cuenta |
+| «Buscar en la app», un botón que solo aparece con el foco del teclado, tras la cabecera del inicio | Al campo | También lo dice un lector de pantalla |
+| La fila «Buscar en la app» de Ayuda | Al campo, o al panel si se toca con el dedo | Es el único sitio donde se cuenta el gesto |
+
+- **Se abre al soltar el dedo, y nunca antes.** «Nunca se crea una entrada sin un toque de la persona» (abajo, «Volver atrás»), y para el navegador el toque es
+  soltar: abierto a medio gesto, «atrás» saldría de la app. Un segundo dedo lo anula, y también que el móvil se quede con el dedo (`pointercancel`: una llamada,
+  su propio gesto desde el borde).
+- **`touch-action: pan-x pinch-zoom`** en el inicio (`.marco-inicio` y `.pista-inicio`, en `Shell`) es lo que lo hace posible: con `auto`, el navegador se queda el
+  dedo para desplazar la página, manda `pointercancel` y no hay toque. Pasar de página de lado y ampliar con dos dedos siguen siendo suyos. Con
+  eso tampoco le llega un dedo hacia abajo: donde se recargaba la página tirando de ella, en el inicio ya no.
+- **No se abre** si no hace falta o molestaría: con una carpeta, una ventana o una pregunta abiertas y mientras se ordena (`hayAlgoAbierto`, `ui/comun/atras.js`);
+  con la pantalla ampliada, donde un dedo sirve para moverse por ella (`html.ampliada`, y entonces `touch-action: auto`); y cuando no cabe ni una fila de iconos
+  y la página se desplaza (`laPaginaEstaQuieta`), que con el móvil tumbado es lo normal: ahí quedan el botón y la fila de Ayuda.
+- **La rueda no es un toque** para el navegador: la entrada de la historia espera al siguiente. Después de abrir, cerrar o llegar al inicio no cuenta hasta que
+  lleva 200 ms quieta, porque la inercia sigue llegando.
+- **Se cierra** con la ×, «atrás», Escape o deslizando hacia abajo desde la franja de arriba (el campo y la ×). Desde la lista no: ahí el dedo la desplaza. A la
+  primera, aunque haya algo escrito.
+- **Vale para la visita en la que se abrió** (`nav.visita`): un aviso pulsado se lo lleva. Al elegir algo se empieza de nuevo, como con cualquier icono: «atrás»
+  lleva al inicio, sin el panel. Un ajuste se abre con Ajustes debajo.
+
+**Qué hay en él** (`ui/inicio/indice.js`), todo sacado de las tablas de `navegacion.js` y de `ui/ajustes/indice.js`:
+
+- **Sin escribir**, los iconos por grupos: cada área, los generales y los accesos directos, menos los que se llaman igual que su app. Con sus candados y su
+  punto rojo. Período, solo a quien lo ve en su inicio.
+- **Al escribir**, una lista: apps, pantallas sin icono, accesos y ajustes, y en cada parte delante lo que empieza por lo escrito. Debajo del nombre, dónde está.
+  Intro abre el primero. La búsqueda es la de Ajustes (`buscarPorPalabras`, `logica/buscar-por-palabras.js`): **solo hay una**.
+- **Las otras palabras** (`buscar.<clave>`, en los cinco idiomas; no se ven) son como lo buscaría quien no sabe cómo se llama: «súper», «nevera», «báscula». Las
+  del período van **solo** en `buscar.periodo`: es el único sitio que no encuentra quien no lo ve. Y las de un ajuste, en `ajustes.buscar.*`, no en las de su
+  apartado, que saldría antes que él.
+- **De las pantallas se quitan los destinos de todos los iconos**, se vean o no: si no, Período saldría por ahí a quien no lo ve.
+- Un nombre con guion opcional («Combina-ciones») se compara sin él (`tSinCortes`, `logica/i18n.js`).
+
+**Lo más usado** (`logica/mas-usado.js`): hasta cuatro, las más abiertas de los últimos 14 días en este aparato. Con menos de tres distintas no hay fila.
+
+- Cuenta abrir un icono o un acceso (`irAlIcono`), y solo si se cambia de pantalla. No cuentan una carpeta, un ajuste, una pantalla sin icono, la flecha ni un aviso.
+- **Período no se apunta nunca, ni sale** (`seCuenta`: nada con `soloMujer`). Es un dato de salud, y esto se queda escrito en el aparato.
+- De dos que llevan al mismo sitio (Peso y «Apuntar mi peso») sale el más abierto. «Menú de hoy» y Menús van a pantallas distintas, y pueden salir los dos.
+- Se guarda solo en el aparato, con el uid (`datos.md`, «Claves en el dispositivo»). No va a la nube, a la IA, a los avisos, a la exportación ni al registro
+  de errores.
+
+**Las pruebas**: las cuentas y qué se encuentra, en `validacion/buscador-pruebas.js`; el gesto de verdad, en `ci/pruebas-app/buscador.spec.mjs`. Que en un móvil no
+se abra sin querer lo prueba una persona.
 
 ## Las explicaciones
 
@@ -306,11 +364,11 @@ pila. En la base, sin nada abierto, salen de la app. Escape cierra lo mismo, per
 | Barra de abajo · pie del inicio (su barra y la pastilla) · botón de cerrar sesión de la pantalla de alta (donde no hay barra) | 30 |
 | Pastilla de entreno en curso, fuera del inicio | 31 |
 | El icono que se arrastra al ordenar el inicio (`ui/inicio/arrastre.js`) | 40 |
-| Sesión de entreno, `CapaCompleta`, paneles de la nevera, carpeta abierta del inicio | 45 |
+| Sesión de entreno, `CapaCompleta`, paneles de la nevera, carpeta abierta del inicio, buscador de apps | 45 |
 | Modales y mapa de la rutina (`ui/entreno/mapa-rutina.jsx`) | 50 |
 | Aviso discreto del motor de sincronización (`ui/comun/aviso-motor.jsx`): puede llegar con cualquier capa abierta | 60 |
 | `HistoriaScreen` de `auth-bootstrap.jsx` («Por qué existe esta app») | 9999 |
 
-Las capas a pantalla completa (sesión, `CapaCompleta`, paneles de la nevera, carpeta) bloquean el scroll con
+Las capas a pantalla completa (sesión, `CapaCompleta`, paneles de la nevera, carpeta, buscador) bloquean el scroll con
 `useBloqueoScroll` (`ui/comun/bloqueo-scroll.js`), un contador común. El mapa de la rutina es también a
 pantalla completa y todavía no lo usa (pendiente de la limpieza). El resto de `z-index` del código (frutero y mosca 3, desplegable de idioma 5, piezas del gimnasio 4-7, puertas 1-2) son contextos locales.

@@ -1,6 +1,6 @@
 # Ajustes
 
-Léelo antes de tocar `ui/ajustes/`, `logica/buscar-ajuste.js`, `ui/entreno/ajustes.jsx` o `ui/entreno/importar.jsx`. El porqué del diseño está en
+Léelo antes de tocar `ui/ajustes/`, `logica/buscar-por-palabras.js`, `ui/entreno/ajustes.jsx` o `ui/entreno/importar.jsx`. El porqué del diseño está en
 `local/ideas/inicio-escritorio/diseno.md`, §3.
 
 ## Archivos
@@ -18,17 +18,19 @@ Léelo antes de tocar `ui/ajustes/`, `logica/buscar-ajuste.js`, `ui/entreno/ajus
 | `ajustes-licencias` | `licencias.jsx` | Las librerías y el mapa corporal (`mapa-corporal.md`) |
 | `ajustes-cuenta` | `cuenta.jsx`, con `eliminar-cuenta.jsx` y `ui/comun/cerrar-sesion.jsx` | Repetir el cuestionario, cerrar sesión y eliminar la cuenta |
 
-- `ui/ajustes/filas.jsx`: las piezas con las que se hacen todos. `ui/ajustes/indice.js` y `logica/buscar-ajuste.js`: el buscador; el campo es
-  `ui/comun/buscador.jsx`, que no sabe qué se busca.
+- `ui/ajustes/filas.jsx`: las piezas con las que se hacen todos. `ui/ajustes/indice.js` y `logica/buscar-por-palabras.js`: el buscador; el campo es
+  `ui/comun/buscador.jsx`, que no sabe qué se busca. `que-hay.js` (`ajustesQueHay`): qué ajustes de los que no salen siempre hay ahora. Lo usan también los
+  resultados del buscador de apps (`navegacion.md`, «El buscador»).
 - `compartir.jsx` y `exportar.js` están en la misma carpeta y no son apartados: compartir la app (se abre desde Ayuda) y reunir los datos que se
   descargan.
 
 ## Al añadir o cambiar un ajuste
 
 1. Su fila, con una pieza de `filas.jsx` y su clave en `ajuste`, dentro del apartado que le toque.
-2. Esa clave en `AJUSTES` (`indice.js`): en qué apartado está y qué texto es su nombre. Si no sale siempre, `solo`, y quien lo sepa en `hay`
-   (`Resultados`, en `ajustes.jsx`): el buscador no puede ofrecer una fila que no está.
+2. Esa clave en `AJUSTES` (`indice.js`): en qué apartado está y qué texto es su nombre. Si no sale siempre, `solo`, y quien lo sepa en
+   `ajustesQueHay` (`que-hay.js`): los buscadores no pueden ofrecer una fila que no está.
 3. `ajustes.buscar.<clave>` en los cinco idiomas: las palabras con las que lo buscaría alguien que no sabe cómo se llama. No se ven en pantalla.
+   Un apartado nuevo lleva además las suyas, `buscar.<destino>` (`navegacion.md`, «El buscador»).
 
 Si falta algo de esto, o el nombre del buscador no es el que se lee en el apartado, lo marca `validacion/` (grupo «Ajustes»), que pinta los apartados
 en los cinco idiomas y los compara con el índice.
@@ -51,7 +53,7 @@ en los cinco idiomas y los compara con el índice.
 
 ## El buscador
 
-- `buscarAjuste(texto, indice)` no mira mayúsculas ni tildes, y se quedan los ajustes que tienen **todas** las palabras escritas, aunque estén a
+- `buscarPorPalabras(texto, indice)` no mira mayúsculas ni tildes, y se quedan los ajustes que tienen **todas** las palabras escritas, aunque estén a
   medias, en su nombre, el de su apartado y el de aquel del que cuelga (el título de la pantalla y lo que dice su fila, `filaDe`) o sus otras palabras.
   Debajo de cada resultado sale el camino entero («Ajustes › Pantalla de inicio › Fondo»), que se saca del `padre` de `DESTINOS_NAV`. El idioma se encuentra
   además por el nombre de cada uno en su lengua («English»), para quien tiene la app en uno que no entiende. Primero, aquellos cuyo nombre empieza por lo escrito; los demás, en el orden de las pantallas.
@@ -60,7 +62,8 @@ en los cinco idiomas y los compara con el índice.
   movimiento» el color cambia de golpe.
 - Solo se lleva una vez: al volver atrás desde otra pantalla, el apartado queda por donde iba. Y lo escrito en el buscador sigue ahí al volver a la
   portada.
-- Un lector de pantalla oye cuántos hay («3 ajustes encontrados»): `resumen`, en `Buscador`.
+- Un lector de pantalla oye cuántos hay («3 ajustes encontrados»): `resumen`, en `Buscador`, y la frase la hace `cuantosHay`.
+- **Desde el buscador de apps** se llega a los mismos ajustes, de la misma manera (`{ ajuste }`), y ahí se encuentran también escribiendo «ajustes».
 
 ## Lo que no se ve a primera vista
 
