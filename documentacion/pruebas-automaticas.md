@@ -478,13 +478,17 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
   dedo, con el ratón y solo con el teclado, y sigue al recargar; los accesos directos, las ventanas y la barra, con hueco, llena y con uno solo; «atrás» a
   medias; y con dos aparatos, el fondo de uno y el orden del otro, un orden que llega con un icono en el dedo, y «Volver a como estaba» frente a lo movido
   antes sin conexión. A 320 px y en los cinco idiomas, que nada cambia de alto ni se sale; y con la letra hasta el 160 %, que los nombres de la barra no se
-  montan. Y lo que va poniendo la caja que lee un lector de pantalla: que nazca vacía y que una negativa repetida se vuelva a escribir. Cómo suena, no.
+  montan ni se parten si caben, y que no crece al empezar a ordenar. Y lo que va poniendo la caja que lee un lector de pantalla: que nazca vacía y que una negativa repetida se vuelva a escribir. Cómo suena, no.
 - `ordenar-gestos.spec.mjs` (el mismo apartado), lo fino: la × de un acceso directo, punto por punto (dentro del icono solo quita su círculo) y con el dedo;
   que el icono que se lleva no baile entre dos sitios, píxel a píxel; mantener y arrastrar de un tirón con tres ventanas, y seguir de una a otra desde el
-  borde; los toques que no tienen que hacer nada (dos dedos quietos, soltar en su sitio, el menú del móvil); y el acceso que otro aparato quita mientras se
-  lleva en el dedo. Chrome no le dice a la página que un dedo se ha movido hasta los 15 px: con menos, una prueba con el dedo no arrastra nada.
-- Las cuatro comparten `ayudas-ventanas.mjs`, y las dos de ordenar, `ayudas-ordenar.mjs`. La app no tiene tantos iconos que poner: los que faltan los añade la prueba a `navegacion.js` al servirlo, y por
-  eso van sin service worker.
+  borde, menos en la barra; los toques que no tienen que hacer nada (dos dedos quietos, soltar en su sitio, el menú del móvil, el que corta el móvil); el de
+  justo después de soltar un icono, que sí, **con los relojes de la página parados** (`page.clock`), para que falle siempre y no una vez de cada muchas; y el
+  acceso que otro aparato quita mientras se lleva en el dedo. Chrome no le dice a la página que un dedo se ha movido hasta los 15 px: con menos, una prueba
+  con el dedo no arrastra nada.
+- `ordenar-paginas.spec.mjs` (el mismo apartado): en qué página se queda quien ordena, haga lo que haga con los iconos; que una ventana recién añadida se llena
+  sin que salga otra; y lo que deja de valer al coger un icono o al irse a otra pantalla, también al pulsar un aviso.
+- Las cinco comparten `ayudas-ventanas.mjs`, y las tres de ordenar, `ayudas-ordenar.mjs`. La app no tiene tantos iconos que poner: los que
+  faltan los añade la prueba a `navegacion.js` al servirlo, y por eso van sin service worker.
 - `explicaciones.spec.mjs` (`navegacion.md`, «Las explicaciones»): la nota se quita con la ×, no vuelve al recargar y el «?» la trae desde el final de
   una lista larga; a dónde va el foco cada vez, también con el teclado; en Peso, que lo que cuida de la salud no se va con ella; y a 320 px, que cada
   título cabe al lado del «?» en los cinco idiomas. Y que la nota de la lista de limpieza, quitada bajo el fregadero, tampoco sale en su pantalla.

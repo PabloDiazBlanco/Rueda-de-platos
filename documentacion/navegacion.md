@@ -35,7 +35,9 @@ Léelo antes de tocar `ui/inicio/` (el inicio y sus carpetas), `ui/marco/` (nave
 - **La clave de un icono o de un fondo no se cambia nunca**: es lo que se guarda en la cuenta. `validacion/` tiene las dos listas escritas a mano.
 - **Los nombres de las barras se ven siempre y enteros**, también a 320 px y en los cinco idiomas. `ci/pruebas-app/inicio.spec.mjs` los mide: si uno
   nuevo no cabe, se acorta el nombre, no la letra. En la del inicio, donde se ponen accesos directos de nombre largo, se parten en líneas; una palabra que
-  a 320 px no quepa en su sitio (unos 60 px) lleva en su texto un guion opcional (`\u00AD`) por donde se corta bien.
+  a 320 px no quepa en su sitio (unos 60 px) lleva en su texto un guion opcional (`\u00AD`) por donde se corta bien. Con la letra grande, una palabra larga
+  ensancha ese sitio, pero **solo hasta lo que mide con el hueco «Poner aquí» al lado**: si no, se partiría al empezar a ordenar, la barra crecería y los
+  iconos podrían cambiar de página.
 - **Una pantalla que haya que explicar** no pone su propio texto de entrada: lleva su clave en `explicacion` de `DESTINOS_NAV`, y de lo demás se
   encarga `app.jsx`. **Un aviso de salud, de privacidad o de seguridad nunca va ahí**, porque se podría quitar (abajo, «Las explicaciones»).
 - **Ninguna pantalla repite su título por dentro**: lo pone la cabecera, y es el único `<h1>`.
@@ -182,6 +184,10 @@ movimiento se guarda al hacerlo**; entrar, mirar y salir no guarda nada.
 - **El botón que se pulsa tiene que ser el mismo al empezar a ordenar**, o el gesto se perdería. Por eso su caja (`Celda`) está siempre. Al arrastrar, el
   icono se queda en su sitio, casi transparente, y al dedo lo sigue una copia: al pasar de página el de verdad es otro botón (los toques los sigue
   recibiendo la caja del primero, y ahí se escuchan). Si otro aparato quita ese acceso directo mientras tanto, se deja de llevar.
+- **El clic de soltar no es de nadie** (`sinClic`): elegiría el icono, o lo abriría. Se espera un momento a que llegue, y se deja de esperar en cuanto se vuelve
+  a pulsar: con la página ocupada los relojes se retrasan, y se perdería el toque siguiente, que es bueno.
+- **Se queda en la página que se está viendo**, aunque de ella se vaya el icono: al dejarlo con «atrás», al quitar un acceso, si una carpeta no puede ir a la
+  barra y al terminar en una ventana vacía (`quedarse`, `cercano`).
 - **En el borde** (24 px), a los 420 ms se pasa a la página de al lado, y si no se aparta el dedo, a la siguiente cada 900. Después de la última se hace una
   ventana nueva, si en la suya queda alguno. En la barra no hay borde: sus iconos llegan hasta él.
 - **«Atrás» con un icono en el dedo** lo deja donde estaba, sin salir de ordenar. Es el mismo `useAtras`: al empezar a ordenar no se crea ninguna entrada
