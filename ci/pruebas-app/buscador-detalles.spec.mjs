@@ -91,18 +91,19 @@ test("Con el dedo: desde Ayuda no sale el teclado, al bajar por la lista se va, 
   await abierto(a);
   await expect(panel(a)).toBeFocused();
 
-  // Con una letra salen muchos. Al arrastrar la lista, el campo suelta el foco, y con él se va el teclado, que tapa los últimos.
-  await campo(a).fill("a");
+  // Se baja por los grupos y se escribe. De los grupos a lo encontrado, y no de una letra a otra: ahí Chrome recoloca él la lista, y la prueba no notaría nada.
+  const primero = resultados(a).first();
+  await arrastrar(a, [190, 600], [190, 200]);
+  await expect(primero).not.toBeInViewport();
+  await campo(a).fill("a"); // con una letra salen muchos
+  await expect(resultados(a).nth(60)).toBeAttached();
+  await expect(primero).toBeInViewport({ ratio: 1 });
+
+  // Al arrastrar la lista, el campo suelta el foco, y con él se va el teclado, que tapa los últimos.
   await expect(campo(a)).toBeFocused();
-  await expect(resultados(a).nth(20)).toBeAttached();
   await arrastrar(a, [190, 600], [190, 200]);
   await expect(campo(a)).not.toBeFocused();
-  await expect(resultados(a).first()).not.toBeInViewport();
-
-  // Y con la lista bajada, se escribe otra cosa.
-  await campo(a).fill("e");
-  await expect(resultados(a).nth(20)).toBeAttached();
-  await expect(resultados(a).first()).toBeInViewport({ ratio: 1 });
+  await expect(primero).not.toBeInViewport();
   await aparatos.comprobarAlFinal();
 });
 

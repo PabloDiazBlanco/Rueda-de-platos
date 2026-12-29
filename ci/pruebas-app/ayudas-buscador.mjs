@@ -1,4 +1,4 @@
-// Lo que comparten las pruebas del buscador de apps (buscador.spec.mjs y buscador-detalles.spec.mjs). No es una prueba.
+// Lo que comparten las pruebas del buscador de apps (buscador.spec.mjs, buscador-detalles.spec.mjs y, por sus candados, inicio.spec.mjs). No es una prueba.
 import { expect } from "./ayudas-app.mjs";
 import { arrastrar } from "./ayudas-ventanas.mjs";
 

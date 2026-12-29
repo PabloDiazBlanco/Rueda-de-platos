@@ -124,7 +124,8 @@ const Iconos = ({ titulo, iconos, marcas, onIr, idioma }) => (
     {/* Sin sus puntos, Safari deja de decir que es una lista: por eso se le dice. */}
     <ul role="list" style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "17px 0", alignItems: "start", margin: 0, padding: 0, listStyle: "none" }}>
       {iconos.map((icono) => (
-        // Con la letra grande, un nombre que no cabe se parte, como en la barra: si no, pisaría al de al lado («Combinaciones», «Catálogo»).
+        // Con la letra grande, un nombre que no cabe se parte: si no, pisaría al de al lado («Combinaciones», «Catálogo»). `anywhere`, porque el icono centra su
+        // nombre y le da el ancho de su palabra más larga: con `break-word`, el de la barra, no se partiría.
         <li key={icono.clave} style={{ minWidth: 0, overflowWrap: "anywhere" }}>
           <Icono icono={icono} marcas={marcas(icono)} fondo={FONDO} idioma={idioma} onClick={() => onIr(icono)} />
         </li>

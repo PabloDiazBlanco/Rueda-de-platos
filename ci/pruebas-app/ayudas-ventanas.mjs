@@ -1,4 +1,4 @@
-// Lo que comparten las pruebas de las páginas del inicio (ventanas.spec.mjs, pasar-pagina.spec.mjs, buscador.spec.mjs y las tres de ordenar). No es una prueba.
+// Lo que comparten las pruebas de las páginas del inicio (ventanas.spec.mjs, pasar-pagina.spec.mjs, las dos del buscador y las tres de ordenar). No es una prueba.
 import { expect, crearCuentaVerificada, entrar, hacerAlta, leerClave, escribirClave, DATOS, LLEGA_EN } from "./ayudas-app.mjs";
 
 export const MOVIL = { width: 375, height: 812 };
