@@ -1,9 +1,11 @@
 // ---------- ui/entreno/pastilla.jsx ----------
 // «● Entreno en curso · Torso · 34:12 ›» (diseño, §3.6): mientras hay una sesión abierta y minimizada,
 // esta pastilla queda fija justo encima de la barra de abajo (o abajo del todo en las pantallas que no
-// tienen barra), también en el inicio, para volver a la sesión con un toque. Es el equivalente a la
-// flecha ˅ de las apps de las capturas: se puede consultar el menú o la despensa sin perder el entreno.
-// Capa 31: encima de la barra (30) y debajo de la carpeta abierta y los paneles (45) y de los modales (50).
+// tienen barra), para volver a la sesión con un toque. En el inicio no flota: va en el pie, encima de la
+// barra. Es el equivalente a la flecha ˅ de las apps de las capturas: se puede consultar el menú o la
+// despensa sin perder el entreno.
+// Capa 31, encima de la barra (30); en el inicio, la del pie, que es 30. Siempre debajo de la carpeta
+// abierta y los paneles (45) y de los modales (50).
 import React, { useState, useEffect } from "react";
 import { ChevronRight } from "lucide-react";
 import { t } from "i18n";

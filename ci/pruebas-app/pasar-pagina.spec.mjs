@@ -196,9 +196,11 @@ test("Con el dedo: se arrastra y pasa una página, sin abrir el icono de debajo 
   await a.setViewportSize(BAJO);
   await expect(punto(a, 1, 3)).toHaveAttribute("aria-current", "true");
   await enSuSitio(a, 1);
+  await loDicho();
   await arrastrar(a, [300, 240], [60, 250]);
   await girarAMedias();
   await enSuSitio(a, 4);
+  expect(await loDicho()).toEqual(["Página 2 de 3", "Página 4 de 8"]); // sin las de en medio, que no ha elegido nadie
   await a.setViewportSize(BAJO);
   await expect(punto(a, 2, 3)).toHaveAttribute("aria-current", "true");
   await enSuSitio(a, 2);
