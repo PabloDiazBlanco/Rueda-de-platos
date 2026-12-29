@@ -207,3 +207,58 @@ test("Con el dedo: se arrastra y pasa una página, sin abrir el icono de debajo 
 
   await aparatos.comprobarAlFinal();
 });
+
+test("Si el móvil se gira dos veces a medio camino, los iconos y el punto son los de la misma página; quien la pasa entonces puede más, y después todo sigue igual", async ({ aparatos }) => {
+  const { a, poner } = await abrir(aparatos, TUMBADO, { isMobile: true, hasTouch: true });
+  await poner(LOS_25);
+  await expect.poll(() => cuantosPorPagina(a)).toBe("4 4 4 4 4 4 1");
+  await a.emulateMedia({ reducedMotion: "no-preference" });
+
+  // 1. De la 4 a la 7, y de pie a medio camino. Al estrecharse la pantalla, Chrome corta el movimiento y no avisa de que se ha parado (ui/inicio/parada.js).
+  const ponerDePieAMedias = async () => {
+    await punto(a, 4, 7).click();
+    await enSuSitio(a, 4);
+    await punto(a, 7, 7).click();
+    await a.waitForTimeout(80);
+    await a.setViewportSize(BAJO);
+    await expect(punto(a, 2, 2)).toHaveAttribute("aria-current", "true");
+    await enSuSitio(a, 2);
+  };
+  //    Se tumba otra vez, enseguida y pasado un buen rato.
+  for (const rato of [100, 3000]) {
+    await ponerDePieAMedias();
+    await a.waitForTimeout(rato);
+    await a.setViewportSize(TUMBADO);
+    await expect(punto(a, 7, 7)).toHaveAttribute("aria-current", "true");
+    await a.waitForTimeout(800); // lo que se comprueba es dónde acaba al pararse
+    await enSuSitio(a, 7);
+  }
+
+  // 2. Quien pasa de página en ese momento puede más, con la rueda y con el dedo: se iba a la 5, y se queda en la 4.
+  const haciaAtras = {
+    rueda: async () => { await a.mouse.move(300, 140); await a.mouse.wheel(-500, 0); },
+    dedo: () => arrastrar(a, [120, 140], [560, 150]),
+  };
+  for (const pasar of Object.values(haciaAtras)) {
+    await a.setViewportSize(BAJO);
+    await punto(a, 1, 2).click();
+    await enSuSitio(a, 1);
+    await punto(a, 2, 2).click();
+    await a.waitForTimeout(80);
+    await a.setViewportSize(TUMBADO);
+    await expect(punto(a, 5, 7)).toHaveAttribute("aria-current", "true");
+    await pasar();
+    await expect(punto(a, 4, 7)).toHaveAttribute("aria-current", "true");
+    await a.waitForTimeout(800);
+    await enSuSitio(a, 4);
+  }
+
+  // 3. Y aunque no avise, deja de esperar: si la mueve otra cosa (un lector de pantalla, buscar en la página), el punto va con ella.
+  await ponerDePieAMedias();
+  await a.waitForTimeout(2000);
+  await a.locator(".pista-inicio").evaluate((pista) => pista.scrollTo({ left: 0 }));
+  await expect(punto(a, 1, 2)).toHaveAttribute("aria-current", "true");
+  await enSuSitio(a, 1);
+
+  await aparatos.comprobarAlFinal();
+});

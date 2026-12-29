@@ -76,7 +76,7 @@ export function usePagina(pista, { paginas, forma, ancho }) {
   return {
     actual, irA,
     // Lo que la pista escucha. Quien la mueve con el dedo, con la rueda o con el tabulador manda sobre lo que se había pedido.
-    // En Chrome no se nota, porque acaba antes lo pedido; es por si otro navegador se para donde lo frenan: el punto encendido no sería el de esa página.
+    // Sobre todo, corta la espera de parada.js: si no, al pararse volvería a la página de antes, y pasarla no serviría de nada.
     deLaPista: {
       onScroll: alDesplazarse, onPointerDown: mandaLaPersona, onWheel: mandaLaPersona,
       onFocus: (e) => { alEnfocar(e.target); delFoco.onFocus(e); }, onBlur: delFoco.onBlur,
