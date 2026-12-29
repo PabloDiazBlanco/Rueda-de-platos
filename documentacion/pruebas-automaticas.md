@@ -473,7 +473,11 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
 - `pasar-pagina.spec.mjs` (el mismo apartado): la página se recuerda al volver y al girar dos veces, y mirar no guarda nada; el teclado, los puntos y las dos
   flechas; que, si el móvil gira mientras se pasa de página, se acabe justo en la suya; y el dedo, **por el protocolo del navegador** (CDP), que se para
   antes de levantarse: con impulso, el navegador sin pantalla se queda a medio camino, también sin nada de la app.
-- Las dos comparten `ayudas-ventanas.mjs`. La app no tiene tantos iconos que poner: los que faltan los añade la prueba a `navegacion.js` al servirlo, y por
+- `ordenar.spec.mjs` (`navegacion.md`, «Ordenar los iconos»): entrar no mueve nada de sitio, y entrar y salir no guarda nada; se ordena tocando, con el
+  dedo, con el ratón y solo con el teclado, y sigue al recargar; los accesos directos, las ventanas y la barra, con hueco, llena y con uno solo; «atrás» a
+  medias; y con dos aparatos, el fondo de uno y el orden del otro, un orden que llega con un icono en el dedo, y «Volver a como estaba» frente a lo movido
+  antes sin conexión. A 320 px y en los cinco idiomas, que nada cambia de alto ni se sale.
+- Las tres comparten `ayudas-ventanas.mjs`. La app no tiene tantos iconos que poner: los que faltan los añade la prueba a `navegacion.js` al servirlo, y por
   eso van sin service worker.
 - `explicaciones.spec.mjs` (`navegacion.md`, «Las explicaciones»): la nota se quita con la ×, no vuelve al recargar y el «?» la trae desde el final de
   una lista larga; a dónde va el foco cada vez, también con el teclado; en Peso, que lo que cuida de la salud no se va con ella; y a 320 px, que cada

@@ -372,7 +372,7 @@ no sube la `version`, y una copia vieja de la app lo conserva sin tocarlo. Sale 
 
 | Campo | Qué es | Tipo y unidad | Si falta | Salud | Origen · clase | Para estudios |
 |---|---|---|---|---|---|---|
-| `apariencia.orden` | Qué iconos hay en el inicio y en qué orden: `{ ventanas: [[claves], …], barra: [claves] }`. Las claves, las de `ICONOS` (`ui/marco/navegacion.js`); puede haber alguna que esta versión no conozca. **Hoy la app lo lee, y solo lo escribe a `null`** (al volver a como estaba): aún no se pueden mover | objeto de listas de texto | el de serie. `null` = lo volvió a poner como estaba | — | U · T | No |
+| `apariencia.orden` | Qué iconos hay en el inicio y en qué orden: `{ ventanas: [[claves], …], barra: [claves] }`. Las claves, las de `ICONOS` (`ui/marco/navegacion.js`); puede haber alguna que esta versión no conozca. Va entero, también con lo que esa persona no ve. Lo escribe cada movimiento al ordenar los iconos, y «Volver a como estaba», a `null` | objeto de listas de texto | el de serie. `null` = lo volvió a poner como estaba | — | U · T | No |
 | `apariencia.fondo.cual` | El fondo | `crema`, `menta`, `azulejo` (en pantalla, «Cocina»), `mantel`, `tarde` («Atardecer»), `cielo`, `gimnasio`, `noche`; puede haber otro de una versión más nueva | `crema`. `apariencia.fondo` a `null` = lo volvió a poner como estaba | — | U · T | No |
 | `apariencia.fondo.dibujos` | Si el fondo lleva dibujitos | sí/no | = sí | — | U · T | No |
 

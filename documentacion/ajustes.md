@@ -66,6 +66,8 @@ en los cinco idiomas y los compara con el índice.
 
 - **«Volver a como estaba al principio»** quita el orden y el fondo, y no el avatar ni ningún dato. Con cambiar uno de los dos, guarda los dos
   (`sincronizacion.md`, «La apariencia»). Después lleva al inicio, que es donde se ve.
+- **«Ordenar los iconos», «Añadir una ventana» y «Añadir un acceso directo»** llevan al inicio con el modo de ordenar ya puesto (`irAOrdenar`, `app.jsx`;
+  `navegacion.md`, «Ordenar los iconos»). Es el único sitio donde se cuenta que también se empieza manteniendo pulsado un icono.
 - **La retirada del período que se quedó a medias se completa al abrir la portada** (`useCompletarRetirada`), y también al abrir Privacidad: quien
   creyó que ya estaba hecho no tiene por qué volver a entrar allí.
 - **El archivo del permiso se llama `periodo.jsx`** porque por ese nombre lo reconoce el servidor para no escribirlo nunca (`backend.md`). Con otro,

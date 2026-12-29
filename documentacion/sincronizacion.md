@@ -207,6 +207,8 @@ que empieza hoy `useDatos`, ya migrado): la primera operación lo crea.
 (`apariencia.fondo`):
 - **El fondo de un aparato y el orden de otro se quedan los dos.** Si los dos ordenan, se queda entero el orden del último: mezclar dos daría uno que no
   ha hecho nadie.
+- **Cada movimiento es una operación** (`opOrdenar`) con el orden entero que queda, calculado sobre lo que el aparato tiene en ese momento. Varios seguidos
+  sin conexión esperan como uno solo.
 - **`null` es «lo volvió a poner como estaba»**, y no lo mismo que quitar el campo: deja su sello, y así no lo deshace un cambio más viejo que llegue
   después. Para saber si hay algo que mandar, los dos cuentan igual (`opApariencia`): quien no ha cambiado nada no escribe nada.
 - **«Volver a como estaba» manda los dos campos a `null` en cuanto haya uno que quitar** (`opInicioDeSerie`), también el que en ese aparato ya está de

@@ -10,9 +10,10 @@ Léelo antes de tocar `ui/inicio/` (el inicio y sus carpetas), `ui/marco/` (nave
   qué iconos hay, en qué orden salen de serie en el inicio y en sus carpetas, y qué lleva cada barra.
 - `ui/inicio/`: `inicio.jsx` (los iconos), `ventanas.jsx` (la pista con sus páginas), `medida.js` (cuántas filas caben), `pagina.js` (en qué página se
   está), `parada.js` (que la pista se pare en ella), `puntos.jsx` (los puntos de debajo), `carpeta.jsx` (cerrada y abierta), `icono.jsx` (el icono, el
-  punto rojo y el candado), `dibujos.jsx` y `trazos.js` (los dibujos, los del boceto), `tema.js` (sus colores) y `fondos.js` (los ocho fondos).
-- `logica/inicio-disposicion.js` (qué iconos se pintan y dónde, con lo guardado, y en qué páginas), `logica/apariencia-operaciones.js` (cómo se guarda) y
-  `ui/estado/apariencia.js` (`useApariencia`): abajo, «El inicio a tu gusto».
+  punto rojo y el candado), `dibujos.jsx` y `trazos.js` (los dibujos, los del boceto), `tema.js` (sus colores) y `fondos.js` (los ocho fondos). Y para
+  ordenarlo, `ordenar.jsx` (lo que solo se ve entonces), `arrastre.js` (los gestos) y `anadir-acceso.jsx` (la hoja de los accesos directos).
+- `logica/inicio-disposicion.js` (qué iconos se pintan y dónde, con lo guardado, en qué páginas, y cómo se mueven), `logica/apariencia-operaciones.js`
+  (cómo se guarda), `ui/estado/apariencia.js` (`useApariencia`) y `ui/estado/ordenar.js` (`useOrdenar`): abajo, «El inicio a tu gusto» y «Ordenar los iconos».
 - `ui/pantallas.jsx`: la tabla destino → pantalla. Las de cada área están en su archivo de `ui/pantallas/` (`nutricion`, `entreno`, `cuerpo`,
   `informes` y `general`), y este las junta.
 - `ui/estado/navegacion.js` (`useNavegacion`): por dónde va la persona. Lo monta `app.jsx`. Usa la pila (`logica/pila-navegacion.js`), la
@@ -58,7 +59,7 @@ La app abre en el **inicio**, y todo lo demás se abre desde él:
 | Carpeta Cuerpo | Peso, Sueño y Pasos | Los mismos tres |
 | Icono Informes | Los del mes (Nutrición y Entreno, desde sus tarjetas), Cruzados y Constructor | Informes, Cruzados, Constructor |
 | Iconos Período y Premium | Cada uno, su pantalla | — |
-| Accesos directos | «Menú de hoy» y «Empezar entreno» | La de donde llevan |
+| Accesos directos | «Menú de hoy» y «Empezar entreno», de serie; y otros nueve que se pueden poner | La de donde llevan |
 | Barra del inicio | Perfil (con sus cinco tarjetas), Ajustes (con sus siete apartados, `ajustes.md`) y Ayuda (con Compartir) | — |
 
 - **Raíces y lo que cuelga de ellas**: una raíz se abre desde su icono o su pestaña, sin flecha; lo demás, desde la tarjeta de su raíz, y la flecha
@@ -67,7 +68,7 @@ La app abre en el **inicio**, y todo lo demás se abre desde él:
 
 - **Las tablas** (`navegacion.js`, que no importa nada: también la leen las pruebas): `DESTINOS_NAV` dice de cada pantalla su título, de quién
   cuelga y qué la explica; `ICONOS`, a dónde va cada icono, con qué dibujo y qué marcas puede llevar; `DE_SERIE`, dónde está cada uno; `BARRAS`, las pestañas de cada
-  barra, que son esos mismos iconos. De ahí salen `antepasadosDe`, `tituloDe`, `explicacionDe`, `barraDe`, `pestanaDe`, `iconosDe` y `conCandado`.
+  barra, que son esos mismos iconos. De ahí salen `antepasadosDe`, `tituloDe`, `explicacionDe`, `barraDe`, `pestanaDe`, `iconosDe`, `conCandado` y `marcasDe`.
 - **La pila** (`logica/pila-navegacion.js`): las pantallas que hay debajo de la que se ve. La primera es la **base** (`BASE`), donde abre la app
   (`inicio`), y no se quita nunca. No se guarda: al recargar se empieza en ella. Tope de 20 pasos (se olvida el más antiguo después de la base).
 
@@ -108,9 +109,12 @@ esperaba a que se terminara el entreno manda sobre el detalle.
   título de la carpeta cae sobre los nombres de los iconos. No se queda abierta debajo de la pantalla a la que se va.
 - **Los accesos directos**: «Empezar entreno» abre Rutinas, también con un entreno a medias (para seguirlo está su pastilla). «Menú de hoy» abre el
   último menú que se ha usado en este aparato (`destinoMenuDeHoy`, `logica/menu-en-uso.js`: el mismo del que Compra saca la lista) o, si no hay
-  ninguno, Menús. Se distinguen solo en el nombre que lee un lector de pantalla («…, acceso directo»).
+  ninguno, Menús. Los demás llevan a una pantalla, la misma que su icono. Se distinguen solo en el nombre que lee un lector de pantalla («…, acceso
+  directo»).
+- **A dónde va un icono** lo dice `destinoDelIcono` (`ui/estado/menu-en-uso.js`), y lo abre una sola función, `irAlIcono` (`app.jsx`): la usan el inicio,
+  las carpetas y la barra, porque el mismo icono puede estar en cualquiera de los tres.
 - **Las marcas**: el **punto rojo** sale en ¿Qué tengo? y en su carpeta cuando algo de la despensa se está acabando (`alertasStock`,
-  `logica/despensa.js`), aunque su aviso se haya cerrado por hoy. El **candado** sale en lo que es premium (icono, pestaña y tarjeta) solo cuando ya se sabe que no se tiene (`sabido` de `usePremium`): si
+  `logica/despensa.js`), aunque su aviso se haya cerrado por hoy; en la barra, solo en la del inicio: en la de Nutrición ya se está dentro. El **candado** sale en lo que es premium (icono, pestaña y tarjeta) solo cuando ya se sabe que no se tiene (`sabido` de `usePremium`): si
   no, a quien paga le parpadearía al abrir. Son adornos: a quien usa lector de pantalla se lo dice el nombre del botón. Lo premium se abre igual, y
   dentro explica qué es.
 - **La barra de abajo** (`ui/marco/barra-inferior.jsx`) es una sola pieza con dos aspectos: la del inicio, una banda verde pegada abajo; las de las
@@ -137,8 +141,8 @@ esperaba a que se terminara el entreno manda sobre el detalle.
 ## El inicio a tu gusto
 
 Lo que cada persona cambia de su inicio va con la cuenta (`apariencia`, en `data-v1`: `diccionario-datos.md`, 5.8) y se ve igual en todos sus
-aparatos. Hoy se puede cambiar el fondo, en Ajustes › Pantalla de inicio. El orden de los iconos ya se lee y se respeta, pero aún no hay por dónde
-cambiarlo. **A quien no ha tocado nada no se le dice nada** fuera de Ajustes, y abrir la app o mirar no escribe nada.
+aparatos: el fondo, en Ajustes › Pantalla de inicio; y qué iconos hay y dónde, ordenándolos (abajo). **A quien no ha tocado nada no se le dice nada** fuera
+de Ajustes, y abrir la app o mirar no escribe nada.
 
 - **Lo guardado no se corrige nunca**: `disposicion` y `fondoPuesto` deciden qué se pinta con ello, y lo que no entienden se queda como estaba. Puede
   ser de una versión más nueva de la app, en otro aparato.
@@ -156,6 +160,37 @@ cambiarlo. **A quien no ha tocado nada no se le dice nada** fuera de Ajustes, y 
   del punto rojo, tiene que ser uno de los que se ven.
 - **Con `oscuro`**, los nombres van en blanco y con sombra, y los iconos sueltos, con una raya fina y clara por dentro (`borde`, de `pintura`): sin ella,
   el de las pesas se confundía con el fondo. Las carpetas no la necesitan, porque son de papel claro. En los demás fondos no hay raya.
+
+## Ordenar los iconos
+
+Se empieza manteniendo pulsado un icono (550 ms sin moverse más de 7 px) o en Ajustes › Pantalla de inicio, y se termina con «Listo», «atrás» o Escape. **Cada
+movimiento se guarda al hacerlo**; entrar, mirar y salir no guarda nada.
+
+- **Todo se puede hacer de dos maneras.** Arrastrando; o tocando un icono y después otro (se cambian de sitio), un punto o una flecha (va a esa página) o
+  el hueco de la barra. La segunda es la del teclado y la del lector de pantalla: los botones dicen qué harían («Poner aquí, en el sitio de Premium, 6 de
+  8»), el foco va con el icono que se mueve, y se dice dónde ha quedado.
+- **Quién hace qué**: los movimientos son funciones puras (`mover`, `intercambiar`, `ponerAcceso`, `quitarAcceso`, `soltar`... en
+  `logica/inicio-disposicion.js`); `opOrdenar` los convierte en la operación que se guarda; `useOrdenar` tiene lo que dura mientras se ordena (qué se ha
+  elegido, qué se arrastra, las ventanas vacías) y dice qué hay que pintar, también a la barra; y `arrastre.js` solo sabe del dedo.
+- **Un movimiento va por clave y sobre lo guardado**: qué icono y delante de cuál, nunca en qué puesto. En lo guardado hay cosas que no se ven (Período,
+  lo de una versión más nueva), y se quedan donde estaban. Por lo mismo, si llega el orden de otro aparato con un icono en el dedo, el movimiento se vuelve
+  a hacer sobre el nuevo.
+- **Al ordenar no cambia nada de página.** Nada de lo que sale quita alto: «Listo» va en la cabecera; «+ Añadir» y «+ Ventana», a los lados de los puntos; el
+  contorno y la ×, por fuera del icono; y el aviso flota encima de los puntos. **Algo nuevo en este modo** tiene que cumplirlo: lo comprueba
+  `ci/pruebas-app/ordenar.spec.mjs`, que mide cada icono antes y después en los cinco idiomas.
+- **El botón que se pulsa tiene que ser el mismo al empezar a ordenar**, o el gesto se perdería. Por eso su caja (`Celda`) está siempre. Al arrastrar, el
+  icono se queda en su sitio, casi transparente, y al dedo lo sigue una copia: al pasar de página el de verdad es otro botón (los toques los sigue
+  recibiendo el primero, y ahí se escuchan).
+- **En el borde** (24 px), a los 420 ms se pasa a la página de al lado, y si no se aparta el dedo, a la siguiente cada 900. Después de la última se hace una
+  ventana nueva, si en la suya queda alguno. En la barra no hay borde: sus iconos llegan hasta él.
+- **«Atrás» con un icono en el dedo** lo deja donde estaba, sin salir de ordenar. Es el mismo `useAtras`: al empezar a ordenar no se crea ninguna entrada
+  de la historia que no venga de un toque.
+- **La barra general**: de uno a cinco. Con sitio hay un hueco, «Poner aquí»; llena, se cambia por el que se toque o por el que se suelte encima. El último no
+  sale de ella, y las carpetas no van: vuelven a su sitio, y se dice por qué.
+- **Los accesos directos** son lo único que se pone y se quita. Los iconos y las carpetas solo se mueven: así ninguna pantalla se queda sin forma de llegar.
+- **Las ventanas**: cinco como mucho. Una recién añadida solo existe en la pantalla hasta que se le pone algo, y «Listo» quita las que sigan vacías. Una que
+  se queda sin iconos se va al guardar; mientras se arrastra conserva su número (`sinVentanasVacias`).
+- **Los iconos no tiemblan**, tampoco con el movimiento activado: marea, y no hace falta para entender qué se puede mover.
 
 ## Las ventanas y las páginas del inicio
 
@@ -176,10 +211,10 @@ Con lo de serie, los ocho caben en una página, y entonces no hay puntos ni nada
   mueve nada: `html` lleva la clase `inicio-quieto`.
 - **`100vh`** es más de lo que se ve en un móvil con la barra de direcciones a la vista. Lo piden `html`, `body` y `#root` (`index.html`) y `Shell`. En el
   inicio, `Shell` mide `100dvh` y los otros tres, lo que mida él (la clase `en-el-inicio`). En las demás pantallas todo sigue igual.
-- **La pista** (`ui/inicio/ventanas.jsx`) la mueve el navegador, con `scroll-snap`: no hay código de gestos. Va de lado a lado de la pantalla y es
+- **La pista** (`ui/inicio/ventanas.jsx`) la mueve el navegador, con `scroll-snap`: para pasar de página no hay código de gestos. Va de lado a lado de la pantalla y es
   transparente, porque el fondo es de `Shell` y no se mueve con ella. Con «reducir movimiento» pasa de golpe.
 - **En qué página se está** (`usePagina`, `ui/inicio/pagina.js`) se recuerda por su primer icono y su ventana, y dura lo que el paso (`useRecordado`):
-  se vuelve a ella con la casita y con «atrás», y al abrir la app se empieza en la primera. **Solo se apunta cuando la persona cambia de página**: al
+  se vuelve a ella con la casita y con «atrás», y al abrir la app se empieza en la primera. **Solo se apunta cuando la persona cambia de página o mueve un icono**: al
   girar el móvil se enseña la página donde ha caído ese icono, y al girar otra vez, la de antes.
 - **Si se recoloca mientras se está moviendo** (`useParada`, `ui/inicio/parada.js`), el movimiento sigue aunque se la coloque de golpe. No se apunta por
   dónde pasa y, al pararse (`scrollend`), se la vuelve a poner en su página. En un navegador sin `scrollend` no se hace nada de eso.
@@ -189,6 +224,7 @@ Con lo de serie, los ocho caben en una página, y entonces no hay puntos ni nada
   pantalla lo dice al cambiar. En los textos se dice «página» porque es lo que se ve; «ventana» es la de la persona. Un icono que cambia de página es
   otro botón: si tenía el foco, lo recibe el nuevo (`useNoPerderElFoco`). Y si era de un punto que ya no está, el de la página que se ve.
 - **`touch-action` no se hereda dentro de la pista**, porque se desplaza ella: quien ponga un gesto propio en el inicio tiene que decirlo en ella y fuera.
+  Hoy solo lo llevan los iconos mientras se ordenan (`none`, en `ui/inicio/ordenar.jsx`): el dedo los arrastra a ellos, y no a la página.
 
 ## Las explicaciones
 
@@ -259,6 +295,7 @@ pila. En la base, sin nada abierto, salen de la app. Escape cierra lo mismo, per
 | Cabecera (fija arriba) | 20 |
 | Barra de abajo · pie del inicio (su barra y la pastilla) · botón de cerrar sesión de la pantalla de alta (donde no hay barra) | 30 |
 | Pastilla de entreno en curso, fuera del inicio | 31 |
+| El icono que se arrastra al ordenar el inicio (`ui/inicio/arrastre.js`) | 40 |
 | Sesión de entreno, `CapaCompleta`, paneles de la nevera, carpeta abierta del inicio | 45 |
 | Modales y mapa de la rutina (`ui/entreno/mapa-rutina.jsx`) | 50 |
 | Aviso discreto del motor de sincronización (`ui/comun/aviso-motor.jsx`): puede llegar con cualquier capa abierta | 60 |
