@@ -34,7 +34,8 @@ Léelo antes de tocar `ui/inicio/` (el inicio y sus carpetas), `ui/marco/` (nave
   mismo grupo comprueba que nada queda sin dibujo, sin sitio o repetido, y que todas las claves de la navegación existen en los cinco diccionarios.
 - **La clave de un icono o de un fondo no se cambia nunca**: es lo que se guarda en la cuenta. `validacion/` tiene las dos listas escritas a mano.
 - **Los nombres de las barras se ven siempre y enteros**, también a 320 px y en los cinco idiomas. `ci/pruebas-app/inicio.spec.mjs` los mide: si uno
-  nuevo no cabe, se acorta el nombre, no la letra.
+  nuevo no cabe, se acorta el nombre, no la letra. En la del inicio, donde se ponen accesos directos de nombre largo, se parten en líneas; una palabra que
+  a 320 px no quepa en su sitio (unos 60 px) lleva en su texto un guion opcional (`\u00AD`) por donde se corta bien.
 - **Una pantalla que haya que explicar** no pone su propio texto de entrada: lleva su clave en `explicacion` de `DESTINOS_NAV`, y de lo demás se
   encarga `app.jsx`. **Un aviso de salud, de privacidad o de seguridad nunca va ahí**, porque se podría quitar (abajo, «Las explicaciones»).
 - **Ninguna pantalla repite su título por dentro**: lo pone la cabecera, y es el único `<h1>`.
@@ -180,14 +181,20 @@ movimiento se guarda al hacerlo**; entrar, mirar y salir no guarda nada.
   `ci/pruebas-app/ordenar.spec.mjs`, que mide cada icono antes y después en los cinco idiomas.
 - **El botón que se pulsa tiene que ser el mismo al empezar a ordenar**, o el gesto se perdería. Por eso su caja (`Celda`) está siempre. Al arrastrar, el
   icono se queda en su sitio, casi transparente, y al dedo lo sigue una copia: al pasar de página el de verdad es otro botón (los toques los sigue
-  recibiendo el primero, y ahí se escuchan).
+  recibiendo la caja del primero, y ahí se escuchan). Si otro aparato quita ese acceso directo mientras tanto, se deja de llevar.
 - **En el borde** (24 px), a los 420 ms se pasa a la página de al lado, y si no se aparta el dedo, a la siguiente cada 900. Después de la última se hace una
   ventana nueva, si en la suya queda alguno. En la barra no hay borde: sus iconos llegan hasta él.
 - **«Atrás» con un icono en el dedo** lo deja donde estaba, sin salir de ordenar. Es el mismo `useAtras`: al empezar a ordenar no se crea ninguna entrada
   de la historia que no venga de un toque.
 - **La barra general**: de uno a cinco. Con sitio hay un hueco, «Poner aquí»; llena, se cambia por el que se toque o por el que se suelte encima. El último no
-  sale de ella, y las carpetas no van: vuelven a su sitio, y se dice por qué.
+  sale de ella, y las carpetas no van: vuelven a su sitio, y se dice por qué. **Todas sus casillas miden lo mismo**: si cada una midiera lo que su nombre,
+  al cambiar dos de sitio volvería a quedar debajo del dedo la de antes, y el icono que se lleva bailaría entre las dos.
 - **Los accesos directos** son lo único que se pone y se quita. Los iconos y las carpetas solo se mueven: así ninguna pantalla se queda sin forma de llegar.
+- **La × no le quita sitio al icono**: dentro de su cuadro es solo el círculo rojo, y lo que le falta hasta los 44 px lo tiene por fuera, sin llegar al dibujo
+  del de al lado. Por eso el botón no recibe toques, y sí lo que lleva dentro (`Quitar`, `ui/inicio/ordenar.jsx`). Desde ella también se arrastra: quita solo
+  si el dedo no se ha movido. Al arrastrar no cuenta como sitio, porque asoma por encima del de al lado.
+- **El aviso encuentra siempre su caja vacía** (`AvisoDeOrdenar`): el texto se pone 150 ms después. Un lector de pantalla no lee una caja que aparece ya con su
+  texto, y es lo que pasaría al entrar desde Ajustes; ni un texto igual al que había, como la misma negativa dos veces seguidas.
 - **Las ventanas**: cinco como mucho. Una recién añadida solo existe en la pantalla hasta que se le pone algo, y «Listo» quita las que sigan vacías. Una que
   se queda sin iconos se va al guardar; mientras se arrastra conserva su número (`sinVentanasVacias`).
 - **Los iconos no tiemblan**, tampoco con el movimiento activado: marea, y no hace falta para entender qué se puede mover.
