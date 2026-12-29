@@ -16,7 +16,7 @@ const puedeAbrirse = () => laPaginaEstaQuieta() && !hayAlgoAbierto() && !estaAmp
 // ¿Se ha tocado con un dedo? Con el teclado, el clic no trae ninguna pulsación (`detail` es 0).
 const conElDedo = (clic) => clic.detail > 0 && window.matchMedia("(pointer: coarse)").matches;
 
-// `enLaApp`: el de app.jsx. `alCampo`: si al abrirse se va a escribir. Con el dedo no, porque saldría el teclado del móvil y taparía los iconos.
+// `enLaApp`: el de app.jsx. Lo que devuelve es lo que pide `PanelBuscar`. `alCampo`: si al abrirse se va a escribir. Con el dedo no, porque saldría el teclado del móvil y taparía los iconos.
 export function useBuscador({ visita, enLaApp }) {
   const [abierto, setAbierto] = useState(null); // { visita, alCampo }
   const abrir = (alCampo) => setAbierto({ visita, alCampo });

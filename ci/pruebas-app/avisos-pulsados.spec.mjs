@@ -6,7 +6,7 @@
 // envío (FCM no tiene emulador; la forma del mensaje la miran las pruebas de functions/), la bandeja de avisos (Chromium sin pantalla no
 // da permiso de notificaciones, así que se apunta lo que se manda enseñar) y el dedo: un toque hecho desde una prueba no deja abrir ni
 // poner delante una ventana, y también se apunta. Que el móvil enseñe uno y abra la app lo prueba una persona.
-import { test, expect, APP, boton, crearCuentaVerificada, entrar, hacerAlta, enLaApp, icono, irA, irAAjuste, salirSinGuardar, estoyEnLaSemana, dejarListaSinConexion, filaComida, campo, noCruzarMedianoche, hoyEnEspana, masDias, nombreDelDia, LLEGA_EN, ABRE_EN } from "./ayudas-app.mjs";
+import { test, expect, APP, boton, casita, crearCuentaVerificada, entrar, hacerAlta, enLaApp, icono, irA, irAAjuste, salirSinGuardar, estoyEnLaSemana, dejarListaSinConexion, filaComida, campo, noCruzarMedianoche, hoyEnEspana, masDias, nombreDelDia, LLEGA_EN, ABRE_EN } from "./ayudas-app.mjs";
 
 // Lo que llega al aparato cuando functions/buzonAvisos.js manda un aviso.
 const mensaje = (titulo, tag, dia) => ({ from: "1", notification: { title: titulo, body: "Texto", tag }, data: dia ? { tag, dia } : { tag } });
@@ -144,6 +144,17 @@ test("Un aviso pulsado con algo a medio escribir espera a que se cierre, y no se
   await filaComida(a, "Comida").click();
   await llegaYSeToca(PESAJE);
   await enPeso(a);
+  //    Con el buscador de apps abierto, tampoco: se va con él, y no se queda tapando la pantalla ni vuelve al volver al inicio.
+  const buscador = a.getByRole("dialog", { name: "Buscar en la app", exact: true });
+  await casita(a).click();
+  await boton(a, "Buscar en la app").press("Enter");
+  await buscador.getByRole("searchbox").fill("compra");
+  await llegaYSeToca(PESAJE);
+  await enPeso(a);
+  await expect(buscador).toHaveCount(0);
+  await casita(a).click();
+  await expect(icono(a, "FitDraft")).toBeVisible();
+  await expect(buscador).toHaveCount(0);
 
   // 2. «Cambié algo» sin guardar: espera, y va al cancelarlo.
   await irA(a, "Menú completo");

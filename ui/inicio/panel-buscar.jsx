@@ -33,23 +33,30 @@ function useFocoDentro(alCampo, campo, panel) {
   }, [alCampo, campo, panel]);
 }
 
-// `onIr(icono)`: abre lo de un icono. `onEntrar(destino, params)`: una pantalla sin icono, o un ajuste. Los dos cierran el panel. `periodo`: el de `useCuerpo`.
-export function PanelBuscar({ alCampo, perfil, periodo, premium, avisos, onIr, onEntrar, onCerrar, idioma }) {
+// `buscador`: el de `useBuscador` (ui/estado/buscador.js). `ctx`: el de las pantallas (app.jsx).
+export function PanelBuscar({ buscador, ctx }) {
+  const { data: { perfil }, cuerpo: { periodo }, premium, avisos, irAlIcono, empezar, idioma } = ctx;
+  const { alCampo, cerrar } = buscador;
   const [texto, setTexto] = useState("");
   const panel = useRef(null);
   const franja = useRef(null);
   const campo = useRef(null);
   const lista = useRef(null);
-  useAtras(onCerrar);
+  useAtras(cerrar);
   useBloqueoScroll();
   useFocoDentro(alCampo, campo, panel);
-  useDeslizar("abajo", onCerrar, (e) => franja.current.contains(e.target) && !estaAmpliada());
+  useDeslizar("abajo", cerrar, (e) => franja.current.contains(e.target) && !estaAmpliada());
   // Lo que se encuentra empieza siempre por el principio.
   useLayoutEffect(() => { lista.current.scrollTop = 0; }, [texto]);
 
   const buscando = !!texto.trim();
   const encontrados = buscando ? buscarEnLaApp(texto, idioma, { perfil, hay: ajustesQueHay(perfil, periodo) }) : [];
-  const abrir = ({ icono, destino, params }) => (icono ? onIr(icono) : onEntrar(destino, params));
+  // Se cierra a mano, y no solo por cambiar de pantalla: puede que ya se esté en ella (Ayuda, abierto desde Ayuda).
+  const irA = (icono) => { cerrar(); irAlIcono(icono); };
+  function abrir({ icono, destino, params }) {
+    if (icono) irA(icono);
+    else { cerrar(); empezar(destino, params); }
+  }
   const marcas = (icono) => marcasDe(icono, { avisos, premium });
   function alPulsarIntro(e) {
     e.preventDefault();
@@ -75,7 +82,7 @@ export function PanelBuscar({ alCampo, perfil, periodo, premium, avisos, onIr, o
               campo={campo} margen={0} enterKeyHint="go"
             />
           </div>
-          <button type="button" onClick={onCerrar} aria-label={t(idioma, "common.cerrar")} style={{ flexShrink: 0, display: "grid", placeItems: "center", width: 44, height: 44, padding: 0, border: "none", background: "none", color: "var(--ink-soft)" }}>
+          <button type="button" onClick={cerrar} aria-label={t(idioma, "common.cerrar")} style={{ flexShrink: 0, display: "grid", placeItems: "center", width: 44, height: 44, padding: 0, border: "none", background: "none", color: "var(--ink-soft)" }}>
             <X size={22} aria-hidden="true" />
           </button>
         </form>
@@ -89,7 +96,7 @@ export function PanelBuscar({ alCampo, perfil, periodo, premium, avisos, onIr, o
         <div style={ANCHO}>
           {buscando
             ? <Encontrados encontrados={encontrados} marcas={marcas} onAbrir={abrir} idioma={idioma} />
-            : <Todo perfil={perfil} marcas={marcas} onIr={onIr} idioma={idioma} />}
+            : <Todo perfil={perfil} marcas={marcas} onIr={irA} idioma={idioma} />}
         </div>
       </div>
     </div>

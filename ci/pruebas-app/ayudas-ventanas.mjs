@@ -33,7 +33,7 @@ export async function abrir(aparatos, viewport, opciones = {}) {
     await escribirClave(cuenta.uid, DATOS, { ...datos, apariencia: { orden: { ventanas, barra: ["perfil", "ajustes", "ayuda"] } } });
     await expect.poll(() => iconosPorPagina(a), { timeout: LLEGA_EN }).toEqual(expect.arrayContaining([expect.stringContaining(ventanas.at(-1).at(-1))]));
   };
-  return { cuenta, a, poner };
+  return { cuenta, aparato, a, poner };
 }
 
 export const icono = (a, clave) => a.locator(`main [data-icono="${clave}"]`);

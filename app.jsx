@@ -180,8 +180,6 @@ export default function RuedaDePlatos() {
   const elegir = (destino, params = null, alLlegar) => nav.empezar(destino, params, { alMoverse: () => { olvidarAviso(); if (alLlegar) alLlegar(); } });
   // Lo que abre un icono, esté en el inicio, dentro de una carpeta, en una barra o en el buscador; y se apunta, para «Lo más usado».
   const irAlIcono = (icono) => elegir(destinoDelIcono(icono, menuCompleto, menuSimple), null, () => apuntarIcono(icono));
-  // Lo que se elige en el buscador lo cierra, aunque ya se esté ahí (Ayuda, abierto desde Ayuda).
-  const yCerrar = (ir) => (...que) => { buscador.cerrar(); ir(...que); };
 
   // Antes que el error de carga: con datos de una versión más nueva, los cargadores también fallan (su lectura no
   // pasa), pero reintentar no lo arreglaría; lo que hace falta es la versión nueva de la app. Los hooks siguen
@@ -296,12 +294,7 @@ export default function RuedaDePlatos() {
         <PastillaEntreno entreno={entreno} idioma={idioma} hayBarra={!!barra} enElPie={enInicio} />
       </div>
 
-      {buscador.abierto && (
-        <PanelBuscar
-          alCampo={buscador.alCampo} perfil={data.perfil} periodo={cuerpo.periodo} premium={premium} avisos={avisos}
-          onIr={yCerrar(irAlIcono)} onEntrar={yCerrar(elegir)} onCerrar={buscador.cerrar} idioma={idioma}
-        />
-      )}
+      {buscador.abierto && <PanelBuscar buscador={buscador} ctx={ctx} />}
 
       <ModalesCatalogo catalogo={catalogo} data={data} idioma={idioma} />
 
