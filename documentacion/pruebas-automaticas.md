@@ -471,8 +471,9 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
   la siguiente, nada se mete debajo de la barra. La excepción, tumbado y con el entreno: sí se desplaza, no va y viene, la barra sigue a la vista y el
   teclado no deja ningún icono detrás. Con lo de siempre, una página y ni un punto.
 - `pasar-pagina.spec.mjs` (el mismo apartado): la página se recuerda al volver y al girar dos veces, y mirar no guarda nada; el teclado, los puntos y las dos
-  flechas; que, si el móvil gira mientras se pasa de página, se acabe justo en la suya; y el dedo, **por el protocolo del navegador** (CDP), que se para
-  antes de levantarse: con impulso, el navegador sin pantalla se queda a medio camino, también sin nada de la app.
+  flechas; que, si el móvil gira mientras se pasa de página, una vez o dos, se acabe justo en la suya, y que la rueda pueda más; y el dedo, **por el
+  protocolo del navegador** (CDP), que se para antes de levantarse: con impulso, el navegador sin pantalla se queda a medio camino, también sin nada de
+  la app.
 - Las dos comparten `ayudas-ventanas.mjs`. La app no tiene tantos iconos que poner: los que faltan los añade la prueba a `navegacion.js` al servirlo, y por
   eso van sin service worker.
 - `explicaciones.spec.mjs` (`navegacion.md`, «Las explicaciones»): la nota se quita con la ×, no vuelve al recargar y el «?» la trae desde el final de

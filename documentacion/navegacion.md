@@ -182,7 +182,9 @@ Con lo de serie, los ocho caben en una página, y entonces no hay puntos ni nada
   se vuelve a ella con la casita y con «atrás», y al abrir la app se empieza en la primera. **Solo se apunta cuando la persona cambia de página**: al
   girar el móvil se enseña la página donde ha caído ese icono, y al girar otra vez, la de antes.
 - **Si se recoloca mientras se está moviendo** (`useParada`, `ui/inicio/parada.js`), el movimiento sigue aunque se la coloque de golpe. No se apunta por
-  dónde pasa y, al pararse (`scrollend`), se la vuelve a poner en su página. En un navegador sin `scrollend` no se hace nada de eso.
+  dónde pasa y, al pararse (`scrollend`), se la vuelve a poner en su página, hasta que lleva un segundo quieta: no basta con el aviso, porque Chrome a
+  veces lo da varias veces y a veces ninguna. El dedo, la rueda, un punto o el tabulador cortan esa espera. En un navegador sin `scrollend` no se hace
+  nada de eso.
 - **Los puntos** (`ui/inicio/puntos.jsx`): uno por página, de 44 px. Si no caben (con 320 px, a partir de ocho), «3 de 9» entre dos flechas. Los que no
   son el de la página que se ve llevan menos fuerza (`FUERZA_DEL_PUNTO`, `fondos.js`), pero se tienen que distinguir en los ocho fondos.
 - **Con el teclado** el tabulador recorre todos los iconos, y la pista va detrás. Cada página es un grupo con su nombre («Página 2 de 3»), y un lector de
