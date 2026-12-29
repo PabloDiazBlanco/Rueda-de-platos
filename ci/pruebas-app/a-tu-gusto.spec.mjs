@@ -135,10 +135,10 @@ async function elFocoSeVe(pagina) {
   const marcos = () => pagina.getByRole("main").locator("[aria-pressed]").evaluateAll((opciones) => opciones
     .filter((o) => getComputedStyle(o.firstElementChild, "::after").content !== "none")
     .map((o) => {
-      const { outlineStyle, outlineWidth, outlineOffset } = getComputedStyle(o.firstElementChild, "::after");
-      return `${o.textContent}: ${outlineStyle} ${outlineWidth} a ${outlineOffset}, y en el botón ${getComputedStyle(o).outlineStyle}`;
+      const { outlineStyle, outlineWidth, outlineOffset, boxShadow } = getComputedStyle(o.firstElementChild, "::after");
+      return `${o.textContent}: ${outlineStyle} ${outlineWidth} a ${outlineOffset}, ${boxShadow}, y en el botón ${getComputedStyle(o).outlineStyle}`;
     }));
-  const como = "solid 3px a -3px, y en el botón none";
+  const como = "solid 3px a -3px, rgb(255, 253, 247) 0px 0px 0px 5px inset, y en el botón none"; // y 2 px claros por dentro, para los fondos oscuros
   expect(await marcos()).toEqual([]);
   await boton(pagina, "← Pantalla de inicio").focus();
   await pagina.keyboard.press("Tab");

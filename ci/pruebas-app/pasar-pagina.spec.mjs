@@ -76,6 +76,12 @@ test("Con el teclado: el tabulador pasa de página y el foco no se pierde al rec
   await seVeLaDe(a, LOS_25[14]);
   await a.setViewportSize(ESTRECHO);
   await expect(icono(a, LOS_25[14])).toBeFocused();
+  //    Con el foco en un punto que ya no está, pasa al de la página que se ve.
+  await a.setViewportSize(TUMBADO);
+  await punto(a, 6, 7).click();
+  await a.setViewportSize(ESTRECHO);
+  await expect(punto(a, 2, 3)).toBeFocused();
+  await expect(punto(a, 2, 3)).toHaveAttribute("aria-current", "true");
 
   //    Y una carpeta que se cierra después de girar enseña la página en la que ha caído, que puede no ser la que se veía.
   const conCuerpoEnMedio = LOS_25.filter((clave) => clave !== "cuerpo").toSpliced(17, 0, "cuerpo");
@@ -133,7 +139,17 @@ test("Con el teclado: el tabulador pasa de página y el foco no se pierde al rec
   await aparatos.comprobarAlFinal();
 });
 
-test("Con el dedo: se arrastra y pasa una página, sin abrir el icono de debajo ni mover la pantalla", async ({ aparatos }) => {
+// Lo que diría un lector de pantalla a partir de ahora.
+async function escucharElEstado(a) {
+  await puntos(a).getByRole("status").evaluate((estado) => {
+    window.dicho = [];
+    new MutationObserver(() => window.dicho.push(estado.textContent)).observe(estado, { characterData: true, childList: true, subtree: true });
+  });
+  return () => a.evaluate(() => window.dicho.splice(0));
+}
+const enSuSitio = (a, n) => expect.poll(() => a.locator(".pista-inicio").evaluate((pista) => pista.scrollLeft / pista.clientWidth)).toBe(n - 1);
+
+test("Con el dedo: se arrastra y pasa una página, sin abrir el icono de debajo ni mover la pantalla; y si algo cambia mientras se mueve sola, se para en su sitio", async ({ aparatos }) => {
   const { a, poner } = await abrir(aparatos, BAJO, { isMobile: true, hasTouch: true });
   await poner(LOS_25);
   await expect.poll(() => cuantosPorPagina(a)).toBe("16 9");
@@ -157,6 +173,35 @@ test("Con el dedo: se arrastra y pasa una página, sin abrir el icono de debajo 
   await seVeLaDe(a, LOS_25[15]);
   await abrirCarpeta(a, "Cuerpo");
   await a.keyboard.press("Escape");
+
+  // 3. Con el movimiento suave, de la 1 a la 3 se dice solo la 3, aunque pase por la 2.
+  await poner(LOS_25.slice(0, 9), LOS_25.slice(9, 18), LOS_25.slice(18));
+  await expect.poll(() => cuantosPorPagina(a)).toBe("9 9 7");
+  await a.emulateMedia({ reducedMotion: "no-preference" });
+  const loDicho = await escucharElEstado(a);
+  await punto(a, 3, 3).click();
+  await enSuSitio(a, 3);
+  expect(await loDicho()).toEqual(["Página 3 de 3"]);
+
+  //    Si a mitad de camino se gira el móvil, acaba justo en su página, y al volver se está en la que se eligió. Con un punto y con el dedo.
+  const girarAMedias = async () => {
+    await a.waitForTimeout(80);
+    await a.setViewportSize(TUMBADO);
+    await expect.poll(() => cuantosPorPagina(a)).toBe("4 4 1 4 4 1 4 3");
+    await a.waitForTimeout(800); // lo que se comprueba es dónde acaba al pararse
+  };
+  await punto(a, 1, 3).click();
+  await girarAMedias();
+  await enSuSitio(a, 1);
+  await a.setViewportSize(BAJO);
+  await expect(punto(a, 1, 3)).toHaveAttribute("aria-current", "true");
+  await enSuSitio(a, 1);
+  await arrastrar(a, [300, 240], [60, 250]);
+  await girarAMedias();
+  await enSuSitio(a, 4);
+  await a.setViewportSize(BAJO);
+  await expect(punto(a, 2, 3)).toHaveAttribute("aria-current", "true");
+  await enSuSitio(a, 2);
 
   await aparatos.comprobarAlFinal();
 });

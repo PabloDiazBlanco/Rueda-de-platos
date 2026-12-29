@@ -43,7 +43,8 @@ const peorContraste = (cual, fuerza = 1) => {
 const TOPE_DE_UN_PUNTO = { lleno: 1, borrado: 2 };
 const puntosDe = (cual) => [...FONDOS[cual].puntos.matchAll(/radial-gradient\(#[0-9a-f]{8} ([\d.]+)px, transparent ([\d.]+)px\)/g)].map(([, lleno, borrado]) => ({ lleno: +lleno, borrado: +borrado }));
 
-// La raya de los iconos en los oscuros: su color puesto encima del del icono, contra todo lo que puede haber detrás.
+// La raya de los iconos en los oscuros. Lo que mide, en px; y su color puesto encima del del icono, contra todo lo que puede haber detrás.
+const grosorDeLaRaya = (cual) => +/^inset 0 0 0 ([\d.]+)px /.exec(pintura({ cual, dibujos: true }).borde)[1];
 function peorRaya(cual) {
   const [, fuerza] = /rgba\(255,255,255,([\d.]+)\)$/.exec(pintura({ cual, dibujos: true }).borde);
   const rayas = Object.values(COLOR_ICONO).map((color) => encima(aRGB(color), [255, 255, 255], +fuerza));
@@ -118,12 +119,13 @@ const casosDeLosFondos = ({ Pantalla }) => [
     };
   }, { cuales: "gimnasio noche", medidos: "2 2", hay: "2 2", grandes: "", porOtroLado: "" }),
   // El de las pesas (#36424b) sobre Gimnasio (#3a3d38): 1,07 a 1 sin raya. Con blanco al 50 % encima queda en (154,5, 160,5, 165), y son 4,20.
+  // Eso, si mide un píxel entero: una más fina la pinta el navegador a medias, y se ve menos de lo que dice su color.
   // La carpeta, que es de papel claro, no la necesita: en el inicio de la prueba la lleva solo el icono suelto.
   caso("En los dos oscuros, una raya separa los iconos del fondo: 3 a 1 o más con todos sus colores, también sobre un dibujito. En los claros no hay", async () => ({
     sinRaya: contraste(aRGB(COLOR_ICONO.pesas), aRGB("#3a3d38")).toFixed(2), conRaya: contraste([154.5, 160.5, 165], aRGB("#3a3d38")).toFixed(2),
     llevan: (await Promise.all(CLAVES_DE_FONDO.map(async (cual) => `${cual}:${(await enElInicio(Pantalla, cual)).rayas}`))).filter((x) => !x.endsWith(":0")).join(" "),
-    pocoClara: ["gimnasio", "noche"].filter((cual) => !(peorRaya(cual) >= 3)).join(" "),
-  }), { sinRaya: "1.07", conRaya: "4.20", llevan: "gimnasio:1 noche:1", pocoClara: "" }),
+    pocoClara: ["gimnasio", "noche"].filter((cual) => !(peorRaya(cual) >= 3)).join(" "), muyFina: ["gimnasio", "noche"].filter((cual) => !(grosorDeLaRaya(cual) >= 1)).join(" "),
+  }), { sinRaya: "1.07", conRaya: "4.20", llevan: "gimnasio:1 noche:1", pocoClara: "", muyFina: "" }),
   // Crema (#f1ede0) y Noche (#1e3448), a mano; los demás, el suyo (`detras`), que tiene que estar entre lo más claro y lo más oscuro de lo que se pinta.
   caso("El borde del punto rojo es del color de lo que tiene detrás, en un icono suelto y en una carpeta", async () => {
     const bordes = {};

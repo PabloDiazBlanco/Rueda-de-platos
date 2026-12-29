@@ -9,20 +9,22 @@ import { useLayoutEffect, useRef } from "react";
 import { paginaDe } from "inicio-disposicion";
 import { useRecordado } from "../comun/recordado.js";
 import { botonDe } from "./icono.jsx";
+import { useParada } from "./parada.js";
 
 const entre = (minimo, n, maximo) => Math.min(maximo, Math.max(minimo, n));
 
-// Con otro reparto, un icono que cambia de página es otro botón. Si el de antes tenía el foco, se perdería: a quien va con el teclado y amplía la pantalla,
-// el tabulador lo devolvería al principio. Aquí se le da al nuevo, y la pista va a su página, para que se vea.
-function useNoPerderElFoco(forma) {
+// Con otro reparto, un icono que cambia de página es otro botón, y un punto puede ya no estar. Si tenía el foco, se perdería: a quien va con el teclado y
+// amplía la pantalla, el tabulador lo devolvería al principio. Aquí se le da al que ahora toca: `suRelevo(el de antes)`. `forma`: lo que cambia entonces.
+export function useNoPerderElFoco(forma, suRelevo) {
   const conFoco = useRef(null);
   useLayoutEffect(() => {
     if (!conFoco.current || document.activeElement !== document.body) return;
-    const elNuevo = botonDe(conFoco.current);
+    const elNuevo = suRelevo(conFoco.current);
     if (elNuevo) elNuevo.focus();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `suRelevo` es nueva en cada pintada, y solo hace falta cuando cambia la forma
   }, [forma]);
   return {
-    onFocus: (e) => { conFoco.current = e.target.dataset.icono || null; },
+    onFocus: (e) => { conFoco.current = e.target; },
     onBlur: () => { conFoco.current = null; }, // al quitar el botón, React no avisa: por eso aquí sigue el que lo tenía
   };
 }
@@ -35,32 +37,38 @@ export function usePagina(pista, { paginas, forma, ancho }) {
   // A cuál va la pista mientras se mueve sola, por un punto o una flecha. La página cambia al pulsar, y no según va pasando por las de en medio: así dos
   // pulsaciones seguidas son dos páginas, y un lector de pantalla dice solo la última.
   const pedida = useRef(null);
-  const yaNoVaSola = () => { pedida.current = null; };
+  const { espera, empieza, recolocar } = useParada(pista);
+  const mandaLaPersona = () => { pedida.current = null; espera.current = null; };
+  // El foco que vuelve a su icono al recolocarse (`useNoPerderElFoco`) no es nadie pasando de página.
+  const alEnfocar = (icono) => { if (espera.current === null || !pista.current.children[espera.current].contains(icono)) mandaLaPersona(); };
 
   // Los iconos se han recolocado, o es la primera vez: a la página que toca, de golpe.
   useLayoutEffect(() => {
-    const { current: caja } = pista;
-    anchoPuesto.current = caja.clientWidth;
-    yaNoVaSola();
-    caja.scrollTo({ left: caja.children[actual].offsetLeft, behavior: "instant" });
+    anchoPuesto.current = pista.current.clientWidth;
+    pedida.current = null;
+    recolocar(actual);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- al cambiar solo `actual` es que la pista ya ha ido: colocarla cortaría su movimiento
   }, [forma, ancho]);
-  const delFoco = useNoPerderElFoco(forma);
+  const delFoco = useNoPerderElFoco(forma, (antes) => botonDe(antes.dataset.icono)); // la pista va a su página, para que se vea
 
   const ponerEn = (pagina) => { if (pagina !== actual) recordar({ ventana: paginas[pagina].ventana, icono: paginas[pagina].claves[0] || null }); };
   function alDesplazarse() {
     const { current: caja } = pista;
+    empieza();
+    if (espera.current !== null) return;
     // Al girar el móvil, el navegador mueve la pista antes de que se recoloque: eso no lo ha hecho la persona.
     if (caja.clientWidth !== anchoPuesto.current) return;
     const donde = entre(0, Math.round(caja.scrollLeft / caja.clientWidth), paginas.length - 1);
-    if (donde === pedida.current) yaNoVaSola();
+    if (donde === pedida.current) pedida.current = null;
     if (pedida.current === null) ponerEn(donde);
   }
   function irA(pagina) {
     const { current: caja } = pista;
     const destino = entre(0, pagina, paginas.length - 1);
     if (destino === actual) return;
+    mandaLaPersona();
     pedida.current = destino;
+    empieza();
     ponerEn(destino);
     caja.scrollTo({ left: caja.children[destino].offsetLeft });
   }
@@ -69,8 +77,8 @@ export function usePagina(pista, { paginas, forma, ancho }) {
     actual, irA,
     // Lo que la pista escucha. Quien la mueve con el dedo, con la rueda o con el tabulador manda sobre lo que se había pedido.
     deLaPista: {
-      onScroll: alDesplazarse, onPointerDown: yaNoVaSola, onWheel: yaNoVaSola,
-      onFocus: (e) => { yaNoVaSola(); delFoco.onFocus(e); }, onBlur: delFoco.onBlur,
+      onScroll: alDesplazarse, onPointerDown: mandaLaPersona, onWheel: mandaLaPersona,
+      onFocus: (e) => { alEnfocar(e.target); delFoco.onFocus(e); }, onBlur: delFoco.onBlur,
     },
   };
 }

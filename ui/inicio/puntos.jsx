@@ -9,6 +9,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { t } from "i18n";
 import { FUENTE_TEXTO, SOLO_LECTOR } from "../estilos.js";
 import { FUERZA_DEL_PUNTO } from "./fondos.js";
+import { useNoPerderElFoco } from "./pagina.js";
 
 const LADO = 44; // lo que hace falta para acertar con el dedo
 const boton = { width: LADO, height: LADO, flexShrink: 0, display: "grid", placeItems: "center", padding: 0, border: "none", background: "none", color: "inherit" };
@@ -31,10 +32,12 @@ function Flecha({ etiqueta, apagada, onClick, children }) {
 // `caja`: su `useRef`, para medirla. `caben`: `cabenLosPuntos`. `irA(pagina)`: `usePagina` (pagina.js). El color es el de los nombres.
 export function Puntos({ caja, cuantas, actual, caben, irA, idioma }) {
   const pagina = (n) => t(idioma, "inicio.pagina", { n: n + 1, total: cuantas });
+  // Al de la página que se ve; o, si ahora hay flechas, a la que lleve a algún sitio.
+  const delFoco = useNoPerderElFoco(`${cuantas} ${caben}`, () => caja.current.querySelector("[aria-current]") || caja.current.querySelector("button:not([aria-disabled])"));
   return (
     <div ref={caja} style={{ position: "relative", flexShrink: 0, height: LADO }}>
       {cuantas > 1 && (
-        <div role="group" aria-label={t(idioma, "inicio.paginas")} style={{ display: "flex", justifyContent: "center", alignItems: "center" }}>
+        <div role="group" aria-label={t(idioma, "inicio.paginas")} {...delFoco} style={{ display: "flex", justifyContent: "center", alignItems: "center" }}>
           {caben ? Array.from({ length: cuantas }, (_, n) => <Punto key={n} etiqueta={pagina(n)} puesto={n === actual} onClick={() => irA(n)} />) : (
             <>
               <Flecha etiqueta={t(idioma, "inicio.paginaAnterior")} apagada={actual === 0} onClick={() => irA(actual - 1)}><ChevronLeft size={22} aria-hidden="true" /></Flecha>

@@ -125,6 +125,7 @@
   "ui/inicio/inicio.jsx",
   "ui/inicio/medida.js",
   "ui/inicio/pagina.js",
+  "ui/inicio/parada.js",
   "ui/inicio/puntos.jsx",
   "ui/inicio/tema.js",
   "ui/inicio/trazos.js",

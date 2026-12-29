@@ -20,19 +20,20 @@ const SIN_MEDIR = { filas: 1000 }; // todos en una página: la primera pintada s
 const altoDe = ({ current: caja }) => (caja ? caja.getBoundingClientRect().height : 0);
 
 // La página entera, mientras se está en el inicio (sus reglas, en Shell). Con todo a la vista, no se mueve. Si no cabe ni una fila (`filas` es 0) se
-// desplaza como cualquier otra, y lo que se trae a la vista con el teclado no se queda detrás del pie.
-function useSinDesplazar(filas, altoDelPie) {
-  const tapaElPie = filas === 0 ? altoDelPie : null;
+// desplaza como cualquier otra, y lo que se trae a la vista con el teclado no se queda detrás de la cabecera ni del pie. Los dos márgenes, justos: con el
+// de arriba de todas las pantallas (118 px, Shell) queda tan poco sitio que el navegador cree que el icono no cabe, y no mueve nada.
+function useSinDesplazar({ filas, cabecera, pie }) {
+  const quieta = filas > 0;
   useLayoutEffect(() => {
     const { classList, style } = document.documentElement;
-    const clases = tapaElPie === null ? ["en-el-inicio", "inicio-quieto"] : ["en-el-inicio"];
+    const clases = quieta ? ["en-el-inicio", "inicio-quieto"] : ["en-el-inicio"];
     classList.add(...clases);
-    style.scrollPaddingBottom = `${tapaElPie || 0}px`;
+    if (!quieta) Object.assign(style, { scrollPaddingTop: `${cabecera}px`, scrollPaddingBottom: `${pie}px` });
     return () => {
       classList.remove(...clases);
-      style.scrollPaddingBottom = "";
+      Object.assign(style, { scrollPaddingTop: "", scrollPaddingBottom: "" });
     };
-  }, [tapaElPie]);
+  }, [quieta, cabecera, pie]);
 }
 
 // `ventanas`: las de `disposicion`. `cajas`: dónde está cada pieza (`{ sonda, cabecera, aviso, pista, puntos, pie }`, de `useRef`). Devuelve las páginas;
@@ -41,7 +42,7 @@ export function usePaginas(ventanas, cajas) {
   const [medida, setMedida] = useState(SIN_MEDIR);
   const paginas = enPaginas(ventanas, iconosPorPagina(medida.filas));
   const forma = paginas.map(({ ventana, claves }) => [ventana, ...claves].join(" ")).join("/");
-  useSinDesplazar(medida.filas, medida.pie);
+  useSinDesplazar(medida);
 
   // La primera cuenta, antes de que se pinte nada. Después, cada vez que algo de eso cambia de tamaño. Con otro reparto se empieza de nuevo, porque los
   // iconos que cambian de página son otros botones; y al abrir la app, cuando llega el pie, que se monta después que los iconos.
@@ -51,7 +52,7 @@ export function usePaginas(ventanas, cajas) {
     function medir() {
       const fila = Math.max(...iconos.map((icono) => icono.getBoundingClientRect().height));
       const alto = altoDe(sonda) - [cabecera, aviso, puntos, pie].reduce((suma, caja) => suma + altoDe(caja), AIRE.arriba + AIRE.abajo);
-      const nueva = { filas: filasQueCaben({ alto, fila, hueco: HUECO_ENTRE_FILAS }), fila, pie: altoDe(pie), ancho: pista.current.clientWidth };
+      const nueva = { filas: filasQueCaben({ alto, fila, hueco: HUECO_ENTRE_FILAS }), fila, cabecera: altoDe(cabecera), pie: altoDe(pie), ancho: pista.current.clientWidth };
       setMedida((antes) => (Object.keys(nueva).every((k) => antes[k] === nueva[k]) ? antes : nueva));
     }
     medir();

@@ -23,6 +23,25 @@ async function recorrer(a) {
   return vistos;
 }
 
+const dondeAcaba = async (pieza) => { const { y, height } = await pieza.boundingBox(); return y + height; };
+
+// De un alto al siguiente, `cuantos` seguidos: en cuáles se meten los puntos debajo de la barra. Se mira después de que la app haya vuelto a contar.
+async function altosEnLosQueSeTapa(a, { width, height }, cuantos) {
+  const malos = [];
+  for (let alto = height; alto < height + cuantos; alto++) {
+    await a.setViewportSize({ width, height: alto });
+    const sobra = await a.evaluate(async (elAlto) => {
+      const unaPintada = () => new Promise((listo) => { requestAnimationFrame(listo); });
+      do await unaPintada(); while (window.innerHeight !== elAlto);
+      await unaPintada();
+      await unaPintada();
+      return document.querySelector("nav").parentElement.getBoundingClientRect().top - document.querySelector(".pista-inicio + div").getBoundingClientRect().bottom;
+    }, alto);
+    if (sobra < 0) malos.push(`${alto}: ${sobra}`);
+  }
+  return malos;
+}
+
 test("Con 25 iconos ninguna pantalla se desplaza hacia abajo y se llega a todos, también con un entreno en curso; con los de siempre no hay ni puntos", async ({ aparatos }) => {
   const { a, poner } = await abrir(aparatos, MOVIL);
 
@@ -45,6 +64,8 @@ test("Con 25 iconos ninguna pantalla se desplaza hacia abajo y se llega a todos,
     expect(await recorrer(a)).toEqual(LOS_25);
     expect(await seDesplaza(a)).toBe(false);
   }
+  //    Y en cada alto entre una fila más y otra (113 px): justo antes de que quepa la siguiente es cuando menos sobra.
+  expect(await altosEnLosQueSeTapa(a, BAJO, 113)).toEqual([]);
 
   // 3. Con la pastilla del entreno, 58 menos: cabe una fila menos.
   await a.setViewportSize(MOVIL);
@@ -78,7 +99,13 @@ test("Con 25 iconos ninguna pantalla se desplaza hacia abajo y se llega a todos,
   await expect.poll(() => seDesplaza(a)).toBe(true);
   await a.waitForTimeout(1000); // lo que se comprueba es que no pase nada más
   expect(await a.evaluate(() => window.cambiosDeModo)).toBe(1);
-  //    Con el teclado se llega a todos, y ninguno se queda detrás de la pastilla ni de la cabecera.
+  //    La barra y la pastilla siguen a la vista, sin haber bajado. Con el teclado se llega a todos, y ninguno se queda detrás de la pastilla ni de la
+  //    cabecera: tampoco a 300 px de alto, donde no caben enteros y la página tiene que moverse.
+  for (const tamano of [TUMBADO, { width: 568, height: 300 }]) {
+    await a.setViewportSize(tamano);
+    await expect.poll(() => dondeAcaba(a.getByRole("navigation"))).toBe(tamano.height);
+    expect(await dondeAcaba(pastilla(a))).toBeLessThan(tamano.height - 70);
+  }
   await icono(a, LOS_25[0]).focus();
   for (const clave of LOS_25) {
     await expect(icono(a, clave)).toBeFocused();
@@ -86,6 +113,7 @@ test("Con 25 iconos ninguna pantalla se desplaza hacia abajo y se llega a todos,
     await a.keyboard.press("Tab");
   }
   await expect(punto(a, 1, 7)).toBeFocused();
+  expect(await a.evaluate(() => window.cambiosDeModo)).toBe(1);
   await a.setViewportSize(MOVIL);
   await expect.poll(() => cuantosPorPagina(a)).toBe("16 9");
   await a.waitForTimeout(1000);
@@ -113,12 +141,18 @@ test("Con el aviso de la política o con la letra grande caben menos filas, y ta
   await boton(aviso, "Cerrar").click();
   await expect.poll(() => cuantosPorPagina(a)).toBe("16 9");
 
-  // 2. La letra al 160 %, como la agranda un Android: los nombres y las barras crecen, y cabe lo que cabe.
+  // 2. La letra al 160 %, como la agranda un Android. Primero solo la de los nombres, que es lo único que cambia de tamaño: también se vuelve a contar.
+  //    Y después toda: crecen también las barras, y cabe lo que cabe.
+  const conLetraGrande = (donde) => a.addStyleTag({ content: `${donde} { -webkit-text-size-adjust: 160% !important; text-size-adjust: 160% !important; }` });
   const altoDeUno = () => icono(a, "a-empezar-entreno").evaluate((b) => b.getBoundingClientRect().height);
   const antes = await altoDeUno();
-  await a.addStyleTag({ content: "html { -webkit-text-size-adjust: 160% !important; text-size-adjust: 160% !important; }" });
+  await conLetraGrande(".pista-inicio");
   await expect.poll(altoDeUno).toBeGreaterThan(antes + 5);
   await expect.poll(() => iconosPorPagina(a).then((p) => p.length)).toBeGreaterThan(2);
+  expect(await recorrer(a)).toEqual(LOS_25);
+  const [cabecera, laDeAntes] = [a.getByRole("banner"), await a.getByRole("banner").boundingBox()];
+  await conLetraGrande("html");
+  await expect.poll(() => cabecera.boundingBox().then((caja) => caja.height)).toBeGreaterThan(laDeAntes.height);
   expect(await recorrer(a)).toEqual(LOS_25);
   expect(await seDesplaza(a)).toBe(false);
 
