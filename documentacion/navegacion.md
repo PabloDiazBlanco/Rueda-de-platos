@@ -224,7 +224,8 @@ Con lo de serie, los ocho caben en una página, y entonces no hay puntos ni nada
   pantalla lo dice al cambiar. En los textos se dice «página» porque es lo que se ve; «ventana» es la de la persona. Un icono que cambia de página es
   otro botón: si tenía el foco, lo recibe el nuevo (`useNoPerderElFoco`). Y si era de un punto que ya no está, el de la página que se ve.
 - **`touch-action` no se hereda dentro de la pista**, porque se desplaza ella: quien ponga un gesto propio en el inicio tiene que decirlo en ella y fuera.
-  Hoy solo lo llevan los iconos mientras se ordenan (`none`, en `ui/inicio/ordenar.jsx`): el dedo los arrastra a ellos, y no a la página.
+  Hoy solo lo llevan los iconos mientras se ordenan (`pinch-zoom`, en `ui/inicio/ordenar.jsx`): un dedo los arrastra a ellos, y no a la página; con dos se
+  sigue ampliando la pantalla.
 
 ## Las explicaciones
 
