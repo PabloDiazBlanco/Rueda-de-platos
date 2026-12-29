@@ -471,7 +471,8 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
   la siguiente, nada se mete debajo de la barra. La excepción, tumbado y con el entreno: sí se desplaza, no va y viene, la barra sigue a la vista y el
   teclado no deja ningún icono detrás. Con lo de siempre, una página y ni un punto.
 - `pasar-pagina.spec.mjs` (el mismo apartado): la página se recuerda al volver y al girar dos veces, y mirar no guarda nada; el teclado, los puntos y las dos
-  flechas; que, si el móvil gira mientras se pasa de página, se acabe justo en la suya; y el dedo, **por el protocolo del navegador** (CDP), que se para
+  flechas; que, si el móvil gira mientras se pasa de página, una vez o dos, se acabe justo en la suya, y que quien la pasa en ese momento pueda más,
+  con la rueda y con el dedo; y el dedo, **por el protocolo del navegador** (CDP), que se para
   antes de levantarse: con impulso, el navegador sin pantalla se queda a medio camino, también sin nada de la app.
 - `ordenar.spec.mjs` (`navegacion.md`, «Ordenar los iconos»): entrar no mueve nada de sitio, y entrar y salir no guarda nada; se ordena tocando, con el
   dedo, con el ratón y solo con el teclado, y sigue al recargar; los accesos directos, las ventanas y la barra, con hueco, llena y con uno solo; «atrás» a
