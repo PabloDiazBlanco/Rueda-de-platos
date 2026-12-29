@@ -1,5 +1,5 @@
 // Ordenar los iconos del inicio (ui/estado/ordenar.js y ui/inicio/arrastre.js; documentacion/navegacion.md): tocando, arrastrando y solo con el teclado; los
-// accesos directos, las ventanas y la barra; y dos aparatos a la vez. Lo fino de los gestos, en ordenar-gestos.spec.mjs; las cuentas de cada movimiento, en validacion/ordenar-pruebas.js.
+// accesos directos, las ventanas y la barra; y dos aparatos a la vez. Lo fino de los gestos, en ordenar-gestos.spec.mjs; en qué página se queda, en ordenar-paginas.spec.mjs; las cuentas de cada movimiento, en validacion/ordenar-pruebas.js.
 import {
   test, expect, cuentaEnDosAparatos, cuentaNueva, dejarListaSinConexion, enLaApp, irAAjuste, casita, boton,
   leerClave, escribirClave, pendientesEnLaCola, DATOS, LLEGA_EN, ERRORES_SIN_CONEXION,
@@ -10,6 +10,8 @@ import {
 import {
   MOVIL, ESTRECHO, DE_SERIE, LOS_25, abrir, icono, enLaBarra, losDeLaBarra, punto, puntos, iconosPorPagina, cuantosPorPagina, seVeLaDe, ponerUnDedo, pellizcar,
 } from "./ayudas-ventanas.mjs";
+
+const BARRA_DE_SERIE = "perfil ajustes ayuda";
 
 // Dónde está y cuánto mide todo lo que no puede moverse al empezar a ordenar.
 const sitios = (a) => a.evaluate(() => [...document.querySelectorAll("header, .pista-inicio, nav, .pista-inicio [data-icono]")].map((e) => {
@@ -405,28 +407,58 @@ test("Hasta cinco ventanas, y con la página que no cabe se pasa con flechas", a
   await aparatos.comprobarAlFinal();
 });
 
-test("Con cualquier letra, los nombres largos de la barra no se montan unos con otros, tampoco con el sitio de «Poner aquí»", async ({ aparatos }) => {
+test("Con cualquier letra, los nombres de la barra no se montan ni se parten si caben, tampoco «Poner aquí»; y al empezar a ordenar no crece", async ({ aparatos }) => {
   const { cuenta, a } = await abrir(aparatos, ESTRECHO, { isMobile: true, hasTouch: true });
-  await empezar(a);
   const malos = [];
+  // De una barra: lo que mide y cada nombre, desde dónde hasta dónde y en cuántas líneas. Lo que «Poner aquí» se recorta no se ve, y no cuenta.
+  const medir = () => a.evaluate(() => ({
+    alto: Math.round(document.querySelector("nav").getBoundingClientRect().height),
+    nombres: [...document.querySelectorAll("nav button:is([data-icono], [data-hueco])")].map(({ lastElementChild: nombre }) => {
+      const texto = document.createRange();
+      texto.selectNodeContents(nombre);
+      const [{ left, right }, caja] = [texto.getBoundingClientRect(), nombre.getBoundingClientRect()];
+      const seRecorta = getComputedStyle(nombre).overflowX === "clip";
+      return {
+        que: nombre.textContent, lineas: new Set([...texto.getClientRects()].map((r) => Math.round(r.top))).size, seSale: !seRecorta && right - left > caja.width + 1,
+        left: seRecorta ? Math.max(left, caja.left) : left, right: seRecorta ? Math.min(right, caja.right) : right,
+      };
+    }),
+  }));
+  const TAMANOS = [ESTRECHO, MOVIL].flatMap((tamano) => [100, 130, 160].map((letra) => [tamano, letra]));
+  const conCadaLetra = async () => {
+    const medidas = [];
+    for (const [tamano, letra] of TAMANOS) {
+      await a.setViewportSize(tamano);
+      const estilo = await a.addStyleTag({ content: `html { -webkit-text-size-adjust: ${letra}% !important; text-size-adjust: ${letra}% !important; }` });
+      medidas.push(await medir());
+      await estilo.evaluate((e) => e.remove());
+    }
+    await a.setViewportSize(ESTRECHO);
+    return medidas;
+  };
   for (const idioma of ["es", "en", "ca", "gl", "eu"]) {
-    for (const barra of ["a-empezar-entreno a-peso a-sueno a-compra a-rutinas", "premium informes a-pasos perfil"]) {
+    for (const barra of ["a-empezar-entreno a-peso a-sueno a-compra a-rutinas", "premium informes a-pasos perfil", BARRA_DE_SERIE]) {
       await ponerOrden(cuenta, a, [[...DE_SERIE, "ajustes", "ayuda", "perfil"].filter((clave) => !barra.split(" ").includes(clave)).join(" ")], barra, { idioma });
       await expect.poll(() => a.evaluate(() => document.documentElement.lang), { timeout: LLEGA_EN }).toBe(idioma);
-      for (const [tamano, letra] of [ESTRECHO, MOVIL].flatMap((t) => [100, 130, 160].map((l) => [t, l]))) {
-        await a.setViewportSize(tamano);
-        const estilo = await a.addStyleTag({ content: `html { -webkit-text-size-adjust: ${letra}% !important; text-size-adjust: ${letra}% !important; }` });
-        malos.push(...(await a.evaluate(() => {
-          const nombres = [...document.querySelectorAll("nav button:is([data-icono], [data-hueco])")].map((b) => {
-            const texto = document.createRange();
-            texto.selectNodeContents(b.lastElementChild);
-            const [{ left, right }, caja] = [texto.getBoundingClientRect(), b.lastElementChild.getBoundingClientRect()];
-            return { que: b.lastElementChild.textContent, left: Math.max(left, b.hasAttribute("data-hueco") ? caja.left : 0), right: b.hasAttribute("data-hueco") ? Math.min(right, caja.right) : right };
-          });
-          return nombres.flatMap(({ que, right }, i) => (right > (nombres[i + 1] ? nombres[i + 1].left : window.innerWidth) ? [que] : []));
-        })).map((que) => `${idioma}, ${tamano.width} px, letra ${letra} %: ${que}`));
-        await estilo.evaluate((e) => e.remove());
-      }
+      const quieta = await conCadaLetra();
+      await a.mouse.move(...await centro(icono(a, "nutricion")));
+      await a.mouse.down();
+      await expect(a.locator("[data-orden]").first()).toBeVisible();
+      await a.mouse.up();
+      const ordenandola = await conCadaLetra();
+      await a.keyboard.press("Escape");
+      await sinOrdenar(a);
+      TAMANOS.forEach(([{ width }, letra], n) => {
+        const donde = `${idioma}, ${barra}, ${width} px, letra ${letra} %`;
+        if (quieta[n].alto !== ordenandola[n].alto) malos.push(`${donde}: al ordenar pasa de ${quieta[n].alto} a ${ordenandola[n].alto}`);
+        // En la de siempre, cada nombre en una línea. En euskera, «Ezarpenak» no cabe al 160 % en lo que mide con el hueco al lado.
+        const enUna = barra === BARRA_DE_SERIE && !(idioma === "eu" && letra === 160);
+        for (const { nombres } of [quieta[n], ordenandola[n]]) {
+          malos.push(...nombres.flatMap(({ que, right, lineas, seSale }, i) => [
+            right > (nombres[i + 1] ? nombres[i + 1].left : width) && "se monta", seSale && "se sale de su sitio", enUna && lineas > 1 && "se parte",
+          ].filter(Boolean).map((mal) => `${donde}: «${que}» ${mal}`)));
+        }
+      });
     }
   }
   expect(malos).toEqual([]);

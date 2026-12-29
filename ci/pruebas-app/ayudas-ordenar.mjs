@@ -1,4 +1,4 @@
-// Lo que comparten las pruebas de ordenar el inicio (ordenar.spec.mjs y ordenar-gestos.spec.mjs). No es una prueba.
+// Lo que comparten las pruebas de ordenar el inicio (ordenar.spec.mjs, ordenar-gestos.spec.mjs y ordenar-paginas.spec.mjs). No es una prueba.
 import { expect, irAAjuste, boton, leerClave, escribirClave, pendientesEnLaCola, DATOS, LLEGA_EN } from "./ayudas-app.mjs";
 import { iconosPorPagina, losDeLaBarra } from "./ayudas-ventanas.mjs";
 

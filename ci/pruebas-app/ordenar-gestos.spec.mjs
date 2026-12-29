@@ -1,10 +1,11 @@
 // Lo fino de los gestos de ordenar (ui/inicio/arrastre.js): la × de los accesos directos, el icono que se lleva por la barra, los toques que no tienen que
-// hacer nada y el acceso que otro aparato quita mientras se lleva en el dedo. Lo demás de ordenar, en ordenar.spec.mjs.
+// hacer nada, el que no se puede perder y el acceso que otro aparato quita mientras se lleva en el dedo. En qué página se queda, en ordenar-paginas.spec.mjs;
+// lo demás de ordenar, en ordenar.spec.mjs.
 import { test, expect, cuentaEnDosAparatos, boton, LLEGA_EN } from "./ayudas-app.mjs";
 import {
   LISTO, titulo, copias, elegidos, ordenando, sinOrdenar, empezar, sonLasPaginas, esLaBarra, seGuarda, ponerOrden, nadaPendiente, centro, enMedio, enLaEquis,
 } from "./ayudas-ordenar.mjs";
-import { MOVIL, ESTRECHO, DE_SERIE, abrir, icono, enLaBarra, iconosPorPagina, seVeLaDe, ponerUnDedo, ponerVariosDedos } from "./ayudas-ventanas.mjs";
+import { MOVIL, ESTRECHO, DE_SERIE, abrir, icono, enLaBarra, iconosPorPagina, punto, seVeLaDe, ponerUnDedo, ponerVariosDedos } from "./ayudas-ventanas.mjs";
 
 const CON_DEDO = { isMobile: true, hasTouch: true };
 const [A_UN_LADO, Y_DEBAJO] = [370, 300]; // un punto del borde derecho de un móvil, a media altura
@@ -70,6 +71,33 @@ for (const tamano of [ESTRECHO, MOVIL]) {
     await aparatos.comprobarAlFinal();
   });
 }
+
+test("Con la página ocupada, el toque de justo después de soltar un icono cuenta, y el que se ha soltado no se elige", async ({ aparatos }) => {
+  const { a } = await abrir(aparatos, ESTRECHO, CON_DEDO);
+  await empezar(a);
+  const dedo = await ponerUnDedo(a);
+  await a.clock.install();
+  // Suelta «Informes» en el sitio de «Nutrición» y, sin que le dé tiempo a nada a ningún reloj de la página, toca otra cosa.
+  const soltarYTocar = async (otra) => {
+    await dedo.poner(await enMedio(icono(a, "informes")));
+    await a.waitForTimeout(60);
+    await dedo.llevar(await enMedio(icono(a, "nutricion")));
+    await a.clock.pauseAt(new Date(Date.now() + 1000));
+    await dedo.levantar();
+    await dedo.poner(otra);
+    await a.waitForTimeout(60);
+    await dedo.levantar();
+  };
+  await soltarYTocar(await enLaEquis(a, "a-menu-hoy"));
+  await sonLasPaginas(a, "informes nutricion fitdraft cuerpo periodo premium a-empezar-entreno");
+  await expect(elegidos(a)).toHaveCount(0);
+  await a.clock.resume();
+  await soltarYTocar(await enMedio(icono(a, "premium")));
+  await expect(icono(a, "premium")).toHaveAttribute("aria-pressed", "true");
+  await expect(elegidos(a)).toHaveCount(1);
+  await a.clock.resume();
+  await aparatos.comprobarAlFinal();
+});
 
 test("Por la barra y por las ventanas, el icono que se lleva no cambia de sitio a cada píxel, aunque los demás tengan nombres muy distintos", async ({ aparatos }) => {
   const { cuenta, a } = await abrir(aparatos, ESTRECHO);
@@ -140,18 +168,52 @@ test("Con tres ventanas: se mantiene y se arrastra de un tirón sin que se vaya 
   await sonLasPaginas(a, "informes nutricion fitdraft cuerpo", "premium a-menu-hoy", "periodo a-empezar-entreno");
   await dedo.levantar();
   await expect(copias(a)).toHaveCount(0);
+
+  // 5. El último sitio de la barra está pegado al borde, y ahí no se pasa de página.
+  await punto(a, 1, 3).click();
+  await seVeLaDe(a, "nutricion");
+  const [, enLaBarraDeAbajo] = await centro(enLaBarra(a, "ayuda"));
+  await dedo.poner(await centro(icono(a, "informes")));
+  await a.waitForTimeout(60);
+  await dedo.llevar([362, enLaBarraDeAbajo]);
+  await a.waitForTimeout(600); // más de lo que tarda en pasar
+  await esLaBarra(a, "perfil ajustes ayuda informes");
+  await seVeLaDe(a, "nutricion");
+
+  // 6. Pasando por el hueco de encima de los iconos, se queda en el último sitio por el que ha pasado: no se va al final.
+  const primero = await icono(a, "nutricion").locator("[data-cuadro]").boundingBox();
+  await dedo.llevar(await enMedio(icono(a, "nutricion")));
+  const DELANTE = ["informes nutricion fitdraft cuerpo", "premium a-menu-hoy", "periodo a-empezar-entreno"];
+  await sonLasPaginas(a, ...DELANTE);
+  await dedo.llevar([primero.x + primero.width / 2, primero.y - 7]);
+  await a.waitForTimeout(200); // lo que se comprueba es que no cambie nada
+  await sonLasPaginas(a, ...DELANTE);
+
+  // 7. Si el móvil corta el toque, es como «atrás»: ni copia, ni nada movido.
+  await dedo.llevar(await enMedio(icono(a, "fitdraft")));
+  await sonLasPaginas(a, "nutricion fitdraft informes cuerpo", ...DELANTE.slice(1));
+  await dedo.cortar();
+  await expect(copias(a)).toHaveCount(0);
+  await sonLasPaginas(a, ...DELANTE);
+  await expect(a.locator('[data-orden="llevado"]')).toHaveCount(0);
   await aparatos.comprobarAlFinal();
 });
 
-test("Con el ratón, soltar un icono donde estaba no lo elige, y empezando en la × no lo quita", async ({ aparatos }) => {
+test("Con el ratón, soltar un icono donde estaba no lo elige, y empezando en la × no lo quita. Una mano que tiembla también empieza a ordenar", async ({ aparatos }) => {
   const { a } = await abrir(aparatos, { width: 1280, height: 800 });
-  await empezar(a);
-  const irYVolver = async ([x, y]) => {
-    await a.mouse.move(x, y);
+  const [x, y] = await enMedio(icono(a, "informes"));
+  await a.mouse.move(x, y);
+  await a.mouse.down();
+  await a.mouse.move(x + 3, y + 2, { steps: 3 });
+  await ordenando(a);
+  await a.mouse.up();
+  await sonLasPaginas(a, DE_SERIE.join(" "));
+  const irYVolver = async ([desde, alto]) => {
+    await a.mouse.move(desde, alto);
     await a.mouse.down();
-    await a.mouse.move(x - 12, y, { steps: 3 });
+    await a.mouse.move(desde - 12, alto, { steps: 3 });
     await expect(copias(a)).toHaveCount(1);
-    await a.mouse.move(x, y, { steps: 3 });
+    await a.mouse.move(desde, alto, { steps: 3 });
     await a.mouse.up();
     await expect(copias(a)).toHaveCount(0);
     await a.waitForTimeout(150); // lo que se comprueba es que el clic de soltar no haga nada
