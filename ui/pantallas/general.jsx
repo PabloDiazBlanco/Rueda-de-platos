@@ -52,7 +52,9 @@ export const PANTALLAS_GENERALES = {
   "perfil-premium": ({ idioma, premium }) => <PremiumView premium={premium} idioma={idioma} />,
 
   // Con `params: { ajuste }` (el buscador), un apartado se abre con ese ajuste a la vista (ui/ajustes/filas.jsx).
-  ajustes: ({ data, idioma, cuerpo, entrar }) => <AjustesView perfil={data.perfil} periodo={cuerpo.periodo} entrar={entrar} idioma={idioma} />,
+  ajustes: ({ data, idioma, cuerpo, apariencia, entrar }) => (
+    <AjustesView perfil={data.perfil} aspecto={apariencia.aspecto} periodo={cuerpo.periodo} entrar={entrar} idioma={idioma} />
+  ),
 
   "ajustes-inicio": ({ idioma, apariencia, entrar, empezar, irAOrdenar, params }) => (
     <PantallaInicioView apariencia={apariencia} entrar={entrar} empezar={empezar} irAOrdenar={irAOrdenar} params={params} idioma={idioma} />

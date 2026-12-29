@@ -16,7 +16,7 @@ import { t } from "i18n";
 import { ANCHO, ALTO, ZONAS, ESTACIONES, SITIO, MUEBLES, PAREDES, CARAS, ALFEIZAR, MONITOR } from "gimnasio";
 import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
 import { TEMA_GIMNASIO } from "./gimnasio-tema.js";
-import { Monitor } from "../comun/avatar.jsx";
+import { Monitor } from "./monitor.jsx";
 import { DIAS_CORTOS } from "./comun.jsx";
 
 const h = React.createElement;

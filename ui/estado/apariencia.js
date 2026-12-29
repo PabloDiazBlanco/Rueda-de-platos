@@ -1,14 +1,20 @@
 // ---------- ui/estado/apariencia.js ----------
-// Hook de cómo ha puesto cada persona su pantalla de inicio: qué iconos hay y en qué orden, y el fondo. Se guarda en la cuenta, en `apariencia` de los
+// Hook de cómo ha puesto cada persona su app: qué iconos hay en el inicio y en qué orden, el fondo, y su muñeco. Se guarda en la cuenta, en `apariencia` de los
 // datos principales, por el motor de sincronización (logica/apariencia-operaciones.js). Mirar no escribe nada, y lo que no cambia nada, tampoco. Los iconos se
 // ordenan con ui/estado/ordenar.js, que es quien dice qué hay que pintar y qué se ha movido; aquí se guarda.
+import { useMemo } from "react";
 import { aparienciaDe, opApariencia, opInicioDeSerie, opOrdenar } from "apariencia-operaciones";
+import { aspectoPuesto } from "avatar";
 import { fondoCon, fondoPuesto } from "../inicio/fondos.js";
 import { catalogoDelInicio } from "../marco/navegacion.js";
 
 // `datos`: lo que da useDatos.
 export function useApariencia(datos) {
-  const { orden, fondo } = aparienciaDe(datos.data);
+  const { orden, fondo, aspecto: guardado } = aparienciaDe(datos.data);
+  // El muñeco: el que ha elegido o, si no ha elegido ninguno, el que ya tenía, que se deduce sin escribir nada (logica/avatar.js). Tiene que ser siempre el
+  // mismo objeto mientras no cambie: el gimnasio, que es un dibujo grande, se vuelve a pintar cuando cambia.
+  const antiguo = datos.data?.perfil?.avatar;
+  const aspecto = useMemo(() => aspectoPuesto(guardado, antiguo), [guardado, antiguo]);
   const hacer = (o) => (o ? datos.hacer(o.nombre, o.args) : "hecha");
 
   // `{ cual }` o `{ dibujos }`: lo que se ha tocado.
@@ -30,6 +36,7 @@ export function useApariencia(datos) {
     orden, cambiarOrden,
     fondo: fondoPuesto(fondo),
     cambiarFondo,
+    aspecto,
     volverAlPrincipio: () => hacer(opInicioDeSerie(datos.actual())),
   };
 }

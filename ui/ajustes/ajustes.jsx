@@ -4,7 +4,7 @@
 import React from "react";
 import { buscarAjuste } from "buscar-ajuste";
 import { t } from "i18n";
-import { AvatarChibi, avatarDePerfil } from "../comun/avatar.jsx";
+import { Retrato } from "../avatar/muneco.jsx";
 import { Buscador } from "../comun/buscador.jsx";
 import { useRecordado } from "../comun/recordado.js";
 import { Dibujo } from "../inicio/dibujos.jsx";
@@ -14,7 +14,7 @@ import { filaDe, indiceEn } from "./indice.js";
 import { avisoDeEsteAparato } from "./notificaciones.jsx";
 import { hayPeriodoQueRetirar, useCompletarRetirada } from "./periodo.jsx";
 
-export function AjustesView({ perfil, periodo, entrar, idioma }) {
+export function AjustesView({ perfil, aspecto, periodo, entrar, idioma }) {
   const [texto, setTexto] = useRecordado("busqueda", ""); // al volver de un resultado, los demás siguen ahí
   useCompletarRetirada(periodo);
   const buscando = !!texto.trim();
@@ -23,7 +23,7 @@ export function AjustesView({ perfil, periodo, entrar, idioma }) {
   return (
     <Apartado>
       <Buscador texto={texto} onCambio={setTexto} nombre={t(idioma, "ajustes.buscador")} resumen={buscando ? cuantosHay(encontrados.length, idioma) : ""} />
-      {buscando ? <Resultados encontrados={encontrados} entrar={entrar} idioma={idioma} /> : <Portada perfil={perfil} entrar={entrar} idioma={idioma} />}
+      {buscando ? <Resultados encontrados={encontrados} entrar={entrar} idioma={idioma} /> : <Portada aspecto={aspecto} entrar={entrar} idioma={idioma} />}
     </Apartado>
   );
 }
@@ -45,12 +45,12 @@ function Resultados({ encontrados, entrar, idioma }) {
   );
 }
 
-function Portada({ perfil, entrar, idioma }) {
+function Portada({ aspecto, entrar, idioma }) {
   const fila = (destino, dibujo, valor) => <FilaEntra icono={<Redondel dibujo={dibujo} />} titulo={filaDe(idioma, destino)} valor={valor} onClick={() => entrar(destino)} />;
   return (
     <>
       <Grupo>
-        <FilaEntra icono={<Cara perfil={perfil} />} titulo={t(idioma, "ajustes.tuPerfil")} ayuda={t(idioma, "ajustes.tuPerfil.detalle")} onClick={() => entrar("perfil")} />
+        <FilaEntra icono={<Cara aspecto={aspecto} />} titulo={t(idioma, "ajustes.tuPerfil")} ayuda={t(idioma, "ajustes.tuPerfil.detalle")} onClick={() => entrar("perfil")} />
       </Grupo>
       <Grupo>
         {fila("ajustes-idioma", "globo", idiomaPuesto(idioma).label)}
@@ -69,9 +69,8 @@ function Portada({ perfil, entrar, idioma }) {
 
 const estiloRedondel = { flexShrink: 0, display: "grid", placeItems: "center", borderRadius: "50%", background: "var(--green-soft)", color: "var(--green-dark)", overflow: "hidden" };
 const Redondel = ({ dibujo }) => <span style={{ ...estiloRedondel, width: 32, height: 32 }}><Dibujo nombre={dibujo} size={22} soloLinea /></span>;
-// La cabeza del avatar (ui/comun/avatar.jsx), y un poco de los hombros.
-const Cara = ({ perfil }) => (
+const Cara = ({ aspecto }) => (
   <span style={{ ...estiloRedondel, width: 54, height: 54, margin: "3px 0" }}>
-    <svg viewBox="-13 -43 26 26" width={54} height={54} aria-hidden="true"><AvatarChibi genero={avatarDePerfil(perfil)} /></svg>
+    <Retrato aspecto={aspecto} lado={54} />
   </span>
 );

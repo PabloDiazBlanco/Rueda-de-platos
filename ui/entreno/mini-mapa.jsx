@@ -12,7 +12,6 @@ import { paradasDeRutina, estacionDeEjercicio } from "gimnasio";
 import { FUENTE_TEXTO } from "../estilos.js";
 import { MapaGimnasio } from "./gimnasio.jsx";
 import { nombreDe, prefiereMenosMovimiento } from "./comun.jsx";
-import { avatarDePerfil } from "../comun/avatar.jsx";
 
 export const ALTO_MINI_MAPA = 150;
 
@@ -48,7 +47,7 @@ export function MiniMapaPaseo({ entreno, idioma, sesion, paso, onSaltar }) {
         pre="gymm"
         modo="mini"
         idioma={idioma}
-        genero={avatarDePerfil(entreno.perfil)}
+        aspecto={entreno.aspecto}
         tinte={false}
         paradas={paradas}
         siguiente={siguiente >= 0 ? siguiente : null}

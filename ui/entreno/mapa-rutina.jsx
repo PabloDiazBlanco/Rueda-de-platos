@@ -16,7 +16,6 @@ import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
 import { BotonPrincipal } from "./comun.jsx";
 import { MapaGimnasio } from "./gimnasio.jsx";
 import { HojaZona } from "./hoja-zona.jsx";
-import { avatarDePerfil } from "../comun/avatar.jsx";
 import { useAtras } from "../comun/atras.js";
 
 export function CapaMapaRutina({ entreno, idioma, ejercicioIds, onAnadir, onQuitar, onBuscar, onCerrar }) {
@@ -46,7 +45,7 @@ export function CapaMapaRutina({ entreno, idioma, ejercicioIds, onAnadir, onQuit
           pre="gymr"
           modo="rutina"
           idioma={idioma}
-          genero={avatarDePerfil(entreno.perfil)}
+          aspecto={entreno.aspecto}
           tinte={false}
           paradas={paradas}
           siguiente={paradas.length ? 0 : null}

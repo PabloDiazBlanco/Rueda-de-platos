@@ -15,7 +15,7 @@ export const TEMA_GIMNASIO = {
   mostaza: "#d9a441", mostazaOsc: "#b9862d", oxido: "#c2452d",
   paredTop: "#8a8676", paredCara: "#efe9da", fachada: "#e8e2d2", fachadaLinea: "#c9c3b2", ventanaFachada: "#cfe3d8", ventanaMarco: "#b9bcb2",
   planta: "#5aa35a", plantaOsc: "#4b8f4b", plantaClara: "#6db86d", maceta: "#c9773b", macetaOsc: "#a85f2c",
-  piel: "#e8c9a6", mofletes: "#e8a68a", pelo: "#3a3d38", pantalon: "#3a3d38",
+  piel: "#e8c9a6", // la del monitor; las de los muñecos, en ui/avatar/tema.js
   // suelos
   acera: "#d9d6cd", aceraLinea: "#c9c5b9", calzada: "#9aa197", bordillo: "#c3bfb2",
   caucho: "#cfd3c9", cauchoLinea: "#c4c9be", baldosa: "#e6dcc6", baldosaLinea: "#d6caae",

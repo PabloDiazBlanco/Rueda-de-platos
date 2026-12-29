@@ -19,6 +19,7 @@
 // plano se pinta una vez y solo vuelve a pintarse si cambia lo que enseña (tinte, ruta, aro...).
 // Con «reducir movimiento», nada se anima: la cámara salta, el avatar aparece donde iba y no hay puerta.
 import React, { useRef, useEffect, useMemo, useState, useImperativeHandle, forwardRef } from "react";
+import { DE_SERIE } from "avatar";
 import { t } from "i18n";
 import {
   ANCHO, ALTO, FONDO, ZONA, ESTACION, ESTACIONES, SITIO, SITIOS, ENTRADA_FUERA, ENTRADA_DENTRO, libre, aEstrella, largoRuta, puntoDe,
@@ -26,7 +27,7 @@ import {
 import { FUENTE_TEXTO } from "../estilos.js";
 import { TEMA_GIMNASIO } from "./gimnasio-tema.js";
 import { PlanoGimnasio, EstilosGimnasio } from "./gimnasio-dibujo.jsx";
-import { AvatarChibi } from "../comun/avatar.jsx";
+import { Muneco } from "../avatar/muneco.jsx";
 import { prefiereMenosMovimiento } from "./comun.jsx";
 
 const S_MAX = 3.2;
@@ -44,7 +45,7 @@ export const MapaGimnasio = forwardRef(function MapaGimnasio(props, ref) {
   // Los avisos hacia fuera (onZona, onSitio, onTocar, onCamara y alEntrar) no se sacan aquí: se leen de `p.current`
   // (abajo), que siempre tiene los últimos, porque los llaman manejadores que se crean una sola vez.
   const {
-    pre, idioma, genero = "mujer", estados, tinte = true, pizarra, semana, paradas = [], siguiente = null, resaltada = null,
+    pre, idioma, aspecto = DE_SERIE, estados, tinte = true, pizarra, semana, paradas = [], siguiente = null, resaltada = null,
     modo = "explorar", pasear = false, saluda = false,
     margenArriba = 40, margenAbajo = 90, estilo,
   } = props;
@@ -561,14 +562,14 @@ export const MapaGimnasio = forwardRef(function MapaGimnasio(props, ref) {
       pre={pre} estados={estados} tinte={tinte} idioma={idioma} pizarra={pizarra} semana={semana}
       resaltada={resaltadaVista} siguiente={siguienteEst} saluda={saluda} reducido={reducido()}
       ruta={<>{ruta}{caminoDibujo}</>}
-      avatar={<g ref={avatarRef} pointerEvents="none"><AvatarChibi genero={genero} /></g>}
+      avatar={<g ref={avatarRef} pointerEvents="none"><Muneco aspecto={aspecto} /></g>}
       refLejos={lejosRef} refCerca={cercaRef} puertaRef={puertaRef}
     />
   // eslint-disable-next-line react-hooks/exhaustive-deps -- caminoDibujo sale de camino (y del modo, fijo en cada mapa)
-  ), [pre, estados, tinte, idioma, pizarra, semana, resaltadaVista, siguienteEst, saluda, ruta, camino, genero]);
+  ), [pre, estados, tinte, idioma, pizarra, semana, resaltadaVista, siguienteEst, saluda, ruta, camino, aspecto]);
 
   // Tras cada pintado, la cámara y el avatar vuelven a su sitio (React no toca esos atributos, pero un
-  // avatar nuevo —al cambiar de género— nace sin colocar).
+  // muñeco nuevo —al cambiar de aspecto— nace sin colocar).
   useEffect(() => { colocarAvatar(); aplicar(); });
 
   const nombreCerca = cerca ? t(idioma, cerca.tipo === "est" ? "fitdraft.maquina." + cerca.id : "fitdraft.sitio." + cerca.id) : "";

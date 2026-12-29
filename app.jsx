@@ -115,9 +115,9 @@ export default function RuedaDePlatos() {
   const catalogo = useCatalogo(datos);
   const perfil = usePerfil(datos);
   const peso = usePeso(datos);
-  const entreno = useEntreno(data);
-  const cuerpo = useCuerpo();
   const apariencia = useApariencia(datos);
+  const entreno = useEntreno(data, apariencia.aspecto);
+  const cuerpo = useCuerpo();
   const reintentarCarga = useCargaInicial(
     [cargarDatos, menuCompleto.cargar, menuSimple.cargar, despensa.cargar, entreno.cargar, cuerpo.cargar],
     (fallos, { ilegible }) => {

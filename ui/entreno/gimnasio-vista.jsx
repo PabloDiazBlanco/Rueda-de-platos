@@ -24,7 +24,6 @@ import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
 import { MapaGimnasio } from "./gimnasio.jsx";
 import { HojaZona } from "./hoja-zona.jsx";
 import { HojaInferior, OpcionHoja, TextoSuave, prefiereMenosMovimiento, DIAS_CORTOS, useMesesDelEntreno } from "./comun.jsx";
-import { avatarDePerfil } from "../comun/avatar.jsx";
 
 export const CLAVE_VISTA = "fooddraft:vista-gimnasio";
 const CLAVE_CAPAS = "fooddraft:capas-gimnasio";
@@ -115,7 +114,6 @@ export function VistaGimnasio({ entreno, idioma, entrar, empezar, onVista }) {
 
   const rutinas = (entreno.catalogo && entreno.catalogo.rutinas) || [];
   const deHoy = rutinaDeHoy(rutinas, entreno.indice);
-  const genero = avatarDePerfil(entreno.perfil);
 
   // Dónde empieza el dibujo: justo debajo de la cabecera (la vista ocupa la pantalla hasta abajo, y la barra
   // flota encima, como en la maqueta).
@@ -221,7 +219,7 @@ export function VistaGimnasio({ entreno, idioma, entrar, empezar, onVista }) {
             ref={mapa}
             pre="gym"
             idioma={idioma}
-            genero={genero}
+            aspecto={entreno.aspecto}
             estados={estados}
             tinte={tinte}
             pizarra={pizarra}
