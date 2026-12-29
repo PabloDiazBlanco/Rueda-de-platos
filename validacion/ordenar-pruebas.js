@@ -1,13 +1,17 @@
 // Casos de ordenar el inicio: qué se guarda al mover, poner o quitar un icono (logica/inicio-disposicion.js). Qué se pinta con lo guardado, en
 // apariencia-pruebas.js, y cómo se reparte en páginas, en ventanas-pruebas.js. Los importa validacion/tests.js. No forma parte de la app. Los valores
 // esperados, a mano. Lo que pide un navegador (tocar, arrastrar, el teclado), en ci/pruebas-app/ordenar.spec.mjs.
+import { aparienciaDe, opApariencia, opInicioDeSerie, opOrdenar } from "apariencia-operaciones";
+import { CLAVE_DATOS } from "datos-operaciones";
 import {
-  accesosSinPoner, antesDeAlFinal, antesDeOcupar, disposicion, enPaginas, intercambiar, llevarAVentana, mover, ordenEntero, ponerAcceso, quitarAcceso,
+  accesosSinPoner, antesDeAlFinal, antesDeOcupar, destinoEn, disposicion, enPaginas, intercambiar, llevarAVentana, mover, ordenEntero, ponerAcceso, quitarAcceso,
+  sinVentanasVacias, soltar,
 } from "inicio-disposicion";
 import { catalogoDelInicio, DE_SERIE } from "../ui/marco/navegacion.js";
 import { congelar } from "sincro-sellos";
+import { TRES_DE_SERIE, dosAparatos, hacer, valor } from "./apariencia-pruebas.js";
 import { caso } from "./navegacion-pruebas.js";
-import { json } from "./sincro-pruebas.js";
+import { canon, estadosCola, json } from "./sincro-pruebas.js";
 
 // Un catálogo de una letra por icono: «C» es una carpeta; «a», «b» y «c», iconos; «p», uno que hoy no se ve (Período); «x», «y» y «z», accesos directos, y
 // solo «x» viene de serie; «1», «2» y «3», los de la barra; «d» está dentro de la carpeta. «?», «!» y «=» no las conoce esta copia.
@@ -18,7 +22,7 @@ const CATALOGO = { iconos: ICONOS, inicio: [..."Cabcpx"], barra: [..."123"], seV
 const leer = (texto) => (texto === undefined ? undefined : congelar({ ventanas: texto.split("|")[0].split("/").map((v) => [...v]), barra: [...texto.split("|")[1]] }));
 const escribir = ({ ventanas, barra }) => `${ventanas.map((claves) => claves.join("")).join("/")}|${barra.join("")}`;
 // Lo que sale de un movimiento: el orden que se guarda, por qué no se puede, o «igual» si no hay nada que guardar.
-const sale = ({ orden, motivo }) => (orden ? escribir(orden) : motivo || "igual");
+const sale = ({ orden, motivo }) => (orden ? escribir(sinVentanasVacias(orden)) : motivo || "igual");
 
 const aVentana = (texto, icono, ventana, antesDe) => sale(mover(leer(texto), CATALOGO, icono, { ventana, antesDe }));
 const aLaBarra = (texto, icono, antesDe) => sale(mover(leer(texto), CATALOGO, icono, { barra: true, antesDe }));
@@ -47,6 +51,10 @@ const casosDeMover = [
   caso("A una ventana que se acaba de añadir, que solo está en la pantalla: nace al guardarlo. Sin nada en medio, aunque fuera la segunda vacía", () => ({
     una: aVentana("Cabc|123", "a", 1), laSegunda: aVentana("Cabc|123", "a", 2), laQueEstabaSola: aVentana("Ca/b/c|123", "a", 3), solaALaUltima: aVentana("Ca/b/c|123", "b", 3),
   }), { una: "Cbc/a|123", laSegunda: "Cbc/a|123", laQueEstabaSola: "C/b/c/a|123", solaALaUltima: "Ca/c/b|123" }),
+  caso("Hasta que se guarda, la que se queda vacía conserva su puesto, y las demás su número", () => {
+    const { orden } = mover(leer("Ca/b/c|123"), CATALOGO, "b", { ventana: 2 });
+    return { orden: escribir(orden), numeros: disposicion(orden, CATALOGO).ventanas.map(({ ventana }) => ventana).join(" ") };
+  }, { orden: "Ca//cb|123", numeros: "0 2" }),
   // Otro aparato ha añadido las que faltaban mientras aquí se arrastraba. Las que no se ven no cuentan, que tampoco se cuentan en la pantalla.
   caso("Con cinco ventanas ya no nace otra: va a la última", () => ({
     cinco: aVentana("Cy/a/b/c/x|123", "y", 5), cuatro: aVentana("Cy/a/b/cx|123", "y", 4), laSuyaSeVacia: aVentana("C/y/a/b/cx|123", "y", 5), unaSinVerse: aVentana("Cy/a/b/cx/p|123", "y", 5),
@@ -131,6 +139,22 @@ const casosDelSitio = [
   }, {
     naceUna: "0:abce 0:d 1:fg 2:hijk 2:lmno 2:pqrs", conSitio: "0:bcd 1:efga 2:hijk 2:lmno 2:pqrs", deLaMisma: "0:abcd 1:efg 2:ijkl 2:mnoh 2:pqrs", laVacia: "0:bcd 1:efg 2:hijk 2:lmno 2:pqrs 3:a",
   }),
+  caso("Al arrastrar, a donde iría si se soltara encima de otro, en el hueco de la barra o después del último", () => {
+    const paginas = enPaginas([{ ventana: 0, claves: [..."abcdef"] }, { ventana: 1, claves: [..."ghi"] }], 4); // abcd ef / ghi
+    const vista = { paginas, porPagina: 4, barra: [..."123"] };
+    const en = (icono, sitio) => json(destinoEn(sitio, icono, vista));
+    return {
+      misma: en("a", { pagina: 0, icono: "c" }), pasaDePagina: en("a", { pagina: 1, icono: "e" }), otraVentana: en("a", { pagina: 2, icono: "h" }), alFinal: en("a", { pagina: 2 }), llena: en("g", { pagina: 0 }),
+      barra: en("a", { barra: true, icono: "2" }), dentroDeLaBarra: en("1", { barra: true, icono: "2" }), hueco: en("a", { barra: true }), deLaBarra: en("1", { pagina: 1, icono: "f" }),
+    };
+  }, {
+    misma: json({ ventana: 0, antesDe: "d" }), pasaDePagina: json({ ventana: 0, antesDe: "f" }), otraVentana: json({ ventana: 1, antesDe: "h" }), alFinal: json({ ventana: 1, antesDe: null }), llena: json({ ventana: 0, antesDe: "d" }),
+    barra: json({ barra: true, antesDe: "2", por: "2" }), dentroDeLaBarra: json({ barra: true, antesDe: "3", por: "2" }), hueco: json({ barra: true }), deLaBarra: json({ ventana: 0, antesDe: "f" }),
+  }),
+  caso("Y al soltarlo en la barra: con hueco se mete delante; llena, se cambia por el que hay debajo; una carpeta, nunca", () => {
+    const en = (texto, icono) => sale(soltar(leer(texto), CATALOGO, icono, { barra: true, antesDe: "2", por: "2" }));
+    return { hueco: en("Cabc|123", "a"), llena: en("Cabc|123xy", "a"), carpeta: en("Cabc|123xy", "C"), sinNadie: sale(soltar(leer("Cabc|123xy"), CATALOGO, "a", { barra: true })) };
+  }, { hueco: "Cbc|1a23", llena: "C2bc|1a3xy", carpeta: "carpeta", sinNadie: "llena" }),
   // Cada icono a cada página, con pantallas de una fila y de dos.
   caso("Vaya de donde vaya a donde vaya, queda el último de la página que se ha tocado, y los demás, en el mismo orden", () => {
     const orden = leer("abcdefghij/klmn/opqrs|1");
@@ -186,6 +210,85 @@ const casosDeNoPerderNada = [
   }),
 ];
 
+// ---------- Guardado, y con dos aparatos ----------
+const DOC = { version: 2, perfil: { nombre: "Ana" } };
+const MENTA = { cual: "menta", dibujos: true };
+// Mover en un aparato, como lo hace la app (ui/estado/apariencia.js). Devuelve si ha guardado algo.
+function ordenarEn(p, movimiento) {
+  const { operacion } = opOrdenar(valor(p), CATALOGO, movimiento);
+  hacer(p, operacion);
+  return !!operacion;
+}
+const alSitioDe = (icono, antesDe) => (orden, catalogo) => mover(orden, catalogo, icono, { ventana: 0, antesDe });
+const aBarra = (icono) => (orden, catalogo) => mover(orden, catalogo, icono, { barra: true });
+const elOrden = (doc) => escribir(aparienciaDe(doc).orden);
+
+const casosConDosAparatos = [
+  caso("Lo que se guarda: el orden entero, sin las ventanas que se quedan vacías. Si no se puede o no cambia nada, ninguna operación", () => {
+    const con = (texto, movimiento) => opOrdenar({ apariencia: { orden: leer(texto), fondo: MENTA } }, CATALOGO, movimiento);
+    const movido = con("Ca/b/c|123", (orden, catalogo) => mover(orden, catalogo, "b", { ventana: 2 }));
+    return {
+      operacion: json(movido.operacion), orden: escribir(movido.orden), carpeta: json(con("Cabc|123", aBarra("C"))), igual: json(con("Cabc|123", alSitioDe("a", "b"))),
+      sinDatos: escribir(opOrdenar(null, CATALOGO, aBarra("a")).operacion.args.cambios.orden),
+    };
+  }, {
+    operacion: json({ nombre: "editarApariencia", args: { cambios: { orden: { ventanas: [["C", "a"], ["c", "b"]], barra: ["1", "2", "3"] } } } }), orden: "Ca//cb|123",
+    carpeta: json({ motivo: "carpeta", operacion: null }), igual: json({ operacion: null }), sinDatos: "Cbcpx|123a",
+  }),
+  caso("Dejar cada icono donde estaba y tocar lo que no se puede no escribe nada, y no queda ni el campo", async () => {
+    const { mundo, nube, a, b, escritas } = await dosAparatos(DOC);
+    const guardan = [alSitioDe("a", "b"), alSitioDe("x"), aBarra("3"), aBarra("C")].map((movimiento) => ordenarEn(a, movimiento));
+    await mundo.avanzar(10000);
+    return { guardan: guardan.join(" "), escritas: escritas(), colas: estadosCola(a) + estadosCola(b), hay: "apariencia" in nube.doc(CLAVE_DATOS) };
+  }, { guardan: "false false false false", escritas: 0, colas: "", hay: false }),
+  // A pone «c» delante de todo. B, sin conexión y un poco después, baja «b» a la barra: no ha visto lo de A, y se queda entero lo suyo.
+  caso("Cada uno mueve uno sin ver lo del otro: queda entero lo del último, sin perder ni repetir ninguno. Y lo siguiente se hace ya sobre eso", async () => {
+    const { mundo, nube, B, a, b } = await dosAparatos(DOC);
+    B.desconectar();
+    ordenarEn(a, alSitioDe("c", "C"));
+    await mundo.avanzar(1000);
+    ordenarEn(b, aBarra("b"));
+    const enB = elOrden(valor(b));
+    B.conectar();
+    await mundo.avanzar(10000);
+    const losTres = [nube.doc(CLAVE_DATOS), valor(a), valor(b)].map(elOrden).join(" ");
+    ordenarEn(a, alSitioDe("c", "C"));
+    await mundo.avanzar(10000);
+    return { enB, losTres, despues: elOrden(valor(b)) };
+  }, { enB: "Cacpx|123b", losTres: "Cacpx|123b Cacpx|123b Cacpx|123b", despues: "cCapx|123b" }),
+  // Se decide con lo que se ve («a», delante de «c»), y antes de soltarlo llega lo de B, que ha puesto «c» en otra ventana: va detrás de él.
+  caso("Si a mitad de arrastrar llega el orden del otro aparato, el icono se mueve sobre el nuevo", async () => {
+    const { mundo, a, b } = await dosAparatos(DOC);
+    const alSoltar = alSitioDe("a", "c");
+    ordenarEn(b, (orden, catalogo) => mover(orden, catalogo, "c", { ventana: 1 }));
+    await mundo.avanzar(10000);
+    const llegado = elOrden(valor(a));
+    ordenarEn(a, alSoltar);
+    await mundo.avanzar(10000);
+    return { llegado, despues: elOrden(valor(b)) };
+  }, { llegado: "Cabpx/c|123", despues: "Cbpx/ac|123" }),
+  caso("Un acceso puesto sin conexión y el fondo cambiado en el otro se quedan los dos; y volver a como estaba gana a mover iconos antes, sin conexión", async () => {
+    const { mundo, nube, A, a, b } = await dosAparatos(DOC);
+    A.desconectar();
+    ordenarEn(a, (orden, catalogo) => ponerAcceso(orden, catalogo, "y", { ventana: 0, antesDe: "a" }));
+    hacer(b, opApariencia(valor(b), { fondo: MENTA }));
+    await mundo.avanzar(1000);
+    A.conectar();
+    await mundo.avanzar(10000);
+    const { fondo } = aparienciaDe(valor(a));
+    const losDos = `${elOrden(nube.doc(CLAVE_DATOS))} ${json(fondo)}`;
+    A.desconectar();
+    ordenarEn(a, alSitioDe("c", "C"));
+    ordenarEn(a, aBarra("b"));
+    await mundo.avanzar(1000);
+    hacer(b, opInicioDeSerie(valor(b)));
+    await mundo.avanzar(1000);
+    A.conectar();
+    await mundo.avanzar(10000);
+    return { losDos, deSerie: [nube.doc(CLAVE_DATOS), valor(a), valor(b)].map((doc) => canon(aparienciaDe(doc))).join(" "), colas: estadosCola(a) + estadosCola(b) };
+  }, { losDos: `Cyabcpx|123 ${json(MENTA)}`, deSerie: TRES_DE_SERIE, colas: "" }),
+];
+
 export const gruposOrdenar = () => [
   { grupo: "Ordenar el inicio: mover un icono", casos: casosDeMover },
   { grupo: "Ordenar el inicio: la barra", casos: casosDeLaBarra },
@@ -193,4 +296,5 @@ export const gruposOrdenar = () => [
   { grupo: "Ordenar el inicio: los accesos directos", casos: casosDeLosAccesos },
   { grupo: "Ordenar el inicio: a qué sitio de los que se ven", casos: casosDelSitio },
   { grupo: "Ordenar el inicio: no se pierde nada", casos: casosDeNoPerderNada },
+  { grupo: "Ordenar el inicio: lo que se guarda, y con dos aparatos", casos: casosConDosAparatos },
 ];

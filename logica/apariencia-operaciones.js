@@ -7,6 +7,7 @@
 // Cada campo se manda entero y lleva su sello: el fondo que se cambia en un aparato y el orden que se cambia en otro se quedan los dos. Si los dos
 // ordenan los iconos, se queda entero el orden del último, porque mezclar dos daría uno que no ha hecho nadie.
 import { CLAVE_DATOS, camposEditados, datosDeEdicion, datosNuevos, editarCampos } from "datos-operaciones";
+import { sinVentanasVacias } from "inicio-disposicion";
 import { iguales } from "sincro-sellos";
 import { APLICADA, HECHA } from "sincro-operaciones";
 
@@ -48,6 +49,13 @@ export function opApariencia(actual, cambios) {
   const hay = aparienciaDe(actual);
   const nuevos = Object.entries(cambios).filter(([campo, valor]) => !iguales(hay[campo] ?? null, valor ?? null));
   return nuevos.length ? { nombre: "editarApariencia", args: { cambios: Object.fromEntries(nuevos) } } : null;
+}
+
+// Ordenar los iconos. `movimiento(orden, catalogo)`: uno de los de logica/inicio-disposicion.js, con lo suyo ya puesto, que se hace sobre lo que hay en
+// `actual`. Devuelve lo que diga él (`{ orden }`, `{ motivo }` o `{}`) y la `operacion` que lo guarda, o null si no hay nada que guardar.
+export function opOrdenar(actual, catalogo, movimiento) {
+  const hecho = movimiento(aparienciaDe(actual).orden, catalogo);
+  return { ...hecho, operacion: hecho.orden ? opApariencia(actual, { orden: sinVentanasVacias(hecho.orden) }) : null };
 }
 
 // Volver a como estaba al principio: el orden, las ventanas, los accesos directos y el fondo. El avatar no es del inicio y se queda. Si hay algo que

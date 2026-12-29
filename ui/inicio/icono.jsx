@@ -42,9 +42,9 @@ export function Candado({ size = 22, fuera = 5, debajo = fuera }) {
 }
 
 // El botón: lo de arriba (`children`) y el nombre debajo. Por su `clave` se le encuentra para devolverle el foco (`botonDe`): el inicio puede haberlo
-// cambiado de página, y entonces es otro.
+// cambiado de página, y entonces es otro. `orden`: lo que cambia mientras se ordenan los iconos (`deIcono`, ui/estado/ordenar.js).
 export const botonDe = (clave) => document.querySelector(`.pista-inicio [data-icono="${clave}"]`);
-export function BotonDelInicio({ clave, etiqueta, marcas, idioma, onClick, children, ...resto }) {
+export function BotonDelInicio({ clave, etiqueta, marcas, orden, idioma, onClick, children, ...resto }) {
   return (
     <button
       type="button"
@@ -53,8 +53,9 @@ export function BotonDelInicio({ clave, etiqueta, marcas, idioma, onClick, child
       onClick={onClick}
       aria-label={nombreHablado(etiqueta, marcas, idioma)}
       {...resto}
+      {...orden}
       style={{
-        display: "flex", flexDirection: "column", alignItems: "center", gap: 6, minWidth: 0, padding: 0, border: "none", background: "none",
+        display: "flex", flexDirection: "column", alignItems: "center", gap: 6, width: "100%", minWidth: 0, padding: 0, border: "none", background: "none",
         fontFamily: FUENTE_TEXTO, fontSize: 12, fontWeight: 600, lineHeight: 1.15, textAlign: "center", color: "inherit",
         textShadow: "inherit", // la de los fondos oscuros: el navegador se la quita a los botones
       }}
@@ -65,18 +66,18 @@ export function BotonDelInicio({ clave, etiqueta, marcas, idioma, onClick, child
   );
 }
 
-export const CuadroDeColor = ({ dibujo, lado, radio, size, grosor, sombra }) => (
-  <span style={{ width: lado, height: lado, borderRadius: radio, background: COLOR_ICONO[dibujo], color: "#fff", display: "grid", placeItems: "center", boxShadow: sombra }}>
+export const CuadroDeColor = ({ dibujo, lado, radio, size, grosor, sombra, ...resto }) => (
+  <span {...resto} style={{ width: lado, height: lado, borderRadius: radio, background: COLOR_ICONO[dibujo], color: "#fff", display: "grid", placeItems: "center", boxShadow: sombra }}>
     <Dibujo nombre={dibujo} size={size} grosor={grosor} />
   </span>
 );
 
 // `icono`: el de `iconosDe` (ui/marco/navegacion.js). `marcas`: las de `marcasDe` (el mismo archivo). `fondo`: el de `PuntoRojo`. `borde`: la raya que lo separa de un
 // fondo oscuro (`pintura`, ui/inicio/fondos.js), si hace falta.
-export function Icono({ icono, marcas, fondo, borde, idioma, onClick }) {
+export function Icono({ icono, marcas, fondo, borde, orden, idioma, onClick }) {
   return (
-    <BotonDelInicio clave={icono.clave} etiqueta={icono.etiqueta} marcas={marcas} idioma={idioma} onClick={onClick}>
-      <CuadroDeColor dibujo={icono.dibujo} lado={LADO} radio={18} size={43} sombra={borde ? `${borde}, ${SOMBRA.icono}` : SOMBRA.icono} />
+    <BotonDelInicio clave={icono.clave} etiqueta={icono.etiqueta} marcas={marcas} orden={orden} idioma={idioma} onClick={onClick}>
+      <CuadroDeColor data-cuadro="" dibujo={icono.dibujo} lado={LADO} radio={18} size={43} sombra={borde ? `${borde}, ${SOMBRA.icono}` : SOMBRA.icono} />
       {marcas.aviso && <PuntoRojo fondo={fondo} />}
       {marcas.candado && <Candado />}
     </BotonDelInicio>

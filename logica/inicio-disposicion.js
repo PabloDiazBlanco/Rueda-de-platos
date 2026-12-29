@@ -93,8 +93,9 @@ export function paginaDe(paginas, recuerdo) {
 // Cada movimiento sale de lo guardado y va **por clave**: qué icono y delante de cuál, nunca en qué puesto. Lo guardado tiene además lo que no se ve, así
 // que el tercero que se ve no es el tercero guardado; y si mientras tanto llega el orden de otro aparato, el movimiento se hace sobre el nuevo.
 //
-// Todos devuelven `{ orden }`, lo que hay que guardar; `{ motivo }`, si no se puede (`carpeta`: no van en la barra; `llena`: ya hay cinco; `vacia`: se
-// quedaría sin ninguno), o `{}`, si no cambia nada: entonces no se escribe.
+// Todos devuelven `{ orden }`, cómo queda; `{ motivo }`, si no se puede (`carpeta`: no van en la barra; `llena`: ya hay cinco; `vacia`: se quedaría sin
+// ninguno), o `{}`, si no cambia nada: entonces no se escribe. En `orden`, la ventana que se ha quedado vacía sigue en su puesto, para que mientras se
+// arrastra un icono las demás no cambien de número: se quita al guardarlo (`sinVentanasVacias`).
 
 const estaPuesto = ({ ventanas, barra }, clave) => barra.includes(clave) || ventanas.some((claves) => claves.includes(clave));
 const sin = (claves, clave) => claves.filter((c) => c !== clave);
@@ -105,9 +106,9 @@ function ponerEn(claves, clave, antesDe) {
   return i < 0 ? [...claves, clave] : [...claves.slice(0, i), clave, ...claves.slice(i)];
 }
 
-// Una ventana que se queda vacía se va al guardar. Con un icono que no se ve, no está vacía.
-const sinVacias = (entero) => ({ ...entero, ventanas: entero.ventanas.filter((claves) => claves.length) });
-const cambio = (antes, despues) => (iguales(sinVacias(antes), sinVacias(despues)) ? {} : { orden: sinVacias(despues) });
+// Con un icono que no se ve, no está vacía.
+export const sinVentanasVacias = (orden) => ({ ...orden, ventanas: orden.ventanas.filter((claves) => claves.length) });
+const cambio = (antes, despues) => (iguales(sinVentanasVacias(antes), sinVentanasVacias(despues)) ? {} : { orden: despues });
 
 function enLaBarra(entero, catalogo, icono, antesDe) {
   if (catalogo.iconos[icono].carpeta) return { motivo: "carpeta" };
@@ -182,6 +183,21 @@ export function antesDeAlFinal(paginas, cual, icono, porPagina) {
   const { ventana, claves } = paginas[cual];
   if (claves.length < porPagina) return null;
   return antesDeOcupar(paginas.filter((pagina) => pagina.ventana === ventana).flatMap((pagina) => pagina.claves), icono, claves[claves.length - 1]);
+}
+
+// Lo que tiene debajo el icono que se arrastra: `{ barra: true, icono }`, `{ barra: true }` (su hueco), `{ pagina, icono }` o `{ pagina }` (después del
+// último). Devuelve a dónde iría si se soltara ahí, para `soltar`. `barra`: la que se ve.
+export function destinoEn({ barra: enEsa, icono: otro, pagina }, icono, { paginas, porPagina, barra }) {
+  if (enEsa) return otro ? { barra: true, antesDe: antesDeOcupar(barra, icono, otro), por: otro } : { barra: true };
+  const { ventana } = paginas[pagina];
+  if (!otro) return { ventana, antesDe: antesDeAlFinal(paginas, pagina, icono, porPagina) };
+  return { ventana, antesDe: antesDeOcupar(paginas.filter((p) => p.ventana === ventana).flatMap((p) => p.claves), icono, otro) };
+}
+
+// Como `mover`; pero con la barra llena no hay dónde meterlo, y se cambia por el que tiene debajo (`destino.por`).
+export function soltar(orden, catalogo, icono, destino) {
+  const hecho = mover(orden, catalogo, icono, destino);
+  return hecho.motivo === "llena" && destino.por ? intercambiar(orden, catalogo, icono, destino.por) : hecho;
 }
 
 // `reparto`: `{ paginas, porPagina }`, lo que se ve.

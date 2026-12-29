@@ -37,16 +37,18 @@ export async function abrir(aparatos, viewport, opciones = {}) {
 }
 
 export const icono = (a, clave) => a.locator(`main [data-icono="${clave}"]`);
+export const enLaBarra = (a, clave) => a.locator(`nav [data-icono="${clave}"]`);
+export const losDeLaBarra = (a) => a.locator("nav [data-icono]").evaluateAll((botones) => botones.map((b) => b.dataset.icono).join(" "));
 export const punto = (a, n, total) => a.getByRole("button", { name: `Página ${n} de ${total}`, exact: true });
 export const puntos = (a) => a.getByRole("group", { name: "Páginas del inicio", exact: true });
 export const pastilla = (a) => a.getByRole("button", { name: /^Volver al entreno/ });
-export const iconosPorPagina = (a) => a.locator(".pista-inicio > div").evaluateAll((paginas) => paginas.map((p) => [...p.querySelectorAll("button")].map((b) => b.dataset.icono).join(" ")));
+export const iconosPorPagina = (a) => a.locator(".pista-inicio > div").evaluateAll((paginas) => paginas.map((p) => [...p.querySelectorAll("[data-icono]")].map((b) => b.dataset.icono).join(" ")));
 export const cuantosPorPagina = async (a) => (await iconosPorPagina(a)).map((p) => p.split(" ").length).join(" ");
 // Los que se ven enteros, con su nombre: entre la cabecera y los puntos, o lo que haya encima de ellos.
 export const aLaVista = (a) => a.evaluate(() => {
   const arriba = document.querySelector("header").getBoundingClientRect().bottom;
   const abajo = Math.min(document.querySelector("nav").parentElement.getBoundingClientRect().top, document.querySelector(".pista-inicio").getBoundingClientRect().bottom);
-  return [...document.querySelectorAll(".pista-inicio button")].filter((b) => {
+  return [...document.querySelectorAll(".pista-inicio [data-icono]")].filter((b) => {
     const r = b.getBoundingClientRect();
     return r.left >= 0 && r.right <= window.innerWidth && r.top >= arriba && r.bottom <= abajo;
   }).map((b) => b.dataset.icono);
@@ -59,18 +61,32 @@ export const seDesplaza = (a) => a.evaluate(() => {
   return cuanto > 0;
 });
 
-// Un dedo que se arrastra. Por el protocolo del navegador: los gestos que hace Playwright no son los de un dedo de verdad. Se para antes de levantarse: con
-// impulso, el navegador sin pantalla de las pruebas se queda a medio camino, también en una página que no tiene nada de la app.
-export async function arrastrar(a, [x, y], [aX, aY]) {
+// Un dedo, por el protocolo del navegador: los gestos que hace Playwright no son los de un dedo de verdad.
+export async function ponerUnDedo(a) {
   const cdp = await a.context().newCDPSession(a);
-  const PASOS = 8;
-  const dedo = (type, i) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x: x + (aX - x) * (i / PASOS), y: y + (aY - y) * (i / PASOS) }] });
-  await dedo("touchStart", 0);
-  for (let i = 1; i <= PASOS; i++) {
-    await dedo("touchMove", i);
-    await a.waitForTimeout(16);
-  }
+  let donde = null;
+  const mandar = (type, punto) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: punto ? [{ x: punto[0], y: punto[1] }] : [] });
+  return {
+    poner: async (punto) => { donde = punto; await mandar("touchStart", punto); },
+    llevar: async (hasta, PASOS = 8) => {
+      const [x, y] = donde;
+      for (let i = 1; i <= PASOS; i++) {
+        donde = [x + (hasta[0] - x) * (i / PASOS), y + (hasta[1] - y) * (i / PASOS)];
+        await mandar("touchMove", donde);
+        await a.waitForTimeout(16);
+      }
+    },
+    levantar: () => mandar("touchEnd"),
+    guardar: () => cdp.detach(),
+  };
+}
+// Lo arrastra de un sitio a otro. Se para antes de levantarse: con impulso, el navegador sin pantalla de las pruebas se queda a medio camino, también en una
+// página que no tiene nada de la app.
+export async function arrastrar(a, desde, hasta) {
+  const dedo = await ponerUnDedo(a);
+  await dedo.poner(desde);
+  await dedo.llevar(hasta);
   await a.waitForTimeout(200);
-  await dedo("touchEnd");
-  await cdp.detach();
+  await dedo.levantar();
+  await dedo.guardar();
 }

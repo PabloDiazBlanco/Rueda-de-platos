@@ -16,6 +16,7 @@ import { t } from "i18n";
 import { FUENTE_TEXTO } from "../estilos.js";
 import { Dibujo } from "../inicio/dibujos.jsx";
 import { Candado, PuntoRojo, nombreHablado } from "../inicio/icono.jsx";
+import { Celda, Hueco } from "../inicio/ordenar.jsx";
 import { SOMBRA } from "../inicio/tema.js";
 import { iconosDe, marcasDe, pestanaDe } from "./navegacion.js";
 
@@ -60,13 +61,15 @@ export function useEscribiendo() {
 
 const LETRA = { fontFamily: FUENTE_TEXTO, fontWeight: 700 };
 const SIN_AVISOS = {};
+const SIN_ORDENAR = { activo: false, deIcono: () => null };
 const ASPECTOS = {
   banda: {
     barra: { padding: "9px 8px calc(10px + env(safe-area-inset-bottom))", borderRadius: "26px 26px 0 0", background: "var(--green-dark)" },
     pestana: () => ({ gap: 3, color: "var(--green-soft)", fontSize: 11.5 }),
     // Aquí se puede poner un acceso directo, que tiene el nombre largo («Apuntar mi peso»): se parte en dos líneas. Su sitio es siempre el de cinco, aunque
-    // haya menos: así, que haya uno más o uno menos no le cambia las líneas a los demás.
-    nombre: { maxWidth: "calc((100vw - 16px) / 5)", lineHeight: 1.15 },
+    // haya menos: así, que haya uno más o uno menos no le cambia las líneas a los demás. Cada línea, 13 px justos: con decimales, la barra deja al inicio
+    // un sitio con decimales, y un icono que se trae a la vista con el teclado se queda una pizca debajo de ella.
+    nombre: { maxWidth: "calc((100vw - 16px) / 5)", lineHeight: 13 / 11.5 },
     dibujo: { width: 46, height: 46, borderRadius: "50%", background: "rgba(255,255,255,0.12)" },
     trazo: { size: 29 },
   },
@@ -86,16 +89,18 @@ const ASPECTOS = {
 };
 
 // Una pestaña, o un icono de la barra del inicio.
-function Pestana({ icono, marcas, aspecto, activa, idioma, ...resto }) {
+function Pestana({ icono, marcas, aspecto, activa, orden, idioma, ...resto }) {
   return (
     <button
       type="button"
+      data-icono={icono.clave}
       aria-label={nombreHablado(icono.etiqueta, marcas, idioma)}
       aria-current={activa ? "page" : undefined}
       {...resto}
+      {...orden}
       style={{ flex: "1 1 auto", border: "none", background: "none", padding: 0, display: "flex", flexDirection: "column", alignItems: "center", ...LETRA, ...aspecto.pestana(activa) }}
     >
-      <span style={{ position: "relative", display: "grid", placeItems: "center", ...aspecto.dibujo }}>
+      <span data-cuadro="" style={{ position: "relative", display: "grid", placeItems: "center", ...aspecto.dibujo }}>
         <Dibujo nombre={icono.dibujo} {...aspecto.trazo} />
         {marcas.aviso && <PuntoRojo fondo="var(--green-dark)" fuera={1} />}
         {marcas.candado && <Candado size={16} fuera={7} debajo={1} />}
@@ -106,13 +111,16 @@ function Pestana({ icono, marcas, aspecto, activa, idioma, ...resto }) {
 }
 
 // `barra`: la de `barraDe`; sin ella no se pinta. `irAlIcono(icono)`: abre lo suyo (app.jsx). `avisos`: los puntos rojos encendidos. Solo salen en la del
-// inicio, donde se puede poner un acceso directo a «¿Qué tengo?»: dentro de Nutrición lo dice la propia pantalla.
-export function BarraInferior({ barra, destino, irAlIcono, avisos, premium, perfil, idioma }) {
+// inicio, donde se puede poner un acceso directo a «¿Qué tengo?»: dentro de Nutrición lo dice la propia pantalla. `ordenar`: lo de `useOrdenar`
+// (ui/estado/ordenar.js); también solo en la del inicio, que es la que se puede ordenar.
+export function BarraInferior({ barra, destino, irAlIcono, avisos, ordenar, premium, perfil, idioma }) {
   const escribiendo = useEscribiendo();
   if (!barra) return null;
   const general = barra.clave === "general";
   const aspecto = ASPECTOS[general ? "banda" : "pildora"];
   const activa = pestanaDe(destino);
+  const iconos = iconosDe(barra.pestanas, perfil);
+  const enOrden = general ? ordenar : SIN_ORDENAR;
   const escondida = { transform: "translateY(calc(100% + 24px + env(safe-area-inset-bottom)))", pointerEvents: "none" };
 
   return (
@@ -122,16 +130,20 @@ export function BarraInferior({ barra, destino, irAlIcono, avisos, premium, perf
       `}</style>
       <nav
         className="barra-inferior"
+        data-zona={general ? "barra" : undefined}
         aria-label={t(idioma, barra.etiqueta)}
         aria-hidden={escribiendo ? true : undefined}
         style={{ boxSizing: "border-box", display: "flex", ...aspecto.barra, ...(escribiendo && escondida) }}
       >
-        {iconosDe(barra.pestanas, perfil).map((icono) => (
-          <Pestana
-            key={icono.clave} icono={icono} marcas={marcasDe(icono, { avisos: general ? avisos : SIN_AVISOS, premium })} aspecto={aspecto}
-            activa={icono.clave === activa} tabIndex={escribiendo ? -1 : 0} onClick={() => irAlIcono(icono)} idioma={idioma}
-          />
+        {iconos.map((icono, i) => (
+          <Celda key={icono.clave} icono={icono} lado={46} fuera={15} ordenar={enOrden} idioma={idioma} style={{ flex: "1 1 auto", display: "flex" }}>
+            <Pestana
+              icono={icono} marcas={marcasDe(icono, { avisos: general ? avisos : SIN_AVISOS, premium })} aspecto={aspecto} activa={icono.clave === activa}
+              orden={enOrden.deIcono(icono, i + 1, iconos.length)} tabIndex={escribiendo ? -1 : 0} onClick={() => irAlIcono(icono)} idioma={idioma}
+            />
+          </Celda>
         ))}
+        {enOrden.hayHueco && <Hueco dibujo={aspecto.dibujo} onClick={ordenar.tocarHueco} idioma={idioma} />}
       </nav>
     </>
   );

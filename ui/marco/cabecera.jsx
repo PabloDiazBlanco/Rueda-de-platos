@@ -88,6 +88,11 @@ const botonRedondo = {
   background: "rgba(255,255,255,0.14)", color: "#fff", fontFamily: FUENTE_TEXTO, fontSize: 19, fontWeight: 700,
 };
 
+const botonListo = {
+  flexShrink: 0, height: 44, padding: "0 17px", border: "none", borderRadius: 22, background: "var(--mustard)", color: "var(--ink)", fontFamily: FUENTE_TEXTO, fontSize: 14.5, fontWeight: 700,
+};
+const EN_UNA_LINEA = { whiteSpace: "nowrap", overflow: "hidden" };
+
 // La cabecera de todas las pantallas: la casita para volver al inicio, el título de la pantalla y debajo cómo va el guardado. Se queda fija arriba:
 // en una lista larga la casita quedaría lejos. En el inicio no hay casita y, delante del guardado, está el día.
 // - `titulo`: la clave del título (`tituloDe`, ui/marco/navegacion.js). Es el único <h1>: ninguna pantalla repite el suyo por dentro.
@@ -97,7 +102,9 @@ const botonRedondo = {
 //   pregunta a la pantalla: lo dice `DESTINOS_NAV`.
 // - `estadoMotor`: lo que dice el motor de sincronización de los cambios que van por él (useEstadoMotor, ui/estado/datos.js).
 // - `caja`: su `useRef`, para que el inicio la mida.
-export function Header({ caja, titulo, visita, onInicio, explicacion, estadoMotor, idioma }) {
+// - `onListo`: se están ordenando los iconos del inicio, y con esto se termina. La cabecera mide lo mismo que sin ordenar (ui/inicio/ordenar.jsx): la línea
+//   de debajo del título no pasa de una.
+export function Header({ caja, titulo, visita, onInicio, onListo, explicacion, estadoMotor, idioma }) {
   const elTitulo = useRef(null);
   const visitaAntes = useRef(visita);
   useEffect(() => {
@@ -105,6 +112,11 @@ export function Header({ caja, titulo, visita, onInicio, explicacion, estadoMoto
     visitaAntes.current = visita;
     elTitulo.current.focus({ preventScroll: true });
   }, [visita]);
+  // Al terminar, el botón que tenía el foco («Listo», «+ Añadir») ya no está.
+  const ordenando = !!onListo;
+  useEffect(() => { if (!ordenando && document.activeElement === document.body) elTitulo.current.focus({ preventScroll: true }); }, [ordenando]);
+  const guardado = estadoGuardado(estadoMotor);
+  const delante = !onInicio && !(ordenando && ES_IMPORTANTE[guardado]); // ordenando solo cabe una de las dos cosas
   return (
     <header
       ref={caja}
@@ -117,11 +129,12 @@ export function Header({ caja, titulo, visita, onInicio, explicacion, estadoMoto
       <div style={{ flex: 1, minWidth: 0 }}>
         <h1 ref={elTitulo} tabIndex={-1} style={{ margin: 0, outline: "none", fontSize: onInicio ? 23 : 25, fontWeight: 400, lineHeight: 1.15 }}>{t(idioma, titulo)}</h1>
         {/* El hueco de esta línea está siempre: si no, el título saltaría al aparecer «Guardado». */}
-        <div style={{ display: "flex", alignItems: "center", gap: 5, minHeight: 17, marginTop: 3, fontFamily: FUENTE_TEXTO, fontSize: 12.5, lineHeight: 1.3, color: "var(--green-soft)" }}>
-          {!onInicio && <DiaDeHoy idioma={idioma} />}
-          <SaveIndicator state={estadoGuardado(estadoMotor)} trasElDia={!onInicio} idioma={idioma} />
+        <div style={{ display: "flex", alignItems: "center", gap: 5, minHeight: 17, marginTop: 3, fontFamily: FUENTE_TEXTO, fontSize: 12.5, lineHeight: 1.3, color: "var(--green-soft)", ...(ordenando && EN_UNA_LINEA) }}>
+          {delante && (ordenando ? <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{t(idioma, "inicio.ordenar.titulo")}</span> : <DiaDeHoy idioma={idioma} />)}
+          <SaveIndicator state={guardado} trasElDia={delante} idioma={idioma} />
         </div>
       </div>
+      {ordenando && <button type="button" onClick={onListo} style={botonListo}>{t(idioma, "inicio.ordenar.listo")}</button>}
       {explicacion && <button ref={explicacion.boton} type="button" onClick={explicacion.ver} aria-label={t(idioma, "explicacion.ver")} style={botonRedondo}>?</button>}
     </header>
   );
@@ -151,10 +164,11 @@ export function estadoGuardado(estadoMotor) {
   return "idle";
 }
 
+const ES_IMPORTANTE = { error: true, sinConexion: true };
 function SaveIndicator({ state, trasElDia, idioma }) {
   const textos = { saving: "header.guardando", saved: "header.guardado", error: "header.sinGuardar", sinConexion: "header.sinConexion" };
   if (!textos[state]) return null;
-  const fuerte = state === "error" || state === "sinConexion";
+  const fuerte = ES_IMPORTANTE[state];
   return (
     <>
       {trasElDia && <span aria-hidden="true">·</span>}

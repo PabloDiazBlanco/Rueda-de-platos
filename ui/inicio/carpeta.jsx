@@ -15,11 +15,12 @@ const MINIATURAS = 4;
 const DESENFOQUE = "blur(7px)";
 
 // `iconos`: los de dentro. `marcasDe(icono)`: `{ aviso, candado }`. La carpeta lleva el punto rojo si lo lleva alguno de los suyos.
-export function CarpetaCerrada({ carpeta, iconos, marcasDe, fondo, idioma, onAbrir }) {
+export function CarpetaCerrada({ carpeta, iconos, marcasDe, fondo, orden, idioma, onAbrir }) {
   const aviso = iconos.some((icono) => marcasDe(icono).aviso);
   return (
-    <BotonDelInicio clave={carpeta.clave} etiqueta={carpeta.etiqueta} marcas={{ carpeta: true, aviso }} idioma={idioma} onClick={onAbrir} aria-haspopup="dialog">
+    <BotonDelInicio clave={carpeta.clave} etiqueta={carpeta.etiqueta} marcas={{ carpeta: true, aviso }} idioma={idioma} onClick={onAbrir} aria-haspopup="dialog" orden={orden}>
       <span
+        data-cuadro=""
         style={{
           width: LADO, height: LADO, boxSizing: "border-box", borderRadius: 19, background: "var(--card)", border: `1px solid ${COLOR_CARPETA.borde}`,
           boxShadow: SOMBRA.carpeta, display: "grid", gridTemplateColumns: "22px 22px", gridAutoRows: 22, gap: 4, placeContent: "center",

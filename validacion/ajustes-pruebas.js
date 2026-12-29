@@ -9,7 +9,7 @@ import { AJUSTES, filaDe, indiceEn } from "../ui/ajustes/indice.js";
 import { antepasadosDe, tituloDe } from "../ui/marco/navegacion.js";
 import { caso, pintar } from "./navegacion-pruebas.js";
 
-const APARIENCIA = { inicio: { ventanas: [], barra: [] }, fondo: { cual: "crema", dibujos: true }, cambiarFondo: () => {}, volverAlPrincipio: () => {} };
+const APARIENCIA = { fondo: { cual: "crema", dibujos: true }, cambiarFondo: () => {}, volverAlPrincipio: () => {} };
 
 // ---------- El buscador ----------
 const INDICE = [
@@ -49,7 +49,7 @@ const TODO = { avisosSinLlegar: true, periodo: true, perfil: true };
 const CON_AVISOS = { sexo: "mujer", idioma: "es", notificacionesPush: true, avisoDescongelar: true };
 // Lo que necesitan los apartados, con todo lo que pueden enseñar: el permiso del período dado y un aparato al que no le llegan los avisos.
 const contexto = (idioma, periodoActivo, perfil = { ...CON_AVISOS, idioma }) => ({
-  idioma, params: null, entrar: () => {}, empezar: () => {}, apariencia: APARIENCIA, premium: { sabido: true, active: false },
+  idioma, params: null, entrar: () => {}, empezar: () => {}, irAOrdenar: () => {}, apariencia: APARIENCIA, premium: { sabido: true, active: false },
   data: { perfil, pesoTracking: null },
   perfil: { savePerfil: () => {}, repetirCuestionarioCatalogo: () => {} },
   entreno: { ajustes: { ...AJUSTES_POR_DEFECTO }, catalogo: null, lista: [], cola: [], cambiarAjustes: () => {} },

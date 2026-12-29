@@ -36,11 +36,12 @@ function useSinDesplazar({ filas, cabecera, pie }) {
   }, [quieta, cabecera, pie]);
 }
 
-// `ventanas`: las de `disposicion`. `cajas`: dónde está cada pieza (`{ sonda, cabecera, aviso, pista, puntos, pie }`, de `useRef`). Devuelve las páginas;
-// `forma`, que cambia solo si cambia el reparto; lo que mide una fila (`fila`) y lo que hay de ancho (`ancho`).
+// `ventanas`: las de `useOrdenar` (ui/estado/ordenar.js). `cajas`: dónde está cada pieza (`{ sonda, cabecera, aviso, pista, puntos, pie }`, de `useRef`). Devuelve las páginas y
+// cuántos iconos lleva cada una; `forma`, que cambia solo si cambia el reparto; lo que mide una fila (`fila`) y lo que hay de ancho (`ancho`).
 export function usePaginas(ventanas, cajas) {
   const [medida, setMedida] = useState(SIN_MEDIR);
-  const paginas = enPaginas(ventanas, iconosPorPagina(medida.filas));
+  const porPagina = iconosPorPagina(medida.filas);
+  const paginas = enPaginas(ventanas, porPagina);
   const forma = paginas.map(({ ventana, claves }) => [ventana, ...claves].join(" ")).join("/");
   useSinDesplazar(medida);
 
@@ -48,7 +49,7 @@ export function usePaginas(ventanas, cajas) {
   // iconos que cambian de página son otros botones; y al abrir la app, cuando llega el pie, que se monta después que los iconos.
   useLayoutEffect(() => {
     const { sonda, cabecera, aviso, pista, puntos, pie } = cajas;
-    const iconos = [...pista.current.querySelectorAll("button")];
+    const iconos = [...pista.current.querySelectorAll("[data-icono]")]; // no la × de quitar, que va encima
     function medir() {
       const fila = Math.max(...iconos.map((icono) => icono.getBoundingClientRect().height));
       const alto = altoDe(sonda) - [cabecera, aviso, puntos, pie].reduce((suma, caja) => suma + altoDe(caja), AIRE.arriba + AIRE.abajo);
@@ -62,5 +63,5 @@ export function usePaginas(ventanas, cajas) {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `cajas` es nueva en cada pintada, pero las cajas son siempre las mismas
   }, [forma, cajas.pie.current]);
 
-  return { paginas, forma, fila: medida.fila, ancho: medida.ancho };
+  return { paginas, porPagina, forma, fila: medida.fila, ancho: medida.ancho };
 }

@@ -23,6 +23,7 @@ import { useDespensa } from "./ui/estado/despensa.js";
 import { useEntreno } from "./ui/estado/entreno.js";
 import { useCuerpo } from "./ui/estado/cuerpo.js";
 import { useApariencia } from "./ui/estado/apariencia.js";
+import { useOrdenar } from "./ui/estado/ordenar.js";
 import { useAvisoPulsado } from "./ui/estado/avisos.js";
 import { useNavegacion } from "./ui/estado/navegacion.js";
 import { destinoDelIcono } from "./ui/estado/menu-en-uso.js";
@@ -153,6 +154,7 @@ export default function RuedaDePlatos() {
   const enLaApp = !loading && !errorCarga && !versionMayor && !estadoMotor.cuentaEliminada && !!(data && data.perfilOnboardingDone);
   const nav = useNavegacion(enLaApp);
   const explicacion = useExplicacion(explicacionDe(nav.destino, premium), nav.visita);
+  const ordenar = useOrdenar({ apariencia, perfil: data && data.perfil, enInicio: enLaApp && nav.destino === BASE, idioma });
   // Lo que rodea a los iconos del inicio, que lo mide para saber cuántos caben (ui/inicio/medida.js). El pie se monta después que ellos, y con `useRef` no
   // estaría en la primera cuenta.
   const [pie, setPie] = useState(null);
@@ -170,7 +172,7 @@ export default function RuedaDePlatos() {
   });
   // Irse a otra pantalla con la barra, un icono o la casita olvida el aviso que espera. Guardar una rutina también navega, pero no pasa por aquí, y
   // entonces el aviso sí tiene que llegar a su sitio.
-  const elegir = (destino) => nav.empezar(destino, null, { alMoverse: olvidarAviso });
+  const elegir = (destino, alLlegar) => nav.empezar(destino, null, { alMoverse: () => { olvidarAviso(); if (alLlegar) alLlegar(); } });
   // Lo que abre un icono, esté en el inicio, dentro de una carpeta o en una barra.
   const irAlIcono = (icono) => elegir(destinoDelIcono(icono, menuCompleto, menuSimple));
 
@@ -254,19 +256,20 @@ export default function RuedaDePlatos() {
   const { destino, params, entrar, volverA } = nav;
   // La barra del inicio y su fondo, como los tenga puestos la persona.
   const enInicio = destino === BASE;
-  const barra = enInicio ? { ...barraDe(BASE), pestanas: apariencia.inicio.barra } : barraDe(destino);
+  const barra = enInicio ? { ...barraDe(BASE), pestanas: ordenar.inicio.barra } : barraDe(destino);
   const hayPastilla = !!entreno.borrador && !entreno.sesionVisible;
   // El punto rojo de «¿Qué tengo?» sale del mismo cálculo que el aviso que hay dentro: si está uno, está el otro. Cerrar el de dentro no lo apaga,
   // porque lo que se acaba se sigue acabando.
   const avisos = { despensa: despensa.alertas.length > 0 };
   // `datos` (el hook): las pantallas que leen comidas de meses que no son el actual ni el anterior los piden con él (R4, S5b).
-  const ctx = { marco, data, datos, idioma, premium, entrar, empezar: elegir, irAlIcono, avisos, volverA, params, menuCompleto, menuSimple, catalogo, perfil, peso, despensa, entreno, cuerpo, apariencia };
+  const ctx = { marco, data, datos, idioma, premium, entrar, empezar: elegir, irAlIcono, avisos, volverA, params, menuCompleto, menuSimple, catalogo, perfil, peso, despensa, entreno, cuerpo, apariencia, ordenar,
+    irAOrdenar: (que) => elegir(BASE, () => ordenar.entrar(que)) };
 
   return (
     <Shell enInicio={enInicio} fondo={enInicio ? pintura(apariencia.fondo).background : undefined}>
       <Header
-        caja={marco.cabecera} titulo={tituloDe(destino)} visita={nav.visita} onInicio={enInicio ? null : () => elegir(BASE)} explicacion={explicacion}
-        estadoMotor={estadoMotor} idioma={idioma}
+        caja={marco.cabecera} titulo={tituloDe(destino)} visita={nav.visita} onInicio={enInicio ? null : () => elegir(BASE)}
+        onListo={ordenar.activo ? ordenar.salir : null} explicacion={explicacion} estadoMotor={estadoMotor} idioma={idioma}
       />
 
       {/* Con barra (y con la pastilla del entreno en curso), <main> deja libre abajo lo que ocupan, para que lo último de cada pantalla no quede
@@ -281,7 +284,7 @@ export default function RuedaDePlatos() {
       </main>
 
       <div ref={setPie} style={enInicio ? PIE_DEL_INICIO : undefined}>
-        <BarraInferior barra={barra} destino={destino} irAlIcono={irAlIcono} avisos={avisos} premium={premium} perfil={data.perfil} idioma={idioma} />
+        <BarraInferior barra={barra} destino={destino} irAlIcono={irAlIcono} avisos={avisos} ordenar={ordenar} premium={premium} perfil={data.perfil} idioma={idioma} />
         <PastillaEntreno entreno={entreno} idioma={idioma} hayBarra={!!barra} enElPie={enInicio} />
       </div>
 

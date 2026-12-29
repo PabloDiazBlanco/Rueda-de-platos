@@ -3,8 +3,9 @@
 // de por dónde va se sabe la página.
 //
 // Se recuerda por su primer icono (`paginaDe`, logica/inicio-disposicion.js), y dura lo que el paso (ui/comun/recordado.js): al volver al inicio se está
-// donde se estaba. **Solo se apunta cuando la persona cambia de página**, nunca cuando los iconos se recolocan solos porque el móvil gira o sale la
-// pastilla del entreno: entonces se enseña la página en la que ha caído ese icono, y al girar otra vez se vuelve a la de antes.
+// donde se estaba. **Solo se apunta cuando la persona cambia de página o mueve un icono** (`recordar`, que usa ui/estado/ordenar.js), nunca cuando se
+// recolocan solos porque el móvil gira o sale la pastilla del entreno: entonces se enseña la página en la que ha caído ese icono, y al girar otra vez se
+// vuelve a la de antes.
 import { useLayoutEffect, useRef } from "react";
 import { paginaDe } from "inicio-disposicion";
 import { useRecordado } from "../comun/recordado.js";
@@ -74,7 +75,7 @@ export function usePagina(pista, { paginas, forma, ancho }) {
   }
 
   return {
-    actual, irA,
+    actual, irA, recordar,
     // Lo que la pista escucha. Quien la mueve con el dedo, con la rueda o con el tabulador manda sobre lo que se había pedido.
     // En Chrome no se nota, porque acaba antes lo pedido; es por si otro navegador se para donde lo frenan: el punto encendido no sería el de esa página.
     deLaPista: {

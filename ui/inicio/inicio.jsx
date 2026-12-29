@@ -1,18 +1,23 @@
 // ---------- ui/inicio/inicio.jsx ----------
 // El inicio: donde abre la app y a donde lleva la casita de la cabecera. Los iconos de cada cosa, tres carpetas con lo de cada área y dos accesos
-// directos. Qué hay y en qué orden lo dice `apariencia` (ui/estado/apariencia.js); aquí solo se pinta. En qué página va cada uno, en ventanas.jsx. La
+// directos. Qué hay y en qué orden lo dice `ordenar` (ui/estado/ordenar.js), que es también lo que se hace con ellos al ordenarlos; aquí solo se pinta. En
+// qué página va cada uno, en ventanas.jsx. La
 // cabecera, la barra de abajo y el fondo los pone app.jsx, como en todas las pantallas; aquí, el color de los nombres, que depende del fondo.
 import React, { useState } from "react";
 import { DE_SERIE, iconosDe, marcasDe } from "../marco/navegacion.js";
+import { AnadirAcceso } from "./anadir-acceso.jsx";
+import { useArrastre } from "./arrastre.js";
 import { CarpetaAbierta, CarpetaCerrada } from "./carpeta.jsx";
 import { pintura } from "./fondos.js";
-import { Icono, botonDe } from "./icono.jsx";
+import { Icono, LADO, botonDe } from "./icono.jsx";
+import { Celda, EstiloDeOrdenar } from "./ordenar.jsx";
 import { Ventanas } from "./ventanas.jsx";
 
 // `irAlIcono(icono)`: abre lo suyo (app.jsx). `avisos`: qué puntos rojos hay (`{ despensa }`). `marco`: el de `Ventanas`.
-export function InicioView({ marco, irAlIcono, apariencia, perfil, premium, avisos, idioma }) {
+export function InicioView({ marco, irAlIcono, ordenar, apariencia, perfil, premium, avisos, idioma }) {
   const [abierta, setAbierta] = useState(null); // { carpeta, boton }
   const { letra, sombra, borde, detras } = pintura(apariencia.fondo);
+  useArrastre(ordenar);
   const marcas = (icono) => marcasDe(icono, { avisos, premium });
   const dentroDe = (carpeta) => iconosDe(DE_SERIE.carpetas[carpeta.clave], perfil);
   // El foco vuelve a la carpeta. Si con ella abierta se ha girado el móvil, puede haber caído en otra página: la pista va a esa.
@@ -20,11 +25,16 @@ export function InicioView({ marco, irAlIcono, apariencia, perfil, premium, avis
     botonDe(abierta.carpeta.clave).focus();
     setAbierta(null);
   }
-  const pintar = (claves) => iconosDe(claves, perfil).map((icono) => (icono.carpeta ? (
-    <CarpetaCerrada key={icono.clave} carpeta={icono} iconos={dentroDe(icono)} marcasDe={marcas} fondo={detras} idioma={idioma} onAbrir={(e) => setAbierta({ carpeta: icono, boton: e.currentTarget })} />
-  ) : (
-    <Icono key={icono.clave} icono={icono} marcas={marcas(icono)} fondo={detras} borde={borde} idioma={idioma} onClick={() => irAlIcono(icono)} />
-  )));
+  const pintar = (claves) => iconosDe(claves, perfil).map((icono, i, { length }) => {
+    const comunes = { fondo: detras, idioma, orden: ordenar.deIcono(icono, i + 1, length) };
+    return (
+      <Celda key={icono.clave} icono={icono} lado={LADO} fuera={12} ordenar={ordenar} idioma={idioma}>
+        {icono.carpeta
+          ? <CarpetaCerrada {...comunes} carpeta={icono} iconos={dentroDe(icono)} marcasDe={marcas} onAbrir={(e) => setAbierta({ carpeta: icono, boton: e.currentTarget })} />
+          : <Icono {...comunes} icono={icono} marcas={marcas(icono)} borde={borde} onClick={() => irAlIcono(icono)} />}
+      </Celda>
+    );
+  });
 
   return (
     <>
@@ -39,7 +49,9 @@ export function InicioView({ marco, irAlIcono, apariencia, perfil, premium, avis
         @keyframes carpeta-velo { from { background-color: transparent; } }
         @keyframes carpeta-crece { from { opacity: 0; transform: translate(var(--desde-x), var(--desde-y)) scale(0.2); } }
       `}</style>
-      <Ventanas ventanas={apariencia.inicio.ventanas} marco={marco} letra={letra} sombra={sombra} pintar={pintar} idioma={idioma} />
+      <EstiloDeOrdenar oscuro={!!borde} />
+      <Ventanas ordenar={ordenar} marco={marco} letra={letra} sombra={sombra} pintar={pintar} idioma={idioma} />
+      {ordenar.hoja && <AnadirAcceso accesos={ordenar.sinPoner} onElegir={ordenar.anadirAcceso} onCerrar={ordenar.cerrarHoja} idioma={idioma} />}
       {abierta && <CarpetaAbierta carpeta={abierta.carpeta} iconos={dentroDe(abierta.carpeta)} marcasDe={marcas} boton={abierta.boton} idioma={idioma} onCerrar={cerrar} onIr={irAlIcono} />}
     </>
   );

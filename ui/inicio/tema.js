@@ -35,6 +35,9 @@ export const COLOR_CARPETA = {
   velo: "rgba(31,49,38,0.62)", // lo que oscurece el resto, que además se desenfoca (`DESENFOQUE`, carpeta.jsx)
 };
 
+// El contorno de cada icono mientras se ordenan.
+export const COLOR_ORDENAR = { guiones: "#a49b7d", guionesDeLaBarra: "rgba(255,255,255,0.5)" };
+
 export const COLOR_AVISO = "#c2452d"; // el punto rojo
 
 // La sombra, del marrón del papel, de lo que parece posado encima.

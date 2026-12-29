@@ -23,8 +23,8 @@ import { PrivacidadView } from "../ajustes/privacidad.jsx";
 import { AvisoActividad } from "../entreno/aviso-actividad.jsx";
 
 export const PANTALLAS_GENERALES = {
-  inicio: ({ marco, data, idioma, premium, irAlIcono, avisos, apariencia }) => (
-    <InicioView marco={marco} irAlIcono={irAlIcono} apariencia={apariencia} perfil={data.perfil} premium={premium} avisos={avisos} idioma={idioma} />
+  inicio: ({ marco, data, idioma, premium, irAlIcono, avisos, ordenar, apariencia }) => (
+    <InicioView marco={marco} irAlIcono={irAlIcono} ordenar={ordenar} apariencia={apariencia} perfil={data.perfil} premium={premium} avisos={avisos} idioma={idioma} />
   ),
 
   perfil: ({ idioma, entrar }) => <PerfilRaizView entrar={entrar} idioma={idioma} />,
@@ -54,8 +54,8 @@ export const PANTALLAS_GENERALES = {
   // Con `params: { ajuste }` (el buscador), un apartado se abre con ese ajuste a la vista (ui/ajustes/filas.jsx).
   ajustes: ({ data, idioma, cuerpo, entrar }) => <AjustesView perfil={data.perfil} periodo={cuerpo.periodo} entrar={entrar} idioma={idioma} />,
 
-  "ajustes-inicio": ({ idioma, apariencia, entrar, empezar, params }) => (
-    <PantallaInicioView apariencia={apariencia} entrar={entrar} empezar={empezar} params={params} idioma={idioma} />
+  "ajustes-inicio": ({ idioma, apariencia, entrar, empezar, irAOrdenar, params }) => (
+    <PantallaInicioView apariencia={apariencia} entrar={entrar} empezar={empezar} irAOrdenar={irAOrdenar} params={params} idioma={idioma} />
   ),
 
   "ajustes-fondo": ({ idioma, apariencia, params }) => <FondoView apariencia={apariencia} params={params} idioma={idioma} />,

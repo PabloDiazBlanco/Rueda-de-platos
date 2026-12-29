@@ -95,10 +95,11 @@ const casosDeLoQueSeManda = [
 ];
 
 // ---------- Con dos aparatos ----------
-const hacer = (p, o) => (o ? p.motor.hacer(o.nombre, o.args).resultado : "nada");
-const valor = (p) => p.motor.valor(D);
+// Moviendo los iconos con los movimientos de verdad, en ordenar-pruebas.js, que usa también estas ayudas.
+export const hacer = (p, o) => (o ? p.motor.hacer(o.nombre, o.args).resultado : "nada");
+export const valor = (p) => p.motor.valor(D);
 const fondoEn = (p, fondo) => hacer(p, opApariencia(valor(p), { fondo }));
-async function dosAparatos(doc, registroDeB = REG) {
+export async function dosAparatos(doc, registroDeB = REG) {
   const mundo = crearMundo();
   const nube = crearNube(mundo);
   nube.escribirACiegas(D, json(doc));
@@ -110,7 +111,7 @@ async function dosAparatos(doc, registroDeB = REG) {
 }
 const guardado = (nube) => json(aparienciaDe(nube.doc(D)));
 // En la nube y en los dos aparatos, los dos campos vacíos y las colas sin nada.
-const TRES_DE_SERIE = Array(3).fill(canon({ orden: null, fondo: null })).join(" ");
+export const TRES_DE_SERIE = Array(3).fill(canon({ orden: null, fondo: null })).join(" ");
 
 const casosConDosAparatos = [
   caso("Abrir, mirar, tocar el fondo que ya está puesto y volver a lo de serie sin haber cambiado nada: no se escribe", async () => {

@@ -56,7 +56,8 @@ function peorRaya(cual) {
 const enElInicio = (Pantalla, cual) => pintar(React.createElement(Pantalla, {
   destino: "inicio",
   ctx: {
-    idioma: "es", data: { perfil: { sexo: "mujer" } }, premium: { sabido: true, active: true }, irAlIcono: () => {}, avisos: { despensa: true }, apariencia: { inicio: { ventanas: [{ ventana: 0, claves: ["nutricion", "que-tengo"] }], barra: [] }, fondo: { cual, dibujos: true } },
+    idioma: "es", data: { perfil: { sexo: "mujer" } }, premium: { sabido: true, active: true }, irAlIcono: () => {}, avisos: { despensa: true }, apariencia: { fondo: { cual, dibujos: true } },
+    ordenar: { activo: false, inicio: { ventanas: [{ ventana: 0, claves: ["nutricion", "que-tengo"] }], barra: [] }, deIcono: () => null, vista: { current: null } },
   },
 }), (_, caja) => ({
   bordes: [...caja.querySelectorAll('[data-marca="aviso"]')].map((punto) => punto.style.borderColor).join(" y "),

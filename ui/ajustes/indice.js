@@ -11,6 +11,9 @@ import { antepasadosDe, tituloDe } from "../marco/navegacion.js";
 export const AJUSTES = {
   idioma: { en: "ajustes-idioma", textoKey: "ajustes.idioma" },
 
+  "ordenar-iconos": { en: "ajustes-inicio", textoKey: "ajustes.inicio.ordenar" },
+  ventana: { en: "ajustes-inicio", textoKey: "ajustes.inicio.ventana" },
+  acceso: { en: "ajustes-inicio", textoKey: "ajustes.inicio.acceso" },
   "volver-al-principio": { en: "ajustes-inicio", textoKey: "ajustes.inicio.volver" },
   fondo: { en: "ajustes-fondo", textoKey: "ajustes.fondo" },
   dibujos: { en: "ajustes-fondo", textoKey: "ajustes.fondo.dibujos" },
