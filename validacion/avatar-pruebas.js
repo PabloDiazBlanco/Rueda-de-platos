@@ -49,12 +49,12 @@ const casosDeQuienEs = [
   }), { mujer: "clara coleta liso negro [] camiseta verde", hombre: "clara corto liso negro [] camiseta verde", otros: 0 }),
   caso("Manda el elegido; sin él, el de antes; y sin ninguno de los dos, el de serie", () => ({
     elegido: linea(aspectoPuesto(ANA, "mujer")), aMedias: linea(aspectoPuesto({ piel: "clara" }, "mujer")),
-    deAntes: linea(aspectoPuesto(undefined, "mujer")), quitado: linea(aspectoPuesto(null, "hombre")), estropeado: linea(aspectoPuesto(["x"], "hombre")),
+    deAntes: linea(aspectoPuesto(undefined, "mujer")), quitado: linea(aspectoPuesto(null, "hombre")), estropeado: linea(aspectoPuesto(["x"], "hombre")), unTexto: linea(aspectoPuesto("trenzas", "mujer")),
     ninguno: aspectoPuesto(undefined, undefined) === DE_SERIE, raro: aspectoPuesto(undefined, "robot") === DE_SERIE,
   }), {
     elegido: "oscura trenzas afro azul [pecas] tirantes morado", aMedias: "clara media-melena rizado negro [gafas] sudadera verde",
     deAntes: "clara coleta liso negro [] camiseta verde", quitado: "clara corto liso negro [] camiseta verde", estropeado: "clara corto liso negro [] camiseta verde",
-    ninguno: true, raro: true,
+    unTexto: "clara coleta liso negro [] camiseta verde", ninguno: true, raro: true,
   }),
   // Si se notara por lo que lleva dentro, quien eligiera esa misma combinación en la pantalla nueva vería el dibujo de antes.
   caso("El de antes se reconoce por ser él, no por parecerse: con cualquier cambio, o elegido igual, ya no lo es", () => ({
@@ -144,7 +144,8 @@ const casosDeLosDibujos = ({ Pantalla }) => [
     const vistos = await pintados(Pantalla, PEINADOS, (svg, a) => ({ cual: nombre(a), arriba: peloEn(svg, "delante", [[0, -38]]), cara: peloEn(svg, "delante", [[-3.1, -29.2], [3.1, -29.2], [0, -25]]) }));
     return { sinPelo: vistos.filter((v) => !v.arriba).map((v) => v.cual).join(", "), tapada: vistos.filter((v) => v.cara).map((v) => v.cual).join(", ") };
   }, { sinPelo: "", tapada: "" }),
-  // A 10 del centro, a los lados del cuello (-23) y del pecho (-16): el borde de la melena lisa, que es la más estrecha, va de 9,9 a 10,7. La coleta, que solo cae por la derecha, un poco más afuera.
+  // A 10 del centro, a los lados del cuello (-23) y del pecho (-16): el borde de la melena lisa, que es la más estrecha, va de 9,9 a 10,7. La coleta, que
+  // solo cae por la derecha, un poco más afuera.
   caso("Lo que cae por detrás cae hasta donde toca y por donde toca, con los cuatro tipos", async () => {
     const lados = (x, y) => [[-x, y], [x, y]];
     const cuanto = async (corte, puntos) => (await pintados(Pantalla, PEINADOS.filter((a) => a.corte === corte), (svg) => peloEn(svg, "detras", puntos))).join(" ");
