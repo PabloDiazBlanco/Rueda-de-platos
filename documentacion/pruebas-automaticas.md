@@ -467,11 +467,12 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
   al recargar y llega al otro aparato, también cambiado sin conexión; volver a como estaba lo quita en los dos y no toca nada más; un orden de los
   iconos ya guardado se respeta; el apartado cabe a 320 px en los cinco idiomas; y con el teclado se ve en qué fondo se está.
 - `ventanas.spec.mjs` (`navegacion.md`, «Las ventanas y las páginas del inicio»): con 25 iconos, en cuatro pantallas, ninguna se desplaza hacia abajo y se
-  llega a todos; tampoco con un entreno en curso, con el aviso de la política ni con la letra grande. La excepción, tumbado y con el entreno: sí se
-  desplaza, y no va y viene. Con lo de siempre, una página y ni un punto.
+  llega a todos; tampoco con un entreno en curso, con el aviso de la política ni con la letra grande; y en 113 altos seguidos, lo que hay de una fila a
+  la siguiente, nada se mete debajo de la barra. La excepción, tumbado y con el entreno: sí se desplaza, no va y viene, la barra sigue a la vista y el
+  teclado no deja ningún icono detrás. Con lo de siempre, una página y ni un punto.
 - `pasar-pagina.spec.mjs` (el mismo apartado): la página se recuerda al volver y al girar dos veces, y mirar no guarda nada; el teclado, los puntos y las dos
-  flechas; y el dedo, **por el protocolo del navegador** (CDP), que se para antes de levantarse: con impulso, el navegador sin pantalla se queda a medio
-  camino, también sin nada de la app.
+  flechas; que, si el móvil gira mientras se pasa de página, se acabe justo en la suya; y el dedo, **por el protocolo del navegador** (CDP), que se para
+  antes de levantarse: con impulso, el navegador sin pantalla se queda a medio camino, también sin nada de la app.
 - Las dos comparten `ayudas-ventanas.mjs`. La app no tiene tantos iconos que poner: los que faltan los añade la prueba a `navegacion.js` al servirlo, y por
   eso van sin service worker.
 - `explicaciones.spec.mjs` (`navegacion.md`, «Las explicaciones»): la nota se quita con la ×, no vuelve al recargar y el «?» la trae desde el final de

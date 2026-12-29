@@ -9,8 +9,8 @@ Léelo antes de tocar `ui/inicio/` (el inicio y sus carpetas), `ui/marco/` (nave
 - `ui/marco/navegacion.js` (sin JSX): la única descripción de la navegación: qué pantallas hay, de quién cuelga cada una, cómo se titula, y
   qué iconos hay, en qué orden salen de serie en el inicio y en sus carpetas, y qué lleva cada barra.
 - `ui/inicio/`: `inicio.jsx` (los iconos), `ventanas.jsx` (la pista con sus páginas), `medida.js` (cuántas filas caben), `pagina.js` (en qué página se
-  está), `puntos.jsx` (los puntos de debajo), `carpeta.jsx` (cerrada y abierta), `icono.jsx` (el icono, el punto rojo y el candado), `dibujos.jsx` y
-  `trazos.js` (los dibujos, los del boceto), `tema.js` (sus colores) y `fondos.js` (los ocho fondos).
+  está), `parada.js` (que la pista se pare en ella), `puntos.jsx` (los puntos de debajo), `carpeta.jsx` (cerrada y abierta), `icono.jsx` (el icono, el
+  punto rojo y el candado), `dibujos.jsx` y `trazos.js` (los dibujos, los del boceto), `tema.js` (sus colores) y `fondos.js` (los ocho fondos).
 - `logica/inicio-disposicion.js` (qué iconos se pintan y dónde, con lo guardado, y en qué páginas), `logica/apariencia-operaciones.js` (cómo se guarda) y
   `ui/estado/apariencia.js` (`useApariencia`): abajo, «El inicio a tu gusto».
 - `ui/pantallas.jsx`: la tabla destino → pantalla. Las de cada área están en su archivo de `ui/pantallas/` (`nutricion`, `entreno`, `cuerpo`,
@@ -170,8 +170,10 @@ Con lo de serie, los ocho caben en una página, y entonces no hay puntos ni nada
   siempre, también con una sola página; y el alto es el de la pantalla con la barra de direcciones a la vista (`100svh`), que no cambia al esconderse
   esa barra. **Algo nuevo que ocupe sitio en el inicio** va dentro de una de esas cajas, o en una más que se mida.
 - **Todas las filas miden lo de la del nombre más alto**: así un nombre de dos líneas no hace que en una página quepa una fila menos que en otra.
-- **La única vez que la página se desplaza hacia abajo** es cuando no cabe ni una fila (el móvil tumbado con un entreno en curso, o con la letra muy
-  grande): se pinta una por página y el pie sigue a la vista. En los demás casos no se mueve nada: `html` lleva la clase `inicio-quieto`.
+- **La página solo se desplaza hacia abajo** cuando no cabe ni una fila: se pinta una por página y el pie sigue a la vista. Pasa con el móvil tumbado, y no es
+  raro: sin entreno hacen falta unos 310 px de alto, y con la barra de direcciones a la vista muchos dejan menos; con un entreno en curso o con la letra
+  grande, antes. Ahí los márgenes de lo que se trae a la vista (`scroll-padding`) son lo que miden la cabecera y el pie. En los demás casos no se
+  mueve nada: `html` lleva la clase `inicio-quieto`.
 - **`100vh`** es más de lo que se ve en un móvil con la barra de direcciones a la vista. Lo piden `html`, `body` y `#root` (`index.html`) y `Shell`. En el
   inicio, `Shell` mide `100dvh` y los otros tres, lo que mida él (la clase `en-el-inicio`). En las demás pantallas todo sigue igual.
 - **La pista** (`ui/inicio/ventanas.jsx`) la mueve el navegador, con `scroll-snap`: no hay código de gestos. Va de lado a lado de la pantalla y es
@@ -179,11 +181,13 @@ Con lo de serie, los ocho caben en una página, y entonces no hay puntos ni nada
 - **En qué página se está** (`usePagina`, `ui/inicio/pagina.js`) se recuerda por su primer icono y su ventana, y dura lo que el paso (`useRecordado`):
   se vuelve a ella con la casita y con «atrás», y al abrir la app se empieza en la primera. **Solo se apunta cuando la persona cambia de página**: al
   girar el móvil se enseña la página donde ha caído ese icono, y al girar otra vez, la de antes.
+- **Si se recoloca mientras se está moviendo** (`useParada`, `ui/inicio/parada.js`), el movimiento sigue aunque se la coloque de golpe. No se apunta por
+  dónde pasa y, al pararse (`scrollend`), se la vuelve a poner en su página. En un navegador sin `scrollend` no se hace nada de eso.
 - **Los puntos** (`ui/inicio/puntos.jsx`): uno por página, de 44 px. Si no caben (con 320 px, a partir de ocho), «3 de 9» entre dos flechas. Los que no
   son el de la página que se ve llevan menos fuerza (`FUERZA_DEL_PUNTO`, `fondos.js`), pero se tienen que distinguir en los ocho fondos.
 - **Con el teclado** el tabulador recorre todos los iconos, y la pista va detrás. Cada página es un grupo con su nombre («Página 2 de 3»), y un lector de
   pantalla lo dice al cambiar. En los textos se dice «página» porque es lo que se ve; «ventana» es la de la persona. Un icono que cambia de página es
-  otro botón: si tenía el foco, lo recibe el nuevo (`useNoPerderElFoco`).
+  otro botón: si tenía el foco, lo recibe el nuevo (`useNoPerderElFoco`). Y si era de un punto que ya no está, el de la página que se ve.
 - **`touch-action` no se hereda dentro de la pista**, porque se desplaza ella: quien ponga un gesto propio en el inicio tiene que decirlo en ella y fuera.
 
 ## Las explicaciones

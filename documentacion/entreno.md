@@ -247,7 +247,7 @@ memoria: con dos aparatos se pisaban (una rutina cambiada en uno la borraba el o
   datos» (Ajustes → Privacidad), con una tabla de entrenos, otra de series y otra de series previstas (`logica/exportacion.js`).
 - **El entreno en curso no es un destino**: es una capa a pantalla completa (`sesion.jsx`, z-index 45) que
   pinta `app.jsx` cuando `entreno.sesionVisible`; ˅ la minimiza y queda la **pastilla** (`pastilla.jsx`,
-  z-index 31, encima de la barra o abajo del todo en la zona común). Mientras se ve: Wake Lock, cronómetro y
+  encima de la barra o abajo del todo en la zona común, con z-index 31; en el inicio no flota: va en el pie, con la barra). Mientras se ve: Wake Lock, cronómetro y
   descanso repintados cada segundo en piezas aparte (la tabla no), y la pantalla de debajo inmóvil. Con dos aparatos:
   lo que se hace en uno se ve en el otro, también con la capa abierta en los dos; si el entreno en curso pasa a ser otro
   (de otro aparato) o deja de haberlo, la capa se cierra sola (D2), y un entreno que empieza otro aparato nunca la abre
