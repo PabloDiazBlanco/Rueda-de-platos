@@ -112,7 +112,7 @@ const casosDeLaRueda = [
 const HOY = "2026-12-28";
 // Iconos de juguete, en el orden de la app: cada uno lleva a su sitio, menos «b2», que va al de «b».
 const JUGUETES = ["a", "b", "b2", "c", "d", "e"].map((clave) => ({ clave, destino: clave[0] }));
-const fila = (usos, iconos = JUGUETES) => lista(masUsados(usos, { hoy: HOY, iconos }).map(({ clave }) => clave));
+const fila = (usos, iconos = JUGUETES) => lista(masUsados(usos, { hoy: HOY, iconos }).map(({ clave }) => clave || "¿?")); // sin clave se vería como «no hay fila»
 const deLaApp = (usos) => fila(usos, Object.entries(ICONOS).map(([clave, icono]) => ({ clave, ...icono })));
 
 const casosDeLoMasUsado = [
