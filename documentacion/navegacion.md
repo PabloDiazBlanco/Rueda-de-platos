@@ -269,7 +269,8 @@ directos y ajustes. No busca platos, alimentos ni ejercicios: cada uno tiene ya 
   eso tampoco le llega un dedo hacia abajo: donde se recargaba la página tirando de ella, en el inicio ya no.
 - **No se abre** si no hace falta o molestaría: con una carpeta, una ventana o una pregunta abiertas y mientras se ordena (`hayAlgoAbierto`, `ui/comun/atras.js`);
   con la pantalla ampliada, donde un dedo sirve para moverse por ella (`html.ampliada`, y entonces `touch-action: auto`); y cuando no cabe ni una fila de iconos
-  y la página se desplaza (`laPaginaEstaQuieta`), que con el móvil tumbado es lo normal: ahí quedan el botón y la fila de Ayuda.
+  y la página se desplaza (`laPaginaEstaQuieta`), que con el móvil tumbado es lo normal: ahí quedan el botón y la fila de Ayuda. Tampoco con la bienvenida de
+  la primera vez encima: se pinta aparte (`auth-bootstrap.jsx`) y no avisa de que está, así que el gesto solo vale **si se hace dentro de `#root`**.
 - **La rueda no es un toque** para el navegador: la entrada de la historia espera al siguiente. Después de abrir, cerrar o llegar al inicio no cuenta hasta que
   lleva 200 ms quieta, porque la inercia sigue llegando.
 - **Se cierra** con la ×, «atrás», Escape o deslizando hacia abajo desde la franja de arriba (el campo y la ×). Desde la lista no: ahí el dedo la desplaza. A la
@@ -280,7 +281,8 @@ directos y ajustes. No busca platos, alimentos ni ejercicios: cada uno tiene ya 
 **Qué hay en él** (`ui/inicio/indice.js`), todo sacado de las tablas de `navegacion.js` y de `ui/ajustes/indice.js`:
 
 - **Sin escribir**, los iconos por grupos: cada área, los generales y los accesos directos, menos los que se llaman igual que su app. Con sus candados y su
-  punto rojo. Período, solo a quien lo ve en su inicio.
+  punto rojo. Período, solo a quien lo ve en su inicio. Con la letra del móvil grande, un nombre que no cabe en su columna se parte (`overflowWrap`, solo
+  aquí: en las ventanas del inicio, no).
 - **Al escribir**, una lista: apps, pantallas sin icono, accesos y ajustes, y en cada parte delante lo que empieza por lo escrito. Debajo del nombre, dónde está.
   Intro abre el primero. La búsqueda es la de Ajustes (`buscarPorPalabras`, `logica/buscar-por-palabras.js`): **solo hay una**.
 - **Las otras palabras** (`buscar.<clave>`, en los cinco idiomas; no se ven) son como lo buscaría quien no sabe cómo se llama: «súper», «nevera», «báscula». Las
@@ -297,8 +299,8 @@ directos y ajustes. No busca platos, alimentos ni ejercicios: cada uno tiene ya 
 - Se guarda solo en el aparato, con el uid (`datos.md`, «Claves en el dispositivo»). No va a la nube, a la IA, a los avisos, a la exportación ni al registro
   de errores.
 
-**Las pruebas**: las cuentas y qué se encuentra, en `validacion/buscador-pruebas.js`; el gesto de verdad, en `ci/pruebas-app/buscador.spec.mjs`. Que en un móvil no
-se abra sin querer lo prueba una persona.
+**Las pruebas**: las cuentas y qué se encuentra, en `validacion/buscador-pruebas.js`; el gesto de verdad, en `ci/pruebas-app/buscador.spec.mjs`, y lo
+fino (la inercia de la rueda, el foco, la letra grande), en `buscador-detalles.spec.mjs`. Que en un móvil no se abra sin querer lo prueba una persona.
 
 ## Las explicaciones
 

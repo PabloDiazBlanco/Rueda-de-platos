@@ -455,11 +455,11 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
   aparato lo ve en «Tus etapas» sin recargar; volver a la app y recargar no escribe nada; un aparato con el reloj 120 días
   atrasado que solo abre la app no toca el historial; y un aparato en Tokio y otro en
   Madrid (`aparatos.abrir("B", { timezoneId })`) no se contestan: la zona solo se apunta al terminar el alta, abrir o volver.
-- `inicio.spec.mjs` (el inicio, sus carpetas y las barras): cada icono abre su pantalla, con su título, su barra y el foco en el título, y la casita
-  vuelve; los candados se van al pagar y el punto rojo sale cuando algo se acaba; el último menú usado se recuerda al volver a abrir la app, en Compra
-  y en «Menú de hoy»; de la compra se vuelve a ese menú en el mismo día, se llegue a él por donde se llegue; la carpeta con el teclado; la pastilla
-  del entreno a medias encima de la barra. Y **mide los nombres** del inicio y de las barras a 320 px en los cinco idiomas: que ninguno se sale, se
-  corta ni toca al de al lado. En Linux las letras no son las mismas que en un móvil: lo que se comprueba es el hueco, con la fuente de cada máquina.
+- `inicio.spec.mjs` (el inicio, sus carpetas y las barras): cada icono abre su pantalla, con su título, su barra y el foco en el título, y la casita vuelve;
+  los candados se van al pagar y el punto rojo sale cuando algo se acaba, también en el buscador; el último menú usado se recuerda al volver a abrir la app,
+  en Compra y en «Menú de hoy»; de la compra se vuelve a ese menú en el mismo día, se llegue a él por donde se llegue; la carpeta con el teclado; la pastilla
+  del entreno a medias encima de la barra. Y **mide los nombres** del inicio y de las barras a 320 px en los cinco idiomas: que ninguno se sale, se corta ni
+  toca al de al lado. En Linux las letras no son las mismas que en un móvil: lo que se comprueba es el hueco, con la fuente de cada máquina.
 - `ajustes.spec.mjs` (`ajustes.md`): el buscador encuentra «Peso» con «kilos», entra con la fila a la vista, resaltada y con el foco, y se cambia la
   unidad; retirar el consentimiento de salud llega a la ventana de eliminar la cuenta; los avisos, con el permiso del navegador y el buzón puestos
   por la prueba (los de verdad necesitan los servidores de Google); y todo lo que se toca mide 44 px o más.
@@ -491,8 +491,12 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
   pantalla ampliada, una carpeta abierta u ordenando; cómo se cierra; de «kilos» a cambiar la unidad; «Lo más usado», también al recargar; la rueda, el
   teclado, y el móvil tumbado. **El primer gesto se hace sin haber mirado la página**: `page.evaluate`, los localizadores y las fotos de la traza la dan por
   tocada, y la prueba saldría bien con un gesto que en un móvil no vale. Por eso va en una pestaña abierta con la traza parada, y lo cuenta ella por la consola.
-- Las seis comparten `ayudas-ventanas.mjs`, y las tres de ordenar, `ayudas-ordenar.mjs`. La app no tiene tantos iconos que poner: los que
-  faltan los añade la prueba a `navegacion.js` al servirlo, y por eso van sin service worker.
+- `buscador-detalles.spec.mjs` (el mismo apartado), lo que se rompería sin que se notara: la rueda sobre la bienvenida de la primera vez, y su inercia al cerrar el
+  panel o al llegar al inicio (**la hora de cada giro la pone la prueba**: con la página ocupada pasarían los 200 ms entre dos cualesquiera); el botón, que no se
+  ve sin el foco; con el dedo, que no salga el teclado o que se vaya al bajar; la lista, desde el principio al escribir; y los nombres del panel con la letra al
+  130 y al 160 %, en los cinco idiomas. Sus candados y su punto rojo, en `inicio.spec.mjs`, con los de las carpetas.
+- Las siete comparten `ayudas-ventanas.mjs`; las tres de ordenar, `ayudas-ordenar.mjs`, y las dos del buscador e `inicio.spec.mjs`, `ayudas-buscador.mjs`. La
+  app no tiene tantos iconos que poner: los que faltan los añade la prueba a `navegacion.js` al servirlo, y por eso van sin service worker.
 - `explicaciones.spec.mjs` (`navegacion.md`, «Las explicaciones»): la nota se quita con la ×, no vuelve al recargar y el «?» la trae desde el final de
   una lista larga; a dónde va el foco cada vez, también con el teclado; en Peso, que lo que cuida de la salud no se va con ella; y a 320 px, que cada
   título cabe al lado del «?» en los cinco idiomas. Y que la nota de la lista de limpieza, quitada bajo el fregadero, tampoco sale en su pantalla.
