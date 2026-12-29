@@ -12,12 +12,12 @@ import { COLOR_ORDENAR } from "./tema.js";
 
 // Los contornos, por fuera del cuadro y sin ocupar sitio. Los iconos no tiemblan. `oscuro`: si el fondo lo es, el del elegido va más claro.
 // Lo de mantener pulsado, siempre: sin eso el móvil selecciona el nombre o saca su menú. Y al ordenar, el dedo sobre un icono lo arrastra a él y no a la
-// página; para pasar de página están los puntos, el borde y los huecos. La copia que sigue al dedo (arrastre.js), si sale de la barra, se lleva su verde: sin él
+// página; para pasar de página están los puntos, el borde y los huecos. Con dos dedos se sigue pudiendo ampliar la pantalla. La copia que sigue al dedo (arrastre.js), si sale de la barra, se lleva su verde: sin él
 // sería un dibujo claro sobre papel.
 export const EstiloDeOrdenar = ({ oscuro }) => (
   <style>{`
     [data-zona] [data-icono] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-    [data-zona] [data-orden] { touch-action: none; }
+    [data-zona] [data-orden] { touch-action: pinch-zoom; }
     [data-orden] [data-cuadro] { outline: 2px dashed ${COLOR_ORDENAR.guiones}; outline-offset: 3px; }
     [data-zona="barra"] [data-orden] [data-cuadro] { outline-color: ${COLOR_ORDENAR.guionesDeLaBarra}; outline-offset: 1px; }
     [data-orden="elegido"] [data-cuadro] { outline: 3px solid var(${oscuro ? "--mustard" : "--mustard-dark"}); }
