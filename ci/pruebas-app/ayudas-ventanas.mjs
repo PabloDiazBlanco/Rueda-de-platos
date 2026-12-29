@@ -80,10 +80,14 @@ export async function ponerUnDedo(a) {
     guardar: () => cdp.detach(),
   };
 }
+// Varios a la vez: `dedos(tipo, punto, punto…)`, con el mismo dedo siempre en el mismo puesto.
+export async function ponerVariosDedos(a) {
+  const cdp = await a.context().newCDPSession(a);
+  return { cdp, dedos: (type, ...puntos) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: puntos.map(([x, y], id) => ({ x, y, id })) }) };
+}
 // Dos dedos que se separan, el primero en ese punto. Devuelve cuánto se ha ampliado la pantalla, y la deja como estaba.
 export async function pellizcar(a, [x, y]) {
-  const cdp = await a.context().newCDPSession(a);
-  const dedos = (type, ...puntos) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: puntos.map(([px, py], id) => ({ x: px, y: py, id })) });
+  const { cdp, dedos } = await ponerVariosDedos(a);
   await dedos("touchStart", [x, y]);
   await dedos("touchStart", [x, y], [x + 60, y + 60]);
   for (let i = 1; i <= 8; i++) {

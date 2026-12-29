@@ -1,27 +1,16 @@
 // Ordenar los iconos del inicio (ui/estado/ordenar.js y ui/inicio/arrastre.js; documentacion/navegacion.md): tocando, arrastrando y solo con el teclado; los
-// accesos directos, las ventanas y la barra; y dos aparatos a la vez. Las cuentas de cada movimiento, en validacion/ordenar-pruebas.js.
+// accesos directos, las ventanas y la barra; y dos aparatos a la vez. Lo fino de los gestos, en ordenar-gestos.spec.mjs; las cuentas de cada movimiento, en validacion/ordenar-pruebas.js.
 import {
   test, expect, cuentaEnDosAparatos, cuentaNueva, dejarListaSinConexion, enLaApp, irAAjuste, casita, boton,
   leerClave, escribirClave, pendientesEnLaCola, DATOS, LLEGA_EN, ERRORES_SIN_CONEXION,
 } from "./ayudas-app.mjs";
 import {
+  LISTO, HUECO, ACCESO, VENTANA, CARPETAS_NO, titulo, copias, elegidos, ordenando, sinOrdenar, empezar, dice, sonLasPaginas, orden, seGuarda, ponerOrden, nadaPendiente, centro,
+} from "./ayudas-ordenar.mjs";
+import {
   MOVIL, ESTRECHO, DE_SERIE, LOS_25, abrir, icono, enLaBarra, losDeLaBarra, punto, puntos, iconosPorPagina, cuantosPorPagina, seVeLaDe, ponerUnDedo, pellizcar,
 } from "./ayudas-ventanas.mjs";
 
-const LISTO = "Listo";
-const HUECO = "Poner aquí, en la barra de abajo";
-const ACCESO = "Añadir un acceso directo";
-const VENTANA = "Añadir una ventana";
-const titulo = (a) => a.getByRole("banner").getByRole("heading", { level: 1 });
-const ordenando = (a) => expect(boton(a, LISTO)).toBeVisible();
-const sinOrdenar = async (a) => { await expect(boton(a, LISTO)).toHaveCount(0); await expect(a.locator("[data-orden]")).toHaveCount(0); };
-const empezar = async (a, como = "Ordenar los iconos") => { await irAAjuste(a, "Pantalla de inicio"); await boton(a, como).click(); await ordenando(a); };
-const dice = (a, texto) => expect(a.getByRole("main").getByRole("status").filter({ hasText: texto })).toHaveCount(1);
-const sonLasPaginas = (a, ...paginas) => expect.poll(() => iconosPorPagina(a)).toEqual(paginas);
-const orden = async (cuenta) => ((await leerClave(cuenta.uid, DATOS)).apariencia || {}).orden;
-const seGuarda = (cuenta, ventanas, barra) => expect.poll(() => orden(cuenta), { timeout: LLEGA_EN }).toEqual({ ventanas: ventanas.map((v) => v.split(" ")), barra: barra.split(" ") });
-const nadaPendiente = (a) => expect.poll(() => pendientesEnLaCola(a), { timeout: LLEGA_EN }).toEqual([]);
-const centro = async (pieza) => { const { x, y, width } = await pieza.boundingBox(); return [x + width / 2, y + 25]; };
 // Dónde está y cuánto mide todo lo que no puede moverse al empezar a ordenar.
 const sitios = (a) => a.evaluate(() => [...document.querySelectorAll("header, .pista-inicio, nav, .pista-inicio [data-icono]")].map((e) => {
   const { x, y, width, height } = e.getBoundingClientRect();
@@ -73,7 +62,7 @@ test("Tocando: se entra desde Ajustes sin que nada se mueva, se cambian de sitio
   await expect(boton(a, HUECO)).toHaveCount(0);
   await icono(a, "cuerpo").click();
   await enLaBarra(a, "ayuda").click();
-  await dice(a, "Las carpetas no pueden ir en la barra de abajo.");
+  await dice(a, CARPETAS_NO);
   await icono(a, "periodo").click();
   await enLaBarra(a, "perfil").click();
   await expect.poll(() => losDeLaBarra(a)).toBe("periodo ajustes ayuda premium informes");
@@ -145,7 +134,6 @@ test("Tocando: se entra desde Ajustes sin que nada se mueva, se cambian de sitio
 test("Con el dedo: mantener pulsado empieza a ordenar, y se arrastra a otro sitio, a la barra y a otra ventana; «atrás» a medias lo deja donde estaba", async ({ aparatos }) => {
   const { cuenta, a } = await abrir(aparatos, MOVIL, { isMobile: true, hasTouch: true });
   const dedo = await ponerUnDedo(a);
-  const copias = a.locator("[data-copia]");
 
   // 1. Un toque abre; deslizar, aunque sea despacio, no empieza nada. Mantenerlo quieto sí, y al soltar no abre el icono ni elige nada.
   await dedo.poner(await centro(icono(a, "informes")));
@@ -164,11 +152,11 @@ test("Con el dedo: mantener pulsado empieza a ordenar, y se arrastra a otro siti
   await dedo.levantar();
   await a.waitForTimeout(200);
   await ordenando(a);
-  await expect(a.locator('[aria-pressed="true"]')).toHaveCount(0);
+  await expect(elegidos(a)).toHaveCount(0);
   expect(await a.evaluate(() => getSelection().toString())).toBe("");
   //    Con dos dedos se amplía la pantalla, también ordenando y encima de un icono, y no se arrastra nada.
   expect(await pellizcar(a, await centro(icono(a, "nutricion")))).toBeGreaterThan(1.2);
-  await expect(copias).toHaveCount(0);
+  await expect(copias(a)).toHaveCount(0);
   await sonLasPaginas(a, DE_SERIE.join(" "));
 
   // 2. A otro sitio. Hasta soltarlo se ve cómo quedaría, y no se guarda.
@@ -179,11 +167,11 @@ test("Con el dedo: mantener pulsado empieza a ordenar, y se arrastra a otro siti
   };
   await llevar(icono(a, "informes"), icono(a, "nutricion"));
   await sonLasPaginas(a, "informes nutricion fitdraft cuerpo periodo premium a-menu-hoy a-empezar-entreno");
-  await expect(copias).toHaveCount(1);
+  await expect(copias(a)).toHaveCount(1);
   expect(await pendientesEnLaCola(a)).toEqual([]);
   expect(await orden(cuenta)).toBeFalsy();
   await dedo.levantar();
-  await expect(copias).toHaveCount(0);
+  await expect(copias(a)).toHaveCount(0);
   await dice(a, "Informes está ahora en el sitio 1 de 8.");
   await seGuarda(cuenta, ["informes nutricion fitdraft cuerpo periodo premium a-menu-hoy a-empezar-entreno"], "perfil ajustes ayuda");
 
@@ -192,7 +180,7 @@ test("Con el dedo: mantener pulsado empieza a ordenar, y se arrastra a otro siti
   await sonLasPaginas(a, "premium informes nutricion fitdraft cuerpo periodo a-menu-hoy a-empezar-entreno");
   await a.goBack();
   await sonLasPaginas(a, "informes nutricion fitdraft cuerpo periodo premium a-menu-hoy a-empezar-entreno");
-  await expect(copias).toHaveCount(0);
+  await expect(copias(a)).toHaveCount(0);
   await dedo.llevar([60, 300]);
   await dedo.levantar();
   await ordenando(a);
@@ -203,7 +191,7 @@ test("Con el dedo: mantener pulsado empieza a ordenar, y se arrastra a otro siti
   await expect.poll(() => losDeLaBarra(a)).toBe("perfil premium ajustes ayuda");
   await llevar(icono(a, "cuerpo"), enLaBarra(a, "ajustes"));
   await dedo.levantar();
-  await dice(a, "Las carpetas no pueden ir en la barra de abajo.");
+  await dice(a, CARPETAS_NO);
   await sonLasPaginas(a, "informes nutricion fitdraft cuerpo periodo a-menu-hoy a-empezar-entreno");
 
   // 5. En el borde pasa a otra ventana, que se hace si no la hay; y por el otro lado, vuelve.
@@ -348,7 +336,7 @@ test("Dos aparatos: el fondo en uno y el orden en el otro se quedan los dos; si 
   await empezar(b);
   await cambiar(b, "informes", "nutricion");
   await expect.poll(() => iconosPorPagina(a), { timeout: LLEGA_EN }).toEqual(["periodo premium fitdraft cuerpo nutricion informes a-menu-hoy a-empezar-entreno"]);
-  await expect(a.locator("[data-copia]")).toHaveCount(1);
+  await expect(copias(a)).toHaveCount(1);
   await a.mouse.up();
   const losDos = "periodo premium fitdraft cuerpo nutricion informes a-menu-hoy a-empezar-entreno";
   for (const pagina of [a, b]) await expect.poll(() => iconosPorPagina(pagina), { timeout: LLEGA_EN }).toEqual([losDos]);
@@ -414,5 +402,73 @@ test("Hasta cinco ventanas, y con la página que no cabe se pasa con flechas", a
   await sonLasPaginas(a, DE_SERIE.join(" "));
   await empezar(a, ACCESO); // y con la lista abierta
   await expect(a.getByRole("dialog")).toBeVisible();
+  await aparatos.comprobarAlFinal();
+});
+
+test("Con cualquier letra, los nombres largos de la barra no se montan unos con otros, tampoco con el sitio de «Poner aquí»", async ({ aparatos }) => {
+  const { cuenta, a } = await abrir(aparatos, ESTRECHO, { isMobile: true, hasTouch: true });
+  await empezar(a);
+  const malos = [];
+  for (const idioma of ["es", "en", "ca", "gl", "eu"]) {
+    for (const barra of ["a-empezar-entreno a-peso a-sueno a-compra a-rutinas", "premium informes a-pasos perfil"]) {
+      await ponerOrden(cuenta, a, [[...DE_SERIE, "ajustes", "ayuda", "perfil"].filter((clave) => !barra.split(" ").includes(clave)).join(" ")], barra, { idioma });
+      await expect.poll(() => a.evaluate(() => document.documentElement.lang), { timeout: LLEGA_EN }).toBe(idioma);
+      for (const [tamano, letra] of [ESTRECHO, MOVIL].flatMap((t) => [100, 130, 160].map((l) => [t, l]))) {
+        await a.setViewportSize(tamano);
+        const estilo = await a.addStyleTag({ content: `html { -webkit-text-size-adjust: ${letra}% !important; text-size-adjust: ${letra}% !important; }` });
+        malos.push(...(await a.evaluate(() => {
+          const nombres = [...document.querySelectorAll("nav button:is([data-icono], [data-hueco])")].map((b) => {
+            const texto = document.createRange();
+            texto.selectNodeContents(b.lastElementChild);
+            const [{ left, right }, caja] = [texto.getBoundingClientRect(), b.lastElementChild.getBoundingClientRect()];
+            return { que: b.lastElementChild.textContent, left: Math.max(left, b.hasAttribute("data-hueco") ? caja.left : 0), right: b.hasAttribute("data-hueco") ? Math.min(right, caja.right) : right };
+          });
+          return nombres.flatMap(({ que, right }, i) => (right > (nombres[i + 1] ? nombres[i + 1].left : window.innerWidth) ? [que] : []));
+        })).map((que) => `${idioma}, ${tamano.width} px, letra ${letra} %: ${que}`));
+        await estilo.evaluate((e) => e.remove());
+      }
+    }
+  }
+  expect(malos).toEqual([]);
+  await aparatos.comprobarAlFinal();
+});
+
+test("Lo que oye un lector de pantalla: al entrar desde Ajustes, que se está ordenando; y la misma negativa, las veces que haga falta. Con una carpeta que vuelve a su sitio, nada", async ({ aparatos }) => {
+  const { a } = await cuentaNueva(aparatos, MOVIL);
+  // Un lector solo lee lo que cambia en una caja que ya estaba: se apunta lo que va poniendo, desde que aparece.
+  await a.evaluate(() => {
+    window.dicho = [];
+    new MutationObserver(() => {
+      const caja = document.querySelector('.pista-inicio + div > div:last-child [role="status"]');
+      const texto = caja ? caja.textContent : null;
+      if (texto !== window.dicho.at(-1)) window.dicho.push(texto);
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
+  const dicho = () => a.evaluate(() => window.dicho);
+  await empezar(a);
+  await expect.poll(dicho).toEqual([null, "", "Ordenando tus iconos"]);
+
+  for (let i = 0; i < 2; i++) {
+    await icono(a, "cuerpo").click();
+    await boton(a, HUECO).click();
+    await dice(a, CARPETAS_NO);
+  }
+  await expect.poll(async () => (await dicho()).slice(3)).toEqual(["", CARPETAS_NO, "", CARPETAS_NO]);
+
+  // Arrastrándola: si se suelta en la barra, se dice; si se la devuelve derecha a su sitio, no hay nada que decir.
+  const llevarla = async (vuelve) => {
+    const suyo = await centro(icono(a, "cuerpo"));
+    await a.mouse.move(...suyo);
+    await a.mouse.down();
+    await a.mouse.move(...await centro(enLaBarra(a, "ajustes")), { steps: 6 });
+    if (vuelve) await a.mouse.move(...suyo);
+    await a.mouse.up();
+  };
+  await llevarla(true);
+  await a.waitForTimeout(400); // lo que se comprueba es que no diga nada
+  expect((await dicho()).length).toBe(7);
+  await llevarla(false);
+  await expect.poll(async () => (await dicho()).slice(7)).toEqual(["", CARPETAS_NO]);
+  await sonLasPaginas(a, DE_SERIE.join(" "));
   await aparatos.comprobarAlFinal();
 });
