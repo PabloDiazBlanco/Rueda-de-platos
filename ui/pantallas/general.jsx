@@ -23,13 +23,8 @@ import { PrivacidadView } from "../ajustes/privacidad.jsx";
 import { AvisoActividad } from "../entreno/aviso-actividad.jsx";
 
 export const PANTALLAS_GENERALES = {
-  // El punto rojo de «¿Qué tengo?» sale del mismo cálculo que el aviso que hay dentro: si está uno, está el otro. Cerrar el de dentro no lo apaga,
-  // porque lo que se acaba se sigue acabando.
-  inicio: ({ marco, data, idioma, premium, empezar, menuCompleto, menuSimple, despensa, apariencia }) => (
-    <InicioView
-      marco={marco} empezar={empezar} apariencia={apariencia} perfil={data.perfil} premium={premium} avisos={{ despensa: despensa.alertas.length > 0 }}
-      menuCompleto={menuCompleto} menuSimple={menuSimple} idioma={idioma}
-    />
+  inicio: ({ marco, data, idioma, premium, irAlIcono, avisos, apariencia }) => (
+    <InicioView marco={marco} irAlIcono={irAlIcono} apariencia={apariencia} perfil={data.perfil} premium={premium} avisos={avisos} idioma={idioma} />
   ),
 
   perfil: ({ idioma, entrar }) => <PerfilRaizView entrar={entrar} idioma={idioma} />,

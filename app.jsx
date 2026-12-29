@@ -25,6 +25,7 @@ import { useCuerpo } from "./ui/estado/cuerpo.js";
 import { useApariencia } from "./ui/estado/apariencia.js";
 import { useAvisoPulsado } from "./ui/estado/avisos.js";
 import { useNavegacion } from "./ui/estado/navegacion.js";
+import { destinoDelIcono } from "./ui/estado/menu-en-uso.js";
 import { borrarRestos } from "./ui/estado/restos.js";
 import { ConRecuerdo } from "./ui/comun/recordado.js";
 import { useExplicacion } from "./ui/comun/explicaciones-vistas.js";
@@ -170,6 +171,8 @@ export default function RuedaDePlatos() {
   // Irse a otra pantalla con la barra, un icono o la casita olvida el aviso que espera. Guardar una rutina también navega, pero no pasa por aquí, y
   // entonces el aviso sí tiene que llegar a su sitio.
   const elegir = (destino) => nav.empezar(destino, null, { alMoverse: olvidarAviso });
+  // Lo que abre un icono, esté en el inicio, dentro de una carpeta o en una barra.
+  const irAlIcono = (icono) => elegir(destinoDelIcono(icono, menuCompleto, menuSimple));
 
   // Antes que el error de carga: con datos de una versión más nueva, los cargadores también fallan (su lectura no
   // pasa), pero reintentar no lo arreglaría; lo que hace falta es la versión nueva de la app. Los hooks siguen
@@ -253,8 +256,11 @@ export default function RuedaDePlatos() {
   const enInicio = destino === BASE;
   const barra = enInicio ? { ...barraDe(BASE), pestanas: apariencia.inicio.barra } : barraDe(destino);
   const hayPastilla = !!entreno.borrador && !entreno.sesionVisible;
+  // El punto rojo de «¿Qué tengo?» sale del mismo cálculo que el aviso que hay dentro: si está uno, está el otro. Cerrar el de dentro no lo apaga,
+  // porque lo que se acaba se sigue acabando.
+  const avisos = { despensa: despensa.alertas.length > 0 };
   // `datos` (el hook): las pantallas que leen comidas de meses que no son el actual ni el anterior los piden con él (R4, S5b).
-  const ctx = { marco, data, datos, idioma, premium, entrar, empezar: elegir, volverA, params, menuCompleto, menuSimple, catalogo, perfil, peso, despensa, entreno, cuerpo, apariencia };
+  const ctx = { marco, data, datos, idioma, premium, entrar, empezar: elegir, irAlIcono, avisos, volverA, params, menuCompleto, menuSimple, catalogo, perfil, peso, despensa, entreno, cuerpo, apariencia };
 
   return (
     <Shell enInicio={enInicio} fondo={enInicio ? pintura(apariencia.fondo).background : undefined}>
@@ -275,7 +281,7 @@ export default function RuedaDePlatos() {
       </main>
 
       <div ref={setPie} style={enInicio ? PIE_DEL_INICIO : undefined}>
-        <BarraInferior barra={barra} destino={destino} empezar={elegir} premium={premium} perfil={data.perfil} idioma={idioma} />
+        <BarraInferior barra={barra} destino={destino} irAlIcono={irAlIcono} avisos={avisos} premium={premium} perfil={data.perfil} idioma={idioma} />
         <PastillaEntreno entreno={entreno} idioma={idioma} hayBarra={!!barra} enElPie={enInicio} />
       </div>
 

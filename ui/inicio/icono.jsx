@@ -71,11 +71,11 @@ export const CuadroDeColor = ({ dibujo, lado, radio, size, grosor, sombra }) => 
   </span>
 );
 
-// `icono`: el de `iconosDe` (ui/marco/navegacion.js). `marcas`: `{ aviso, candado }`. `fondo`: el de `PuntoRojo`. `borde`: la raya que lo separa de un
+// `icono`: el de `iconosDe` (ui/marco/navegacion.js). `marcas`: las de `marcasDe` (el mismo archivo). `fondo`: el de `PuntoRojo`. `borde`: la raya que lo separa de un
 // fondo oscuro (`pintura`, ui/inicio/fondos.js), si hace falta.
 export function Icono({ icono, marcas, fondo, borde, idioma, onClick }) {
   return (
-    <BotonDelInicio clave={icono.clave} etiqueta={icono.etiqueta} marcas={{ ...marcas, acceso: icono.acceso }} idioma={idioma} onClick={onClick}>
+    <BotonDelInicio clave={icono.clave} etiqueta={icono.etiqueta} marcas={marcas} idioma={idioma} onClick={onClick}>
       <CuadroDeColor dibujo={icono.dibujo} lado={LADO} radio={18} size={43} sombra={borde ? `${borde}, ${SOMBRA.icono}` : SOMBRA.icono} />
       {marcas.aviso && <PuntoRojo fondo={fondo} />}
       {marcas.candado && <Candado />}

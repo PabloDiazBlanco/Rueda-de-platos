@@ -133,6 +133,16 @@ export const ICONOS = {
 
   "a-menu-hoy": { destino: "menus-root", menuDeHoy: true, dibujo: "menu", etiqueta: "inicio.menuDeHoy", acceso: true },
   "a-empezar-entreno": { destino: "entreno-rutinas", dibujo: "pesas", etiqueta: "inicio.empezarEntreno", acceso: true },
+  // Los demás no vienen puestos: se añaden al ordenar los iconos (ui/inicio/anadir-acceso.jsx), que los ofrece en este orden.
+  "a-peso": { destino: "perfil-peso", dibujo: "peso", etiqueta: "inicio.apuntarPeso", premium: true, acceso: true },
+  "a-sueno": { destino: "cuerpo-sueno", dibujo: "sueno", etiqueta: "inicio.comoHeDormido", acceso: true },
+  "a-compra": { destino: "compra", dibujo: "compra", etiqueta: "inicio.listaCompra", acceso: true },
+  "a-que-tengo": { destino: "despensa", dibujo: "nevera", aviso: "despensa", acceso: true },
+  "a-rutinas": { destino: "entreno-rutinas", dibujo: "rutinas", etiqueta: "inicio.misRutinas", acceso: true },
+  "a-progreso": { destino: "entreno-progreso", dibujo: "progreso", acceso: true },
+  "a-historial": { destino: "entreno-historial", dibujo: "historial", acceso: true },
+  "a-ejercicios": { destino: "entreno-ejercicios", dibujo: "ejercicios", acceso: true },
+  "a-pasos": { destino: "cuerpo-pasos", dibujo: "pasos", etiqueta: "inicio.pasosDeHoy", acceso: true },
 };
 
 // Lo que hay al estrenar la app, en orden. Lo que no se ve (Período) no deja hueco.
@@ -196,3 +206,7 @@ export const iconosDe = (claves, perfil) =>
 // ¿Lleva candado? Solo cuando ya se sabe que no hay premium (`sabido`, usePremium): hasta que contesta el servidor no se pinta, o a quien paga le
 // parpadearía. El candado avisa y no impide: la pantalla se abre y explica lo que hay.
 export const conCandado = (icono, premium) => !!icono.premium && !!premium.sabido && !premium.active;
+
+// Lo que lleva encima un icono, y lo que se dice de él en voz alta (`nombreHablado`, ui/inicio/icono.jsx). `avisos`: qué puntos rojos hay encendidos
+// (`{ despensa }`).
+export const marcasDe = (icono, { avisos, premium }) => ({ acceso: !!icono.acceso, aviso: !!avisos[icono.aviso], candado: conCandado(icono, premium) });

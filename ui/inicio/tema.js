@@ -23,6 +23,10 @@ export const COLOR_ICONO = {
   periodo: "#d6566f",
   informes: "#5563c0",
   premium: "#e2a01f",
+  // Los tres de la barra no llevan color en ella, pero sí si la persona los saca a una ventana.
+  perfil: "#2f8d63",
+  ajustes: "#6d7771",
+  ayuda: "#2f86c8",
 };
 
 export const COLOR_CARPETA = {

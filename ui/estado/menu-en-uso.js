@@ -3,6 +3,7 @@
 // Compra abre la suya (logica/menu-en-uso.js decide qué hacer si ese menú ya no existe). Es una comodidad del dispositivo, como la vista elegida
 // de la despensa, no un dato de la cuenta: va en localStorage y, si falla, no pasa nada.
 import { useEffect } from "react";
+import { destinoMenuDeHoy } from "menu-en-uso";
 
 const CLAVE = "fooddraft:menu-en-uso";
 
@@ -28,3 +29,7 @@ export function apuntarMenuEnUso(nombre) {
 export function useApuntarMenuEnUso(nombre) {
   useEffect(() => { apuntarMenuEnUso(nombre); }, [nombre]);
 }
+
+// A dónde lleva un icono (ui/marco/navegacion.js). Siempre al mismo sitio, menos «Menú de hoy», que lleva al menú en uso. `completo` y `simple`: lo que da
+// useMenu.
+export const destinoDelIcono = ({ destino, menuDeHoy }, completo, simple) => (menuDeHoy ? destinoMenuDeHoy({ apuntado: leerMenuEnUso(), completo, simple }) : destino);

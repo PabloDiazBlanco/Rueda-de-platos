@@ -373,7 +373,7 @@ const PREFIJOS_NUEVOS = [
 const MUJER = { sexo: "mujer" };
 const HOMBRE = { sexo: "hombre" };
 
-function casosDeLasTablas(destinos, { DESTINOS_NAV, BARRAS, ICONOS, DE_SERIE, BASE, antepasadosDe, pestanaDe, barraDe, tituloDe, iconosDe, conCandado }) {
+function casosDeLasTablas(destinos, { DESTINOS_NAV, BARRAS, ICONOS, DE_SERIE, BASE, antepasadosDe, pestanaDe, barraDe, tituloDe, iconosDe, conCandado, marcasDe }) {
   const CLAVES = Object.keys(ICONOS);
   const PESTANAS = BARRAS.flatMap((b) => b.pestanas);
   const COLOCADOS = [...DE_SERIE.inicio, ...Object.values(DE_SERIE.carpetas).flat(), ...DE_SERIE.barra];
@@ -402,14 +402,19 @@ function casosDeLasTablas(destinos, { DESTINOS_NAV, BARRAS, ICONOS, DE_SERIE, BA
     caso("Los iconos: los que se colocan existen y no se repiten, ninguno se queda sin sitio y todos tienen su dibujo y su color", () => ({
       desconocidos: lista([...COLOCADOS, ...PESTANAS].filter((c) => !ICONOS[c])),
       repetidos: lista([...repetidos(COLOCADOS), ...repetidos(PESTANAS)]),
-      sinSitio: lista(CLAVES.filter((c) => !COLOCADOS.includes(c) && !PESTANAS.includes(c))),
+      sinSitio: lista(CLAVES.filter((c) => !COLOCADOS.includes(c) && !PESTANAS.includes(c) && !ICONOS[c].acceso)), // esos los pone la persona
       sinDibujo: lista(CLAVES.filter((c) => !ICONOS[c].carpeta && !DIBUJOS[ICONOS[c].dibujo])),
-      sinColor: lista([...DE_SERIE.inicio, ...Object.values(DE_SERIE.carpetas).flat()].filter((c) => !ICONOS[c].carpeta && !COLOR_ICONO[ICONOS[c].dibujo])),
+      sinColor: lista(CLAVES.filter((c) => COLOCADOS.includes(c) || ICONOS[c].acceso).filter((c) => !ICONOS[c].carpeta && !COLOR_ICONO[ICONOS[c].dibujo])),
       carpetas: lista(CLAVES.filter((c) => ICONOS[c].carpeta)) === lista(Object.keys(DE_SERIE.carpetas)),
     }), { desconocidos: "", repetidos: "", sinSitio: "", sinDibujo: "", sinColor: "", carpetas: true }),
     // Se guardarán en la cuenta (el orden que elija cada persona): cambiar una descolocaría el inicio de quien ya la tenga. Una nueva se añade aquí.
     caso("Las claves de los iconos no cambian nunca", () => lista(CLAVES), "nutricion, fitdraft, cuerpo, menus, que-tengo, compra, que-cocino, platos, combinaciones, catalogo, "
-      + "entrenar, rutinas, ejercicios, historial, progreso, peso, sueno, pasos, periodo, informes, cruzados, constructor, premium, perfil, ajustes, ayuda, a-menu-hoy, a-empezar-entreno"),
+      + "entrenar, rutinas, ejercicios, historial, progreso, peso, sueno, pasos, periodo, informes, cruzados, constructor, premium, perfil, ajustes, ayuda, a-menu-hoy, a-empezar-entreno, "
+      + "a-peso, a-sueno, a-compra, a-que-tengo, a-rutinas, a-progreso, a-historial, a-ejercicios, a-pasos"),
+    caso("Los accesos directos: once, los únicos con clave de «a-», y cada uno lleva a la pantalla de un icono", () => ({
+      cuantos: CLAVES.filter((c) => ICONOS[c].acceso).length, malLlamados: lista(CLAVES.filter((c) => c.startsWith("a-") !== !!ICONOS[c].acceso)),
+      perdidos: lista(CLAVES.filter((c) => ICONOS[c].acceso && !CLAVES.some((d) => !ICONOS[d].acceso && ICONOS[d].destino === ICONOS[c].destino))),
+    }), { cuantos: 11, malLlamados: "", perdidos: "" }),
     caso("Período solo se ve con perfil de mujer, y sin él los demás corren un sitio", () => ({
       mujer: lista(queSeVe(DE_SERIE.inicio, MUJER)), hombre: lista(queSeVe(DE_SERIE.inicio, HOMBRE)), sinPerfil: queSeVe(["periodo"], null).length,
     }), {
@@ -422,7 +427,11 @@ function casosDeLasTablas(destinos, { DESTINOS_NAV, BARRAS, ICONOS, DE_SERIE, BA
       no: conCandado(ICONOS.peso, { active: false, sabido: true }), si: conCandado(ICONOS.peso, { active: true, sabido: true }),
       aunNoSeSabe: conCandado(ICONOS.peso, { active: false, sabido: false }), gratis: conCandado(ICONOS.sueno, { active: false, sabido: true }),
       cuales: lista(CLAVES.filter((c) => conCandado(ICONOS[c], { active: false, sabido: true }))),
-    }), { no: true, si: false, aunNoSeSabe: false, gratis: false, cuales: "que-cocino, peso, cruzados, constructor" }),
+    }), { no: true, si: false, aunNoSeSabe: false, gratis: false, cuales: "que-cocino, peso, cruzados, constructor, a-peso" }),
+    caso("Lo que lleva encima cada uno: el punto rojo, solo si hay algo que avisar y es de los suyos; y si es un acceso directo", () => {
+      const con = (clave, avisos) => Object.entries(marcasDe(ICONOS[clave], { avisos, premium: { active: false, sabido: true } })).filter(([, puesta]) => puesta).map(([marca]) => marca).join(" ");
+      return { hay: con("a-que-tengo", { despensa: true }), noHay: con("a-que-tengo", { despensa: false }), suIcono: con("que-tengo", { despensa: true }), deOtro: con("compra", { despensa: true }), peso: con("a-peso", {}) };
+    }, { hay: "acceso aviso", noHay: "acceso", suIcono: "aviso", deOtro: "", peso: "acceso candado" }),
     caso("Las pestañas: cinco como mucho, y cada una resalta la suya", () => ({
       desconocidas: lista(Object.values(DESTINOS_NAV).map((d) => d.pestana).filter((p) => p && !PESTANAS.includes(p))),
       malResaltada: lista(PESTANAS.filter((c) => !DE_SERIE.barra.includes(c) && pestanaDe(ICONOS[c].destino) !== c)),
