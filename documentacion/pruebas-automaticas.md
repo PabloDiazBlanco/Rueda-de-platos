@@ -64,7 +64,7 @@ ci/mutacion/corredor-validacion.mjs  el corredor de Stryker para validacion/ (y 
 
 ## Qué se comprueba en cada push
 
-Nueve trabajos en paralelo (se ven en la pestaña **Actions** de GitHub, en la ejecución «Calidad» de cada push).
+Nueve trabajos en paralelo, y uno de ellos, el de la app, en dos partes (se ven en la pestaña **Actions** de GitHub, en la ejecución «Calidad» de cada push).
 ESLint, las pruebas de la app y la mutación (solo en las ramas) tienen su apartado propio («ESLint», «Las pruebas
 de la app» y «Cobertura y mutación», abajo):
 
@@ -161,8 +161,8 @@ de la app» y «Cobertura y mutación», abajo):
    (sin publicar), para que un fallo se vea antes de llegar a `main`.
 5. **ESLint** (menos de un minuto): primero las pruebas de las reglas (`npm run test:eslint`) y después ESLint
    sobre todo el repositorio (`npm run lint`). Corren las dos aunque falle la primera. Lo que mira, abajo.
-6. **Pruebas de la app** (`npm run app`, unos 25-30 minutos): la app con sesión contra los emuladores de Auth y Firestore,
-   con dos aparatos y sin conexión. Guarda siempre su informe, con un vídeo de cada ventana. Lo que mira, abajo.
+6. **Pruebas de la app** (`npm run app`, en dos partes a la vez de unos 17 minutos): la app con sesión contra los emuladores de Auth y Firestore,
+   con dos aparatos y sin conexión. Cada parte guarda siempre su informe, con un vídeo de cada ventana. Lo que mira, abajo.
 7. **Mutación de lo nuevo** (`npm run mutacion`, solo en las ramas; de segundos a unos minutos, según lo que cambie la
    rama en `logica/`): Stryker cambia a propósito las líneas nuevas y pasa `validacion/` con cada cambio. Informa y no
    bloquea; solo sale en rojo si no ha podido medir. Lo que mira, abajo.
@@ -570,7 +570,7 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
   cambiado: una vez en cada aparato, y no a una cuenta nueva.
 
 **Vídeos y trazas, siempre**: cada pestaña graba su vídeo y cada aparato su traza (lo que pasó, paso a paso), salga
-bien o mal. En GitHub van en el artefacto **informe-app** de la ejecución (14 días): se descarga, se descomprime y se
+bien o mal. En GitHub van en los artefactos **informe-app-1** e **informe-app-2** de la ejecución, uno por parte (14 días): se descarga, se descomprime y se
 abre con `npx playwright show-report <carpeta>`. Cada prueba lleva «vídeo A», «vídeo B»… y «traza A»…: es lo que deja
 ver si la prueba hace lo mismo que la prueba a mano (el punto de decisión de 15b-3a).
 
@@ -578,7 +578,13 @@ ver si la prueba hace lo mismo que la prueba a mano (el punto de decisión de 15
 aparato al otro tiene 20 s (a mano, «unos segundos»), y abrir la app, 30 s; cada prueba, 5 minutos como mucho. Las que
 apuntan algo «de hoy» (una comida, una pesada, un entreno, una noche) y lo buscan después: si faltan menos de 3 minutos
 para la medianoche de España, esperan a que pase (`noCruzarMedianoche`), para no apuntar un día y buscar en el siguiente.
-En GitHub, toda la tanda tarda unos 25-30 minutos. El trabajo tiene 45: con menos, unas pocas pruebas más o un día lento la cortarían a medias.
+En GitHub, la tanda entera pasaba de media hora, y por eso va **en dos partes a la vez**, de unos 17 minutos cada una. Cada parte tiene 30: con menos,
+unas pocas pruebas más o un día lento la cortarían a medias.
+- **Qué va en cada parte lo reparte Playwright** (`shard`, por archivos y en orden alfabético; `PARTE_APP` en `playwright.config.mjs`). No hay ninguna lista
+  que mantener: una prueba nueva entra sola en una de las dos, y ninguna se queda fuera ni sale dos veces. Se comprueba con `npx playwright test --project=app
+  --list`, con `PARTE_APP=1/2`, con `2/2` y sin ella.
+- **No se publica con una en rojo ni a medias**: son un solo trabajo con dos partes (`matrix`), y «¿Sigue siendo lo último de main?» lo espera entero.
+- Si un día una tarda mucho más que la otra, o las dos se alargan, se parte en tres: `parte` y el total de `PARTE_APP`, en `calidad.yml`.
 
 ## Cobertura y mutación
 
@@ -836,7 +842,7 @@ remoto (`git push origin --delete <rama>`).
      renombrado un archivo de la lista. Si sale «ci/eslint.config.mjs no ha podido cargar…», es que `logica/i18n.js`, uno de sus textos o
      `ui/estilos.js` ya no se pueden cargar en Node (un import por nombre corto, algo del navegador al cargarse): la
      configuración los necesita así, para leer los diccionarios y las fuentes.
-4. Para ver qué pasó en el navegador: el artefacto **informe-navegador** (solo si falla) o **informe-app** (siempre,
+4. Para ver qué pasó en el navegador: el artefacto **informe-navegador** (solo si falla) o **informe-app-1** e **informe-app-2** (siempre,
    con los vídeos) de la ejecución (14 días) trae el informe de Playwright con una captura y la **traza** (`npx playwright show-trace trace.zip`, o arrastrarla a
    `trace.playwright.dev`), que deja ver la página paso a paso.
 5. Un fallo de una descarga (npm, el navegador de Playwright, los emuladores) sale como error de red y no tiene que ver con el cambio:
