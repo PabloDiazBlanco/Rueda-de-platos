@@ -178,6 +178,7 @@ export function useOrdenar({ apariencia, perfil, enInicio, idioma }) {
       const { icono, motivo } = enElDedo.current;
       const claves = sitio.barra ? barra : vista.current.paginas[sitio.pagina].claves;
       const yaEsta = sitio.icono ? sitio.icono === icono : claves[claves.length - 1] === icono;
+      if (yaEsta && motivo) llevar({ icono, movimiento: null, motivo: null }); // ha vuelto a su sitio: ya no hay nada que explicar
       if (yaEsta || (motivo && sitio.barra)) return;
       const destino = destinoEn(sitio, icono, { ...vista.current, barra });
       ensayar(icono, (orden, c) => soltar(orden, c, icono, destino));
@@ -202,7 +203,9 @@ export function useOrdenar({ apariencia, perfil, enInicio, idioma }) {
     cancelar,
   };
 
+  const seHaIdo = !!llevado && ![barra, ...ventanas.map(({ claves }) => claves)].some((claves) => claves.includes(llevado.icono));
   useLayoutEffect(() => {
+    if (seHaIdo) cancelar(); // otro aparato ha quitado el acceso directo que se lleva en el dedo
     if (conVentana.current && activo && vista.current) {
       conVentana.current = false;
       anadirVentana();

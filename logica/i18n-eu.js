@@ -1084,7 +1084,7 @@ export default {
   "explicacion.compartir": "FoodDraft ez dago oraindik aplikazio-dendarik batean ere: norbaitek proba dezan, bidali esteka hau.",
   "inicio.combinaciones": "Konbina\u00ADzioak",
   "inicio.menuDeHoy": "Gaurko menua",
-  "inicio.empezarEntreno": "Hasi entrenatzen",
+  "inicio.empezarEntreno": "Hasi entrena\u00ADtzen",
   "inicio.apuntarPeso": "Apuntatu nire pisua",
   "inicio.comoHeDormido": "Nola egin dudan lo",
   "inicio.listaCompra": "Erosketa-zerrenda",

@@ -3,8 +3,9 @@
 //
 // - El icono que se arrastra se queda en su sitio, casi transparente, y al dedo lo sigue **una copia**. Al pasar de página el de verdad se quita y se pone
 //   otro en la nueva: si el dedo llevara el de verdad, se le escaparía.
-// - Por lo mismo, los toques se escuchan en el botón que se pulsó: al quitarlo de la página, un dedo sigue mandándoselos a él, y a nadie más. El ratón no,
-//   y se escucha en la ventana.
+// - Por lo mismo, los toques se escuchan en la caja del icono que se pulsó: al quitarla de la página, un dedo sigue mandándoselos a ella, y a nadie más. El
+//   ratón no, y se escucha en la ventana.
+// - En la caja está también la × de un acceso directo: si el dedo se mueve, lleva el icono; si no, el clic es de la ×, y lo quita.
 // - Mientras no se arrastre, el desplazamiento es del navegador, como siempre. Un dedo que se mueve antes de tiempo está pasando de página.
 import { useEffect, useLayoutEffect, useRef } from "react";
 
@@ -44,9 +45,10 @@ function trasElUltimo(pagina, x, y) {
   return y > bottom || (y >= top && x > right);
 }
 
-// Lo que hay debajo del dedo (`destinoEn`, logica/inicio-disposicion.js), o null si nada de eso sirve.
+// Lo que hay debajo del dedo (`destinoEn`, logica/inicio-disposicion.js), o null si nada de eso sirve. La × no cuenta: asoma por encima del sitio de al lado, y
+// el icono que se lleva bailaría entre los dos.
 function sitioEn(x, y) {
-  const debajo = document.elementFromPoint(x, y);
+  const debajo = document.elementsFromPoint(x, y).find((e) => !e.closest("[data-quitar]"));
   const zona = debajo && debajo.closest("[data-zona]");
   if (!zona) return null;
   const celda = debajo.closest("[data-celda]");
@@ -65,18 +67,18 @@ function bordeEn(x, y) {
 
 // Escucha los gestos hasta que se le diga (`terminar`). `ordenar()`: lo de `useOrdenar`, el de ahora mismo.
 function escucharGestos(ordenar) {
-  let dedo = null; // el que está puesto: { boton, x, y, ordena, mantenido, copia, lado, espera, enElBorde }
+  let dedo = null; // el que está puesto: { caja, boton, x, y, ordena, mantenido, copia, lado, espera, enElBorde }
 
   function dejar() {
     if (!dedo) return;
-    const { boton, copia, espera, enElBorde } = dedo;
+    const { caja, copia, espera, enElBorde } = dedo;
     dedo = null;
     clearTimeout(espera);
     clearTimeout(enElBorde);
     if (copia) copia.remove();
-    boton.removeEventListener("touchmove", alMover);
-    boton.removeEventListener("touchend", alSoltar);
-    boton.removeEventListener("touchcancel", cancelar);
+    caja.removeEventListener("touchmove", alMover);
+    caja.removeEventListener("touchend", alSoltar);
+    caja.removeEventListener("touchcancel", cancelar);
     window.removeEventListener("pointermove", alMover);
     window.removeEventListener("pointerup", alSoltar);
   }
@@ -131,9 +133,9 @@ function escucharGestos(ordenar) {
   }
   function alPulsar(e) {
     cancelar(); // si había otro, ya no vale ninguno
-    const boton = e.isPrimary && e.button === 0 && e.target.closest("[data-zona] [data-icono]");
-    if (!boton) return;
-    dedo = { boton, x: e.clientX, y: e.clientY, ordena: ordenar().activo, lado: 0 };
+    const caja = e.isPrimary && e.button === 0 && e.target.closest("[data-zona] [data-celda]");
+    if (!caja) return;
+    dedo = { caja, boton: caja.querySelector("[data-icono]"), x: e.clientX, y: e.clientY, ordena: ordenar().activo, lado: 0 };
     if (!dedo.ordena) {
       dedo.espera = setTimeout(() => {
         Object.assign(dedo, { ordena: true, mantenido: true });
@@ -141,9 +143,9 @@ function escucharGestos(ordenar) {
       }, PULSACION);
     }
     if (e.pointerType === "touch") {
-      boton.addEventListener("touchmove", alMover);
-      boton.addEventListener("touchend", alSoltar);
-      boton.addEventListener("touchcancel", cancelar);
+      caja.addEventListener("touchmove", alMover);
+      caja.addEventListener("touchend", alSoltar);
+      caja.addEventListener("touchcancel", cancelar);
     } else {
       window.addEventListener("pointermove", alMover);
       window.addEventListener("pointerup", alSoltar);
@@ -163,7 +165,7 @@ function escucharGestos(ordenar) {
   ];
   escuchas.forEach(([donde, que, funcion, opciones]) => donde.addEventListener(que, funcion, opciones));
   return {
-    // Ya no lleva nada, aunque el dedo siga puesto: «atrás» lo ha dejado donde estaba.
+    // Ya no lleva nada, aunque el dedo siga puesto: «atrás» lo ha dejado donde estaba, u otro aparato lo ha quitado.
     vaciar: () => { if (dedo && dedo.copia) dejar(); },
     terminar: () => {
       dejar();
@@ -181,6 +183,7 @@ export function useArrastre(ordenar) {
     gestos.current = escucharGestos(() => ahora.current);
     return gestos.current.terminar;
   }, []);
+  // En la misma pintada, y no después: en medio podría moverse el dedo, y ya no lleva nada.
   const { llevando } = ordenar;
-  useEffect(() => { if (!llevando) gestos.current.vaciar(); }, [llevando]);
+  useLayoutEffect(() => { if (!llevando && gestos.current) gestos.current.vaciar(); }, [llevando]);
 }

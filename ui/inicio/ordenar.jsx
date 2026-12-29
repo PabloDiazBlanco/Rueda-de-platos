@@ -11,13 +11,13 @@ import { nombreHablado } from "./icono.jsx";
 import { COLOR_ORDENAR } from "./tema.js";
 
 // Los contornos, por fuera del cuadro y sin ocupar sitio. Los iconos no tiemblan. `oscuro`: si el fondo lo es, el del elegido va más claro.
-// Lo de mantener pulsado, siempre: sin eso el móvil selecciona el nombre o saca su menú. Y al ordenar, el dedo sobre un icono lo arrastra a él y no a la
-// página; para pasar de página están los puntos, el borde y los huecos. Con dos dedos se sigue pudiendo ampliar la pantalla. La copia que sigue al dedo (arrastre.js), si sale de la barra, se lleva su verde: sin él
-// sería un dibujo claro sobre papel.
+// Lo de mantener pulsado, siempre: sin eso el móvil selecciona el nombre o saca su menú. Y al ordenar, el dedo sobre un icono, o sobre su ×, lo arrastra a
+// él y no a la página; para pasar de página están los puntos, el borde y los huecos. Con dos dedos se sigue pudiendo ampliar la pantalla. La copia que
+// sigue al dedo (arrastre.js), si sale de la barra, se lleva su verde: sin él sería un dibujo claro sobre papel.
 export const EstiloDeOrdenar = ({ oscuro }) => (
   <style>{`
     [data-zona] [data-icono] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-    [data-zona] [data-orden] { touch-action: pinch-zoom; }
+    [data-zona] [data-orden], [data-quitar] { touch-action: pinch-zoom; }
     [data-orden] [data-cuadro] { outline: 2px dashed ${COLOR_ORDENAR.guiones}; outline-offset: 3px; }
     [data-zona="barra"] [data-orden] [data-cuadro] { outline-color: ${COLOR_ORDENAR.guionesDeLaBarra}; outline-offset: 1px; }
     [data-orden="elegido"] [data-cuadro] { outline: 3px solid var(${oscuro ? "--mustard" : "--mustard-dark"}); }
@@ -28,7 +28,7 @@ export const EstiloDeOrdenar = ({ oscuro }) => (
 );
 
 // Un icono en su sitio, y encima, si es un acceso directo que se puede quitar, la ×. La caja está siempre: si saliera al empezar a ordenar, el botón que se
-// está pulsando sería otro, y el gesto se perdería. `lado`: lo que mide su cuadro; `fuera`: cuánto sale la × de su esquina, contando lo que se puede tocar.
+// está pulsando sería otro, y el gesto se perdería. `lado`: lo que mide su cuadro. `fuera`: cuánto se puede tocar la × por fuera de él, `{ izquierda, arriba }`.
 export function Celda({ icono, lado, fuera, ordenar, idioma, children, style }) {
   return (
     <div data-celda={icono.clave} style={{ position: "relative", minWidth: 0, ...style }}>
@@ -38,19 +38,24 @@ export function Celda({ icono, lado, fuera, ordenar, idioma, children, style }) 
   );
 }
 
+// Dentro del cuadro, la × es solo su círculo: lo demás es del icono, que si no se quitaría al ir a elegirlo o a arrastrarlo. Lo que le falta hasta los 44 px
+// de un dedo lo tiene por fuera, en forma de L. Por eso no recibe los toques el botón, sino lo que lleva dentro. El centro del botón cae en el círculo, que
+// es donde toca un lector de pantalla.
 const CIRCULO = { asoma: 9, mide: 25 };
-function Quitar({ nombre, lado, fuera, onClick, idioma }) {
+function Quitar({ nombre, lado, fuera: { izquierda, arriba }, onClick, idioma }) {
   return (
     <button
       type="button"
+      data-quitar=""
       onClick={onClick}
       aria-label={t(idioma, "inicio.ordenar.quitar", { icono: nombre })}
-      style={{ position: "absolute", left: `calc(50% - ${lado / 2 + fuera}px)`, top: -fuera, width: 44, height: 44, padding: 0, border: "none", background: "none" }}
+      style={{ position: "absolute", left: `calc(50% - ${lado / 2 + izquierda}px)`, top: -arriba, width: 44, height: 44, padding: 0, border: "none", background: "none", pointerEvents: "none" }}
     >
+      <span style={{ position: "absolute", inset: 0, pointerEvents: "auto", clipPath: `polygon(0 0, 100% 0, 100% ${arriba}px, ${izquierda}px ${arriba}px, ${izquierda}px 100%, 0 100%)` }} />
       <span
         style={{
-          position: "absolute", left: fuera - CIRCULO.asoma, top: fuera - CIRCULO.asoma, width: CIRCULO.mide, height: CIRCULO.mide, borderRadius: "50%", display: "grid", placeItems: "center",
-          background: "var(--rust)", color: "#fff", border: "2px solid var(--card)", boxSizing: "border-box",
+          position: "absolute", left: izquierda - CIRCULO.asoma, top: arriba - CIRCULO.asoma, width: CIRCULO.mide, height: CIRCULO.mide, borderRadius: "50%", display: "grid", placeItems: "center",
+          background: "var(--rust)", color: "#fff", border: "2px solid var(--card)", boxSizing: "border-box", pointerEvents: "auto",
         }}
       >
         <X size={14} strokeWidth={3} aria-hidden="true" />
@@ -59,14 +64,15 @@ function Quitar({ nombre, lado, fuera, onClick, idioma }) {
   );
 }
 
-// El sitio libre de la barra. La letra, algo menor que la de los demás en los móviles estrechos: en dos líneas, la barra crecería.
+// El sitio libre de la barra. La letra, algo menor que la de los demás en los móviles estrechos: en dos líneas, la barra crecería. Por lo mismo, si con la
+// letra muy grande no cabe, se corta: el «+» ya lo dice, y a un lector de pantalla, su nombre entero.
 export const Hueco = ({ onClick, dibujo, idioma }) => (
   <button
     type="button" data-hueco="" onClick={onClick} aria-label={t(idioma, "inicio.ordenar.enElHueco")}
-    style={{ flex: "1 1 auto", display: "flex", flexDirection: "column", alignItems: "center", gap: 3, padding: 0, border: "none", background: "none", color: "var(--green-soft)", fontFamily: FUENTE_TEXTO, fontWeight: 700, fontSize: "clamp(9.5px, 3vw, 11.5px)", lineHeight: 13 / 11.5, whiteSpace: "nowrap" }}
+    style={{ flex: "1 1 0", minWidth: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: 3, padding: 0, border: "none", background: "none", color: "var(--green-soft)", fontFamily: FUENTE_TEXTO, fontWeight: 700, fontSize: "clamp(9.5px, 3vw, 11.5px)", lineHeight: 13 / 11.5, whiteSpace: "nowrap" }}
   >
     <span style={{ ...dibujo, display: "grid", placeItems: "center", boxSizing: "border-box", border: `2px dashed ${COLOR_ORDENAR.guionesDeLaBarra}`, background: "none" }}><Plus size={20} aria-hidden="true" /></span>
-    <span>{t(idioma, "inicio.ordenar.aquiCorto")}</span>
+    <span style={{ maxWidth: "100%", overflowX: "clip", textOverflow: "ellipsis" }}>{t(idioma, "inicio.ordenar.aquiCorto")}</span>
   </button>
 );
 
@@ -89,23 +95,25 @@ export function BotonDeLado({ dibujo: DibujoDeLado, texto, nombre, onClick, ...r
 }
 
 // Qué ha pasado con lo último. Siempre se le dice a un lector de pantalla; a la vista, solo lo que hay que explicar (por qué una carpeta no va a la barra), un
-// rato y sin mover nada de su sitio. La caja está siempre, vacía: un lector de pantalla no lee una que aparece ya con su texto.
-const UN_RATO = 6000;
+// rato y sin mover nada de su sitio. **La caja está siempre, y cada aviso la encuentra vacía**: un lector no lee una que aparece ya con su texto (al entrar
+// desde Ajustes sale a la vez que el inicio), ni uno igual al que había.
+const [UN_MOMENTO, UN_RATO] = [150, 6000];
 export function AvisoDeOrdenar({ aviso }) {
+  const [puesto, setPuesto] = useState(null);
   const [pasado, setPasado] = useState(null);
   useEffect(() => {
-    if (!aviso || !aviso.aLaVista) return undefined;
-    const reloj = setTimeout(() => setPasado(aviso), UN_RATO);
-    return () => clearTimeout(reloj);
+    const relojes = [setTimeout(() => setPuesto(aviso), UN_MOMENTO), setTimeout(() => setPasado(aviso), UN_RATO)];
+    return () => relojes.forEach(clearTimeout);
   }, [aviso]);
-  const aLaVista = aviso && aviso.aLaVista && aviso !== pasado;
+  const ahora = aviso && aviso === puesto ? aviso : { texto: "" };
+  const aLaVista = ahora.aLaVista && ahora !== pasado;
   return (
     <div style={{ position: "absolute", left: 14, right: 14, bottom: "100%", display: "flex", justifyContent: "center", pointerEvents: "none" }}>
       <span
         role="status"
         style={aLaVista ? { maxWidth: 420, padding: "9px 14px", borderRadius: 14, background: "var(--ink)", color: "#fff", textShadow: "none", textAlign: "center", fontFamily: FUENTE_TEXTO, fontSize: 13.5, fontWeight: 600, lineHeight: 1.35 } : SOLO_LECTOR}
       >
-        {aviso && aviso.texto}
+        {ahora.texto}
       </span>
     </div>
   );
