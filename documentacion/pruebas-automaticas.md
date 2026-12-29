@@ -466,6 +466,9 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
 - `a-tu-gusto.spec.mjs` (`navegacion.md`, «El inicio a tu gusto»): mirar no escribe nada; el fondo se ve en el inicio y en ninguna otra pantalla, sigue
   al recargar y llega al otro aparato, también cambiado sin conexión; volver a como estaba lo quita en los dos y no toca nada más; un orden de los
   iconos ya guardado se respeta; el apartado cabe a 320 px en los cinco idiomas; y con el teclado se ve en qué fondo se está.
+- `avatar.spec.mjs` (`fitdraft-gimnasio.md`, «El muñeco»): quien tenía el de la coleta lo sigue viendo en el gimnasio y en Ajustes, con otro sexo en el perfil
+  también, y sin que se escriba nada; el que llega elegido de otro aparato sale en los dos sitios con el gimnasio abierto; y cambiar el fondo no le quita lo
+  que esta versión no conoce.
 - `ventanas.spec.mjs` (`navegacion.md`, «Las ventanas y las páginas del inicio»): con 25 iconos, en cuatro pantallas, ninguna se desplaza hacia abajo y se
   llega a todos; tampoco con un entreno en curso, con el aviso de la política ni con la letra grande; y en 113 altos seguidos, lo que hay de una fila a
   la siguiente, nada se mete debajo de la barra. La excepción, tumbado y con el entreno: sí se desplaza, no va y viene, la barra sigue a la vista y el
