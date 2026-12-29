@@ -225,7 +225,7 @@ memoria: con dos aparatos se pisaban (una rutina cambiada en uno la borraba el o
 
 ## Interfaz
 
-- **`useEntreno(data)`** lleva todo, por el motor (`ui/estado/motor.js`): catálogo, índice y borrador (cargados y
+- **`useEntreno(data, aspecto)`** lleva todo, por el motor (`ui/estado/motor.js`): catálogo, índice y borrador (cargados y
   escuchados), los meses (`usarMes`, `leerMeses`, `leerMesesDisponibles`, `cargarTodosLosMeses`; `meses` junta los
   escuchados y los leídos, y `sesionesDeMes` les añade los terminados que aún no han llegado a la cuenta), y las acciones,
   que envuelven las operaciones puras de `entreno-sesion.js` y hacen la operación del motor que decide

@@ -147,7 +147,7 @@ ui/estado/              hooks: datos.js (useDatos, usePremium, useCargaInicial, 
                           avisos.js (useAvisoPulsado: el aviso push que se acaba de pulsar), navegacion.js (useNavegacion: la
                           pila de pasos, la flecha y la pregunta «¿Salir sin guardar?»; con historia.js, el «atrás» del
                           navegador), menu-en-uso.js (el último menú usado, y a dónde va un icono), apariencia.js (useApariencia: cómo
-                          está puesto el inicio), ordenar.js (useOrdenar: lo que dura mientras se ordenan sus iconos) y
+                          está puesto el inicio, y el muñeco), ordenar.js (useOrdenar: lo que dura mientras se ordenan sus iconos) y
                           restos.js (lo que ya no se usa y se borra del aparato). useDatos, useCuerpo y useEntreno
                           van por el motor de sincronización (sincronizacion.md), y perfil, peso, catálogo y menús mandan
                           operaciones de data-v1 por useDatos; motor.js (no es un hook) es lo que comparten los tres: el
@@ -163,8 +163,10 @@ ui/comun/               piezas reutilizadas: modal, confirmar (la pregunta de an
                           aviso-politica (la política ha cambiado), registrar (registrarError, al registro de errores),
                           errores (mensajeErrorFuncion), meses-comidas (useMesesDeComidas: los meses de comidas que
                           enseña una pantalla),
-                          mapa-corporal.jsx y sus trazados MIT (mapa-trazados.js), avatar.jsx (el chibi
-                          de FitDraft y el monitor)
+                          mapa-corporal.jsx y sus trazados MIT (mapa-trazados.js), avatar.jsx (elegir entre los dos
+                          muñecos de antes)
+ui/avatar/              el muñeco de cada persona: muneco.jsx (Muneco, Retrato), pelo.jsx, cara.jsx, ropa.jsx, tema.js (sus colores) y
+                          de-antes.jsx (los dos de siempre, para quien no lo ha cambiado) (fitdraft-gimnasio.md)
 ui/marco/               Shell (variables de tema y estilos de impresión, en cabecera.jsx), cabecera, navegacion.js
                           (de quién cuelga cada pantalla, los iconos del inicio y las barras) y barra-inferior.jsx
 ui/inicio/              el inicio, donde abre la app: iconos, carpetas, páginas, sus dibujos, sus colores y sus fondos (navegacion.md)
@@ -185,6 +187,8 @@ Sin JSX ni React. Se importan entre sí por **nombre corto** (el del importmap),
 comun.js               uid(), DAYS, primerEmoji: utilidades mínimas compartidas
 macros.js              getFood, macrosFor, emptyMacros, addMacros, composedMacros, fmt
 seleccion.js           sorteo ponderado y reglas de combinación (weightedPick, pickWithRules, allocateCounts...)
+avatar.js              el muñeco de cada persona: OPCIONES, normalizar, desdeElAntiguo, esElDeAntes, aspectoPuesto (cuál se pinta),
+                         tieneTipo y alAzar. Sin imports: lo leen ui/avatar/ y ui/estado/apariencia.js
 comida-calculo.js      mealComponents, mealTotals, dayTotals, mealExportParts, calcularListaCompra,
                          ingredientePorNombre y carpetaDeHueco (nombre del menú → ingrediente, por carpeta)
 objetivos.js           PAL/TDEE/macros objetivo, calcularObjetivosPerfil, objetivosPorComida, presets de
@@ -392,7 +396,7 @@ nada:
 | `sincro-registro` | sincro-operaciones (`crearRegistro`), cuerpo-diario, datos-operaciones, entreno-operaciones, menu-operaciones, despensa-operaciones, comidas-meses, periodo, apariencia-operaciones |
 | `comidas-meses` | datos-operaciones (`OPERACIONES_COMIDAS`: con data-v1 en la versión 1 se escribe con ellas; `CLAVE_DATOS`, `rutaComida`, `datosNuevos`), versiones, sincro-sellos, sincro-operaciones (los resultados), grupos (`patronesAlDia`) |
 
-No importan nada: `comun`, `macros`, `seleccion`, `objetivos`, `i18n` (salvo sus textos), `nevera`,
+No importan nada: `comun`, `avatar`, `macros`, `seleccion`, `objetivos`, `i18n` (salvo sus textos), `nevera`,
 `mapa-corporal`, `consentimientos`, `zip`, `entreno-ejercicios`, `entreno-nombres`,
 `entreno-calculo`, `sincro-sellos`, `grupos` y `entorno-firebase`. `inicio-disposicion` solo usa `sincro-sellos`. `auth-bootstrap.jsx` carga `sincro-motor` y `sincro-registro` (que trae las
 operaciones de las áreas: `cuerpo-diario`, `datos-operaciones`, `entreno-operaciones`, `menu-operaciones`,

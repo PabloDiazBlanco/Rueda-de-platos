@@ -195,7 +195,7 @@ entero). El valor anterior de los datos que cambian los cálculos queda en el hi
 | `perfil.diasEntreno` | Días de la semana en que entrena (nombres de `DAYS`, en español) | lista | lista vacía = no lo ha dicho | — | U · D | Es lo que se declara; con historial (5.7) |
 | `perfil.horaEntreno` | Franja | `manana`, `tarde`, `noche` | `null` = no lo ha dicho (nunca se inventa) | — | U · D | Con historial (5.7) |
 | `perfil.entrenoComida` | Antes o después de qué comida: `{ momento: antes \| despues, comida }` | objeto | `null` = no lo ha dicho | — | U · D | Con historial (5.7) |
-| `perfil.avatar` | Dibujo del gimnasio | `mujer`, `hombre` | se pone según el sexo | — | U · T | — |
+| `perfil.avatar` | El muñeco de antes: el de la coleta o el del pelo corto. Vale mientras no haya `apariencia.aspecto` (5.8) | `mujer`, `hombre` | se pone según el sexo | — | U · T | — |
 | `perfil.idioma` | Idioma de la app | `es`, `en`, `ca`, `gl`, `eu` | perfiles de antes: `es` | — | U · T | — |
 | `perfil.notificacionesPush` | Recordatorio de pesaje activado | sí/no | = no | — | U · T | — |
 | `perfil.avisoDescongelar` | Aviso para descongelar activado | sí/no | = no | — | U · T | — |
@@ -366,7 +366,7 @@ de ese momento, para no perder el valor de antes. Un perfil muy antiguo con `act
 
 ### 5.8 `apariencia`
 
-Cómo ha puesto cada persona su pantalla de inicio (`navegacion.md`, «El inicio a tu gusto»). Es solo comodidad: no es de salud, no dice nada de lo que
+Cómo ha puesto cada persona su pantalla de inicio (`navegacion.md`, «El inicio a tu gusto») y su muñeco (`fitdraft-gimnasio.md`, «El muñeco»). Es solo comodidad: no es de salud, no dice nada de lo que
 come o entrena y **no sirve para estudios**. Lo escribe `editarApariencia` (`logica/apariencia-operaciones.js`), cada campo entero. Campo **opcional**:
 no sube la `version`, y una copia vieja de la app lo conserva sin tocarlo. Sale en `datos.json` («Descargar mis datos») tal cual, y en ninguna tabla.
 
@@ -375,6 +375,7 @@ no sube la `version`, y una copia vieja de la app lo conserva sin tocarlo. Sale 
 | `apariencia.orden` | Qué iconos hay en el inicio y en qué orden: `{ ventanas: [[claves], …], barra: [claves] }`. Las claves, las de `ICONOS` (`ui/marco/navegacion.js`); puede haber alguna que esta versión no conozca. Va entero, también con lo que esa persona no ve. Lo escribe cada movimiento al ordenar los iconos, y «Volver a como estaba», a `null` | objeto de listas de texto | el de serie. `null` = lo volvió a poner como estaba | — | U · T | No |
 | `apariencia.fondo.cual` | El fondo | `crema`, `menta`, `azulejo` (en pantalla, «Cocina»), `mantel`, `tarde` («Atardecer»), `cielo`, `gimnasio`, `noche`; puede haber otro de una versión más nueva | `crema`. `apariencia.fondo` a `null` = lo volvió a poner como estaba | — | U · T | No |
 | `apariencia.fondo.dibujos` | Si el fondo lleva dibujitos | sí/no | = sí | — | U · T | No |
+| `apariencia.aspecto` | Su muñeco: `{ piel, corte, tipo, colorPelo, cara: [cosas], ropa, colorRopa }`. Es un dibujo: el tono de piel o el maquillaje que lleva no dicen nada de la persona, y no se usan para calcular. De momento solo se lee; ninguna pantalla lo escribe | palabras, las de `OPCIONES` (`logica/avatar.js`); puede haber alguna de una versión más nueva, que se pinta como la de serie y no se toca | el de `perfil.avatar`; sin él, el de serie | — | U · T | No |
 
 ## 6. Menús
 

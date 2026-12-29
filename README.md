@@ -85,7 +85,8 @@ Rueda-de-platos/
 │   ├── archivos.json                  lista de archivos de ui/ (cargador + modo sin conexión)
 │   ├── estilos.js, pantallas.jsx      tipografías; tabla destino → pantalla (por áreas, en pantallas/)
 │   ├── estado/                        hooks: datos, menú, catálogo, perfil, peso, despensa, entreno, cuerpo
-│   ├── comun/                         piezas reutilizadas (modal, compartir, mapa corporal, avatar...)
+│   ├── comun/                         piezas reutilizadas (modal, compartir, mapa corporal...)
+│   ├── avatar/                        el muñeco de cada persona: el cuerpo, el pelo, la cara y la ropa
 │   ├── marco/                         Shell, cabecera, barra de abajo y navegacion.js (pantallas, iconos y barras)
 │   ├── inicio/                        el inicio: iconos, carpetas y sus dibujos
 │   └── menu/, catalogo/, perfil/, onboarding/, peso/, premium/, ajustes/, despensa/, entreno/, cuerpo/, informes/

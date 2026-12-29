@@ -1,7 +1,7 @@
 # El gimnasio dibujado de FitDraft
 
 Léelo antes de tocar `logica/gimnasio.js`, `ui/entreno/gimnasio-*.jsx`, `hoja-zona.jsx`, `mapa-rutina.jsx`,
-`mini-mapa.jsx` o `ui/comun/avatar.jsx`. Decisiones: `local/ideas/esteticas/registro.md` («DECISIONES
+`mini-mapa.jsx`, `monitor.jsx`, `logica/avatar.js` o `ui/avatar/`. Decisiones: `local/ideas/esteticas/registro.md` («DECISIONES
 FINALES», bloque ENTRENO / FITDRAFT); maquetas `local/ideas/esteticas/v3-01-gimnasio.html` a
 `v3-03-gimnasio-piezas.html`.
 
@@ -12,14 +12,15 @@ FINALES», bloque ENTRENO / FITDRAFT); maquetas `local/ideas/esteticas/v3-01-gim
   `pasoEntreEjercicios`, `ultimaVezPorZona`, `estadoZonas`, `fraseMonitor`, `rutinaDeHoy`.
 - `ui/entreno/gimnasio-vista.jsx` (la vista Dibujo de Entrenar), `gimnasio.jsx` (`MapaGimnasio`),
   `gimnasio-dibujo.jsx`, `gimnasio-tema.js` (colores), `hoja-zona.jsx`, `mapa-rutina.jsx`, `mini-mapa.jsx`.
-- `ui/comun/avatar.jsx`: el avatar chibi y el monitor.
+- `ui/entreno/monitor.jsx`: el monitor, con los colores del gimnasio.
+- El muñeco de cada persona (abajo, «El muñeco»): `logica/avatar.js` (qué se puede elegir y cuál toca pintar) y `ui/avatar/` (cómo se dibuja).
 
 ## Reglas de esta área
 
 - **Todo es solo lectura**: no cambia ningún dato de entreno, ni la cola ni el borrador.
 - **Al añadir un ejercicio a la biblioteca, ponlo en una máquina**: un caso de `validacion/` cuenta que estén
   los 80. Los ejercicios propios se dibujan en la máquina de su músculo (`ESTACION_POR_MUSCULO`).
-- Colores solo desde `gimnasio-tema.js`, nunca a mano.
+- Colores solo desde `gimnasio-tema.js` (los del muñeco, desde `ui/avatar/tema.js`), nunca a mano.
 - **Nunca «ordenar por cercanía»** una rutina: la ruta sigue el orden de la rutina.
 - Textos en el bloque `fitdraft.` al final de cada diccionario (zonas, máquinas, sitios, frases...).
 - **Reducir movimiento**: sin puerta, la cámara salta, el avatar aparece donde iba (también en el mini-mapa),
@@ -66,6 +67,24 @@ FINALES», bloque ENTRENO / FITDRAFT); maquetas `local/ideas/esteticas/v3-01-gim
 - **Entre ejercicios** (`mini-mapa.jsx`): al marcar la última serie de un ejercicio, un mini-mapa encima de
   la barra del descanso donde el avatar va a la máquina del siguiente pendiente (`pasoEntreEjercicios`). Un
   toque lo salta; `ajustes.paseoDescanso` (en Ajustes → FitDraft) lo apaga.
-- **Avatar chibi**: mujer u hombre (solo cambia el pelo). `perfil.avatar`, elegido en el paso
-  «Entrenamiento» del asistente de alta y cambiable en Ajustes → FitDraft; `migrateData` pone el del sexo del
-  perfil a los perfiles de antes (sin sexo, el de hombre).
+
+## El muñeco
+
+El que anda por el gimnasio y sale en Ajustes, en «Tu perfil». **No tiene género**: cualquier opción vale para cualquiera, nada se separa en «de mujer» o
+«de hombre» y no se mira el sexo del perfil. El mapa corporal (`generoMapa`, `mapa-corporal.md`) es otra cosa y no cambia con él.
+
+- **Qué se elige** (`OPCIONES`): piel (6), corte (8), tipo de pelo (4), color de pelo (8), cosas de la cara (8, las que se quieran a la vez), ropa (4) y su color
+  (6). Se guarda en `apariencia.aspecto` (`diccionario-datos.md`, 5.8) **con palabras**: una que ya existe no se cambia ni se quita, que hay cuentas con ella.
+  Añadir una es ponerla en su lista, con su color o su dibujo en `ui/avatar/`; los casos «El muñeco» de `validacion/` cuentan que no falte ninguna.
+- **Cuál se pinta** (`aspectoPuesto`, que llama `useApariencia`): el elegido; si no hay, el que se deduce de `perfil.avatar`; y si tampoco, el de serie. Al leer
+  **no se escribe nada**. Una palabra que no se conoce se pinta como la de serie y se deja guardada: la puso una versión más nueva en otro aparato.
+- **Los dos de antes** («mujer», con coleta, y «hombre», con el pelo corto) se siguen viendo exactamente igual hasta que su dueño los cambie: `de-antes.jsx`
+  tiene su dibujo de entonces, sin tocar. Se reconocen por ser ese mismo objeto (`esElDeAntes`) y no por su contenido ni por una marca, que acabaría
+  guardada: quien elija esa misma combinación en el muñeco nuevo ve el nuevo. `perfil.avatar` no se borra ni se cambia solo: lo lee una copia vieja de la app.
+  Se elige en el alta y en Ajustes → FitDraft (`ui/comun/avatar.jsx`), y a quien ya tiene `apariencia.aspecto` no le cambia el muñeco.
+- **El dibujo** (`muneco.jsx`): los pies en (0, 0) y unas 40 unidades de alto. `gimnasio.jsx` lo hace andar moviendo `data-pierna="a"`, `data-pierna="b"` y
+  `data-cuerpo`: todo lo que va de cintura para arriba, también el pelo de detrás, va dentro de `data-cuerpo`. `Retrato` es solo la cabeza.
+- **El pelo** (`pelo.jsx`) son dos trazos, lo de detrás y lo de delante, aunque tenga treinta rizos: el muñeco se vuelve a pintar en cada fotograma. Todos los
+  contornos van en el mismo sentido, o quedarían huecos donde se pisan. Cuando un color de pelo se confunde con la piel, sale con otro tono
+  (`tonoDePelo`, en `tema.js`): las 48 parejas tienen que distinguirse.
+- **El `aspecto` que recibe el mapa tiene que ser el mismo objeto mientras no cambie**: con otro, se vuelve a pintar el gimnasio entero.
