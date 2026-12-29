@@ -86,11 +86,18 @@ function escucharGestos(ordenar) {
     if (dedo && dedo.copia) ordenar().cancelar();
     dejar();
   }
-  // El clic que da el navegador al levantar el dedo abriría el icono, o elegiría el que se acaba de soltar.
+  // El clic que da el navegador al levantar el dedo abriría el icono, o elegiría el que se acaba de soltar. Se espera a que llegue, si llega: arrastrando con
+  // el dedo no hay ninguno. Y se deja de esperar en cuanto se vuelve a pulsar (`alPulsar`), porque el que venga ya es de otro toque: con la página ocupada, el
+  // reloj se retrasa y se lo tragaría.
+  let esperando;
+  const tragar = (e) => { e.stopPropagation(); e.preventDefault(); };
+  function conClic() {
+    clearTimeout(esperando);
+    document.removeEventListener("click", tragar, { capture: true });
+  }
   function sinClic() {
-    const tragar = (e) => { e.stopPropagation(); e.preventDefault(); };
     document.addEventListener("click", tragar, { capture: true, once: true });
-    setTimeout(() => document.removeEventListener("click", tragar, { capture: true }), SIN_CLIC);
+    esperando = setTimeout(conClic, SIN_CLIC);
   }
 
   function pasarDePagina() {
@@ -132,6 +139,7 @@ function escucharGestos(ordenar) {
     dejar();
   }
   function alPulsar(e) {
+    conClic();
     cancelar(); // si había otro, ya no vale ninguno
     const caja = e.isPrimary && e.button === 0 && e.target.closest("[data-zona] [data-celda]");
     if (!caja) return;
