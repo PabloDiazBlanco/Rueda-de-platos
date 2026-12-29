@@ -61,7 +61,8 @@ const casosDeMover = [
   }), { cinco: "C/a/b/c/xy|123", cuatro: "C/a/b/cx/y|123", laSuyaSeVacia: "C/a/b/cx/y|123", unaSinVerse: "C/a/b/cx/p/y|123" }),
   caso("Si el de delante ya no está donde estaba (lo ha movido otro aparato), va con él; y si ya no está en ninguna, al final de la ventana", () => ({
     enOtra: aVentana("Cab/c|123", "a", 0, "c"), enLaBarra: aVentana("Cb/ac|123", "a", 0, "1"), quitado: aVentana("Cb/ac|123", "a", 0, "y"), deLaBarra: aLaBarra("Cab/c|123", "a", "c"),
-  }), { enOtra: "Cb/ac|123", enLaBarra: "Cba/c|123", quitado: "Cba/c|123", deLaBarra: "Cb/c|123a" }),
+    enLaPrimera: aVentana("Cab/c|123", "c", 1, "a"),
+  }), { enOtra: "Cb/ac|123", enLaBarra: "Cba/c|123", quitado: "Cba/c|123", deLaBarra: "Cb/c|123a", enLaPrimera: "Ccab|123" }),
   caso("Lo que no está, o no se ve, no se mueve", () =>
     ["x", "p", "?", "d", "toString"].map((clave) => aVentana("Cap?bdc|123", clave, 0, "C")).join(" "), "igual igual igual igual igual"),
   caso("Lo demás que lleve lo guardado, de una versión más nueva, se queda", () =>
@@ -78,6 +79,9 @@ const casosDeLaBarra = [
     una: aVentana("Cabc|123", "1", 0, "a"), aOtra: aVentana("Cabc|123", "3", 1), elUltimo: aVentana("Cabc23|1", "1", 0), conUnoSinVerse: aVentana("Cabc23|1p?", "1", 0),
   }), { una: "C1abc|23", aOtra: "Cabc/3|12", elUltimo: "vacia", conUnoSinVerse: "vacia" }),
   // Solo pasa con algo guardado por otra versión: que no deje mover nada más sería peor.
+  // Hoy no puede pasar, que las carpetas no van a la barra; pero sin ninguna ventana no habría a dónde volver a llevarlos.
+  caso("Con todos los iconos en la barra queda una ventana vacía, la última", () =>
+    json(disposicion(leer("//|12"), { iconos: { 1: {}, 2: {} }, inicio: [], barra: ["1", "2"], seVe: () => true })), json({ ventanas: [{ ventana: 2, claves: [] }], barra: ["1", "2"] })),
   caso("Con la barra ya vacía, lo de las ventanas se mueve igual, y se le puede poner uno", () => [aVentana("Cabc123|", "a", 0), aLaBarra("Cabc123|", "a")].join(" "), "Cbc123a| Cbc123|a"),
 ];
 
@@ -181,6 +185,8 @@ const RAROS = [undefined, null, "x", [], {}, { ventanas: "x" }, { ventanas: [nul
 const plano = ({ ventanas, barra }) => [...ventanas.flat(), ...barra];
 
 const casosDeNoPerderNada = [
+  caso("Lo que no puede ser una clave no se queda en lo guardado", () => json(ordenEntero({ ventanas: [["C", 7, "", null, "a"], "b"], barra: ["1", {}] }, CATALOGO)),
+    json({ ventanas: [["C", "a", "b", "c"], []], barra: ["1", "2", "3"] })),
   caso("Lo guardado, entero, se pinta igual que antes de ordenar, y leerlo otra vez no lo cambia", () =>
     RAROS.filter((orden) => {
       const entero = ordenEntero(orden, CATALOGO);
