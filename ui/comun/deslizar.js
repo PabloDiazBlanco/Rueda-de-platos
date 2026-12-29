@@ -57,14 +57,14 @@ export function useDeslizar(sentido, alDeslizar, puede) {
   }, [sentido, ahora]);
 }
 
-// Llama a `alGirar` cuando se gira la rueda hacia abajo (o se deslizan dos dedos en un panel táctil). Mientras no se pueda (`puede()`), se da por gastada: lo
+// Llama a `alGirar` cuando se gira la rueda hacia abajo (o se deslizan dos dedos en un panel táctil). Mientras no se pueda (`puede(evento)`), se da por gastada: lo
 // que siga llegando de antes no cuenta al llegar al inicio ni al cerrar algo.
 export function useRueda(alGirar, puede) {
   const ahora = useLoDeAhora({ alGirar, puede });
   useEffect(() => {
     let cuenta = ruedaGastada(performance.now());
     const girar = (e) => {
-      const giro = ahora.current.puede() ? sumarRueda(cuenta, e) : { cuenta: ruedaGastada(e.timeStamp), abre: false };
+      const giro = ahora.current.puede(e) ? sumarRueda(cuenta, e) : { cuenta: ruedaGastada(e.timeStamp), abre: false };
       cuenta = giro.cuenta;
       if (giro.abre) ahora.current.alGirar();
     };

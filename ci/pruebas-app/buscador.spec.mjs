@@ -1,5 +1,6 @@
 // El buscador de apps (ui/inicio/panel-buscar.jsx, ui/estado/buscador.js; documentacion/navegacion.md, «El buscador»): con qué se abre y con qué no, cómo se
-// cierra, a dónde lleva lo que se elige y «Lo más usado». Las cuentas del gesto y qué se encuentra con cada palabra, en validacion/.
+// cierra, a dónde lleva lo que se elige y «Lo más usado». Lo fino, en buscador-detalles.spec.mjs; las cuentas del gesto y qué se encuentra con cada palabra, en
+// validacion/.
 //
 // **Antes del primer deslizamiento no se mira la página ni se busca nada en ella**: Playwright lo haría «con permiso de la persona», y el navegador la daría
 // por tocada. La traza hace lo mismo con sus fotos (medido), y ya no se le va a la pestaña en la que ha estado: por eso se para, y el gesto se hace en una
@@ -7,19 +8,10 @@
 import { test, expect, boton, casita, irA, abrirCarpeta, APP, ABRE_EN } from "./ayudas-app.mjs";
 import { MOVIL, LOS_25, abrir, icono, punto, seDesplaza, ponerUnDedo, ponerVariosDedos, arrastrar } from "./ayudas-ventanas.mjs";
 import { empezar, ordenando } from "./ayudas-ordenar.mjs";
+import { ABAJO, ARRIBA, CON_DEDO, abierto, campo, deslizar, noSeAbre, panel, resultados } from "./ayudas-buscador.mjs";
 
-const CON_DEDO = { isMobile: true, hasTouch: true };
-const panel = (a) => a.getByRole("dialog", { name: "Buscar en la app", exact: true });
-const campo = (a) => panel(a).getByRole("searchbox", { name: "Buscar en la app" });
-const resultados = (a) => panel(a).locator("button:not(form button)");
 const seccion = (a, nombre) => panel(a).locator("section").filter({ has: a.getByRole("heading", { name: nombre, exact: true }) }).locator("[data-icono]");
 const titulo = (a) => a.getByRole("banner").getByRole("heading", { level: 1 });
-const abierto = (a) => expect(panel(a)).toBeVisible();
-// Si fuera a abrirse, ya lo habría hecho.
-const noSeAbre = async (a) => { await a.waitForTimeout(400); await expect(panel(a)).toHaveCount(0); };
-
-const [ABAJO, ARRIBA] = [[190, 560], [196, 330]]; // de un punto del medio de la pantalla a otro, casi en vertical
-const deslizar = (a) => arrastrar(a, ABAJO, ARRIBA);
 
 // Se ejecuta en la página antes que la app: dice por la consola cuándo están los iconos, si la página estaba tocada al poner el dedo y si vale como un toque el
 // momento en que se crea cada entrada de la historia.

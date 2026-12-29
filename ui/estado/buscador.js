@@ -10,8 +10,9 @@ import { estaAmpliada, useDeslizar, useMarcaDeAmpliada, useRueda } from "../comu
 import { laPaginaEstaQuieta } from "../inicio/medida.js";
 
 // Con un gesto, solo en el inicio, sin nada abierto encima (una carpeta, una ventana, una pregunta, el modo de ordenar) y si la página no se desplaza: con el móvil
-// tumbado, donde no cabe ni una fila de iconos, ese mismo gesto es el de moverla.
-const puedeAbrirse = () => laPaginaEstaQuieta() && !hayAlgoAbierto() && !estaAmpliada();
+// tumbado, donde no cabe ni una fila de iconos, ese mismo gesto es el de moverla. Y si se hace en la app: la bienvenida de la primera vez se pinta aparte,
+// encima de ella (auth-bootstrap.jsx), y sin saberlo aquí; quien gira la rueda para leerla se lo encontraría abierto al cerrarla.
+const puedeAbrirse = (e) => !!e.target.closest("#root") && laPaginaEstaQuieta() && !hayAlgoAbierto() && !estaAmpliada();
 
 // ¿Se ha tocado con un dedo? Con el teclado, el clic no trae ninguna pulsación (`detail` es 0).
 const conElDedo = (clic) => clic.detail > 0 && window.matchMedia("(pointer: coarse)").matches;

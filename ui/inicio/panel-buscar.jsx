@@ -71,6 +71,8 @@ export function PanelBuscar({ buscador, ctx }) {
       <style>{`
         @media (prefers-reduced-motion: no-preference) { .panel-buscar { animation: buscador-sube 220ms cubic-bezier(0.2, 0.85, 0.25, 1); } }
         @keyframes buscador-sube { from { transform: translateY(100%); } }
+        /* Con la letra grande no cabe entero lo que pone en el campo vacío: con puntos suspensivos, y no con media letra. */
+        .panel-buscar input { text-overflow: ellipsis; }
       `}</style>
       <div ref={franja} className="franja-buscador" style={{ flexShrink: 0, padding: "calc(8px + env(safe-area-inset-top)) 14px 12px" }}>
         {/* La rayita de lo que se cierra tirando de ello, como en las hojas de abajo. */}
@@ -122,7 +124,8 @@ const Iconos = ({ titulo, iconos, marcas, onIr, idioma }) => (
     {/* Sin sus puntos, Safari deja de decir que es una lista: por eso se le dice. */}
     <ul role="list" style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "17px 0", alignItems: "start", margin: 0, padding: 0, listStyle: "none" }}>
       {iconos.map((icono) => (
-        <li key={icono.clave} style={{ minWidth: 0 }}>
+        // Con la letra grande, un nombre que no cabe se parte, como en la barra: si no, pisaría al de al lado («Combinaciones», «Catálogo»).
+        <li key={icono.clave} style={{ minWidth: 0, overflowWrap: "anywhere" }}>
           <Icono icono={icono} marcas={marcas(icono)} fondo={FONDO} idioma={idioma} onClick={() => onIr(icono)} />
         </li>
       ))}
