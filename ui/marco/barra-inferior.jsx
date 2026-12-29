@@ -14,6 +14,7 @@
 //   con la letra grande crece y taparía la última fila de iconos.
 import React, { useState, useEffect } from "react";
 import { t } from "i18n";
+import { MAXIMO_EN_LA_BARRA } from "inicio-disposicion";
 import { FUENTE_TEXTO } from "../estilos.js";
 import { Dibujo } from "../inicio/dibujos.jsx";
 import { Candado, PuntoRojo, nombreHablado } from "../inicio/icono.jsx";
@@ -63,6 +64,7 @@ export function useEscribiendo() {
 const LETRA = { fontFamily: FUENTE_TEXTO, fontWeight: 700 };
 const SIN_AVISOS = {};
 const SIN_ORDENAR = { activo: false, deIcono: () => null };
+const sitioEntre = (cuantos) => `calc((100vw - 16px) / ${cuantos})`; // lo que mide cada uno en la barra del inicio
 const ASPECTOS = {
   banda: {
     barra: { padding: "9px 8px calc(10px + env(safe-area-inset-bottom))", borderRadius: "26px 26px 0 0", background: "var(--green-dark)" },
@@ -70,11 +72,14 @@ const ASPECTOS = {
     // bailaría entre las dos.
     sitio: { flex: "1 1 0" },
     pestana: () => ({ gap: 3, color: "var(--green-soft)", fontSize: 11.5 }),
-    // Aquí se puede poner un acceso directo, que tiene el nombre largo («Apuntar mi peso»): se parte en dos líneas, y con la letra grande, también una palabra
-    // que no quepa, para no pisar al de al lado. Su sitio es siempre el de cinco, aunque haya menos: así, que haya uno más o uno menos no le cambia las líneas
-    // a los demás. Cada línea, 13 px justos: con decimales, la barra deja al inicio un sitio con decimales, y un icono que se trae a la vista con el teclado
-    // se queda una pizca debajo de ella.
-    nombre: { maxWidth: "calc((100vw - 16px) / 5)", lineHeight: 13 / 11.5, overflowWrap: "anywhere" },
+    // Aquí se puede poner un acceso directo, que tiene el nombre largo («Apuntar mi peso»): se parte en dos líneas. Su sitio es siempre el de cinco, aunque
+    // haya menos: así, que haya uno más o uno menos no le cambia las líneas a los demás. Con la letra grande, una palabra más larga que ese sitio lo ensancha
+    // (`min-content`), pero solo hasta el que tendrá al ordenar, con el hueco puesto: si midiera más sin ordenar, se partiría justo al empezar, la barra
+    // crecería y los iconos podrían cambiar de página. La que ni así quepa se parte, para no pisar al de al lado. Cada línea, 13 px justos: con decimales, la
+    // barra deja al inicio un sitio con decimales, y un icono que se trae a la vista con el teclado se queda una pizca debajo de ella.
+    nombre: (cuantos) => ({
+      width: "min-content", minWidth: sitioEntre(MAXIMO_EN_LA_BARRA), maxWidth: sitioEntre(Math.min(cuantos + 1, MAXIMO_EN_LA_BARRA)), lineHeight: 13 / 11.5, overflowWrap: "break-word",
+    }),
     dibujo: { width: 46, height: 46, borderRadius: "50%", background: "rgba(255,255,255,0.12)" },
     trazo: { size: 29 },
   },
@@ -88,7 +93,7 @@ const ASPECTOS = {
       gap: 2, padding: "6px 0", borderRadius: 21, fontSize: "clamp(10px, 3.15vw, 12px)",
       background: activa ? "var(--green-soft)" : "transparent", color: activa ? "var(--green-dark)" : "var(--ink-soft)",
     }),
-    nombre: { whiteSpace: "nowrap" },
+    nombre: () => ({ whiteSpace: "nowrap" }),
     dibujo: {},
     trazo: { size: 25, grosor: 2.8, soloLinea: true },
   },
@@ -97,8 +102,8 @@ const ASPECTOS = {
 // Lo que se puede tocar la × de un acceso directo por fuera de su dibujo (`Celda`, ui/inicio/ordenar.jsx): por arriba, hasta un poco más que la barra.
 const FUERA = { izquierda: 14, arriba: 14 };
 
-// Una pestaña, o un icono de la barra del inicio.
-function Pestana({ icono, marcas, aspecto, activa, orden, idioma, ...resto }) {
+// Una pestaña, o un icono de la barra del inicio. `cuantos` hay en ella.
+function Pestana({ icono, marcas, aspecto, cuantos, activa, orden, idioma, ...resto }) {
   return (
     <button
       type="button"
@@ -114,7 +119,7 @@ function Pestana({ icono, marcas, aspecto, activa, orden, idioma, ...resto }) {
         {marcas.aviso && <PuntoRojo fondo="var(--green-dark)" fuera={1} />}
         {marcas.candado && <Candado size={16} fuera={7} debajo={1} />}
       </span>
-      <span style={aspecto.nombre}>{t(idioma, icono.etiqueta)}</span>
+      <span style={aspecto.nombre(cuantos)}>{t(idioma, icono.etiqueta)}</span>
     </button>
   );
 }
@@ -147,7 +152,7 @@ export function BarraInferior({ barra, destino, irAlIcono, avisos, ordenar, prem
         {iconos.map((icono, i) => (
           <Celda key={icono.clave} icono={icono} lado={46} fuera={FUERA} ordenar={enOrden} idioma={idioma} style={{ ...aspecto.sitio, display: "flex" }}>
             <Pestana
-              icono={icono} marcas={marcasDe(icono, { avisos: general ? avisos : SIN_AVISOS, premium })} aspecto={aspecto} activa={icono.clave === activa}
+              icono={icono} marcas={marcasDe(icono, { avisos: general ? avisos : SIN_AVISOS, premium })} aspecto={aspecto} cuantos={iconos.length} activa={icono.clave === activa}
               orden={enOrden.deIcono(icono, i + 1, iconos.length)} tabIndex={escribiendo ? -1 : 0} onClick={() => irAlIcono(icono)} idioma={idioma}
             />
           </Celda>
