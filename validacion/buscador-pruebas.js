@@ -217,8 +217,10 @@ const casosDelIndice = [
     const van = (perfil) => Object.entries(palabras).flatMap(([idioma, dos]) => dos.map((texto) =>
       buscarEnLaApp(texto, idioma, { perfil, hay: NADA }).filter(({ icono, destino }) => (icono ? icono.destino : destino) === "cuerpo-periodo").length));
     const estaEn = (perfil) => gruposDeLaApp("es", perfil).some(({ iconos }) => iconos.some(({ soloMujer }) => soloMujer));
-    return { mujer: lista(van(MUJER)), hombre: lista(van(HOMBRE)), sinPerfil: lista(van(null)), aLaVista: [estaEn(MUJER), estaEn(HOMBRE), estaEn(null)].join() };
-  }, { mujer: "1 1 1 1 1 1 1 1 1 1", hombre: "0 0 0 0 0 0 0 0 0 0", sinPerfil: "0 0 0 0 0 0 0 0 0 0", aLaVista: "true,false,false" }),
+    // Ni nada que lo delate. «regla» está dentro de «arreglar», que es una de las palabras de «Recalcular récords»: en español y en catalán, eso y nada más.
+    const loDemas = (perfil) => lista(IDIOMAS.flatMap((idioma) => busca(palabras[idioma][1], { idioma, perfil }).map((id) => `${idioma}:${id}`)));
+    return { conHombre: loDemas(HOMBRE), sinNada: loDemas(null), mujer: lista(van(MUJER)), hombre: lista(van(HOMBRE)), sinPerfil: lista(van(null)), aLaVista: [estaEn(MUJER), estaEn(HOMBRE), estaEn(null)].join() };
+  }, { conHombre: "es:ajuste-recalcular ca:ajuste-recalcular", sinNada: "es:ajuste-recalcular ca:ajuste-recalcular", mujer: "1 1 1 1 1 1 1 1 1 1", hombre: "0 0 0 0 0 0 0 0 0 0", sinPerfil: "0 0 0 0 0 0 0 0 0 0", aLaVista: "true,false,false" }),
   caso("Con otras palabras: el súper, la nevera, el congelador, dormir, andar, la báscula", () => ({
     es: lista(["súper", "nevera", "congelador", "regla", "dormir", "andar", "báscula", "recetas"].map((x) => primero(x, "es"))),
     en: lista(["groceries", "fridge", "freezer", "menstruation", "sleeping", "walk", "scale"].map((x) => primero(x, "en"))), ca: lista(["súper", "nevera", "congelador", "regla", "dormir", "caminar", "bàscula"].map((x) => primero(x, "ca"))),
