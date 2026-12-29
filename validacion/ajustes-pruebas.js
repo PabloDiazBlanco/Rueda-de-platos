@@ -2,6 +2,7 @@
 // Los importa validacion/tests.js. No forma parte de la app. Los valores esperados, a mano. Lo que pasa al tocar un resultado (a la vista, resaltado
 // y con el foco), con el navegador, en ci/pruebas-app/ajustes.spec.mjs.
 import React from "react";
+import { DE_SERIE } from "avatar";
 import { buscarAjuste } from "buscar-ajuste";
 import { AJUSTES_POR_DEFECTO } from "entreno-almacen";
 import { clavesDeIdioma, t } from "i18n";
@@ -9,7 +10,7 @@ import { AJUSTES, filaDe, indiceEn } from "../ui/ajustes/indice.js";
 import { antepasadosDe, tituloDe } from "../ui/marco/navegacion.js";
 import { caso, pintar } from "./navegacion-pruebas.js";
 
-const APARIENCIA = { fondo: { cual: "crema", dibujos: true }, cambiarFondo: () => {}, volverAlPrincipio: () => {} };
+const APARIENCIA = { aspecto: DE_SERIE, fondo: { cual: "crema", dibujos: true }, cambiarFondo: () => {}, volverAlPrincipio: () => {} };
 
 // ---------- El buscador ----------
 const INDICE = [
