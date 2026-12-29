@@ -80,6 +80,23 @@ export async function ponerUnDedo(a) {
     guardar: () => cdp.detach(),
   };
 }
+// Dos dedos que se separan, el primero en ese punto. Devuelve cuánto se ha ampliado la pantalla, y la deja como estaba.
+export async function pellizcar(a, [x, y]) {
+  const cdp = await a.context().newCDPSession(a);
+  const dedos = (type, ...puntos) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: puntos.map(([px, py], id) => ({ x: px, y: py, id })) });
+  await dedos("touchStart", [x, y]);
+  await dedos("touchStart", [x, y], [x + 60, y + 60]);
+  for (let i = 1; i <= 8; i++) {
+    await dedos("touchMove", [x, y], [x + 60 + 10 * i, y + 60 + 10 * i]);
+    await a.waitForTimeout(16);
+  }
+  await dedos("touchEnd");
+  await a.waitForTimeout(200);
+  const escala = await a.evaluate(() => window.visualViewport.scale);
+  await cdp.send("Emulation.setPageScaleFactor", { pageScaleFactor: 1 });
+  await cdp.detach();
+  return escala;
+}
 // Lo arrastra de un sitio a otro. Se para antes de levantarse: con impulso, el navegador sin pantalla de las pruebas se queda a medio camino, también en una
 // página que no tiene nada de la app.
 export async function arrastrar(a, desde, hasta) {

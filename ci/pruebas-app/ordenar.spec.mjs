@@ -5,7 +5,7 @@ import {
   leerClave, escribirClave, pendientesEnLaCola, DATOS, LLEGA_EN, ERRORES_SIN_CONEXION,
 } from "./ayudas-app.mjs";
 import {
-  MOVIL, ESTRECHO, DE_SERIE, LOS_25, abrir, icono, enLaBarra, losDeLaBarra, punto, puntos, iconosPorPagina, cuantosPorPagina, seVeLaDe, ponerUnDedo,
+  MOVIL, ESTRECHO, DE_SERIE, LOS_25, abrir, icono, enLaBarra, losDeLaBarra, punto, puntos, iconosPorPagina, cuantosPorPagina, seVeLaDe, ponerUnDedo, pellizcar,
 } from "./ayudas-ventanas.mjs";
 
 const LISTO = "Listo";
@@ -166,6 +166,10 @@ test("Con el dedo: mantener pulsado empieza a ordenar, y se arrastra a otro siti
   await ordenando(a);
   await expect(a.locator('[aria-pressed="true"]')).toHaveCount(0);
   expect(await a.evaluate(() => getSelection().toString())).toBe("");
+  //    Con dos dedos se amplía la pantalla, también ordenando y encima de un icono, y no se arrastra nada.
+  expect(await pellizcar(a, await centro(icono(a, "nutricion")))).toBeGreaterThan(1.2);
+  await expect(copias).toHaveCount(0);
+  await sonLasPaginas(a, DE_SERIE.join(" "));
 
   // 2. A otro sitio. Hasta soltarlo se ve cómo quedaría, y no se guarda.
   const llevar = async (de, hasta) => {

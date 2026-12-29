@@ -569,8 +569,9 @@ export async function salirSinGuardar(pagina) {
   await boton(pagina, "Salir").click();
 }
 
-// El indicador de guardado de la cabecera («Guardado», «Guardando…», «Se guardará al volver la conexión»...).
-export const indicadorGuardado = (pagina) => pagina.getByRole("status");
+// El indicador de guardado de la cabecera («Guardado», «Guardando…», «Se guardará al volver la conexión»...). Se busca en ella: el inicio tiene otro
+// estado, el que cuenta a un lector de pantalla lo que pasa al ordenar los iconos (vacío mientras no se ordena; ui/inicio/ordenar.jsx).
+export const indicadorGuardado = (pagina) => pagina.getByRole("banner").getByRole("status");
 
 // Los cambios que esperan en la cola del aparato (`fooddraft:pendientes:<uid>` en su localStorage; documentacion/
 // sincronizacion.md, «La cola del aparato»), como `{ op, args }`. «Se guardará al volver la conexión» sale en cuanto el
