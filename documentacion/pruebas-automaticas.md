@@ -495,7 +495,10 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
   panel o al llegar al inicio (**la hora de cada giro la pone la prueba**: con la página ocupada pasarían los 200 ms entre dos cualesquiera); el botón, que no se
   ve sin el foco; con el dedo, que no salga el teclado o que se vaya al bajar; la lista, desde el principio al escribir; y los nombres del panel con la letra al
   130 y al 160 %, en los cinco idiomas. Sus candados y su punto rojo, en `inicio.spec.mjs`, con los de las carpetas.
-- Las siete comparten `ayudas-ventanas.mjs`; las tres de ordenar, `ayudas-ordenar.mjs`, y las dos del buscador e `inicio.spec.mjs`, `ayudas-buscador.mjs`. La
+- `impulso.spec.mjs` (el mismo apartado): deslizar deprisa, sin parar el dedo, y tocar enseguida, al abrir el buscador, al cerrarlo, hacia abajo en el inicio,
+  ordenando y en Ayuda. Y que un dedo sigue haciendo lo demás: pasar de página, ampliar, y desplazar la página tumbada y lo que se abre encima. Las otras paran el
+  dedo antes de levantarlo (`arrastrar`); esta no (`lanzar`, con la hora puesta en cada movimiento, para que la velocidad sea siempre la misma).
+- Las ocho comparten `ayudas-ventanas.mjs`; las tres de ordenar, `ayudas-ordenar.mjs`, y las del buscador e `inicio.spec.mjs`, `ayudas-buscador.mjs`. La
   app no tiene tantos iconos que poner: los que faltan los añade la prueba a `navegacion.js` al servirlo, y por eso van sin service worker.
 - `explicaciones.spec.mjs` (`navegacion.md`, «Las explicaciones»): la nota se quita con la ×, no vuelve al recargar y el «?» la trae desde el final de
   una lista larga; a dónde va el foco cada vez, también con el teclado; en Peso, que lo que cuida de la salud no se va con ella; y a 320 px, que cada

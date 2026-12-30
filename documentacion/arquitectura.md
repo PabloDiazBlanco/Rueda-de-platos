@@ -209,7 +209,8 @@ cuestionario.js        opciones del cuestionario de alta y construirIngredientes
 migraciones.js         migrateData (también los números de cada plato de un grupo semanal, con grupos.js)
 buscar-por-palabras.js la búsqueda por palabras de la app (buscarPorPalabras): el buscador de Ajustes y el de apps. Usa normalizarTexto, de
                          entreno-ejercicios
-gestos.js              qué es deslizar un dedo a lo alto (sentidoDelGesto) y cuánto hay que girar la rueda (sumarRueda). Sin imports
+gestos.js              qué es deslizar un dedo a lo alto (sentidoDelGesto), por dónde empieza (porDondeEmpieza) y cuánto hay que girar la rueda
+                         (sumarRueda). Sin imports
 mas-usado.js           «Lo más usado» del buscador de apps (apuntarUso, masUsados, seCuenta). Usa sumarDias, de entreno-calculo
 inicio-disposicion.js  qué iconos hay en el inicio y dónde, con lo guardado (disposicion), en cuántas páginas caben (enPaginas) y cada
                          movimiento al ordenarlos (mover, intercambiar, soltar, ponerAcceso, quitarAcceso...). Usa sincro-sellos (iguales)

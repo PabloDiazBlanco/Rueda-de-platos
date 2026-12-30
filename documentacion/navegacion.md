@@ -245,7 +245,7 @@ Con lo de serie, los ocho caben en una página, y entonces no hay puntos ni nada
   otro botón: si tenía el foco, lo recibe el nuevo (`useNoPerderElFoco`). Y si era de un punto que ya no está, el de la página que se ve.
 - **`touch-action` no se hereda dentro de la pista**, porque se desplaza ella: quien ponga un gesto propio en el inicio tiene que decirlo en ella y fuera.
   Lo llevan los iconos mientras se ordenan (`pinch-zoom`, en `ui/inicio/ordenar.jsx`): un dedo los arrastra a ellos, y no a la página; con dos se
-  sigue ampliando la pantalla. Y el inicio entero, por el buscador (`pan-x pinch-zoom`, en `Shell`; abajo).
+  sigue ampliando la pantalla. Y el inicio entero, por el buscador (`pan-x pinch-zoom`, en `Shell`; abajo), que necesita también `useSinImpulso`.
 
 ## El buscador
 
@@ -267,6 +267,12 @@ directos y ajustes. No busca platos, alimentos ni ejercicios: cada uno tiene ya 
 - **`touch-action: pan-x pinch-zoom`** en el inicio (`.marco-inicio` y `.pista-inicio`, en `Shell`) es lo que lo hace posible: con `auto`, el navegador se queda el
   dedo para desplazar la página, manda `pointercancel` y no hay toque. Pasar de página de lado y ampliar con dos dedos siguen siendo suyos. Con
   eso tampoco le llega un dedo hacia abajo: donde se recargaba la página tirando de ella, en el inicio ya no.
+- **Donde va esa regla va también `useSinImpulso`** (`ui/comun/deslizar.js`): en el inicio, desde `Shell`, y en la franja del buscador. Al soltar un dedo que va
+  deprisa, Chrome cuenta con que la página siga moviéndose, aunque la regla no la deje, y hasta un segundo largo después gasta el primer toque en pararla: se
+  abría el buscador, se tocaba una app y no pasaba nada. Por eso la página se queda con el dedo que empieza a lo alto (`preventDefault` en `touchmove`; soltar
+  sigue siendo un toque). No con el que va de lado, ni con dos, ni con la pantalla ampliada, ni si la página se desplaza. **Lo que se abre encima del inicio se
+  pinta dentro de él**, y se desplaza como siempre: se mira si entre el dedo y la zona hay algo que se desplace a lo alto, y no si lleva `role="dialog"`, que
+  no lo llevan todas las ventanas.
 - **No se abre** si no hace falta o molestaría: con una carpeta, una ventana o una pregunta abiertas y mientras se ordena (`hayAlgoAbierto`, `ui/comun/atras.js`);
   con la pantalla ampliada, donde un dedo sirve para moverse por ella (`html.ampliada`, y entonces `touch-action: auto`); y cuando no cabe ni una fila de iconos
   y la página se desplaza (`laPaginaEstaQuieta`), que con el móvil tumbado es lo normal: ahí quedan el botón y la fila de Ayuda. Tampoco con la bienvenida de
@@ -300,7 +306,8 @@ directos y ajustes. No busca platos, alimentos ni ejercicios: cada uno tiene ya 
   de errores.
 
 **Las pruebas**: las cuentas y qué se encuentra, en `validacion/buscador-pruebas.js`; el gesto de verdad, en `ci/pruebas-app/buscador.spec.mjs`, y lo
-fino (la inercia de la rueda, el foco, la letra grande), en `buscador-detalles.spec.mjs`. Que en un móvil no se abra sin querer lo prueba una persona.
+fino (la inercia de la rueda, el foco, la letra grande), en `buscador-detalles.spec.mjs`; tocar enseguida después de deslizar, en `impulso.spec.mjs`. Que en un
+móvil no se abra sin querer lo prueba una persona.
 
 ## Las explicaciones
 
