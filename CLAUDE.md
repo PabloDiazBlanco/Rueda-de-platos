@@ -54,7 +54,7 @@ Mapa completo de módulos e imports reales: `documentacion/arquitectura.md`.
 | Cualquiera de los dos | Sube en uno `CACHE_NAME` de `sw.js` (una vez por push que añada archivos) |
 | Otra versión de una librería | Carpeta nueva en `librerias/` y sus rutas en las dos páginas, `cargador-ui.js`, `adaptadores/` y `sw.js`: los pasos, en `documentacion/arquitectura.md`, «Las librerías» |
 | Pantalla nueva | Su destino en `PANTALLAS` (`ui/pantallas.jsx`) y su título y de quién cuelga en `ui/marco/navegacion.js` |
-| Pestaña nueva | Entrada en `pestanas` con icono de `lucide-react` y etiqueta `barra.*` en los 5 idiomas (máx. 5 por área) |
+| Icono o pestaña nuevos | Su entrada en `ICONOS` (`ui/marco/navegacion.js`), con su dibujo en `ui/inicio/trazos.js` y su color en `ui/inicio/tema.js`, y su sitio en `DE_SERIE` o en `BARRAS` (máx. 5 por barra) |
 
 `validacion/` marca en rojo casi todos los olvidos (un módulo sin registrar hace que deje de cargar; un
 archivo de `ui/` fuera de `archivos.json`, el grupo «Carga de la interfaz»; una pantalla huérfana, el grupo
@@ -75,10 +75,10 @@ esta página que se ven en el código (claves de texto en los cinco idiomas, col
   entre archivos no dan problemas. Lo de un archivo que no forma ciclo de imports con el que lo usa (como
   `ui/estilos.js`, que no importa nada) sí se puede; ESLint marca el uso al cargar de uno que forma ciclo.
 - Estilos en línea; colores **siempre** como variables de tema (`Shell` en `ui/marco/cabecera.jsx`; dibujos:
-  `ui/despensa/tema.js`, `ui/entreno/gimnasio-tema.js`); macros con `--macro-prot`, `--macro-grasa` (oliva) y
-  `--macro-carb`; tipografías con `FUENTE_TEXTO`, `FUENTE_TITULOS` y `FUENTE_MONO` de `ui/estilos.js` (nunca
-  el nombre de la fuente a mano). Gráficas: verde lo tuyo, mostaza la referencia, óxido fuera de rango, gris
-  sin dato.
+  `ui/inicio/tema.js`, `ui/inicio/fondos.js`, `ui/despensa/tema.js`, `ui/entreno/gimnasio-tema.js`); macros
+  con `--macro-prot`, `--macro-grasa` (oliva) y `--macro-carb`; tipografías con `FUENTE_TEXTO`,
+  `FUENTE_TITULOS` y `FUENTE_MONO` de `ui/estilos.js` (nunca el nombre de la fuente a mano). Gráficas: verde
+  lo tuyo, mostaza la referencia, óxido fuera de rango, gris sin dato.
 - Capas a pantalla completa: `useBloqueoScroll` (`ui/comun/bloqueo-scroll.js`). Nunca guardes y devuelvas
   `document.body.style.overflow` a mano (al cerrarse en otro orden, la página se queda sin scroll).
 - `z-index`: gimnasio 5 (botones 6-7) · cabecera 20 · barra 30 · pastilla de entreno 31 · capas a
@@ -176,12 +176,13 @@ compromiso: no cambies una sin la otra. El aviso MIT de `ui/comun/mapa-trazados.
 | Si tocas... | Lee |
 |---|---|
 | Módulos, `cargador-ui.js`, arranque, `sw.js`, rendimiento | `documentacion/arquitectura.md` (y las ideas de mejora pendientes, `documentacion/rendimiento-pendiente.md`) |
-| Navegación, «atrás», barra inferior, menú lateral, cabecera, ventanas y capas | `documentacion/navegacion.md` |
+| Navegación, el inicio y sus carpetas, «atrás», barras de abajo, cabecera, ventanas y capas | `documentacion/navegacion.md` |
+| Ajustes, sus apartados, su buscador, el interruptor | `documentacion/ajustes.md` |
 | Menús, generar, preentreno, «Hecha»/«Cambié algo», compartir | `documentacion/menu.md` |
 | Despensa, nevera, cocina dibujada, lista de la compra neta | `documentacion/despensa.md` |
 | Entreno (`logica/entreno-*`, `ui/entreno/`, `ui/estado/entreno.js`) | `documentacion/entreno.md` |
 | Gimnasio dibujado de FitDraft (`logica/gimnasio.js`, `ui/entreno/gimnasio-*`) | `documentacion/fitdraft-gimnasio.md` |
-| Área Cuerpo: peso, informes, constructor, sueño, pasos, período, báscula, resúmenes, avisos | `documentacion/cuerpo.md` |
+| Área Cuerpo: peso, informes, constructor, sueño, pasos, período, báscula, informes del mes, avisos | `documentacion/cuerpo.md` |
 | Mapa corporal y su licencia | `documentacion/mapa-corporal.md` |
 | Claves de almacenamiento, migraciones, Firestore, `window.storage` | `documentacion/datos.md` |
 | Sincronización entre aparatos: el motor (`logica/sincro-*`), su cola, pasar una clave al motor | `documentacion/sincronizacion.md` |
