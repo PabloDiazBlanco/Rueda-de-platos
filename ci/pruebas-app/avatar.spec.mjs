@@ -1,7 +1,7 @@
 // El muñeco de cada persona (logica/avatar.js, ui/avatar/; documentacion/fitdraft-gimnasio.md) en una cuenta de verdad: quien tenía uno de los dos de antes lo
 // sigue viendo igual, y sin que se guarde nada; quien tiene el suyo elegido, ve el suyo, y lo que esta copia no conoce se queda guardado. Qué toca pintar con
 // cada cosa y los dibujos, en validacion/avatar-pruebas.js. La pantalla para elegirlo, con dos aparatos y en el alta, en avatar-elegir.spec.mjs.
-import { test, expect, cuentaNueva, irA, irAAjuste, boton, leerClave, escribirClave, pendientesEnLaCola, DATOS, LLEGA_EN, MUNECO_DE_SERIE } from "./ayudas-app.mjs";
+import { test, expect, cuentaNueva, irA, irAAjuste, boton, campo, leerClave, escribirClave, pendientesEnLaCola, DATOS, LLEGA_EN, MUNECO_DE_SERIE } from "./ayudas-app.mjs";
 import { enPantalla, elegido, muneco, piezas, seVe } from "./ayudas-avatar.mjs";
 
 // Los colores de entonces (ui/avatar/tema.js).
@@ -72,6 +72,14 @@ test("Quien tenía el muñeco de la coleta lo sigue viendo, sin que se guarde na
   await a.waitForTimeout(3000); // lo que se comprueba es que no salga nada
   expect(await pendientesEnLaCola(a)).toEqual([]);
   expect(await leerClave(cuenta.uid, DATOS)).toEqual(deAntes);
+  //    Ni guardar otra cosa del perfil: ni pierde el suyo ni estrena ninguno.
+  await irA(a, "Tus datos");
+  await campo(a, "Nombre (opcional)").fill("Ana");
+  await boton(a, "Guardar cambios").click();
+  await expect.poll(async () => (await leerClave(cuenta.uid, DATOS)).perfil, { timeout: LLEGA_EN }).toMatchObject({ nombre: "Ana", avatar: "mujer" });
+  await irA(a, "Avatar");
+  await seVeElDeAntes(elegido(a), true);
+  expect(await leerClave(cuenta.uid, DATOS)).not.toHaveProperty("apariencia");
 
   // 2. En cuanto cambia algo, sale con el dibujo de ahora, partiendo del suyo. El campo de antes se queda como estaba: lo leen las copias viejas de la app.
   await boton(a, "Cresta").click();
