@@ -216,11 +216,15 @@ const casosDeLosDibujos = ({ Pantalla }) => [
       enSuOrden: json(vistos) === json([DIBUJO_DE_ANTES.mujer, DIBUJO_DE_ANTES.hombre]),
     };
   }, { mujer: "", hombre: "", enSuOrden: true }),
-  caso("En cuanto uno de antes cambia algo, sale con el dibujo y los colores de ahora", async () => {
-    const [cambiado] = await pintados(Pantalla, [{ ...desdeElAntiguo("mujer") }], (svg) =>
-      ({ deEntonces: svg.querySelectorAll(`[fill="${DE_ANTES.piel}"], [fill="${DE_ANTES.pelo}"]`).length, deAhora: svg.querySelectorAll(`[fill="${PIEL.clara}"]`).length }));
+  // La camiseta y la goma, con su color escrito a mano: el verde de siempre, y una coleta que no se ha quedado sin nada que la sujete.
+  caso("En cuanto uno de antes cambia algo, sale con el dibujo y los colores de ahora, y con su camiseta verde y su goma", async () => {
+    const [cambiado] = await pintados(Pantalla, [{ ...desdeElAntiguo("mujer") }], (svg) => {
+      const cuantas = (...colores) => svg.querySelectorAll(colores.map((color) => `[data-cuerpo] [fill="${color}"]`).join(", ")).length;
+      return { deEntonces: cuantas(DE_ANTES.piel, DE_ANTES.pelo), deAhora: cuantas(PIEL.clara), camiseta: cuantas("#2f6b4f"), goma: cuantas("#d9a441") };
+    });
     return cambiado;
-  }, { deEntonces: 0, deAhora: 5 }), // la cabeza, las dos manos y los dos brazos, que en el de antes tapaba la manga
+    // De piel, la cabeza, las dos manos y los dos brazos, que en el de antes tapaba la manga; la camiseta, el cuerpo y las dos mangas.
+  }, { deEntonces: 0, deAhora: 5, camiseta: 3, goma: 1 }),
 ];
 
 // ---------- El que reciben las pantallas ----------
