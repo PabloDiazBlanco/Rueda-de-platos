@@ -102,10 +102,11 @@ const casosDelGesto = [
     return {
       dosDedos: await frenando([["start", "i", [100, 500], [200, 500]], ["move", "i", [100, 400], [200, 600]]]),
       elSegundoDespues: await frenando([...subir("i"), ["start", "i", [100, 400], [200, 500]], ["move", "i", [100, 300], [200, 600]], ["move", "i", [100, 200]]]),
+      elSegundoFuera: await frenando([...subir("i"), ["move", "i", [100, 300], [200, 600]], ["move", "i", [100, 200]]]), // solo se sabe de él al mover
       siSeDesplaza: await frenando(subir("i"), () => false), sinPreguntar: await frenando(subir("i"), null),
       enUnaLista: await frenando(subir(LARGA)), enUnaQueCabe: await frenando(subir(CORTA)),
     };
-  }, { dosDedos: "no", elSegundoDespues: "sí no no", siSeDesplaza: "no", sinPreguntar: "no", enUnaLista: "no", enUnaQueCabe: "sí" }),
+  }, { dosDedos: "no", elSegundoDespues: "sí no no", elSegundoFuera: "sí no no", siSeDesplaza: "no", sinPreguntar: "no", enUnaLista: "no", enUnaQueCabe: "sí" }),
 ];
 
 // ---------- La rueda ----------
