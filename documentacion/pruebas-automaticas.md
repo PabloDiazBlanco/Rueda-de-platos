@@ -553,6 +553,9 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
   cerrado» con la respuesta fija, en una cuenta sin grupo de cerrados (el plato lo crea, con el editor cambiando y
   quitando una sola fila) y otra vez con él (va al mismo: nunca dos grupos de cerrados) (S2b, prueba 9, y el paso 3 de
   la 11 de los grupos); las estrellas de los informes, de uno al otro y sin conexión (S1b, prueba 5).
+- `pagar.spec.mjs` (`backend.md`, «Que nadie pague dos veces»): con la respuesta del premium frenada, la pantalla Premium no ofrece pagar, y al
+  llegar sale lo de cada cuenta sin que nada se mueva; al pulsar «Suscribirme», lo que se dice si el servidor no abre el pago, y que no se va a
+  pagar si el premium llega entretanto; y el foco del teclado. La función la contesta la prueba (`falloDeFuncion`, sus errores): nada va a Stripe.
 - `entreno-dos-aparatos.spec.mjs` (la guía de S3): un entreno visto avanzar en el otro con la sesión abierta en los dos,
   con un descanso corto que acaba sin que ninguno escriba nada (el final de un descanso no se guarda), terminado sin
   conexión y cerrar sesión con él sin enviar; terminado en uno mientras el otro lo sigue tocando sin

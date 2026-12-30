@@ -9,9 +9,12 @@
 //   pagado. Ahora el webhook no lee el estado del aviso: pregunta a Stripe el estado actual de la suscripción y decide
 //   con eso (lo que recomienda Stripe: «retrieve the associated subscription and confirm that its status»). Da igual el
 //   orden en que lleguen, se escribe siempre la verdad del momento.
-// - Con un pago que tarda, Stripe puede dejar la suscripción «active» desde el principio, y si el cobro falla después
-//   anula la factura **pero la suscripción sigue activa** (docs.stripe.com/billing/subscriptions/overview). Por eso no
-//   basta con mirar el estado de la suscripción: hay que mirar si la **primera factura** está pagada.
+// - Con un pago que tarda, Stripe puede dejar la suscripción «active» desde el principio, cuando el dinero aún no ha
+//   llegado. Por eso no basta con mirar el estado de la suscripción: hay que mirar si la **primera factura** está pagada.
+//   Si el cobro falla después, la factura se queda abierta y la suscripción pasa a `past_due`
+//   (docs.stripe.com/billing/subscriptions/overview, «Payment methods with delayed payment confirmation»). Una primera
+//   factura anulada con la suscripción todavía activa también cuenta como fallida: esa página dice que anular una
+//   factura no cambia el estado de la suscripción.
 //
 // La regla:
 // - Primera factura pagada (o ya es una renovación) y suscripción `active`/`trialing` → premium.
@@ -46,6 +49,19 @@ function estadoPremium(suscripcion) {
   return nada;
 }
 
+// ¿Hay algo por lo que no se le pueda abrir otro pago a esta cuenta? `ficha`: el documento users/{uid} (`undefined` si no existe: nunca ha pagado).
+// Devuelve "premium" (ya lo tiene), "pendiente" (su primer pago se está cobrando) o `null`: puede pagar. La usa createCheckoutSession.js.
+// Mira lo mismo que las funciones premium (`premium.active`): a quien ellas le dicen que no lo tiene, aquí se le deja pagarlo, salvo que ya lo esté
+// pagando.
+// Lo que la ficha **no** sabe: un pago hecho hace unos segundos, cuyo aviso de Stripe aún no ha llegado, ni una suscripción viva con un cobro
+// fallido, que aquí es «sin premium» (documentacion/backend.md, «Que nadie pague dos veces»).
+function pagoQueYaTiene(ficha) {
+  const premium = ficha && ficha.premium;
+  if (!premium) return null;
+  if (premium.active) return "premium";
+  return premium.pendiente ? "pendiente" : null;
+}
+
 // La suscripción de la que habla un aviso de Stripe (su id), según el tipo de aviso. `null` si no habla de ninguna
 // (un pago suelto, por ejemplo). En las facturas, desde la versión de la API de 2025 el id vive en
 // `parent.subscription_details.subscription`; se mira también el campo antiguo por si el aviso llega con otra versión.
@@ -73,4 +89,4 @@ const AVISOS_ATENDIDOS = [
   "invoice.payment_failed",
 ];
 
-module.exports = { estadoPremium, suscripcionDelAviso, AVISOS_ATENDIDOS };
+module.exports = { estadoPremium, pagoQueYaTiene, suscripcionDelAviso, AVISOS_ATENDIDOS };

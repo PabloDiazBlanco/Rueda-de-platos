@@ -152,6 +152,7 @@ export default {
   "errorFuncion.cocinar.revisar": "Send a photo, type the ingredients you have or include your pantry.",
   "errorFuncion.cocinar.interpretar": "The answer couldn’t be read. Please try again.",
   "errorFuncion.cocinar.generico": "Couldn’t generate suggestions. Please try again.",
+  "errorFuncion.pago.yaPremium": "Your account already has premium or a payment in progress, so we haven’t opened another one: you won’t pay twice. If you don’t see it here, close the app and open it again.",
   "errorFuncion.pago.generico": "Couldn’t start the payment. Please try again.",
   "errorFuncion.portal.sinSuscripcion": "No subscription was found for your account.",
   "errorFuncion.portal.generico": "Couldn’t open your subscription settings. Please try again.",

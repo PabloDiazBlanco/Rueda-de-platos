@@ -38,6 +38,8 @@ export function mensajeErrorFuncion(err, idioma, contexto) {
       break;
     case "failed-precondition":
       if (contexto === "portal") return t(idioma, "errorFuncion.portal.sinSuscripcion");
+      // La cuenta ya tiene premium o un pago en marcha: el servidor no abre otro (functions/createCheckoutSession.js).
+      if (contexto === "pago") return t(idioma, "errorFuncion.pago.yaPremium");
       break;
     default:
       break;
