@@ -203,10 +203,13 @@ que empieza hoy `useDatos`, ya migrado): la primera operación lo crea.
 
 ### La apariencia (`apariencia`)
 
-`editarApariencia { cambios }` (`logica/apariencia-operaciones.js`) lleva los campos que cambian (`orden`, `fondo`), cada uno entero y con su sello
+`editarApariencia { cambios }` (`logica/apariencia-operaciones.js`) lleva los campos que cambian (`orden`, `fondo`, `aspecto`), cada uno entero y con su sello
 (`apariencia.fondo`):
 - **El fondo de un aparato y el orden de otro se quedan los dos.** Si los dos ordenan, se queda entero el orden del último: mezclar dos daría uno que no
   ha hecho nadie.
+- **El muñeco también va entero** (`opAspecto`): si lo cambian dos aparatos a la vez se queda el del último, y no uno mezclado que no ha elegido nadie.
+  `opAspectoDeSerie` guarda el de serie detrás de `guardarPerfilInicial`, o del primer `editarPerfil` si no había perfil, y solo cuando esa se ha aplicado y no
+  hay otro muñeco ni un `perfil.avatar`. Son dos operaciones, y no una que haga las dos cosas, porque una operación ya publicada no cambia de significado.
 - **Cada movimiento es una operación** (`opOrdenar`) con el orden entero que queda, calculado sobre lo que el aparato tiene en ese momento. Varios seguidos
   sin conexión esperan como uno solo.
 - **`null` es «lo volvió a poner como estaba»**, y no lo mismo que quitar el campo: deja su sello, y así no lo deshace un cambio más viejo que llegue

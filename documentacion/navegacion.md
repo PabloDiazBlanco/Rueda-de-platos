@@ -42,7 +42,7 @@ Léelo antes de tocar `ui/inicio/` (el inicio y sus carpetas), `ui/marco/` (nave
   nuevo no cabe, se acorta el nombre, no la letra. En la del inicio, donde se ponen accesos directos de nombre largo, se parten en líneas; una palabra que
   a 320 px no quepa en su sitio (unos 60 px) lleva en su texto un guion opcional (`\u00AD`) por donde se corta bien. Con la letra grande, una palabra larga
   ensancha ese sitio, pero **solo hasta lo que mide con el hueco «Poner aquí» al lado**: si no, se partiría al empezar a ordenar, la barra crecería y los
-  iconos podrían cambiar de página.
+  iconos podrían cambiar de página. Con los cuatro de serie no hay más sitio que ese, y por eso «Ajus-tes» lleva el guion también.
 - **Una pantalla que haya que explicar** no pone su propio texto de entrada: lleva su clave en `explicacion` de `DESTINOS_NAV`, y de lo demás se
   encarga `app.jsx`. **Un aviso de salud, de privacidad o de seguridad nunca va ahí**, porque se podría quitar (abajo, «Las explicaciones»).
 - **Ninguna pantalla repite su título por dentro**: lo pone la cabecera, y es el único `<h1>`.
@@ -68,7 +68,7 @@ La app abre en el **inicio**, y todo lo demás se abre desde él:
 | Icono Informes | Los del mes (Nutrición y Entreno, desde sus tarjetas), Cruzados y Constructor | Informes, Cruzados, Constructor |
 | Iconos Período y Premium | Cada uno, su pantalla | — |
 | Accesos directos | «Menú de hoy» y «Empezar entreno», de serie; y otros nueve que se pueden poner | La de donde llevan |
-| Barra del inicio | Perfil (con sus cinco tarjetas), Ajustes (con sus siete apartados, `ajustes.md`) y Ayuda (con Compartir) | — |
+| Barra del inicio | Perfil (con sus tarjetas, la primera la del avatar), Avatar (`fitdraft-gimnasio.md`, «El muñeco»), Ajustes (con sus siete apartados, `ajustes.md`) y Ayuda (con Compartir) | — |
 
 - **Raíces y lo que cuelga de ellas**: una raíz se abre desde su icono o su pestaña, sin flecha; lo demás, desde la tarjeta de su raíz, y la flecha
   vuelve a ella también si se llega por un enlace. Combinaciones y «¿Qué cocino?» son raíces sin pestaña propia: resaltan la de Platos, porque
@@ -127,7 +127,7 @@ esperaba a que se terminara el entreno manda sobre el detalle.
   dentro explica qué es.
 - **La barra de abajo** (`ui/marco/barra-inferior.jsx`) es una sola pieza con dos aspectos: la del inicio, una banda verde pegada abajo; las de las
   áreas, una píldora de papel que flota, con la pestaña en la que se está resaltada. Cada pestaña ocupa lo que mide su nombre, que va debajo del
-  dibujo. Tocar una lleva a su raíz. Período, Premium, Perfil, Ajustes y Ayuda no tienen barra dentro. Se esconde mientras un campo de texto tiene
+  dibujo. Tocar una lleva a su raíz. Período, Premium, Perfil, Avatar, Ajustes y Ayuda no tienen barra dentro. Se esconde mientras un campo de texto tiene
   el foco (`useEscribiendo`: el teclado del móvil la subiría encima). La de las áreas flota, y `<main>` deja libre abajo lo que ocupa (`ALTO_BARRA`), que
   es también donde se apoya la pastilla del entreno en curso. **En el inicio no flota ninguna de las dos**: están en el pie (`PIE_DEL_INICIO`), al final
   de la página, y se miden.

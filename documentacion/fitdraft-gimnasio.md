@@ -70,20 +70,33 @@ FINALES», bloque ENTRENO / FITDRAFT); maquetas `local/ideas/esteticas/v3-01-gim
 
 ## El muñeco
 
-El que anda por el gimnasio y sale en Ajustes, en «Tu perfil». **No tiene género**: cualquier opción vale para cualquiera, nada se separa en «de mujer» o
-«de hombre» y no se mira el sexo del perfil. El mapa corporal (`generoMapa`, `mapa-corporal.md`) es otra cosa y no cambia con él.
+El que anda por el gimnasio y sale en la tarjeta «Tu perfil» de Ajustes y en Perfil. En pantalla se llama «avatar». **No tiene género**: cualquier
+opción vale para cualquiera, nada se separa en «de mujer» o «de hombre» y no se mira el sexo del perfil. El mapa corporal (`generoMapa`,
+`mapa-corporal.md`) es otra cosa y no cambia con él.
 
 - **Qué se elige** (`OPCIONES`): piel (6), corte (8), tipo de pelo (4), color de pelo (8), cosas de la cara (8, las que se quieran a la vez), ropa (4) y su color
   (6). Se guarda en `apariencia.aspecto` (`diccionario-datos.md`, 5.8) **con palabras**: una que ya existe no se cambia ni se quita, que hay cuentas con ella.
   Añadir una es ponerla en su lista, con su color o su dibujo en `ui/avatar/`; los casos «El muñeco» de `validacion/` cuentan que no falte ninguna.
+- **Dónde se elige**: en «Tu avatar» (`ui/avatar/editor.jsx`, destino `avatar`), que tiene su icono en la barra del inicio y su tarjeta en Perfil, se tenga o
+  no el perfil relleno. Se guarda al tocar cada cosa y se ve en el momento. Todas las opciones salen a todo el mundo, y ningún texto dice que se parezca a
+  nadie. Rapado, el apartado del tipo de pelo no sale, pero lo elegido sigue guardado y vuelve con otro corte. Cada opción es un botón con su nombre, también
+  los colores, que no lo llevan escrito, y la elegida se nota por el borde y por una marca. Con la letra del móvil muy grande
+  salen menos tarjetas por fila. Nada se mueve, así que con «reducir movimiento» es igual.
+- **Lo que se guarda** (`aspectoCon`; la operación, en `sincronizacion.md`, «La apariencia»): lo que ya había, con lo que se ha tocado encima. Así no se pierde
+  lo que haya puesto una versión más nueva, tampoco con «Al azar» ni al cambiar la cara. Tocar algo que ya se ve puesto no guarda nada.
+- **En el alta no se pregunta**. Al crear el perfil, en el alta o después desde la pantalla que sea, se guarda el de serie si no hay otro
+  (`guardarAspectoDeSerie`, que `app.jsx` le pasa a `usePerfil` como `alCrear`). Hace falta por las copias viejas de la app: en cuanto guardan algo, a un perfil
+  sin `perfil.avatar` le ponen uno según el sexo, y a esa persona le cambiaría el muñeco sin haber tocado nada.
 - **Cuál se pinta** (`aspectoPuesto`, que llama `useApariencia`): el elegido; si no hay, el que se deduce de `perfil.avatar`; y si tampoco, el de serie. Al leer
   **no se escribe nada**. Una palabra que no se conoce se pinta como la de serie y se deja guardada: la puso una versión más nueva en otro aparato.
 - **Los dos de antes** («mujer», con coleta, y «hombre», con el pelo corto) se siguen viendo exactamente igual hasta que su dueño los cambie: `de-antes.jsx`
   tiene su dibujo de entonces, sin tocar. Se reconocen por ser ese mismo objeto (`esElDeAntes`) y no por su contenido ni por una marca, que acabaría
-  guardada: quien elija esa misma combinación en el muñeco nuevo ve el nuevo. `perfil.avatar` no se borra ni se cambia solo: lo lee una copia vieja de la app.
-  Se elige en el alta y en Ajustes → FitDraft (`ui/comun/avatar.jsx`), y a quien ya tiene `apariencia.aspecto` no le cambia el muñeco.
+  guardada: quien elija esa misma combinación en el muñeco nuevo ve el nuevo. En «Tu avatar» lo ven arriba tal cual, y en las opciones, cómo quedaría cada
+  una; en cuanto cambian algo pasa al de ahora, partiendo del suyo. `perfil.avatar` ya no lo escribe nadie, y tampoco se borra ni se cambia: lo leen las copias
+  viejas de la app, que siguen enseñando ese hasta actualizarse.
 - **El dibujo** (`muneco.jsx`): los pies en (0, 0) y unas 40 unidades de alto. `gimnasio.jsx` lo hace andar moviendo `data-pierna="a"`, `data-pierna="b"` y
-  `data-cuerpo`: todo lo que va de cintura para arriba, también el pelo de detrás, va dentro de `data-cuerpo`. `Retrato` es solo la cabeza.
+  `data-cuerpo`: todo lo que va de cintura para arriba, también el pelo de detrás, va dentro de `data-cuerpo`. `Encuadrado` lo
+  enseña quieto, entero o de más cerca (`ENCUADRES`), y `Retrato` es la cabeza en un círculo.
 - **El pelo** (`pelo.jsx`) son dos trazos, lo de detrás y lo de delante, aunque tenga treinta rizos: el muñeco se vuelve a pintar en cada fotograma. Todos los
   contornos van en el mismo sentido, o quedarían huecos donde se pisan. Cuando un color de pelo se confunde con la piel, sale con otro tono
   (`tonoDePelo`, en `tema.js`): las 48 parejas tienen que distinguirse. El rapado deja ver la piel y se le parece más, así que se mide ya mezclado con ella; en
@@ -92,4 +105,5 @@ El que anda por el gimnasio y sale en Ajustes, en «Tu perfil». **No tiene gén
   compara escrito, porque cada copia de los datos que llega de la nube trae un objeto nuevo.
 - **`MapaGimnasio` no tiene ningún muñeco por defecto**, a propósito: con él, el mapa que se olvidara de pasar `aspecto` enseñaría el de otra persona sin avisar.
 - **Lo que protege el de cada uno**: `validacion/avatar-de-antes.js` es una copia, pieza a pieza, de los dos de antes, sacada de la versión que los pintaba. Si
-  ese caso falla se arregla el dibujo, no la copia. Que los tres mapas pasen el suyo, en `ci/pruebas-app/avatar.spec.mjs`.
+  ese caso falla se arregla el dibujo, no la copia. Que los tres mapas pasen el suyo, en `ci/pruebas-app/avatar.spec.mjs`; elegirlo, en
+  `validacion/avatar-elegir-pruebas.js` y `ci/pruebas-app/avatar-elegir.spec.mjs`.

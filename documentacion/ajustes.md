@@ -13,7 +13,7 @@ Léelo antes de tocar `ui/ajustes/`, `logica/buscar-por-palabras.js`, `ui/entren
 | `ajustes-idioma` | `idioma.jsx` (`IdiomaView`; las banderas, `FlagIcon`) | Los cinco idiomas |
 | `ajustes-notificaciones` | `notificaciones.jsx` | Los dos avisos y si este aparato los recibe (`backend.md`) |
 | `ajustes-inicio`, y de él cuelga `ajustes-fondo` | `pantalla-inicio.jsx` y `fondo.jsx` | El fondo del inicio y sus dibujitos, y volver a como estaba al principio (`navegacion.md`, «El inicio a tu gusto») |
-| `ajustes-fitdraft` | `fitdraft.jsx`, con `ui/entreno/ajustes.jsx` e `importar.jsx` | Unidades, lo de anotar, descansos, gimnasio habitual, importar, recalcular y el avatar (`entreno.md`) |
+| `ajustes-fitdraft` | `fitdraft.jsx`, con `ui/entreno/ajustes.jsx` e `importar.jsx` | Unidades, lo de anotar, descansos, gimnasio habitual, importar y recalcular (`entreno.md`) |
 | `ajustes-privacidad` | `privacidad.jsx`, con `periodo.jsx` y `descargar.jsx` | La política y los términos, lo firmado, retirar el consentimiento de salud, el permiso del período y descargar los datos (`datos.md`, `cuerpo.md`) |
 | `ajustes-licencias` | `licencias.jsx` | Las librerías y el mapa corporal (`mapa-corporal.md`) |
 | `ajustes-cuenta` | `cuenta.jsx`, con `eliminar-cuenta.jsx` y `ui/comun/cerrar-sesion.jsx` | Repetir el cuestionario, cerrar sesión y eliminar la cuenta |
@@ -77,7 +77,8 @@ en los cinco idiomas y los compara con el índice.
   se quedaría sin esa segunda barrera; lo comprueba `validacion/`.
 - **El recordatorio de pesaje no llega sin Premium**: el servidor no lo manda (`backend.md`), y la fila lo dice. El interruptor se puede tocar igual.
 - **Al recibir los avisos en este aparato**, la fila que se ha tocado desaparece y en su sitio queda «Listo…», con el foco si se había perdido.
-- **Sin perfil** (quien se salta el alta) no sale el avatar, ni en el buscador: elegirlo guardaría un perfil a medias.
+- **El avatar no está aquí**: tiene su pantalla, con su icono en la barra del inicio y su tarjeta en Perfil (`fitdraft-gimnasio.md`, «El muñeco»). La tarjeta «Tu
+  perfil» de la portada solo lo enseña.
 - **Un idioma que esta copia de la app no conoce** sale como español (`idiomaPuesto`), que es en lo que se ven entonces los textos.
 - **«Retirar el consentimiento de salud»** abre su ventana en Privacidad y, al seguir, lleva a Mi cuenta con la de eliminar la cuenta ya abierta
   (`params: { eliminar: true }`). Es la misma ventana: no hay otro borrado.

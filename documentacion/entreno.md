@@ -243,7 +243,7 @@ memoria: con dos aparatos se pisaban (una rutina cambiada en uno la borraba el o
   corregible).
 - **Los ajustes del entreno** son el apartado «FitDraft» de Ajustes (`ajustes-fitdraft`, `ajustes.md`), que abre también
   «Ajustes de entreno», en Entrenar: `AjustesDeEntreno` (`ui/entreno/ajustes.jsx`: unidades, lo de anotar, descansos y paseo, gimnasio habitual,
-  importar y recalcular el índice) y el avatar. Exportar los entrenos ya no está aquí: van con todo lo demás en «Descargar mis
+  importar y recalcular el índice). Exportar los entrenos ya no está aquí: van con todo lo demás en «Descargar mis
   datos» (Ajustes → Privacidad), con una tabla de entrenos, otra de series y otra de series previstas (`logica/exportacion.js`).
 - **El entreno en curso no es un destino**: es una capa a pantalla completa (`sesion.jsx`, z-index 45) que
   pinta `app.jsx` cuando `entreno.sesionVisible`; ˅ la minimiza y queda la **pastilla** (`pastilla.jsx`,

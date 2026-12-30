@@ -163,10 +163,10 @@ ui/comun/               piezas reutilizadas: modal, confirmar (la pregunta de an
                           aviso-politica (la política ha cambiado), registrar (registrarError, al registro de errores),
                           errores (mensajeErrorFuncion), meses-comidas (useMesesDeComidas: los meses de comidas que
                           enseña una pantalla),
-                          mapa-corporal.jsx y sus trazados MIT (mapa-trazados.js), avatar.jsx (elegir entre los dos
-                          muñecos de antes)
-ui/avatar/              el muñeco de cada persona: muneco.jsx (Muneco, Retrato), pelo.jsx, cara.jsx, ropa.jsx, tema.js (sus colores) y
-                          de-antes.jsx (los dos de siempre, para quien no lo ha cambiado) (fitdraft-gimnasio.md)
+                          mapa-corporal.jsx y sus trazados MIT (mapa-trazados.js)
+ui/avatar/              el muñeco de cada persona: editor.jsx (la pantalla «Tu avatar»), muneco.jsx (Muneco, Encuadrado, Retrato), pelo.jsx,
+                          cara.jsx, ropa.jsx, tema.js (sus colores) y de-antes.jsx (los dos de siempre, para quien no lo ha cambiado)
+                          (fitdraft-gimnasio.md)
 ui/marco/               Shell (variables de tema y estilos de impresión, en cabecera.jsx), cabecera, navegacion.js
                           (de quién cuelga cada pantalla, los iconos del inicio y las barras) y barra-inferior.jsx
 ui/inicio/              el inicio, donde abre la app: iconos, carpetas, páginas, sus dibujos, sus colores y sus fondos (navegacion.md)
@@ -188,7 +188,8 @@ comun.js               uid(), DAYS, primerEmoji: utilidades mínimas compartidas
 macros.js              getFood, macrosFor, emptyMacros, addMacros, composedMacros, fmt
 seleccion.js           sorteo ponderado y reglas de combinación (weightedPick, pickWithRules, allocateCounts...)
 avatar.js              el muñeco de cada persona: OPCIONES, normalizar, desdeElAntiguo, esElDeAntes, aspectoPuesto (cuál se pinta),
-                         tieneTipo y alAzar. Sin imports: lo leen ui/avatar/ y ui/estado/apariencia.js
+                         tieneTipo, alAzar y lo que se guarda al cambiarlo (aspectoCon, conCosaDeLaCara, formaDeAspecto). Sin imports: lo leen
+                         apariencia-operaciones.js, ui/avatar/ y ui/estado/apariencia.js
 comida-calculo.js      mealComponents, mealTotals, dayTotals, mealExportParts, calcularListaCompra,
                          ingredientePorNombre y carpetaDeHueco (nombre del menú → ingrediente, por carpeta)
 objetivos.js           PAL/TDEE/macros objetivo, calcularObjetivosPerfil, objetivosPorComida, presets de
@@ -313,8 +314,8 @@ sincro-cola.js         la cola del aparato sin tocar localStorage: leerla, compa
                          grupos de envío, ritmo y esperas, errores permanentes, nombres de las claves de la cola
 sincro-motor.js        el motor (crearMotor): cola con cerrojos, escucha, envío, versiones, cerrar; y
                          entornoDelNavegador. No toca nada global: auth-bootstrap.jsx le pasa la nube y el entorno
-apariencia-operaciones.js  cómo ha puesto cada persona su inicio, en data-v1: la operación (OPERACIONES_APARIENCIA), aparienciaDe y lo que
-                         manda la pantalla (opApariencia, opOrdenar, opInicioDeSerie). Lo importan sincro-registro.js y ui/estado/apariencia.js
+apariencia-operaciones.js  cómo ha puesto cada persona su inicio y su muñeco, en data-v1: la operación (OPERACIONES_APARIENCIA), aparienciaDe y
+                         lo que mandan las pantallas (opApariencia, opOrdenar, opInicioDeSerie, opAspecto, opAspectoDeSerie). Lo importan sincro-registro.js y ui/estado/apariencia.js
 datos-operaciones.js   los datos principales (data-v1) como operaciones del motor (R4, S2): perfil y alta, peso,
                          catálogo, comidas hechas y listas de la compra (OPERACIONES_DATOS, CLAVES_DATOS), la migración
                          del motor (migrarDatos: migrateData más los ids que falten) y su poda (podarDatos), y lo que
@@ -394,7 +395,7 @@ nada:
 | `sincro-cola` | versiones, sincro-sellos, sincro-operaciones (`ordenar`) |
 | `sincro-motor` | sincro-sellos, sincro-operaciones, sincro-cola, versiones (`errorVersionMayor`) |
 | `datos-operaciones` | migraciones, datos-iniciales, objetivos, peso, decisiones, sincro-sellos, sincro-operaciones (los resultados), grupos (`patronesAlDia` y lo que usan las operaciones de los grupos) |
-| `apariencia-operaciones` | datos-operaciones (`editarCampos` y compañía: un campo se edita como los demás de data-v1), inicio-disposicion (`sinVentanasVacias`), sincro-sellos, sincro-operaciones (los resultados) |
+| `apariencia-operaciones` | avatar (qué muñeco se guarda), datos-operaciones (`editarCampos` y compañía: un campo se edita como los demás de data-v1), inicio-disposicion (`sinVentanasVacias`), sincro-sellos, sincro-operaciones (los resultados) |
 | `menu-operaciones` | sincro-sellos, sincro-operaciones (los resultados), versiones (`exigirVersionConocida`), datos-operaciones (`reiniciarListaEnDatos`: generar y deshacer reinician la lista en la misma operación) |
 | `despensa-operaciones` | sincro-sellos, sincro-operaciones (los resultados), versiones, despensa, macros (`platoSinAlimento`), lista-compra-neta (`necesidadesComida`), comida-real (`necesidadesComidaReal`), datos-operaciones (`quitarAlimento`, que aplica la de dos claves), comidas-meses (marcar y desmarcar en su sitio, desde S5b) |
 | `sincro-registro` | sincro-operaciones (`crearRegistro`), cuerpo-diario, datos-operaciones, entreno-operaciones, menu-operaciones, despensa-operaciones, comidas-meses, periodo, apariencia-operaciones |
