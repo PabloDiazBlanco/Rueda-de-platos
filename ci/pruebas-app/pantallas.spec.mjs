@@ -137,9 +137,9 @@ test("Informes, Perfil, Platos, Catálogo, Pasos y Ayuda: se llega a todo y se v
   await pestana(a, "Constructor").click();
   await expect(boton(a, "Ver premium")).toBeVisible();
 
-  // 3. Perfil: las cinco, y lo que se guarda en «Tus datos» cambia «Tus objetivos».
+  // 3. Perfil: el avatar y las cinco, y lo que se guarda en «Tus datos» cambia «Tus objetivos».
   await irA(a, "Perfil");
-  await expect(a.getByRole("main").getByRole("button")).toHaveCount(5);
+  await expect(a.getByRole("main").getByRole("button")).toHaveCount(6);
   await tarjeta(a, "Tus objetivos").click();
   const kcal = a.getByText("kcal / día", { exact: true }).locator("xpath=preceding-sibling::div");
   const deAntes = await kcal.textContent();
