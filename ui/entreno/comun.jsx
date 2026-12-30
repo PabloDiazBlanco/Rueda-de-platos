@@ -10,7 +10,8 @@ import { nombreEjercicio } from "entreno-nombres";
 import { pesoAPantalla, distanciaAPantalla } from "entreno-calculo";
 import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
 import { useBloqueoScroll } from "../comun/bloqueo-scroll.js";
-import { useAMedias } from "../comun/a-medias.js";
+import { useVentana } from "../comun/ventana.js";
+import { useAtras } from "../comun/atras.js";
 
 // ---------- Meses que enseña una pantalla ----------
 // Desde R4 (S3b) el entreno va por el motor de sincronización: un mes se escucha (lo que se termina o se corrige en otro
@@ -30,24 +31,15 @@ export function useMesesDelEntreno(entreno, lista) {
 // Para lo que no cabe en un modal pequeño (elegir entre 80 ejercicios, crear uno, la sesión en curso):
 // fija sobre todo, con su barra arriba (volver o cerrar y el título), el contenido desplazable y un pie
 // opcional (el botón principal), y la pantalla de debajo inmóvil. `capa`: z-index (45 la sesión, como
-// los paneles de la nevera; 50 lo que se abre encima de ella, como los modales). `soloVer`, como en
-// `ModalShell`: cerrarla no pierde nada.
-export function CapaCompleta({ titulo, onCerrar, icono = "cerrar", pie, capa = 50, accionesTitulo, children, idioma, soloVer = false }) {
-  useAMedias(!soloVer);
-  // El bloqueo, aparte y solo al montar: antes iba en el mismo efecto que la tecla Escape, que se repite
-  // con cada `onCerrar` nuevo (casi siempre una función escrita en línea), y lo soltaba y retomaba en cada
-  // repintado del padre (ver ui/comun/bloqueo-scroll.js).
+// los paneles de la nevera; 50 lo que se abre encima de ella, como los modales). `soloVer` y `hayCambios`, como en
+// `ModalShell` (ui/comun/ventana.js).
+export function CapaCompleta({ titulo, onCerrar, icono = "cerrar", pie, capa = 50, accionesTitulo, children, idioma, soloVer, hayCambios }) {
+  const ventana = useVentana(onCerrar, { soloVer, hayCambios });
   useBloqueoScroll();
-  useEffect(() => {
-    function alPulsar(e) {
-      if (e.key === "Escape") onCerrar();
-    }
-    window.addEventListener("keydown", alPulsar);
-    return () => window.removeEventListener("keydown", alPulsar);
-  }, [onCerrar]);
   const Icono = icono === "volver" ? ArrowLeft : X;
   return (
     <div
+      {...ventana}
       role="dialog"
       aria-modal="true"
       aria-label={titulo}
@@ -310,8 +302,10 @@ export function TextoSuave({ children, style }) {
 }
 
 // Hoja que sube desde abajo con unas pocas opciones (tipo de serie, menú ⋮ de un ejercicio): se alcanza
-// con el pulgar, a diferencia de un menú desplegable arriba. Tocar fuera la cierra.
-export function HojaInferior({ titulo, onCerrar, children, idioma }) {
+// con el pulgar, a diferencia de un menú desplegable arriba. Tocar fuera la cierra. Casi ninguna pierde nada al cerrarse; la que
+// sí (la nota de un ejercicio) lo dice con `hayCambios`.
+export function HojaInferior({ titulo, onCerrar, children, idioma, hayCambios = false }) {
+  useAtras(onCerrar, { hayCambios });
   return (
     <div
       onClick={onCerrar}

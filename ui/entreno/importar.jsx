@@ -1,20 +1,21 @@
 // ---------- ui/entreno/importar.jsx ----------
-// Importar entrenos de Hevy o de Lyfta (G10, 25-oct-2026), dentro de Ajustes → Entrenamiento: elegir el CSV
+// Importar entrenos de Hevy o de Lyfta (G10, 25-oct-2026), en Ajustes › FitDraft: elegir el CSV
 // exportado, ver un resumen antes de nada (cuántos entrenos, desde cuándo, cuántos ya estaban y no se
 // repiten, qué ejercicios se reconocen y cuáles se crearán como propios, con la opción de usar uno de la
 // biblioteca en su lugar) e importar. Cada importación se puede deshacer entera. La lectura y el
 // emparejamiento están en logica/entreno-importar.js; el guardado (por meses, reconstruyendo el índice), en
 // el hook (ui/estado/entreno.js).
 import React, { useState, useRef } from "react";
-import { Upload, Undo2 } from "lucide-react";
+import { Undo2 } from "lucide-react";
 import { t } from "i18n";
 import { prepararImportacion, construirImportacion } from "entreno-importar";
 import { nombresParaEmparejar } from "entreno-nombres";
 import { fechaLocal } from "entreno-calculo";
 import { zonaDelAparato } from "decisiones";
+import { FilaAccion, Nota } from "../ajustes/filas.jsx";
 import { inputStyle } from "../comun/modal.jsx";
 import { FUENTE_TEXTO } from "../estilos.js";
-import { CapaCompleta, BotonPrincipal, BotonSecundario, BotonTexto, TextoSuave, nombreDe, localeDe } from "./comun.jsx";
+import { CapaCompleta, BotonPrincipal, BotonTexto, TextoSuave, nombreDe, localeDe } from "./comun.jsx";
 
 const NOMBRE_APP = { hevy: "Hevy", lyfta: "Lyfta" };
 // «14 jun 2026»: con año, porque una importación puede abarcar varios.
@@ -79,31 +80,29 @@ export function ImportarEntrenos({ entreno, idioma }) {
   const biblioteca = [...entreno.lista].sort((a, b) => nombreDe(entreno, a.id, idioma).localeCompare(nombreDe(entreno, b.id, idioma)));
 
   return (
-    <div style={{ marginTop: 14 }}>
-      <BotonSecundario onClick={() => entrada.current && entrada.current.click()} disabled={trabajando}>
-        <Upload size={14} /> {t(idioma, "entreno.importar.boton")}
-      </BotonSecundario>
+    <>
       <input ref={entrada} type="file" accept=".csv,text/csv" onChange={alElegir} style={{ display: "none" }} />
-      <TextoSuave style={{ fontSize: 12, marginTop: 4 }}>{t(idioma, "entreno.importar.ayuda")}</TextoSuave>
-      {estado && <div role="status"><TextoSuave style={{ marginTop: 8, color: "var(--green-dark)", fontWeight: 600 }}>{estado}</TextoSuave></div>}
-
-      {importaciones.length > 0 && (
-        <div style={{ marginTop: 10 }}>
-          {importaciones.map((imp) => (
-            <div key={imp.lote} style={{ display: "flex", alignItems: "center", gap: 8, fontFamily: FUENTE_TEXTO, fontSize: 12.5, padding: "4px 0" }}>
-              <span style={{ flex: 1 }}>{t(idioma, "entreno.importar.lote", { app: NOMBRE_APP[imp.app] || imp.app, n: imp.sesiones, fecha: imp.fecha })}</span>
-              <BotonTexto onClick={() => deshacer(imp.lote)} color="var(--rust)" disabled={trabajando}>
-                <Undo2 size={13} /> {t(idioma, "entreno.importar.deshacer")}
-              </BotonTexto>
-            </div>
-          ))}
-        </div>
-      )}
+      <FilaAccion ajuste="importar" titulo={t(idioma, "entreno.importar.boton")} ayuda={t(idioma, "entreno.importar.ayuda")} ocupada={trabajando} onClick={() => entrada.current.click()}>
+        {(estado || importaciones.length > 0) && (
+          <>
+            {estado && <Nota estado>{estado}</Nota>}
+            {importaciones.map((imp) => (
+              <div key={imp.lote} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12.5 }}>
+                <span style={{ flex: 1 }}>{t(idioma, "entreno.importar.lote", { app: NOMBRE_APP[imp.app] || imp.app, n: imp.sesiones, fecha: imp.fecha })}</span>
+                <BotonTexto onClick={() => deshacer(imp.lote)} color="var(--rust)" disabled={trabajando} style={{ minHeight: 44 }}>
+                  <Undo2 size={13} /> {t(idioma, "entreno.importar.deshacer")}
+                </BotonTexto>
+              </div>
+            ))}
+          </>
+        )}
+      </FilaAccion>
 
       {prep && (
         <CapaCompleta
           titulo={t(idioma, "entreno.importar.titulo", { app: NOMBRE_APP[prep.formato] })}
           onCerrar={() => setPrep(null)}
+          hayCambios={Object.keys(decisiones).length > 0}
           idioma={idioma}
           pie={
             <BotonPrincipal onClick={importar} disabled={trabajando || !prep.entrenos.length}>
@@ -162,6 +161,6 @@ export function ImportarEntrenos({ entreno, idioma }) {
           )}
         </CapaCompleta>
       )}
-    </div>
+    </>
   );
 }

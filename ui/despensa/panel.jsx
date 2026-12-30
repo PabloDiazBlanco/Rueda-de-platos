@@ -7,8 +7,8 @@
 //
 // No es un único SVG, sino cajas con el aspecto de la nevera: lo que hay dentro cambia de tamaño (dos
 // yogures o veinte cosas), y así cada balda crece o se desplaza sola en vez de tener que calcular a mano
-// dónde cabe cada dibujo. Se cierra con «Volver» o con Escape.
-import React, { useState, useEffect, useRef } from "react";
+// dónde cabe cada dibujo. Se cierra con «Volver», con «atrás» o con Escape.
+import React, { useState, useEffect } from "react";
 import { ArrowLeft, Plus, Check } from "lucide-react";
 import { t } from "i18n";
 import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
@@ -17,6 +17,8 @@ import { nombreCorto, formatoGramos } from "./piezas.jsx";
 import { EditarEntradaModal } from "./editar.jsx";
 import { AnadirAlimentoModal } from "./anadir.jsx";
 import { useBloqueoScroll } from "../comun/bloqueo-scroll.js";
+import { useHayAlgoAMedias } from "../comun/a-medias.js";
+import { useAtras } from "../comun/atras.js";
 
 // Etiqueta de cada hueco. Lácteos y embutido reutilizan el nombre de su carpeta del catálogo.
 const ETIQUETA_HUECO = {
@@ -29,18 +31,17 @@ const ETIQUETA_HUECO = {
 const DURACION_SALIDA = 200;
 
 // Marco común de los paneles a pantalla completa (el interior de la nevera, del congelador, del
-// estante y del mueble del fregadero): el fundido de entrada y salida, Escape para cerrar, que la
-// pantalla de debajo no se desplace, la barra con «Volver» y el título, y un pie opcional. `escapeActivo`
-// lo apaga mientras hay un modal abierto encima, para que Escape cierre el modal y no el panel.
-export function MarcoPanel({ titulo, fondo, tema, reducido, onCerrar, escapeActivo = true, pie, encima, idioma, children }) {
-  const [visible, setVisible] = useState(reducido);
-  const cerrando = useRef(false);
+// estante y del mueble del fregadero): el fundido de entrada y salida, «atrás» para cerrar, que la
+// pantalla de debajo no se desplace, la barra con «Volver» y el título, y un pie opcional.
+export function MarcoPanel({ titulo, fondo, tema, reducido, onCerrar, pie, encima, idioma, children }) {
+  const [fase, setFase] = useState(reducido ? "abierto" : "entrando"); // "entrando" | "abierto" | "saliendo"
+  const visible = fase === "abierto";
 
   // Entrada suave: se monta transparente y un poco más pequeño, y en el siguiente fotograma pasa a su
   // tamaño. Con «reducir movimiento» activado en el sistema aparece directamente.
   useEffect(() => {
     if (reducido) return undefined;
-    const id = requestAnimationFrame(() => setVisible(true));
+    const id = requestAnimationFrame(() => setFase((f) => (f === "entrando" ? "abierto" : f)));
     return () => cancelAnimationFrame(id);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al montar: la entrada suave
   }, []);
@@ -49,21 +50,14 @@ export function MarcoPanel({ titulo, fondo, tema, reducido, onCerrar, escapeActi
   useBloqueoScroll();
 
   function cerrar() {
-    if (cerrando.current) return;
-    cerrando.current = true;
-    setVisible(false);
+    if (fase === "saliendo") return;
+    setFase("saliendo");
     if (reducido) onCerrar();
     else setTimeout(onCerrar, DURACION_SALIDA);
   }
-
-  useEffect(() => {
-    function alPulsar(e) {
-      if (e.key === "Escape" && escapeActivo) cerrar();
-    }
-    window.addEventListener("keydown", alPulsar);
-    return () => window.removeEventListener("keydown", alPulsar);
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- el escuchador cambia con escapeActivo; cerrar es la de esta misma capa
-  }, [escapeActivo]);
+  // Deja de contar en cuanto empieza a cerrarse: si no, durante el fundido parecería que no se ha cerrado nada. Lo que puede haber a medias dentro
+  // es lo que se escribe en la lista de limpieza.
+  useAtras(cerrar, { activo: fase !== "saliendo", hayCambios: useHayAlgoAMedias() });
 
   return (
     <div
@@ -124,7 +118,6 @@ export function PanelZona({ zona, despensa, data, tema, reducido, onCerrar, idio
       tema={tema}
       reducido={reducido}
       onCerrar={onCerrar}
-      escapeActivo={!editando && !anadiendo}
       idioma={idioma}
       pie={
         <button

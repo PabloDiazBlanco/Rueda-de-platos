@@ -18,7 +18,7 @@ import {
   textoPeso, useMesesDelEntreno,
 } from "./comun.jsx";
 
-export function EntrenarView({ entreno, idioma, navegar, aviso }) {
+export function EntrenarView({ entreno, idioma, entrar, aviso }) {
   const [confirmar, setConfirmar] = useState(null); // null | { tipo: "descartar" } | { tipo: "reemplazar", rutina }
   const [vista, setVista] = useState(leerVista);
   function cambiarVista(v) {
@@ -64,7 +64,7 @@ export function EntrenarView({ entreno, idioma, navegar, aviso }) {
   if (vista === "dibujo") {
     return (
       <>
-        <VistaGimnasio entreno={entreno} idioma={idioma} navegar={navegar} empezar={empezar} onVista={cambiarVista} />
+        <VistaGimnasio entreno={entreno} idioma={idioma} entrar={entrar} empezar={empezar} onVista={cambiarVista} />
         {modal}
       </>
     );
@@ -96,7 +96,7 @@ export function EntrenarView({ entreno, idioma, navegar, aviso }) {
         <Plus size={18} /> {t(idioma, "entreno.inicio.empezarVacio")}
       </BotonPrincipal>
 
-      <TituloSeccion accion={rutinas.length > 0 && <BotonTexto onClick={() => navegar("entreno-rutinas")}>{t(idioma, "entreno.inicio.verTodas")}</BotonTexto>}>
+      <TituloSeccion accion={rutinas.length > 0 && <BotonTexto onClick={() => entrar("entreno-rutinas")}>{t(idioma, "entreno.inicio.verTodas")}</BotonTexto>}>
         {t(idioma, "entreno.inicio.rutinas")}
       </TituloSeccion>
       {rutinas.length ? (
@@ -123,7 +123,7 @@ export function EntrenarView({ entreno, idioma, navegar, aviso }) {
           ))}
         </div>
       ) : (
-        <Tarjeta onClick={() => navegar("entreno-rutina", { id: null })} style={{ borderStyle: "dashed", textAlign: "center", color: "var(--ink-soft)" }}>
+        <Tarjeta onClick={() => entrar("entreno-rutina", { id: null })} style={{ borderStyle: "dashed", textAlign: "center", color: "var(--ink-soft)" }}>
           <div style={{ fontSize: 13 }}>{t(idioma, "entreno.inicio.sinRutinas")}</div>
           <div style={{ marginTop: 6, fontWeight: 700, color: "var(--green-dark)", display: "flex", alignItems: "center", justifyContent: "center", gap: 4 }}>
             <Plus size={14} /> {t(idioma, "entreno.inicio.crearRutina")}
@@ -131,7 +131,7 @@ export function EntrenarView({ entreno, idioma, navegar, aviso }) {
         </Tarjeta>
       )}
 
-      <TituloSeccion accion={recientes.length > 0 && <BotonTexto onClick={() => navegar("entreno-historial")}>{t(idioma, "entreno.inicio.verTodas")}</BotonTexto>}>
+      <TituloSeccion accion={recientes.length > 0 && <BotonTexto onClick={() => entrar("entreno-historial")}>{t(idioma, "entreno.inicio.verTodas")}</BotonTexto>}>
         {t(idioma, "entreno.inicio.ultimos")}
       </TituloSeccion>
       {entreno.cola.length > 0 && (
@@ -141,16 +141,14 @@ export function EntrenarView({ entreno, idioma, navegar, aviso }) {
       )}
       {recientes.length ? (
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          {recientes.map((s) => <FilaSesion key={s.id} sesion={s} entreno={entreno} idioma={idioma} onClick={() => navegar("entreno-sesion", { id: s.id, inicio: s.inicio })} />)}
+          {recientes.map((s) => <FilaSesion key={s.id} sesion={s} entreno={entreno} idioma={idioma} onClick={() => entrar("entreno-sesion", { id: s.id, inicio: s.inicio })} />)}
         </div>
       ) : (
         <TextoSuave>{t(idioma, "entreno.inicio.sinEntrenos")}</TextoSuave>
       )}
 
       <div style={{ marginTop: 24 }}>
-        {/* Los ajustes de entreno son una sección de Ajustes (zona común): este enlace abre Ajustes ya
-            desplazado hasta ella. */}
-        <BotonTexto onClick={() => navegar("ajustes", { seccion: "entreno" })} color="var(--ink-soft)">
+        <BotonTexto onClick={() => entrar("ajustes-fitdraft")} color="var(--ink-soft)">
           <Settings size={14} /> {t(idioma, "entreno.ajustes.titulo")}
         </BotonTexto>
       </div>

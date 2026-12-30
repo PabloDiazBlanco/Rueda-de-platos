@@ -1,15 +1,13 @@
 // ---------- ui/perfil/reparto-comidas.jsx ----------
 // Pantalla y campos del reparto de comidas (presets de 2 a 5 comidas y su peso en kcal).
-import React, { useState, useRef } from "react";
+import React, { useState } from "react";
 import { PRESETS_COMIDAS, repartoUniforme } from "objetivos";
 import { t } from "i18n";
 import { inputStyle } from "../comun/modal.jsx";
 import { FUENTE_TEXTO } from "../estilos.js";
-import { useSinGuardar } from "../comun/a-medias.js";
+import { useGuardarPerfil, BotonGuardar } from "./guardar.jsx";
 
-// Reparto de comidas: destino propio en el menú lateral desde la Tanda 2, dentro de "Configuración
-// de comidas" — antes vivía al final de Perfil. Mismo contenido y misma lógica de siempre (Fase 4),
-// solo cambia dónde vive.
+// Perfil › Reparto de comidas.
 export function RepartoComidasView({ perfil, onSave, idioma }) {
   const [presetId, setPresetId] = useState(perfil?.presetComidas ?? "clasico-4");
   const presetActual = PRESETS_COMIDAS.find((p) => p.id === presetId) || PRESETS_COMIDAS[0];
@@ -21,12 +19,7 @@ export function RepartoComidasView({ perfil, onSave, idioma }) {
     }
     return presetActual.pesosPorDefecto ? { ...presetActual.pesosPorDefecto } : repartoUniforme(presetActual.meals);
   });
-  const [saved, setSaved] = useState(false);
-  // La copia del perfil de la que parte el formulario (la de cuando se abrió, o la última guardada desde aquí): al guardar
-  // solo se manda lo cambiado desde ella (R4, S2b; ui/estado/perfil.js). Lo demás del perfil puede haberlo cambiado otro
-  // aparato mientras esta pantalla estaba abierta, y no se toca.
-  const antes = useRef(perfil);
-  const yaGuardado = useSinGuardar([presetId, pesos]);
+  const { guardar, guardado } = useGuardarPerfil(perfil, onSave, [presetId, pesos]);
 
   function selectPreset(preset) {
     if (preset.id === presetId) return;
@@ -37,17 +30,11 @@ export function RepartoComidasView({ perfil, onSave, idioma }) {
   const sumaPesos = presetActual.meals.reduce((s, m) => s + (Number(pesos[m]) || 0), 0);
   const repartoValido = sumaPesos === 100;
 
-  function handleSave() {
+  function alGuardar() {
     if (!repartoValido) return;
     const repartoComidas = {};
     presetActual.meals.forEach((m) => { repartoComidas[m] = (Number(pesos[m]) || 0) / 100; });
-    const nuevo = { ...perfil, presetComidas: presetId, repartoComidas };
-    const r = onSave(nuevo, antes.current);
-    if (r === "aplicada" || r === "hecha") {
-      antes.current = nuevo;
-      yaGuardado();
-    }
-    setSaved(true);
+    guardar({ presetComidas: presetId, repartoComidas });
   }
 
   return (
@@ -59,47 +46,18 @@ export function RepartoComidasView({ perfil, onSave, idioma }) {
         />
       </div>
 
-      <div style={{ maxWidth: 480 }}>
-        <button
-          onClick={handleSave}
-          disabled={!repartoValido}
-          style={{
-            width: "100%", marginTop: 18, fontFamily: FUENTE_TEXTO, fontSize: 14, fontWeight: 700,
-            color: "#fff", background: repartoValido ? "var(--green)" : "var(--line)", border: "none",
-            borderRadius: 9, padding: "12px", cursor: repartoValido ? "pointer" : "default",
-          }}
-        >
-          {t(idioma, "perfilView.guardarCambios")}
-        </button>
-
-        {saved && (
-          <div
-            style={{
-              fontFamily: FUENTE_TEXTO, fontSize: 12, color: "var(--green-dark)",
-              background: "var(--green-soft)", borderRadius: 8, padding: "9px 12px", marginTop: 10,
-            }}
-          >
-            {t(idioma, "perfilView.guardadoOk")}
-          </div>
-        )}
-      </div>
+      <BotonGuardar onClick={alGuardar} valido={repartoValido} guardado={guardado} idioma={idioma} />
     </>
   );
 }
 
 // El contenido en sí de "Reparto de comidas", sin estado propio ni botón de guardar — lo maneja
 // quien lo use: RepartoComidasView (guarda al momento) o el asistente de alta por pasos, Tanda 3
-// (guarda junto con el resto del perfil al terminar el asistente entero).
+// (guarda junto con el resto del perfil al terminar el asistente entero), que le pone el título y la
+// explicación: en la pantalla los llevan la cabecera y la nota.
 export function RepartoComidasFields({ presetId, presetActual, pesos, setPesos, onSelectPreset, sumaPesos, repartoValido, idioma }) {
   return (
     <>
-      <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 13, fontWeight: 700, color: "var(--ink)", marginBottom: 4 }}>
-        {t(idioma, "perfilView.repartoComidas.titulo")}
-      </div>
-      <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 12, color: "var(--ink-soft)", marginBottom: 14, lineHeight: 1.5 }}>
-        {t(idioma, "perfilView.repartoComidas.intro")}
-      </div>
-
       <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 18 }}>
         {PRESETS_COMIDAS.map((preset) => {
           const elegido = preset.id === presetId;

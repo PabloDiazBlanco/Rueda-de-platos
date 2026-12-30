@@ -64,7 +64,7 @@ ci/mutacion/corredor-validacion.mjs  el corredor de Stryker para validacion/ (y 
 
 ## Qué se comprueba en cada push
 
-Nueve trabajos en paralelo (se ven en la pestaña **Actions** de GitHub, en la ejecución «Calidad» de cada push).
+Nueve trabajos en paralelo, y uno de ellos, el de la app, en dos partes (se ven en la pestaña **Actions** de GitHub, en la ejecución «Calidad» de cada push).
 ESLint, las pruebas de la app y la mutación (solo en las ramas) tienen su apartado propio («ESLint», «Las pruebas
 de la app» y «Cobertura y mutación», abajo):
 
@@ -161,8 +161,8 @@ de la app» y «Cobertura y mutación», abajo):
    (sin publicar), para que un fallo se vea antes de llegar a `main`.
 5. **ESLint** (menos de un minuto): primero las pruebas de las reglas (`npm run test:eslint`) y después ESLint
    sobre todo el repositorio (`npm run lint`). Corren las dos aunque falle la primera. Lo que mira, abajo.
-6. **Pruebas de la app** (`npm run app`, unos minutos): la app con sesión contra los emuladores de Auth y Firestore,
-   con dos aparatos y sin conexión. Guarda siempre su informe, con un vídeo de cada ventana. Lo que mira, abajo.
+6. **Pruebas de la app** (`npm run app`, en dos partes a la vez de unos 17 minutos): la app con sesión contra los emuladores de Auth y Firestore,
+   con dos aparatos y sin conexión. Cada parte guarda siempre su informe, con un vídeo de cada ventana. Lo que mira, abajo.
 7. **Mutación de lo nuevo** (`npm run mutacion`, solo en las ramas; de segundos a unos minutos, según lo que cambie la
    rama en `logica/`): Stryker cambia a propósito las líneas nuevas y pasa `validacion/` con cada cambio. Informa y no
    bloquea; solo sale en rojo si no ha podido medir. Lo que mira, abajo.
@@ -251,8 +251,8 @@ dibujan con su paleta propia (la báscula, la animación de «¿Qué cocino?», 
 corporal y las gráficas de Cuerpo) no se avisa de sus colores propios, pero **los del tema sí se marcan**: van con
 `var(--…)`. Solo en tres no se mira nada: la comida y la cocina (un marrón de pan que coincide con `--coffee` es
 casualidad, no «el café de la app»), las banderas y la imagen de «Compartir» (un `<canvas>`, que no entiende
-variables). La lista y el porqué de cada uno, en `eslint.config.mjs`. `ui/despensa/tema.js` y
-`ui/entreno/gimnasio-tema.js` son de colores, como Shell: los dibujos leen de ellos.
+variables). La lista y el porqué de cada uno, en `eslint.config.mjs`. `ui/despensa/tema.js`,
+`ui/entreno/gimnasio-tema.js`, `ui/inicio/tema.js` y `ui/inicio/fondos.js` son de colores, como Shell: los dibujos leen de ellos.
 
 ### Las reglas de Sonar
 
@@ -354,8 +354,7 @@ comentario sobra y ESLint lo marca como error, para que no se acumulen excepcion
 - `new Function` en `cargador-ui.js` (ejecuta lo que Babel acaba de transformar), la expresión regular de caracteres de
   control de `logica/xlsx.js` (quitarlos es lo que busca) y el bucle de `sesionDeEnvio` de `logica/sincro-motor.js`
   (`vivo` lo cambia `cerrar()` durante el `await`, y ESLint no lo ve);
-- tres colores: `COLOR_HEX` de las gráficas (se mezclan con números), el tono calculado de la calidad del sueño y el velo
-  del menú lateral.
+- dos colores: `COLOR_HEX` de las gráficas (se mezclan con números) y el tono calculado de la calidad del sueño.
 
 **Hoy no hay ningún aviso**, así que cualquiera que salga es nuevo. Se mira cada uno: si es un fallo, se arregla; si
 es a propósito, se deja con su excepción y su porqué.
@@ -395,8 +394,10 @@ de otras ni de lo que dejó la anterior.
   milisegundos después, al conseguir su cerrojo. Antes de recargar o cerrar una pestaña con un cambio sin enviar, se
   espera a ver **ese** cambio ahí, por el nombre de su operación y lo que lleva (no uno cualquiera, que dejaría pasar la
   espera sin él): en Actions, una recarga 2 ms después del indicador lo perdió una vez.
-- **Moverse por la app**: `irA(pagina, "Ajustes")` usa el menú lateral (solo dentro de él: la barra de abajo repite
-  nombres como «Alimentos» o «Rutinas») y despliega los grupos plegados hasta encontrar la pantalla. Muchos formularios
+- **Moverse por la app**: `irA(pagina, "Ajustes")` va como una persona desde cualquier sitio: la casita, la carpeta si está en una, y el
+  icono; las que se abren desde una tarjeta (`irA(pagina, "Tus datos")`), por la pantalla de la que cuelgan, y los apartados de Ajustes, con
+  `irAAjuste(pagina, "Mi cuenta")`. Solo ellas saben por dónde se llega a
+  cada una. Un icono o una pestaña se busca con `icono(contenedor, "Peso")`, porque su nombre puede llevar más detrás («Peso, premium»). Muchos formularios
   escriben la etiqueta como un texto suelto encima del campo, sin `<label>`: `campo(pagina, "Peso dentro del grupo")`
   busca el campo que va con ese texto, como lo lee una persona. Los botones que solo son un icono se encuentran por su
   dibujo dentro de su fila: `botonIcono(filaCon(pagina, "Plato 1", "pencil"), "pencil")` (los nombres de lucide-react).
@@ -426,7 +427,7 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
 - `cuenta-nueva.spec.mjs`: el alta por la interfaz deja en el emulador las tres firmas (`edad`, `salud-…` y
   `terminos-…`) y `data-v1` con el perfil del asistente, el catálogo del cuestionario y el alta terminada; y el premium
   que escribe el administrador le llega a la app sin recargar: la pantalla Premium pasa de «Hazte premium» a «Ya eres
-  premium», y el menú lateral deja de ofrecerlo. Se mira lo que se ve, que sale del estado de la app (`usePremium`):
+  premium», y a Peso se le va el candado. Se mira lo que se ve, que sale del estado de la app (`usePremium`):
   una escucha abierta desde la prueba solo diría que el emulador lo tiene, y seguiría en verde con la de la app rota.
 - `arranque-oculto.spec.mjs`: abrir la app con la sesión iniciada y ocultar la página justo cuando Firebase la comprueba (la
   petición `accounts:lookup`, que se retiene un momento): la app abre igual, sin recargar. Ocultarla es de mentira
@@ -438,7 +439,7 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
   quite en A. La 3: marcar en A sin conexión («Se guardará al volver la conexión»), que B no la vea, cerrar la pestaña,
   abrir otra con conexión y que la marca salga sola y llegue a B. Ahí mira primero el emulador (que la pestaña nueva la
   ha enviado) y después B (que la ha recibido), para que un fallo diga qué mitad se paró, y que ningún aparato diga «Los
-  datos de esta cuenta ya no están en el servidor» (el fallo del motor que encontró esta prueba). La 4: en Resúmenes, un
+  datos de esta cuenta ya no están en el servidor» (el fallo del motor que encontró esta prueba). La 4: en Informes → Nutrición, un
   mes que no es ni el actual ni el anterior, con sus cifras leídas del servidor; otro sin conexión, con el aviso «No se
   han podido leer las comidas de este mes» en vez de un 0, y sus cifras solas al volver la red; y «Descargar mis datos»
   con `comidasDesde`, `comidasHasta` y las comidas de todos los meses. Y la Cena marcada sin conexión en A y la Comida en
@@ -454,11 +455,77 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
   aparato lo ve en «Tus etapas» sin recargar; volver a la app y recargar no escribe nada; un aparato con el reloj 120 días
   atrasado que solo abre la app no toca el historial; y un aparato en Tokio y otro en
   Madrid (`aparatos.abrir("B", { timezoneId })`) no se contestan: la zona solo se apunta al terminar el alta, abrir o volver.
+- `inicio.spec.mjs` (el inicio, sus carpetas y las barras): cada icono abre su pantalla, con su título, su barra y el foco en el título, y la casita vuelve;
+  los candados se van al pagar y el punto rojo sale cuando algo se acaba, también en el buscador; el último menú usado se recuerda al volver a abrir la app,
+  en Compra y en «Menú de hoy»; de la compra se vuelve a ese menú en el mismo día, se llegue a él por donde se llegue; la carpeta con el teclado; la pastilla
+  del entreno a medias encima de la barra. Y **mide los nombres** del inicio y de las barras a 320 px en los cinco idiomas: que ninguno se sale, se corta ni
+  toca al de al lado. En Linux las letras no son las mismas que en un móvil: lo que se comprueba es el hueco, con la fuente de cada máquina.
+- `ajustes.spec.mjs` (`ajustes.md`): el buscador encuentra «Peso» con «kilos», entra con la fila a la vista, resaltada y con el foco, y se cambia la
+  unidad; «muñeco» lleva a «Tu avatar» y «atrás» vuelve a la búsqueda; retirar el consentimiento de salud llega a la ventana de eliminar la cuenta; los avisos, con el permiso del navegador y el buzón puestos
+  por la prueba (los de verdad necesitan los servidores de Google); y todo lo que se toca mide 44 px o más.
+- `a-tu-gusto.spec.mjs` (`navegacion.md`, «El inicio a tu gusto»): mirar no escribe nada; el fondo se ve en el inicio y en ninguna otra pantalla, sigue
+  al recargar y llega al otro aparato, también cambiado sin conexión; volver a como estaba lo quita en los dos y no toca nada más; un orden de los
+  iconos ya guardado se respeta; el apartado cabe a 320 px en los cinco idiomas; y con el teclado se ve en qué fondo se está.
+- `avatar.spec.mjs` (`fitdraft-gimnasio.md`, «El muñeco»): quien tenía el de la coleta lo sigue viendo en el gimnasio, en Ajustes y en «Tu avatar», con otro
+  sexo en el perfil también, y sin que se escriba nada hasta que cambia algo; el que llega elegido de otro aparato sale en los dos sitios con el gimnasio abierto, y también en Perfil; cambiar el fondo o la
+  ropa no le quita lo que esta versión no conoce; y sale también en los otros dos mapas, el de la rutina y el pequeño del descanso.
+- `avatar-elegir.spec.mjs` (el mismo apartado): se cambia y se ve en el momento, en el gimnasio, al recargar y en el otro aparato, también sin conexión; si lo
+  cambian los dos, se queda entero el último; el alta no pregunta por él, y quien la salta sigue con el mismo al crear su perfil, aunque una copia vieja de la
+  app le ponga el campo de antes; si crea el perfil sin conexión y en otro aparato ya se había elegido uno, se queda el elegido en los dos; a 320 px, en los
+  cinco idiomas y con la letra al 160 %, nada se sale y todo mide 44 px; y con el contraste alto de Windows, simulado en Chromium, los colores y los fondos se
+  distinguen, y con el teclado se ve en cuál se está.
+- `ventanas.spec.mjs` (`navegacion.md`, «Las ventanas y las páginas del inicio»): con 25 iconos, en cuatro pantallas, ninguna se desplaza hacia abajo y se
+  llega a todos; tampoco con un entreno en curso, con el aviso de la política ni con la letra grande; y en 113 altos seguidos, lo que hay de una fila a
+  la siguiente, nada se mete debajo de la barra. La excepción, tumbado y con el entreno: sí se desplaza, no va y viene, la barra sigue a la vista y el
+  teclado no deja ningún icono detrás. Con lo de siempre, una página y ni un punto.
+- `pasar-pagina.spec.mjs` (el mismo apartado): la página se recuerda al volver y al girar dos veces, y mirar no guarda nada; el teclado, los puntos y las dos
+  flechas; que, si el móvil gira mientras se pasa de página, una vez o dos, se acabe justo en la suya, y que quien la pasa en ese momento pueda más,
+  con la rueda y con el dedo; y el dedo, **por el protocolo del navegador** (CDP), que se para
+  antes de levantarse: con impulso, el navegador sin pantalla se queda a medio camino, también sin nada de la app.
+- `ordenar.spec.mjs` (`navegacion.md`, «Ordenar los iconos»): entrar no mueve nada de sitio, y entrar y salir no guarda nada; se ordena tocando, con el
+  dedo, con el ratón y solo con el teclado, y sigue al recargar; los accesos directos, las ventanas y la barra, con hueco, llena y con uno solo; «atrás» a
+  medias; y con dos aparatos, el fondo de uno y el orden del otro, un orden que llega con un icono en el dedo, y «Volver a como estaba» frente a lo movido
+  antes sin conexión. A 320 px y en los cinco idiomas, que nada cambia de alto ni se sale; y con la letra hasta el 160 %, que los nombres de la barra no se
+  montan ni se parten si caben, y que no crece al empezar a ordenar. Y lo que va poniendo la caja que lee un lector de pantalla: que nazca vacía y que una negativa repetida se vuelva a escribir. Cómo suena, no.
+- `ordenar-gestos.spec.mjs` (el mismo apartado), lo fino: la × de un acceso directo, punto por punto (dentro del icono solo quita su círculo) y con el dedo;
+  que el icono que se lleva no baile entre dos sitios, píxel a píxel; mantener y arrastrar de un tirón con tres ventanas, y seguir de una a otra desde el
+  borde, menos en la barra; los toques que no tienen que hacer nada (dos dedos quietos, soltar en su sitio, el menú del móvil, el que corta el móvil); el de
+  justo después de soltar un icono, que sí, **con los relojes de la página parados** (`page.clock`), para que falle siempre y no una vez de cada muchas; y el
+  acceso que otro aparato quita mientras se lleva en el dedo. Chrome no le dice a la página que un dedo se ha movido hasta los 15 px: con menos, una prueba
+  con el dedo no arrastra nada.
+- `ordenar-paginas.spec.mjs` (el mismo apartado): en qué página se queda quien ordena, haga lo que haga con los iconos; que una ventana recién añadida se llena
+  sin que salga otra; y lo que deja de valer al coger un icono o al irse a otra pantalla, también al pulsar un aviso.
+- `buscador.spec.mjs` (`navegacion.md`, «El buscador»): se abre al soltar el dedo y «atrás» lo cierra sin salir; ni a medias, ni cancelado, ni de lado, ni con la
+  pantalla ampliada, una carpeta abierta u ordenando; cómo se cierra; de «kilos» a cambiar la unidad; «Lo más usado», también al recargar; la rueda, el
+  teclado, y el móvil tumbado. **El primer gesto se hace sin haber mirado la página**: `page.evaluate`, los localizadores y las fotos de la traza la dan por
+  tocada, y la prueba saldría bien con un gesto que en un móvil no vale. Por eso va en una pestaña abierta con la traza parada, y lo cuenta ella por la consola.
+- `buscador-detalles.spec.mjs` (el mismo apartado), lo que se rompería sin que se notara: la rueda sobre la bienvenida de la primera vez, y su inercia al cerrar el
+  panel o al llegar al inicio (**la hora de cada giro la pone la prueba**: con la página ocupada pasarían los 200 ms entre dos cualesquiera); el botón, que no se
+  ve sin el foco; con el dedo, que no salga el teclado o que se vaya al bajar; la lista, desde el principio al escribir; y los nombres del panel con la letra al
+  130 y al 160 %, en los cinco idiomas. Sus candados y su punto rojo, en `inicio.spec.mjs`, con los de las carpetas.
+- `impulso.spec.mjs` (el mismo apartado): deslizar deprisa, sin parar el dedo, y tocar enseguida, al abrir el buscador, al cerrarlo, hacia abajo en el inicio,
+  ordenando y en Ayuda. Y que un dedo sigue haciendo lo demás: pasar de página, ampliar, y desplazar la página tumbada y lo que se abre encima. Las otras paran el
+  dedo antes de levantarlo (`arrastrar`); esta no (`lanzar`, con la hora puesta en cada movimiento, para que la velocidad sea siempre la misma).
+- Las ocho comparten `ayudas-ventanas.mjs`; las tres de ordenar, `ayudas-ordenar.mjs`, y las del buscador e `inicio.spec.mjs`, `ayudas-buscador.mjs`. La
+  app no tiene tantos iconos que poner: los que faltan los añade la prueba a `navegacion.js` al servirlo, y por eso van sin service worker.
+- `explicaciones.spec.mjs` (`navegacion.md`, «Las explicaciones»): la nota se quita con la ×, no vuelve al recargar y el «?» la trae desde el final de
+  una lista larga; a dónde va el foco cada vez, también con el teclado; en Peso, que lo que cuida de la salud no se va con ella; y a 320 px, que cada
+  título cabe al lado del «?» en los cinco idiomas. Y que la nota de la lista de limpieza, quitada bajo el fregadero, tampoco sale en su pantalla.
+- `avisos-fijos.spec.mjs` (los avisos que no se quitan): Cruzados y el Constructor dicen al pie que no sustituyen a un profesional; en Peso, la
+  valoración del ciclo dice que es orientativa antes de ofrecer el cambio de calorías; y el lector de etiquetas, que la foto va a Google, antes de
+  hacerla, de enviarla y de volver a leerla (la función se contesta desde la prueba: `contestarFuncion`). Los tres, enteros a 320 px en los cinco idiomas.
+- `pantallas.spec.mjs` (cada pantalla en su sitio): Compra abre la lista del último menú usado, se puede ver la del otro y al volver el menú está
+  en el mismo día; y se llega a todo lo de Informes, Perfil, Platos, Catálogo, Pasos y Ayuda, y se vuelve.
 - `fecha-menu.spec.mjs` (la fecha del menú): se cambia en un aparato y se ve en el otro, también sin conexión y cerrando la pestaña; uno
   acabado se repite como nuevo y se deshace; uno sin fecha sigue sin ella hasta que se dice; y el Menú simple tiene la suya. Y la compra sin los
   días de antes del menú, con un menú y unas fechas fijas: lo que piden las dos listas, lo que se comparte, y que el menú sigue confirmado. **Una prueba
   que genera un menú y mira el día de hoy tiene que usar `estoyEnLaSemana(pagina, "Semana 1")`**: en sábado y domingo el menú nuevo
   empieza el lunes que viene, y sin eso fallaría solo los fines de semana.
+- `atras.spec.mjs` (`navegacion.md`, «Volver atrás»): el «atrás» cierra una ventana, después deshace las pantallas de una en una, y en la primera
+  sale de la app; una carpeta abierta y la casita; recargar; un aviso pulsado; la pregunta «¿Salir sin guardar?» con la flecha, la barra y varios «atrás» sin pausa (una rutina,
+  la nota y el selector del entreno, «Cambié algo»); el alta, de paso en paso; y que cada pantalla vuelve como se dejó. Cuenta las entradas de
+  la historia creadas sin que la persona toque la página, y exige cero: es lo que haría que Chrome se saliera de la app, y `page.goBack()` no lo
+  ve.
 - `avisos-pulsados.spec.mjs` (las notificaciones push): cada mensaje se enseña una sola vez, y al pulsarlo se abre su pantalla, con la
   app cerrada, abierta en otro sitio, en mitad de un entreno, cargando y sin sesión. Con algo a medio escribir (una comida, un alimento, una
   rutina, la nota de un entreno), espera y no se pierde. El mensaje lo entrega Chromium y lo recibe el `sw.js` de verdad; el envío, la
@@ -497,11 +564,11 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
 - `cuerpo-dos-aparatos.spec.mjs` (S1b): la noche apuntada en uno llega al otro, también a su formulario, pero un
   formulario que se está tocando no se pisa; los pasos apuntados sin conexión en uno y la noche corregida en el otro se
   quedan los dos.
-- `periodo.spec.mjs` (el período en la cuenta): el permiso, lo que había en el móvil, marcar desde los dos, la descarga y retirarlo, con
+- `periodo.spec.mjs` (el período en la cuenta): el permiso, con todo lo que se firma escrito, lo que había en el móvil, marcar desde los dos, la descarga y retirarlo, con
   un toque sin conexión que se descarta y se avisa; sin conexión no se firma ni se borra nada, tampoco al volver la red; con perfil de
   hombre se puede borrar; y un documento estropeado no impide abrir la app. El registro de errores no recibe nada que lo cuente.
   Con la red cortada en un punto concreto (`cortar`, por lo que lleva dentro cada escritura): la copia que no sube lo dice y sube al volver
-  la red (o cuando esta contesta por fin, si ni contestaba ni fallaba: `retener`), el permiso que tarda lo dice, el borrado que se queda sin firmar se firma al abrir Ajustes, el que no contesta deja cerrar la ventana a los 20 s, y con ella
+  la red (o cuando esta contesta por fin, si ni contestaba ni fallaba: `retener`), el permiso que tarda lo dice, el borrado que se queda sin firmar se firma al abrir Ajustes (sin entrar en Privacidad), el que no contesta deja cerrar la ventana a los 20 s, y con ella
   abierta mientras el otro aparato vuelve a dar permiso no se borra lo nuevo sin decirlo.
 - `sueno-pasos.spec.mjs` (el sueño de 0 a 24 h y los pasos de otros días): una noche de 2 h y otra de 13 h, guardadas y vistas tal cual en
   los dos aparatos y en la descarga, con un tercero **sin actualizar** (la app de ahora, con la versión 1 del diario en
@@ -522,7 +589,7 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
   cambiado: una vez en cada aparato, y no a una cuenta nueva.
 
 **Vídeos y trazas, siempre**: cada pestaña graba su vídeo y cada aparato su traza (lo que pasó, paso a paso), salga
-bien o mal. En GitHub van en el artefacto **informe-app** de la ejecución (14 días): se descarga, se descomprime y se
+bien o mal. En GitHub van en los artefactos **informe-app-1** e **informe-app-2** de la ejecución, uno por parte (14 días): se descarga, se descomprime y se
 abre con `npx playwright show-report <carpeta>`. Cada prueba lleva «vídeo A», «vídeo B»… y «traza A»…: es lo que deja
 ver si la prueba hace lo mismo que la prueba a mano (el punto de decisión de 15b-3a).
 
@@ -530,7 +597,14 @@ ver si la prueba hace lo mismo que la prueba a mano (el punto de decisión de 15
 aparato al otro tiene 20 s (a mano, «unos segundos»), y abrir la app, 30 s; cada prueba, 5 minutos como mucho. Las que
 apuntan algo «de hoy» (una comida, una pesada, un entreno, una noche) y lo buscan después: si faltan menos de 3 minutos
 para la medianoche de España, esperan a que pase (`noCruzarMedianoche`), para no apuntar un día y buscar en el siguiente.
-Toda la tanda tarda unos 7-9 minutos, en el ordenador y en GitHub.
+En GitHub, la tanda entera pasaba de media hora, y por eso va **en dos partes a la vez**, de unos 17 minutos cada una. Cada parte tiene 45: con menos,
+unas pocas pruebas más o un día lento la cortarían a medias. Con 30 pasó, porque instalar Chromium se atascó; ese paso tiene ahora su límite, 5 minutos (lo normal
+es menos de medio). Si se corta ahí, no ha fallado ninguna prueba: se repite el trabajo.
+- **Qué va en cada parte lo reparte Playwright** (`shard`, por archivos y en orden alfabético; `PARTE_APP` en `playwright.config.mjs`). No hay ninguna lista
+  que mantener: una prueba nueva entra sola en una de las dos, y ninguna se queda fuera ni sale dos veces. Se comprueba con `npx playwright test --project=app
+  --list`, con `PARTE_APP=1/2`, con `2/2` y sin ella.
+- **No se publica con una en rojo ni a medias**: son un solo trabajo con dos partes (`matrix`), y «¿Sigue siendo lo último de main?» lo espera entero.
+- Si un día una tarda mucho más que la otra, o las dos se alargan, se parte en tres: `parte` y el total de `PARTE_APP`, en `calidad.yml`.
 
 ## Cobertura y mutación
 
@@ -788,7 +862,7 @@ remoto (`git push origin --delete <rama>`).
      renombrado un archivo de la lista. Si sale «ci/eslint.config.mjs no ha podido cargar…», es que `logica/i18n.js`, uno de sus textos o
      `ui/estilos.js` ya no se pueden cargar en Node (un import por nombre corto, algo del navegador al cargarse): la
      configuración los necesita así, para leer los diccionarios y las fuentes.
-4. Para ver qué pasó en el navegador: el artefacto **informe-navegador** (solo si falla) o **informe-app** (siempre,
+4. Para ver qué pasó en el navegador: el artefacto **informe-navegador** (solo si falla) o **informe-app-1** e **informe-app-2** (siempre,
    con los vídeos) de la ejecución (14 días) trae el informe de Playwright con una captura y la **traza** (`npx playwright show-trace trace.zip`, o arrastrarla a
    `trace.playwright.dev`), que deja ver la página paso a paso.
 5. Un fallo de una descarga (npm, el navegador de Playwright, los emuladores) sale como error de red y no tiene que ver con el cambio:

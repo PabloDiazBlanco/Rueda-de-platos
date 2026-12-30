@@ -13,6 +13,7 @@ import { getFood } from "macros";
 import { t } from "i18n";
 import { zonaPorDefecto, usaCantidad } from "despensa";
 import { ModalShell, Field, inputStyle, ModalBtn } from "../comun/modal.jsx";
+import { useAtras } from "../comun/atras.js";
 import { FUENTE_TEXTO } from "../estilos.js";
 import { MarcaAlimento, SelectorZona } from "./piezas.jsx";
 
@@ -25,6 +26,7 @@ export function AnadirAlimentoModal({ data, despensa, onClose, idioma, zonaInici
   const [zona, setZona] = useState(zonaInicial || "despensa");
   const [gramos, setGramos] = useState("");
   const [ultimo, setUltimo] = useState(null);
+  useAtras(() => setElegido(null), { activo: !!elegido, hayCambios: gramos !== "" }); // a la lista, como «Cambiar»
 
   const food = elegido ? getFood(data, elegido) : null;
   const conCantidad = usaCantidad(food);
@@ -52,7 +54,7 @@ export function AnadirAlimentoModal({ data, despensa, onClose, idioma, zonaInici
   const puedeAnadir = food && (!conCantidad || Number(gramos) > 0);
 
   return (
-    <ModalShell onClose={onClose} title={t(idioma, "despensa.anadir")}>
+    <ModalShell onClose={onClose} hayCambios={false} title={t(idioma, "despensa.anadir")}>
       {!food ? (
         <>
           {ultimo && (

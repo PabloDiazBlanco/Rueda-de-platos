@@ -7,6 +7,7 @@ import { Search } from "lucide-react";
 import { t } from "i18n";
 import { opcionesCambio } from "comida-real";
 import { inputStyle, ModalBtn } from "./modal.jsx";
+import { useAtras } from "./atras.js";
 import { emojiDe } from "../despensa/piezas.jsx";
 import { FUENTE_TEXTO } from "../estilos.js";
 
@@ -41,6 +42,7 @@ function Grupo({ titulo, alimentos, onElegir, idioma }) {
 // `foodId` y `nombre`, los del que se cambia. `onElegir` recibe el alimento elegido.
 export function ElegirAlimento({ data, foodId, nombre, onElegir, onVolver, idioma }) {
   const [busqueda, setBusqueda] = useState("");
+  useAtras(onVolver);
   const { mismaCarpeta, resto } = opcionesCambio(data, { foodId });
   const q = normalizar(busqueda.trim());
   const filtrar = (lista) => (q ? lista.filter((f) => normalizar(f.name).includes(q)) : lista);

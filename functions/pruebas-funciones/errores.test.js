@@ -437,12 +437,13 @@ describe("Los avisos del móvil: cuándo un fallo de envío es ERROR", () => {
       const docs = Object.entries(buzones).map(([uid, tokens]) => ({
         id: "push",
         ref: { parent: { parent: { id: uid, parent: { id: "users" } } }, update: async () => {} },
-        // Con los datos de pesaje dentro: ese día toca y no se abre nada de la cuenta.
+        // Con los datos de pesaje dentro: ese día toca y no se abren los datos de la cuenta, solo su ficha (con Premium).
         data: () => ({ idioma: "es", pesaje: true, descongelar: true, tokens, pesoVecesSemana: 3, pesoPausado: false, ultimaPesada: null }),
       }));
       return { docs, size: docs.length, empty: docs.length === 0 };
     } };
     getFirestore().collectionGroup = () => consulta;
+    getFirestore().doc = () => ({ get: async () => ({ data: () => ({ premium: { active: true } }) }) });
     getMessaging().sendEachForMulticast = async ({ tokens }) => {
       const responses = tokens.map((t) => (fallos[t] ? { success: false, error: { code: fallos[t] } } : { success: true }));
       return { responses, successCount: responses.filter((r) => r.success).length };

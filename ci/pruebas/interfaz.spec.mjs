@@ -37,9 +37,9 @@ test("la interfaz se carga con sus iconos y se pinta, y un fallo dentro de una l
     );
     const app = await cargarApp();
     // Una pantalla de verdad con iconos y con estado (licencias.jsx: un botón que despliega un texto).
-    const { SeccionLicencias, traerModulos } = await cargarApp({ entrada: "ui/ajustes/licencias.jsx" });
+    const { LicenciasView, traerModulos } = await cargarApp({ entrada: "ui/ajustes/licencias.jsx" });
     const caja = document.body.appendChild(document.createElement("div"));
-    createRoot(caja).render(React.createElement(SeccionLicencias, { idioma: "es" }));
+    createRoot(caja).render(React.createElement(LicenciasView, { idioma: "es" }));
     const pintado = async (listo) => { while (!listo()) await new Promise((seguir) => setTimeout(seguir, 20)); };
     await pintado(() => caja.querySelector("button svg"));
     caja.querySelector("button").click();

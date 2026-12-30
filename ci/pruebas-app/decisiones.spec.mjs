@@ -22,8 +22,8 @@ async function salirYVolver(pagina) {
   }
 }
 const haceDias = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
-// La tarjeta «Tus etapas» y el botón de una de ellas.
-const tarjeta = (pagina) => pagina.getByRole("region", { name: "Tus etapas" });
+// La lista de «Tus etapas» y el botón de una de ellas.
+const tarjeta = (pagina) => pagina.getByRole("main").getByRole("list").first();
 const etapa = (pagina, nombre) => tarjeta(pagina).getByRole("button", { name: new RegExp(`^${nombre}`) });
 
 test("Historial de decisiones: el alta y cada cambio con su fecha, en los dos aparatos, y «Tus etapas»", async ({ aparatos }) => {
@@ -56,10 +56,10 @@ test("Historial de decisiones: el alta y cada cambio con su fecha, en los dos ap
   await entrar(b, cuenta);
   await enLaApp(b);
 
-  // 3. A cambia a volumen en Actividad diaria: B lo ve en «Tus etapas» sin recargar, con las tres etapas.
-  await irA(b, "Perfil");
+  // 3. A cambia a volumen en «Objetivo y actividad»: B lo ve en «Tus etapas» sin recargar, con las tres etapas.
+  await irA(b, "Tus etapas");
   await expect(etapa(b, "Mantenimiento")).toContainText("Desde el 2 mar 2026");
-  await irA(a, "Actividad diaria");
+  await irA(a, "Objetivo y actividad");
   await a.getByRole("button", { name: /^Volumen limpio/ }).click();
   await boton(a, "Guardar cambios").click();
   await expect(etapa(b, "Volumen limpio")).toBeVisible({ timeout: LLEGA_EN });

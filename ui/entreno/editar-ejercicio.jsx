@@ -8,6 +8,7 @@ import { t } from "i18n";
 import { TIPOS_EJERCICIO, GRUPOS_MUSCULARES, EQUIPOS, posibleDuplicado } from "entreno-ejercicios";
 import { nombreEjercicio } from "entreno-nombres";
 import { Field, inputStyle, ModalShell, ModalBtn } from "../comun/modal.jsx";
+import { useHaCambiado } from "../comun/a-medias.js";
 import { CapaCompleta, BotonPrincipal, Chip, TextoSuave } from "./comun.jsx";
 import { FUENTE_TEXTO } from "../estilos.js";
 
@@ -23,6 +24,7 @@ export function EditarEjercicio({ entreno, idioma, ejercicio = null, nombreInici
   const llevaReps = ["peso_reps", "reps", "lastre_reps", "asistido_reps"].includes(tipo);
   const [duplicado, setDuplicado] = useState(null);
   const [error, setError] = useState("");
+  const hayCambios = useHaCambiado([nombre, tipo, musculo, secundarios, equipo, pareja, unilateral]);
 
   function guardar(forzar = false) {
     const limpio = nombre.trim();
@@ -58,6 +60,7 @@ export function EditarEjercicio({ entreno, idioma, ejercicio = null, nombreInici
     <CapaCompleta
       titulo={t(idioma, ejercicio ? "entreno.ejercicios.editarTitulo" : "entreno.ejercicios.nuevoTitulo")}
       onCerrar={onCancelar}
+      hayCambios={hayCambios}
       icono="volver"
       idioma={idioma}
       pie={<BotonPrincipal onClick={() => guardar(false)}>{t(idioma, "common.guardar")}</BotonPrincipal>}

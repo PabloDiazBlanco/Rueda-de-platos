@@ -1,4 +1,4 @@
-const CACHE_NAME = "fooddraft-v55";
+const CACHE_NAME = "fooddraft-v56";
 // Las páginas legales van también: se enlazan desde la app (Ajustes, alta) y tienen que abrirse sin conexión
 // (solo usan logica/i18n.js y sus textos, que ya están en la lista).
 const FILES_TO_CACHE = [
@@ -10,13 +10,13 @@ const FILES_TO_CACHE = [
   "./logica/datos-iniciales.js", "./logica/cuestionario.js",
   "./logica/migraciones.js", "./logica/despensa.js", "./logica/lista-compra-neta.js",
   "./logica/nevera.js", "./logica/entreno-ejercicios.js", "./logica/entreno-nombres.js",
-  "./logica/entreno-calculo.js", "./logica/entreno-plan.js", "./logica/entreno-sesion.js", "./logica/entreno-almacen.js", "./logica/entreno-operaciones.js", "./logica/menu-operaciones.js", "./logica/menu-fechas.js", "./logica/despensa-operaciones.js",
+  "./logica/entreno-calculo.js", "./logica/entreno-plan.js", "./logica/entreno-sesion.js", "./logica/entreno-almacen.js", "./logica/entreno-operaciones.js", "./logica/menu-operaciones.js", "./logica/menu-fechas.js", "./logica/menu-en-uso.js", "./logica/despensa-operaciones.js",
   "./logica/informes.js", "./logica/comida-real.js", "./logica/entreno-importar.js", "./logica/periodo.js",
   "./logica/cuerpo-diario.js", "./logica/cuerpo-series.js", "./logica/mapa-corporal.js", "./logica/gimnasio.js",
   "./logica/buzon-avisos.js", "./logica/consentimientos.js", "./logica/zip.js", "./logica/xlsx.js",
   "./logica/exportacion.js", "./logica/versiones.js", "./logica/tamano-datos.js", "./logica/registro-errores.js", "./logica/sincro-sellos.js", "./logica/sincro-operaciones.js",
-  "./logica/sincro-cola.js", "./logica/sincro-motor.js", "./logica/datos-operaciones.js", "./logica/sincro-registro.js", "./logica/comidas-meses.js", "./logica/decisiones.js",
-  "./logica/grupos.js", "./logica/entorno-firebase.js",
+  "./logica/sincro-cola.js", "./logica/sincro-motor.js", "./logica/datos-operaciones.js", "./logica/apariencia-operaciones.js", "./logica/sincro-registro.js", "./logica/comidas-meses.js", "./logica/decisiones.js",
+  "./logica/grupos.js", "./logica/entorno-firebase.js", "./logica/pila-navegacion.js", "./logica/historia-pasos.js", "./logica/buscar-por-palabras.js", "./logica/gestos.js", "./logica/mas-usado.js", "./logica/inicio-disposicion.js", "./logica/avatar.js",
   "./adaptadores/react.js", "./adaptadores/react-dom-client.js", "./adaptadores/lucide-react.js",
 ];
 

@@ -18,9 +18,9 @@ import {
 } from "cuerpo-series";
 import { idDeConstructor } from "cuerpo-diario";
 import { PremiumRequiredNotice } from "../premium/premium.jsx";
-import { BackLink } from "../comun/tarjetas.jsx";
 import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
 import { TextoSuave, Chip } from "../entreno/comun.jsx";
+import { PieInformes } from "./pie-informes.jsx";
 import { AvisoMesesSinLeer } from "../entreno/ficha.jsx";
 import {
   useSerieCuerpo, GraficaMontada, Estrella, Chapa, Frase, Lectura, SelectorRango, Selector, textoPista, num, conUnidad,
@@ -163,7 +163,7 @@ function montajeDe(pregunta, serie) {
   return { pregunta: pregunta.id, forma: pregunta.forma, huecos: completarHuecos(pregunta.huecos, serie), periodo: pregunta.periodo || "semana", vista: "a", tiempo: false };
 }
 
-export function ConstructorView({ data, datos, premium, entreno, cuerpo, idioma, onGoPremium, navegar, params }) {
+export function ConstructorView({ data, datos, premium, entreno, cuerpo, idioma, onGoPremium, params }) {
   // Los meses de comidas solo se leen con premium (como en Informes).
   const { listo, serie, objetivos, esMujer, incompleto } = useSerieCuerpo({ data, datos: premium.active ? datos : null, entreno, cuerpo });
   const temas = TEMAS.filter((x) => x !== "ciclo" || esMujer);
@@ -176,16 +176,14 @@ export function ConstructorView({ data, datos, premium, entreno, cuerpo, idioma,
   // eslint-disable-next-line react-hooks/exhaustive-deps -- objetivos y lo que usa de entreno cambian con serie, que ya está; entreno es un objeto nuevo en cada pintada
   const resultado = useMemo(() => (montaje && listo ? calcularResultado(montaje, serie, objetivos, semanas, idioma, entreno) : null), [montaje, serie, semanas, idioma, listo]);
 
-  const volver = <BackLink label={t(idioma, "barra.informes")} onClick={() => navegar("cuerpo-informes")} />;
   if (!premium.active) {
     return (
       <div style={{ maxWidth: 480 }}>
-        {volver}
-        <PremiumRequiredNotice titulo={t(idioma, "cuerpo.informes.premiumTitulo")} texto={t(idioma, "cuerpo.informes.premiumTexto")} onGoPremium={onGoPremium} idioma={idioma} />
+        <PremiumRequiredNotice premium={premium} titulo={t(idioma, "cuerpo.informes.premiumTitulo")} texto={t(idioma, "cuerpo.informes.premiumTexto")} onGoPremium={onGoPremium} idioma={idioma} />
       </div>
     );
   }
-  if (!listo || !montaje) return <div>{volver}<TextoSuave>{t(idioma, "loading.cargando")}</TextoSuave></div>;
+  if (!listo || !montaje) return <TextoSuave>{t(idioma, "loading.cargando")}</TextoSuave>;
 
   const cambiar = (cambios) => { setSpec({ ...montaje, ...cambios }); setLectura(null); };
   const elegirTema = (x) => {
@@ -225,8 +223,6 @@ export function ConstructorView({ data, datos, premium, entreno, cuerpo, idioma,
 
   return (
     <div style={{ maxWidth: 520 }}>
-      {volver}
-      <TextoSuave style={{ marginBottom: 10 }}>{t(idioma, "cuerpo.cons.intro")}</TextoSuave>
       {incompleto && <AvisoMesesSinLeer idioma={idioma} clave="cuerpo.mesesSinLeer" />}
 
       {/* Temas y preguntas hechas */}
@@ -285,7 +281,7 @@ export function ConstructorView({ data, datos, premium, entreno, cuerpo, idioma,
         {resultado && resultado.aviso && <Frase frase={{ tipo: "nada", corto: t(idioma, "cuerpo.cons.ojo"), texto: resultado.aviso }} />}
         {resultado && <Frase frase={resultado.frase} />}
       </section>
-      <TextoSuave style={{ fontSize: 11.5, marginTop: 10 }}>{t(idioma, "cuerpo.inf.honestidad")}</TextoSuave>
+      <PieInformes idioma={idioma} />
     </div>
   );
 }

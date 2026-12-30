@@ -1,5 +1,5 @@
 // ---------- ui/estilos.js ----------
-// Tipografías de la interfaz, en un solo sitio. Hasta octubre de 2026 cada componente escribía el
+// Tipografías de la interfaz (y el estilo de lo que solo se oye), en un solo sitio. Hasta octubre de 2026 cada componente escribía el
 // valor a mano (la de texto aparecía unas 250 veces): cambiar de fuente obligaba a tocar decenas de
 // archivos. Los colores no están aquí porque ya son variables CSS de tema (--ink, --green...,
 // definidas en Shell, ui/marco/cabecera.jsx).
@@ -10,3 +10,6 @@
 export const FUENTE_TEXTO = "'Helvetica Neue', Arial, sans-serif";
 export const FUENTE_TITULOS = "Georgia, 'Times New Roman', serif";
 export const FUENTE_MONO = "'IBM Plex Mono', monospace";
+
+// Un texto que no se ve y que un lector de pantalla sí lee. No vale `display: none`, que lo esconde también para él.
+export const SOLO_LECTOR = { position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap" };

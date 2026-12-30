@@ -30,6 +30,10 @@ const PUBLICADA = process.env.WEB_PUBLICADA;
 const ORIGEN = PUBLICADA || `http://127.0.0.1:${PUERTO}`;
 const PYTHON = process.platform === "win32" ? "py -3" : "python3";
 const EN_CI = !!process.env.CI;
+// PARTE_APP («1/2», «2/2») lanza solo esa parte de las pruebas, que reparte Playwright por archivos: en GitHub, las de la app van en dos trabajos a la
+// vez (calidad.yml, «app»). Sin ella, todas, que es lo que se quiere en el ordenador. Mal escrita, para: lanzarlas todas sin decirlo escondería el fallo.
+const PARTE = process.env.PARTE_APP ? /^(\d+)\/(\d+)$/.exec(process.env.PARTE_APP) : undefined;
+if (PARTE === null) throw new Error(`PARTE_APP tiene que ser como «1/2», y es «${process.env.PARTE_APP}»`);
 
 // El servidor de Python, como el de .claude/launch.json (`python -m http.server`), con una sola diferencia: una cola de
 // espera de conexiones más larga. La de serie es de 5, y una página pide sus ~170 archivos por varias conexiones a la vez
@@ -56,6 +60,7 @@ export default defineConfig({
   // no se pierde casi nada.
   workers: 1,
   forbidOnly: EN_CI,
+  shard: PARTE && { current: Number(PARTE[1]), total: Number(PARTE[2]) },
   // El informe HTML también en el ordenador: es donde se ven los vídeos de las pruebas de la app
   // (`npx playwright show-report`).
   reporter: [["list"], ["html", { open: "never", outputFolder: "playwright-report" }]],

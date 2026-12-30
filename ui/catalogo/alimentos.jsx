@@ -11,16 +11,18 @@ import { mensajeErrorFuncion } from "../comun/errores.js";
 import { reducirFoto } from "../comun/reducir-foto.js";
 import { CATEGORIAS_ALIMENTOS } from "datos-iniciales";
 import { ModalShell, Field, inputStyle, ModalBtn, IconBtn } from "../comun/modal.jsx";
-import { SectionIntro, MacroPill } from "../comun/tarjetas.jsx";
+import { useHaCambiado } from "../comun/a-medias.js";
+import { MacroPill } from "../comun/tarjetas.jsx";
+import { useRecordado } from "../comun/recordado.js";
 import { emojiCarpeta } from "../despensa/piezas.jsx";
 import { BotonCompartir } from "../comun/compartir.jsx";
 import { FUENTE_TEXTO } from "../estilos.js";
 
 export function FoodsView({ foods, ingredients, onEdit, onNew, onDelete, onNewFromPhoto, idioma }) {
-  const [query, setQuery] = useState("");
-  // Igual que el menú lateral: cada categoría se expande de forma independiente, varias pueden
+  const [query, setQuery] = useRecordado("query", "");
+  // Cada categoría se expande de forma independiente, varias pueden
   // estar abiertas a la vez (no es un acordeón de "una sola a la vez").
-  const [expandido, setExpandido] = useState({});
+  const [expandido, setExpandido] = useRecordado("expandido", {});
   const fileInputRef = useRef(null);
 
   const usageCount = (foodId) => ingredients.filter((i) => i.foodId === foodId).length;
@@ -72,8 +74,6 @@ export function FoodsView({ foods, ingredients, onEdit, onNew, onDelete, onNewFr
 
   return (
     <>
-      <SectionIntro text={t(idioma, "foodsView.intro")} />
-
       <div style={{ position: "relative", marginBottom: 12 }}>
         <Search size={14} style={{ position: "absolute", left: 10, top: 11, color: "var(--ink-soft)" }} />
         <input
@@ -124,6 +124,7 @@ export function FoodsView({ foods, ingredients, onEdit, onNew, onDelete, onNewFr
           />
         )}
       </div>
+      <AvisoFotoAGoogle idioma={idioma} style={{ margin: "-6px 0 14px" }} />
       {errorFoto && (
         <div role="alert" style={{ fontFamily: FUENTE_TEXTO, fontSize: 12, color: "var(--rust)", margin: "-8px 0 14px" }}>
           {t(idioma, "foto.errorPreparar")}
@@ -266,6 +267,12 @@ function documentoCatalogo(foods, categorias, bucketKeyFor, idioma, formato) {
   };
 }
 
+// Que la foto sale del aparato hacia Google se dice antes de que salga: junto al botón que abre la cámara, y otra vez encima del que la envía, que
+// también sirve para volver a leerla. Es un aviso de privacidad: siempre escrito (documentacion/navegacion.md, «Las explicaciones»).
+function AvisoFotoAGoogle({ idioma, style }) {
+  return <p style={{ fontFamily: FUENTE_TEXTO, fontSize: 11.5, lineHeight: 1.5, color: "var(--ink-soft)", ...style }}>{t(idioma, "foodsView.fotoAGoogle")}</p>;
+}
+
 export function FoodEditModal({ state, onClose, onSave, idioma }) {
   const existing = state.food;
   const [name, setName] = useState(existing ? existing.name : "");
@@ -339,8 +346,10 @@ export function FoodEditModal({ state, onClose, onSave, idioma }) {
     });
   }
 
+  // La foto de la etiqueta, también antes de analizarla: habría que repetirla.
+  const haCambiado = useHaCambiado([name, categoria, emoji, kcal, prot, fat, carb, grasaSaturada, azucares, fibra, sal, fuente]);
   return (
-    <ModalShell onClose={onClose} title={state.mode === "new" ? t(idioma, "foodEditModal.nuevoAlimento") : t(idioma, "foodEditModal.editarAlimento")}>
+    <ModalShell onClose={onClose} hayCambios={haCambiado || !!state.photo} title={state.mode === "new" ? t(idioma, "foodEditModal.nuevoAlimento") : t(idioma, "foodEditModal.editarAlimento")}>
       {state.photo && (
         <div style={{ marginBottom: 14 }}>
           <img
@@ -351,6 +360,7 @@ export function FoodEditModal({ state, onClose, onSave, idioma }) {
 
           {canAnalyze ? (
             <>
+              <AvisoFotoAGoogle idioma={idioma} style={{ margin: "8px 0 0" }} />
               <button
                 onClick={handleAnalyze}
                 disabled={analyzing}

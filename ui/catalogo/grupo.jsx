@@ -13,6 +13,7 @@ import React, { useState, useRef } from "react";
 import { t } from "i18n";
 import { estadoEditorGrupo, platosDelGrupo, totalesDeLaSemana, esNumeroDeVeces, VECES_MIN, VECES_MAX, TOPE_SEMANA } from "grupos";
 import { ModalShell, Field, inputStyle, ModalBtn } from "../comun/modal.jsx";
+import { useHaCambiado } from "../comun/a-medias.js";
 import { FUENTE_TEXTO } from "../estilos.js";
 
 // El nombre de un grupo, para todo sitio que lo enseña (tarjeta, ventana de la frecuencia, editor, aviso de borrar). El de
@@ -117,8 +118,9 @@ export function GroupEditModal({ state, data, onClose, onSave, idioma }) {
     </label>
   );
 
+  const hayCambios = useHaCambiado([name, veces, semanal, campos]);
   return (
-    <ModalShell onClose={onClose} title={t(idioma, nuevo ? "grupoModal.tituloNuevo" : "grupoModal.tituloEditar")}>
+    <ModalShell onClose={onClose} hayCambios={hayCambios} title={t(idioma, nuevo ? "grupoModal.tituloNuevo" : "grupoModal.tituloEditar")}>
       <Field label={t(idioma, "grupoModal.nombre")}>
         <input autoFocus value={name} onChange={(e) => setName(e.target.value)} style={inputStyle} placeholder={t(idioma, "grupoModal.nombrePlaceholder")} />
       </Field>

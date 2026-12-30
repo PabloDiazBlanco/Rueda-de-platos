@@ -31,8 +31,8 @@ por el que se pasea, importar entrenos de otras apps, exportación), sueño, pas
 mensual de nutrición y entreno. Un plan premium (2,99 €/mes, con Stripe) añade lo que tiene coste de
 servidor o valor claramente extra: seguimiento de peso (con su báscula), lector de etiquetas por foto,
 «¿Qué cocino?» (recetas con lo que hay en casa) y los informes cruzados y el constructor de preguntas de
-entreno, comida, peso, sueño y ciclo. La app se organiza en tres áreas — FoodDraft (nutrición), FitDraft
-(entreno) y Cuerpo —, cada una con su barra inferior. La interfaz está disponible en español, inglés,
+entreno, comida, peso, sueño y ciclo. La app abre en un inicio como el de un móvil, con sus iconos y tres
+carpetas: Nutrición, FitDraft (entreno) y Cuerpo. La interfaz está disponible en español, inglés,
 catalán, gallego y euskera.
 
 La idea de fondo — por qué existe, qué papel juega la ciencia en cada decisión de diseño — está
@@ -83,12 +83,13 @@ Rueda-de-platos/
 │
 ├── ui/                              la interfaz (React), un archivo por pantalla o pieza
 │   ├── archivos.json                  lista de archivos de ui/ (cargador + modo sin conexión)
-│   ├── estilos.js, pantallas.jsx      tipografías; tabla destino → pantalla
+│   ├── estilos.js, pantallas.jsx      tipografías; tabla destino → pantalla (por áreas, en pantallas/)
 │   ├── estado/                        hooks: datos, menú, catálogo, perfil, peso, despensa, entreno, cuerpo
-│   ├── comun/                         piezas reutilizadas (modal, compartir, mapa corporal, avatar...)
-│   ├── marco/                         Shell, cabecera, menú lateral, barra inferior de cristal y
-│   │                                  navegacion.js (áreas FoodDraft · FitDraft · Cuerpo)
-│   └── menu/, catalogo/, perfil/, onboarding/, peso/, premium/, ajustes/, despensa/, entreno/, cuerpo/
+│   ├── comun/                         piezas reutilizadas (modal, compartir, mapa corporal...)
+│   ├── avatar/                        el muñeco de cada persona, y la pantalla para elegirlo
+│   ├── marco/                         Shell, cabecera, barra de abajo y navegacion.js (pantallas, iconos y barras)
+│   ├── inicio/                        el inicio: iconos, carpetas y sus dibujos
+│   └── menu/, catalogo/, perfil/, onboarding/, peso/, premium/, ajustes/, despensa/, entreno/, cuerpo/, informes/
 │
 ├── logica/                          lógica de negocio, sin JSX ni React
 │   ├── comun.js, macros.js, seleccion.js         utilidades, macros por alimento, sorteo ponderado
@@ -101,6 +102,7 @@ Rueda-de-platos/
 │   ├── datos-iniciales.js, cuestionario.js       catálogo base; cuestionario del alta
 │   ├── migraciones.js                            migrateData (datos de versiones anteriores)
 │   ├── despensa.js, lista-compra-neta.js         lo que hay en casa; lista de la compra neta
+│   ├── menu-en-uso.js                            de qué menú abre Compra la lista
 │   ├── nevera.js                                 dónde va cada cosa en la nevera dibujada
 │   ├── entreno-ejercicios.js, entreno-nombres.js biblioteca de 80 ejercicios y sus nombres
 │   ├── entreno-calculo.js, entreno-sesion.js     1RM, volumen, récords; el entreno en curso

@@ -117,13 +117,13 @@ export async function crearCuentaVerificada() {
 }
 
 // Premium, como lo deja el webhook de Stripe: `users/<uid>` → `premium.active: true` (solo lo escriben las funciones; aquí,
-// el administrador del emulador). La app lo escucha en vivo (`window.subscribePremiumStatus`): no hace falta recargar.
-export async function darPremium(uid) {
+// el administrador del emulador). La app lo escucha en vivo (`window.subscribePremiumStatus`): no hace falta recargar. `activo: false`, al cancelar.
+export async function darPremium(uid, activo = true) {
   await json(
     await pedir(`${DOCUMENTOS}/users/${uid}?updateMask.fieldPaths=premium`, {
       method: "PATCH",
       headers: COMO_ADMINISTRADOR,
-      body: JSON.stringify({ fields: { premium: { mapValue: { fields: { active: { booleanValue: true } } } } } }),
+      body: JSON.stringify({ fields: { premium: { mapValue: { fields: { active: { booleanValue: activo } } } } } }),
     }),
     "Dar premium en el emulador"
   );
@@ -365,6 +365,23 @@ export function avisosDeError(pagina) {
   return avisos;
 }
 
+// Las funciones de la app van al emulador de funciones (127.0.0.1:5001, firebase.json), que aquí no está en marcha: la llamada a `nombre` se
+// contesta desde la prueba, con `resultado(datos)`. Una función «callable» es un POST con `{ data }` que responde `{ result }`; el navegador
+// pregunta antes si puede (CORS, un OPTIONS), y se le dice que sí. Devuelve lo que se va pidiendo.
+export async function contestarFuncion(pagina, nombre, resultado) {
+  const pedidos = [];
+  await pagina.route(`http://127.0.0.1:5001/${PROYECTO}/*/${nombre}`, async (ruta) => {
+    const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "POST, OPTIONS" };
+    if (ruta.request().method() === "OPTIONS") return ruta.fulfill({ status: 204, headers: cors });
+    const { data } = ruta.request().postDataJSON();
+    pedidos.push(data);
+    return ruta.fulfill({
+      status: 200, headers: { ...cors, "Content-Type": "application/json" }, body: JSON.stringify({ result: resultado(data) }),
+    });
+  });
+  return pedidos;
+}
+
 // ---------- La app, como la usa una persona ----------
 
 // Un botón por su texto exacto, como lo lee una persona.
@@ -380,8 +397,8 @@ export async function entrar(pagina, cuenta) {
   await boton(pagina, "Iniciar sesión").click();
 }
 
-// La app abierta y cargada (con sesión y el alta hecha): el botón del menú lateral de la cabecera.
-export const enLaApp = (pagina) => expect(pagina.getByRole("button", { name: "Abrir menú" })).toBeVisible({ timeout: ABRE_EN });
+// La app abierta y cargada (con sesión y el alta hecha): la cabecera con el título de la pantalla.
+export const enLaApp = (pagina) => expect(pagina.getByRole("banner").getByRole("heading", { level: 1 })).toBeVisible({ timeout: ABRE_EN });
 
 // Deja una pestaña como la de un aparato donde la app ya se ha abierto antes, para poder recargarla sin conexión: la
 // recarga una vez con conexión cuando el service worker ya la controla. El service worker (sw.js) guarda cada archivo al
@@ -446,7 +463,8 @@ const enElPaso = (pagina, n) => expect(pagina.getByText(new RegExp(`Paso ${n} de
 // El alta entera por la interfaz, como una cuenta nueva: «Antes de empezar», el asistente de perfil y el cuestionario
 // del catálogo, con lo justo para que el menú tenga de todo (dos proteínas, un carbohidrato, una verdura, una grasa y
 // tostadas en el desayuno y la merienda), y la bienvenida de la primera vez («Vamos allá»). Acaba en la app.
-export async function hacerAlta(pagina) {
+// `enLaBienvenida`: lo que se hace con ella a la vista, antes de cerrarla.
+export async function hacerAlta(pagina, { enLaBienvenida = async () => {} } = {}) {
   await expect(pagina.getByText("Antes de empezar")).toBeVisible({ timeout: ABRE_EN });
   await pagina.getByPlaceholder("Ej: 1995").fill("1990");
   await pagina.getByRole("checkbox", { name: /acepto los términos de uso/ }).check();
@@ -489,29 +507,77 @@ export async function hacerAlta(pagina) {
   await boton(pagina, "Entrar en FoodDraft").click();
 
   // La bienvenida de la primera vez sale cuando el servidor confirma el alta (uno o dos segundos).
+  await expect(boton(pagina, "Vamos allá")).toBeVisible();
+  await enLaBienvenida();
   await boton(pagina, "Vamos allá").click();
   await expect(boton(pagina, "Vamos allá")).toBeHidden();
 }
 
-// Una pantalla del menú lateral (☰), por su nombre: «Menú completo», «Ajustes»... El menú lateral solo trae desplegado el
-// grupo del área en la que se está (ui/marco/menu-lateral.jsx): desde Ajustes, «Menú completo» está dentro de «FoodDraft»,
-// plegado. Si la pantalla no se ve, se despliegan los grupos plegados («Mostrar opciones») de uno en uno hasta que salga,
-// como haría una persona, sin abrir más de los necesarios (con todos abiertos, un nombre podría salir dos veces). Se busca
-// solo dentro del menú (la caja de su botón «Cerrar menú»): la barra de abajo tiene pestañas con los mismos nombres
-// («Alimentos», «Rutinas»...), detrás del velo del menú (15b-3b).
-export async function irA(pagina, pantalla) {
-  await pagina.getByRole("button", { name: "Abrir menú" }).click();
-  const menu = pagina.getByRole("button", { name: "Cerrar menú", exact: true }).locator("xpath=..");
-  const destino = menu.getByRole("button", { name: pantalla, exact: true });
-  const plegados = menu.getByRole("button", { name: "Mostrar opciones", exact: true });
-  // El menú está abierto cuando se ven las flechas de sus grupos (abiertas o plegadas).
-  await expect(menu.getByRole("button", { name: /^(Mostrar|Ocultar) opciones$/ }).first()).toBeVisible();
-  while (!(await destino.isVisible()) && (await plegados.count()) > 0) await plegados.first().click();
-  await destino.click();
+// El muñeco que se guarda al estrenar el perfil (logica/avatar.js): lo lleva toda cuenta nueva.
+export const MUNECO_DE_SERIE = { piel: "morena", corte: "media-melena", tipo: "rizado", colorPelo: "negro", cara: ["gafas"], ropa: "sudadera", colorRopa: "verde" };
+
+// Una cuenta nueva, con el alta hecha, en un aparato de ese tamaño.
+export async function cuentaNueva(aparatos, viewport, opciones = {}) {
+  const cuenta = await crearCuentaVerificada();
+  const a = await (await aparatos.abrir("A", { viewport, ...opciones })).pestana();
+  await entrar(a, cuenta);
+  await hacerAlta(a);
+  return { cuenta, a };
 }
 
-// El indicador de guardado de la cabecera («Guardado», «Guardando…», «Se guardará al volver la conexión»...).
-export const indicadorGuardado = (pagina) => pagina.getByRole("status");
+// Una pantalla por su nombre, «Menú completo», «Ajustes»..., como la abriría una persona desde cualquier sitio: la casita, su carpeta si está en
+// una, su icono y, si no tiene icono propio, la pantalla de la que cuelga y su tarjeta. Solo aquí se sabe por dónde se llega a cada una.
+const EN_UNA_CARPETA = {
+  "Menús": "Nutrición", "¿Qué tengo?": "Nutrición", "Compra": "Nutrición", "¿Qué cocino?": "Nutrición", "Platos": "Nutrición", "Combinaciones": "Nutrición", "Catálogo": "Nutrición",
+  "Entrenar": "FitDraft", "Rutinas": "FitDraft", "Ejercicios": "FitDraft", "Historial": "FitDraft", "Progreso": "FitDraft",
+  "Peso": "Cuerpo", "Sueño": "Cuerpo", "Pasos": "Cuerpo",
+};
+const EN_UNA_TARJETA = {
+  "Menú completo": "Menús", "Menú simple": "Menús", "Macros": "Platos", "Comidas especiales": "Platos", "Limpieza y casa": "Compra",
+  "Carbohidratos": "Macros", "Verduras": "Macros",
+  "Nutrición": "Informes", "Entreno": "Informes", "Cruzados": "Informes",
+  "Tus datos": "Perfil", "Objetivo y actividad": "Perfil", "Tus objetivos": "Perfil", "Reparto de comidas": "Perfil", "Tus etapas": "Perfil",
+  "Compartir la app": "Ayuda",
+};
+const literal = (texto) => texto.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+// Un icono del inicio o una pestaña. Su nombre puede llevar más detrás: «Peso, premium», «¿Qué tengo?, hay algo que se acaba».
+export const icono = (contenedor, nombre) => contenedor.getByRole("button", { name: new RegExp(`^${literal(nombre)}(,|$)`) });
+export const casita = (pagina) => boton(pagina, "Ir al inicio");
+export const abrirCarpeta = (pagina, nombre) => boton(pagina, new RegExp(`^${literal(nombre)}, carpeta`)).click();
+
+// `sinGuardar`: en la pantalla de la que se sale hay algo a medias. Se comprueba que la app pregunta, y se sale.
+export async function irA(pagina, pantalla, { sinGuardar = false } = {}) {
+  const raiz = EN_UNA_TARJETA[pantalla];
+  if (raiz) {
+    await irA(pagina, raiz, { sinGuardar });
+    // El nombre del botón de una tarjeta lleva también su dibujo o su descripción: vale con que contenga el de la pantalla.
+    await pagina.getByRole("main").getByRole("button", { name: new RegExp(literal(pantalla)) }).click();
+    return;
+  }
+  await enLaApp(pagina);
+  if (await casita(pagina).isVisible()) await casita(pagina).click();
+  if (sinGuardar) await salirSinGuardar(pagina);
+  const carpeta = EN_UNA_CARPETA[pantalla];
+  if (carpeta) await abrirCarpeta(pagina, carpeta);
+  await icono(carpeta ? pagina.getByRole("dialog", { name: carpeta, exact: true }) : pagina, pantalla).click();
+}
+
+// Un apartado de Ajustes, por el nombre de su fila en la portada («Mi cuenta», «Privacidad y políticas»...).
+export async function irAAjuste(pagina, apartado) {
+  await irA(pagina, "Ajustes");
+  // Detrás del nombre va lo que hay puesto: «Idioma Español».
+  await pagina.getByRole("main").getByRole("button", { name: new RegExp(`^${literal(apartado)}`) }).click();
+}
+
+// Al irse de una pantalla con algo a medias, la app pregunta. Aquí se comprueba que lo hace, y se sale.
+export async function salirSinGuardar(pagina) {
+  await expect(pagina.getByText("¿Salir sin guardar?", { exact: true })).toBeVisible();
+  await boton(pagina, "Salir").click();
+}
+
+// El indicador de guardado de la cabecera («Guardado», «Guardando…», «Se guardará al volver la conexión»...). Se busca en ella: el inicio tiene otro
+// estado, el que cuenta a un lector de pantalla lo que pasa al ordenar los iconos (vacío mientras no se ordena; ui/inicio/ordenar.jsx).
+export const indicadorGuardado = (pagina) => pagina.getByRole("banner").getByRole("status");
 
 // Los cambios que esperan en la cola del aparato (`fooddraft:pendientes:<uid>` en su localStorage; documentacion/
 // sincronizacion.md, «La cola del aparato»), como `{ op, args }`. «Se guardará al volver la conexión» sale en cuanto el
@@ -566,7 +632,7 @@ export async function cerrarVentana(pagina) {
 // Ajustes → Privacidad → «Descargar una copia de mis datos»: espera a la descarga y devuelve los archivos del ZIP
 // (`{ nombre: Buffer }`).
 export async function descargarMisDatos(pagina) {
-  await irA(pagina, "Ajustes");
+  await irAAjuste(pagina, "Privacidad y políticas");
   const descarga = pagina.waitForEvent("download");
   await boton(pagina, "Descargar una copia de mis datos").click();
   const archivo = await (await descarga).path();

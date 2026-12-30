@@ -62,7 +62,8 @@ casos (`logica/datos-operaciones.js`, abajo, «Las operaciones de data-v1»), si
 | `logica/versiones.js` | `protegerVersiones` envuelve también `transaccion` y `escuchar` (versión y pausa de «Eliminar cuenta», abajo) |
 | `logica/cuerpo-diario.js` | Las primeras claves y operaciones del registro (`CLAVES_CUERPO`, `OPERACIONES_CUERPO`): sueño, pasos y favoritos |
 | `logica/datos-operaciones.js` | Las de `data-v1` (`CLAVES_DATOS`, `OPERACIONES_DATOS`), su migración y su poda, y lo que manda cada pantalla (`cambiosParaEditar` y las `op…`, con `cambiosEntre`, `argsPonerPesada` y `argsCerrarCiclo`) |
-| `logica/sincro-registro.js` | El registro de la app (`registroDeLaApp`): las áreas que van por el motor (`AREAS_DEL_MOTOR`: Cuerpo, `data-v1` y el entreno), juntas sin que un nombre repetido tape a otro (`juntarAreas`, lanza; también si una clave fija encaja en un patrón). Lo crea `auth-bootstrap.jsx` y lo usa `validacion/` tal cual |
+| `logica/apariencia-operaciones.js` | Las de cómo ha puesto cada persona su inicio y su muñeco (`editarApariencia`, `estrenarAspecto`), que también escriben en `data-v1`. Abajo, «La apariencia» |
+| `logica/sincro-registro.js` | El registro de la app (`registroDeLaApp`): las áreas que van por el motor (`AREAS_DEL_MOTOR`: Cuerpo, `data-v1`, la apariencia del inicio, el entreno, los menús, la despensa, las comidas por meses y el período), juntas sin que un nombre repetido tape a otro (`juntarAreas`, lanza; también si una clave fija encaja en un patrón). Lo crea `auth-bootstrap.jsx` y lo usa `validacion/` tal cual |
 | `logica/menu-operaciones.js` | Las de los menús (`CLAVES_MENUS`, `OPERACIONES_MENUS`): generar, deshacer y las raciones de un hueco, su migración (`migrarMenu`, `migrarHistorial`), el menú actual (`entradaActual`) y lo que manda cada pantalla (`opGenerar`, `opDeshacer`, `opHueco`). Abajo, «Los menús en el motor (S4a)» |
 | `logica/despensa-operaciones.js` | Las de la despensa (`CLAVES_DESPENSA`, `OPERACIONES_DESPENSA`): recuentos y movimientos, la compra, la confirmación, la limpieza, y las tres que tocan también `data-v1` (marcar y desmarcar una comida, borrar un alimento); su migración determinista, su poda y su `selloMaximo`, y lo que manda cada pantalla. Abajo, «La despensa en el motor (S4b)» |
 | `logica/comidas-meses.js` | Las comidas hechas por meses (S5): la clave del mes con plantilla (`PATRONES_COMIDAS`), su migración, las operaciones de comidas (con `data-v1` en la versión 1, en él; con la 2, en el mes), juntar los dos sitios (`fusionarComidas`, `juntarLegado`), la mudanza (`pasarComidasAMeses`, directa) y qué meses leer. Conectado desde S5b (el registro, la despensa, `useDatos`, la descarga). Abajo, «Las comidas por meses (S5a)» y «… en la app (S5b)» |
@@ -123,7 +124,8 @@ camino de antes (`window.storage.set`) para esas claves.
      pantalla), cada uno con su sello; los objetos únicos de la cuenta (el perfil, los ajustes) se crean al editarlos si
      faltan;
    - **cada dato cambiado lleva el sello** de la operación (`gana` y `conSello`), y **toda operación deja marca**,
-     también al quitar (el sello del dato quitado se queda): es lo que deja saber si una foto ya la contiene;
+     también al quitar (el sello del dato quitado se queda): es lo que deja saber si una foto ya la contiene. Una no lo
+     deja, `estrenarAspecto`, y abajo se cuenta por qué puede («La apariencia»);
    - **resultado**: `aplicada`; `hecha` si no cambia nada (ya hecha, superada, lo quitado ya no está); `descartada`
      **solo** si se edita algo que de verdad ya no existe (sale el aviso de D-R4-2);
    - respetan las versiones y conservan lo que no conocen; **nunca se quitan ni cambian de significado** (la cola puede
@@ -169,7 +171,7 @@ deciden como hoy: `cambiosEntre` (solo lo cambiado desde que se abrió la pantal
 
 | Hoy (`setData` en `ui/estado/`) | Operación | Lo que cambia con el motor |
 |---|---|---|
-| `savePerfil` (Perfil, Actividad diaria, Reparto, Ajustes) | `editarPerfil {cambios, quitar?, anio, fecha?}` | Solo los campos cambiados, cada uno con su sello; crea el perfil si falta. Cambiar de fase pone la calibración a 0 siempre; la calibración de la pantalla se ignora. No toca `perfilOnboardingDone` (no terminaría el «Repetir el cuestionario» del otro aparato) |
+| `savePerfil` (Tus datos, Objetivo y actividad, Reparto, Ajustes) | `editarPerfil {cambios, quitar?, anio, fecha?}` | Solo los campos cambiados, cada uno con su sello; crea el perfil si falta. Cambiar de fase pone la calibración a 0 siempre; la calibración de la pantalla se ignora. No toca `perfilOnboardingDone` (no terminaría el «Repetir el cuestionario» del otro aparato) |
 | `guardarPerfilInicial` | `guardarPerfilInicial {perfil, anio, fecha?}` | Solo si no hay perfil; si ya lo puso otro aparato, descartada |
 | — (nueva) | `ponerDecisionesAlDia {fecha, zona?}` | El historial de decisiones al día con lo que ya hay, y la zona del aparato con su sello (`decisiones.zona`). No cambia ninguna decisión. Con el alta sin terminar, o sin nada que apuntar, hecha |
 | `skipPerfil` · `saltarCatalogoOnboarding` | `saltarPerfil {}` · `saltarCatalogoAlta {}` | Solo con el alta en marcha (saltar el perfil, además, sin perfil); si no, no hacen nada (no se pierde nada) |
@@ -199,6 +201,35 @@ la app. No es un fallo.
 `migrateData` no cambia lo que recibe y no vuelve a poner lo que la persona quitó con el motor (arriba); sin `_sellos` (lo de
 siempre) hace exactamente lo mismo que antes. Una cuenta sin `data-v1` en el servidor parte de `datosNuevos()` (lo mismo con
 que empieza hoy `useDatos`, ya migrado): la primera operación lo crea.
+
+### La apariencia (`apariencia`)
+
+`editarApariencia { cambios }` (`logica/apariencia-operaciones.js`) lleva los campos que cambian (`orden`, `fondo`, `aspecto`), cada uno entero y con su sello
+(`apariencia.fondo`):
+- **El fondo de un aparato y el orden de otro se quedan los dos.** Si los dos ordenan, se queda entero el orden del último: mezclar dos daría uno que no
+  ha hecho nadie.
+- **El muñeco también va entero** (`opAspecto`): si lo cambian dos aparatos a la vez se queda el del último, y no uno mezclado que no ha elegido nadie.
+- **Cada movimiento es una operación** (`opOrdenar`) con el orden entero que queda, calculado sobre lo que el aparato tiene en ese momento. Varios seguidos
+  sin conexión esperan como uno solo.
+- **`null` es «lo volvió a poner como estaba»**, y no lo mismo que quitar el campo: deja su sello, y así no lo deshace un cambio más viejo que llegue
+  después. Para saber si hay algo que mandar, los dos cuentan igual (`opApariencia`): quien no ha cambiado nada no escribe nada.
+- **«Volver a como estaba» manda los dos campos a `null` en cuanto haya uno que quitar** (`opInicioDeSerie`), también el que en ese aparato ya está de
+  serie: si otro lo había cambiado antes sin conexión, sin ese sello aparecería al rato. Lo que se cambie después, gana.
+- **Un campo que esta copia no conoce se guarda sin mirarlo**: lo manda otra pestaña con una versión más nueva, que comparte la cola. Los que sí conoce
+  se apartan si no tienen su forma.
+- No pasa por `conPerfil`: ni crea un perfil ni apunta decisiones.
+
+`estrenarAspecto { aspecto }` guarda el muñeco de serie de quien crea su perfil. Va detrás de `guardarPerfilInicial`, o del primer `editarPerfil` si no había
+perfil. Son dos operaciones, y no una que haga las dos cosas, porque una ya publicada no cambia de significado.
+- **Cede ante cualquiera que se haya elegido.** Solo lo pone si no hay `apariencia.aspecto`, ni `perfil.avatar`, ni sello de `apariencia.aspecto`; si no, `hecha`,
+  sin aviso. **Lo mira al aplicarse, y no al mandarla**: quien crea su perfil sin conexión no sabe si en otro aparato ya se eligió uno, ni si allí ya hay un
+  perfil. En ese caso `guardarPerfilInicial` se descarta al llegar, pero la del muñeco llega igual.
+- **No deja sello**, que es saltarse la regla de arriba. Con él, el de serie ganaría a uno elegido antes sin conexión que llega después, y no lo ha elegido
+  nadie. Lo que hace el sello en las demás, aquí lo hace el propio muñeco: si se repite (se perdió la respuesta, dos pestañas, una recarga) ya encuentra uno
+  puesto y es `hecha`; y una foto del servidor ya la contiene en cuanto trae un muñeco, el suyo u otro, así que sale de la cola sin ningún «repensarse».
+  **Vale mientras nada quite el muñeco.** Lo que un día lo quite tiene que dejar su sello, como todo lo que se quita: con él tampoco vuelve.
+- **No declara qué dato pone** (`datos`): al compactar la cola quitaría de ella un muñeco elegido que aún no ha salido, y luego podría no poner nada.
+- Los casos, con dos aparatos en los dos órdenes, en `validacion/avatar-estreno-pruebas.js`.
 
 ### El historial de decisiones (`decisiones`)
 
@@ -252,7 +283,7 @@ Qué guarda y con qué fecha: `diccionario-datos.md`, 5.7. Las reglas, en `logic
   si se comparara con lo que se ve ahora, guardar devolvería a lo de antes lo que otro aparato haya cambiado entretanto en
   los campos que aquí no se han tocado (§5.3 del diseño). Por eso `cambiosParaEditar(antes, despues, actual)` manda solo lo
   que la pantalla ha cambiado **desde su copia** y que además **no es ya lo que se ve**. Quién pasa qué:
-  - Perfil, Actividad diaria y Reparto de comidas: la copia del perfil de cuando se abrió la pantalla (`useRef`), que pasa a
+  - Tus datos, Objetivo y actividad y Reparto de comidas (`useGuardarPerfil`, `ui/perfil/guardar.jsx`): la copia del perfil de cuando se abrió la pantalla, que pasa a
     ser lo guardado tras guardar bien;
   - Ajustes: el mismo `perfil` que extiende (`onSave({ ...perfil, campo }, perfil)`), también tras esperar el permiso de
     las notificaciones (si entretanto llega un cambio de otro aparato, ese `perfil` ya es viejo);
@@ -635,7 +666,7 @@ S5b conecta lo de S5a. Desde entonces **`data-v1` está en la versión 2** y las
   vieja). Mientras no se hace, todo sigue como antes, en el legado. La persona no nota nada. Una cuenta nueva no la necesita.
 - **Las pantallas**:
   - **Menú completo**: «Completada hoy» y «Hecha» salen de `data.comidasCompletadas`, con los meses del menú en uso;
-  - **Resumen mensual** (`ui/peso/resumen-mensual.jsx`): hasta tener la foto del mes elegido dice «Cargando…»; si no se puede
+  - **Informes → Nutrición** (`ui/informes/nutricion.jsx`): hasta tener la foto del mes elegido dice «Cargando…»; si no se puede
     leer, `cuerpo.resumen.mesSinLeer` (5 idiomas, D3) en vez de un 0 inventado. El recuadro de las comidas y la gráfica salen solo
     con el mes listo;
   - **informes y constructor** (`useSerieCuerpo`, `ui/cuerpo/graficas.jsx`): con premium, leen una vez los meses de la ventana de
@@ -941,7 +972,7 @@ S5b conecta lo de S5a. Desde entonces **`data-v1` está en la versión 2** y las
     vez) saca el aviso de D-R4-2, cuyo texto («lo que editabas se había borrado en otro dispositivo») no encaja del todo
     con el alta. Cambiarlo es un texto nuevo: decisión de Pablo, apuntada. Lo mismo, en menor medida, con una marca de la
     lista de un menú que el otro aparato ha sustituido («borrado»);
-  - un formulario abierto (Perfil, Actividad diaria, Reparto de comidas, un editor del catálogo) no se pone al día con lo
+  - un formulario abierto (Tus datos, Objetivo y actividad, Reparto de comidas, un editor del catálogo) no se pone al día con lo
     que llega de otro aparato mientras está abierto: enseña lo de cuando se abrió, aunque no lo pisa al guardar;
   - **resuelto en S5b**: `comidasCompletadas` y sus sellos crecían dentro de `data-v1` (~190 KB al año con los sellos podados);
     desde S5b van a un documento por mes (arriba, «Las comidas por meses en la app (S5b)»);

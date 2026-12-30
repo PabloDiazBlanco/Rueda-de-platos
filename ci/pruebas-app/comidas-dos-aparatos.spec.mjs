@@ -5,7 +5,7 @@
 // - S5, prueba 2: marcar en A y verlo en B sin recargar; desmarcar en B y que se quite en A;
 // - S5, prueba 3: marcar en A sin conexión («Se guardará al volver la conexión»), que B no la vea, cerrar la pestaña de
 //   A, abrir otra con conexión y que la marca salga sola y llegue a B;
-// - S5, prueba 4: un mes que no es ni el actual ni el anterior en Resúmenes (sus cifras, leídas del servidor), otro sin
+// - S5, prueba 4: un mes que no es ni el actual ni el anterior en Informes → Nutrición (sus cifras, leídas del servidor), otro sin
 //   conexión (el aviso, nunca un 0, y las cifras solas al volver la red), y «Descargar mis datos» con los meses;
 // - S2b, prueba 4, paso 4: A sin conexión marca la Cena y B la Comida del mismo día: al volver la conexión, las dos.
 //   (Los pasos 1-3 de esa prueba son la 2 de S5.)
@@ -186,7 +186,7 @@ function mesDeHace(n) {
   return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, "0")}`;
 }
 
-test("S5, prueba 4: un mes que no es el actual ni el anterior en Resúmenes, también sin conexión, y la descarga", async ({ aparatos }) => {
+test("S5, prueba 4: un mes que no es el actual ni el anterior en Informes → Nutrición, también sin conexión, y la descarga", async ({ aparatos }) => {
   const { cuenta, a, B, b } = await preparar(aparatos);
   const NO_SE_HA_PODIDO_LEER = "No se han podido leer las comidas de este mes (suele ser la conexión).";
   const mesAnterior = boton(b, "Mes anterior");
@@ -205,10 +205,9 @@ test("S5, prueba 4: un mes que no es el actual ni el anterior en Resúmenes, tam
   await expect(botonMarcar(a)).toHaveText(MARCADA);
   await expect.poll(() => marcadasHoyEnElEmulador(cuenta.uid), { timeout: LLEGA_EN }).toEqual(["Comida"]);
 
-  // 1. B: Resúmenes → Nutrición, y con la flecha, el mes de hace dos (ni el actual ni el anterior, que la app tiene
+  // 1. B: Informes → Nutrición, y con la flecha, el mes de hace dos (ni el actual ni el anterior, que la app tiene
   //    siempre). Sus cifras, leídas del servidor: la Comida del día 15. Sin el aviso.
-  await irA(b, "Resúmenes");
-  await boton(b, "Nutrición").click();
+  await irA(b, "Nutrición");
   await mesAnterior.click();
   await mesAnterior.click();
   await expect(comidasDelMes).toHaveText(/^1 de /, { timeout: LLEGA_EN });

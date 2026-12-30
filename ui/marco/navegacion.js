@@ -1,155 +1,215 @@
 // ---------- ui/marco/navegacion.js ----------
-// Descripción de la navegación por áreas («muchas aplicaciones en una», octubre de 2026). La app se
-// reparte en tres áreas — FoodDraft (nutrición), FitDraft (entreno) y Cuerpo — más una zona común sin área
-// (Compartir, Ayuda, Documentos, Premium, Ajustes, Perfil). Cada área tiene:
-// - `pestanas`: lo principal, a una mano, en su barra inferior flotante (ui/marco/barra-inferior.jsx).
-//   Cada pestaña tiene un destino raíz y la lista de destinos que «cuelgan» de ella (`incluye`), que
-//   sirve para resaltarla y para saber en qué área está una pantalla cualquiera.
-// - `menu`: todas sus funciones, en el orden en que salen bajo su nombre en el menú lateral
-//   (ui/marco/menu-lateral.jsx).
-// Los destinos son los mismos `tab` de siempre (las claves de PANTALLAS en ui/pantallas.jsx): esta
-// descripción no cambia ninguna pantalla por dentro, solo dice dónde cae cada una.
+// La descripción de la navegación, en un solo sitio: ninguna pantalla sabe a dónde se vuelve desde ella ni en qué barra está. Solo datos y
+// consultas, sin JSX y sin importar nada: este módulo se lee al cargarse, y la regla del cargador es no usar al cargar un módulo nada de otro
+// archivo de ui/ que forme ciclo (CLAUDE.md, «Al escribir en `ui/`»). Los textos son claves de logica/i18n.js. Las tablas:
+// - `DESTINOS_NAV`: de cada pantalla (las claves de PANTALLAS, ui/pantallas.jsx), su título y dónde cae.
+// - `ICONOS`: todo lo que se puede tocar para ir a un sitio, con su dibujo: los iconos del inicio y de sus carpetas y las pestañas de las barras.
+// - `BARRAS`: qué iconos son las pestañas de cada barra de abajo (ui/marco/barra-inferior.jsx).
+// - `DE_SERIE`: qué hay en el inicio, dentro de cada carpeta y en la barra general, mientras la persona no lo cambie (ui/estado/apariencia.js).
 //
-// Las listas `incluye` se escriben a mano, sin importar PANTALLAS_CATEGORIA ni nada de otro archivo de
-// ui/: este módulo se lee al cargarse (AREAS es una constante), y la regla del cargador es no usar al
-// cargar un módulo nada importado de otro archivo de ui/ (ver CLAUDE.md, "Cómo se carga la interfaz").
-// Para que no se quede atrás ninguna pantalla, validacion/ (grupo «Navegación por áreas») comprueba
-// que todo destino de PANTALLAS está en una pestaña, en el menú de un área o en COMUNES.
-//
-// Sin JSX: solo datos y dos funciones de consulta. Las etiquetas son claves de logica/i18n.js.
-import {
-  Utensils, Dumbbell, PersonStanding, CalendarDays, ListChecks, Refrigerator, ChefHat, Apple, Package,
-  Shuffle, Camera, PieChart, Scale, Activity, Ruler, Share2, Mail, FileText, Sparkles, Settings, User,
-  ClipboardList, BookOpen, History, TrendingUp, Droplet, Moon,
-} from "lucide-react";
+// validacion/ (grupo «Navegación») comprueba que casan entre ellas y con PANTALLAS, para que no se quede atrás ninguna pantalla nueva.
 
-export const AREAS = [
-  {
-    clave: "fooddraft", etiqueta: "area.fooddraft", titulo: "header.tuRecetario", icono: Utensils,
-    pestanas: [
-      { clave: "menus", destino: "menus-root", etiqueta: "barra.menus", icono: CalendarDays,
-        incluye: ["menus-root", "menu", "menu-simple"] },
-      // «¿Qué cocino?» desde la vitrocerámica de la cocina dibujada vuelve a «¿Qué tengo?», así que
-      // cuelga de esta pestaña (el otro «¿Qué cocino?», `cocinar`, cuelga de Mis comidas).
-      { clave: "despensa", destino: "despensa", etiqueta: "barra.queTengo", icono: Refrigerator,
-        incluye: ["despensa", "cocinar-desde-cocina"] },
-      { clave: "comidas", destino: "config-root", etiqueta: "barra.misComidas", icono: ChefHat,
-        incluye: ["config-root", "macros-root", "especiales-root", "combos", "cocinar", "reparto-comidas",
-                  "proteina", "carbo", "verdura", "grasa", "desayuno", "media_manana", "merienda", "cerrado", "especial"] },
-      { clave: "alimentos", destino: "alimentos", etiqueta: "barra.alimentos", icono: Apple, incluye: ["alimentos"] },
-    ],
-    menu: [
-      { destino: "menu", etiqueta: "drawer.menuCompleto", icono: CalendarDays },
-      { destino: "menu-simple", etiqueta: "drawer.menuSimple", icono: ListChecks },
-      { destino: "despensa", etiqueta: "drawer.queTengo", icono: Refrigerator },
-      { destino: "config-root", etiqueta: "drawer.configuracionComidas", icono: ChefHat },
-      { destino: "macros-root", etiqueta: "nav.macros", icono: Utensils },
-      { destino: "especiales-root", etiqueta: "nav.comidasEspeciales", icono: Package },
-      { destino: "combos", etiqueta: "nav.combinaciones", icono: Shuffle },
-      { destino: "alimentos", etiqueta: "nav.alimentos", icono: Apple },
-      { destino: "cocinar", etiqueta: "nav.queCocino", icono: Camera },
-      { destino: "reparto-comidas", etiqueta: "perfilView.repartoComidas.titulo", icono: PieChart },
-    ],
+// Donde abre la app, y lo que queda debajo de todo lo demás. Con la flecha no se vuelve a ella, porque está la casita de la cabecera; un «atrás»
+// más sale de la app.
+export const BASE = "inicio";
+
+// De cada pantalla:
+// - `titulo`: el de la cabecera, y el de la flecha de la que se abra encima («← Rutinas»).
+// - `padre`: de quién cuelga. Al abrirla desde un acceso directo o un aviso, su padre queda debajo: así la flecha sale siempre, sin que nadie
+//   tenga que acordarse de ponerla.
+// - `pestana`: las que no cuelgan de ninguna (las **raíces**) dicen qué pestaña resaltan. Las que cuelgan, la de su raíz. Sin ella, no hay barra.
+// - `conDatos`: necesita saber cuál (qué rutina, qué ejercicio) y no se puede abrir sola: el buscador de apps no la ofrece (ui/inicio/indice.js).
+// - `barra`: la del inicio, que no resalta ninguna pestaña: ninguna lleva a él.
+// - `explicacion`: lo que dice su nota, la que se quita con la × y vuelve con el «?» de la cabecera (ui/comun/explicacion.jsx). Las que explican lo
+//   mismo comparten la clave: quitada en una, quitada en todas. Un aviso de salud o de privacidad no va aquí, sino fijo en su pantalla.
+export const DESTINOS_NAV = {
+  inicio: { titulo: "area.fooddraft", barra: "general" },
+
+  "menus-root": { titulo: "barra.menus", pestana: "menus" },
+  menu: { titulo: "pantalla.menuCompleto", padre: "menus-root", explicacion: "explicacion.menuCompleto" },
+  "menu-simple": { titulo: "pantalla.menuSimple", padre: "menus-root", explicacion: "explicacion.menuSimple" },
+  compra: { titulo: "barra.compra", pestana: "compra" },
+  "compra-limpieza": { titulo: "listaCompra.limpieza", padre: "compra", explicacion: "explicacion.limpieza" },
+  despensa: { titulo: "barra.queTengo", pestana: "que-tengo", explicacion: "explicacion.queTengo" },
+  "config-root": { titulo: "barra.platos", pestana: "platos" },
+  "macros-root": { titulo: "nav.macros", padre: "config-root" },
+  proteina: { titulo: "categoria.proteina", padre: "macros-root", explicacion: "explicacion.proteinas" },
+  carbo: { titulo: "categoria.carbo", padre: "macros-root", explicacion: "explicacion.porcentajes" },
+  verdura: { titulo: "categoria.verdura", padre: "macros-root", explicacion: "explicacion.porcentajes" },
+  grasa: { titulo: "categoria.grasa", padre: "macros-root", explicacion: "explicacion.grasas" },
+  "especiales-root": { titulo: "nav.comidasEspeciales", padre: "config-root" },
+  desayuno: { titulo: "mealType.Desayuno", padre: "especiales-root", explicacion: "explicacion.porcentajes" },
+  media_manana: { titulo: "mealType.Media mañana", padre: "especiales-root", explicacion: "explicacion.porcentajes" },
+  merienda: { titulo: "mealType.Merienda", padre: "especiales-root", explicacion: "explicacion.porcentajes" },
+  cerrado: { titulo: "categoria.cerrado", padre: "especiales-root", explicacion: "explicacion.cerrados" },
+  especial: { titulo: "categoria.especial", padre: "especiales-root", explicacion: "explicacion.especiales" },
+  // Estas dos son raíces, porque tienen su propio icono, pero no pestaña: resaltan la de Platos, donde están sus tarjetas.
+  combos: { titulo: "nav.combinaciones", pestana: "platos", explicacion: "explicacion.combinaciones" },
+  cocinar: { titulo: "nav.queCocino", pestana: "platos", explicacion: "explicacion.queCocino" },
+  alimentos: { titulo: "barra.catalogo", pestana: "catalogo", explicacion: "explicacion.catalogo" },
+
+  entreno: { titulo: "barra.entrenar", pestana: "entrenar" },
+  "entreno-rutinas": { titulo: "barra.rutinas", pestana: "rutinas" },
+  "entreno-rutina": { titulo: "pantalla.rutina", padre: "entreno-rutinas", conDatos: true },
+  "entreno-ejercicios": { titulo: "barra.ejercicios", pestana: "ejercicios", explicacion: "explicacion.ejercicios" },
+  "entreno-ejercicio": { titulo: "pantalla.ejercicio", padre: "entreno-ejercicios", conDatos: true },
+  "entreno-historial": { titulo: "barra.historial", pestana: "historial" },
+  "entreno-sesion": { titulo: "pantalla.entreno", padre: "entreno-historial", conDatos: true },
+  "entreno-progreso": { titulo: "barra.progreso", pestana: "progreso" },
+
+  "perfil-peso": { titulo: "barra.peso", pestana: "peso", explicacion: "explicacion.peso" },
+  "cuerpo-sueno": { titulo: "barra.sueno", pestana: "sueno" },
+  "cuerpo-pasos": { titulo: "barra.pasos", pestana: "pasos" },
+
+  informes: { titulo: "barra.informes", pestana: "informes" },
+  "informes-nutricion": { titulo: "cuerpo.resumen.nutricion", padre: "informes", explicacion: "explicacion.informeNutricion" },
+  "informes-entreno": { titulo: "cuerpo.resumen.entreno", padre: "informes" },
+  "cuerpo-informes": { titulo: "barra.cruzados", pestana: "cruzados", explicacion: "explicacion.cruzados" },
+  "cuerpo-constructor": { titulo: "barra.constructor", pestana: "constructor", explicacion: "explicacion.constructor" },
+
+  // Las que no son de ningún área: raíces sin pestaña, y lo que cuelga de ellas.
+  "cuerpo-periodo": { titulo: "barra.periodo" },
+  perfil: { titulo: "tab.perfil" },
+  avatar: { titulo: "avatar.titulo" },
+  "perfil-datos": { titulo: "pantalla.tusDatos", padre: "perfil", explicacion: "explicacion.tusObjetivos" },
+  "actividad-diaria": { titulo: "pantalla.objetivoActividad", padre: "perfil", explicacion: "explicacion.tusObjetivos" },
+  "perfil-objetivos": { titulo: "pantalla.tusObjetivos", padre: "perfil" },
+  "reparto-comidas": { titulo: "perfilView.repartoComidas.titulo", padre: "perfil", explicacion: "explicacion.reparto" },
+  "perfil-etapas": { titulo: "etapas.titulo", padre: "perfil", explicacion: "explicacion.etapas" },
+  "perfil-premium": { titulo: "perfilRoot.premium" },
+  ajustes: { titulo: "pantalla.ajustes" },
+  "ajustes-inicio": { titulo: "ajustes.inicio", padre: "ajustes" },
+  "ajustes-fondo": { titulo: "ajustes.fondo", padre: "ajustes-inicio" },
+  "ajustes-idioma": { titulo: "ajustes.idioma", padre: "ajustes" },
+  "ajustes-notificaciones": { titulo: "ajustes.notificaciones", padre: "ajustes" },
+  "ajustes-fitdraft": { titulo: "fitdraft.area", padre: "ajustes" },
+  "ajustes-privacidad": { titulo: "ajustes.privacidad.titulo", padre: "ajustes" },
+  "ajustes-licencias": { titulo: "cuerpo.licencias.titulo", padre: "ajustes" },
+  "ajustes-cuenta": { titulo: "ajustes.cuenta", padre: "ajustes" },
+  feedback: { titulo: "pantalla.ayuda", explicacion: "explicacion.ayuda" },
+  compartir: { titulo: "pantalla.compartir", padre: "feedback", explicacion: "explicacion.compartir" },
+};
+
+// Cada icono:
+// - la **clave**: suya y no la de su destino. Con ella se guardará en la cuenta el orden que elija cada persona, así que una clave no se cambia
+//   nunca (un icono que cambie de nombre o de sitio al que lleva conserva la suya). Las de los accesos directos empiezan por «a-».
+// - `destino`: a dónde lleva. `etiqueta`: su nombre, si no es el título de esa pantalla. `dibujo`: ui/inicio/dibujos.jsx.
+// - `premium`: lleva candado para quien no lo tiene (`conCandado`). `soloMujer`: ver `visibleCon`.
+// - `aviso`: qué enciende su punto rojo (hoy solo «despensa»: algo se acaba).
+// - `carpeta`: no lleva a ningún sitio, sino que se abre con lo que diga `DE_SERIE`.
+// - `acceso`: es un acceso directo. `menuDeHoy`: el suyo depende de qué menú se esté usando (`destinoMenuDeHoy`, logica/menu-en-uso.js); su
+//   `destino` es para cuando no hay ninguno.
+export const ICONOS = {
+  nutricion: { carpeta: true, etiqueta: "area.nutricion" },
+  fitdraft: { carpeta: true, etiqueta: "fitdraft.area" },
+  cuerpo: { carpeta: true, etiqueta: "area.cuerpo" },
+
+  menus: { destino: "menus-root", dibujo: "menu" },
+  "que-tengo": { destino: "despensa", dibujo: "nevera", aviso: "despensa" },
+  compra: { destino: "compra", dibujo: "compra" },
+  "que-cocino": { destino: "cocinar", dibujo: "cocino", premium: true },
+  platos: { destino: "config-root", dibujo: "platos" },
+  combinaciones: { destino: "combos", dibujo: "combos", etiqueta: "inicio.combinaciones" },
+  catalogo: { destino: "alimentos", dibujo: "alimentos" },
+
+  // El entreno en curso no tiene icono: es una capa a pantalla completa (ui/entreno/sesion.jsx) a la que se vuelve con la pastilla.
+  entrenar: { destino: "entreno", dibujo: "pesas" },
+  rutinas: { destino: "entreno-rutinas", dibujo: "rutinas" },
+  ejercicios: { destino: "entreno-ejercicios", dibujo: "ejercicios" },
+  historial: { destino: "entreno-historial", dibujo: "historial" },
+  progreso: { destino: "entreno-progreso", dibujo: "progreso" },
+
+  peso: { destino: "perfil-peso", dibujo: "peso", premium: true },
+  sueno: { destino: "cuerpo-sueno", dibujo: "sueno" },
+  pasos: { destino: "cuerpo-pasos", dibujo: "pasos" },
+  periodo: { destino: "cuerpo-periodo", dibujo: "periodo", soloMujer: true },
+
+  informes: { destino: "informes", dibujo: "informes" },
+  cruzados: { destino: "cuerpo-informes", dibujo: "resumen", premium: true },
+  constructor: { destino: "cuerpo-constructor", dibujo: "piezas", premium: true },
+
+  premium: { destino: "perfil-premium", dibujo: "premium" },
+  perfil: { destino: "perfil", dibujo: "perfil" },
+  avatar: { destino: "avatar", dibujo: "avatar", etiqueta: "barra.avatar" },
+  ajustes: { destino: "ajustes", dibujo: "ajustes", etiqueta: "barra.ajustes" },
+  ayuda: { destino: "feedback", dibujo: "ayuda", etiqueta: "barra.ayuda" },
+
+  "a-menu-hoy": { destino: "menus-root", menuDeHoy: true, dibujo: "menu", etiqueta: "inicio.menuDeHoy", acceso: true },
+  "a-empezar-entreno": { destino: "entreno-rutinas", dibujo: "pesas", etiqueta: "inicio.empezarEntreno", acceso: true },
+  // Los demás no vienen puestos: se añaden al ordenar los iconos (ui/inicio/anadir-acceso.jsx), que los ofrece en este orden.
+  "a-peso": { destino: "perfil-peso", dibujo: "peso", etiqueta: "inicio.apuntarPeso", premium: true, acceso: true },
+  "a-sueno": { destino: "cuerpo-sueno", dibujo: "sueno", etiqueta: "inicio.comoHeDormido", acceso: true },
+  "a-compra": { destino: "compra", dibujo: "compra", etiqueta: "inicio.listaCompra", acceso: true },
+  "a-que-tengo": { destino: "despensa", dibujo: "nevera", aviso: "despensa", acceso: true },
+  "a-rutinas": { destino: "entreno-rutinas", dibujo: "rutinas", etiqueta: "inicio.misRutinas", acceso: true },
+  "a-progreso": { destino: "entreno-progreso", dibujo: "progreso", acceso: true },
+  "a-historial": { destino: "entreno-historial", dibujo: "historial", acceso: true },
+  "a-ejercicios": { destino: "entreno-ejercicios", dibujo: "ejercicios", acceso: true },
+  "a-pasos": { destino: "cuerpo-pasos", dibujo: "pasos", etiqueta: "inicio.pasosDeHoy", acceso: true },
+};
+
+// Lo que hay al estrenar la app, en orden. Lo que no se ve (Período) no deja hueco.
+export const DE_SERIE = {
+  inicio: ["nutricion", "fitdraft", "cuerpo", "informes", "periodo", "premium", "a-menu-hoy", "a-empezar-entreno"],
+  carpetas: {
+    nutricion: ["menus", "que-tengo", "compra", "que-cocino", "platos", "combinaciones", "catalogo"],
+    fitdraft: ["entrenar", "rutinas", "ejercicios", "historial", "progreso"],
+    cuerpo: ["peso", "sueno", "pasos"],
   },
-  {
-    // El módulo de entreno (octubre de 2026). El entreno en curso no es ninguna pestaña: es una capa a
-    // pantalla completa (ui/entreno/sesion.jsx) que se abre desde cualquier sitio con la pastilla. Sus
-    // ajustes no están aquí: son una sección de Ajustes (zona común) desde el 25-oct-2026.
-    // Desde el 26-oct-2026 (parte estética) el área se llama FitDraft: en el menú lateral y en el rótulo pequeño
-    // de la cabecera (`rotulo`; las demás áreas dicen «FoodDraft»). El título grande sigue siendo «Tu entreno».
-    // La clave interna sigue siendo "entreno": la usan la última pantalla recordada y las pruebas.
-    clave: "entreno", etiqueta: "fitdraft.area", titulo: "header.tuEntreno", rotulo: "FitDraft", icono: Dumbbell,
-    pestanas: [
-      { clave: "entrenar", destino: "entreno", etiqueta: "barra.entrenar", icono: Dumbbell, incluye: ["entreno"] },
-      { clave: "rutinas", destino: "entreno-rutinas", etiqueta: "barra.rutinas", icono: ClipboardList, incluye: ["entreno-rutinas", "entreno-rutina"] },
-      { clave: "ejercicios", destino: "entreno-ejercicios", etiqueta: "barra.ejercicios", icono: BookOpen, incluye: ["entreno-ejercicios", "entreno-ejercicio"] },
-      { clave: "historial", destino: "entreno-historial", etiqueta: "barra.historial", icono: History, incluye: ["entreno-historial", "entreno-sesion"] },
-      { clave: "progreso", destino: "entreno-progreso", etiqueta: "barra.progreso", icono: TrendingUp, incluye: ["entreno-progreso"] },
-    ],
-    menu: [
-      { destino: "entreno", etiqueta: "barra.entrenar", icono: Dumbbell },
-      { destino: "entreno-rutinas", etiqueta: "barra.rutinas", icono: ClipboardList },
-      { destino: "entreno-ejercicios", etiqueta: "barra.ejercicios", icono: BookOpen },
-      { destino: "entreno-historial", etiqueta: "barra.historial", icono: History },
-      { destino: "entreno-progreso", etiqueta: "barra.progreso", icono: TrendingUp },
-    ],
-  },
-  {
-    // El peso, las medidas y la actividad diaria los usan por igual la nutrición (objetivos de
-    // calorías) y el entreno, así que tienen área propia. Medidas no tiene pestaña (hoy es
-    // «próximamente»), pero cuelga de Peso, que es donde estaba antes.
-    clave: "cuerpo", etiqueta: "area.cuerpo", titulo: "header.tuCuerpo", icono: PersonStanding,
-    pestanas: [
-      { clave: "peso", destino: "perfil-peso", etiqueta: "barra.peso", icono: Scale,
-        incluye: ["perfil-peso", "perfil-medidas"] },
-      { clave: "actividad", destino: "actividad-diaria", etiqueta: "barra.actividad", icono: Activity, incluye: ["actividad-diaria"] },
-      // Sueño (27-oct-2026, petición del usuario): también como pestaña.
-      { clave: "sueno", destino: "cuerpo-sueno", etiqueta: "barra.sueno", icono: Moon, incluye: ["cuerpo-sueno"] },
-      // Con Período serían seis pestañas, y en un móvil de 375 px el nombre de la activa ya no se lee entero
-      // («Resú…»): entonces Resúmenes sale de la barra (decisión del usuario, 27-oct-2026) y queda en el menú
-      // lateral (`ocultaConPeriodo`, ver visibleCon).
-      { clave: "resumen", destino: "perfil-resumen", etiqueta: "barra.resumen", icono: PieChart, incluye: ["perfil-resumen"], ocultaConPeriodo: true },
-      { clave: "informes", destino: "cuerpo-informes", etiqueta: "barra.informes", icono: Sparkles, incluye: ["cuerpo-informes", "cuerpo-constructor"] },
-      // I1: solo si el perfil tiene sexo femenino (`soloMujer`, ver visibleCon).
-      { clave: "periodo", destino: "cuerpo-periodo", etiqueta: "barra.periodo", icono: Droplet, incluye: ["cuerpo-periodo"], soloMujer: true },
-    ],
-    menu: [
-      { destino: "perfil-peso", etiqueta: "drawer.registroPeso", icono: Scale },
-      { destino: "perfil-medidas", etiqueta: "perfilRoot.medidasCorporales", icono: Ruler },
-      { destino: "actividad-diaria", etiqueta: "drawer.actividadDiaria", icono: Activity },
-      // Sueño (26-oct-2026): en el menú lateral y, desde el 27-oct-2026, también en la barra.
-      { destino: "cuerpo-sueno", etiqueta: "cuerpo.sueno.menu", icono: Moon },
-      { destino: "perfil-resumen", etiqueta: "perfilRoot.resumenMensual", icono: PieChart },
-      { destino: "cuerpo-informes", etiqueta: "barra.informes", icono: Sparkles },
-      { destino: "cuerpo-periodo", etiqueta: "barra.periodo", icono: Droplet, soloMujer: true },
-    ],
-  },
+  barra: ["perfil", "avatar", "ajustes", "ayuda"],
+};
+
+// Las pestañas de cada barra, en orden (máximo cinco). La general es la del inicio; las demás, las de cada área.
+export const BARRAS = [
+  { clave: "general", etiqueta: "barra.general", pestanas: DE_SERIE.barra },
+  { clave: "nutricion", etiqueta: "area.nutricion", pestanas: ["menus", "compra", "que-tengo", "platos", "catalogo"] },
+  { clave: "fitdraft", etiqueta: "fitdraft.area", pestanas: ["entrenar", "rutinas", "ejercicios", "historial", "progreso"] },
+  { clave: "cuerpo", etiqueta: "area.cuerpo", pestanas: ["peso", "sueno", "pasos"] },
+  { clave: "informes", etiqueta: "barra.informes", pestanas: ["informes", "cruzados", "constructor"] },
 ];
 
-// Zona común: abajo en el menú lateral, sin barra inferior. Premium cambia de etiqueta según si ya
-// se tiene (`etiquetaPremium`) o no.
-export const COMUNES = [
-  { destino: "compartir", etiqueta: "drawer.compartir", icono: Share2 },
-  { destino: "feedback", etiqueta: "drawer.feedback", icono: Mail },
-  { destino: "perfil-documentos", etiqueta: "perfilRoot.documentos", icono: FileText },
-  { destino: "perfil-premium", etiqueta: "perfilRoot.hazteremium", etiquetaPremium: "perfilRoot.premium", icono: Sparkles, color: "var(--mustard-dark)" },
-  { destino: "ajustes", etiqueta: "drawer.ajustes", icono: Settings },
-  { destino: "perfil-datos", etiqueta: "tab.perfil", icono: User },
-];
+// ---------- Consultas ----------
 
-// Título de la cabecera en la zona común (las áreas llevan el suyo en `titulo`).
-export const TITULO_COMUN = "header.tuCuenta";
-
-// Área de un destino: la de la pestaña que lo incluye o, si no lo incluye ninguna, la del menú que lo
-// lista. null = zona común o destino desconocido (no se pinta barra).
-export function areaDe(destino) {
-  for (const area of AREAS) {
-    if (area.pestanas.some((p) => p.incluye.includes(destino))) return area.clave;
-  }
-  for (const area of AREAS) {
-    if (area.menu.some((m) => m.destino === destino)) return area.clave;
-  }
-  return null;
+// De quién cuelga una pantalla, de la raíz a su padre: ["config-root", "macros-root"] para Proteínas; [] para una raíz.
+export function antepasadosDe(destino) {
+  const { padre } = DESTINOS_NAV[destino];
+  return padre ? [...antepasadosDe(padre), padre] : [];
 }
 
-// Clave de la pestaña que incluye un destino (para resaltarla en la barra), o null.
-export function pestanaDe(destino) {
-  for (const area of AREAS) {
-    const p = area.pestanas.find((p) => p.incluye.includes(destino));
-    if (p) return p.clave;
-  }
-  return null;
+export const tituloDe = (destino) => DESTINOS_NAV[destino].titulo;
+
+// La clave de la explicación de una pantalla, o null. En una premium, solo para quien lo tiene: a los demás les sale en su lugar qué es, y la nota
+// explicaría algo que no están viendo.
+export function explicacionDe(destino, premium) {
+  const esPremium = Object.values(ICONOS).some((icono) => icono.destino === destino && icono.premium);
+  return esPremium && !premium.active ? null : DESTINOS_NAV[destino].explicacion || null;
 }
 
-// ¿Se enseña esta pestaña o entrada del menú con este perfil? «Período» (I1) sale si el perfil tiene sexo
-// femenino, y entonces la pestaña Resúmenes se quita para que quepan (`ocultaConPeriodo`). La barra inferior y
-// el menú lateral filtran con esto.
-export function visibleCon(item, perfil) {
-  const mujer = !!(perfil && perfil.sexo === "mujer");
-  return (!item.soloMujer || mujer) && (!item.ocultaConPeriodo || !mujer);
+// La pestaña que se resalta: la suya si es una raíz o, si cuelga de otra, la de su raíz. null en las que no son de ningún área.
+export const pestanaDe = (destino) => DESTINOS_NAV[antepasadosDe(destino)[0] || destino].pestana || null;
+
+// La barra en la que está una pantalla, o null si no lleva ninguna.
+export function barraDe(destino) {
+  const pestana = pestanaDe(destino);
+  return BARRAS.find((b) => (pestana ? b.pestanas.includes(pestana) : b.clave === DESTINOS_NAV[destino].barra)) || null;
 }
 
-// La descripción completa de un área por su clave (o undefined).
-export function areaPorClave(clave) {
-  return AREAS.find((a) => a.clave === clave);
-}
+// ¿Se enseña este icono con este perfil? «Período» (I1), solo si el perfil tiene sexo femenino.
+export const visibleCon = (icono, perfil) => !icono.soloMujer || !!(perfil && perfil.sexo === "mujer");
+
+// Lo que hay para poner en el inicio, para `disposicion` (logica/inicio-disposicion.js).
+export const catalogoDelInicio = (perfil) => ({ iconos: ICONOS, inicio: DE_SERIE.inicio, barra: DE_SERIE.barra, seVe: (clave) => visibleCon(ICONOS[clave], perfil) });
+
+// Los iconos de una lista de claves que se ven con este perfil, cada uno con su clave y su etiqueta.
+export const iconosDe = (claves, perfil) =>
+  claves
+    .map((clave) => ({ clave, ...ICONOS[clave], etiqueta: ICONOS[clave].etiqueta || tituloDe(ICONOS[clave].destino) }))
+    .filter((icono) => visibleCon(icono, perfil));
+
+// ¿Lleva candado? Solo cuando ya se sabe que no hay premium (`sabido`, usePremium): hasta que contesta el servidor no se pinta, o a quien paga le
+// parpadearía. El candado avisa y no impide: la pantalla se abre y explica lo que hay.
+export const conCandado = (icono, premium) => !!icono.premium && !!premium.sabido && !premium.active;
+
+// Lo que lleva encima un icono, y lo que se dice de él en voz alta (`nombreHablado`, ui/inicio/icono.jsx). `avisos`: qué puntos rojos hay encendidos
+// (`{ despensa }`).
+export const marcasDe = (icono, { avisos, premium }) => ({ acceso: !!icono.acceso, aviso: !!avisos[icono.aviso], candado: conCandado(icono, premium) });

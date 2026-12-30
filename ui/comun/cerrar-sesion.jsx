@@ -2,7 +2,7 @@
 // Cerrar sesión, con una confirmación breve. Hasta octubre de 2026 era un botón que auth-bootstrap.jsx
 // pegaba fuera de React, flotando arriba a la derecha (z-index 9999) en todas las pantallas: obligaba a
 // que toda barra a pantalla completa dejase ~110 px libres a ese lado y se tocaba sin querer. Ahora vive
-// en Ajustes (la tarjeta de abajo) y, en pequeño, en la pantalla de alta, por si alguien ha entrado con
+// en Ajustes › Mi cuenta (ui/ajustes/cuenta.jsx) y, en pequeño, en la pantalla de alta, por si alguien ha entrado con
 // otra cuenta y quiere salir antes de rellenar nada (`BotonCerrarSesionAlta`).
 //
 // El cierre en sí lo hace window.signOutUser (auth-bootstrap.jsx, el puente con Firebase): al cerrarse
@@ -103,7 +103,7 @@ function usePendientesDelMotor() {
 // `fueraDeLaApp`: se abre desde una pantalla sin Ajustes (alta, error de carga, «Actualiza FoodDraft»), así que no se
 // puede recomendar descargar antes los datos (revisión de S1b, S3). Tampoco sin motor: «Descargar mis datos» lo necesita
 // para saber qué hay sin guardar.
-function ConfirmarCerrarSesion({ onCancel, idioma, fueraDeLaApp = false }) {
+export function ConfirmarCerrarSesion({ onCancel, idioma, fueraDeLaApp = false }) {
   const [saliendo, setSaliendo] = useState(false);
   const [esperando, setEsperando] = useState(false);
   const [error, setError] = useState("");
@@ -166,36 +166,8 @@ function ConfirmarCerrarSesion({ onCancel, idioma, fueraDeLaApp = false }) {
   );
 }
 
-// Tarjeta de Ajustes: el mismo formato que «Repetir el cuestionario» y «Eliminar cuenta», pero en verde,
-// porque salir no borra nada.
-export function TarjetaCerrarSesion({ idioma }) {
-  const [confirmando, setConfirmando] = useState(false);
-  return (
-    <div style={{ border: "1px solid var(--line)", borderRadius: 12, padding: "16px 18px", marginTop: 16, maxWidth: 480 }}>
-      <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 13, fontWeight: 700, color: "var(--green-dark)", marginBottom: 4 }}>
-        {t(idioma, "cerrarSesion.titulo")}
-      </div>
-      <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 12, color: "var(--ink-soft)", marginBottom: 10 }}>
-        {t(idioma, "cerrarSesion.desc")}
-      </div>
-      <button
-        onClick={() => setConfirmando(true)}
-        style={{
-          display: "inline-flex", alignItems: "center", gap: 6,
-          fontFamily: FUENTE_TEXTO, fontSize: 12.5, fontWeight: 700,
-          color: "var(--green-dark)", background: "var(--green-soft)", border: "none", borderRadius: 7,
-          padding: "8px 12px", cursor: "pointer",
-        }}
-      >
-        <LogOut size={14} /> {t(idioma, "cerrarSesion.boton")}
-      </button>
-      {confirmando && <ConfirmarCerrarSesion onCancel={() => setConfirmando(false)} idioma={idioma} />}
-    </div>
-  );
-}
-
 // En la pantalla de alta (asistente de perfil y cuestionario de alimentos): un botón pequeño arriba a
-// la derecha, donde estaba el flotante de antes. Ahí no hay barra superior ni menú lateral con los que
+// la derecha, donde estaba el flotante de antes. Ahí no hay cabecera ni barra con las que
 // chocar, y es la única salida mientras no se ha llegado a Ajustes.
 export function BotonCerrarSesionAlta({ idioma }) {
   const [confirmando, setConfirmando] = useState(false);

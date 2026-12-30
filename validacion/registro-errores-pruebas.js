@@ -160,15 +160,21 @@ function grupoLugar() {
         ejecutar: () => comparar(
           {
             logica: lugar(pilaDe(["logica/periodo.js:9:9", "logica/comun.js:5:6"])), pantalla: lugar(pilaDe(["ui/cuerpo/periodo.jsx:9:9", "logica/comun.js:5:6"])),
-            suelto: seManda("app.excepcion", pilaDe(["ui/cuerpo/periodo.jsx:9:9"])),
+            suelto: seManda("app.excepcion", pilaDe(["ui/cuerpo/periodo.jsx:9:9"])), permiso: lugar(pilaDe(["ui/ajustes/periodo.jsx:9:9", "logica/comun.js:5:6"])),
             informes: lugar(pilaDe(["logica/informes.js:9:9"])), cuerpo: lugar(pilaDe(["ui/cuerpo/informes.jsx:9:9"])), exportar: lugar(pilaDe(["ui/ajustes/exportar.js:9:9"])),
             alCargar: json(prepararAviso("app.cargar", falso({ archivo: "ui/cuerpo/periodo.jsx" }), {}, ENTORNO)),
           },
           {
-            logica: "", pantalla: "", suelto: false, informes: "logica/informes.js", cuerpo: "ui/cuerpo/informes.jsx", exportar: "ui/ajustes/exportar.js",
+            logica: "", pantalla: "", suelto: false, permiso: "", informes: "logica/informes.js", cuerpo: "ui/cuerpo/informes.jsx", exportar: "ui/ajustes/exportar.js",
             alCargar: json({ codigo: "app.cargar", causa: "Error" }),
           }
         ),
+      },
+      {
+        // El servidor los reconoce por el nombre del archivo (`lugar`, en functions/registrarError.js; la expresión, copiada de allí): uno que se
+        // llame de otra forma se quedaría sin esa segunda barrera.
+        nombre: "Los archivos del período tienen el nombre que el servidor tampoco escribe",
+        ejecutar: () => comparar({ sinBarrera: ARCHIVOS_SIN_LUGAR.filter((r) => !/(?:^|\/)periodo\.jsx?(?::|$)/.test(r + ":9:9")).join(",") }, { sinBarrera: "" }),
       },
       {
         // Lee todo el código de la app y busca quién usa los datos del período. Si alguien nuevo los usa, este caso falla hasta

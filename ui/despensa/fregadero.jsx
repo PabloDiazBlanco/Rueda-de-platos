@@ -3,7 +3,8 @@
 // comida — limpieza, papel, bolsas... —, aprovechando el mueble que hay bajo el grifo de la cocina
 // dibujada. No tiene nada que ver con el catálogo ni con el menú: es texto libre que se tacha al
 // comprarlo. Además del panel que se abre desde el mueble, la misma lista sale en la vista de lista de
-// «¿Qué tengo?» y al final de la lista de la compra del Menú completo, para tenerlo todo junto en el súper.
+// «¿Qué tengo?», en Compra › Limpieza y casa y al final de la lista de la compra del Menú completo, para
+// tenerlo todo junto en el súper.
 // La lógica está en logica/despensa.js (anadirLimpieza y compañía) y se usa a través de useDespensa.
 import React, { useState } from "react";
 import { Trash2, Plus } from "lucide-react";
@@ -11,6 +12,8 @@ import { t } from "i18n";
 import { inputStyle, IconBtn } from "../comun/modal.jsx";
 import { useAMedias } from "../comun/a-medias.js";
 import { FUENTE_TEXTO } from "../estilos.js";
+import { Explicacion } from "../comun/explicacion.jsx";
+import { useExplicacion } from "../comun/explicaciones-vistas.js";
 import { MarcoPanel } from "./panel.jsx";
 import { TuberiaFregadero, BotellaFregadero, BOCA_BOTELLA } from "./dibujos.jsx";
 
@@ -117,8 +120,10 @@ export function ListaLimpieza({ despensa, idioma }) {
 
 // El panel a pantalla completa que se abre desde el mueble: arriba, el sifón y la botella que recoge el
 // agua del grifo, con lo llena que esté (el dibujo de lo que se ve al abrir la puerta, ver cocina.jsx), y
-// debajo, la lista sobre una tarjeta clara para que se lea bien.
+// debajo, la lista sobre una tarjeta clara para que se lea bien. Su explicación es la misma de Limpieza y casa: es la misma lista. Esto es una
+// ventana, sin la cabecera del «?»: se quita igual, y vuelve con el «?» de esa pantalla. Al quitarla, el foco va a la lista.
 export function PanelFregadero({ despensa, tema, reducido, nivelAgua = 0, onCerrar, idioma }) {
+  const explicacion = useExplicacion("explicacion.limpieza", "fregadero");
   return (
     <MarcoPanel
       titulo={t(idioma, "despensa.fregadero.titulo")}
@@ -140,10 +145,11 @@ export function PanelFregadero({ despensa, tema, reducido, nivelAgua = 0, onCerr
             <BotellaFregadero tema={tema} nivel={nivelAgua} reducido={reducido} />
           </g>
         </svg>
-        <div style={{ background: "var(--card)", borderRadius: 12, padding: "12px 12px 14px" }}>
-          <p style={{ fontFamily: FUENTE_TEXTO, fontSize: 12, color: "var(--ink-soft)", lineHeight: 1.45, margin: "0 0 10px" }}>
-            {t(idioma, "despensa.limpieza.intro")}
-          </p>
+        <div
+          ref={explicacion.boton} tabIndex={-1} role="group" aria-label={t(idioma, "listaCompra.limpieza")}
+          style={{ background: "var(--card)", borderRadius: 12, padding: "12px 12px 14px", outline: "none" }}
+        >
+          {explicacion.abierta && <Explicacion texto={explicacion.clave} traidas={0} onQuitar={explicacion.quitar} idioma={idioma} />}
           <ListaLimpieza despensa={despensa} idioma={idioma} />
         </div>
       </div>

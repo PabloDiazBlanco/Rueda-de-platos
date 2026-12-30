@@ -223,7 +223,7 @@ function clasificarColor(color, tema) {
   const c = componentes(color);
   if (!c) return "otro";
   if (mismoRgb(c, [0, 0, 0]) || mismoRgb(c, [255, 255, 255])) return "neutro";
-  // Primero el igual del todo (--cristal es rgba(255,253,247,0.60), y --card, el mismo color sin transparencia).
+  // Primero el igual del todo (una variable del tema puede ser otra con transparencia).
   const iguales = tema.filter((t) => mismoRgb(c, t.rgba));
   const exacto = iguales.find((t) => t.rgba[3] === c[3]);
   if (exacto) return { variable: exacto.nombre };
@@ -275,7 +275,7 @@ function reglaDeColores(coloresTema, queMarca) {
               context.report({
                 node: nodo,
                 message:
-                  "Color escrito a mano («{{color}}») que no está en el tema: en ui/ los colores van como variables (Shell, ui/marco/cabecera.jsx; dibujos: ui/despensa/tema.js, ui/entreno/gimnasio-tema.js). Si es de la paleta, añádelo al tema.",
+                  "Color escrito a mano («{{color}}») que no está en el tema: en ui/ los colores van como variables (Shell, ui/marco/cabecera.jsx; dibujos: ui/despensa/tema.js, ui/entreno/gimnasio-tema.js, ui/inicio/tema.js). Si es de la paleta, añádelo al tema.",
                 data: { color },
               });
             }

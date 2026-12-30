@@ -15,8 +15,16 @@ const deHoy = () => {
   return { anio: hoy.getFullYear(), fecha: fechaISO(hoy) };
 };
 
-export function usePerfil(datos) {
+// `alCrear`: qué hacer cuando la cuenta estrena perfil, que es guardar su muñeco (app.jsx; logica/apariencia-operaciones.js, `estrenarAspecto`). Se
+// estrena al acabar el asistente del alta o, si se saltó, la primera vez que se guarda algo en Perfil. Va en otra operación, detrás de la del perfil, y no
+// dentro de `guardarPerfilInicial`: esa ya está publicada, y una copia vieja de la app la aplicaría a su manera. Sin conexión, «aplicada» es solo aquí: si
+// otro aparato ya puso un perfil, esta se descarta al llegar. Por eso es la del muñeco la que mira, al llegar también, si ya hay otro.
+export function usePerfil(datos, { alCrear }) {
   const hacer = (o) => (o ? datos.hacer(o.nombre, o.args) : "hecha");
+  const siSeEstrena = (resultado) => {
+    if (resultado === "aplicada") alCrear();
+    return resultado;
+  };
   // Lo que termina el alta apunta además la zona horaria en ese momento: si esperara a la próxima vez que se abra la app, quien se
   // da de alta el lunes y vuelve el jueves no tendría zona de esos días, y ya no se podría saber.
   const terminarAlta = (nombre, args) => {
@@ -25,7 +33,7 @@ export function usePerfil(datos) {
     return resultado;
   };
 
-  // Guarda el perfil (Perfil, Actividad diaria, Reparto de comidas, Ajustes) y recalcula los objetivos con él. Manda
+  // Guarda el perfil (Tus datos, Objetivo y actividad, Reparto de comidas, Ajustes) y recalcula los objetivos con él. Manda
   // **solo los campos que la pantalla ha cambiado** desde `antes`, la copia del perfil de la que partió (la de cuando se
   // abrió el formulario, o la que extiende con `...perfil`): un formulario abierto desde hace rato no devuelve los valores
   // viejos de lo que no ha tocado (diseño de R4, §5.3). Sin `antes`, lo que se ve ahora. Si la etapa
@@ -35,7 +43,8 @@ export function usePerfil(datos) {
   // dos aparatos terminaría el «Repetir el cuestionario» que el otro tuviera a medias (logica/datos-operaciones.js,
   // editarPerfil).
   function savePerfil(perfil, antes) {
-    return hacer(opPerfil(datos.actual(), perfil, antes, deHoy()));
+    const actual = datos.actual(), hecho = hacer(opPerfil(actual, perfil, antes, deHoy()));
+    return actual && actual.perfil ? hecho : siSeEstrena(hecho);
   }
   // «Saltar» en el asistente de perfil del alta: termina el alta sin perfil.
   function skipPerfil() {
@@ -47,7 +56,7 @@ export function usePerfil(datos) {
   // salte ya a la app completa. Si otro aparato de la cuenta ya ha puesto un perfil, lo de aquí no se guarda y sale el
   // aviso de un cambio descartado (D-R4-2).
   function guardarPerfilInicial(perfil) {
-    return datos.hacer("guardarPerfilInicial", { perfil, ...deHoy() });
+    return siSeEstrena(datos.hacer("guardarPerfilInicial", { perfil, ...deHoy() }));
   }
 
   // Cierra el alta del todo: los ingredientes que haya elegido el cuestionario de catálogo pasan a ser la lista (o

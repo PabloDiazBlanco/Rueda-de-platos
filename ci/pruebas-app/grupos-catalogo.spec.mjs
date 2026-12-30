@@ -20,10 +20,10 @@ import {
 const HUEVO = "Huevo entero (crudo)";
 const NOMBRE_PLATO = "Ej: Salmón";
 
-// Mis comidas → una sección («Macros», «Comidas especiales»...) → una carpeta («Proteínas», «Platos cerrados»...). Los
+// Platos → una sección («Macros», «Comidas especiales»...) → una carpeta («Proteínas», «Platos cerrados»...). Los
 // botones de las secciones llevan debajo su descripción («Macros proteína, carbo...»): se buscan por cómo empiezan.
 async function abrirCarpeta(pagina, seccion, carpeta) {
-  await irA(pagina, "Mis comidas");
+  await irA(pagina, "Platos");
   await pagina.getByRole("button", { name: new RegExp(`^${seccion}`) }).click();
   await boton(pagina, carpeta).click();
 }
@@ -90,6 +90,7 @@ test("Grupos, pruebas 11 y 12: platos cerrados sin grupo, un grupo de proteína 
   await boton(a, "Guardar").click();
   for (const pagina of [a, b]) {
     await expect(pagina.getByText("Grupo · 1× cada 2 semanas", { exact: true })).toBeVisible({ timeout: LLEGA_EN });
+    await expect(pagina.getByText("Cada vez que le toca al grupo, se sortea cuál de sus platos sale, según su porcentaje y procurando no repetir.")).toBeVisible();
     await expect(pagina.getByText("Prueba cerrado", { exact: true })).toBeVisible();
     await expect(boton(pagina, "Añadir plato cerrado")).toBeVisible();
   }

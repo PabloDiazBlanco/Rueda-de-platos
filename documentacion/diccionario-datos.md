@@ -169,11 +169,12 @@ documento se crea con la primera (una cuenta que no ha hecho nada todavía no lo
 | `foods`, `ingredients`, `blocks`, `rules` | Catálogo de comidas y reglas del menú (5.5) | `migrateData` completa |
 | `listaCompra`, `listaCompraSimple` | Lo marcado en las dos listas de la compra (5.6) | `migrateData` las crea vacías |
 | `decisiones` | El historial de las decisiones del perfil y de la zona horaria, con sus fechas (5.7) | **No se sabe**: nadie las ha apuntado todavía. `migrateData` no lo crea ni se inventa nada |
+| `apariencia` | Cómo ha puesto su pantalla de inicio (5.8) | Como viene de serie: no ha cambiado nada. `migrateData` no lo crea |
 | `_sellos` | **Técnico (T)**: la hora del último cambio de cada dato, `{ "<ruta>": [ms, id de la operación] }` (rutas como `perfil.peso`, `pesadas.<id>`, `comidas.<fecha>.<tipo>`, `foods.<id>.kcal`, `listaCompraSimple.marcados.<fila>`), para decidir qué cambio gana entre dos aparatos (R4, `sincronizacion.md`). Un dato quitado conserva su sello; los de más de 400 días se podan, salvo los que impiden que vuelva un alimento de serie borrado (o un campo suyo) | Sin el campo = ningún cambio por el motor todavía. No es de la persona: **no sale en la exportación** |
 
 ### 5.1 `perfil`
 
-Se **sobrescribe campo a campo** al guardar (Perfil, Actividad diaria, Reparto de comidas, Ajustes, el cierre de un
+Se **sobrescribe campo a campo** al guardar (Tus datos, Objetivo y actividad, Reparto de comidas, Ajustes, el cierre de un
 ciclo de peso): desde R4 (S2) solo los campos que se han cambiado, cada uno con su hora en `_sellos` (antes, el perfil
 entero). El valor anterior de los datos que cambian los cálculos queda en el historial (5.7); el de los demás se pierde (H1).
 
@@ -194,7 +195,7 @@ entero). El valor anterior de los datos que cambian los cálculos queda en el hi
 | `perfil.diasEntreno` | Días de la semana en que entrena (nombres de `DAYS`, en español) | lista | lista vacía = no lo ha dicho | — | U · D | Es lo que se declara; con historial (5.7) |
 | `perfil.horaEntreno` | Franja | `manana`, `tarde`, `noche` | `null` = no lo ha dicho (nunca se inventa) | — | U · D | Con historial (5.7) |
 | `perfil.entrenoComida` | Antes o después de qué comida: `{ momento: antes \| despues, comida }` | objeto | `null` = no lo ha dicho | — | U · D | Con historial (5.7) |
-| `perfil.avatar` | Dibujo del gimnasio | `mujer`, `hombre` | se pone según el sexo | — | U · T | — |
+| `perfil.avatar` | El muñeco de antes: el de la coleta o el del pelo corto. Vale mientras no haya `apariencia.aspecto` (5.8). Ya no se escribe: lo conservan quienes lo tenían | `mujer`, `hombre` | no lo tenía: el de serie. Una copia vieja de la app lo pone según el sexo | — | U · T | — |
 | `perfil.idioma` | Idioma de la app | `es`, `en`, `ca`, `gl`, `eu` | perfiles de antes: `es` | — | U · T | — |
 | `perfil.notificacionesPush` | Recordatorio de pesaje activado | sí/no | = no | — | U · T | — |
 | `perfil.avisoDescongelar` | Aviso para descongelar activado | sí/no | = no | — | U · T | — |
@@ -362,6 +363,19 @@ de ese momento, para no perder el valor de antes. Un perfil muy antiguo con `act
 - un cambio que pierde frente a otro más nuevo de otro aparato solo queda en el historial si llegó antes que él;
 - `objetivos` son los que la app tenía guardados, con los que trabajaban los menús. Si se recalibran las fórmulas, los nuevos entran con
   el siguiente cambio del perfil, no el día en que se publican.
+
+### 5.8 `apariencia`
+
+Cómo ha puesto cada persona su pantalla de inicio (`navegacion.md`, «El inicio a tu gusto») y su muñeco (`fitdraft-gimnasio.md`, «El muñeco»). Es solo comodidad: no es de salud, no dice nada de lo que
+come o entrena y **no sirve para estudios**. Lo escriben `editarApariencia`, cada campo entero, y `estrenarAspecto`, el muñeco de serie al crear el perfil (`logica/apariencia-operaciones.js`). Campo **opcional**:
+no sube la `version`, y una copia vieja de la app lo conserva sin tocarlo. Sale en `datos.json` («Descargar mis datos») tal cual, y en ninguna tabla.
+
+| Campo | Qué es | Tipo y unidad | Si falta | Salud | Origen · clase | Para estudios |
+|---|---|---|---|---|---|---|
+| `apariencia.orden` | Qué iconos hay en el inicio y en qué orden: `{ ventanas: [[claves], …], barra: [claves] }`. Las claves, las de `ICONOS` (`ui/marco/navegacion.js`); puede haber alguna que esta versión no conozca. Va entero, también con lo que esa persona no ve. Lo escribe cada movimiento al ordenar los iconos, y «Volver a como estaba», a `null` | objeto de listas de texto | el de serie. `null` = lo volvió a poner como estaba | — | U · T | No |
+| `apariencia.fondo.cual` | El fondo | `crema`, `menta`, `azulejo` (en pantalla, «Cocina»), `mantel`, `tarde` («Atardecer»), `cielo`, `gimnasio`, `noche`; puede haber otro de una versión más nueva | `crema`. `apariencia.fondo` a `null` = lo volvió a poner como estaba | — | U · T | No |
+| `apariencia.fondo.dibujos` | Si el fondo lleva dibujitos | sí/no | = sí | — | U · T | No |
+| `apariencia.aspecto` | Su muñeco: `{ piel, corte, tipo, colorPelo, cara: [cosas], ropa, colorRopa }`. Es un dibujo: el tono de piel o el maquillaje que lleva no dicen nada de la persona, y no se usan para calcular. Se elige en «Tu avatar» y va entero en cada cambio; al crear el perfil se guarda el de serie si no hay otro, y ese no lleva sello | palabras, las de `OPCIONES` (`logica/avatar.js`); puede haber alguna de una versión más nueva, que se pinta como la de serie y no se toca | el de `perfil.avatar`; sin él, el de serie | — | U · T | No |
 
 ## 6. Menús
 
@@ -613,8 +627,9 @@ cuenta y se borran con «Eliminar cuenta» en ese aparato.
 | `fooddraft:entreno-pendientes:<uid>` | Sesiones terminadas sin confirmar en la nube, de antes de S3b (misma forma que 8.2). Se pasan a la cola del motor y se borran, como la de arriba | s? | Copia: lo que haya aquí aún no está en la nube |
 | `fooddraft:pendientes:<uid>` (y sus variantes por pestaña e ilegible, `datos.md`) | Cola del motor de sincronización (`sincronizacion.md`): `{ version, ops, tocada }`, cada operación `{ id, op, args, creada, claves, estado, ... }` con sus datos en `args`. Desde S1b lleva el sueño, los pasos y las estrellas mientras no llegan a la cuenta, desde S2 los cambios de los datos principales (perfil, pesadas, comidas hechas, catálogo, listas), desde S3 los del entreno (el entreno en curso, los terminados, rutinas y ajustes), desde S4a los de los menús y desde S4b los de la despensa | **S** (el sueño, los pasos, las pesadas, las comidas hechas, el perfil, los entrenos) | Copia: lo pendiente aún no está en la nube; lo apartado no llegará (la exportación lo saca aparte, `soloEsteAparato.cambiosSinGuardar`) |
 | `fooddraft:buzon-avisos:<uid>` | Lo último que este aparato escribió en el buzón | — | Técnica |
+| `fooddraft:mas-usado:<uid>` | Cuántas veces se ha abierto cada icono en este aparato, por día local, de los últimos 14: `{ "<AAAA-MM-DD>": { <clave del icono>: n } }`. Para «Lo más usado» del buscador de apps | — (Período no se apunta nunca) | No: es una comodidad, y de un solo aparato |
 | `fooddraft:verificacion-enviada:<uid>`, `fooddraft:push-token-v1-borrado:<uid>`, `rueda-de-platos:migrated:<uid>` | Marcas técnicas | — | — |
-| `fooddraft:avisos-estrenar-token`, `fooddraft:idioma`, `fooddraft:politica-vista`, `fooddraft:ultima-pantalla`, vistas, avisos y juegos | Comodidades del navegador, sin cuenta (lista en `datos.md`) | — | — |
+| `fooddraft:avisos-estrenar-token`, `fooddraft:idioma`, `fooddraft:politica-vista`, `fooddraft:menu-en-uso`, `fooddraft:explicaciones-vistas`, vistas, avisos y juegos | Comodidades del navegador, sin cuenta (lista en `datos.md`) | — | — |
 
 ---
 

@@ -371,6 +371,12 @@ export function sumarDias(fecha, n) {
   return fechaLocal(d.getTime());
 }
 
+// Suma `n` meses a un mes «AAAA-MM» (o los resta). Desde el día 15: desde un 31, el mes siguiente podría no tener ese día y saltarse uno.
+export function sumarMeses(mes, n) {
+  const [a, m] = mes.split("-").map(Number);
+  return fechaLocal(new Date(a, m - 1 + n, 15).getTime()).slice(0, 7);
+}
+
 // Las últimas `n` semanas (la actual incluida, la más antigua primero): cuántos entrenos y cuánto volumen
 // hubo en cada una. Lo usa la pantalla de Progreso (fase C6).
 export function semanasRecientes(sesiones, ejercicioDe, pesoCorporal, inicioSemana, hoy, n) {

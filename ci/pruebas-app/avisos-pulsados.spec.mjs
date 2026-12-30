@@ -6,7 +6,7 @@
 // envío (FCM no tiene emulador; la forma del mensaje la miran las pruebas de functions/), la bandeja de avisos (Chromium sin pantalla no
 // da permiso de notificaciones, así que se apunta lo que se manda enseñar) y el dedo: un toque hecho desde una prueba no deja abrir ni
 // poner delante una ventana, y también se apunta. Que el móvil enseñe uno y abra la app lo prueba una persona.
-import { test, expect, APP, boton, crearCuentaVerificada, entrar, hacerAlta, enLaApp, irA, estoyEnLaSemana, dejarListaSinConexion, filaComida, campo, noCruzarMedianoche, hoyEnEspana, masDias, nombreDelDia, LLEGA_EN, ABRE_EN } from "./ayudas-app.mjs";
+import { test, expect, APP, boton, casita, crearCuentaVerificada, entrar, hacerAlta, enLaApp, icono, irA, irAAjuste, salirSinGuardar, estoyEnLaSemana, dejarListaSinConexion, filaComida, campo, noCruzarMedianoche, hoyEnEspana, masDias, nombreDelDia, LLEGA_EN, ABRE_EN } from "./ayudas-app.mjs";
 
 // Lo que llega al aparato cuando functions/buzonAvisos.js manda un aviso.
 const mensaje = (titulo, tag, dia) => ({ from: "1", notification: { title: titulo, body: "Texto", tag }, data: dia ? { tag, dia } : { tag } });
@@ -59,7 +59,7 @@ async function conAvisos(aparato, pagina) {
 }
 
 const elDia = (pagina, fecha) => pagina.getByRole("button", { name: new RegExp(`^${nombreDelDia(fecha)}( \\(hoy\\))?$`) });
-const enPeso = (pagina) => expect(pagina.getByRole("button", { name: "Peso", exact: true })).toHaveAttribute("aria-current", "page", { timeout: ABRE_EN });
+const enPeso = (pagina) => expect(icono(pagina.getByRole("navigation"), "Peso")).toHaveAttribute("aria-current", "page", { timeout: ABRE_EN });
 const PESAJE = mensaje("Toca pesarse", "recordatorio-pesaje");
 const descongelar = (dia) => mensaje("¿Algo que descongelar?", "aviso-descongelar", dia);
 
@@ -103,6 +103,7 @@ test("Un aviso sale una sola vez, y al pulsarlo se abre su pantalla", async ({ a
   expect(new URL(a.url()).search + new URL(a.url()).hash).toBe("?emulador=1");
   await a.reload();
   await enLaApp(a);
+  await icono(a, "Menú de hoy").click();
   await expect(elDia(a, hoyEnEspana())).toHaveAttribute("aria-pressed", "true");
 
   // 3. Con la app abierta en un entreno, el de pesaje la pone delante, en el peso. El entreno sigue en su pastilla.
@@ -143,6 +144,17 @@ test("Un aviso pulsado con algo a medio escribir espera a que se cierre, y no se
   await filaComida(a, "Comida").click();
   await llegaYSeToca(PESAJE);
   await enPeso(a);
+  //    Con el buscador de apps abierto, tampoco: se va con él, y no se queda tapando la pantalla ni vuelve al volver al inicio.
+  const buscador = a.getByRole("dialog", { name: "Buscar en la app", exact: true });
+  await casita(a).click();
+  await boton(a, "Buscar en la app").press("Enter");
+  await buscador.getByRole("searchbox").fill("compra");
+  await llegaYSeToca(PESAJE);
+  await enPeso(a);
+  await expect(buscador).toHaveCount(0);
+  await casita(a).click();
+  await expect(icono(a, "FitDraft")).toBeVisible();
+  await expect(buscador).toHaveCount(0);
 
   // 2. «Cambié algo» sin guardar: espera, y va al cancelarlo.
   await irA(a, "Menú completo");
@@ -155,7 +167,7 @@ test("Un aviso pulsado con algo a medio escribir espera a que se cierre, y no se
   await enPeso(a);
 
   // 3. Un alimento nuevo (una ventana que no es de ninguna pantalla): se guarda, y entonces va.
-  await irA(a, "Alimentos");
+  await irA(a, "Catálogo");
   await boton(a, "Nuevo alimento").click();
   const nombre = a.getByPlaceholder("Ej: Pechuga de pollo (cruda)");
   await nombre.fill("Con aviso");
@@ -176,17 +188,43 @@ test("Un aviso pulsado con algo a medio escribir espera a que se cierre, y no se
   await rutina.fill(""); // como estaba al abrirla: ya no hay nada que perder
   await enPeso(a);
 
-  // Si es la persona quien se va a otra pantalla, manda ella: el aviso se olvida.
+  // Lo mismo si llega por la «#» de la dirección. Una vez atendido no vuelve, aunque se pase otra vez por la entrada que creó en la historia (la
+  // tercera: la rutina era la segunda pantalla).
+  await irA(a, "Rutinas");
+  await boton(a, "Nueva rutina").click();
+  await rutina.fill("Pierna");
+  await a.evaluate(() => { window.location.hash = "aviso=recordatorio-pesaje&dia="; });
+  await sigueAhi(() => expect(rutina).toHaveValue("Pierna"));
+  await rutina.fill("");
+  await enPeso(a);
+  await irA(a, "Platos");
+  await a.getByRole("button", { name: /^Macros/ }).click();
+  await a.getByRole("button", { name: /^Proteínas/ }).click();
+  await sigueAhi(() => expect(boton(a, "← Macros")).toBeVisible());
+
+  // Ir a irse a otra pantalla y quedarse («Seguir aquí») no lo olvida: al guardar, va.
   await irA(a, "Rutinas");
   await boton(a, "Nueva rutina").click();
   await rutina.fill("Pierna");
   await llegaYSeToca(PESAJE);
   await rutina.blur(); // la barra se esconde mientras se escribe
   await boton(a, "Ejercicios").click();
+  await boton(a, "Seguir aquí").click();
+  await boton(a, "Guardar").click();
+  await enPeso(a);
+
+  // Si es la persona quien se va a otra pantalla, manda ella: el aviso se olvida.
+  await irA(a, "Rutinas");
+  await boton(a, "Nueva rutina").click();
+  await rutina.fill("Pierna");
+  await llegaYSeToca(PESAJE);
+  await rutina.blur();
+  await boton(a, "Ejercicios").click();
+  await salirSinGuardar(a);
   await sigueAhi(() => expect(boton(a, "Ejercicios")).toHaveAttribute("aria-current", "page"));
 
   // El perfil, que sigue en pantalla después de guardar: espera con un cambio sin guardar, y va al guardarlo.
-  await irA(a, "Perfil");
+  await irA(a, "Tus datos");
   const altura = campo(a, /^altura/i);
   await altura.fill("171");
   await llegaYSeToca(PESAJE);
@@ -205,7 +243,26 @@ test("Un aviso pulsado con algo a medio escribir espera a que se cierre, y no se
   await sigueAhi(() => expect(nota).toHaveValue("Bien"));
   await boton(a, "Volver").click();
   await enPeso(a);
-  await expect(a.getByRole("button", { name: /^Volver al entreno/ })).toBeVisible();
+  const pastilla = a.getByRole("button", { name: /^Volver al entreno/ });
+  await expect(pastilla).toBeVisible();
+  //    Y si se guarda, también: el aviso manda sobre el detalle del entreno, que se abriría a la vez.
+  await irA(a, "Historial");
+  await pastilla.click();
+  await boton(a, "Añadir ejercicio").click();
+  if (await boton(a, "Buscar").isVisible()) await boton(a, "Buscar").click();
+  await a.getByRole("button", { name: /^Press de banca con barra/ }).first().click();
+  await boton(a, "Añadir (1)").click();
+  await a.getByLabel("kg · 1").fill("60");
+  await a.getByLabel("reps · 1").fill("8");
+  await a.getByRole("button", { name: "Marcar serie como hecha" }).first().click();
+  await boton(a, "Terminar").first().click();
+  await nota.fill("Bien");
+  await llegaYSeToca(PESAJE);
+  await sigueAhi(() => expect(nota).toHaveValue("Bien"));
+  await boton(a, "Guardar entreno").click();
+  await enPeso(a);
+  await sigueAhi(() => enPeso(a));
+  await expect(pastilla).toHaveCount(0);
 
   await aparatos.comprobarAlFinal();
 });
@@ -222,12 +279,12 @@ test("Un aviso pulsado con la app cargando o sin sesión no se pierde", async ({
 
   // 1. Recién recargada: la página está leída, pero la app aún no se ha montado.
   await a.reload({ waitUntil: "domcontentloaded" });
-  await expect(a.getByRole("button", { name: "Abrir menú" })).toHaveCount(0);
+  await expect(a.getByRole("banner")).toHaveCount(0);
   await llegaYSeToca(PESAJE);
   await enPeso(a);
 
-  // 2. En la pantalla de entrar: al entrar, a su pantalla. Una sola vez: al recargar, la app se abre en el menú.
-  await irA(a, "Ajustes");
+  // 2. En la pantalla de entrar: al entrar, a su pantalla. Una sola vez: al recargar, la app se abre en el inicio.
+  await irAAjuste(a, "Mi cuenta");
   await boton(a, "Cerrar sesión").click();
   await boton(a, "Cerrar sesión").last().click();
   await expect(boton(a, "Iniciar sesión")).toBeVisible({ timeout: LLEGA_EN });
@@ -239,7 +296,7 @@ test("Un aviso pulsado con la app cargando o sin sesión no se pierde", async ({
   await enPeso(a);
   await a.reload();
   await enLaApp(a);
-  await expect(a.getByRole("button", { name: "Peso", exact: true })).toHaveCount(0);
+  await expect(icono(a, "FitDraft")).toBeVisible();
 
   await aparatos.comprobarAlFinal();
 });

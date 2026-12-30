@@ -292,10 +292,10 @@ window.estadoAvisosEsteAparato = estadoDeEsteAparato;
 
 // Pide permiso de notificaciones al navegador y comprueba que FCM da un token para este aparato. No escribe
 // nada: el buzón lo escribe sincronizarBuzonAvisos en cuanto el perfil guarda el cambio (aquí aún no se sabe qué
-// interruptor se está activando), o el botón «Recibirlos aquí» de Ajustes justo después. Antes también guardaba el
+// interruptor se está activando), o la fila «Recibir los avisos aquí» de Ajustes justo después. Antes también guardaba el
 // token de antes; sin esa escritura, activar los avisos sin conexión ya no se queda «pidiendo…».
 // Lanza errores con un `.code` reconocible (mismo patrón que window.deleteAccount) para que Ajustes
-// (ui/ajustes/ajustes.jsx) pueda traducirlos a un mensaje en el idioma de la interfaz en vez de
+// (ui/ajustes/notificaciones.jsx) pueda traducirlos a un mensaje en el idioma de la interfaz en vez de
 // mostrar el texto en español de aquí abajo, que es solo un mensaje de repuesto.
 window.requestPushPermission = async function () {
   if (!soportaPushNotifications()) {
@@ -541,7 +541,7 @@ async function limpiarTokenDeAntes(uid) {
 
 // Pone el buzón al día con el perfil: la llama app.jsx al abrirse la app y cada vez que cambian el idioma, uno de
 // los dos interruptores (en este aparato o, sincronizado, en otro) o, con el recordatorio de pesaje activado, el
-// seguimiento de peso (pesarse, pausar, cambiar la frecuencia); y Ajustes tras «Recibirlos aquí». Los datos de
+// seguimiento de peso (pesarse, pausar, cambiar la frecuencia); y Ajustes tras «Recibir los avisos aquí». Los datos de
 // pesaje llegan ya preparados con datosPesajeBuzon (logica/buzon-avisos.js): **quien la llame tiene que pasarlos**;
 // sin ellos, con el recordatorio activado, el buzón diría «sin seguimiento de peso» y no llegaría. Qué hace lo
 // deciden planSincronizacion y decidirBuzon (logica/buzon-avisos.js); en resumen:
@@ -1002,6 +1002,11 @@ window.deleteAccount = async function (password) {
 // enteraba hasta recargar) y el error no quedaba en ningún sitio (auditoría de noviembre de 2026, R10). Ahora se apunta
 // en la consola y se vuelve a escuchar sola al cabo de un rato (más rato cada vez que falla seguido, hasta un minuto).
 // Mientras tanto se mantiene lo último que se sabía: un corte de red no le quita el premium a nadie.
+//
+// Sin red, Firestore no falla ni se calla: contesta con lo que tiene en el aparato, y si aún no había leído el documento, eso es «no existe». No es un
+// «no tiene premium», así que no se avisa de nada (la app dice «Cargando…» y luego que no se ha podido comprobar, `usePremium`). De ahí
+// `includeMetadataChanges`, como en la escucha del motor: a quien de verdad no tiene documento, al volver la red el servidor le dice lo mismo que ya
+// decía el aparato, y sin esa opción Firestore no avisa de que ahora sí es la respuesta buena.
 const ESPERA_PREMIUM_MS = [5000, 15000, 30000, 60000];
 window.subscribePremiumStatus = function (callback) {
   const user = auth.currentUser;
@@ -1016,7 +1021,9 @@ window.subscribePremiumStatus = function (callback) {
   const escuchar = () => {
     dejarDeEscuchar = onSnapshot(
       doc(db, "users", user.uid),
+      { includeMetadataChanges: true },
       (snap) => {
+        if (snap.metadata.fromCache && !snap.exists()) return;
         fallosSeguidos = 0;
         const datos = snap.data() || {};
         callback(datos.premium || { active: false });
@@ -1211,7 +1218,7 @@ function FlagIcon({ lang, size = 20 }) {
 // ---------- Selector de idioma (bienvenida/login) ----------
 // Solo cambia el idioma de estas pantallas de antes de iniciar sesión (y se recuerda en
 // localStorage vía guardarIdiomaLocal, ver logica/i18n.js) — una vez dentro de la app con sesión
-// iniciada, manda perfil.idioma, elegible también desde Perfil (Ajustes, en el menú lateral).
+// iniciada, manda perfil.idioma, elegible también desde Ajustes.
 function IdiomaSwitch({ idioma, onChange }) {
   return (
     <div style={{ position: "absolute", top: 14, right: 14, display: "flex", gap: 5 }}>

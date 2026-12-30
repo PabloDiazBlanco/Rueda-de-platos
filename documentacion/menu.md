@@ -13,8 +13,10 @@ Léelo antes de tocar `ui/menu/`, `ui/estado/menu.js`, `logica/menu-generador.js
   (`opGenerar`, `opDeshacer`, `opHueco`). Abajo, «Con el motor de sincronización».
 - `logica/menu-fechas.js` y `ui/menu/fecha-menu.jsx`: la fecha del menú (abajo, «La fecha del menú»).
 - `ui/menu/selector-dia.jsx` (`SelectorDia`, `TarjetaDia`), `estadisticas.jsx` (`DayStatsPanel`),
-  `generando.jsx` (animación de generar), `detalle-comida.jsx`, `cambie-algo.jsx`, `no-la-hice.jsx`, `lista-compra.jsx`,
+  `generando.jsx` (animación de generar), `detalle-comida.jsx`, `cambie-algo.jsx`, `no-la-hice.jsx`,
   `historial.jsx`, `exportar.js` (`documentoMenu`).
+- La compra: `ui/menu/compra.jsx` (la pantalla), `lista-compra-neta.jsx` (la del Menú completo), `lista-compra-simple.jsx` y
+  `lista-compra-piezas.jsx` (lo que comparten), con `logica/menu-en-uso.js` y `ui/estado/menu-en-uso.js` (cuál se abre). Abajo, «Compra».
 - `ui/perfil/preentreno.jsx` y `recomendacionPreentreno` (`logica/objetivos.js`).
 - El motor: `logica/menu-generador.js` (`generateMenu`), `logica/seleccion.js`.
 
@@ -65,7 +67,7 @@ más es ya la versión 2 (la fecha del menú no lo ha necesitado: va dentro de c
 - **Menú simple**: solo el borrador de combinaciones, sin calorías ni gramos. Para no mostrar cantidades,
   `mealExportParts` y `calcularListaCompra` aceptan `{ conCantidades: false }`.
 - **Preentreno** (D3): el perfil guarda `diasEntreno`, `horaEntreno` y `entrenoComida: { momento:
-  "antes"|"despues", comida }` (se pregunta al final del asistente de alta y se edita en Actividad diaria).
+  "antes"|"despues", comida }` (se pregunta al final del asistente de alta y se edita en Perfil → Objetivo y actividad).
   En los días de entreno, los dos menús enseñan una línea corta (`LineaPreentreno`): comer algo ligero antes,
   o que no hace falta si se entrena después de una comida.
 - **Generar no es instantáneo** (C11): `useMenu.generar` calcula el menú igual que siempre pero lo enseña
@@ -99,6 +101,14 @@ más es ya la versión 2 (la fecha del menú no lo ha necesitado: va dentro de c
     (`inicioDeLoHecho`), no de la última fecha puesta. Así dos cambios seguidos de 7 días repiten, y un error de 14 solo se corrige. Lo
     marcado más de una semana antes de la fecha puesta es de una vuelta anterior y no cuenta. Sin nada marcado, hacia atrás o en un menú sin fecha, siempre es corregir. El Menú simple no marca comidas: ahí cuenta la fecha que tiene.
   - Con fecha, la lista de la compra, lo que se comparte y «Ciclos anteriores» la dicen.
+- **Compra** es una pantalla, no una ventana (`ui/menu/compra.jsx`, pestaña Compra): abre directamente **la lista del último menú usado**, con un
+  botón para ver la del otro si existe, y encima «Limpieza y casa» (`compra-limpieza`), la misma lista que hay bajo el fregadero.
+  - **Qué es «usado»** (`menuEnUso`): el último que se abrió, se generó o del que se miró la lista. Se apunta en el aparato
+    (`localStorage`, `fooddraft:menu-en-uso`), no en la cuenta: es una comodidad. Sin nada apuntado, o si ese menú ya no existe, el que se
+    generó el último; si empatan, el completo.
+  - El botón «Lista de la compra» de cada menú abre esa pantalla con su menú y la semana que se estaba viendo (`params: { menu, semana }`), y al
+    volver el menú está en el mismo día. Desde la pestaña, la semana es la que toca hoy (`semanaAlAbrir`) o, sin fecha, la última elegida.
+  - Las dos listas solo se distinguen en sus filas: la del completo resta lo que hay en casa y lleva cantidades; la del simple, no.
 - **La compra no cuenta los días anteriores al día en que se generó el menú** (`huecosDeLaCompra`, `diasDeLaCompra`,
   `logica/menu-fechas.js`: el único sitio con la regla; las dos listas). Generado un jueves, lo del lunes al miércoles ya ha pasado y nunca
   se va a cocinar: pedirlo era comprar de más, sobre todo al hacer otro menú a mitad de semana.
@@ -109,7 +119,7 @@ más es ya la versión 2 (la fecha del menú no lo ha necesitado: va dentro de c
     después del último día del menú: es un reloj mal puesto, y si no la lista saldría vacía. Repetir un menú es generarlo ese día.
   - `fechaConocida` recuerda y compara también `generatedAt`: sin eso, la lista saltaría un instante de 4 días a 7 al llegar el menú antes
     que su historial.
-  - En pantalla (`lista-compra.jsx`): las fechas empiezan en el primer día que cuenta («Semana 1 · 24 dic – 27 dic»), también al compartir;
+  - En pantalla (`lista-compra-piezas.jsx`): las fechas empiezan en el primer día que cuenta («Semana 1 · 24 dic – 27 dic»), también al compartir;
     debajo, solo si se ha quitado algún día, «No cuenta los días anteriores a este menú» (no va en lo que se comparte). Una semana entera
     de antes (se genera hoy y se dice «voy por la semana 2») conserva sus fechas y dice que ya había pasado, en vez de «No hace falta
     comprar nada» o «No hay ningún menú». Compartir el **menú** sigue diciendo la semana entera (`semanaConFechas`).
@@ -240,13 +250,14 @@ Un grupo (`blocks[]` de `data-v1`) reúne platos que se reparten juntos; sus pla
 igual. El diseño, con sus tres rondas de revisión y las decisiones de Pablo (D1-D10), está en
 `local/auditoria-2026-11/14-grupos-del-catalogo.md` (no está en el repositorio).
 
-- **Platos cerrados** (Mis comidas → Comidas especiales → Platos cerrados): un solo grupo por cuenta, el que lee el
+- **Platos cerrados** (Platos → Comidas especiales → Platos cerrados): un solo grupo por cuenta, el que lee el
   generador (el primero con `category: "cerrado"`). Se crea solo con el primer plato, desde «Añadir plato cerrado» o desde
   «¿Qué cocino?» → «Guardar como plato cerrado», con 1 vez cada 2 semanas y el id fijo `b_cerrados`, sin `name` (la
   pantalla dice siempre «Platos cerrados» en el idioma de la app, también en el de Pablo, que lo guarda en español: D9).
   Sus veces se cambian con el lápiz de siempre (`FrequencyModal`). No se borra (D7): vacío, no hace nada en el menú. Su
-  tarjeta no lleva papelera ni «Añadir al grupo» (está el botón de la pantalla, D2) ni línea de explicación.
-- **Grupos de proteína** (Mis comidas → Macros → Proteínas): «Crear grupo» abre el editor (`ui/catalogo/grupo.jsx`):
+  tarjeta no lleva papelera ni «Añadir al grupo» (está el botón de la pantalla, D2). Su línea dice que cada vez se sortea uno por
+  su porcentaje, procurando no repetir (el de la última vez y los que ya han salido, mientras quede otro).
+- **Grupos de proteína** (Platos → Macros → Proteínas): «Crear grupo» abre el editor (`ui/catalogo/grupo.jsx`):
   nombre y frecuencia, «Un número de veces cada 2 semanas» (`cicloFrecuencia`, de 1 a 28) o «Distinto cada semana»
   (`weeklyPattern`). Empieza con 2 veces y sin platos (D5, D10); los platos se le añaden desde su tarjeta, «Añadir al
   grupo» (D1: no se mueve a un grupo una proteína que ya existe). El lápiz de la tarjeta abre el mismo editor, con una

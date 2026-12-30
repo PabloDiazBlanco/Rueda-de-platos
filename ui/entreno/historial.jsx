@@ -9,11 +9,11 @@ import React, { useState, useEffect, useRef } from "react";
 import { ChevronLeft, ChevronRight, Pencil, Trash2, ClipboardList, X, Medal } from "lucide-react";
 import { t } from "i18n";
 import { camposDeTipo } from "entreno-ejercicios";
-import { resumenSesion, seriesConRecord, fechaLocal } from "entreno-calculo";
+import { resumenSesion, seriesConRecord, fechaLocal, sumarMeses } from "entreno-calculo";
 import { compararConPlan, sustituidoPor } from "entreno-plan";
 import { mesDe } from "entreno-almacen";
 import { Field, inputStyle, ModalShell, ModalBtn } from "../comun/modal.jsx";
-import { BackLink } from "../comun/tarjetas.jsx";
+import { useRecordado } from "../comun/recordado.js";
 import { BotonCompartir } from "../comun/compartir.jsx";
 import { FUENTE_TEXTO, FUENTE_TITULOS, FUENTE_MONO } from "../estilos.js";
 import { useAMedias } from "../comun/a-medias.js";
@@ -25,19 +25,13 @@ import { FilaSesion } from "./inicio.jsx";
 import { textoSerie, documentoSesion, MapaSesion } from "./terminar.jsx";
 import { etiquetasSeries, deTexto, unidadTiempo, COLOR_SERIE } from "./fila-serie.jsx";
 
-function sumarMes(mes, n) {
-  const [a, m] = mes.split("-").map(Number);
-  const d = new Date(a, m - 1 + n, 15);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-}
-
-export function HistorialView({ entreno, idioma, navegar }) {
+export function HistorialView({ entreno, idioma, entrar }) {
   const actual = entreno.mesActual();
-  const [mes, setMes] = useState(actual);
+  const [mes, setMes] = useRecordado("mes", actual);
   const [cargando, setCargando] = useState(false);
   const [dia, setDia] = useState(null); // «AAAA-MM-DD» elegido en el calendario, o null (todo el mes)
   // G2: si el mes tiene entrenos en más de un gimnasio, unas fichas para ver solo los de uno.
-  const [gimnasio, setGimnasio] = useState(null);
+  const [gimnasio, setGimnasio] = useRecordado("gimnasio", null);
 
   // El mes que se ve se escucha mientras está en pantalla (R4, S3b: lo que se termina o se corrige en otro aparato aparece
   // solo) y se suelta al cambiar de mes o salir. Sin conexión, deja de esperar y enseña lo que haya.
@@ -65,9 +59,9 @@ export function HistorialView({ entreno, idioma, navegar }) {
   return (
     <div>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
-        <button onClick={() => setMes(sumarMes(mes, -1))} aria-label={t(idioma, "entreno.historial.mesAnterior")} style={flecha}><ChevronLeft size={20} /></button>
+        <button onClick={() => setMes(sumarMeses(mes, -1))} aria-label={t(idioma, "entreno.historial.mesAnterior")} style={flecha}><ChevronLeft size={20} /></button>
         <h2 style={{ margin: 0, fontFamily: FUENTE_TITULOS, fontWeight: 400, fontSize: 19, color: "var(--green-dark)" }}>{nombreMes(mes, idioma)}</h2>
-        <button onClick={() => setMes(sumarMes(mes, 1))} disabled={mes >= actual} aria-label={t(idioma, "entreno.historial.mesSiguiente")} style={{ ...flecha, opacity: mes >= actual ? 0.3 : 1, cursor: mes >= actual ? "default" : "pointer" }}><ChevronRight size={20} /></button>
+        <button onClick={() => setMes(sumarMeses(mes, 1))} disabled={mes >= actual} aria-label={t(idioma, "entreno.historial.mesSiguiente")} style={{ ...flecha, opacity: mes >= actual ? 0.3 : 1, cursor: mes >= actual ? "default" : "pointer" }}><ChevronRight size={20} /></button>
       </div>
 
       {gimnasios.length > 1 && (
@@ -87,7 +81,7 @@ export function HistorialView({ entreno, idioma, navegar }) {
       </TextoSuave>
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         {delDia.map((s) => (
-          <FilaSesion key={s.id} sesion={s} entreno={entreno} idioma={idioma} onClick={() => navegar("entreno-sesion", { id: s.id, inicio: s.inicio })} />
+          <FilaSesion key={s.id} sesion={s} entreno={entreno} idioma={idioma} onClick={() => entrar("entreno-sesion", { id: s.id, inicio: s.inicio })} />
         ))}
       </div>
     </div>
@@ -195,15 +189,16 @@ function SinHacer({ lista, entreno, idioma }) {
   );
 }
 
-export function DetalleSesionView({ entreno, idioma, navegar, params, onAbrirEjercicio }) {
+export function DetalleSesionView({ entreno, idioma, entrar, volverA, params }) {
   const id = params && params.id;
   const mes = params && params.inicio ? mesDe(params.inicio) : entreno.mesActual();
   const [cargado, setCargado] = useState(!!entreno.meses[mes]);
   const [editando, setEditando] = useState(null); // copia de la sesión mientras se corrige
-  useAMedias(!!editando);
   // La sesión tal como estaba al empezar a corregirla: se manda solo lo cambiado desde ella (R4, S3b), aunque entretanto otro
   // aparato la haya corregido en otras cosas.
   const antesDeCorregir = useRef(null);
+  // Con «Corregir» recién tocado, o con todo como estaba, no hay nada que perder.
+  useAMedias(!!editando && JSON.stringify(editando) !== JSON.stringify(antesDeCorregir.current));
   const [borrar, setBorrar] = useState(false);
   const [comoRutina, setComoRutina] = useState(null); // nombre de la rutina nueva
   const [aviso, setAviso] = useState("");
@@ -222,9 +217,8 @@ export function DetalleSesionView({ entreno, idioma, navegar, params, onAbrirEje
   }, [mes]);
 
   const sesion = entreno.sesionesDeMes(mes).find((s) => s.id === id);
-  const volver = <BackLink label={t(idioma, "barra.historial")} onClick={() => navegar("entreno-historial")} />;
   if (!sesion) {
-    return <div>{volver}<TextoSuave>{cargado ? t(idioma, "entreno.detalle.noEncontrada") : t(idioma, "loading.cargando")}</TextoSuave></div>;
+    return <TextoSuave>{cargado ? t(idioma, "entreno.detalle.noEncontrada") : t(idioma, "loading.cargando")}</TextoSuave>;
   }
   const pendiente = entreno.cola.some((s) => s.id === sesion.id);
   const vista = editando || sesion;
@@ -252,7 +246,6 @@ export function DetalleSesionView({ entreno, idioma, navegar, params, onAbrirEje
 
   return (
     <div>
-      {volver}
       {editando ? (
         <input
           value={editando.nombre}
@@ -283,9 +276,8 @@ export function DetalleSesionView({ entreno, idioma, navegar, params, onAbrirEje
         return (
           <section key={ej.inst} style={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 10, padding: "10px 12px", marginTop: 10 }}>
             <button
-              onClick={onAbrirEjercicio ? () => onAbrirEjercicio(ej.ejercicioId) : undefined}
-              disabled={!onAbrirEjercicio}
-              style={{ background: "none", border: "none", padding: 0, cursor: onAbrirEjercicio ? "pointer" : "default", textAlign: "left", fontFamily: FUENTE_TEXTO, fontSize: 15, fontWeight: 700, color: "var(--green-dark)" }}
+              onClick={() => entrar("entreno-ejercicio", { id: ej.ejercicioId })}
+              style={{ background: "none", border: "none", padding: 0, cursor: "pointer", textAlign: "left", fontFamily: FUENTE_TEXTO, fontSize: 15, fontWeight: 700, color: "var(--green-dark)" }}
             >
               {nombreDe(entreno, ej.ejercicioId, idioma)}
             </button>
@@ -345,7 +337,7 @@ export function DetalleSesionView({ entreno, idioma, navegar, params, onAbrirEje
                 setBorrar(false);
                 try {
                   await entreno.borrarSesionPasada(sesion);
-                  navegar("entreno-historial");
+                  volverA("entreno-historial");
                 } catch (e) {
                   setAviso(t(idioma, "entreno.detalle.sinConexion"));
                 }
@@ -358,7 +350,7 @@ export function DetalleSesionView({ entreno, idioma, navegar, params, onAbrirEje
       )}
 
       {comoRutina !== null && (
-        <ModalShell title={t(idioma, "entreno.detalle.comoRutina")} onClose={() => setComoRutina(null)}>
+        <ModalShell title={t(idioma, "entreno.detalle.comoRutina")} onClose={() => setComoRutina(null)} hayCambios={comoRutina !== (sesion.nombre || "")}>
           <Field label={t(idioma, "entreno.rutinas.nombre")}>
             <input value={comoRutina} onChange={(e) => setComoRutina(e.target.value)} autoFocus style={{ ...inputStyle, minHeight: 44, fontSize: 16 }} />
           </Field>
@@ -370,7 +362,7 @@ export function DetalleSesionView({ entreno, idioma, navegar, params, onAbrirEje
               onClick={() => {
                 const rid = entreno.rutinaDesdeSesion(sesion, comoRutina.trim());
                 setComoRutina(null);
-                navegar("entreno-rutina", { id: rid });
+                entrar("entreno-rutina", { id: rid });
               }}
             >
               {t(idioma, "common.guardar")}

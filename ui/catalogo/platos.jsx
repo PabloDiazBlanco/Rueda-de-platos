@@ -9,6 +9,7 @@ import { uid } from "comun";
 import { t } from "i18n";
 import { CATEGORY_META } from "../comun/categorias.js";
 import { ModalShell, Field, inputStyle, ModalBtn, IconBtn } from "../comun/modal.jsx";
+import { useHaCambiado } from "../comun/a-medias.js";
 import { MacroPill } from "../comun/tarjetas.jsx";
 import { FUENTE_TEXTO } from "../estilos.js";
 import { tienePatron, lineaDelGrupo, numeroDelPlato, platosDelGrupo, totalesDeLaSemana, esNumeroDeVeces, TOPE_SEMANA } from "grupos";
@@ -110,16 +111,15 @@ export function IngredientCard({ ingredient, data, onEdit, onDelete, extraNote, 
   );
 }
 
-// La tarjeta de un grupo. De proteína: lápiz (su editor, `onEditGroup`) y papelera (`onDeleteGroup`), la etiqueta de su
-// frecuencia, una línea de explicación que dice lo que hace el menú (lineaDelGrupo, logica/grupos.js; ningún grupo enseña ya
-// su `distribucion`, decisión de Pablo D4) y en cada plato su número (D3: «peso 3» o, con patrón, «2 y 1»; «—» si le
-// faltan). El de platos cerrados: el lápiz de sus veces (`onEditFrequency`), sin papelera (no se borra, D7) ni línea (la de la
-// pantalla ya lo explica), cada plato con su %, y sin su botón «Añadir al grupo» (la pantalla tiene «Añadir plato cerrado»,
-// D2): el botón solo sale con `onAddMember`.
+// La tarjeta de un grupo: la etiqueta de su frecuencia y una línea que dice lo que hace el menú (lineaDelGrupo, logica/grupos.js;
+// ningún grupo enseña ya su `distribucion`, decisión de Pablo D4). De proteína: lápiz (su editor, `onEditGroup`) y papelera
+// (`onDeleteGroup`), y en cada plato su número (D3: «peso 3» o, con patrón, «2 y 1»; «—» si le faltan). El de platos cerrados:
+// el lápiz de sus veces (`onEditFrequency`), sin papelera (no se borra, D7), cada plato con su %, y sin su botón «Añadir al
+// grupo» (la pantalla tiene «Añadir plato cerrado», D2): el botón solo sale con `onAddMember`.
 export function BlockCard({ block, data, members, onEditMember, onDeleteMember, onAddMember, onEditFrequency, onEditGroup, onDeleteGroup, showProbabilities, idioma }) {
   const esCerrado = block.category === "cerrado";
   const semanal = !esCerrado && tienePatron(block);
-  const linea = esCerrado ? null : lineaDelGrupo(block, data ? data.ingredients : members);
+  const linea = lineaDelGrupo(block, data ? data.ingredients : members);
   const numeroDe = (m) => {
     const n = numeroDelPlato(block, m);
     if (!("semanas" in n)) return t(idioma, "catalogo.grupo.peso", { n: n.peso });
@@ -156,13 +156,9 @@ export function BlockCard({ block, data, members, onEditMember, onDeleteMember, 
           {onDeleteGroup && <IconBtn onClick={() => onDeleteGroup(block)}><Trash2 size={11} /></IconBtn>}
         </div>
       </div>
-      {linea ? (
-        <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 12, color: "var(--ink-soft)", margin: "8px 0 12px 0" }}>
-          {t(idioma, `catalogo.grupo.linea.${linea}`, { n: block.cicloFrecuencia })}
-        </div>
-      ) : (
-        <div style={{ height: 12 }} />
-      )}
+      <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 12, color: "var(--ink-soft)", margin: "8px 0 12px 0" }}>
+        {t(idioma, `catalogo.grupo.linea.${linea}`, { n: block.cicloFrecuencia })}
+      </div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
         {members.map((m) => (
           <div
@@ -379,8 +375,11 @@ export function EditModal({ state, foods = [], blocks = [], ingredients = [], on
     onSave(ing);
   }
 
+  const hayCambios = useHaCambiado([
+    name, ruleType, freqCantidad, freqPeriodo, probabilidad, cantidad, foodId, gramos, composicion, pesoGrupo, vecesA, vecesB,
+  ]);
   return (
-    <ModalShell onClose={onClose} title={mode === "new" ? t(idioma, "editModal.tituloNuevo") : t(idioma, "editModal.tituloEditar")}>
+    <ModalShell onClose={onClose} hayCambios={hayCambios} title={mode === "new" ? t(idioma, "editModal.tituloNuevo") : t(idioma, "editModal.tituloEditar")}>
       <Field label={t(idioma, "editModal.nombre")}>
         <input
           autoFocus
@@ -644,7 +643,7 @@ export function ConfirmModal({ ingredient, onCancel, onConfirm, idioma }) {
 export function FrequencyModal({ block, onClose, onSave, idioma }) {
   const [value, setValue] = useState(block.cicloFrecuencia);
   return (
-    <ModalShell onClose={onClose} title={t(idioma, "frequencyModal.titulo", { nombre: nombreDeGrupo(block, idioma) })}>
+    <ModalShell onClose={onClose} hayCambios={String(value) !== String(block.cicloFrecuencia)} title={t(idioma, "frequencyModal.titulo", { nombre: nombreDeGrupo(block, idioma) })}>
       <Field label={t(idioma, "frequencyModal.vecesCada2Semanas")}>
         <input
           type="number"

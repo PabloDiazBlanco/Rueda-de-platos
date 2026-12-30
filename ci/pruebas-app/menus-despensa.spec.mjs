@@ -97,7 +97,6 @@ test("S4: menús y despensa en dos aparatos, con la compra, las comidas hechas y
   await expect(filaDespensa(b, ARROZ)).toHaveCount(1, { timeout: LLEGA_EN });
   const comprado = await gramos(b, ARROZ);
   expect(comprado).toBeGreaterThan(0);
-  await boton(a, "Cerrar").click();
 
   // 5. B marca la comida de hoy (lleva arroz): se descuenta de la despensa de A; al desmarcarla, vuelve todo.
   await abrirDespensa(a);
@@ -197,7 +196,7 @@ test("S2b, prueba 5: la lista de la compra del Menú simple tachada desde los do
   await filas(a).nth(3).check();
   await expect(marcados(a)).toHaveText(/^4 de \d+ marcados$/);
   await expect(indicadorGuardado(a)).toHaveText("Se guardará al volver la conexión", { timeout: LLEGA_EN });
-  await boton(b, "Cerrar").click();
+  await boton(b, "← Menú simple").click();
   await boton(b, "Generar otro menú").click();
   await expect.poll(async () => (await listaEnElEmulador())?.generadoEn, {
     timeout: LLEGA_EN,

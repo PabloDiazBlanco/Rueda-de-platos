@@ -1,7 +1,7 @@
 // ---------- ui/entreno/sesion.jsx ----------
 // El entreno en curso (diseño, §4.2): la pantalla que más importa. No es una pestaña sino una capa a
 // pantalla completa (z-index 45, como el interior de la nevera), con su propia barra arriba y sin
-// cabecera ni menú, para que un toque sin querer en ☰ no saque a nadie de la sesión. ˅ la minimiza
+// cabecera ni barra, para que un toque sin querer en la casita no saque a nadie de la sesión. ˅ la minimiza
 // (queda la pastilla «Entreno en curso» en cualquier pantalla) y «Terminar» lleva al resumen final.
 //
 // Reglas de oro de la tabla (las pone en práctica fila-serie.jsx): «anterior» = lo de la última vez,
@@ -21,6 +21,7 @@ import { pasoEntreEjercicios } from "gimnasio";
 import { inputStyle } from "../comun/modal.jsx";
 import { useBloqueoScroll } from "../comun/bloqueo-scroll.js";
 import { useAMedias } from "../comun/a-medias.js";
+import { useAtras } from "../comun/atras.js";
 import { FUENTE_TEXTO, FUENTE_TITULOS, FUENTE_MONO } from "../estilos.js";
 import {
   reloj, duracionTexto, formatoNumero, textoPeso, nombreDe, HojaInferior, OpcionHoja, BotonPrincipal, BotonTexto,
@@ -82,13 +83,13 @@ function textoAviso(aviso, serie, ajustes, idioma) {
   return t(idioma, "entreno.sesion.avisoDuracionAlta");
 }
 
-export function SesionEnCurso({ entreno, idioma, onGuardado, navegar }) {
+export function SesionEnCurso({ entreno, idioma, onGuardado, onFicha }) {
   const s = entreno.borrador;
   const ajustes = entreno.ajustes;
   const [plegados, setPlegados] = useState({});
   // false | { modo: "anadir" } | { modo: "sustituir", inst }
   const [selector, setSelector] = useState(false);
-  const [nota, setNota] = useState(null); // { inst, texto } mientras se escribe la nota de hoy de un ejercicio
+  const [nota, setNota] = useState(null); // { inst, texto, antes } mientras se escribe la nota de hoy de un ejercicio
   const [hojaTipo, setHojaTipo] = useState(null); // { inst, serie }
   const [menuEjercicio, setMenuEjercicio] = useState(null); // inst
   const [superserieDe, setSuperserieDe] = useState(null); // inst del ejercicio que busca pareja de superserie
@@ -109,6 +110,8 @@ export function SesionEnCurso({ entreno, idioma, onGuardado, navegar }) {
   usePantallaEncendida();
   useBloqueoScroll();
   useAMedias(!!nota); // las series se guardan solas; la nota, solo con su botón
+  // «Atrás» la minimiza, como su botón: no se pierde nada, y se vuelve a ella con la pastilla.
+  useAtras(entreno.ocultarSesion);
 
   if (!s) return null;
   const resumen = resumenSesion(s, entreno.ejercicioDe, entreno.pesoCorporal);
@@ -390,7 +393,7 @@ export function SesionEnCurso({ entreno, idioma, onGuardado, navegar }) {
       )}
 
       {nota && (
-        <HojaInferior titulo={t(idioma, "entreno.sesion.notaHoy")} onCerrar={() => setNota(null)} idioma={idioma}>
+        <HojaInferior titulo={t(idioma, "entreno.sesion.notaHoy")} onCerrar={() => setNota(null)} hayCambios={nota.texto !== nota.antes} idioma={idioma}>
           <textarea
             value={nota.texto}
             onChange={(e) => setNota({ ...nota, texto: e.target.value })}
@@ -473,7 +476,7 @@ export function SesionEnCurso({ entreno, idioma, onGuardado, navegar }) {
               {t(idioma, "entreno.rutinas.bajar")}
             </OpcionHoja>
           )}
-          <OpcionHoja icono={BookOpen} onClick={() => { const ej = s.ejercicios.find((e) => e.inst === menuEjercicio); setMenuEjercicio(null); entreno.ocultarSesion(); navegar("entreno-ejercicio", { id: ej.ejercicioId }); }}>
+          <OpcionHoja icono={BookOpen} onClick={() => { const ej = s.ejercicios.find((e) => e.inst === menuEjercicio); setMenuEjercicio(null); entreno.ocultarSesion(); onFicha(ej.ejercicioId); }}>
             {t(idioma, "entreno.ficha.verFicha")}
           </OpcionHoja>
           {(entreno.ejercicioDe((s.ejercicios.find((e) => e.inst === menuEjercicio) || {}).ejercicioId) || {}).equipo === "barra" && (
@@ -496,7 +499,7 @@ export function SesionEnCurso({ entreno, idioma, onGuardado, navegar }) {
               {t(idioma, "entreno.superserie.separar")}
             </OpcionHoja>
           )}
-          <OpcionHoja icono={StickyNote} onClick={() => { const ej = s.ejercicios.find((e) => e.inst === menuEjercicio); setNota({ inst: menuEjercicio, texto: (ej && ej.nota) || "" }); setMenuEjercicio(null); }}>
+          <OpcionHoja icono={StickyNote} onClick={() => { const ej = s.ejercicios.find((e) => e.inst === menuEjercicio); setNota({ inst: menuEjercicio, texto: (ej && ej.nota) || "", antes: (ej && ej.nota) || "" }); setMenuEjercicio(null); }}>
             {t(idioma, "entreno.sesion.notaHoy")}
           </OpcionHoja>
           <OpcionHoja icono={Trash2} peligro onClick={() => { entreno.quitarEjercicio(menuEjercicio); setMenuEjercicio(null); }}>

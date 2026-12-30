@@ -25,6 +25,11 @@
 // Los dos deciden exactamente igual (motivoParaNoAvisar), y una prueba lo comprueba con los mismos seguimientos
 // por los dos caminos (functions/pruebas-funciones/).
 //
+// Y al final, solo con quien hoy lo recibiría, si tiene **Premium** (decisión de Pablo, 28-dic-2026): apuntar el peso es
+// de Premium, y sin él el aviso lleva a algo que no se puede hacer. El interruptor no se toca: si se hace Premium, el
+// aviso vuelve solo. Se mira en su ficha (`users/{uid}`, que solo escribe el webhook de Stripe) y no en el buzón,
+// que lo escribe la app: así vale desde el mismo día en que empieza o se acaba, sin que nadie la abra.
+//
 // Por qué esDiaSugeridoPeso se repite aquí en vez de importarse: logica/peso.js es un módulo ESM
 // pensado para el navegador (usa bare-specifiers como "i18n" que solo resuelve el importmap de
 // index.html) y esta carpeta es un proyecto Node CommonJS aparte, sin bundler ni paso de
@@ -84,6 +89,22 @@ function seguimientoDeSusDatos(pesoTracking, hoyISO) {
   };
 }
 
+// ¿Tiene Premium esta cuenta? Como lo miran las demás funciones (analyzeFoodPhoto.js): `premium.active`, que el webhook
+// deja en `false` cuando la suscripción se acaba. Quien nunca se ha acercado a Stripe no tiene ficha: sin Premium.
+//
+// `null` si no se ha podido leer, y entonces **se le avisa**: para quien paga, quedarse sin su recordatorio es
+// perder algo suyo, y para quien no, uno de más un día suelto no hace daño. Es un `WARNING`, como un aparato que falla
+// (una línea `ERROR` manda un correo a quien mantiene la app): si no se ha podido con ninguna, se dice al acabar.
+async function tienePremium(uid) {
+  try {
+    const { premium } = (await getFirestore().doc(`users/${uid}`).get()).data() || {};
+    return !!(premium && premium.active);
+  } catch (err) {
+    logger.warn(`${uid}: no se ha podido leer si tiene Premium; se le avisa igualmente`, err);
+    return null;
+  }
+}
+
 // Mensaje del push en el idioma de cada cuenta (el del buzón, copia de `perfil.idioma`). Son solo dos textos
 // fijos y muy puntuales — no compensa tirar de todo logica/i18n.js (pensado para el navegador, con 500+
 // claves) por esto.
@@ -130,6 +151,7 @@ exports.sendWeighInReminders = onSchedule(
     let conBuzon = 0; // decididos con los datos del buzón (tanda B), sin abrir nada de la cuenta
     let conDatos = 0; // decididos abriendo `data-v1`, como antes (buzón de una app sin actualizar)
     const pasada = { enviados: 0, fallidos: 0 }; // aparatos, sumando todas las cuentas
+    const fichas = { leidas: 0, sinLeer: 0 }; // las de quien hoy tocaba, para saber si tiene Premium
     try {
       candidatos = await recorrerBuzones("pesaje", "Recordatorio de pesaje", async (buzon) => {
         const { uid } = buzon;
@@ -170,6 +192,13 @@ exports.sendWeighInReminders = onSchedule(
           return;
         }
 
+        const premium = await tienePremium(uid);
+        fichas[premium === null ? "sinLeer" : "leidas"]++;
+        if (premium === false) {
+          logger.info(`${uid}: sin Premium, se omite`);
+          return;
+        }
+
         const { titulo, cuerpo } = TEXTOS_PUSH[buzon.idioma] || TEXTOS_PUSH.es;
         try {
           const { enviados, fallidos } = await enviarAlBuzon(buzon, { titulo, cuerpo, etiqueta: "recordatorio-pesaje" });
@@ -185,6 +214,10 @@ exports.sendWeighInReminders = onSchedule(
       return;
     }
     avisarSiNoHaSalidoNinguno("Recordatorio de pesaje", pasada);
+    // Una ficha suelta que no se lee es un mal momento. Todas es que algo está roto, y se estaría avisando a quien no tiene Premium.
+    if (fichas.sinLeer > 0 && fichas.leidas === 0) {
+      logger.error(`Recordatorio de pesaje: no se ha podido leer de nadie si tiene Premium (${fichas.sinLeer} cuenta(s)); se les ha avisado sin saberlo`);
+    }
     // Al final, porque con las páginas el total no se sabe hasta leer la última. Dice también cuántos se han decidido
     // por cada camino: cuando «abriendo sus datos» se quede en 0 de forma estable, ya no quedan buzones de antes.
     logger.info(

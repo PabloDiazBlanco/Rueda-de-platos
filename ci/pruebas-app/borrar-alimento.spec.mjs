@@ -8,7 +8,7 @@ const TOMATE = "Tomate (crudo)";
 const PLATO = "Ej: Salmón";
 
 async function abrirPlatosCerrados(pagina) {
-  await irA(pagina, "Mis comidas");
+  await irA(pagina, "Platos");
   await pagina.getByRole("button", { name: /^Comidas especiales/ }).click();
   await boton(pagina, "Platos cerrados").click();
 }
@@ -26,9 +26,9 @@ async function crearPlato(pagina, nombre, alimentos) {
   await expect(pagina.getByPlaceholder(PLATO)).toBeHidden();
 }
 
-// Pulsa la papelera de un alimento (Alimentos → buscarlo).
+// Pulsa la papelera de un alimento (Catálogo → buscarlo).
 async function borrarAlimento(pagina, nombre) {
-  await irA(pagina, "Alimentos");
+  await irA(pagina, "Catálogo");
   await pagina.getByPlaceholder(/Buscar/).fill(nombre);
   await botonIcono(filaCon(pagina, new RegExp(nombre.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "$"), "trash2"), "trash2").click();
 }

@@ -107,6 +107,14 @@ export function posicionEn(inicio, hoy) {
   return { estado: "dentro", semana: hoy < sumarDias(inicio, 7) ? 1 : 2, dia: deHoy };
 }
 
+// ¿Decide la fecha qué se enseña al abrir? Sí mientras el menú dura o no ha empezado. Sin fecha, o ya acabado, la semana es la última que se
+// eligió a mano (`semana`, ui/estado/menu.js).
+export const mandaLaFecha = ({ estado }) => estado === "antes" || estado === "dentro";
+export function semanaAlAbrir(inicio, hoy, semana) {
+  const donde = posicionEn(inicio, hoy);
+  return mandaLaFecha(donde) ? donde.semana : semana;
+}
+
 // Dónde cae un día que se pide desde fuera (el de un aviso, ui/estado/avisos.js): `{ semana, dia }`, o null si no es una fecha, si el
 // menú no tiene la suya o si ese día no es de este menú.
 export function posicionDelDiaPedido(inicio, fecha) {

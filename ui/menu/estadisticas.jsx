@@ -2,15 +2,14 @@
 // Estadísticas del menú: panel del día, resumen de sal/azúcares/fibra frente a la OMS y el modal
 // de objetivos nutricionales.
 import React from "react";
-import { AlertCircle } from "lucide-react";
 import { fmt } from "macros";
 import { totalesDiaReal } from "comida-real";
-import { calcularObjetivosPerfil, objetivosPorComida } from "objetivos";
 import { resumenNutrientesSemana } from "salud-publica";
 import { t } from "i18n";
 import { ModalShell, ModalBtn } from "../comun/modal.jsx";
 import { MacroPill } from "../comun/tarjetas.jsx";
 import { NivelBadge } from "../peso/seguimiento.jsx";
+import { TusObjetivos } from "../perfil/objetivos.jsx";
 import { FUENTE_TEXTO } from "../estilos.js";
 
 // La tarjeta de macros del día elegido (Bloque MENÚ de la parte estética, 26-oct-2026: opción A «sin aro»
@@ -190,106 +189,14 @@ export function ResumenSaludPublica({ data, menu, week, objetivos, idioma }) {
   );
 }
 
-export function ObjetivosModal({ objetivos, perfil, onClose, idioma }) {
-  const objetivosCalculados = calcularObjetivosPerfil(perfil);
-
+// La ventana del botón «Objetivos» del Menú completo: lo mismo que Perfil › Tus objetivos.
+export function ObjetivosModal({ perfil, onClose, idioma }) {
   return (
-    <ModalShell onClose={onClose} title={t(idioma, "objetivosModal.titulo")}>
-      {!objetivosCalculados ? (
-        <>
-          <div
-            style={{
-              fontFamily: FUENTE_TEXTO, fontSize: 13, color: "var(--mustard-dark)",
-              background: "var(--mustard-soft)", borderRadius: 8, padding: "12px 14px", display: "flex",
-              alignItems: "flex-start", gap: 8, lineHeight: 1.5,
-            }}
-          >
-            <AlertCircle size={15} style={{ flexShrink: 0, marginTop: 1 }} />
-            <span>{t(idioma, "objetivosModal.perfilIncompleto")}</span>
-          </div>
-          <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 16 }}>
-            <ModalBtn onClick={onClose} variant="ghost">{t(idioma, "common.cerrar")}</ModalBtn>
-          </div>
-        </>
-      ) : (
-        <>
-          <div style={{ textAlign: "center", marginBottom: 16 }}>
-            <div style={{ fontSize: 32, fontWeight: 700, color: "var(--green-dark)" }}>{objetivosCalculados.kcal}</div>
-            <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 11.5, color: "var(--ink-soft)" }}>{t(idioma, "objetivosModal.kcalDia")}</div>
-            {objetivosCalculados.kcalEntrenamiento > 0 && (
-              <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 11, color: "var(--ink-soft)", marginTop: 4 }}>
-                {t(idioma, "objetivosModal.desglose", { base: objetivosCalculados.kcalBase, entrenamiento: objetivosCalculados.kcalEntrenamiento })}
-              </div>
-            )}
-            {objetivosCalculados.objetivo !== "mantenimiento" && (
-              <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 11, color: "var(--ink-soft)", marginTop: 2 }}>
-                {t(idioma, "objetivosModal.tdee", {
-                  kcal: objetivosCalculados.kcalMantenimiento,
-                  etapa: t(idioma, "objetivoEtapa." + objetivosCalculados.objetivo),
-                  signo: objetivosCalculados.ajustePct > 0 ? "+" : "",
-                  pct: objetivosCalculados.ajustePct,
-                })}
-              </div>
-            )}
-          </div>
-          <div style={{ display: "flex", justifyContent: "center", gap: 6, marginBottom: 16 }}>
-            <MacroPill label={t(idioma, "objetivosModal.proteina")} value={`${objetivosCalculados.prot}g`} color="var(--macro-prot-texto)" bg="var(--macro-prot-suave)" />
-            <MacroPill label={t(idioma, "objetivosModal.grasa")} value={`${objetivosCalculados.fat}g`} color="var(--macro-grasa-texto)" bg="var(--macro-grasa-suave)" />
-            <MacroPill label={t(idioma, "objetivosModal.carbos")} value={`${objetivosCalculados.carb}g`} color="var(--macro-carb-texto)" bg="var(--macro-carb-suave)" />
-          </div>
-
-          {objetivosCalculados.carbMinNotMet && (
-            <div
-              style={{
-                fontFamily: FUENTE_TEXTO, fontSize: 12, color: "var(--mustard-dark)",
-                background: "var(--mustard-soft)", borderRadius: 8, padding: "10px 12px", marginBottom: 16,
-                display: "flex", alignItems: "flex-start", gap: 8, lineHeight: 1.5,
-              }}
-            >
-              <AlertCircle size={14} style={{ flexShrink: 0, marginTop: 1 }} />
-              <span>
-                {t(idioma, "objetivosModal.carbMinAviso", { carbMin: objetivosCalculados.carbMin, fatFloor: objetivosCalculados.fatFloor })}
-              </span>
-            </div>
-          )}
-
-          <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 11, fontWeight: 700, color: "var(--ink-soft)", textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 8 }}>
-            {t(idioma, "objetivosModal.repartoPorComida")}
-          </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 5, marginBottom: 16 }}>
-            {Object.keys(perfil.repartoComidas).map((mealType) => {
-              const sub = objetivosPorComida(objetivosCalculados, mealType, perfil.repartoComidas);
-              return (
-                <div
-                  key={mealType}
-                  style={{
-                    display: "flex", justifyContent: "space-between", alignItems: "center",
-                    fontFamily: FUENTE_TEXTO, fontSize: 12.5,
-                    background: "var(--card)", border: "1px solid var(--line)", borderRadius: 7, padding: "7px 11px",
-                  }}
-                >
-                  <span>{t(idioma, "mealType." + mealType)} <span style={{ color: "var(--ink-soft)", fontSize: 10.5 }}>({Math.round(perfil.repartoComidas[mealType] * 100)}%)</span></span>
-                  <span style={{ color: "var(--ink-soft)" }}>
-                    {sub.kcal} kcal · {t(idioma, "macro.letra.prot")}{sub.prot} · {t(idioma, "macro.letra.grasa")}{sub.fat} · {t(idioma, "macro.letra.carb")}{sub.carb}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-
-          <div
-            style={{
-              fontFamily: FUENTE_TEXTO, fontSize: 11.5, color: "var(--ink-soft)",
-              background: "var(--paper)", borderRadius: 8, padding: "10px 12px", lineHeight: 1.5,
-            }}
-          >
-            {t(idioma, "objetivosModal.formula")}
-          </div>
-          <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 16 }}>
-            <ModalBtn onClick={onClose} variant="solid">{t(idioma, "common.cerrar")}</ModalBtn>
-          </div>
-        </>
-      )}
+    <ModalShell soloVer onClose={onClose} title={t(idioma, "objetivosModal.titulo")}>
+      <TusObjetivos perfil={perfil} idioma={idioma} />
+      <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 16 }}>
+        <ModalBtn onClick={onClose} variant="solid">{t(idioma, "common.cerrar")}</ModalBtn>
+      </div>
     </ModalShell>
   );
 }

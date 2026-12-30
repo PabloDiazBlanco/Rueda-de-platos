@@ -104,7 +104,7 @@ function errorSinConexion(texto) {
   return e;
 }
 
-export function useEntreno(data) {
+export function useEntreno(data, aspecto) {
   const motorRef = useRef(null);
   const quitarEscuchas = useRef([]);
   const [catalogo, setCatalogo] = useState(null);
@@ -565,6 +565,8 @@ export function useEntreno(data) {
     ejercicioDe, anteriorDe, descansoInicial,
     // El perfil, para el mapa corporal (hombre o mujer según su sexo; ui/comun/mapa-corporal.jsx).
     perfil: (data && data.perfil) || null,
+    // El muñeco que anda por el gimnasio (logica/avatar.js). Lo decide ui/estado/apariencia.js y pasa por aquí para que lo tengan los tres mapas.
+    aspecto,
     recordsDe: (id) => ((indice.ejercicios || {})[id] || {}).records || {},
     usarMes, leerMeses, leerMesesDisponibles, cargarTodosLosMeses, sesionesDeMes, mesActual, reconstruir,
     // ¿Se empezó este descanso en este aparato? (D9: el pitido del final solo suena aquí)

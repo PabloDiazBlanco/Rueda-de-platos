@@ -9,7 +9,7 @@
 
 import {
   test, expect, cuentaEnDosAparatos, darPremium, irA, boton, botonIcono, indicadorGuardado, leerClave, hoyEnEspana,
-  noCruzarMedianoche, DATOS, LLEGA_EN, AVISO_DESCARTADA, ERRORES_SIN_CONEXION, PROYECTO,
+  noCruzarMedianoche, DATOS, LLEGA_EN, AVISO_DESCARTADA, ERRORES_SIN_CONEXION, contestarFuncion,
 } from "./ayudas-app.mjs";
 
 const SE_GUARDARA = "Se guardará al volver la conexión";
@@ -19,11 +19,11 @@ test("S2b, prueba 2 (premium): las pesadas desde dos aparatos, una sin conexión
   await noCruzarMedianoche();
   const { cuenta, A, a, b } = await cuentaEnDosAparatos(aparatos);
   await darPremium(cuenta.uid);
-  for (const pagina of [a, b]) await irA(pagina, "Registro de peso");
+  for (const pagina of [a, b]) await irA(pagina, "Peso");
   const pesoDeHoy = (pagina) => pagina.getByLabel(/peso de hoy/i);
 
   // Una cuenta nueva se pesa 3 veces por semana, los lunes, miércoles y viernes (DIAS_SUGERIDOS_PESO, logica/peso.js), y
-  // esos días «Registro de peso» se abre con el aviso «Hoy toca pesarte» encima de toda la pantalla: tapa «Guardar». Se
+  // esos días «Peso» se abre con el aviso «Hoy toca pesarte» encima de toda la pantalla: tapa «Guardar». Se
   // cierra con «Vale» en los dos, como haría una persona; los demás días no sale. Los dos aparatos lo abren antes de que
   // ninguno lo cierre: cerrarlo es un cambio de la cuenta (`recordatorioDescartadoFecha`), y un aparato que abriera la
   // pantalla después ya no lo enseñaría. Por eso se espera la pantalla en los dos antes de cerrar nada: la de B se monta
@@ -112,33 +112,10 @@ function recetaFija(catalogo) {
   }];
 }
 
-// Las funciones de la app van al emulador de funciones (127.0.0.1:5001, firebase.json), que aquí no está en marcha: la
-// llamada a `suggestRecipes` se contesta desde la prueba. Una función «callable» es un POST con `{ data }` que responde
-// `{ result }`; el navegador pregunta antes si puede (CORS, un OPTIONS), y se le dice que sí.
-async function contestarQueCocino(pagina) {
-  const pedidos = [];
-  await pagina.route(`http://127.0.0.1:5001/${PROYECTO}/*/suggestRecipes`, async (ruta) => {
-    const cors = {
-      "Access-Control-Allow-Origin": "*",
-      "Access-Control-Allow-Headers": "*",
-      "Access-Control-Allow-Methods": "POST, OPTIONS",
-    };
-    if (ruta.request().method() === "OPTIONS") return ruta.fulfill({ status: 204, headers: cors });
-    const { data } = ruta.request().postDataJSON();
-    pedidos.push(data);
-    return ruta.fulfill({
-      status: 200,
-      headers: { ...cors, "Content-Type": "application/json" },
-      body: JSON.stringify({ result: { recetas: recetaFija(data.catalogo) } }),
-    });
-  });
-  return pedidos;
-}
-
 test("S2b, prueba 9 (premium): «¿Qué cocino?» → «Guardar como plato cerrado», sin grupo de cerrados y con él", async ({ aparatos }) => {
   const { cuenta, a, b } = await cuentaEnDosAparatos(aparatos);
   await darPremium(cuenta.uid);
-  const pedidos = await contestarQueCocino(a);
+  const pedidos = await contestarFuncion(a, "suggestRecipes", ({ catalogo }) => ({ recetas: recetaFija(catalogo) }));
 
   // 1. «¿Qué cocino?» con algo escrito: sale la receta fija. La app ha mandado el texto y su catálogo.
   await irA(a, "¿Qué cocino?");
@@ -168,7 +145,7 @@ test("S2b, prueba 9 (premium): «¿Qué cocino?» → «Guardar como plato cerra
   await boton(a, "Guardar").click();
   await expect(a.getByPlaceholder("Ej: Salmón")).toBeHidden();
   for (const pagina of [a, b]) {
-    await irA(pagina, "Comidas especiales");
+    await irA(pagina, "Comidas especiales", { sinGuardar: pagina === a }); // en A, las recetas siguen en pantalla, y pedirlas otra vez gasta cuota
     await boton(pagina, "Platos cerrados").click();
     await expect(pagina.getByText("Huevos con arroz y tomate", { exact: true })).toBeVisible({ timeout: LLEGA_EN });
     await expect(pagina.getByText("Grupo · 1× cada 2 semanas", { exact: true })).toBeVisible();
@@ -192,7 +169,7 @@ test("S2b, prueba 9 (premium): «¿Qué cocino?» → «Guardar como plato cerra
   await boton(a, "Guardar").click();
   await expect(a.getByPlaceholder("Ej: Salmón")).toBeHidden();
   for (const pagina of [a, b]) {
-    await irA(pagina, "Comidas especiales");
+    await irA(pagina, "Comidas especiales", { sinGuardar: pagina === a }); // en A, las recetas siguen en pantalla, y pedirlas otra vez gasta cuota
     await boton(pagina, "Platos cerrados").click();
     // Con dos grupos, cada plato saldría dos veces (una por tarjeta): primero se espera a que llegue, y después se cuenta.
     await expect(pagina.getByText("Segundo plato cerrado", { exact: true }).first()).toBeVisible({ timeout: LLEGA_EN });
@@ -217,7 +194,7 @@ test("S2b, prueba 9 (premium): «¿Qué cocino?» → «Guardar como plato cerra
 test("S1b, prueba 5 (premium): las estrellas de los informes, de un aparato al otro y sin conexión", async ({ aparatos }) => {
   const { cuenta, A, a, b } = await cuentaEnDosAparatos(aparatos);
   await darPremium(cuenta.uid);
-  for (const pagina of [a, b]) await irA(pagina, "Informes");
+  for (const pagina of [a, b]) await irA(pagina, "Cruzados");
 
   // La estrella de un informe: el botón «Añadir a favoritos» / «Quitar de favoritos» de su tarjeta (la caja más pequeña
   // con su pregunta y una estrella; la lista «Tus favoritos» de arriba repite la pregunta, pero sin estrella).

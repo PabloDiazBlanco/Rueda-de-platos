@@ -22,7 +22,7 @@
 // - **crear y editar son distintas**: editar lleva solo los campos que la persona ha cambiado (`cambios`, y en
 //   `quitar` los que ha dejado vacíos), cada uno con su sello, y se descarta si lo editado ya no existe (D-R4-2);
 // - **toda operación deja marca**, también al quitar (el sello se queda): es lo que deja saber, mirando una foto del
-//   servidor, si ya la contiene (§5.7).
+//   servidor, si ya la contiene (§5.7). La excepción, `estrenarAspecto`, está en logica/apariencia-operaciones.js.
 //
 // **Desde S2b, data-v1 va por el motor**: está en el registro de la app (logica/sincro-registro.js), `useDatos`
 // (ui/estado/datos.js) lo carga con la escucha y ya no lo guarda entero, y los cuatro hooks mandan solo estas
@@ -207,11 +207,12 @@ export const CLAVES_DATOS = {
 };
 
 // ---------- Editar campos ----------
+// Las usa también logica/apariencia-operaciones.js.
 
 // Los campos que cambia una operación «editar» a partir de sus datos: `cambios` (campo → valor nuevo) y `quitar` (los
 // campos que se dejan vacíos, como la sal de un alimento que se borra en el formulario: en JSON no se puede mandar
 // `undefined`). Un campo no puede ir en los dos, e `id` no se edita. Si no queda ninguno, la operación no cambia nada.
-function camposEditados(a, nombre, { ignorar = [] } = {}) {
+export function camposEditados(a, nombre, { ignorar = [] } = {}) {
   exigir(a && esObjeto(a.cambios), `${nombre}: cambios no válidos`);
   exigir(a.quitar === undefined || (Array.isArray(a.quitar) && a.quitar.every(esCampo)), `${nombre}: quitar no válido`);
   const cambios = Object.entries(a.cambios).filter(([c]) => !ignorar.includes(c));
@@ -244,11 +245,11 @@ function aplicarCampos(objeto, ganan) {
   for (const campo of ganan.quitar) delete o[campo];
   return o;
 }
-function editarCampos(objeto, doc, campos, ctx, rutaDe, padres = []) {
+export function editarCampos(objeto, doc, campos, ctx, rutaDe, padres = []) {
   const r = camposQueGanan(doc, campos, ctx, rutaDe, padres);
   return { objeto: r.cambia ? aplicarCampos(objeto, r.ganan) : objeto, doc: r.doc, cambia: r.cambia, ganan: r.ganan };
 }
-const datosDeEdicion = (a, rutaDe, ignorar = []) => {
+export const datosDeEdicion = (a, rutaDe, ignorar = []) => {
   if (!a || !esObjeto(a.cambios)) return null;
   return [...Object.keys(a.cambios), ...(Array.isArray(a.quitar) ? a.quitar : [])].filter((c) => !ignorar.includes(c)).map((c) => dato(rutaDe(c)));
 };
@@ -281,7 +282,7 @@ const fechaDeOperacion = (fecha, ctx) => fecha ?? diaUTC(ctx.creada);
 const esFechaOpcional = (f) => f === undefined || esFecha(f);
 
 const OPERACIONES_PERFIL = {
-  // { cambios, quitar?, anio, fecha? }: guardar en Perfil, Actividad diaria, Reparto de comidas o Ajustes (savePerfil). Solo
+  // { cambios, quitar?, anio, fecha? }: guardar en Perfil, Objetivo y actividad, Reparto de comidas o Ajustes (savePerfil). Solo
   // los campos cambiados respecto a lo que había al abrir la pantalla (§5.3: un Perfil abierto desde ayer que solo
   // cambia el nombre no devuelve el peso de ayer). Crea el perfil si falta (quien saltó el alta: es un objeto único de
   // la cuenta). Como savePerfil:
@@ -1118,7 +1119,7 @@ export function cambiosParaEditar(antes, despues, actual, { noQuitar = [], ignor
   return quitar.length ? { cambios, quitar } : { cambios };
 }
 
-// Guardar en Perfil, Actividad diaria, Reparto de comidas o Ajustes (savePerfil): `despues` es el perfil que quiere la
+// Guardar en Perfil, Objetivo y actividad, Reparto de comidas o Ajustes (savePerfil): `despues` es el perfil que quiere la
 // pantalla y `antes`, la copia de la que partió (la de cuando se abrió el formulario, o la que extiende con `...perfil`
 // tras esperar algo, como el permiso de las notificaciones). Sin `antes` (undefined) se toma lo que se ve ahora: vale para
 // lo que se aplica al momento de tocarlo. Un `antes` null es un perfil que aún no existe (quien saltó el alta). La

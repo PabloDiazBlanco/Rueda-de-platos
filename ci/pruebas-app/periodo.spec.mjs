@@ -8,12 +8,13 @@
 // el período. Un documento estropeado sí manda el aviso de siempre del motor, que es el mismo para cualquier clave y no dice cuál.
 
 import {
-  test, expect, boton, cuentaEnDosAparatos, irA, enLaApp, leerClave, escribirClave, documentosDe, avisosDeError, descargarMisDatos,
+  test, expect, boton, cuentaEnDosAparatos, irA, irAAjuste, enLaApp, leerClave, escribirClave, documentosDe, avisosDeError, descargarMisDatos,
   leerCSV, archivoDelZip, hoyEnEspana, masDias, noCruzarMedianoche, DATOS, LLEGA_EN, ABRE_EN, ERRORES_SIN_CONEXION,
 } from "./ayudas-app.mjs";
 
 const PERIODO = "rueda-de-platos:periodo-v1";
 const PIDE = "Guardar tu período en tu cuenta";
+const LO_QUE_SE_FIRMA = [/^Se guardan en tu cuenta/, /No se venden.* no se mandan a la IA/, /^Puedes retirar el permiso cuando quieras/];
 const RETIRAR = "Retirar y borrar el período";
 
 // El alta deja el sexo que viene puesto; aquí se cambia en el servidor, como si se hubiera cambiado en otro aparato.
@@ -48,6 +49,8 @@ test("Período: dar permiso sube lo del móvil, se marca en los dos aparatos, se
   for (const pagina of [a, b]) {
     await expect(async () => irA(pagina, "Período")).toPass({ timeout: LLEGA_EN });
     await expect(pagina.getByText(PIDE)).toBeVisible();
+    // Lo que se firma se lee entero: dónde se guarda, para qué se usa y que se puede retirar.
+    for (const punto of LO_QUE_SE_FIRMA) await expect(pagina.getByRole("listitem").filter({ hasText: punto })).toBeVisible();
     await expect(casilla(pagina)).not.toBeChecked();
     await expect(boton(pagina, "Guardar en mi cuenta")).toBeDisabled();
     await expect(dia(pagina, hoy)).toHaveCount(0);
@@ -77,7 +80,7 @@ test("Período: dar permiso sube lo del móvil, se marca en los dos aparatos, se
   expect(json.soloEsteAparato.periodo).toBeNull();
   expect(json.cuenta.consentimientos["periodo-1"].accion).toBe("dar");
 
-  // 5. A lo retira en Ajustes: vacío en el servidor, con su firma, y B vuelve al permiso. El aparato olvida la pantalla. Lo que B
+  // 5. A lo retira en Ajustes: vacío en el servidor, con su firma, y B vuelve al permiso. Lo que B
   //    había tocado sin conexión no entra, y se le dice por qué.
   await B.conConexion(false);
   await dia(b, hoy, "Regla", "Relaciones").click();
@@ -96,7 +99,6 @@ test("Período: dar permiso sube lo del móvil, se marca en los dos aparatos, se
   expect(guardado.dias).toEqual({});
   expect(Object.keys(guardado._sellos || {})).toEqual([]);
   expect(await firmasDelPeriodo(cuenta.uid)).toBe("periodo-1 periodo-2");
-  expect(await a.evaluate(() => localStorage.getItem("fooddraft:ultima-pantalla"))).not.toContain("cuerpo-periodo");
 
   // 6. Y se puede volver a dar: una firma nueva y el calendario vacío.
   await darPermiso(b);
@@ -130,7 +132,7 @@ test("Período: sin conexión no se da ni se retira nada, ni al volver la red; c
 
   // 2. Con el perfil de hombre la pestaña no sale, pero en Ajustes se puede retirar. Sin conexión no se borra ni se dice que sí.
   await ponerSexo(cuenta.uid, "hombre");
-  await irA(b, "Ajustes");
+  await irAAjuste(b, "Privacidad y políticas");
   await expect(boton(b, RETIRAR)).toBeVisible({ timeout: LLEGA_EN });
   await B.conConexion(false);
   await boton(b, RETIRAR).click();
@@ -194,7 +196,6 @@ async function retener(pagina, patron) {
 }
 const SUBIR_DIAS = /periodo-v1".*regla/;
 const QUEDAN = "En este dispositivo quedan días de período de antes que no están en tu cuenta.";
-const ultimaDeCuerpo = (pagina) => pagina.evaluate(() => JSON.parse(localStorage.getItem("fooddraft:ultima-pantalla") || "{}").cuerpo);
 
 test("Período: con la red cortada en medio, la copia del móvil lo dice y sube al volver, y un borrado a medias se firma al abrir Ajustes", async ({ aparatos }) => {
   await noCruzarMedianoche();
@@ -204,7 +205,6 @@ test("Período: con la red cortada en medio, la copia del móvil lo dice y sube 
   await ponerSexo(cuenta.uid, "mujer");
   await ponerCopia(a, cuenta.uid, [hoy]);
   for (const pagina of [a, b]) await expect(async () => irA(pagina, "Período")).toPass({ timeout: LLEGA_EN });
-  expect(await ultimaDeCuerpo(b)).toBe("cuerpo-periodo");
 
   // 1. El permiso entra y la copia no: el calendario sale vacío, pero dice que esos días siguen en el móvil.
   const subida = await cortar(a, SUBIR_DIAS);
@@ -219,8 +219,8 @@ test("Período: con la red cortada en medio, la copia del móvil lo dice y sube 
   await expect(a.getByText(QUEDAN)).toHaveCount(0);
   expect(await copiaDelMovil(a, cuenta.uid)).toBeNull();
 
-  // 2. Se borra y se corta la firma: no se dice que sí, aunque los días ya no estén. Los dos aparatos olvidan que lo último fue Período.
-  await irA(a, "Ajustes");
+  // 2. Se borra y se corta la firma: no se dice que sí, aunque los días ya no estén.
+  await irAAjuste(a, "Privacidad y políticas");
   const firma = await cortar(a, /"update":\{"name":"[^"]*periodo-2"/);
   await boton(a, RETIRAR).click();
   await boton(a, "Borrar el período").click();
@@ -228,14 +228,12 @@ test("Período: con la red cortada en medio, la copia del móvil lo dice y sube 
   expect(firma.veces).toBeGreaterThan(0);
   expect((await leerClave(cuenta.uid, PERIODO)).dias).toEqual({});
   expect(await firmasDelPeriodo(cuenta.uid)).toBe("periodo-1");
-  for (const pagina of [a, b]) await expect.poll(() => ultimaDeCuerpo(pagina), { timeout: LLEGA_EN }).toBeUndefined();
   await boton(a, "Cancelar").click();
 
-  // 3. Al volver a abrir Ajustes con la red bien, la firma que faltaba. Pasar por Período sin permiso tampoco se recuerda.
+  // 3. Al volver a abrir Ajustes con la red bien, la firma que faltaba: basta con la portada, sin entrar en Privacidad.
   await firma.quitar();
   await irA(a, "Período");
   await expect(a.getByText(PIDE)).toBeVisible();
-  expect(await ultimaDeCuerpo(a)).toBeUndefined();
   await irA(a, "Ajustes");
   await expect.poll(() => firmasDelPeriodo(cuenta.uid), { timeout: LLEGA_EN }).toBe("periodo-1 periodo-2");
 
@@ -251,10 +249,10 @@ test("Período: con la ventana de borrar abierta mientras otro aparato lo retira
   await expect(async () => irA(a, "Período")).toPass({ timeout: LLEGA_EN });
   await darPermiso(a);
   await expect(dia(a, hoy)).toBeVisible({ timeout: LLEGA_EN });
-  await irA(a, "Ajustes");
+  await irAAjuste(a, "Privacidad y políticas");
   await boton(a, RETIRAR).click();
 
-  await irA(b, "Ajustes");
+  await irAAjuste(b, "Privacidad y políticas");
   await boton(b, RETIRAR).click({ timeout: LLEGA_EN });
   await boton(b, "Borrar el período").click();
   await expect(b.getByText("Listo: tu período se ha borrado y tu permiso está retirado.")).toBeVisible({ timeout: LLEGA_EN });

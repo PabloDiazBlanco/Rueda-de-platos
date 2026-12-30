@@ -2,7 +2,7 @@
 // español) no enseña la app en español antes de cambiar, y sin conexión se puede pasar a un idioma que ese aparato no había usado. El cambio
 // que llega de otro aparato ya lo mira datos-dos-aparatos.spec.mjs. Y dos huecos que encontró la revisión: el idioma cambiado en otra pestaña antes de
 // firmar, y la copia de i18n.js de antes, recién publicada la app.
-import { test, expect, APP, boton, crearCuentaVerificada, entrar, enLaApp, hacerAlta, irA, leerClave, DATOS, LLEGA_EN, ABRE_EN, ERRORES_SIN_CONEXION } from "./ayudas-app.mjs";
+import { test, expect, APP, boton, crearCuentaVerificada, entrar, enLaApp, hacerAlta, irAAjuste, leerClave, DATOS, LLEGA_EN, ABRE_EN, ERRORES_SIN_CONEXION } from "./ayudas-app.mjs";
 import { conI18nDeAntes } from "../pruebas/ayudas.mjs";
 
 test("Un aparato nuevo abre en el idioma de la cuenta, y sin conexión se cambia a otro que no se había usado", async ({ aparatos }) => {
@@ -11,10 +11,9 @@ test("Un aparato nuevo abre en el idioma de la cuenta, y sin conexión se cambia
   const a = await A.pestana();
   await entrar(a, cuenta);
   await hacerAlta(a);
-  await irA(a, "Ajustes");
-  await a.getByRole("button", { name: /Español/ }).click();
-  await a.getByRole("button", { name: /English/ }).click();
-  await expect(a.getByRole("heading", { name: "Your account", exact: true })).toBeVisible({ timeout: LLEGA_EN });
+  await irAAjuste(a, "Idioma");
+  await boton(a, "English").click();
+  await expect(a.getByRole("heading", { name: "Language", exact: true })).toBeVisible({ timeout: LLEGA_EN });
   await expect.poll(async () => (await leerClave(cuenta.uid, DATOS)).perfil.idioma, { timeout: LLEGA_EN }).toBe("en");
 
   // B estrena la cuenta: su navegador está en español. Los textos en inglés tardan, y aun así la app no sale antes en español.
@@ -24,20 +23,19 @@ test("Un aparato nuevo abre en el idioma de la cuenta, y sin conexión se cambia
     window.enEspanol = [];
     new MutationObserver(() => {
       const cabecera = document.querySelector("header, h1");
-      if (cabecera && /Tu recetario/.test(cabecera.innerText)) window.enEspanol.push(cabecera.innerText);
+      if (cabecera && /Guardado/.test(cabecera.innerText)) window.enEspanol.push(cabecera.innerText);
     }).observe(document, { childList: true, subtree: true, characterData: true });
   });
   await B.contexto.route("**/logica/i18n-en.js", async (ruta) => { await new Promise((ok) => setTimeout(ok, 1500)); await ruta.continue(); });
   await entrar(b, cuenta);
-  await expect(b.getByRole("button", { name: "Open menu" })).toBeVisible({ timeout: ABRE_EN });
+  await expect(b.getByRole("button", { name: "Settings", exact: true })).toBeVisible({ timeout: ABRE_EN });
   expect(await b.evaluate(() => window.enEspanol)).toEqual([]);
   expect(await b.evaluate(() => document.documentElement.lang)).toBe("en");
 
   // A, sin conexión, pasa a euskera, que nunca había usado: la app ya lo había traído por su cuenta un rato después de abrirse.
   await A.conConexion(false);
-  await a.getByRole("button", { name: /English/ }).click();
-  await a.getByRole("button", { name: /Euskara/ }).click();
-  await expect(a.getByRole("heading", { name: "Zure kontua", exact: true })).toBeVisible();
+  await boton(a, "Euskara").click();
+  await expect(a.getByRole("heading", { name: "Hizkuntza", exact: true })).toBeVisible();
   await A.conConexion(true);
   await expect.poll(async () => (await leerClave(cuenta.uid, DATOS)).perfil.idioma, { timeout: LLEGA_EN }).toBe("eu");
   await expect.poll(() => b.evaluate(() => document.documentElement.lang), { timeout: LLEGA_EN }).toBe("eu");
@@ -61,7 +59,7 @@ test("Un aparato nuevo abre en el idioma de la cuenta, y sin conexión se cambia
   await enLaApp(c);
   modo = "llega";
   await expect.poll(() => c.evaluate(() => document.documentElement.lang), { timeout: LLEGA_EN }).toBe("eu");
-  await expect(c.getByRole("button", { name: "Abrir menú" })).toHaveCount(0);
+  await expect(c.getByRole("button", { name: "Ajustes", exact: true })).toHaveCount(0);
 
   await aparatos.comprobarAlFinal({ admitidos: { A: ERRORES_SIN_CONEXION, C: [/ERR_FAILED/] } });
 });
@@ -86,10 +84,9 @@ test("«Antes de empezar» sale en el idioma elegido en otra pestaña; y con la 
   const b = await B.pestana();
   await entrar(b, cuenta);
   await hacerAlta(b);
-  await irA(b, "Ajustes");
-  await b.getByRole("button", { name: /Español/ }).click();
-  await b.getByRole("button", { name: /English/ }).click();
-  await expect(b.getByRole("heading", { name: "Your account", exact: true })).toBeVisible({ timeout: LLEGA_EN });
+  await irAAjuste(b, "Idioma");
+  await boton(b, "English").click();
+  await expect(b.getByRole("heading", { name: "Language", exact: true })).toBeVisible({ timeout: LLEGA_EN });
 });
 
 test("«Antes de empezar»: si los textos llegan mientras se rellena, no cambia de idioma a medias", async ({ aparatos }) => {

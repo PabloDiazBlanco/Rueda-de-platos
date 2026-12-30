@@ -12,6 +12,8 @@ import { t } from "i18n";
 import { mealComponents } from "comida-calculo";
 import { comidaReal, cambiosEnSuSitio, propuestaGramos } from "comida-real";
 import { inputStyle, ModalBtn } from "../comun/modal.jsx";
+import { useHaCambiado } from "../comun/a-medias.js";
+import { useAtras } from "../comun/atras.js";
 import { ElegirAlimento } from "../comun/elegir-alimento.jsx";
 import { emojiDe } from "../despensa/piezas.jsx";
 import { FUENTE_TEXTO } from "../estilos.js";
@@ -25,6 +27,8 @@ const botonLinea = {
 export function CambieAlgo({ data, meal, cambiosIniciales, onGuardar, onCancelar, idioma }) {
   const [cambios, setCambios] = useState(() => cambiosEnSuSitio(data, meal, cambiosIniciales).cambios);
   const [eligiendo, setEligiendo] = useState(null); // clave de la línea que se está cambiando
+  // «Atrás» vuelve al detalle de la comida, como «Cancelar»; mientras se elige un alimento, a esta lista (lo hace `ElegirAlimento`).
+  useAtras(onCancelar, { hayCambios: useHaCambiado(cambios) });
   const real = comidaReal(data, meal, cambios);
   const falta = mealComponents(data, meal).some((c) => filasSinAlimento(data, c.ingredient) > 0);
 

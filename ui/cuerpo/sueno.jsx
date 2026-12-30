@@ -1,5 +1,5 @@
 // ---------- ui/cuerpo/sueno.jsx ----------
-// «Sueño» (destino `cuerpo-sueno`, en el menú lateral del área Cuerpo, no en la barra; gratis; 26-oct-2026).
+// «Sueño» (destino `cuerpo-sueno`, área Cuerpo; gratis; 26-oct-2026).
 // Es la opción C de la maqueta local/ideas/esteticas/v3-06-sueno-pasos.html: un deslizador de 0 a 14 horas
 // de cuarto en cuarto (el 14 es «14 h o más»; lo guardado admite de 0 a 24: logica/cuerpo-diario.js) y cinco caras para la calidad (se guardan como 2, 4, 6, 8 y 10). Una entrada por
 // noche, con la fecha del día en que uno se despierta: lo de «anoche» es la entrada de hoy, y sale ya puesto
@@ -57,7 +57,7 @@ function Tarjeta({ titulo, sub, children }) {
   );
 }
 
-export function SuenoView({ cuerpo, idioma, navegar }) {
+export function SuenoView({ cuerpo, idioma, entrar }) {
   const tocado = useRef(false); // se ha movido el deslizador o elegido una cara, y aún no se ha apuntado
   const horasTocadas = useRef(false); // y en concreto el deslizador (cambiar solo la cara no confirma unas horas de antes: opNoche)
   // La noche que se apunta (la del día en que uno se despierta). A medianoche pasa a la nueva si no hay nada a medio cambiar; si
@@ -207,7 +207,7 @@ export function SuenoView({ cuerpo, idioma, navegar }) {
       </Tarjeta>
 
       <button
-        onClick={() => navegar("cuerpo-constructor", { spec: { pregunta: "suenoEsfuerzo", forma: "relacion", huecos: { v1: "sueno", v2: "esfuerzo" }, periodo: "dia", vista: "a", tiempo: false } })}
+        onClick={() => entrar("cuerpo-constructor", { spec: { pregunta: "suenoEsfuerzo", forma: "relacion", huecos: { v1: "sueno", v2: "esfuerzo" }, periodo: "dia", vista: "a", tiempo: false } })}
         style={{ width: "100%", display: "flex", alignItems: "center", gap: 8, background: "var(--green-soft)", border: "none", borderRadius: 12, padding: "11px 12px", fontFamily: FUENTE_TEXTO, fontSize: 13, fontWeight: 700, color: "var(--green-dark)", textAlign: "left", minHeight: 44 }}
       >
         <Link2 size={15} /> <span style={{ flex: 1 }}>{t(idioma, "cuerpo.sueno.cruzar")}</span> <ChevronRight size={15} />

@@ -132,7 +132,8 @@ mis datos» y de los estudios: **si cambias la forma de algo guardado, actualíz
 | `rueda-de-platos:push-token-v1` | nadie: `auth-bootstrap.jsx` solo lo borra (texto plano; retirado, R8: las reglas ya no lo aceptan) | — | — | no |
 
 `data-v1` lleva `{ version, foods, ingredients, blocks, rules, perfil, perfilOnboardingDone, objetivos, pesoTracking,
-listaCompra, listaCompraSimple, comidasDesde, comidasHasta, decisiones }` (`decisiones`, el historial de las decisiones del perfil y la
+listaCompra, listaCompraSimple, comidasDesde, comidasHasta, decisiones, apariencia }` (`apariencia`, cómo ha puesto cada persona su inicio y su muñeco, es opcional
+y no sube la versión: `diccionario-datos.md`, 5.8; `decisiones`, el historial de las decisiones del perfil y la
 zona horaria, es opcional y tampoco sube la versión: `diccionario-datos.md`, 5.7; los grupos del catálogo, `blocks`, y los números de cada plato de
 un grupo semanal, `vecesSemanas`, campo opcional que no sube la versión: `menu.md`, «Grupos del catálogo»). En la versión 1
 (antes de la mudanza) lleva también `comidasCompletadas`, que crecía ≈ 150 KB al año marcando todas las comidas (el límite de
@@ -315,9 +316,8 @@ y R17). No es una clave de `window.storage`: tiene campos propios y lo escribe d
   lista; si el navegador renueva el token, el nuevo entra y el viejo sale; con la lista llena, se reescribe
   entera quitando los más antiguos. Un aparato **sin permiso** (o sin token) pone al día igualmente `idioma`,
   `pesaje`, `descongelar` y los datos de pesaje con `updateDoc`, sin tocar `tokens`; si no hay buzón, no hace
-  nada (lo creará el primer aparato con permiso). En Ajustes, ese aparato ve «En este dispositivo no te llegan»
-  con el botón «Recibirlos aquí», que pide el permiso y lo apunta sin tocar los interruptores; pulsar «Activadas»
-  en uno de los dos avisos también lo apunta, aunque ya estuviera activado.
+  nada (lo creará el primer aparato con permiso). En Ajustes → Notificaciones, ese aparato ve
+  «Recibir los avisos aquí», que pide el permiso y lo apunta sin tocar los interruptores.
   Desde R4 (S2b), los datos principales se escuchan en vivo: un cambio del idioma, de un aviso o del seguimiento de peso
   hecho en otro aparato llega a cada aparato abierto, y cada uno puede reescribir el buzón una vez (su firma ya no
   coincide), con lo mismo. No es un bucle (recibir no escribe en `data-v1`, y la segunda vez la firma ya está al día) y se
@@ -390,8 +390,8 @@ alguna, enseña «Antes de empezar» (`ui/onboarding/antes-de-empezar.jsx`) con 
 - **Ajustes → «Privacidad»** (`ui/ajustes/privacidad.jsx`) enseña lo firmado, con su fecha (como número: día/mes/año;
   en euskera, año/mes/día, `fechaDeFirma`) y su versión (`resumenFirmas`), y los enlaces a los términos y la política.
 - **Retirar el consentimiento de salud equivale a eliminar la cuenta** (sin esos datos la app no funciona): el botón
-  de «Privacidad» lo explica, ofrece descargar antes una copia de los datos y abre la misma ventana de «Eliminar
-  cuenta» de Ajustes, que borra `users/{uid}` entero, firmas incluidas. No hay un borrado aparte.
+  de «Privacidad» lo explica, ofrece descargar antes una copia de los datos y lleva a la misma ventana de «Eliminar
+  mi cuenta» de Ajustes → Mi cuenta, que borra `users/{uid}` entero, firmas incluidas. No hay un borrado aparte.
 - **El permiso del período** no es una de esas tres firmas: no se pide al entrar y se puede dar, retirar y volver a dar sin
   perder la cuenta. Es un **libro numerado**, `periodo-1` a `periodo-99`: `{ tipo: "periodo", accion: "dar" | "retirar",
   version, fecha }`. Qué toca firmar lo deciden `siguienteFirmaAlDar` y `siguienteFirmaAlRetirar`, comparando la última firma
@@ -468,9 +468,13 @@ en el dispositivo desde el que se elimina, las claves de esa cuenta (las que aca
 | `fooddraft:avisos-estrenar-token` | Se cerró sesión en este navegador: revocar su token antes de volver a usar los avisos | no (es del navegador) |
 | `fooddraft:idioma` | Idioma antes de haber perfil | no |
 | `fooddraft:politica-vista` | La fecha del último cambio de la política de privacidad que este aparato ya ha avisado (`avisarDeLaPolitica`) | no |
-| `fooddraft:ultima-pantalla` | Última pantalla de cada área | no |
-| `fooddraft:resumen-lado`, `fooddraft:vista-despensa`, `fooddraft:vista-gimnasio`, `fooddraft:capas-gimnasio` | Vistas elegidas | no |
+| `fooddraft:mas-usado:<uid>` | Cuántas veces se ha abierto aquí cada icono, por día, de los últimos 14: `{ "2026-12-28": { compra: 3 } }` (`logica/mas-usado.js`; `navegacion.md`, «El buscador»). Período no se apunta. Al cerrar sesión se queda | sí |
+| `fooddraft:menu-en-uso` | El último menú que se ha usado (`completo` o `simple`): de cuál abre Compra la lista | no |
+| `fooddraft:explicaciones-vistas` | Las explicaciones que se han quitado con su ×, por la clave de su texto (`navegacion.md`, «Las explicaciones») | no |
+| `fooddraft:vista-despensa`, `fooddraft:vista-gimnasio`, `fooddraft:capas-gimnasio` | Vistas elegidas | no |
 | `fooddraft:aviso-stock-cerrado`, `fooddraft:agua-fregadero`, `fooddraft:vitro-usada`, `fooddraft:puerta-gym`, `fooddraft:monitor-gym` | Avisos y juegos | no |
+
+Lo que la app guardaba en el aparato y ya no usa se borra al abrirla: la lista está en `ui/estado/restos.js`.
 
 ## Limitaciones conocidas
 

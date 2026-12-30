@@ -27,7 +27,7 @@ fuera del despliegue. `functions/borrarCuenta.js` no es una función sino lo com
 | `stripeWebhook` | HTTP (lo llama Stripe) | Única pieza que escribe `users/{uid}.premium`; verifica la firma de Stripe |
 | `createCheckoutSession` / `createPortalSession` | callable | Devuelven la URL de pago o de gestión de la suscripción |
 | `analyzeFoodPhoto` / `suggestRecipes` | callable | Gemini con premium + cuota (ver `ia.md`) |
-| `sendWeighInReminders` | programada, 09:00 Europe/Madrid | Push diario de recordatorio de pesaje a quien le toca ese día, a todos sus aparatos. Lee solo los buzones con el recordatorio activado y decide con lo que traen; solo abre `data-v1` si el buzón es de una app sin actualizar o está a medias |
+| `sendWeighInReminders` | programada, 09:00 Europe/Madrid | Push diario de recordatorio de pesaje a quien le toca ese día y tiene Premium, a todos sus aparatos. Lee solo los buzones con el recordatorio activado y decide con lo que traen; solo abre `data-v1` si el buzón es de una app sin actualizar o está a medias |
 | `deleteAccount` | callable | Elimina la cuenta de verdad: cancela la suscripción de Stripe, borra `users/{uid}` entero (`recursiveDelete`) y la cuenta de Auth. La llama `window.deleteAccount` tras reautenticar |
 | `sendDefrostReminders` | programada, 21:30 Europe/Madrid | Push «revisa las comidas de mañana por si tienes que descongelar algo o comprar» a quien tenga el aviso activado (C8, gratis). Solo lee los buzones con ese aviso activado: ningún dato de la cuenta |
 | `registrarError` | callable, sin sesión | Escribe en los registros de Google Cloud un aviso pequeño de un fallo de la app, sin decir de quién es («Registro de errores y alertas», abajo). La llama `window.registrarError` |
@@ -114,6 +114,9 @@ fuera del despliegue. `functions/borrarCuenta.js` no es una función sino lo com
 - La app se entera en vivo con `window.subscribePremiumStatus` (`onSnapshot` sobre `users/{uid}`). Si la escucha
   falla, se apunta en la consola y se vuelve a escuchar sola (5 s, 15 s, 30 s y luego cada minuto); mientras tanto se
   mantiene lo último que se sabía, así que un corte de red no quita el premium.
+- Al abrir la app, hasta que contesta no se sabe si se tiene (`sabido`, `usePremium`): no sale ningún candado, y lo que es premium dice
+  «Cargando…» en vez de «es premium». Si a los 10 s sigue sin contestar (`tarda`), dice que no se ha podido comprobar. Todo lo premium pasa
+  por `PremiumRequiredNotice` (`ui/premium/premium.jsx`), que es quien lo mira: hay que darle `premium`.
 - **Qué premium toca lo decide Stripe, no el aviso** (`functions/estadoPremium.js`, con sus pruebas: `npm run
   test:premium`). Ante cualquiera de los avisos atendidos, `stripeWebhook` pide a Stripe la suscripción tal como está
   ahora (`subscriptions.retrieve` con `latest_invoice`) y escribe `premium { active, pendiente, … }`. Así da igual el
@@ -135,7 +138,7 @@ fuera del despliegue. `functions/borrarCuenta.js` no es una función sino lo com
 - **Gratis**: generador de menús, objetivos, catálogo, Menú simple, lista de la compra, despensa, todo el
   entreno (sin límites: rutinas, ejercicios propios, historial, gráficas, récords e importar), el
   resumen mensual (nutrición y entreno), sueño, pasos, período y «Descargar mis datos» (es un derecho: nunca premium).
-- **Premium**: seguimiento de peso (y con él el apartado de peso del resumen), las funciones de Gemini y los
+- **Premium**: seguimiento de peso (y con él el apartado de peso del resumen y el recordatorio de pesaje), las funciones de Gemini y los
   informes cruzados y el constructor del área Cuerpo.
 
 ## Eliminar la cuenta
@@ -306,9 +309,8 @@ repositorio: es un documento interno. Aquí, solo cómo funciona el script.
 - Dos avisos comparten permiso, cada uno con su interruptor en Ajustes: el recordatorio de pesaje
   (`perfil.notificacionesPush`) y el aviso para descongelar (`perfil.avisoDescongelar`). Son de la cuenta: el
   buzón lleva los dos y la lista de aparatos, y llegan a todos los aparatos con el permiso concedido. Un aparato
-  sin permiso ve en Ajustes «En este dispositivo no te llegan» con el botón «Recibirlos aquí» (o, si el navegador
-  las tiene bloqueadas, cómo desbloquearlas). Pulsar «Activadas» en un aviso también apunta el aparato, aunque el
-  aviso ya estuviera activado (el perfil no cambia y el efecto de `app.jsx` no se lanzaría).
+  sin permiso ve en Ajustes «Recibir los avisos aquí», que lo apunta sin tocar los interruptores (o, si el navegador
+  las tiene bloqueadas, cómo desbloquearlas).
 - En iPhone/Safari solo llegan si la PWA está instalada de verdad; no se puede evitar con código.
 - **Funciones** (`buzonAvisos.js`, compartido, `recorrerBuzones`): piden solo los buzones con su aviso activado
   (`collectionGroup("avisos").where("pesaje" | "descongelar", "==", true)`), por páginas y unas pocas cuentas a
@@ -327,11 +329,16 @@ repositorio: es un documento interno. Aquí, solo cómo funciona el script.
   siguiente aviso, con una línea `WARNING` por aparato. Si en toda la pasada no ha salido **ninguno** y alguno ha fallado,
   una `ERROR` al final («…: no ha salido ningún aviso…», `avisarSiNoHaSalidoNinguno`), que es la que manda un correo
   («Registro de errores y alertas», abajo). El día del pesaje es el de la ejecución programada (`scheduleTime`), no el del reloj.
+- **El de pesaje, solo con Premium** (`tienePremium`, en `sendWeighInReminders.js`): sin él no se puede apuntar el peso. Mira
+  `users/{uid}.premium.active`, como las demás funciones, y solo de quien ese día lo recibiría: una lectura más por aviso, no por
+  cuenta. No va en el buzón porque lo escribe la app, y así vale desde el día en que empieza o se acaba. No apaga el interruptor:
+  si se hace Premium, el aviso vuelve solo. Si no se puede leer, **se avisa** (peor es dejar sin él a quien paga), con una línea
+  `WARNING`; si no se ha podido leer de nadie, una `ERROR` al final. El de descongelar es gratis y no mira nada de esto.
 - **Registro de diagnóstico, a propósito**: cada ejecución deja, al final (con páginas, el total no se sabe hasta
   leer la última), una línea con cuántas cuentas tocaban («Recordatorio de pesaje: N candidato(s) con el
   recordatorio activado (A decidido(s) con el buzón y B abriendo sus datos)», «Aviso para descongelar: N
   buzón(es)…») y, por cuenta, el uid y por qué se envía («enviado a N de M aparato(s)») o se omite («…, se
-  omite»); en el pesaje, con «(según el buzón)» o «(según sus datos)». Cuando «abriendo sus datos» se quede en 0
+  omite»); en el pesaje, con «(según el buzón)» o «(según sus datos)», o «sin Premium, se omite». Cuando «abriendo sus datos» se quede en 0
   de forma estable, ya no quedan buzones de antes. Si falta un índice, una línea de aviso (`WARNING`) «falta el
   índice de «pesaje»…» (plan B, abajo); si hay que volver a pedir una página, otra «fallo pasajero al leer una
   página de buzones…». Sin datos de salud. Se consulta en Google Cloud → Logging → Explorador de registros,
@@ -341,7 +348,7 @@ repositorio: es un documento interno. Aquí, solo cómo funciona el script.
   documento y cada página que se pide), que los tokens caducados o inválidos salen y que un fallo pasajero no
   quita a nadie; la escala (páginas de 2, tandas de 2, el plan B al principio y a mitad, el reintento de una
   página tras un fallo pasajero) y los dos caminos del pesaje (con los datos en el buzón no se abre `data-v1`; sin
-  ellos, o con «sin seguimiento», sí; y deciden igual). Las funciones no se
+  ellos, o con «sin seguimiento», sí; y deciden igual) y su Premium (con él, sin él, caducado, pendiente y sin poder leerlo). Las funciones no se
   pueden desplegar en el proyecto de pruebas, así que esta es su prueba antes de producción.
 
 ### Escala e índices (tanda B)
@@ -410,6 +417,12 @@ Con unas pocas cuentas daba igual; con miles, se quedaría sin memoria o lanzar�
 4. **La app**: `git push`. Desde ahí, cada cuenta pasa sola al camino del buzón la primera vez que abre la app
    nueva con el recordatorio activado.
 
+### Orden de publicación del pesaje solo con Premium
+
+Primero la función (`firebase deploy --only functions:sendWeighInReminders --project prod`) y después la app: Ajustes dice que sin
+Premium el recordatorio no llega, y con la función de antes no sería cierto. Al revés no se rompe nada. No hay reglas ni índices que
+publicar, y la app de antes funciona igual con la función nueva.
+
 ### Paso del token de antes al buzón (R8)
 
 Antes, cada cuenta guardaba un único token en `rueda-de-platos:push-token-v1` y las funciones lo buscaban
@@ -458,7 +471,7 @@ borran solos a los 30 días, y dos alertas que los leen mandan un correo a quien
 - **Nunca escribe** quién es, las cabeceras (la IP, el navegador entero), el mensaje del error ni lo recibido tal cual. Un
   campo que no conoce, o sin su forma, se tira y el resto se escribe. La forma es estricta para que no quepan un texto, un
   peso o un uid, pero no es una lista: una sola palabra en minúsculas pasa por `causa`. Las listas cerradas le tocan a la
-  app; esto es la segunda barrera. `lugar` se tira también si es del período (`logica/periodo.js`, `ui/cuerpo/periodo.jsx`):
+  app; esto es la segunda barrera. `lugar` se tira también si es del período (`logica/periodo.js`, `ui/cuerpo/periodo.jsx`, `ui/ajustes/periodo.jsx`):
   diría que en ese aparato se lleva.
 - **Limpia lo recibido antes de dárselo a la librería de Firebase**, que escribe por su cuenta lo que no entiende (un cuerpo
   sin su `data` sale entero, y sin mirar App Check). Por eso `registrarError` no es el `onCall` a secas, sino una función
@@ -498,7 +511,7 @@ devuelve nada y no lanza nunca. Va **al lado** del `console.warn` de cada sitio,
 - **Un fallo de una operación del período no se cuenta de ninguna forma** (`OPERACIONES_SIN_AVISO`), ni quitándole el nombre: las
   demás operaciones sí lo llevan, y un aviso del motor sin él señalaría a estas. A cambio, si guardar el período fallara a todo
   el mundo, esta alarma no lo diría. Una operación nueva del período se añade a esa lista (un caso compara las dos).
-- **El período tampoco sale por el lugar**: de sus dos archivos no se manda el lugar, y de los que usan sus datos (`ARCHIVOS_SIN_LINEA` y
+- **El período tampoco sale por el lugar**: de sus archivos (`ARCHIVOS_SIN_LUGAR`) no se manda el lugar, y de los que usan sus datos (`ARCHIVOS_SIN_LINEA` y
   todo `ui/cuerpo/`), solo el archivo. Un caso busca quién los usa y falla si falta alguno en la lista.
 - **Límites**: cada código con su lugar y su operación, una vez por visita, y 10 en total. Un mismo error que pasa por dos sitios
   cuenta en el primero. Sin conexión, esperan en la memoria; si se cierra la app, se pierden.

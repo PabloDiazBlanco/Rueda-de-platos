@@ -2,7 +2,7 @@
 // Aviso de actividad (fase K3; diseño, §8.1): si durante las 3 últimas semanas completas lo registrado
 // queda muy por debajo (o muy por encima) de lo declarado en el perfil, una tarjeta lo dice sin culpa y
 // ofrece tres salidas: ajustar la actividad, decir que se está de pausa o no avisar durante unas semanas.
-// Se ve en «Entrenar» y arriba de «Actividad diaria». Sin push y sin cambiar nada solo: la regla está en
+// Se ve en «Entrenar» y arriba de «Objetivo y actividad». Sin push y sin cambiar nada solo: la regla está en
 // evaluarAvisoActividad (logica/informes.js), con sus casos en validacion/.
 import React, { useEffect } from "react";
 import { X, PauseCircle } from "lucide-react";
@@ -15,7 +15,7 @@ import { BotonTexto, formatoNumero, fechaDia } from "./comun.jsx";
 // Cuántos días se silencia el aviso con «No avisar durante unas semanas».
 const DIAS_SILENCIO = 28;
 
-export function AvisoActividad({ entreno, data, idioma, navegar, enActividad = false }) {
+export function AvisoActividad({ entreno, data, idioma, entrar, enActividad = false }) {
   const hoy = fechaLocal(Date.now());
   const mesHoy = hoy.slice(0, 7);
   // Las 3 semanas anteriores pueden caer en el mes pasado: se leen los dos.
@@ -63,7 +63,7 @@ export function AvisoActividad({ entreno, data, idioma, navegar, enActividad = f
       </button>
       <div style={{ fontSize: 13.5, lineHeight: 1.5, paddingRight: 28 }}>{texto}</div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: "2px 16px", marginTop: 6 }}>
-        {!enActividad && <BotonTexto onClick={() => navegar("actividad-diaria")}>{t(idioma, "entreno.aviso.ajustar")}</BotonTexto>}
+        {!enActividad && <BotonTexto onClick={() => entrar("actividad-diaria")}>{t(idioma, "entreno.aviso.ajustar")}</BotonTexto>}
         <BotonTexto onClick={() => entreno.cambiarAviso({ pausa: { desde: hoy, hasta: null } })}>{t(idioma, "entreno.aviso.pausa")}</BotonTexto>
         <BotonTexto onClick={() => entreno.cambiarAviso({ silenciadoHasta: sumarDias(hoy, DIAS_SILENCIO) })}>{t(idioma, "entreno.aviso.silenciar")}</BotonTexto>
       </div>

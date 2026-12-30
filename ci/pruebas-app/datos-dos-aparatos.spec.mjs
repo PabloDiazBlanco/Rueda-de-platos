@@ -16,7 +16,7 @@
 // validacion/ prueba justo ese caso («AUTO_LINK no se aplica a un documento que ya va por el motor»).
 
 import {
-  test, expect, cuentaEnDosAparatos, irA, boton, campo, filaCon, botonIcono, indicadorGuardado, enLaApp, dejarListaSinConexion, leerClave,
+  test, expect, cuentaEnDosAparatos, irA, irAAjuste, boton, campo, filaCon, botonIcono, indicadorGuardado, enLaApp, dejarListaSinConexion, leerClave,
   descargarMisDatos, archivoDelZip, pendientesEnLaCola, DATOS, LLEGA_EN, AVISO_DESCARTADA, ERRORES_SIN_CONEXION,
 } from "./ayudas-app.mjs";
 
@@ -39,8 +39,8 @@ async function guardarNombre(pagina, nombre) {
 
 test("S2b, prueba 1: el perfil desde dos aparatos, con el formulario abierto en el otro, y el idioma", async ({ aparatos }) => {
   const { cuenta, a, b } = await cuentaEnDosAparatos(aparatos);
-  await irA(a, "Perfil");
-  await irA(b, "Perfil");
+  await irA(a, "Tus datos");
+  await irA(b, "Tus datos");
   await expect(a.getByPlaceholder("kg")).toHaveValue("75");
 
   // 1. B se pone un kilo más y guarda: «Guardado» en B, y el emulador lo tiene.
@@ -60,19 +60,17 @@ test("S2b, prueba 1: el perfil desde dos aparatos, con el formulario abierto en 
   expect((await perfilEnElEmulador(cuenta.uid)).peso).toBe(76);
   for (const pagina of [a, b]) {
     await irA(pagina, "Ajustes");
-    await irA(pagina, "Perfil");
+    await irA(pagina, "Tus datos");
     await expect(pagina.getByPlaceholder(NOMBRE)).toHaveValue("Ana", { timeout: LLEGA_EN });
     await expect(pagina.getByPlaceholder("kg")).toHaveValue("76");
   }
 
   // 4. El idioma: B pasa a inglés en Ajustes, y A también, sin recargar. Después B vuelve a español, y A con él.
-  await irA(b, "Ajustes");
-  await b.getByRole("button", { name: /Español/ }).click();
-  await b.getByRole("button", { name: /English/ }).click();
-  await expect(a.getByRole("heading", { name: "Your account", exact: true })).toBeVisible({ timeout: LLEGA_EN });
-  await b.getByRole("button", { name: /English/ }).click();
-  await b.getByRole("button", { name: /Español/ }).click();
-  await expect(a.getByRole("heading", { name: "Tu cuenta", exact: true })).toBeVisible({ timeout: LLEGA_EN });
+  await irAAjuste(b, "Idioma");
+  await boton(b, "English").click();
+  await expect(a.getByRole("heading", { name: "Your details", exact: true })).toBeVisible({ timeout: LLEGA_EN });
+  await boton(b, "Español").click();
+  await expect(a.getByRole("heading", { name: "Tus datos", exact: true })).toBeVisible({ timeout: LLEGA_EN });
   await expect.poll(async () => (await perfilEnElEmulador(cuenta.uid))?.idioma, { timeout: LLEGA_EN }).toBe("es");
 
   await aparatos.comprobarAlFinal();
@@ -82,7 +80,7 @@ test("S2b, prueba 3: el catálogo en dos aparatos, también editar lo que el otr
   const { cuenta, a, b } = await cuentaEnDosAparatos(aparatos);
   const vegetales = (pagina) => pagina.getByRole("button", { name: /Vegetales/ });
   for (const pagina of [a, b]) {
-    await irA(pagina, "Alimentos");
+    await irA(pagina, "Catálogo");
     await vegetales(pagina).click();
   }
   const kcal = (pagina) => campo(pagina, /^calorías \(kcal\)$/i);
@@ -139,7 +137,7 @@ test("S2b, prueba 3: el catálogo en dos aparatos, también editar lo que el otr
   for (const pagina of [a, b]) {
     await pagina.reload();
     await enLaApp(pagina);
-    await irA(pagina, "Alimentos");
+    await irA(pagina, "Catálogo");
     await vegetales(pagina).click();
     await expect(pagina.getByText(/Ensalada variada/)).toBeVisible();
     await expect(pagina.getByText(tomate)).toHaveCount(0);
@@ -153,7 +151,7 @@ test("S2b, pruebas 6 y 7: abrir sin conexión con un cambio pendiente, y cerrar 
   await dejarListaSinConexion(a);
 
   // Prueba 6. 1. A, sin conexión, cambia el nombre: se guardará al volver la conexión.
-  await irA(a, "Perfil");
+  await irA(a, "Tus datos");
   await A.conConexion(false);
   await guardarNombre(a, "Sin red");
   await expect(indicadorGuardado(a)).toHaveText(SE_GUARDARA, { timeout: LLEGA_EN });
@@ -174,9 +172,9 @@ test("S2b, pruebas 6 y 7: abrir sin conexión con un cambio pendiente, y cerrar 
   await boton(a, "Reintentar").click();
   await enLaApp(a);
   await expect.poll(async () => (await perfilEnElEmulador(cuenta.uid))?.nombre, { timeout: LLEGA_EN }).toBe("Sin red");
-  await irA(a, "Perfil");
+  await irA(a, "Tus datos");
   await expect(a.getByPlaceholder(NOMBRE)).toHaveValue("Sin red");
-  await irA(b, "Perfil");
+  await irA(b, "Tus datos");
   await expect(b.getByPlaceholder(NOMBRE)).toHaveValue("Sin red", { timeout: LLEGA_EN });
 
   // Prueba 7. 1. A, sin conexión, cambia el nombre otra vez e intenta cerrar sesión: la app avisa de que hay cambios sin
@@ -184,7 +182,7 @@ test("S2b, pruebas 6 y 7: abrir sin conexión con un cambio pendiente, y cerrar 
   await A.conConexion(false);
   await guardarNombre(a, "Antes de salir");
   await expect(indicadorGuardado(a)).toHaveText(SE_GUARDARA, { timeout: LLEGA_EN });
-  await irA(a, "Ajustes");
+  await irAAjuste(a, "Mi cuenta");
   await boton(a, "Cerrar sesión").click();
   await expect(a.getByText("Hay cambios sin guardar")).toBeVisible();
   await expect(boton(a, "Cerrar sesión igualmente")).toBeVisible();
@@ -197,7 +195,7 @@ test("S2b, pruebas 6 y 7: abrir sin conexión con un cambio pendiente, y cerrar 
   await expect(boton(a, "Iniciar sesión")).toBeVisible({ timeout: LLEGA_EN });
   expect((await perfilEnElEmulador(cuenta.uid)).nombre).toBe("Antes de salir");
   await irA(b, "Ajustes");
-  await irA(b, "Perfil");
+  await irA(b, "Tus datos");
   await expect(b.getByPlaceholder(NOMBRE)).toHaveValue("Antes de salir", { timeout: LLEGA_EN });
 
   // A estuvo sin conexión dos veces a propósito: las peticiones cortadas por no tener red son lo esperado.
@@ -210,7 +208,7 @@ test("S2b, prueba 8: «Descargar mis datos» lleva lo último, sin los campos de
   // 1. Con conexión, A cambia el nombre y descarga enseguida: el ZIP ya lo lleva. El formato es el 3 (desde el
   //    historial de decisiones, que va en datos.json y en su tabla), sin ningún `_sellos` (campos técnicos del motor) y sin
   //    cambios apartados.
-  await irA(a, "Perfil");
+  await irA(a, "Tus datos");
   await guardarNombre(a, "Para descargar");
   const zip = await descargarMisDatos(a);
   const texto = archivoDelZip(zip, "datos.json").toString("utf8");
@@ -225,9 +223,9 @@ test("S2b, prueba 8: «Descargar mis datos» lleva lo último, sin los campos de
   // 2. Sin conexión, otro cambio y otra descarga: la app no puede leer todo del servidor, lo dice y no descarga nada (una
   //    exportación a medias presentada como completa sería peor que un error).
   await A.conConexion(false);
-  await irA(a, "Perfil");
+  await irA(a, "Tus datos");
   await guardarNombre(a, "Sin descargar");
-  await irA(a, "Ajustes");
+  await irAAjuste(a, "Privacidad y políticas");
   let descargas = 0;
   a.on("download", () => descargas++);
   await boton(a, "Descargar una copia de mis datos").click();
@@ -242,8 +240,8 @@ test("S2b, prueba 10: «Repetir cuestionario» en un aparato lleva a los dos al 
   const cuestionario = (pagina) => pagina.getByText("A tu manera, sin esfuerzo", { exact: true });
 
   // 1. A repite el cuestionario desde Ajustes: B también pasa a él, sin recargar.
-  await irA(a, "Ajustes");
-  await boton(a, "Repetir cuestionario").click();
+  await irAAjuste(a, "Mi cuenta");
+  await boton(a, "Repetir el cuestionario de alimentos").click();
   await boton(a, "Sí, repetir cuestionario").click();
   await expect(cuestionario(a)).toBeVisible({ timeout: LLEGA_EN });
   await expect(cuestionario(b)).toBeVisible({ timeout: LLEGA_EN });

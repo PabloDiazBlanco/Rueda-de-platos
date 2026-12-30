@@ -1,117 +1,93 @@
 // ---------- ui/entreno/ajustes.jsx ----------
-// «Ajustes de entreno» (diseño, §4.9). Nació como una pantalla propia del área Entrenamiento; desde el
-// 25 de octubre de 2026 es una sección al final de los Ajustes generales (ui/ajustes/ajustes.jsx), a
-// petición del usuario: un único sitio para todos los ajustes. «Ajustes de entreno», en la pantalla
-// Entrenar, lleva ahí directamente (`navegar("ajustes", { seccion: "entreno" })`).
+// Los ajustes de entreno (diseño, §4.9): los grupos de Ajustes › FitDraft (ui/ajustes/fitdraft.jsx).
 // Cada gusto, un interruptor (principio 6): las reseñas muestran preferencias opuestas (precargar valores,
 // columna de esfuerzo...), así que nada es obligatorio. Los entrenos se descargan con todo lo demás desde
-// Ajustes → Privacidad («Descargar mis datos», con su tabla de series en CSV): aquí había dos botones propios (CSV y
-// JSON) que se quitaron para que la descarga esté en un solo sitio (etapa 4 de la auditoría, punto 12b).
+// Ajustes → Privacidad («Descargar mis datos», con su tabla de series en CSV), y en ningún otro sitio.
 import React, { useState } from "react";
-import { RefreshCw } from "lucide-react";
 import { t } from "i18n";
 import { GIMNASIOS_HABITUALES } from "entreno-ejercicios";
-import { Field, inputStyle } from "../comun/modal.jsx";
-import { FUENTE_TEXTO } from "../estilos.js";
-import { BotonSecundario, Chip, TextoSuave, TituloSeccion, reloj } from "./comun.jsx";
+import { Fila, FilaAccion, FilaInterruptor, FilaLista, FilaOpciones, Grupo, Nota } from "../ajustes/filas.jsx";
+import { inputStyle } from "../comun/modal.jsx";
+import { reloj } from "./comun.jsx";
 import { ImportarEntrenos } from "./importar.jsx";
 
 const DESCANSOS = [30, 45, 60, 75, 90, 105, 120, 150, 180, 240, 300];
 
-function Interruptor({ etiqueta, ayuda, activo, onCambio }) {
+export function AjustesDeEntreno({ entreno, idioma }) {
+  const a = entreno.ajustes;
+  const cambiar = (cambios) => entreno.cambiarAjustes(cambios);
+  const descansos = DESCANSOS.map((d) => [d, reloj(d)]);
   return (
-    <label style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 0", borderBottom: "1px solid var(--line)", cursor: "pointer", fontFamily: FUENTE_TEXTO }}>
-      <span style={{ flex: 1 }}>
-        <span style={{ fontSize: 14.5 }}>{etiqueta}</span>
-        {ayuda && <span style={{ display: "block", fontSize: 12, color: "var(--ink-soft)", marginTop: 2, lineHeight: 1.4 }}>{ayuda}</span>}
-      </span>
-      <input type="checkbox" role="switch" checked={!!activo} onChange={(e) => onCambio(e.target.checked)} style={{ width: 22, height: 22, accentColor: "var(--green)", flexShrink: 0 }} />
-    </label>
+    <>
+      <Grupo titulo={t(idioma, "entreno.ajustes.unidades")} pie={t(idioma, "entreno.ajustes.unidadesAyuda")}>
+        <FilaOpciones ajuste="peso" titulo={t(idioma, "entreno.ajustes.peso")} opciones={[["kg", "kg"], ["lb", "lb"]]} valor={a.unidadPeso} onCambio={(v) => cambiar({ unidadPeso: v })} />
+        <FilaOpciones ajuste="distancia" titulo={t(idioma, "entreno.ajustes.distancia")} opciones={[["km", "km"], ["mi", "mi"]]} valor={a.unidadDistancia} onCambio={(v) => cambiar({ unidadDistancia: v })} />
+        <FilaOpciones
+          ajuste="semana" titulo={t(idioma, "entreno.ajustes.inicioSemana")} valor={a.inicioSemana} onCambio={(v) => cambiar({ inicioSemana: v })}
+          opciones={[[1, t(idioma, "entreno.ajustes.lunes")], [0, t(idioma, "entreno.ajustes.domingo")]]}
+        />
+      </Grupo>
+
+      <Grupo titulo={t(idioma, "entreno.ajustes.registro")}>
+        <FilaInterruptor ajuste="rellenar" titulo={t(idioma, "entreno.ajustes.precargar")} ayuda={t(idioma, "entreno.ajustes.precargarAyuda")} activo={a.precargar} onCambio={(v) => cambiar({ precargar: v })} />
+        <FilaInterruptor ajuste="esfuerzo" titulo={t(idioma, "entreno.ajustes.esfuerzo")} ayuda={t(idioma, "entreno.ajustes.esfuerzoAyuda")} activo={a.mostrarEsfuerzo} onCambio={(v) => cambiar({ mostrarEsfuerzo: v })} />
+      </Grupo>
+
+      <Grupo titulo={t(idioma, "entreno.sesion.descanso")} pie={t(idioma, "entreno.ajustes.avisoAbierta")}>
+        <FilaLista ajuste="entre-series" titulo={t(idioma, "entreno.ajustes.descansoNormal")} opciones={descansos} valor={a.descansoSeg} onCambio={(v) => cambiar({ descansoSeg: Number(v) })} />
+        <FilaLista ajuste="tras-calentar" titulo={t(idioma, "entreno.ajustes.descansoCalentamiento")} opciones={descansos} valor={a.descansoCalentamientoSeg} onCambio={(v) => cambiar({ descansoCalentamientoSeg: Number(v) })} />
+        <FilaInterruptor ajuste="sonido" titulo={t(idioma, "entreno.ajustes.sonido")} activo={a.sonido} onCambio={(v) => cambiar({ sonido: v })} />
+        <FilaInterruptor ajuste="vibracion" titulo={t(idioma, "entreno.ajustes.vibracion")} ayuda={t(idioma, "entreno.ajustes.vibracionAyuda")} activo={a.vibracion} onCambio={(v) => cambiar({ vibracion: v })} />
+        {/* FitDraft (26-oct-2026): el mini-mapa del descanso al acabar un ejercicio (ui/entreno/mini-mapa.jsx). */}
+        <FilaInterruptor ajuste="paseo" titulo={t(idioma, "fitdraft.ajustes.paseo")} ayuda={t(idioma, "fitdraft.ajustes.paseoAyuda")} activo={a.paseoDescanso !== false} onCambio={(v) => cambiar({ paseoDescanso: v })} />
+      </Grupo>
+
+      <Grupo titulo={t(idioma, "entreno.ajustes.tusDatos")}>
+        <GimnasioHabitual valor={a.gimnasio || ""} onCambio={(v) => cambiar({ gimnasio: v })} idioma={idioma} />
+        {/* Importar de otra app (G10; hoy, Hevy o Lyfta, pero la interfaz no las nombra desde el 27-oct-2026). */}
+        <ImportarEntrenos entreno={entreno} idioma={idioma} />
+        <Recalcular entreno={entreno} idioma={idioma} />
+      </Grupo>
+    </>
   );
 }
 
-export function SeccionAjustesEntreno({ entreno, idioma }) {
-  const a = entreno.ajustes;
-  const cambiar = (cambios) => entreno.cambiarAjustes(cambios);
-  const [estado, setEstado] = useState("");
-
-  async function reconstruir() {
-    setEstado(t(idioma, "entreno.ajustes.reconstruyendo"));
-    try {
-      await entreno.reconstruir();
-      setEstado(t(idioma, "entreno.ajustes.reconstruido"));
-    } catch (e) {
-      setEstado(t(idioma, "entreno.ajustes.errorConexion"));
-    }
-  }
-
+// G2: el gimnasio habitual, que sale ya puesto al terminar cada entreno.
+function GimnasioHabitual({ valor, onCambio, idioma }) {
   return (
-    <div>
-      <TituloSeccion>{t(idioma, "entreno.ajustes.unidades")}</TituloSeccion>
-      <Field label={t(idioma, "entreno.ajustes.peso")}>
-        <div style={{ display: "flex", gap: 6 }}>
-          {["kg", "lb"].map((u) => <Chip key={u} activo={a.unidadPeso === u} onClick={() => cambiar({ unidadPeso: u })}>{u}</Chip>)}
-        </div>
-      </Field>
-      <Field label={t(idioma, "entreno.ajustes.distancia")}>
-        <div style={{ display: "flex", gap: 6 }}>
-          {["km", "mi"].map((u) => <Chip key={u} activo={a.unidadDistancia === u} onClick={() => cambiar({ unidadDistancia: u })}>{u}</Chip>)}
-        </div>
-      </Field>
-      <TextoSuave style={{ fontSize: 12 }}>{t(idioma, "entreno.ajustes.unidadesAyuda")}</TextoSuave>
-
-      <TituloSeccion>{t(idioma, "entreno.ajustes.registro")}</TituloSeccion>
-      <Interruptor etiqueta={t(idioma, "entreno.ajustes.precargar")} ayuda={t(idioma, "entreno.ajustes.precargarAyuda")} activo={a.precargar} onCambio={(v) => cambiar({ precargar: v })} />
-      <Interruptor etiqueta={t(idioma, "entreno.ajustes.esfuerzo")} ayuda={t(idioma, "entreno.ajustes.esfuerzoAyuda")} activo={a.mostrarEsfuerzo} onCambio={(v) => cambiar({ mostrarEsfuerzo: v })} />
-      <Field label={t(idioma, "entreno.ajustes.inicioSemana")}>
-        <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
-          <Chip activo={a.inicioSemana === 1} onClick={() => cambiar({ inicioSemana: 1 })}>{t(idioma, "entreno.ajustes.lunes")}</Chip>
-          <Chip activo={a.inicioSemana === 0} onClick={() => cambiar({ inicioSemana: 0 })}>{t(idioma, "entreno.ajustes.domingo")}</Chip>
-        </div>
-      </Field>
-
-      {/* G2: el gimnasio habitual, que sale ya puesto al terminar cada entreno. */}
-      <Field label={t(idioma, "entreno.gimnasio.habitual")}>
+    <Fila ajuste="gimnasio" style={{ padding: "10px 14px 12px" }}>
+      <label>
+        <span style={{ display: "block", marginBottom: 7 }}>{t(idioma, "entreno.gimnasio.habitual")}</span>
         <input
-          value={a.gimnasio || ""}
-          onChange={(e) => cambiar({ gimnasio: e.target.value })}
+          value={valor}
+          onChange={(e) => onCambio(e.target.value)}
           list="gimnasios-ajustes"
           placeholder={t(idioma, "entreno.gimnasio.placeholder")}
-          style={{ ...inputStyle, minHeight: 44, fontSize: 16 }}
+          style={{ ...inputStyle, minHeight: 44, fontSize: 16, marginBottom: 6 }}
         />
-        <datalist id="gimnasios-ajustes">
-          {GIMNASIOS_HABITUALES.map((g) => <option key={g} value={g} />)}
-        </datalist>
-        <TextoSuave style={{ fontSize: 12, marginTop: 4 }}>{t(idioma, "entreno.gimnasio.ayuda")}</TextoSuave>
-      </Field>
+      </label>
+      <datalist id="gimnasios-ajustes">
+        {GIMNASIOS_HABITUALES.map((g) => <option key={g} value={g} />)}
+      </datalist>
+      <Nota>{t(idioma, "entreno.gimnasio.ayuda")}</Nota>
+    </Fila>
+  );
+}
 
-      <TituloSeccion>{t(idioma, "entreno.sesion.descanso")}</TituloSeccion>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-        <Field label={t(idioma, "entreno.ajustes.descansoNormal")}>
-          <select value={a.descansoSeg} onChange={(e) => cambiar({ descansoSeg: Number(e.target.value) })} style={{ ...inputStyle, minHeight: 44 }}>
-            {DESCANSOS.map((d) => <option key={d} value={d}>{reloj(d)}</option>)}
-          </select>
-        </Field>
-        <Field label={t(idioma, "entreno.ajustes.descansoCalentamiento")}>
-          <select value={a.descansoCalentamientoSeg} onChange={(e) => cambiar({ descansoCalentamientoSeg: Number(e.target.value) })} style={{ ...inputStyle, minHeight: 44 }}>
-            {DESCANSOS.map((d) => <option key={d} value={d}>{reloj(d)}</option>)}
-          </select>
-        </Field>
-      </div>
-      <Interruptor etiqueta={t(idioma, "entreno.ajustes.sonido")} activo={a.sonido} onCambio={(v) => cambiar({ sonido: v })} />
-      <Interruptor etiqueta={t(idioma, "entreno.ajustes.vibracion")} ayuda={t(idioma, "entreno.ajustes.vibracionAyuda")} activo={a.vibracion} onCambio={(v) => cambiar({ vibracion: v })} />
-      <TextoSuave style={{ fontSize: 12, marginTop: 8 }}>{t(idioma, "entreno.ajustes.avisoAbierta")}</TextoSuave>
-      {/* FitDraft (26-oct-2026): el mini-mapa del descanso al acabar un ejercicio (ui/entreno/mini-mapa.jsx). */}
-      <Interruptor etiqueta={t(idioma, "fitdraft.ajustes.paseo")} ayuda={t(idioma, "fitdraft.ajustes.paseoAyuda")} activo={a.paseoDescanso !== false} onCambio={(v) => cambiar({ paseoDescanso: v })} />
-
-      <TituloSeccion>{t(idioma, "entreno.ajustes.tusDatos")}</TituloSeccion>
-      {/* Importar de otra app (G10; hoy, Hevy o Lyfta, pero la interfaz no las nombra desde el 27-oct-2026). */}
-      <ImportarEntrenos entreno={entreno} idioma={idioma} />
-      <div style={{ marginTop: 14 }}>
-        <BotonSecundario onClick={reconstruir}><RefreshCw size={14} /> {t(idioma, "entreno.ajustes.reconstruir")}</BotonSecundario>
-        <TextoSuave style={{ fontSize: 12, marginTop: 4 }}>{t(idioma, "entreno.ajustes.reconstruirAyuda")}</TextoSuave>
-      </div>
-      {estado && <div role="status"><TextoSuave style={{ marginTop: 12, color: "var(--green-dark)", fontWeight: 600 }}>{estado}</TextoSuave></div>}
-    </div>
+function Recalcular({ entreno, idioma }) {
+  const [estado, setEstado] = useState(null); // null | { textoKey, haciendo, error }
+  async function recalcular() {
+    setEstado({ textoKey: "entreno.ajustes.reconstruyendo", haciendo: true });
+    try {
+      await entreno.reconstruir();
+      setEstado({ textoKey: "entreno.ajustes.reconstruido" });
+    } catch (e) {
+      setEstado({ textoKey: "entreno.ajustes.errorConexion", error: true });
+    }
+  }
+  return (
+    <FilaAccion ajuste="recalcular" titulo={t(idioma, "entreno.ajustes.reconstruir")} ayuda={t(idioma, "entreno.ajustes.reconstruirAyuda")} ocupada={!!estado && estado.haciendo} onClick={recalcular}>
+      {estado && <Nota estado error={estado.error}>{t(idioma, estado.textoKey)}</Nota>}
+    </FilaAccion>
   );
 }

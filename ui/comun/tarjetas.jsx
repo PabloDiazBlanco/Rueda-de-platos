@@ -1,13 +1,14 @@
 // ---------- ui/comun/tarjetas.jsx ----------
-// Piezas de presentación reutilizadas en muchas pantallas: introducciones, rejillas de tarjetas,
+// Piezas de presentación reutilizadas en muchas pantallas: rejillas de tarjetas,
 // enlaces de vuelta, distintivos de macros y de suma de probabilidades.
 import React from "react";
-import { Plus, AlertCircle } from "lucide-react";
+import { Plus, AlertCircle, ChevronRight } from "lucide-react";
 import { t } from "i18n";
 import { FUENTE_TEXTO } from "../estilos.js";
+import { Candado } from "../inicio/icono.jsx";
 
-// Rejilla de tarjetas grandes: se reutiliza tanto para el nivel 2 (Macros / Comidas especiales /
-// Combinaciones / Alimentos) como para el nivel 3 (las categorías dentro de cada grupo).
+// Rejilla de tarjetas grandes: las de Menús, Platos, Informes y Perfil, y las categorías dentro de Macros y de Comidas especiales.
+// `candado`: si la tarjeta lo lleva, lo que quiere decir («premium»), que es como se lee en voz alta.
 export function BigCardGrid({ cards, onSelect }) {
   return (
     <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
@@ -17,18 +18,43 @@ export function BigCardGrid({ cards, onSelect }) {
           <button
             key={c.key}
             onClick={() => onSelect(c.key)}
+            aria-label={c.candado ? [c.label, c.candado, c.desc].join(", ") : undefined}
             style={{
               cursor: "pointer", background: "var(--card)", border: "1px solid var(--line)", borderRadius: 12,
               padding: "18px 12px", textAlign: "center", fontFamily: FUENTE_TEXTO,
             }}
           >
-            <Icon size={24} color={c.color} style={{ marginBottom: 6 }} />
+            <span style={{ position: "relative", display: "inline-block", marginBottom: 6 }}>
+              <Icon size={24} color={c.color} style={{ display: "block" }} />
+              {c.candado && <Candado size={20} fuera={14} debajo={2} />}
+            </span>
             <div style={{ fontSize: 13.5, fontWeight: 700, color: c.color }}>{c.label}</div>
             {c.desc && <div style={{ fontSize: 10.5, color: "var(--ink-soft)", marginTop: 2 }}>{c.desc}</div>}
           </button>
         );
       })}
     </div>
+  );
+}
+
+// Una fila que lleva a otra pantalla: su `icono` o, si no es uno de lucide, su `dibujo` (un emoji, o ya pintado), el nombre, una línea que dice qué hay y la flecha. Para una sola cosa suelta;
+// varias juntas van en BigCardGrid.
+export function TarjetaFila({ dibujo, icono: Icono, titulo, detalle, onClick }) {
+  return (
+    <button
+      onClick={onClick}
+      style={{
+        display: "flex", alignItems: "center", gap: 11, width: "100%", marginBottom: 14, padding: "11px 13px", textAlign: "left", cursor: "pointer",
+        background: "var(--card)", border: "1px solid var(--line)", borderRadius: 12, fontFamily: FUENTE_TEXTO,
+      }}
+    >
+      <span aria-hidden="true" style={{ display: "flex", fontSize: 19 }}>{Icono ? <Icono size={20} color="var(--green-dark)" /> : dibujo}</span>
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <span style={{ display: "block", fontSize: 13.5, fontWeight: 700, color: "var(--ink)" }}>{titulo}</span>
+        <span style={{ display: "block", fontSize: 11.5, color: "var(--ink-soft)", marginTop: 1 }}>{detalle}</span>
+      </span>
+      <ChevronRight size={18} color="var(--ink-soft)" aria-hidden="true" />
+    </button>
   );
 }
 
@@ -58,23 +84,6 @@ export function MacroPill({ label, value, color, bg }) {
     >
       {label} {value}
     </span>
-  );
-}
-
-export function SectionIntro({ text }) {
-  return (
-    <p
-      style={{
-        fontFamily: FUENTE_TEXTO,
-        fontSize: 13,
-        color: "var(--ink-soft)",
-        maxWidth: 640,
-        margin: "4px 0 18px 0",
-        lineHeight: 1.5,
-      }}
-    >
-      {text}
-    </p>
   );
 }
 

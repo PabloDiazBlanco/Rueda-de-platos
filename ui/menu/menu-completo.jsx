@@ -11,10 +11,10 @@ import { t } from "i18n";
 import { entradaActual } from "menu-operaciones";
 import { mesDeFechaComida, mesesDelMenu } from "comidas-meses";
 import { useMesesDeComidas } from "../comun/meses-comidas.js";
-import { SectionIntro } from "../comun/tarjetas.jsx";
+import { useRecordado } from "../comun/recordado.js";
+import { useApuntarMenuEnUso } from "../estado/menu-en-uso.js";
 import { MealDetailModal } from "./detalle-comida.jsx";
 import { DayStatsPanel, ResumenSaludPublica, ObjetivosModal } from "./estadisticas.jsx";
-import { ListaCompraNetaModal } from "./lista-compra.jsx";
 import { documentoMenu } from "./exportar.js";
 import { BotonCompartir } from "../comun/compartir.jsx";
 import { HistoryPanel } from "./historial.jsx";
@@ -23,7 +23,8 @@ import { SelectorDia, TarjetaDia, diaDeHoy } from "./selector-dia.jsx";
 import { FechaDelMenu, useDiaDelMenu } from "./fecha-menu.jsx";
 import { FUENTE_TEXTO } from "../estilos.js";
 
-export function MenuView({ menu, onGenerate, generando, onUndo, puedeDeshacer, menuWeek: semanaGuardada, setMenuWeek: guardarSemana, fecha, diaPedido, onInicio, onRepetir, history, data, datos, onUpdateMeal, objetivos, onUpsertRule, despensa, idioma }) {
+export function MenuView({ menu, onGenerate, generando, onUndo, puedeDeshacer, menuWeek: semanaGuardada, setMenuWeek: guardarSemana, fecha, diaPedido, onInicio, onRepetir, history, data, datos, onUpdateMeal, objetivos, onUpsertRule, despensa, onListaCompra, idioma }) {
+  useApuntarMenuEnUso("completo");
   // La semana y el día que se enseñan (uno solo a la vez); al abrir la pantalla, hoy.
   const { hoy: hoyISO, semana: menuWeek, dia, fechaDe, esHoy, elegirSemana, elegirDia } = useDiaDelMenu({ fecha, semana: semanaGuardada, setSemana: guardarSemana, diaPedido });
   // Las comidas van por meses desde R4 · S5b: lo marcado de cada hueco del menú puede estar en cualquier mes desde que se generó
@@ -37,8 +38,7 @@ export function MenuView({ menu, onGenerate, generando, onUndo, puedeDeshacer, m
   useMesesDeComidas(datos, mesesDelMenu(mesGenerado, hoyISO));
   const [selectedMealId, setSelectedMealId] = useState(null);
   const [editingObjetivos, setEditingObjetivos] = useState(false);
-  const [showStats, setShowStats] = useState(true);
-  const [showListaCompra, setShowListaCompra] = useState(false);
+  const [showStats, setShowStats] = useRecordado("showStats", true);
   // Se busca la comida por id en cada render en vez de guardar una copia en el estado:
   // así, al cambiar las raciones, el modal refleja el valor nuevo inmediatamente.
   const selectedMeal = selectedMealId && menu ? menu.find((s) => s.id === selectedMealId) : null;
@@ -73,20 +73,6 @@ export function MenuView({ menu, onGenerate, generando, onUndo, puedeDeshacer, m
 
   return (
     <>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12, marginBottom: 6 }}>
-        <SectionIntro text={t(idioma, "menu.intro")} />
-        <button
-          onClick={() => setEditingObjetivos(true)}
-          style={{
-            fontFamily: FUENTE_TEXTO, fontSize: 12, fontWeight: 700,
-            color: "var(--green-dark)", background: "var(--green-soft)", border: "none",
-            borderRadius: 8, padding: "7px 12px", display: "flex", alignItems: "center", gap: 6,
-            flexShrink: 0, whiteSpace: "nowrap",
-          }}
-        >
-          {t(idioma, "menu.verObjetivos")}
-        </button>
-      </div>
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 18 }}>
         <button
           onClick={onGenerate}
@@ -130,6 +116,17 @@ export function MenuView({ menu, onGenerate, generando, onUndo, puedeDeshacer, m
             {t(idioma, "menu.deshacer")}
           </button>
         )}
+        <button
+          onClick={() => setEditingObjetivos(true)}
+          style={{
+            fontFamily: FUENTE_TEXTO, fontSize: 12, fontWeight: 700,
+            color: "var(--green-dark)", background: "var(--green-soft)", border: "none",
+            borderRadius: 8, padding: "7px 12px", display: "flex", alignItems: "center", gap: 6,
+            flexShrink: 0, whiteSpace: "nowrap",
+          }}
+        >
+          {t(idioma, "menu.verObjetivos")}
+        </button>
       </div>
 
       {/* Mientras «se genera» (C11), la animación ocupa el sitio del menú. */}
@@ -161,6 +158,7 @@ export function MenuView({ menu, onGenerate, generando, onUndo, puedeDeshacer, m
               <button
                 key={w}
                 onClick={() => elegirSemana(w)}
+                aria-pressed={menuWeek === w}
                 style={{
                   fontFamily: FUENTE_TEXTO,
                   fontSize: 12.5,
@@ -182,7 +180,7 @@ export function MenuView({ menu, onGenerate, generando, onUndo, puedeDeshacer, m
               idioma={idioma}
             />
             <button
-              onClick={() => setShowListaCompra(true)}
+              onClick={() => onListaCompra(menuWeek)}
               style={{
                 fontFamily: FUENTE_TEXTO, fontSize: 12, fontWeight: 700,
                 color: "var(--coffee)", background: "var(--coffee-soft)", border: "none",
@@ -328,20 +326,8 @@ export function MenuView({ menu, onGenerate, generando, onUndo, puedeDeshacer, m
 
       {editingObjetivos && (
         <ObjetivosModal
-          objetivos={objetivos}
           perfil={data.perfil}
           onClose={() => setEditingObjetivos(false)}
-          idioma={idioma}
-        />
-      )}
-
-      {showListaCompra && (
-        <ListaCompraNetaModal
-          menu={menu}
-          menuWeek={menuWeek}
-          fecha={fecha}
-          despensa={despensa}
-          onClose={() => setShowListaCompra(false)}
           idioma={idioma}
         />
       )}

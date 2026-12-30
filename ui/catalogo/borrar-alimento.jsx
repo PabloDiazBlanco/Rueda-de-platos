@@ -7,6 +7,7 @@ import { platosConAlimento, platoSinAlimento } from "macros";
 import { t } from "i18n";
 import { ModalShell, ModalBtn } from "../comun/modal.jsx";
 import { ElegirAlimento } from "../comun/elegir-alimento.jsx";
+import { useAtras } from "../comun/atras.js";
 import { FUENTE_TEXTO } from "../estilos.js";
 
 const parrafo = { fontFamily: FUENTE_TEXTO, fontSize: 13.5, color: "var(--ink)", margin: 0, lineHeight: 1.45 };
@@ -49,6 +50,8 @@ function ResumenCambio({ data, food, nuevo, platos, idioma }) {
 function EnPlatos({ data, food, platos, avisoEnlazados, onCancel, onQuitar, onCambiar, idioma }) {
   const [eligiendo, setEligiendo] = useState(false);
   const [nuevo, setNuevo] = useState(null);
+  const elegirOtro = () => { setNuevo(null); setEligiendo(true); };
+  useAtras(elegirOtro, { activo: !!nuevo });
   const unicos = platos.filter((p) => p.unico).map((p) => p.plato);
   if (eligiendo) {
     return (
@@ -64,7 +67,7 @@ function EnPlatos({ data, food, platos, avisoEnlazados, onCancel, onQuitar, onCa
         <ResumenCambio data={data} food={food} nuevo={nuevo} platos={platos} idioma={idioma} />
         {avisoEnlazados}
         <div style={botones}>
-          <ModalBtn onClick={() => { setNuevo(null); setEligiendo(true); }} variant="ghost">{t(idioma, "cambieAlgo.volver")}</ModalBtn>
+          <ModalBtn onClick={elegirOtro} variant="ghost">{t(idioma, "cambieAlgo.volver")}</ModalBtn>
           <ModalBtn onClick={() => onCambiar(nuevo.id)} variant="danger">{t(idioma, "confirmFoodDelete.cambioConfirmar")}</ModalBtn>
         </div>
       </>
@@ -94,7 +97,7 @@ export function ConfirmFoodDeleteModal({ data, food, onCancel, onConfirm, idioma
     <Aviso>{t(idioma, "confirmFoodDelete.enlazado", { n: enlazados.length, plural: enlazados.length > 1 ? "s" : "", lista: nombres(enlazados) })}</Aviso>
   );
   return (
-    <ModalShell onClose={onCancel} title={t(idioma, "confirmFoodDelete.titulo")}>
+    <ModalShell onClose={onCancel} hayCambios={false} title={t(idioma, "confirmFoodDelete.titulo")}>
       {platos.length === 0 && (
         <p style={{ ...parrafo, lineHeight: undefined }}>
           {t(idioma, "confirmFoodDelete.textoPre")}<strong>{food.name}</strong>{t(idioma, "confirmFoodDelete.textoPost")}

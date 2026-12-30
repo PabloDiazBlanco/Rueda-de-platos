@@ -127,6 +127,10 @@ export function t(idioma, clave, vars) {
   return texto;
 }
 
+// El mismo texto sin sus guiones opcionales (`\u00AD`): los llevan los nombres largos de algunos iconos («Combina-ciones»), para partirse por donde toca.
+// Fuera de ahí sobran: quien lo lee en voz alta los diría, y quien busca «combinaciones» no lo encontraría.
+export const tSinCortes = (idioma, clave) => t(idioma, clave).replace(/\u00AD/g, "");
+
 // ¿Tiene `clave` texto propio en `idioma`? (sin caer a español como hace `t`). Lo usan las pruebas de
 // validacion/ para comprobar que todo texto nuevo llega a los cinco diccionarios a la vez: en pantalla
 // una clave que falta en euskera no se nota (sale en español), así que solo una prueba la detecta.

@@ -1,6 +1,6 @@
 # Área Cuerpo
 
-Léelo antes de tocar `ui/cuerpo/`, `ui/peso/`, `ui/estado/cuerpo.js`, `ui/estado/peso.js`,
+Léelo antes de tocar `ui/cuerpo/`, `ui/peso/`, `ui/informes/`, `ui/estado/cuerpo.js`, `ui/estado/peso.js`,
 `logica/informes.js`, `cuerpo-series.js`, `cuerpo-diario.js`, `periodo.js`, `peso.js` o
 `resumen-mensual.js`. Decisiones: `local/ideas/esteticas/registro.md` («DECISIONES FINALES», bloque
 CUERPO); maquetas `local/ideas/esteticas/v3-04-informes.html` a `v3-08-bascula.html` y el criterio de
@@ -9,11 +9,11 @@ gráficas, `local/ideas/esteticas/09-graficas.html`. El mapa corporal tiene su p
 
 ## Archivos
 
-- `ui/cuerpo/`: `informes.jsx` (`textosInforme`), `constructor.jsx`, `graficas.jsx`, `sueno.jsx`,
+- `ui/cuerpo/`: `informes.jsx` (`textosInforme`), `constructor.jsx`, `pie-informes.jsx`, `graficas.jsx`, `sueno.jsx`,
   `pasos.jsx`, `periodo.jsx` (el permiso y el calendario; `leerCopiaPeriodo`).
 - `ui/peso/`: `seguimiento.jsx` (seguimiento de peso, premium), `bascula.jsx`, `grafica.jsx` (la gráfica y
-  `documentoSeguimiento`, para compartir), `resumen-mensual.jsx`, `medidas.jsx` (solo el aviso de
-  «próximamente»).
+  `documentoSeguimiento`, para compartir).
+- `ui/informes/`: `raiz.jsx` (las tarjetas de Informes), `nutricion.jsx` y `entreno.jsx` (los del mes) y `mes.jsx` (sus piezas comunes).
 - `ui/entreno/aviso-actividad.jsx` y `aviso-grupos.jsx` (los avisos, que se ven en Entrenar).
 - Estado: `ui/estado/cuerpo.js` (`useCuerpo`), `ui/estado/peso.js`.
 - Lógica: `informes.js`, `cuerpo-series.js`, `cuerpo-diario.js`, `periodo.js`, `peso.js`,
@@ -137,14 +137,18 @@ Desde la versión 2 se guardan las de verdad:
   puestos, más la **pregunta libre** de 3 o 4 variables; con 3 o más, cinco vistas (apiladas, juntas, tabla,
   color, tiras). Cada hueco enseña su texto en la frase («el sueño») con el `select` nativo invisible encima.
   Las variables con parámetro: `rm:<ejercicioId>` y `series:<músculo>`.
+- **El pie de los dos** (`ui/cuerpo/pie-informes.jsx`, `PieInformes`): que una relación no es una causa, y que los informes no
+  sustituyen a un profesional. Es un aviso de salud: siempre escrito, y en una sola pieza para que una pantalla no pueda perder
+  uno. Quien haga otra pantalla que interprete datos del cuerpo lo pone también. Lo mira `validacion/explicaciones-pruebas.js`,
+  con los demás avisos fijos.
 - **Gráficas del área** (`ui/cuerpo/graficas.jsx`): las piezas del criterio de gráficas, `useSerieCuerpo` y
   los nombres de las variables. Las usa también Progreso del entreno.
-- **Sueño** (`sueno.jsx`, destino `cuerpo-sueno`, en el menú lateral y como pestaña de la barra; gratis):
+- **Sueño** (`sueno.jsx`, destino `cuerpo-sueno`, pestaña de la barra; gratis):
   deslizador y cinco caras, apuntar «anoche» de un toque (sale lo de la última vez), «Últimas 7 noches»
   (tocar una barra corrige esa noche; una barra llena son 14 h, y un 0 es una raya verde, no el gris de «sin dato»: `altoDeBarra`),
   «Últimos 30 días» con la raya de 7 h (mínimo recomendado para
   adultos: AASM/SRS, Watson et al., 2015) y enlace al constructor.
-- **Pasos** (`pasos.jsx`, al final de Actividad diaria, gratis): campo con −1000 / +1000 y barras de la
+- **Pasos** (`pasos.jsx`, destino `cuerpo-pasos`, pestaña de la barra; gratis): campo con −1000 / +1000 y barras de la
   semana. Solo para los informes; no cambian el gasto. **Tocar una barra corrige ese día** (los últimos 7) y el título dice
   siempre cuál es («Pasos de hoy», «Pasos del lunes, 21 de diciembre»). Tres cuidados: lo que estuviera a medio escribir se guarda en
   el día que se corregía, antes de cambiar; el campo pone el número del día nuevo aunque sea el mismo o el cursor siga en él (en un
@@ -158,26 +162,29 @@ Desde la versión 2 se guardan las de verdad:
   imagen. Cabecera con la tendencia (si la hay), las pesadas por años (la fecha corta no lleva año y el
   histórico completo puede abarcar varios) con las atípicas y su motivo, y en la imagen la misma gráfica que
   en pantalla (`serieGraficaPeso` calcula los puntos y el rango para las dos). Sustituye al PDF.
+- **La valoración del ritmo al cerrar un ciclo** (`evaluarTendencia`, `ui/peso/seguimiento.jsx`) lleva siempre debajo que es orientativa y no
+  sustituye a un profesional (`pesoView.valoracionOrientativa`): es donde la app más interpreta el cuerpo, y además ofrece cambiar las calorías. Va
+  antes de esa casilla y no se puede quitar.
 - **Báscula** (`ui/peso/bascula.jsx`, en el registro de peso): cinta bajo la línea roja, lupa donde se
   escribe, pies que se suben. Sin nada escrito, la cinta descansa en el peso del perfil (no en el del día: el
   ciclo abierto no enseña cifras). Con «reducir movimiento», sin animaciones.
-- **Resúmenes** (`ui/peso/resumen-mensual.jsx`, gratis; pestaña «Resúmenes»): un mes cualquiera con un
-  selector **Nutrición / Entreno** (B2; el lado elegido se recuerda en `localStorage`,
-  `fooddraft:resumen-lado`). Nutrición: comidas hechas y objetivo, **cumplimiento de macros**
-  (`cumplimientoMacrosMes`: de los días con todas las comidas marcadas y sus macros guardadas, en cuántos se
-  llegó al 90 % del objetivo de proteína, carbohidratos y grasa; **cada día se juzga con los objetivos y el reparto que
-  tenía ese día**, del historial de decisiones, y con los de ahora si no se saben; un día con «Comí otra cosa» no se juzga, y
-  «No comí» sí, con sus 0 kcal), la etapa con la que acabó un mes pasado (solo si se
-  sabe su fecha; si no, el objetivo de ahora) y Peso (premium, porque sale del
-  seguimiento de peso), con botón «Gráfica» en Nutrición y Peso y la grasa en oliva. Las comidas del mes elegido se
-  usan mientras está la pantalla (R4, S5b): hasta tener la foto del servidor, «Cargando…»; si no se pueden leer,
-  `cuerpo.resumen.mesSinLeer` en vez de un 0 inventado, y el recuadro de las comidas y su gráfica no salen. Entreno
-  (`resumenEntrenoMes`, `entreno-calculo.js`): entrenos, días, volumen, tiempo, récords del mes, músculos más
-  trabajados, comparación con el mes anterior y las series por músculo del mes en el mapa corporal.
+- **Los informes del mes** (`ui/informes/`, gratis): dos pantallas, Nutrición y Entreno, que se abren desde las tarjetas de Informes. Cada una
+  recuerda su mes mientras se está en ella; las piezas comunes (el selector de mes, los recuadros, la hoja de la gráfica) están en `mes.jsx`.
+  - **Nutrición** (`nutricion.jsx`): comidas hechas y objetivo, **cumplimiento de macros**
+    (`cumplimientoMacrosMes`: de los días con todas las comidas marcadas y sus macros guardadas, en cuántos se
+    llegó al 90 % del objetivo de proteína, carbohidratos y grasa; **cada día se juzga con los objetivos y el reparto que
+    tenía ese día**, del historial de decisiones, y con los de ahora si no se saben; un día con «Comí otra cosa» no se juzga, y
+    «No comí» sí, con sus 0 kcal), la etapa con la que acabó un mes pasado (solo si se
+    sabe su fecha; si no, el objetivo de ahora) y Peso (premium, porque sale del
+    seguimiento de peso), con botón «Gráfica» en las comidas (`comidasPorDiaDelMes`) y en Peso, y la grasa en oliva. Las comidas del mes elegido se
+    usan mientras está la pantalla (R4, S5b): hasta tener la foto del servidor, «Cargando…»; si no se pueden leer,
+    `cuerpo.resumen.mesSinLeer` en vez de un 0 inventado, y el recuadro de las comidas y su gráfica no salen.
+  - **Entreno** (`entreno.jsx`; `resumenEntrenoMes`, `entreno-calculo.js`): entrenos, días, volumen, tiempo, récords del mes, músculos más
+    trabajados, comparación con el mes anterior y las series por músculo del mes en el mapa corporal.
 - **Informes cruzados de antes** (K2): ya no se enseñan, pero `informeCruzadoMes` sigue en `informes.js` con
   sus casos (grupo «Informes cruzados»): entreno y peso, constancia en la comida en días con y sin entreno,
   declarado frente a registrado y mes frente a mes.
-- **Aviso de actividad** (`ui/entreno/aviso-actividad.jsx`, en Entrenar y arriba de Actividad diaria; regla
+- **Aviso de actividad** (`ui/entreno/aviso-actividad.jsx`, en Entrenar y arriba de Perfil → Objetivo y actividad; regla
   en `evaluarAvisoActividad`, grupo «Aviso de actividad»): mira las 3 últimas semanas completas; «menos» si
   en todas se registra menos de la mitad de lo declarado, «más» si en todas al menos 1,5 veces y 2 sesiones
   más. No avisa con menos de 4 sesiones registradas en total, en semanas de pausa, si está silenciado (28
@@ -214,12 +221,11 @@ Desde la versión 2 se guardan las de verdad:
     activado, hasta que llega la foto, marcar un día se descarta: el calendario sale cuando el permiso **se ve**, no cuando
     contesta el servidor. Mientras, sigue en «Guardando…», y pasados 20 s dice además que está tardando (no que ha fallado: el
     permiso puede estar ya guardado).
-  - **Se retira en Ajustes → Privacidad** (`PermisoPeriodo`, `ui/ajustes/privacidad.jsx`), también con perfil de hombre: la pestaña
+  - **Se retira en Ajustes → Privacidad** (`PermisoPeriodo`, `ui/ajustes/periodo.jsx`), también con perfil de hombre: la pestaña
     ya no se ve, y sería la única forma de borrarlo. La ventana guarda el permiso que había al abrirla: si otro aparato lo ha
-    vuelto a dar, no borra y lo dice. Al abrir Ajustes se firma la retirada que se quedara a medias. Si el
+    vuelto a dar, no borra y lo dice. Al abrir Ajustes se firma la retirada que se quedara a medias, sin tener que entrar en Privacidad. Si el
     servidor no contesta en 20 s, la ventana dice que no se ha podido confirmar y se puede cerrar (el botón pasa de
-    «Cancelar» a «Cerrar», porque aquel intento sigue y ya no se puede parar); si acaba bien, sale «borrado». Con el permiso retirado, también desde otro aparato, este olvida que la última pantalla de Cuerpo fue
-    Período y no lo vuelve a recordar (`periodoRetirado`, `app.jsx`).
+    «Cancelar» a «Cerrar», porque aquel intento sigue y ya no se puede parar); si acaba bien, sale «borrado».
   - **Con un texto nuevo** (`VERSION_TEXTO_PERIODO`), el permiso sale encima del calendario, que se ve y no se toca hasta aceptarlo.
   - **Un documento dañado solo deja sin Período** (`periodo.errorLectura`), no la app. «Descargar mis datos» sí falla, como con
     cualquier otra clave: un archivo incompleto no se puede dar por completo.

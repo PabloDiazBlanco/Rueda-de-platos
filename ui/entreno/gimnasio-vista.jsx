@@ -24,7 +24,6 @@ import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
 import { MapaGimnasio } from "./gimnasio.jsx";
 import { HojaZona } from "./hoja-zona.jsx";
 import { HojaInferior, OpcionHoja, TextoSuave, prefiereMenosMovimiento, DIAS_CORTOS, useMesesDelEntreno } from "./comun.jsx";
-import { avatarDePerfil } from "../comun/avatar.jsx";
 
 export const CLAVE_VISTA = "fooddraft:vista-gimnasio";
 const CLAVE_CAPAS = "fooddraft:capas-gimnasio";
@@ -47,7 +46,7 @@ export function leerVista() {
 export function SelectorVista({ vista, onCambiar, idioma, flotante }) {
   return (
     <div role="group" aria-label={t(idioma, "fitdraft.vista.etiqueta")} style={{
-      display: "inline-flex", gap: 2, padding: 2, borderRadius: 999, border: "1px solid var(--cristal-borde)",
+      display: "inline-flex", gap: 2, padding: 2, borderRadius: 999, border: "1px solid var(--borde-flotante)",
       background: flotante ? "rgba(255,253,247,0.9)" : "var(--card)", boxShadow: flotante ? "0 2px 8px rgba(31,77,56,0.1)" : "none",
     }}>
       {["dibujo", "lista"].map((v) => (
@@ -64,11 +63,11 @@ export function SelectorVista({ vista, onCambiar, idioma, flotante }) {
 
 const botonFlotante = (activo) => ({
   display: "inline-flex", alignItems: "center", gap: 5, minHeight: 36, padding: "6px 11px", borderRadius: 999, cursor: "pointer",
-  border: "1px solid var(--cristal-borde)", boxShadow: "0 2px 8px rgba(31,77,56,0.1)", fontFamily: FUENTE_TEXTO, fontSize: 12, fontWeight: 700,
+  border: "1px solid var(--borde-flotante)", boxShadow: "0 2px 8px rgba(31,77,56,0.1)", fontFamily: FUENTE_TEXTO, fontSize: 12, fontWeight: 700,
   background: activo ? "var(--green-dark)" : "rgba(255,253,247,0.92)", color: activo ? "#fff" : "var(--green-dark)",
 });
 
-export function VistaGimnasio({ entreno, idioma, navegar, empezar, onVista }) {
+export function VistaGimnasio({ entreno, idioma, entrar, empezar, onVista }) {
   const mapa = useRef(null);
   const marcaRef = useRef(null);
   const bocadilloRef = useRef(null);
@@ -115,10 +114,9 @@ export function VistaGimnasio({ entreno, idioma, navegar, empezar, onVista }) {
 
   const rutinas = (entreno.catalogo && entreno.catalogo.rutinas) || [];
   const deHoy = rutinaDeHoy(rutinas, entreno.indice);
-  const genero = avatarDePerfil(entreno.perfil);
 
   // Dónde empieza el dibujo: justo debajo de la cabecera (la vista ocupa la pantalla hasta abajo, y la barra
-  // de cristal flota encima, como en la maqueta).
+  // flota encima, como en la maqueta).
   useEffect(() => {
     function medir() {
       const main = marcaRef.current && marcaRef.current.closest("main");
@@ -193,11 +191,7 @@ export function VistaGimnasio({ entreno, idioma, navegar, empezar, onVista }) {
   }
 
   function alSitio(id) {
-    // Con «volver» (27-oct-2026): esas pantallas enseñan arriba «← Gimnasio» para regresar aquí sin
-    // buscar la barra inferior (ver navegar en app.jsx).
-    if (id === "progreso") return navegar("entreno-progreso", null, { volver: true });
-    if (id === "historial") return navegar("entreno-historial", null, { volver: true });
-    if (id === "rutinas") return navegar("entreno-rutinas", null, { volver: true });
+    if (["progreso", "historial", "rutinas"].includes(id)) return entrar("entreno-" + id);
     if (id === "monitor") return hablar(fraseDeHoy());
     setHoja({ tipo: id }); // "empezar" (el torno) o "semana" (el corcho)
   }
@@ -225,7 +219,7 @@ export function VistaGimnasio({ entreno, idioma, navegar, empezar, onVista }) {
             ref={mapa}
             pre="gym"
             idioma={idioma}
-            genero={genero}
+            aspecto={entreno.aspecto}
             estados={estados}
             tinte={tinte}
             pizarra={pizarra}
@@ -249,7 +243,7 @@ export function VistaGimnasio({ entreno, idioma, navegar, empezar, onVista }) {
               <Layers size={17} />
             </button>
             {!pasear && (
-              <div style={{ display: "flex", flexDirection: "column", borderRadius: 12, overflow: "hidden", border: "1px solid var(--cristal-borde)", boxShadow: "0 2px 8px rgba(31,77,56,0.1)" }}>
+              <div style={{ display: "flex", flexDirection: "column", borderRadius: 12, overflow: "hidden", border: "1px solid var(--borde-flotante)", boxShadow: "0 2px 8px rgba(31,77,56,0.1)" }}>
                 <button onClick={() => mapa.current && mapa.current.zoom(1.6)} aria-label={t(idioma, "fitdraft.acercar")} style={{ width: 36, height: 36, border: "none", background: "rgba(255,253,247,0.92)", color: "var(--green-dark)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}><Plus size={17} /></button>
                 <button onClick={() => mapa.current && mapa.current.zoom(1 / 1.6)} aria-label={t(idioma, "fitdraft.alejar")} style={{ width: 36, height: 36, border: "none", borderTop: "1px solid var(--line)", background: "rgba(255,253,247,0.92)", color: "var(--green-dark)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}><Minus size={17} /></button>
               </div>
@@ -304,7 +298,7 @@ export function VistaGimnasio({ entreno, idioma, navegar, empezar, onVista }) {
       {hoja && hoja.tipo === "zona" && (
         <HojaZona
           entreno={entreno} idioma={idioma} zona={hoja.zona} estacion={hoja.estacion} estado={tinte ? estados[hoja.zona] : null}
-          onFicha={(id) => navegar("entreno-ejercicio", { id }, { volver: true })}
+          onFicha={(id) => entrar("entreno-ejercicio", { id })}
           onCerrar={() => setHoja(null)}
         />
       )}

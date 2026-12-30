@@ -114,7 +114,7 @@ con un punto en el botón de su zona y un aviso arriba de «¿Qué tengo?» que 
 (`localStorage`, `fooddraft:aviso-stock-cerrado`). Solo automático, sin mínimos a mano (decisión de Pablo).
 
 **Limpieza y casa** (`despensa.limpieza`): lista de la compra de lo que no es comida, en texto libre, fuera
-del catálogo y del menú. Se ve debajo del fregadero, en la vista de lista y al final de la lista de la
+del catálogo y del menú. Se ve debajo del fregadero (con la misma explicación que en Compra › Limpieza y casa: `navegacion.md`), en la vista de lista y al final de la lista de la
 compra del Menú completo.
 
 **Emoji de cada alimento** (F3, `food.emoji`, opcional): los de `FOODS_SEED` traen uno distinto cada uno (lo
@@ -148,8 +148,7 @@ desde la memoria hasta que se recarga.
 despensa (lo que guarda de verdad); la pared, la encimera y los muebles (decorado); y la vitrocerámica y el
 grifo. Cada puerta gira sobre su bisagra con un pequeño rebote, se enciende la luz y el interior se abre a
 pantalla completa (`panel.jsx`), con fichas que se tocan para cambiar cada cosa. La vitrocerámica enciende un
-fuego y lleva a «¿Qué cocino?» al destino `cocinar-desde-cocina` (la misma pantalla que `cocinar`, pero
-volviendo a «¿Qué tengo?»). Debajo lleva un rótulo pequeño, «¿Qué cocino?», **solo hasta que se toca la primera vez** en ese aparato
+fuego y lleva a «¿Qué cocino?», con la flecha de vuelta a «¿Qué tengo?». Debajo lleva un rótulo pequeño, «¿Qué cocino?», **solo hasta que se toca la primera vez** en ese aparato
 (`fooddraft:vitro-usada`): después ya se sabe a dónde lleva. El mueble de debajo del fregadero se abre como la nevera y guarda la lista de
 limpieza.
 

@@ -16,7 +16,7 @@ test("La cocina dibujada: el rótulo de la vitro sale hasta la primera vez, y el
   // 1. El rótulo se ve, entero y sin que lo tape la nevera, y no se va solo por entrar y salir.
   await irA(a, "¿Qué tengo?");
   await expect(rotulo(a)).toBeVisible();
-  await irA(a, "Alimentos");
+  await irA(a, "Catálogo");
   await irA(a, "¿Qué tengo?");
   await expect(rotulo(a)).toBeVisible();
   // Con el texto de los cinco idiomas: el más largo (el inglés) es el que se metía debajo de la nevera.
@@ -94,7 +94,7 @@ test("La cocina dibujada: el rótulo de la vitro sale hasta la primera vez, y el
 
   // Con el saltito de la fruta (sin «reducir movimiento»), tocar otra cosa mientras salta no abre dos a la vez.
   await a.emulateMedia({ reducedMotion: "no-preference" });
-  await irA(a, "Alimentos");
+  await irA(a, "Catálogo");
   await irA(a, "¿Qué tengo?");
   for (const otra of [boton(a, "Añadir alimento"), boton(a, "Abrir la nevera"), vitro(a)]) {
     await otra.scrollIntoViewIfNeeded();

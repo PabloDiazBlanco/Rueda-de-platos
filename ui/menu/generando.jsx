@@ -24,7 +24,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { DAYS } from "comun";
 import { t } from "i18n";
 import { temaNevera } from "../despensa/tema.js";
-import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
+import { FUENTE_TEXTO, FUENTE_TITULOS, SOLO_LECTOR } from "../estilos.js";
 
 // Colores de la ilustración (como los de la comida dibujada de la despensa, no variables de tema).
 const TAPAS = ["#7fb24f", "#e9b64a", "#6aa6d9"];
@@ -121,7 +121,7 @@ export function GenerandoMenu({ generando, idioma }) {
         @keyframes tupTapar { from { transform: translateY(-34px) rotate(-12deg); opacity: 0; } 30% { opacity: 1; } to { transform: none; opacity: 1; } }
       `}</style>
       {/* Para los lectores de pantalla, una sola frase; lo que cambia cada segundo va oculto. */}
-      <span style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap" }}>
+      <span style={SOLO_LECTOR}>
         {t(idioma, "generando.titulo")}
       </span>
 

@@ -22,7 +22,7 @@ import {
 import { opComprar } from "despensa-operaciones";
 import { necesidadesComida, calcularListaNeta } from "lista-compra-neta";
 import { esBebida, huecoDe, formaDe, repartirEnHuecos, dibujoPropio, frutasDelFrutero } from "nevera";
-import { t, tieneTraduccion, clavesDeIdioma, IDIOMAS_DISPONIBLES } from "i18n";
+import { t, IDIOMAS_DISPONIBLES } from "i18n";
 import {
   EJERCICIOS_SEMILLA, TIPOS_EJERCICIO, GRUPOS_MUSCULARES, EQUIPOS, camposDeTipo, listaEjercicios, buscarEjercicios,
   posibleDuplicado,
@@ -113,11 +113,23 @@ import { gruposPropiedadesMigraciones } from "./migraciones-propiedades-pruebas.
 import { gruposDecisiones } from "./decisiones-pruebas.js";
 import { gruposNoLaHice } from "./no-la-hice-pruebas.js";
 import { gruposFechaDelMenu } from "./fecha-menu-pruebas.js";
+import { gruposPantallas } from "./pantallas-pruebas.js";
 import { gruposSuenoPasos } from "./sueno-pasos-pruebas.js";
 import { gruposPeriodoNube } from "./periodo-nube-pruebas.js";
 import { gruposEntrenoPlan } from "./entreno-plan-pruebas.js";
 import { gruposSeriesCalentamiento } from "./series-calentamiento-pruebas.js";
 import { gruposIdiomas } from "./idiomas-pruebas.js";
+import { gruposNavegacion } from "./navegacion-pruebas.js";
+import { gruposAjustes } from "./ajustes-pruebas.js";
+import { gruposApariencia } from "./apariencia-pruebas.js";
+import { gruposFondos } from "./fondos-pruebas.js";
+import { gruposAvatar } from "./avatar-pruebas.js";
+import { gruposElegirAvatar } from "./avatar-elegir-pruebas.js";
+import { gruposEstrenarAvatar } from "./avatar-estreno-pruebas.js";
+import { gruposVentanas } from "./ventanas-pruebas.js";
+import { gruposOrdenar } from "./ordenar-pruebas.js";
+import { gruposBuscador } from "./buscador-pruebas.js";
+import { gruposExplicaciones } from "./explicaciones-pruebas.js";
 import { gruposBorrarAlimento } from "./borrar-alimento-pruebas.js";
 import { congelar } from "sincro-sellos";
 import { VERSION_COLA } from "sincro-cola";
@@ -575,7 +587,7 @@ export function crearGrupos(mod, carga) {
     {
       // B2 (25-oct-2026): días del mes con todas las comidas marcadas y macros guardadas; «llegar» = al
       // menos el 90 % del objetivo del día. Objetivo: 150 g de proteína, 200 de carbohidratos y 70 de grasa.
-      grupo: "Resúmenes: cumplimiento de macros (B2)",
+      grupo: "Informes: cumplimiento de macros (B2)",
       casos: [
         {
           nombre: "3 días válidos: proteína 2 de 3 (67 %), carbohidratos 3 de 3, grasa 1 de 3; sin detalle e incompletos no cuentan",
@@ -873,14 +885,13 @@ export function crearGrupos(mod, carga) {
           ),
         },
         {
-          nombre: "FitDraft: el perfil de antes recibe el avatar de su sexo (sin sexo, hombre); uno elegido no se toca; uno raro se corrige",
+          nombre: "FitDraft: al perfil sin avatar no se le pone ninguno por su sexo, y al que lo tiene no se le toca, aunque sea raro",
           ejecutar: () => {
-            const avatar = (perfil) => migrateData({ perfil }).data.perfil.avatar;
+            const avatar = (perfil) => { const r = migrateData({ perfil }).data.perfil; return "avatar" in r ? r.avatar : "no tiene"; };
             return comparar(
               { mujer: avatar({ nombre: "A", sexo: "mujer" }), hombre: avatar({ nombre: "B", sexo: "hombre" }), sinSexo: avatar({ nombre: "C" }),
-                elegido: avatar({ nombre: "D", sexo: "mujer", avatar: "hombre" }), raro: avatar({ nombre: "E", sexo: "mujer", avatar: "gato" }),
-                sinPerfil: migrateData({}).data.perfil, segunda: migrateData(migrateData({ perfil: { nombre: "F", sexo: "mujer" } }).data).changed },
-              { mujer: "mujer", hombre: "hombre", sinSexo: "hombre", elegido: "hombre", raro: "mujer", sinPerfil: undefined, segunda: false }
+                elegido: avatar({ nombre: "D", sexo: "mujer", avatar: "hombre" }), raro: avatar({ nombre: "E", sexo: "mujer", avatar: "gato" }) },
+              { mujer: "no tiene", hombre: "no tiene", sinSexo: "no tiene", elegido: "hombre", raro: "gato" }
             );
           },
         },
@@ -1628,7 +1639,17 @@ export function crearGrupos(mod, carga) {
         },
       ],
     },
-    grupoNavegacion(mod),
+    ...gruposNavegacion(mod),
+    ...gruposAjustes(mod),
+    ...gruposApariencia(),
+    ...gruposFondos(mod),
+    ...gruposAvatar(mod),
+    ...gruposElegirAvatar(mod),
+    ...gruposEstrenarAvatar(),
+    ...gruposVentanas(),
+    ...gruposOrdenar(),
+    ...gruposBuscador(),
+    ...gruposExplicaciones(),
     grupoEntrenoBiblioteca(),
     grupoEntrenoNombres(),
     grupoEntrenoCalculos(),
@@ -1658,6 +1679,7 @@ export function crearGrupos(mod, carga) {
     ...gruposDecisiones(),
     ...gruposNoLaHice(),
     ...gruposFechaDelMenu(),
+    ...gruposPantallas(),
     ...gruposSuenoPasos(),
     ...gruposPeriodoNube(),
     ...gruposEntrenoPlan(),
@@ -1817,100 +1839,6 @@ function escenarioNutrientesSalud({ azucaresAltoEnSal, carboSinDatos } = {}) {
     protein: "Alto en sal", carbo, verdura: null, garbanzos: false, raciones: {},
   }));
   return { data, menu };
-}
-
-// ---------- Navegación por áreas (octubre de 2026) ----------
-// La descripción de ui/marco/navegacion.js se escribe a mano (ver su cabecera), así que estas pruebas
-// son lo que evita que una pantalla nueva se quede sin área, sin pestaña y sin entrada en el menú.
-
-// Prefijos de las claves de i18n creadas para la navegación por áreas y el módulo de entreno (anexo B
-// del plan): todas deben existir en los cinco idiomas, porque en pantalla una que falte no se nota. También las de
-// «Antes de empezar» (consentimientos y edad mínima, etapa 2 de la auditoría) y las de la política de privacidad: un
-// texto legal que cae al español en otro idioma no informa a quien consiente.
-const PREFIJOS_NUEVOS = [
-  "area.", "barra.", "header.tuEntreno", "header.tuCuerpo", "header.tuCuenta", "entreno.", "musculo.", "equipo.",
-  "tipoEjercicio.", "tipoSerie.", "cuerpo.", "feedback.ejercicio", "fitdraft.", "antesDeEmpezar.",
-  "perfilView.anioFueraDeRango", "ajustes.privacidad.", "privacidad.", "foto.", "premiumView.pendiente",
-  "premiumView.avisoMetodos", "exportacion.", "avisoPolitica.",
-];
-
-function clavesSinTraducir(claves) {
-  const faltan = [];
-  claves.forEach((clave) => {
-    IDIOMAS_DISPONIBLES.forEach(({ key }) => { if (!tieneTraduccion(key, clave)) faltan.push(`${key}:${clave}`); });
-  });
-  return faltan;
-}
-
-function grupoNavegacion(mod) {
-  const { AREAS, COMUNES, areaDe, pestanaDe, DESTINOS } = mod;
-  const pestanas = AREAS.flatMap((a) => a.pestanas);
-  return {
-    grupo: "Navegación por áreas",
-    casos: [
-      {
-        nombre: "Todo destino está en una pestaña, en el menú de un área o en la zona común",
-        ejecutar: () => {
-          const huerfanos = DESTINOS.filter((d) =>
-            !pestanas.some((p) => p.incluye.includes(d)) &&
-            !AREAS.some((a) => a.menu.some((m) => m.destino === d)) &&
-            !COMUNES.some((c) => c.destino === d));
-          return comparar({ huerfanos: huerfanos.join(", ") }, { huerfanos: "" });
-        },
-      },
-      {
-        nombre: "Todo destino de pestañas, menús y zona común existe en PANTALLAS",
-        ejecutar: () => {
-          const usados = [
-            ...pestanas.flatMap((p) => [p.destino, ...p.incluye]),
-            ...AREAS.flatMap((a) => a.menu.map((m) => m.destino)),
-            ...COMUNES.map((c) => c.destino),
-          ];
-          const inexistentes = [...new Set(usados.filter((d) => !DESTINOS.includes(d)))];
-          return comparar({ inexistentes: inexistentes.join(", ") }, { inexistentes: "" });
-        },
-      },
-      {
-        nombre: "areaDe y pestanaDe de algunos destinos conocidos",
-        ejecutar: () => comparar(
-          {
-            proteina: areaDe("proteina"), pestanaProteina: pestanaDe("proteina"), ajustes: areaDe("ajustes"),
-            peso: areaDe("perfil-peso"), cocinaVitro: pestanaDe("cocinar-desde-cocina"),
-          },
-          { proteina: "fooddraft", pestanaProteina: "comidas", ajustes: null, peso: "cuerpo", cocinaVitro: "despensa" }
-        ),
-      },
-      {
-        nombre: "Ningún destino aparece en dos pestañas",
-        ejecutar: () => {
-          const vistos = {};
-          const repetidos = [];
-          pestanas.forEach((p) => p.incluye.forEach((d) => { if (vistos[d]) repetidos.push(d); vistos[d] = true; }));
-          return comparar({ repetidos: repetidos.join(", ") }, { repetidos: "" });
-        },
-      },
-      {
-        nombre: "La raíz de cada pestaña está en su propio «incluye»",
-        ejecutar: () => {
-          const mal = pestanas.filter((p) => !p.incluye.includes(p.destino)).map((p) => p.clave);
-          return comparar({ mal: mal.join(", ") }, { mal: "" });
-        },
-      },
-      {
-        nombre: "Traducciones completas de lo nuevo (navegación y prefijos nuevos, cinco idiomas)",
-        ejecutar: () => {
-          const deNavegacion = [
-            ...AREAS.flatMap((a) => [a.etiqueta, a.titulo, ...a.pestanas.map((p) => p.etiqueta), ...a.menu.map((m) => m.etiqueta)]),
-            ...COMUNES.flatMap((c) => [c.etiqueta, c.etiquetaPremium].filter(Boolean)),
-            "header.tuCuenta",
-          ];
-          const porPrefijo = clavesDeIdioma("es").filter((k) => PREFIJOS_NUEVOS.some((p) => k.startsWith(p)));
-          const faltan = clavesSinTraducir([...new Set([...deNavegacion, ...porPrefijo])]);
-          return comparar({ faltan: faltan.join(", ") }, { faltan: "" });
-        },
-      },
-    ],
-  };
 }
 
 // ---------- Entreno (octubre de 2026) ----------
@@ -4010,7 +3938,7 @@ function grupoBuzonAvisos() {
               primera: primera.accion, primeraQuitar: primera.quitar, primeraDia: primera.firma.dia,
               renovado: renovado.accion, renovadoQuitar: renovado.quitar, renovadoToken: renovado.firma.token,
               otroDia: otroDia.accion, otroDiaQuitar: otroDia.quitar,
-              // De «sin permiso» a «con permiso» (botón «Recibirlos aquí»): se escribe y no hay token viejo que quitar.
+              // De «sin permiso» a «con permiso» («Recibir los avisos aquí»): se escribe y no hay token viejo que quitar.
               trasSinToken: trasSinToken.accion, trasSinTokenQuitar: trasSinToken.quitar,
             },
             {

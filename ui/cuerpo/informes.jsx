@@ -24,6 +24,7 @@ import {
   textoPista, num, nombreVariable,
 } from "./graficas.jsx";
 import { tituloDeMontaje } from "./constructor.jsx";
+import { PieInformes } from "./pie-informes.jsx";
 
 const SEMANAS_POR_DEFECTO = 13; // 3 meses
 const POR_ID = Object.fromEntries(INFORMES.map((it) => [it.id, it]));
@@ -186,7 +187,7 @@ function PanelFavoritos({ cuerpo, idioma, entreno, onAbrir, onAbrirMontaje }) {
   );
 }
 
-export function InformesView({ data, datos, premium, entreno, cuerpo, idioma, onGoPremium, navegar }) {
+export function InformesView({ data, datos, premium, entreno, cuerpo, idioma, onGoPremium, entrar }) {
   const [abierto, setAbierto] = useState(null);
   // Los meses de comidas solo se leen con premium (S2 de la revisión del código de S5b, ronda 1): sin él, la pantalla es el aviso.
   const { listo, serie, objetivos, esMujer, incompleto } = useSerieCuerpo({ data, datos: premium.active ? datos : null, entreno, cuerpo });
@@ -194,7 +195,7 @@ export function InformesView({ data, datos, premium, entreno, cuerpo, idioma, on
   if (!premium.active) {
     return (
       <div style={{ maxWidth: 480 }}>
-        <PremiumRequiredNotice titulo={t(idioma, "cuerpo.informes.premiumTitulo")} texto={t(idioma, "cuerpo.informes.premiumTexto")} onGoPremium={onGoPremium} idioma={idioma} />
+        <PremiumRequiredNotice premium={premium} titulo={t(idioma, "cuerpo.informes.premiumTitulo")} texto={t(idioma, "cuerpo.informes.premiumTexto")} onGoPremium={onGoPremium} idioma={idioma} />
       </div>
     );
   }
@@ -204,12 +205,11 @@ export function InformesView({ data, datos, premium, entreno, cuerpo, idioma, on
     <div style={{ maxWidth: 520 }}>
       {/* La mini gráfica de cada fila se esconde en pantallas muy estrechas, para que quepan la cifra y los botones. */}
       <style>{"@media (max-width: 400px) { .cuerpo-mini { display: none; } }"}</style>
-      <TextoSuave style={{ marginBottom: 12 }}>{t(idioma, "cuerpo.inf.intro")}</TextoSuave>
       {incompleto && <AvisoMesesSinLeer idioma={idioma} clave="cuerpo.mesesSinLeer" />}
-      <PanelFavoritos cuerpo={cuerpo} idioma={idioma} entreno={entreno} onAbrir={setAbierto} onAbrirMontaje={(spec) => navegar("cuerpo-constructor", { spec })} />
+      <PanelFavoritos cuerpo={cuerpo} idioma={idioma} entreno={entreno} onAbrir={setAbierto} onAbrirMontaje={(spec) => entrar("cuerpo-constructor", { spec })} />
 
       <button
-        onClick={() => navegar("cuerpo-constructor")}
+        onClick={() => entrar("cuerpo-constructor")}
         style={{ width: "100%", display: "flex", alignItems: "center", gap: 10, background: "var(--green-soft)", border: "none", borderRadius: 12, padding: "11px 12px", marginBottom: 6, fontFamily: FUENTE_TEXTO, fontSize: 13.5, fontWeight: 700, color: "var(--green-dark)", textAlign: "left", minHeight: 44 }}
       >
         <Wrench size={16} /> <span style={{ flex: 1 }}>{t(idioma, "cuerpo.inf.irConstructor")}</span> <ChevronRight size={16} />
@@ -240,7 +240,7 @@ export function InformesView({ data, datos, premium, entreno, cuerpo, idioma, on
         );
       })}
 
-      <TextoSuave style={{ fontSize: 11.5, marginTop: 10 }}>{t(idioma, "cuerpo.inf.honestidad")}</TextoSuave>
+      <PieInformes idioma={idioma} />
 
       {abierto && listo && (
         <HojaInforme it={abierto} serie={serie} objetivos={objetivos} entreno={entreno} cuerpo={cuerpo} idioma={idioma} onCerrar={() => setAbierto(null)} />

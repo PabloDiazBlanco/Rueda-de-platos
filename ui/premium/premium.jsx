@@ -5,6 +5,7 @@ import React, { useState } from "react";
 import { Sparkles, CalendarDays, Camera, Scale } from "lucide-react";
 import { t } from "i18n";
 import { mensajeErrorFuncion } from "../comun/errores.js";
+import { TextoSuave } from "../entreno/comun.jsx";
 import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
 
 // ---------- Premium ----------
@@ -50,9 +51,9 @@ export function PremiumView({ premium, idioma }) {
     <div style={{ maxWidth: 480 }}>
       <div style={{ textAlign: "center", marginBottom: 20 }}>
         <Sparkles size={30} color="var(--mustard-dark)" style={{ marginBottom: 8 }} />
-        <h1 style={{ fontFamily: FUENTE_TITULOS, fontSize: 24, color: "var(--green-dark)", margin: "0 0 4px" }}>
+        <h2 style={{ fontFamily: FUENTE_TITULOS, fontSize: 24, color: "var(--green-dark)", margin: "0 0 4px" }}>
           {premium.active ? t(idioma, "premiumView.yaEres") : pendiente ? t(idioma, "premiumView.pendienteTitulo") : t(idioma, "premiumView.hazte")}
-        </h1>
+        </h2>
         {!premium.active && !pendiente && (
           <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 13, color: "var(--ink-soft)" }}>
             {t(idioma, "premiumView.precio")}
@@ -130,10 +131,13 @@ export function PremiumView({ premium, idioma }) {
   );
 }
 
-// Aviso reutilizable para cualquier sitio de la app que quiera bloquear contenido a quien no sea
-// premium — hoy solo lo usa el seguimiento de peso, pero está pensado para poder reutilizarlo
-// tal cual con la función de "qué puedo cocinar" en cuanto se construya.
-export function PremiumRequiredNotice({ titulo, texto, onGoPremium, idioma }) {
+// Lo que sale en lugar de algo premium cuando `premium.active` no lo es: Peso, «¿Qué cocino?», el apartado de peso de Nutrición, Cruzados y el
+// Constructor. Mientras no se sabe si se tiene (`sabido`, usePremium) no se dice «es premium», que a quien paga le daría un susto: «Cargando…», y si
+// tarda demasiado, que no se ha podido comprobar.
+export function PremiumRequiredNotice({ premium, titulo, texto, onGoPremium, idioma }) {
+  if (!premium.sabido) {
+    return <div role="status"><TextoSuave>{t(idioma, premium.tarda ? "premiumNotice.sinComprobar" : "loading.cargando")}</TextoSuave></div>;
+  }
   return (
     <div
       style={{

@@ -53,12 +53,12 @@ Mapa completo de módulos e imports reales: `documentacion/arquitectura.md`.
 | Archivo de `ui/` | `ui/archivos.json` (no se toca ningún importmap) |
 | Cualquiera de los dos | Sube en uno `CACHE_NAME` de `sw.js` (una vez por push que añada archivos) |
 | Otra versión de una librería | Carpeta nueva en `librerias/` y sus rutas en las dos páginas, `cargador-ui.js`, `adaptadores/` y `sw.js`: los pasos, en `documentacion/arquitectura.md`, «Las librerías» |
-| Pantalla nueva | Su destino en `PANTALLAS` (`ui/pantallas.jsx`) y su sitio en `ui/marco/navegacion.js` |
+| Pantalla nueva | Su destino en `PANTALLAS` (`ui/pantallas.jsx`) y su título y de quién cuelga en `ui/marco/navegacion.js` |
 | Pestaña nueva | Entrada en `pestanas` con icono de `lucide-react` y etiqueta `barra.*` en los 5 idiomas (máx. 5 por área) |
 
 `validacion/` marca en rojo casi todos los olvidos (un módulo sin registrar hace que deje de cargar; un
 archivo de `ui/` fuera de `archivos.json`, el grupo «Carga de la interfaz»; una pantalla huérfana, el grupo
-«Navegación por áreas»). Lo demás lo marcan las comprobaciones fijas de cada push
+«Navegación»). Lo demás lo marcan las comprobaciones fijas de cada push
 (`node ci/comprobaciones-fijas.mjs`, también a mano): rutas con mayúsculas mal puestas, registros que faltan,
 librerías distintas entre páginas o pedidas a otra web y `CACHE_NAME` sin subir. Mover un archivo de `logica/` solo obliga
 a cambiar esas entradas (y su nombre en `ci/eslint-suppressions.json`, si está): dentro, todo se importa por nombre
@@ -81,7 +81,7 @@ esta página que se ven en el código (claves de texto en los cinco idiomas, col
   sin dato.
 - Capas a pantalla completa: `useBloqueoScroll` (`ui/comun/bloqueo-scroll.js`). Nunca guardes y devuelvas
   `document.body.style.overflow` a mano (al cerrarse en otro orden, la página se queda sin scroll).
-- `z-index`: gimnasio 5 (botones 6-7) · barra 30 · pastilla de entreno 31 · menú lateral 40/41 · capas a
+- `z-index`: gimnasio 5 (botones 6-7) · cabecera 20 · barra 30 · pastilla de entreno 31 · capas a
   pantalla completa 45 · modales 50 · aviso discreto del motor 60 · `HistoriaScreen` 9999 (detalle en `documentacion/navegacion.md`).
 - Toda animación tiene versión para «reducir movimiento».
 - Comodidades del dispositivo en `localStorage` con prefijo `fooddraft:` (siempre con try/catch); datos de la
@@ -176,7 +176,7 @@ compromiso: no cambies una sin la otra. El aviso MIT de `ui/comun/mapa-trazados.
 | Si tocas... | Lee |
 |---|---|
 | Módulos, `cargador-ui.js`, arranque, `sw.js`, rendimiento | `documentacion/arquitectura.md` (y las ideas de mejora pendientes, `documentacion/rendimiento-pendiente.md`) |
-| Navegación, barra inferior, menú lateral, cabecera, capas | `documentacion/navegacion.md` |
+| Navegación, «atrás», barra inferior, menú lateral, cabecera, ventanas y capas | `documentacion/navegacion.md` |
 | Menús, generar, preentreno, «Hecha»/«Cambié algo», compartir | `documentacion/menu.md` |
 | Despensa, nevera, cocina dibujada, lista de la compra neta | `documentacion/despensa.md` |
 | Entreno (`logica/entreno-*`, `ui/entreno/`, `ui/estado/entreno.js`) | `documentacion/entreno.md` |

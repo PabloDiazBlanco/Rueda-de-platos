@@ -318,7 +318,7 @@ export async function retirarPermisoPeriodo({ permiso, firmar, directa }) {
   return true;
 }
 
-// Al abrir Ajustes → Privacidad: si se borró y no se llegó a firmar la retirada, se firma ahora. Sin permiso retirado no hay nada
+// Al abrir Ajustes (la portada o Privacidad): si se borró y no se llegó a firmar la retirada, se firma ahora. Sin permiso retirado no hay nada
 // que mirar, y el libro ni se lee.
 export async function completarRetiradaPeriodo({ permiso, firmar }) {
   if (permiso.activo || !permiso.firma) return;

@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { DIAS_SEMANA_CORTO, DIAS_SUGERIDOS_PESO, PESO_FRECUENCIAS, PESO_DURACIONES, MOTIVOS_CAMBIO_PESO, RANGOS_PROGRESION, fechaISO, formatFechaCorta, esDiaSugeridoPeso, esCambioRadical, calcularTendenciaPeso, evaluarTendencia } from "peso";
 import { t } from "i18n";
 import { ModalShell, Field, inputStyle, ModalBtn } from "../comun/modal.jsx";
-import { SectionIntro, MacroPill } from "../comun/tarjetas.jsx";
+import { MacroPill } from "../comun/tarjetas.jsx";
 import { PesoLineChart, documentoSeguimiento } from "./grafica.jsx";
 import { Bascula } from "./bascula.jsx";
 import { BotonCompartir } from "../comun/compartir.jsx";
@@ -35,7 +35,7 @@ function RecordatorioPesoModal({ onClose, idioma }) {
 function PesoAnomaliaModal({ peso, onCancel, onConfirm, idioma }) {
   const [motivo, setMotivo] = useState("");
   return (
-    <ModalShell onClose={onCancel} title={t(idioma, "anomaliaPeso.titulo")}>
+    <ModalShell onClose={onCancel} hayCambios={!!motivo} title={t(idioma, "anomaliaPeso.titulo")}>
       <p style={{ fontFamily: FUENTE_TEXTO, fontSize: 13, color: "var(--ink-soft)", lineHeight: 1.5, marginTop: 0 }}>
         {t(idioma, "anomaliaPeso.texto", { peso })}
       </p>
@@ -91,7 +91,7 @@ export function PesoView({ perfil, pesoTracking, onAddPeso, onUpdateConfig, onDi
   const [actualizarPesoToggle, setActualizarPesoToggle] = useState(true);
   const [pausando, setPausando] = useState(false);
   const [motivoPausa, setMotivoPausa] = useState("");
-  useAMedias(!!pesoInput.trim() || pausando);
+  useAMedias(!!pesoInput.trim() || !!motivoPausa.trim()); // el hueco del motivo, abierto y vacío, no es nada que perder
 
   const hoy = new Date();
   const hoyISO = fechaISO(hoy);
@@ -147,7 +147,8 @@ export function PesoView({ perfil, pesoTracking, onAddPeso, onUpdateConfig, onDi
 
   return (
     <div style={{ maxWidth: 480 }}>
-      <SectionIntro text={t(idioma, "pesoView.intro")} />
+      {/* Es salud y no una explicación más: va siempre escrito, y no en la nota que se quita con la × (documentacion/navegacion.md, «Las explicaciones»). */}
+      <p style={{ margin: "0 0 16px", fontFamily: FUENTE_TEXTO, fontSize: 13, lineHeight: 1.5, color: "var(--ink-soft)" }}>{t(idioma, "pesoView.hastaElCierre")}</p>
 
       {recordatorioAbierto && (
         <RecordatorioPesoModal onClose={() => { setRecordatorioAbierto(false); onDismissReminder(); }} idioma={idioma} />
@@ -195,10 +196,12 @@ export function PesoView({ perfil, pesoTracking, onAddPeso, onUpdateConfig, onDi
                 </span>
                 {evaluacion && <NivelBadge nivel={evaluacion.nivel} idioma={idioma} />}
               </div>
+              {/* La valoración nunca va sin decir que es orientativa: aquí se juzga el ritmo y, debajo, se ofrece cambiar las calorías. */}
               {evaluacion && (
-                <p style={{ fontFamily: FUENTE_TEXTO, fontSize: 12.5, color: "var(--ink-soft)", lineHeight: 1.55, marginTop: 10 }}>
-                  {evaluacion.mensaje}
-                </p>
+                <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 12.5, color: "var(--ink-soft)", lineHeight: 1.55, marginTop: 10 }}>
+                  <p style={{ margin: 0 }}>{evaluacion.mensaje}</p>
+                  <p style={{ margin: "6px 0 0" }}>{t(idioma, "pesoView.valoracionOrientativa")}</p>
+                </div>
               )}
 
               {ultimaNormal && (
@@ -350,7 +353,7 @@ export function PesoView({ perfil, pesoTracking, onAddPeso, onUpdateConfig, onDi
       <button
         onClick={() => setShowConfig((v) => !v)}
         style={{
-          background: "none", border: "none", cursor: "pointer", padding: 0, marginBottom: 10,
+          background: "none", border: "none", cursor: "pointer", padding: 0, marginRight: 16, marginBottom: 10,
           fontFamily: FUENTE_TEXTO, fontSize: 12, fontWeight: 700, color: "var(--ink-soft)",
         }}
       >

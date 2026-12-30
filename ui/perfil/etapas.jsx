@@ -1,5 +1,5 @@
 // ---------- ui/perfil/etapas.jsx ----------
-// «Tus etapas», en Perfil: cada etapa (volumen, definición, mantenimiento) con sus fechas, sus calorías y su peso de referencia
+// Perfil › Tus etapas: cada etapa (volumen, definición, mantenimiento) con sus fechas, sus calorías y su peso de referencia
 // y, al tocar una, qué más cambió mientras duró. Es gratis: son decisiones de la propia persona. Sale del historial de decisiones
 // (logica/decisiones.js), que se guarda solo; aquí no se cambia nada.
 // Cuando no se sabe desde cuándo (lo de antes de que la app lo apuntara), se dice: no se inventa una fecha.
@@ -10,7 +10,7 @@ import { t } from "i18n";
 import { etapasDe } from "decisiones";
 import { formatFechaCorta } from "peso";
 import { formatoNumero } from "../entreno/comun.jsx";
-import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
+import { FUENTE_TEXTO } from "../estilos.js";
 
 // En euskera el año va delante, como en el resto de la app.
 const fechaConAnio = (f, idioma) => (idioma === "eu" ? `${f.slice(0, 4)} ${formatFechaCorta(f, idioma)}` : `${formatFechaCorta(f, idioma)} ${f.slice(0, 4)}`);
@@ -68,14 +68,14 @@ function Cambio({ cambio, idioma }) {
   );
 }
 
-function Etapa({ etapa, idioma }) {
+function Etapa({ etapa, primera, idioma }) {
   const [abierta, setAbierta] = useState(false);
   const kcal = deA(etapa.kcal, idioma, 0);
   const peso = deA(etapa.peso, idioma, 1);
   const cifras = [kcal && t(idioma, "resumenMensual.kcalDia", { n: kcal }), peso && t(idioma, "etapas.peso", { n: peso })].filter(Boolean).join(" · ");
   const suave = { fontSize: 12, color: "var(--ink-soft)", marginTop: 2, lineHeight: 1.4 };
   return (
-    <li style={{ borderTop: "1px solid var(--line)" }}>
+    <li style={{ borderTop: primera ? "none" : "1px solid var(--line)" }}>
       <button
         type="button"
         onClick={() => setAbierta(!abierta)}
@@ -100,16 +100,14 @@ function Etapa({ etapa, idioma }) {
   );
 }
 
-export function TusEtapas({ decisiones, idioma }) {
+export function EtapasView({ decisiones, idioma }) {
   const etapas = etapasDe(decisiones);
-  if (!etapas.length) return null;
   return (
-    <section aria-labelledby="tus-etapas" style={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 12, padding: "16px 18px 6px", maxWidth: 480, marginTop: 22, boxSizing: "border-box" }}>
-      <h3 id="tus-etapas" style={{ margin: 0, fontFamily: FUENTE_TITULOS, fontWeight: 400, fontSize: 18, color: "var(--green-dark)" }}>{t(idioma, "etapas.titulo")}</h3>
-      <p style={{ margin: "4px 0 10px", fontFamily: FUENTE_TEXTO, fontSize: 12, color: "var(--ink-soft)", lineHeight: 1.45 }}>{t(idioma, "etapas.intro")}</p>
+    <div style={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 12, padding: etapas.length ? "6px 18px" : "16px 18px 6px", maxWidth: 480, boxSizing: "border-box" }}>
+      {!etapas.length && <p style={{ margin: "0 0 10px", fontFamily: FUENTE_TEXTO, fontSize: 12, color: "var(--ink-soft)", lineHeight: 1.45 }}>{t(idioma, "etapas.vacia")}</p>}
       <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
-        {etapas.map((e) => <Etapa key={(e.desde || "inicio") + e.etapa} etapa={e} idioma={idioma} />)}
+        {etapas.map((e, i) => <Etapa key={(e.desde || "inicio") + e.etapa} etapa={e} primera={i === 0} idioma={idioma} />)}
       </ul>
-    </section>
+    </div>
   );
 }

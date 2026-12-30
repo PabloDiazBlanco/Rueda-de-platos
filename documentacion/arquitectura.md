@@ -17,8 +17,8 @@ codigo-traducido.json  → vacío aquí; al publicar, GitHub lo rellena con la i
 cargador-ui.js         → carga auth-bootstrap.jsx, app.jsx y ui/ (Babel, solo si hace falta, + registro de módulos
                           propio, sin build)
 app.jsx                → componente principal: reúne los hooks de ui/estado/, decide si toca carga,
-                          alta o app, lleva la navegación (destino, datos y última pantalla de cada
-                          área) y pinta la pantalla elegida con su cabecera y su barra inferior
+                          alta o app, lleva la navegación y pinta la pantalla elegida con su
+                          cabecera y su barra de abajo
 sw.js                  → service worker; tiene que estar en la raíz para que su alcance cubra toda la app
 manifest.json, icon.svg, privacidad.html, terminos.html
 ```
@@ -140,27 +140,37 @@ cargador y `sw.js`).
 ```
 ui/archivos.json        lista de TODOS los archivos de ui/
 ui/estilos.js           tipografías (FUENTE_TEXTO, FUENTE_TITULOS, FUENTE_MONO)
-ui/pantallas.jsx        tabla destino (`tab`) → pantalla (PANTALLAS)
+ui/pantallas.jsx        tabla destino → pantalla: junta las de ui/pantallas/, una por área
 ui/estado/              hooks: datos.js (useDatos, usePremium, useCargaInicial, useVersionMayor, useEstadoMotor), menu.js (useMenu, el mismo
                           para Menú completo y simple), catalogo.js, perfil.js, peso.js, despensa.js
                           (useDespensa), entreno.js (useEntreno), cuerpo.js (useCuerpo),
-                          avisos.js (useAvisoPulsado: el aviso push que se acaba de pulsar). useDatos, useCuerpo y useEntreno
+                          avisos.js (useAvisoPulsado: el aviso push que se acaba de pulsar), navegacion.js (useNavegacion: la
+                          pila de pasos, la flecha y la pregunta «¿Salir sin guardar?»; con historia.js, el «atrás» del
+                          navegador), menu-en-uso.js (el último menú usado, y a dónde va un icono), apariencia.js (useApariencia: cómo
+                          está puesto el inicio, y el muñeco), ordenar.js (useOrdenar: lo que dura mientras se ordenan sus iconos) y
+                          restos.js (lo que ya no se usa y se borra del aparato). useDatos, useCuerpo y useEntreno
                           van por el motor de sincronización (sincronizacion.md), y perfil, peso, catálogo y menús mandan
                           operaciones de data-v1 por useDatos; motor.js (no es un hook) es lo que comparten los tres: el
                           motor de la sesión y hacer una operación sin que la pantalla se rompa
-ui/comun/               piezas reutilizadas: modal, tarjetas, idioma, categorias (iconos y colores),
+ui/comun/               piezas reutilizadas: modal, confirmar (la pregunta de antes de hacer algo), tarjetas, buscador (el campo de buscar), categorias (iconos y colores),
                           cerrar-sesion, compartir (BotonCompartir), bloqueo-scroll (useBloqueoScroll),
-                          a-medias (useAMedias, useSinGuardar: si hay algo a medio escribir), hoy (useHoy, el
+                          a-medias (useAMedias, useSinGuardar, useHaCambiado: si hay algo a medio escribir), atras
+                          (useAtras: qué se cierra con «atrás»), ventana (useVentana: lo que tienen en común las ventanas),
+                          recordado (useRecordado: lo que recuerda una pantalla), salir-sin-guardar, hoy (useHoy, el
                           día de hoy, que cambia a medianoche con la app abierta; useDiaElegido), error-carga
                           (pantalla de reintento y «Actualiza FoodDraft»), aviso-motor (el aviso discreto de D-R4-2),
+                          explicacion y explicaciones-vistas (la nota de cada pantalla, que se quita: navegacion.md),
                           aviso-politica (la política ha cambiado), registrar (registrarError, al registro de errores),
                           errores (mensajeErrorFuncion), meses-comidas (useMesesDeComidas: los meses de comidas que
                           enseña una pantalla),
-                          mapa-corporal.jsx y sus trazados MIT (mapa-trazados.js), avatar.jsx (el chibi
-                          de FitDraft y el monitor)
-ui/marco/               Shell (variables de tema y estilos de impresión, en cabecera.jsx), cabecera, menú
-                          lateral, navegacion.js (áreas, pestañas y menú) y barra-inferior.jsx
-ui/menu/ catalogo/ perfil/ onboarding/ peso/ premium/ ajustes/ despensa/ entreno/ cuerpo/
+                          mapa-corporal.jsx y sus trazados MIT (mapa-trazados.js)
+ui/avatar/              el muñeco de cada persona: editor.jsx (la pantalla «Tu avatar»), muneco.jsx (Muneco, Encuadrado, Retrato), pelo.jsx,
+                          cara.jsx, ropa.jsx, tema.js (sus colores) y de-antes.jsx (los dos de siempre, para quien no lo ha cambiado)
+                          (fitdraft-gimnasio.md)
+ui/marco/               Shell (variables de tema y estilos de impresión, en cabecera.jsx), cabecera, navegacion.js
+                          (de quién cuelga cada pantalla, los iconos del inicio y las barras) y barra-inferior.jsx
+ui/inicio/              el inicio, donde abre la app: iconos, carpetas, páginas, sus dibujos, sus colores y sus fondos (navegacion.md)
+ui/menu/ catalogo/ perfil/ onboarding/ peso/ premium/ ajustes/ despensa/ entreno/ cuerpo/ informes/
                         una carpeta por pantalla o grupo de pantallas
 ```
 
@@ -177,6 +187,9 @@ Sin JSX ni React. Se importan entre sí por **nombre corto** (el del importmap),
 comun.js               uid(), DAYS, primerEmoji: utilidades mínimas compartidas
 macros.js              getFood, macrosFor, emptyMacros, addMacros, composedMacros, fmt
 seleccion.js           sorteo ponderado y reglas de combinación (weightedPick, pickWithRules, allocateCounts...)
+avatar.js              el muñeco de cada persona: OPCIONES, normalizar, desdeElAntiguo, esElDeAntes, aspectoPuesto (cuál se pinta),
+                         tieneTipo, alAzar y lo que se guarda al cambiarlo (aspectoCon, conCosaDeLaCara, formaDeAspecto). Sin imports: lo leen
+                         apariencia-operaciones.js, ui/avatar/ y ui/estado/apariencia.js
 comida-calculo.js      mealComponents, mealTotals, dayTotals, mealExportParts, calcularListaCompra,
                          ingredientePorNombre y carpetaDeHueco (nombre del menú → ingrediente, por carpeta)
 objetivos.js           PAL/TDEE/macros objetivo, calcularObjetivosPerfil, objetivosPorComida, presets de
@@ -189,7 +202,8 @@ grupos.js              grupos del catálogo (bloques, diseño 14): la regla com�
                          (lineaDelGrupo, numeroDelPlato, estadoEditorGrupo, totalesDeLaSemana). Sin imports
 peso.js                seguimiento de peso: tendencia, cambios atípicos, ciclos, días sugeridos
 salud-publica.js       resumenNutrientesSemana: sal, azúcares y fibra contra los umbrales de la OMS
-resumen-mensual.js     calcularResumenMensual, pesoEnMes, cumplimientoMacrosMes, etapaAlAcabarElMes
+resumen-mensual.js     calcularResumenMensual, pesoEnMes, cumplimientoMacrosMes, etapaAlAcabarElMes,
+                         comidasPorDiaDelMes
 decisiones.js          el historial de las decisiones del perfil y de la zona horaria (`decisiones` de data-v1): decisionesTras
                          (lo que escribe cada cambio del perfil) y decisionesAlAbrir (al abrir la app), y para leerlo valorEnFecha, objetivosDelDia, comidasDelDia y etapasDe
 i18n.js                los idiomas, la función t() y cuándo se carga cada uno («Los textos, un archivo por idioma»)
@@ -198,6 +212,16 @@ datos-iniciales.js     FOODS_SEED, CATEGORIAS_ALIMENTOS, initialData (cuenta nue
 cuestionario.js        opciones del cuestionario de alta y construirIngredientesDesdeCuestionario (con la
                          proteína predeterminada, que pasa a ser la «base» del motor, A9)
 migraciones.js         migrateData (también los números de cada plato de un grupo semanal, con grupos.js)
+buscar-por-palabras.js la búsqueda por palabras de la app (buscarPorPalabras): el buscador de Ajustes y el de apps. Usa normalizarTexto, de
+                         entreno-ejercicios
+gestos.js              qué es deslizar un dedo a lo alto (sentidoDelGesto), por dónde empieza (porDondeEmpieza) y cuánto hay que girar la rueda
+                         (sumarRueda). Sin imports
+mas-usado.js           «Lo más usado» del buscador de apps (apuntarUso, masUsados, seCuenta). Usa sumarDias, de entreno-calculo
+inicio-disposicion.js  qué iconos hay en el inicio y dónde, con lo guardado (disposicion), en cuántas páginas caben (enPaginas) y cada
+                         movimiento al ordenarlos (mover, intercambiar, soltar, ponerAcceso, quitarAcceso...). Usa sincro-sellos (iguales)
+pila-navegacion.js     los pasos dados por la app (pila de pantallas): empezar, entrar, volver, volverA... Sin imports
+historia-pasos.js      las cuentas del «atrás» del navegador: cuántas entradas hacen falta, en cuál se está y cuándo se
+                         puede crear una (queHacer, alLlegar, alVencer). Sin imports. Las dos, en navegacion.md
 versiones.js           versiones de lo guardado (R12): VERSIONES (la tabla de todas las claves), versionConocida,
                          esVersionMayor, exigirVersionConocida (para las migraciones), protegerVersiones (envuelve
                          window.storage), EVENTO_VERSION_MAYOR y las dos formas de los menús (leerMenuGuardado,
@@ -214,6 +238,7 @@ despensa.js            stock de la despensa: zonas, menú confirmado, descontar 
                          destachar compras, queda poco (alertasStock), limpieza, fecha de cambio
                          (sellarCambios), migrarDespensa, lo que se manda a «¿Qué cocino?»
                          (resumenDespensaParaIA)
+menu-en-uso.js         menuEnUso: de qué menú abre Compra la lista. Sin imports
 lista-compra-neta.js   necesidadesComida, calcularListaNeta (lista de la compra menos lo que hay)
 comida-real.js         lo comido de verdad («Cambié algo», «No la hice») y lo planificado: lineasComida,
                          propuestaGramos, comidaReal, registroComida, registroNoHecha, huecoPropuesto,
@@ -264,7 +289,7 @@ buzon-avisos.js        el buzón de avisos sin Firebase (R8): todo lo que decide
                          estadoDelPermiso y avisoEsteAparato (la línea «En este aparato no te llegan» de
                          Ajustes); tokensConSitio (hacer sitio con la lista llena); las claves de localStorage
                          (firma, limpieza, estrenar token) y MAX_DISPOSITIVOS (el mismo tope que
-                         firestore.rules). Lo importan auth-bootstrap.jsx, app.jsx y ui/ajustes/ajustes.jsx
+                         firestore.rules). Lo importan auth-bootstrap.jsx, app.jsx y ui/ajustes/notificaciones.jsx
 consentimientos.js     las firmas de consentimiento y la edad mínima sin Firebase (etapa 2 de la auditoría):
                          EDAD_MINIMA (18) y EDAD_MAXIMA (los mismos números que firestore.rules), VERSIONES de
                          cada texto, idsConsentimientos, consentimientosPendientes (qué falta por firmar),
@@ -274,7 +299,7 @@ consentimientos.js     las firmas de consentimiento y la edad mínima sin Fireba
                          resumenFirmas y fechaDeFirma (lo firmado, para Ajustes), VERSIONES_ANTERIORES e
                          idsFirmasGuardadas (todas las firmas que puede tener una cuenta, para «Descargar mis
                          datos»). Lo importan auth-bootstrap.jsx, app.jsx, ui/onboarding/antes-de-empezar.jsx,
-                         ui/perfil/campos.jsx, ui/perfil/perfil.jsx y ui/ajustes/privacidad.jsx
+                         ui/perfil/campos.jsx, ui/perfil/datos.jsx y ui/ajustes/privacidad.jsx
 zip.js                 ZIP sin comprimir escrito a mano (no hay librerías): crearZip, leerZip (relee y comprueba
                          cada CRC-32), crc32 y fechaDos. Lo usa «Descargar mis datos»
 xlsx.js                libro de Excel sencillo escrito a mano (un ZIP de XML): crearXlsx, partesXlsx, celdaXml,
@@ -289,6 +314,8 @@ sincro-cola.js         la cola del aparato sin tocar localStorage: leerla, compa
                          grupos de envío, ritmo y esperas, errores permanentes, nombres de las claves de la cola
 sincro-motor.js        el motor (crearMotor): cola con cerrojos, escucha, envío, versiones, cerrar; y
                          entornoDelNavegador. No toca nada global: auth-bootstrap.jsx le pasa la nube y el entorno
+apariencia-operaciones.js  cómo ha puesto cada persona su inicio y su muñeco, en data-v1: las operaciones (OPERACIONES_APARIENCIA), aparienciaDe y
+                         lo que mandan las pantallas (opApariencia, opOrdenar, opInicioDeSerie, opAspecto, opEstrenarAspecto). Lo importan sincro-registro.js y ui/estado/apariencia.js
 datos-operaciones.js   los datos principales (data-v1) como operaciones del motor (R4, S2): perfil y alta, peso,
                          catálogo, comidas hechas y listas de la compra (OPERACIONES_DATOS, CLAVES_DATOS), la migración
                          del motor (migrarDatos: migrateData más los ids que falten) y su poda (podarDatos), y lo que
@@ -368,14 +395,16 @@ nada:
 | `sincro-cola` | versiones, sincro-sellos, sincro-operaciones (`ordenar`) |
 | `sincro-motor` | sincro-sellos, sincro-operaciones, sincro-cola, versiones (`errorVersionMayor`) |
 | `datos-operaciones` | migraciones, datos-iniciales, objetivos, peso, decisiones, sincro-sellos, sincro-operaciones (los resultados), grupos (`patronesAlDia` y lo que usan las operaciones de los grupos) |
+| `apariencia-operaciones` | avatar (qué muñeco se guarda), datos-operaciones (`editarCampos` y compañía: un campo se edita como los demás de data-v1), inicio-disposicion (`sinVentanasVacias`), sincro-sellos, sincro-operaciones (los resultados) |
 | `menu-operaciones` | sincro-sellos, sincro-operaciones (los resultados), versiones (`exigirVersionConocida`), datos-operaciones (`reiniciarListaEnDatos`: generar y deshacer reinician la lista en la misma operación) |
 | `despensa-operaciones` | sincro-sellos, sincro-operaciones (los resultados), versiones, despensa, macros (`platoSinAlimento`), lista-compra-neta (`necesidadesComida`), comida-real (`necesidadesComidaReal`), datos-operaciones (`quitarAlimento`, que aplica la de dos claves), comidas-meses (marcar y desmarcar en su sitio, desde S5b) |
-| `sincro-registro` | sincro-operaciones (`crearRegistro`), cuerpo-diario, datos-operaciones, entreno-operaciones, menu-operaciones, despensa-operaciones, comidas-meses, periodo |
+| `sincro-registro` | sincro-operaciones (`crearRegistro`), cuerpo-diario, datos-operaciones, entreno-operaciones, menu-operaciones, despensa-operaciones, comidas-meses, periodo, apariencia-operaciones |
 | `comidas-meses` | datos-operaciones (`OPERACIONES_COMIDAS`: con data-v1 en la versión 1 se escribe con ellas; `CLAVE_DATOS`, `rutaComida`, `datosNuevos`), versiones, sincro-sellos, sincro-operaciones (los resultados), grupos (`patronesAlDia`) |
 
-No importan nada: `comun`, `macros`, `seleccion`, `objetivos`, `i18n` (salvo sus textos), `nevera`,
+No importan nada: `comun`, `avatar`, `macros`, `seleccion`, `objetivos`, `i18n` (salvo sus textos), `nevera`,
 `mapa-corporal`, `consentimientos`, `zip`, `entreno-ejercicios`, `entreno-nombres`,
-`entreno-calculo`, `sincro-sellos`, `grupos` y `entorno-firebase`. `auth-bootstrap.jsx` carga `sincro-motor` y `sincro-registro` (que trae las
+`entreno-calculo`, `sincro-sellos`, `grupos`, `gestos` y `entorno-firebase`. `inicio-disposicion` solo usa `sincro-sellos`; `buscar-por-palabras`, `entreno-ejercicios`; y
+`mas-usado`, `entreno-calculo`. `auth-bootstrap.jsx` carga `sincro-motor` y `sincro-registro` (que trae las
 operaciones de las áreas: `cuerpo-diario`, `datos-operaciones`, `entreno-operaciones`, `menu-operaciones`,
 `despensa-operaciones`, `comidas-meses` y `periodo`) con un `import()` dinámico al entrar en la app; si fallaran, la carga de todas las claves de la
 cuenta falla como sin conexión y

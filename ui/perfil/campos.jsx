@@ -11,12 +11,12 @@ import { ModalShell, Field, inputStyle, ModalBtn, IconBtn } from "../comun/modal
 import { FUENTE_TEXTO } from "../estilos.js";
 
 // Pantalla de bienvenida: se muestra una única vez (o hasta que se rellene o se salte explícitamente).
-// A partir de aquí, estos datos solo se tocan desde la pestaña "Perfil".
-// Campos del perfil (compartidos entre la pantalla de bienvenida y la pestaña "Perfil" de edición),
+// A partir de aquí, estos datos solo se tocan desde Perfil.
+// Campos del perfil (compartidos entre la pantalla de bienvenida y las de Perfil),
 // para no mantener dos formularios duplicados con el riesgo de que se desincronicen.
-// Datos personales (Perfil, en el menú lateral): nombre, sexo, año de nacimiento, altura, peso.
+// Tus datos (Perfil): nombre, sexo, año de nacimiento, altura, peso.
 // Antes vivía junto con actividad diaria en un único ProfileFields — se separó para que Perfil y
-// la nueva Actividad diaria (ver ActividadDiariaFields, más abajo) puedan ser pantallas distintas
+// Objetivo y actividad (ver ActividadDiariaFields, más abajo) puedan ser pantallas distintas
 // sin duplicar código; ProfileOnboarding sigue usando las dos juntas, en el mismo orden de
 // siempre, así que el alta de un usuario nuevo no cambia todavía (eso es cosa de una tanda futura).
 // El año de nacimiento (auditoría de noviembre de 2026, etapa 2, L18): sus límites salen del año de hoy y de la edad
@@ -77,7 +77,7 @@ export function DatosPersonalesFields({ nombre, setNombre, sexo, setSexo, anioNa
   );
 }
 
-// Actividad diaria (destino propio en el menú lateral): tipo de día a día, entrenamientos
+// Objetivo y actividad (Perfil): tipo de día a día, entrenamientos
 // habituales y objetivo — antes vivían dentro de Perfil, junto a los datos personales. sexo,
 // anioNacimiento, altura y peso llegan aquí de solo lectura (no se editan en esta pantalla, pero
 // hacen falta para el desglose de calorías, que necesita el perfil completo). Ver el porqué de la

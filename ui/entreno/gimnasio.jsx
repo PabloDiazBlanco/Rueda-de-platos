@@ -26,7 +26,7 @@ import {
 import { FUENTE_TEXTO } from "../estilos.js";
 import { TEMA_GIMNASIO } from "./gimnasio-tema.js";
 import { PlanoGimnasio, EstilosGimnasio } from "./gimnasio-dibujo.jsx";
-import { AvatarChibi } from "../comun/avatar.jsx";
+import { Muneco } from "../avatar/muneco.jsx";
 import { prefiereMenosMovimiento } from "./comun.jsx";
 
 const S_MAX = 3.2;
@@ -43,8 +43,9 @@ const cosaDe = (tipo, id) => (tipo === "est" ? ESTACION[id] : tipo === "sitio" ?
 export const MapaGimnasio = forwardRef(function MapaGimnasio(props, ref) {
   // Los avisos hacia fuera (onZona, onSitio, onTocar, onCamara y alEntrar) no se sacan aquí: se leen de `p.current`
   // (abajo), que siempre tiene los últimos, porque los llaman manejadores que se crean una sola vez.
+  // `aspecto`, el muñeco, no lleva ninguno por defecto a propósito: con él, un mapa que se olvidara de pasarlo enseñaría el de otra persona sin avisar.
   const {
-    pre, idioma, genero = "mujer", estados, tinte = true, pizarra, semana, paradas = [], siguiente = null, resaltada = null,
+    pre, idioma, aspecto, estados, tinte = true, pizarra, semana, paradas = [], siguiente = null, resaltada = null,
     modo = "explorar", pasear = false, saluda = false,
     margenArriba = 40, margenAbajo = 90, estilo,
   } = props;
@@ -561,14 +562,14 @@ export const MapaGimnasio = forwardRef(function MapaGimnasio(props, ref) {
       pre={pre} estados={estados} tinte={tinte} idioma={idioma} pizarra={pizarra} semana={semana}
       resaltada={resaltadaVista} siguiente={siguienteEst} saluda={saluda} reducido={reducido()}
       ruta={<>{ruta}{caminoDibujo}</>}
-      avatar={<g ref={avatarRef} pointerEvents="none"><AvatarChibi genero={genero} /></g>}
+      avatar={<g ref={avatarRef} pointerEvents="none"><Muneco aspecto={aspecto} /></g>}
       refLejos={lejosRef} refCerca={cercaRef} puertaRef={puertaRef}
     />
   // eslint-disable-next-line react-hooks/exhaustive-deps -- caminoDibujo sale de camino (y del modo, fijo en cada mapa)
-  ), [pre, estados, tinte, idioma, pizarra, semana, resaltadaVista, siguienteEst, saluda, ruta, camino, genero]);
+  ), [pre, estados, tinte, idioma, pizarra, semana, resaltadaVista, siguienteEst, saluda, ruta, camino, aspecto]);
 
   // Tras cada pintado, la cámara y el avatar vuelven a su sitio (React no toca esos atributos, pero un
-  // avatar nuevo —al cambiar de género— nace sin colocar).
+  // muñeco nuevo —al cambiar de aspecto— nace sin colocar).
   useEffect(() => { colocarAvatar(); aplicar(); });
 
   const nombreCerca = cerca ? t(idioma, cerca.tipo === "est" ? "fitdraft.maquina." + cerca.id : "fitdraft.sitio." + cerca.id) : "";

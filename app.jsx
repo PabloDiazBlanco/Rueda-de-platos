@@ -2,9 +2,9 @@
 // Punto de entrada que carga cargador-ui.js (desde auth-bootstrap.jsx en la app y desde
 // validacion/index.html en las pruebas). Contiene solo el componente principal, que reúne el estado
 // de la app (los hooks de ui/estado/), decide si toca la pantalla de carga, el alta o la app, y
-// pinta la pantalla elegida en el menú lateral (ui/pantallas.jsx). Las pantallas y piezas de
+// pinta la pantalla en la que se está (ui/estado/navegacion.js y ui/pantallas.jsx). Las pantallas y piezas de
 // interfaz viven en ui/ y la lógica pura en logica/ (ver CLAUDE.md, "Arquitectura de módulos").
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { calcularListaCompra } from "comida-calculo";
 import { calcularObjetivosPerfil } from "objetivos";
 import { fechaISO, esDiaSugeridoPeso, esCambioRadical, calcularTendenciaPeso, evaluarTendencia } from "peso";
@@ -22,11 +22,24 @@ import { usePeso } from "./ui/estado/peso.js";
 import { useDespensa } from "./ui/estado/despensa.js";
 import { useEntreno } from "./ui/estado/entreno.js";
 import { useCuerpo } from "./ui/estado/cuerpo.js";
+import { useApariencia } from "./ui/estado/apariencia.js";
+import { useOrdenar } from "./ui/estado/ordenar.js";
 import { useAvisoPulsado } from "./ui/estado/avisos.js";
+import { useNavegacion } from "./ui/estado/navegacion.js";
+import { destinoDelIcono } from "./ui/estado/menu-en-uso.js";
+import { apuntarIcono } from "./ui/estado/mas-usado.js";
+import { useBuscador } from "./ui/estado/buscador.js";
+import { borrarRestos } from "./ui/estado/restos.js";
+import { ConRecuerdo } from "./ui/comun/recordado.js";
+import { useExplicacion } from "./ui/comun/explicaciones-vistas.js";
+import { Explicacion } from "./ui/comun/explicacion.jsx";
+import { SalirSinGuardar } from "./ui/comun/salir-sin-guardar.jsx";
 import { useHayAlgoAMedias } from "./ui/comun/a-medias.js";
 import { Shell, Header } from "./ui/marco/cabecera.jsx";
-import { DrawerMenu } from "./ui/marco/menu-lateral.jsx";
-import { BarraInferior, RELLENO_BARRA } from "./ui/marco/barra-inferior.jsx";
+import { pintura } from "./ui/inicio/fondos.js";
+import { BotonBuscar } from "./ui/inicio/boton-buscar.jsx";
+import { PanelBuscar } from "./ui/inicio/panel-buscar.jsx";
+import { BarraInferior, ALTO_BARRA, PIE_DEL_INICIO } from "./ui/marco/barra-inferior.jsx";
 import { ProfileOnboarding } from "./ui/onboarding/asistente-perfil.jsx";
 import { PantallaAntesDeEmpezar } from "./ui/onboarding/antes-de-empezar.jsx";
 import { CatalogoOnboarding } from "./ui/onboarding/cuestionario.jsx";
@@ -36,7 +49,7 @@ import { AvisoMotor } from "./ui/comun/aviso-motor.jsx";
 import { AvisoPolitica } from "./ui/comun/aviso-politica.jsx";
 import { BackLink } from "./ui/comun/tarjetas.jsx";
 import { Pantalla, DESTINOS } from "./ui/pantallas.jsx";
-import { AREAS, COMUNES, TITULO_COMUN, areaDe, pestanaDe, areaPorClave } from "./ui/marco/navegacion.js";
+import { BASE, barraDe, explicacionDe, tituloDe } from "./ui/marco/navegacion.js";
 import { ModalesCatalogo } from "./ui/catalogo/modales.jsx";
 import { SesionEnCurso } from "./ui/entreno/sesion.jsx";
 import { PastillaEntreno, ALTO_PASTILLA } from "./ui/entreno/pastilla.jsx";
@@ -47,8 +60,8 @@ export { calcularObjetivosPerfil };
 export { fechaISO, esDiaSugeridoPeso, esCambioRadical, calcularTendenciaPeso, evaluarTendencia };
 export { resumenNutrientesSemana };
 export { calcularResumenMensual, pesoEnMes };
-// Y la descripción de la navegación por áreas, para el grupo «Navegación por áreas».
-export { AREAS, COMUNES, areaDe, pestanaDe, DESTINOS };
+// Y las pantallas que existen, para los grupos «Navegación» y «Ajustes».
+export { DESTINOS, Pantalla };
 // La pantalla «Antes de empezar» (consentimientos y edad mínima): la pinta auth-bootstrap.jsx antes de montar este
 // componente, con el mismo módulo de la interfaz que ya ha cargado (cargador-ui.js solo devuelve lo que exporta
 // app.jsx). Mientras falte alguna firma, la app no se monta y no lee ni guarda nada.
@@ -59,69 +72,7 @@ export { PantallaAntesDeEmpezar };
 const DEMAS_IDIOMAS_TRAS = 5000;
 
 // ---------- Componente principal ----------
-// Última pantalla visitada de cada área ({ fooddraft: "despensa", cuerpo: "perfil-peso", ... }), para que
-// al tocar un área en el menú lateral se vuelva adonde se estaba. Es una comodidad del dispositivo (como
-// la vista elegida de la despensa), no un dato de la cuenta: va en localStorage y, si falla, no pasa nada.
-const CLAVE_ULTIMA_PANTALLA = "fooddraft:ultima-pantalla";
-const PANTALLA_PERIODO = "cuerpo-periodo";
-function leerUltimaPantalla() {
-  try {
-    const guardado = JSON.parse(localStorage.getItem(CLAVE_ULTIMA_PANTALLA) || "{}");
-    return guardado && typeof guardado === "object" ? guardado : {};
-  } catch (e) {
-    return {};
-  }
-}
-
-function guardarUltimaPantalla(ultimas) {
-  try {
-    localStorage.setItem(CLAVE_ULTIMA_PANTALLA, JSON.stringify(ultimas));
-  } catch (e) {
-    // sin localStorage, el área solo se recuerda mientras la app esté abierta
-  }
-}
-
 export default function RuedaDePlatos() {
-  // Destino actual y, opcionalmente, datos para él (la ficha de un ejercicio concreto, la ayuda con un
-  // ejercicio ya indicado...). Las pantallas de siempre siguen usando setTab(destino), que es navegar
-  // sin datos.
-  //
-  // `volver` (27-oct-2026): la pantalla desde la que se llegó, cuando quien navega lo pide con
-  // `{ volver: true }` (hoy, el gimnasio dibujado de FitDraft al abrir Progreso, Historial, Rutinas o la
-  // ficha de un ejercicio). Mientras se siga dentro de la misma pestaña (la lista de rutinas y su editor, por
-  // ejemplo), arriba sale «← Gimnasio» para regresar sin buscar la barra inferior; navegar a otra pestaña
-  // lo olvida. Basta con un paso, no hace falta una pila entera: solo se vuelve al punto de partida.
-  const [nav, setNav] = useState({ tab: "menu", params: null, volver: null });
-  const { tab, params } = nav;
-  const [ultimaPantalla, setUltimaPantalla] = useState(leerUltimaPantalla);
-  function navegar(destino, nuevosParams = null, opciones = {}) {
-    setNav((prev) => {
-      let volver = null;
-      if (opciones.volver) volver = { tab: prev.tab, params: prev.params };
-      else if (prev.volver && pestanaDe(destino) && pestanaDe(destino) === pestanaDe(prev.tab)) volver = prev.volver;
-      return { tab: destino, params: nuevosParams, volver };
-    });
-    const area = areaDe(destino);
-    if (!area || (destino === PANTALLA_PERIODO && periodoRetirado)) return;
-    setUltimaPantalla((prev) => {
-      if (prev[area] === destino) return prev;
-      const siguiente = { ...prev, [area]: destino };
-      guardarUltimaPantalla(siguiente);
-      return siguiente;
-    });
-  }
-  const setTab = (destino) => navegar(destino);
-  // Tocar un área en el menú lateral: a la última pantalla visitada en ella o, si no hay, a su primera
-  // pestaña. La recordada solo vale si sigue siendo de esa área: un destino que ya no existe (como
-  // `entreno-ajustes`, que pasó a ser una sección de Ajustes) dejaría la pantalla en blanco.
-  function irAArea(clave) {
-    const a = AREAS.find((x) => x.clave === clave);
-    if (!a) return;
-    const recordada = ultimaPantalla[clave] && areaDe(ultimaPantalla[clave]) === clave ? ultimaPantalla[clave] : null;
-    const destino = recordada || (a.pestanas[0] && a.pestanas[0].destino) || (a.menu[0] && a.menu[0].destino);
-    if (destino) navegar(destino);
-  }
-  const [drawerOpen, setDrawerOpen] = useState(false);
   // Abarca toda la carga inicial (datos, los dos menús, la despensa, el entreno y Cuerpo): mientras dura se enseña
   // "Cargando…".
   const [loading, setLoading] = useState(true);
@@ -141,6 +92,7 @@ export default function RuedaDePlatos() {
   // hooks que los cambian (perfil, peso, catálogo, menús), en vez del `setData` de antes.
   const datos = useDatos();
   const { data, idioma, idiomaFallback, cargar: cargarDatos } = datos;
+  useEffect(borrarRestos, []);
   // <html lang> con el idioma de la interfaz (el de index.html es fijo, «es»): lo usan los lectores de pantalla,
   // la partición de palabras y el traductor del navegador.
   useEffect(() => { document.documentElement.lang = idioma; }, [idioma]);
@@ -165,22 +117,11 @@ export default function RuedaDePlatos() {
   // Y la fecha del menú, para la compra: no cuenta los días anteriores a generarlo.
   const despensa = useDespensa(data, menuCompleto.menu, datos, menuCompleto.fecha);
   const catalogo = useCatalogo(datos);
-  const perfil = usePerfil(datos);
+  const apariencia = useApariencia(datos);
+  const perfil = usePerfil(datos, { alCrear: apariencia.estrenarAspecto });
   const peso = usePeso(datos);
-  const entreno = useEntreno(data);
+  const entreno = useEntreno(data, apariencia.aspecto);
   const cuerpo = useCuerpo();
-  // Con el permiso del período retirado, el aparato olvida también que lo último que se abrió en Cuerpo fue eso, y no lo vuelve a
-  // apuntar (`navegar`). Se mira el documento y no el botón de retirar: así vale igual si se retiró en otro aparato, o si aquí se
-  // cortó justo después de borrar.
-  const periodoRetirado = cuerpo.periodo.permiso.firma > 0 && !cuerpo.periodo.permiso.activo;
-  useEffect(() => {
-    if (!periodoRetirado) return;
-    setUltimaPantalla((prev) => {
-      const siguiente = Object.fromEntries(Object.entries(prev).filter(([, d]) => d !== PANTALLA_PERIODO));
-      guardarUltimaPantalla(siguiente);
-      return siguiente;
-    });
-  }, [periodoRetirado]);
   const reintentarCarga = useCargaInicial(
     [cargarDatos, menuCompleto.cargar, menuSimple.cargar, despensa.cargar, entreno.cargar, cuerpo.cargar],
     (fallos, { ilegible }) => {
@@ -214,23 +155,31 @@ export default function RuedaDePlatos() {
     window.sincronizarBuzonAvisos({ idioma: idiomaDeAvisos, pesaje: avisoPesaje, descongelar: avisoDescongelar, pesoVecesSemana, pesoPausado, ultimaPesada });
   }, [perfilListo, idiomaDeAvisos, avisoPesaje, avisoDescongelar, pesoVecesSemana, pesoPausado, ultimaPesada]);
 
+  const enLaApp = !loading && !errorCarga && !versionMayor && !estadoMotor.cuentaEliminada && !!(data && data.perfilOnboardingDone);
+  const nav = useNavegacion(enLaApp);
+  const explicacion = useExplicacion(explicacionDe(nav.destino, premium), nav.visita);
+  const ordenar = useOrdenar({ apariencia, perfil: data && data.perfil, enInicio: enLaApp && nav.destino === BASE, idioma });
+  const buscador = useBuscador({ visita: nav.visita, enLaApp });
+  // Lo que rodea a los iconos del inicio, que lo mide para saber cuántos caben (ui/inicio/medida.js). El pie se monta después que ellos, y con `useRef` no
+  // estaría en la primera cuenta.
+  const [pie, setPie] = useState(null);
+  const marco = { cabecera: useRef(null), aviso: useRef(null), pie };
+
   // Al pulsar una notificación, a la pantalla de la que habla (ui/estado/avisos.js). Con algo a medio escribir, espera a que se guarde
-  // o se cierre: cambiar de pantalla lo borraría. Lo que solo tapa se aparta: el menú lateral se cierra y un entreno en curso se
-  // queda en su pastilla, como al minimizarlo.
+  // o se cierre: cambiar de pantalla lo borraría. Lo que solo tapa se aparta: la carpeta abierta del inicio se va con él y un entreno
+  // en curso se queda en su pastilla, como al minimizarlo.
   const algoAMedias = useHayAlgoAMedias();
   const olvidarAviso = useAvisoPulsado(perfilListo && !!data.perfilOnboardingDone && !algoAMedias, (aviso) => {
     const a = destinoDeAviso(aviso, { hoy: fechaISO(new Date()), completo: menuCompleto.fecha, simple: menuSimple.fecha });
     if (!a) return;
-    setDrawerOpen(false);
     entreno.ocultarSesion();
-    navegar(a.destino, a.params && { ...a.params, visita: Date.now() });
+    nav.empezar(a.destino, a.params, { deNuevo: true });
   });
-  // Elegir pantalla en la barra o en el menú lateral olvida el aviso que espera. No va dentro de `navegar`: guardar una rutina también
-  // navega, y entonces el aviso sí tiene que llegar a su sitio.
-  const eligiendo = (ir) => (destino) => {
-    olvidarAviso();
-    ir(destino);
-  };
+  // Irse a otra pantalla con la barra, un icono o la casita olvida el aviso que espera. Guardar una rutina también navega, pero no pasa por aquí, y
+  // entonces el aviso sí tiene que llegar a su sitio.
+  const elegir = (destino, params = null, alLlegar) => nav.empezar(destino, params, { alMoverse: () => { olvidarAviso(); if (alLlegar) alLlegar(); } });
+  // Lo que abre un icono, esté en el inicio, dentro de una carpeta, en una barra o en el buscador; y se apunta, para «Lo más usado».
+  const irAlIcono = (icono) => elegir(destinoDelIcono(icono, menuCompleto, menuSimple), null, () => apuntarIcono(icono));
 
   // Antes que el error de carga: con datos de una versión más nueva, los cargadores también fallan (su lectura no
   // pasa), pero reintentar no lo arreglaría; lo que hace falta es la versión nueva de la app. Los hooks siguen
@@ -309,26 +258,43 @@ export default function RuedaDePlatos() {
     );
   }
 
-  const area = areaDe(tab);
+  const { destino, params, entrar, volverA } = nav;
+  // La barra del inicio y su fondo, como los tenga puestos la persona.
+  const enInicio = destino === BASE;
+  const barra = enInicio ? { ...barraDe(BASE), pestanas: ordenar.inicio.barra } : barraDe(destino);
   const hayPastilla = !!entreno.borrador && !entreno.sesionVisible;
+  // El punto rojo de «¿Qué tengo?» sale del mismo cálculo que el aviso que hay dentro: si está uno, está el otro. Cerrar el de dentro no lo apaga,
+  // porque lo que se acaba se sigue acabando.
+  const avisos = { despensa: despensa.alertas.length > 0 };
   // `datos` (el hook): las pantallas que leen comidas de meses que no son el actual ni el anterior los piden con él (R4, S5b).
-  const ctx = { data, datos, idioma, premium, setTab, navegar, params, menuCompleto, menuSimple, catalogo, perfil, peso, despensa, entreno, cuerpo };
+  const ctx = { marco, data, datos, idioma, premium, entrar, empezar: elegir, irAlIcono, avisos, volverA, params, menuCompleto, menuSimple, catalogo, perfil, peso, despensa, entreno, cuerpo, apariencia, ordenar,
+    irAOrdenar: (que) => elegir(BASE, null, () => ordenar.entrar(que)), abrirBuscador: buscador.abrir };
 
   return (
-    <Shell>
-      <Header estadoMotor={estadoMotor} idioma={idioma} titulo={area ? areaPorClave(area).titulo : TITULO_COMUN} rotulo={(area && areaPorClave(area).rotulo) || "FoodDraft"} onOpenMenu={() => setDrawerOpen(true)} />
-      <DrawerMenu open={drawerOpen} onClose={() => setDrawerOpen(false)} tab={tab} area={area} setTab={eligiendo(setTab)} onIrAArea={eligiendo(irAArea)} idioma={idioma} premium={premium} perfil={data.perfil} />
+    <Shell enInicio={enInicio} fondo={enInicio ? pintura(apariencia.fondo).background : undefined}>
+      <Header
+        caja={marco.cabecera} titulo={tituloDe(destino)} visita={nav.visita} onInicio={enInicio ? null : () => elegir(BASE)}
+        onListo={ordenar.activo ? ordenar.salir : null} explicacion={explicacion} estadoMotor={estadoMotor} idioma={idioma}
+      />
+      {enInicio && !ordenar.activo && <BotonBuscar onClick={buscador.abrir} idioma={idioma} />}
 
-      {/* Con barra inferior (y con la pastilla del entreno en curso), <main> deja libre abajo lo que
-          ocupan, para que lo último de cada pantalla no quede escondido detrás. */}
-      <main style={{ padding: "20px 22px 60px", paddingBottom: `calc(${area ? RELLENO_BARRA : "60px"} + ${hayPastilla ? ALTO_PASTILLA : 0}px)` }}>
-        <AvisoPolitica idioma={idioma} />
-        {nav.volver && <BackLink label={t(idioma, "fitdraft.volverGimnasio")} onClick={() => navegar(nav.volver.tab, nav.volver.params)} />}
-        <Pantalla tab={tab} ctx={ctx} />
+      {/* Con barra (y con la pastilla del entreno en curso), <main> deja libre abajo lo que ocupan, para que lo último de cada pantalla no quede
+          escondido detrás. El inicio pone sus propios márgenes: sus páginas van de lado a lado, y el pie ocupa su sitio. */}
+      <main style={enInicio ? { flex: "1 0 auto", display: "flex", flexDirection: "column" } : { padding: "20px var(--margen)", paddingBottom: `calc(${(barra ? ALTO_BARRA : 60) + (hayPastilla ? ALTO_PASTILLA : 0)}px + env(safe-area-inset-bottom))` }}>
+        <div ref={marco.aviso} style={enInicio ? { padding: "10px var(--margen) 0" } : undefined}><AvisoPolitica idioma={idioma} /></div>
+        {nav.flecha && <BackLink label={t(idioma, nav.flecha)} onClick={nav.volver} />}
+        {explicacion && explicacion.abierta && <Explicacion key={explicacion.clave} texto={explicacion.clave} traidas={explicacion.traidas} onQuitar={explicacion.quitar} idioma={idioma} />}
+        <ConRecuerdo value={nav.recordado}>
+          <Pantalla key={nav.visita} destino={destino} ctx={ctx} />
+        </ConRecuerdo>
       </main>
 
-      <BarraInferior area={area} tab={tab} navegar={eligiendo(navegar)} idioma={idioma} perfil={data.perfil} />
-      <PastillaEntreno entreno={entreno} idioma={idioma} hayBarra={!!area} />
+      <div ref={setPie} style={enInicio ? PIE_DEL_INICIO : undefined}>
+        <BarraInferior barra={barra} destino={destino} irAlIcono={irAlIcono} avisos={avisos} ordenar={ordenar} premium={premium} perfil={data.perfil} idioma={idioma} />
+        <PastillaEntreno entreno={entreno} idioma={idioma} hayBarra={!!barra} enElPie={enInicio} />
+      </div>
+
+      {buscador.abierto && <PanelBuscar buscador={buscador} ctx={ctx} />}
 
       <ModalesCatalogo catalogo={catalogo} data={data} idioma={idioma} />
 
@@ -337,7 +303,9 @@ export default function RuedaDePlatos() {
 
       {/* El entreno en curso: una capa a pantalla completa encima de cualquier pantalla (ver
           ui/entreno/sesion.jsx); al minimizarla queda la pastilla. */}
-      {entreno.sesionVisible && <SesionEnCurso entreno={entreno} idioma={idioma} navegar={navegar} onGuardado={(s) => (s ? navegar("entreno-sesion", { id: s.id, inicio: s.inicio }) : navegar("entreno"))} />}
+      {entreno.sesionVisible && <SesionEnCurso entreno={entreno} idioma={idioma} onFicha={(id) => entrar("entreno-ejercicio", { id })} onGuardado={(s) => nav.abrirLoGuardado("entreno-sesion", { id: s.id, inicio: s.inicio })} />}
+
+      {nav.pregunta && <SalirSinGuardar onSeguir={nav.pregunta.seguir} onSalir={nav.pregunta.salir} idioma={idioma} />}
     </Shell>
   );
 }

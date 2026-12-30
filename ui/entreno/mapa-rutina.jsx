@@ -16,9 +16,10 @@ import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
 import { BotonPrincipal } from "./comun.jsx";
 import { MapaGimnasio } from "./gimnasio.jsx";
 import { HojaZona } from "./hoja-zona.jsx";
-import { avatarDePerfil } from "../comun/avatar.jsx";
+import { useAtras } from "../comun/atras.js";
 
 export function CapaMapaRutina({ entreno, idioma, ejercicioIds, onAnadir, onQuitar, onBuscar, onCerrar }) {
+  useAtras(onCerrar);
   const mapa = useRef(null);
   const [hoja, setHoja] = useState(null); // { zona, estacion }
   const paradas = paradasDeRutina(ejercicioIds, entreno.ejercicioDe);
@@ -44,7 +45,7 @@ export function CapaMapaRutina({ entreno, idioma, ejercicioIds, onAnadir, onQuit
           pre="gymr"
           modo="rutina"
           idioma={idioma}
-          genero={avatarDePerfil(entreno.perfil)}
+          aspecto={entreno.aspecto}
           tinte={false}
           paradas={paradas}
           siguiente={paradas.length ? 0 : null}
@@ -54,7 +55,7 @@ export function CapaMapaRutina({ entreno, idioma, ejercicioIds, onAnadir, onQuit
           onZona={(zona, estacion) => setHoja({ zona, estacion })}
           onSitio={() => {}}
         />
-        <div style={{ position: "absolute", top: 8, right: 8, zIndex: 6, display: "flex", flexDirection: "column", borderRadius: 12, overflow: "hidden", border: "1px solid var(--cristal-borde)", boxShadow: "0 2px 8px rgba(31,77,56,0.1)" }}>
+        <div style={{ position: "absolute", top: 8, right: 8, zIndex: 6, display: "flex", flexDirection: "column", borderRadius: 12, overflow: "hidden", border: "1px solid var(--borde-flotante)", boxShadow: "0 2px 8px rgba(31,77,56,0.1)" }}>
           <button onClick={() => mapa.current && mapa.current.zoom(1.6)} aria-label={t(idioma, "fitdraft.acercar")} style={boton}><Plus size={17} /></button>
           <button onClick={() => mapa.current && mapa.current.zoom(1 / 1.6)} aria-label={t(idioma, "fitdraft.alejar")} style={{ ...boton, borderTop: "1px solid var(--line)" }}><Minus size={17} /></button>
         </div>
