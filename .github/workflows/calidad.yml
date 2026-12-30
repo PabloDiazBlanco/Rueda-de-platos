@@ -277,8 +277,9 @@ jobs:
       matrix:
         parte: [1, 2]
     # Cada parte tarda unos 17 minutos, y sin las dos en verde no se publica: hace falta margen, para que unas pocas pruebas más, o un día lento de
-    # GitHub, no las corten a medias sin que nada haya fallado.
-    timeout-minutes: 30
+    # GitHub, no las corten a medias sin que nada haya fallado. Con 30 ya pasó una vez: instalar Chromium tardó 12 minutos y medio, y por eso ese paso
+    # tiene además su propio límite.
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: ci
@@ -298,7 +299,9 @@ jobs:
           java-version: 21
       - name: Instalar ci/
         run: npm ci --no-audit --no-fund
+      # Lo normal son 13-30 segundos. Si se atasca, se corta pronto, y se ve que ha sido esto y no las pruebas: basta con repetir el trabajo.
       - name: Instalar Chromium
+        timeout-minutes: 5
         run: npx playwright install --with-deps chromium
       # Los emuladores se descargan la primera vez; se guardan entre ejecuciones (la misma caché que «functions»).
       - uses: actions/cache@v6
