@@ -70,6 +70,7 @@ export const DESTINOS_NAV = {
   // Las que no son de ningún área: raíces sin pestaña, y lo que cuelga de ellas.
   "cuerpo-periodo": { titulo: "barra.periodo" },
   perfil: { titulo: "tab.perfil" },
+  avatar: { titulo: "avatar.titulo" },
   "perfil-datos": { titulo: "pantalla.tusDatos", padre: "perfil", explicacion: "explicacion.tusObjetivos" },
   "actividad-diaria": { titulo: "pantalla.objetivoActividad", padre: "perfil", explicacion: "explicacion.tusObjetivos" },
   "perfil-objetivos": { titulo: "pantalla.tusObjetivos", padre: "perfil" },
@@ -129,6 +130,7 @@ export const ICONOS = {
 
   premium: { destino: "perfil-premium", dibujo: "premium" },
   perfil: { destino: "perfil", dibujo: "perfil" },
+  avatar: { destino: "avatar", dibujo: "avatar", etiqueta: "barra.avatar" },
   ajustes: { destino: "ajustes", dibujo: "ajustes" },
   ayuda: { destino: "feedback", dibujo: "ayuda" },
 
@@ -154,7 +156,7 @@ export const DE_SERIE = {
     fitdraft: ["entrenar", "rutinas", "ejercicios", "historial", "progreso"],
     cuerpo: ["peso", "sueno", "pasos"],
   },
-  barra: ["perfil", "ajustes", "ayuda"],
+  barra: ["perfil", "avatar", "ajustes", "ayuda"],
 };
 
 // Las pestañas de cada barra, en orden (máximo cinco). La general es la del inicio; las demás, las de cada área.

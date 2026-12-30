@@ -16,14 +16,14 @@ import { tienePatron, platosDelGrupo, numerosValidos, esNumeroDeVeces, patronesA
 // sincronización (logica/datos-operaciones.js) para no podar los sellos que protegen uno quitado a propósito.
 export const CAMPOS_SEMILLA_COMPLETABLES = ["sal", "azucares", "fibra", "grasaSaturada", "categoria", "emoji"];
 
-// Los campos que esta migración completa en un perfil que no los tenga (los bloques del reparto, el idioma, los avisos,
-// el preentreno y el dibujo del gimnasio, abajo). Los usa el motor de sincronización (logica/datos-operaciones.js,
+// Los campos que esta migración completa en un perfil que no los tenga (los bloques del reparto, el idioma, los avisos
+// y el preentreno, abajo). Los usa el motor de sincronización (logica/datos-operaciones.js,
 // `opPerfil`) para no mandar nunca «quitar» uno de ellos: la migración lo volvería a poner con su valor por defecto en la
 // foto siguiente, así que quitarlo no tiene ningún efecto y solo crearía una operación (sugerencia S2 de la revisión de
 // S2a). validacion/ comprueba que esta lista es exactamente lo que se completa en un perfil vacío.
 export const CAMPOS_PERFIL_COMPLETABLES = [
   "repartoComidas", "presetComidas", "idioma", "notificacionesPush", "avisoDescongelar", "horaEntreno", "entrenoComida",
-  "diasEntreno", "avatar",
+  "diasEntreno",
 ];
 
 // ¿Va ya este documento por el motor de sincronización entre aparatos (R4, S2)? Lo dice su campo técnico `_sellos`, que
@@ -278,14 +278,9 @@ export function migrateData(rawData) {
     if (!Array.isArray(data.perfil.diasEntreno)) { data.perfil.diasEntreno = []; changed = true; }
   }
 
-  // Avatar del gimnasio de FitDraft (parte estética, 26-oct-2026): "mujer" o "hombre" (solo cambia el pelo,
-  // coleta o corto). Se elige en el asistente de alta y se cambia en Ajustes; en los perfiles de antes sale
-  // el que corresponde a su sexo (sin sexo, el de hombre, como el mapa corporal). Uno ya elegido no se toca,
-  // aunque no coincida con el sexo: es una elección del usuario.
-  if (data.perfil && data.perfil.avatar !== "mujer" && data.perfil.avatar !== "hombre") {
-    data.perfil.avatar = data.perfil.sexo === "mujer" ? "mujer" : "hombre";
-    changed = true;
-  }
+  // `perfil.avatar` (el muñeco del gimnasio de FitDraft hasta diciembre de 2026, "mujer" u "hombre") ya no se completa: ahora el
+  // muñeco se elige entero, no mira el sexo del perfil y se guarda en `apariencia.aspecto` (logica/avatar.js). Al que lo tenga guardado
+  // no se le toca: de ahí sale el muñeco que sigue viendo hasta que lo cambie, y las copias viejas de la app lo leen.
 
   // Versión de los datos principales (R12, noviembre de 2026). Hasta entonces data-v1 era la única clave sin
   // `version` (H11 del diccionario de datos): sin ella es la 1, lo de siempre. Desde ahora se escribe, para que el

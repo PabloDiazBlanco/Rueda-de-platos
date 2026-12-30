@@ -228,7 +228,7 @@ const casosDeLoMasUsado = [
 // ---------- Lo que se encuentra ----------
 const MUJER = { sexo: "mujer" };
 const HOMBRE = { sexo: "hombre" };
-const TODO = { avisosSinLlegar: true, periodo: true, perfil: true };
+const TODO = { avisosSinLlegar: true, periodo: true };
 const NADA = {};
 const busca = (texto, { idioma = "es", perfil = MUJER, hay = NADA } = {}) => buscarEnLaApp(texto, idioma, { perfil, hay }).map(({ id }) => id);
 const primero = (texto, idioma) => busca(texto, { idioma })[0] || "nada";
@@ -288,12 +288,12 @@ const casosDelIndice = [
   caso("Los ajustes que no están siempre, solo cuando están; y ninguna cosa sale dos veces", () => {
     const ids = todos(MUJER).map(({ id }) => id);
     return { conTodo: lista(ids.filter((id) => !todos(MUJER, NADA).some((cosa) => cosa.id === id))), repetidos: ids.length - new Set(ids).size };
-  }, { conTodo: "ajuste-recibir-aqui ajuste-avatar ajuste-periodo", repetidos: 0 }),
+  }, { conTodo: "ajuste-recibir-aqui ajuste-periodo", repetidos: 0 }),
   caso("Con nada escrito o con algo que no está, nada", () => ({ nada: busca("").length, espacios: busca("  ").length, noEsta: busca("helicóptero").length }), { nada: 0, espacios: 0, noEsta: 0 }),
   caso("Los grupos, sin escribir nada: cada área entera, los generales y los accesos que no se llaman como su app", () =>
     Object.fromEntries(gruposDeLaApp("es", MUJER).map(({ clave, iconos }) => [clave, lista(iconos.map((icono) => icono.clave))])), {
     nutricion: "menus que-tengo compra que-cocino platos combinaciones catalogo", fitdraft: "entrenar rutinas ejercicios historial progreso", cuerpo: "peso sueno pasos",
-    informes: "informes cruzados constructor", general: "periodo premium perfil ajustes ayuda", accesos: "a-menu-hoy a-empezar-entreno a-peso a-sueno a-compra a-rutinas a-pasos",
+    informes: "informes cruzados constructor", general: "periodo premium perfil avatar ajustes ayuda", accesos: "a-menu-hoy a-empezar-entreno a-peso a-sueno a-compra a-rutinas a-pasos",
   }),
   caso("Y en ese orden, con los accesos al final", () => lista(gruposDeLaApp("es", null).map(({ clave }) => clave)), "nutricion fitdraft cuerpo informes general accesos"),
   caso("Todos los textos están en los cinco idiomas, y las otras palabras son justo las de las apps y las pantallas", () => {
@@ -304,7 +304,7 @@ const casosDelIndice = [
       sinTraducir: lista(IDIOMAS.flatMap((idioma) => claves.filter((k) => !tieneTraduccion(idioma, k)).map((k) => `${idioma}:${k}`))),
       faltan: lista(hacenFalta.filter((k) => !deCada.includes(k))), sobran: lista(deCada.filter((k) => !hacenFalta.includes(k))), cuantas: deCada.length,
     };
-  }, { sinTraducir: "", faltan: "", sobran: "", cuantas: 53 }),
+  }, { sinTraducir: "", faltan: "", sobran: "", cuantas: 54 }),
 ];
 
 export const gruposBuscador = () => [

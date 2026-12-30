@@ -46,7 +46,7 @@ const casosDelBuscador = [
 ];
 
 // ---------- El índice y los apartados ----------
-const TODO = { avisosSinLlegar: true, periodo: true, perfil: true };
+const TODO = { avisosSinLlegar: true, periodo: true };
 const CON_AVISOS = { sexo: "mujer", idioma: "es", notificacionesPush: true, avisoDescongelar: true };
 // Lo que necesitan los apartados, con todo lo que pueden enseñar: el permiso del período dado y un aparato al que no le llegan los avisos.
 const contexto = (idioma, periodoActivo, perfil = { ...CON_AVISOS, idioma }) => ({
@@ -79,7 +79,7 @@ async function filasPintadas(Pantalla, idioma, { permiso, periodo, perfil }) {
   }
 }
 const enOrden = (claves) => [...claves].sort().join(" ");
-const primero = (idioma, texto) => (buscarPorPalabras(texto, indiceEn(idioma, { perfil: true }))[0] || { clave: "nada" }).clave;
+const primero = (idioma, texto) => (buscarPorPalabras(texto, indiceEn(idioma, {}))[0] || { clave: "nada" }).clave;
 
 const casosDelIndice = ({ Pantalla }) => [
   caso("Cada ajuste del índice sale en su apartado, y cada fila con ajuste está en el índice, una vez", async () => {
@@ -90,11 +90,11 @@ const casosDelIndice = ({ Pantalla }) => [
     const claves = async (cuando) => enOrden((await filasPintadas(Pantalla, "es", cuando)).map((f) => f.clave));
     const enIndice = (hay) => enOrden(indiceEn("es", hay).map((a) => a.clave));
     return {
-      todo: (await claves({ permiso: "sin-pedir", periodo: true })) === enIndice(TODO), bloqueado: (await claves({ permiso: "bloqueado", periodo: false })) === enIndice({ avisosSinLlegar: true, perfil: true }),
-      nada: (await claves({ permiso: "concedido", periodo: false })) === enIndice({ perfil: true }),
+      todo: (await claves({ permiso: "sin-pedir", periodo: true })) === enIndice(TODO), bloqueado: (await claves({ permiso: "bloqueado", periodo: false })) === enIndice({ avisosSinLlegar: true }),
+      nada: (await claves({ permiso: "concedido", periodo: false })) === enIndice({}),
       sinPerfil: (await claves({ permiso: "sin-pedir", periodo: false, perfil: null })) === enIndice({}), deMas: indiceEn("es", TODO).length - indiceEn("es", {}).length,
     };
-  }, { todo: true, bloqueado: true, nada: true, sinPerfil: true, deMas: 3 }),
+  }, { todo: true, bloqueado: true, nada: true, sinPerfil: true, deMas: 2 }),
   ...["es", "en", "ca", "gl", "eu"].map((idioma) => caso(`En la pantalla se llama igual que en el buscador, con el permiso por pedir y bloqueado (${idioma})`, async () => {
     const etiquetas = Object.fromEntries(indiceEn(idioma, TODO).map((a) => [a.clave, a.etiqueta]));
     const filas = [...await filasPintadas(Pantalla, idioma, { permiso: "sin-pedir", periodo: true }), ...await filasPintadas(Pantalla, idioma, { permiso: "bloqueado", periodo: true })];

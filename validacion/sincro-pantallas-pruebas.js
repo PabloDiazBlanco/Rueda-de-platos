@@ -145,7 +145,7 @@ function grupoPantallas() {
       {
         // La lista de lo que la migración completa en un perfil es exactamente lo que completa migrateData en uno vacío:
         // repartoComidas y presetComidas (el reparto), idioma, notificacionesPush, avisoDescongelar, horaEntreno,
-        // entrenoComida, diasEntreno y avatar (9). Si la migración completara uno nuevo, este caso avisa.
+        // entrenoComida y diasEntreno (8). Si la migración completara uno nuevo, este caso avisa.
         nombre: "CAMPOS_PERFIL_COMPLETABLES es justo lo que migrateData completa en un perfil vacío",
         ejecutar: () => comparar(
           Object.keys(migrateData({ version: 1, perfil: {} }).data.perfil).sort().join(","),

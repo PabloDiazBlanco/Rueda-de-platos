@@ -60,6 +60,31 @@ export const aspectoPuesto = (guardado, antiguo) => (esObjeto(guardado) ? normal
 // ¿Se nota el tipo de pelo con este corte? Rapado, no.
 export const tieneTipo = (corte) => corte !== "rapado";
 
+// De la cara se eligen varias a la vez: tocar una la pone, y tocarla otra vez la quita.
+export const conCosaDeLaCara = (cara, cosa) => (cara.includes(cosa) ? cara.filter((otra) => otra !== cosa) : [...cara, cosa]);
+
+// ---------- Lo que se guarda ----------
+// La forma que tiene que tener, que es lo que comprueba la operación que lo guarda: una palabra en cada campo y una lista de palabras en la cara. No se mira
+// que la palabra sea de las de aquí, ni que no haya campos de más: con la cola del motor compartida entre pestañas, lo que ha elegido una versión más nueva
+// de la app puede pasar por esta, y no es ella quien tiene que tirarlo.
+const esPalabra = (x) => typeof x === "string" && x.length > 0;
+const tieneSuForma = (campo, valor) => (campo === "cara" ? Array.isArray(valor) && valor.every(esPalabra) : esPalabra(valor));
+export const formaDeAspecto = (aspecto) => esObjeto(aspecto) && Object.keys(OPCIONES).every((campo) => tieneSuForma(campo, aspecto[campo]));
+
+// Lo que hay que guardar para cambiar `cambios` ({ corte: "melena" }, o { cara: [todas las que se lleva] }), o null si ya se ve así. `guardado` y
+// `antiguo`, como en `aspectoPuesto`. Se guarda siempre entero: con solo lo tocado, lo demás dependería de cuál sea el de serie en cada versión de la app.
+// Se parte de lo guardado tal cual, y no de lo que se pinta: así, cambiar aquí el corte no se lleva por delante un sombrero o un color de pelo que solo
+// conoce la app más nueva del otro aparato. Lo que no tiene su forma sí se arregla, o no se podría volver a guardar.
+export function aspectoCon(guardado, antiguo, cambios) {
+  const puesto = aspectoPuesto(guardado, antiguo), hay = esObjeto(guardado) ? guardado : {};
+  if (Object.entries(cambios).every(([campo, valor]) => seVeIgual(campo, puesto[campo], valor))) return null;
+  const sano = Object.keys(OPCIONES).map((campo) => [campo, tieneSuForma(campo, hay[campo]) ? hay[campo] : puesto[campo]]);
+  const nuevo = { ...hay, ...Object.fromEntries(sano), ...cambios };
+  return cambios.cara ? { ...nuevo, cara: [...cambios.cara, ...deOtraVersion(hay.cara)] } : nuevo;
+}
+const seVeIgual = (campo, uno, otro) => (campo === "cara" ? uno.length === otro.length && uno.every((cosa) => otro.includes(cosa)) : uno === otro);
+const deOtraVersion = (cara) => (tieneSuForma("cara", cara) ? cara.filter((cosa) => !OPCIONES.cara.includes(cosa)) : []);
+
 // Uno al azar. `sorteo()` da un número de 0 a 1 sin llegar a 1, como Math.random: en las pruebas, siempre los mismos. Cada cosa de la cara tiene su propio
 // sorteo y sale pocas veces, para que lo normal sea que salgan una o dos y no una cara llena.
 const SALE_EN_LA_CARA = 0.22;

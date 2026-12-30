@@ -124,6 +124,7 @@ import { gruposAjustes } from "./ajustes-pruebas.js";
 import { gruposApariencia } from "./apariencia-pruebas.js";
 import { gruposFondos } from "./fondos-pruebas.js";
 import { gruposAvatar } from "./avatar-pruebas.js";
+import { gruposElegirAvatar } from "./avatar-elegir-pruebas.js";
 import { gruposVentanas } from "./ventanas-pruebas.js";
 import { gruposOrdenar } from "./ordenar-pruebas.js";
 import { gruposBuscador } from "./buscador-pruebas.js";
@@ -883,14 +884,13 @@ export function crearGrupos(mod, carga) {
           ),
         },
         {
-          nombre: "FitDraft: el perfil de antes recibe el avatar de su sexo (sin sexo, hombre); uno elegido no se toca; uno raro se corrige",
+          nombre: "FitDraft: al perfil sin avatar no se le pone ninguno por su sexo, y al que lo tiene no se le toca, aunque sea raro",
           ejecutar: () => {
-            const avatar = (perfil) => migrateData({ perfil }).data.perfil.avatar;
+            const avatar = (perfil) => { const r = migrateData({ perfil }).data.perfil; return "avatar" in r ? r.avatar : "no tiene"; };
             return comparar(
               { mujer: avatar({ nombre: "A", sexo: "mujer" }), hombre: avatar({ nombre: "B", sexo: "hombre" }), sinSexo: avatar({ nombre: "C" }),
-                elegido: avatar({ nombre: "D", sexo: "mujer", avatar: "hombre" }), raro: avatar({ nombre: "E", sexo: "mujer", avatar: "gato" }),
-                sinPerfil: migrateData({}).data.perfil, segunda: migrateData(migrateData({ perfil: { nombre: "F", sexo: "mujer" } }).data).changed },
-              { mujer: "mujer", hombre: "hombre", sinSexo: "hombre", elegido: "hombre", raro: "mujer", sinPerfil: undefined, segunda: false }
+                elegido: avatar({ nombre: "D", sexo: "mujer", avatar: "hombre" }), raro: avatar({ nombre: "E", sexo: "mujer", avatar: "gato" }) },
+              { mujer: "no tiene", hombre: "no tiene", sinSexo: "no tiene", elegido: "hombre", raro: "gato" }
             );
           },
         },
@@ -1643,6 +1643,7 @@ export function crearGrupos(mod, carga) {
     ...gruposApariencia(),
     ...gruposFondos(mod),
     ...gruposAvatar(mod),
+    ...gruposElegirAvatar(mod),
     ...gruposVentanas(),
     ...gruposOrdenar(),
     ...gruposBuscador(),

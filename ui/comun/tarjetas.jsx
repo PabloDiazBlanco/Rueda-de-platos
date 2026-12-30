@@ -37,9 +37,9 @@ export function BigCardGrid({ cards, onSelect }) {
   );
 }
 
-// Una fila que lleva a otra pantalla: su dibujo (`emoji` o `icono`), el nombre, una línea que dice qué hay y la flecha. Para una sola cosa suelta;
+// Una fila que lleva a otra pantalla: su `icono` o, si no es uno de lucide, su `dibujo` (un emoji, o ya pintado), el nombre, una línea que dice qué hay y la flecha. Para una sola cosa suelta;
 // varias juntas van en BigCardGrid.
-export function TarjetaFila({ emoji, icono: Icono, titulo, detalle, onClick }) {
+export function TarjetaFila({ dibujo, icono: Icono, titulo, detalle, onClick }) {
   return (
     <button
       onClick={onClick}
@@ -48,7 +48,7 @@ export function TarjetaFila({ emoji, icono: Icono, titulo, detalle, onClick }) {
         background: "var(--card)", border: "1px solid var(--line)", borderRadius: 12, fontFamily: FUENTE_TEXTO,
       }}
     >
-      <span aria-hidden="true" style={{ display: "flex", fontSize: 19 }}>{Icono ? <Icono size={20} color="var(--green-dark)" /> : emoji}</span>
+      <span aria-hidden="true" style={{ display: "flex", fontSize: 19 }}>{Icono ? <Icono size={20} color="var(--green-dark)" /> : dibujo}</span>
       <span style={{ flex: 1, minWidth: 0 }}>
         <span style={{ display: "block", fontSize: 13.5, fontWeight: 700, color: "var(--ink)" }}>{titulo}</span>
         <span style={{ display: "block", fontSize: 11.5, color: "var(--ink-soft)", marginTop: 1 }}>{detalle}</span>

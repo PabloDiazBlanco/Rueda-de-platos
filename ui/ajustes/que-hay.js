@@ -4,4 +4,4 @@
 import { avisoDeEsteAparato } from "./notificaciones.jsx";
 import { hayPeriodoQueRetirar } from "./periodo.jsx";
 
-export const ajustesQueHay = (perfil, periodo) => ({ avisosSinLlegar: !!avisoDeEsteAparato(perfil), periodo: hayPeriodoQueRetirar(periodo), perfil: !!perfil });
+export const ajustesQueHay = (perfil, periodo) => ({ avisosSinLlegar: !!avisoDeEsteAparato(perfil), periodo: hayPeriodoQueRetirar(periodo) });

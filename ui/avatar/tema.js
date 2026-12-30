@@ -22,6 +22,9 @@ export const fuerzaDelRapado = (colorPelo, piel) => (TUPIDOS[piel]?.includes(col
 
 export const ROPA = { verde: "#2f6b4f", mostaza: "#d9a441", azul: "#3b86c8", rojo: "#c2452d", morado: "#6f63c4", gris: "#39444c" };
 
+// Detrás del muñeco, en la pantalla de elegirlo (editor.jsx).
+export const ESCENARIO = { pared: "#dfeae0", suelo: "#e2bf8c" };
+
 // Lo que no se elige.
 export const DETALLE = {
   suelo: "#000", // la sombra bajo los pies

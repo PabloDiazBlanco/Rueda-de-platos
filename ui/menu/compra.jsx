@@ -30,7 +30,7 @@ export function CompraView({ data, menuCompleto, menuSimple, despensa, params, e
 
   return (
     <>
-      <TarjetaFila emoji="🧽" titulo={t(idioma, "listaCompra.limpieza")} detalle={t(idioma, "compra.limpieza.desc")} onClick={() => entrar("compra-limpieza")} />
+      <TarjetaFila dibujo="🧽" titulo={t(idioma, "listaCompra.limpieza")} detalle={t(idioma, "compra.limpieza.desc")} onClick={() => entrar("compra-limpieza")} />
       {!enUso && <SinMenu onIr={() => entrar("menus-root")} idioma={idioma} />}
       {enUso && (
         <section style={tarjeta}>

@@ -46,7 +46,7 @@ function Portada({ aspecto, entrar, idioma }) {
   return (
     <>
       <Grupo>
-        <FilaEntra icono={<Cara aspecto={aspecto} />} titulo={t(idioma, "ajustes.tuPerfil")} ayuda={t(idioma, "ajustes.tuPerfil.detalle")} onClick={() => entrar("perfil")} />
+        <FilaEntra icono={<span style={{ margin: "3px 0" }}><Retrato aspecto={aspecto} lado={54} /></span>} titulo={t(idioma, "ajustes.tuPerfil")} ayuda={t(idioma, "ajustes.tuPerfil.detalle")} onClick={() => entrar("perfil")} />
       </Grupo>
       <Grupo>
         {fila("ajustes-idioma", "globo", idiomaPuesto(idioma).label)}
@@ -63,10 +63,5 @@ function Portada({ aspecto, entrar, idioma }) {
   );
 }
 
-const estiloRedondel = { flexShrink: 0, display: "grid", placeItems: "center", borderRadius: "50%", background: "var(--green-soft)", color: "var(--green-dark)", overflow: "hidden" };
-const Redondel = ({ dibujo }) => <span style={{ ...estiloRedondel, width: 32, height: 32 }}><Dibujo nombre={dibujo} size={22} soloLinea /></span>;
-const Cara = ({ aspecto }) => (
-  <span style={{ ...estiloRedondel, width: 54, height: 54, margin: "3px 0" }}>
-    <Retrato aspecto={aspecto} lado={54} />
-  </span>
-);
+const estiloRedondel = { flexShrink: 0, display: "grid", placeItems: "center", width: 32, height: 32, borderRadius: "50%", background: "var(--green-soft)", color: "var(--green-dark)" };
+const Redondel = ({ dibujo }) => <span style={estiloRedondel}><Dibujo nombre={dibujo} size={22} soloLinea /></span>;

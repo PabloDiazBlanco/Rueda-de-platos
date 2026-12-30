@@ -1,11 +1,12 @@
 // ---------- La apariencia de la app como operación del motor de sincronización ----------
 // Cómo ha puesto cada persona su pantalla de inicio. Va dentro de los datos principales, en `apariencia` (documentacion/diccionario-datos.md, §5.8):
-//   { orden: { ventanas: [[claves], …], barra: [claves] }, fondo: { cual, dibujos } }
+//   { orden: { ventanas: [[claves], …], barra: [claves] }, fondo: { cual, dibujos }, aspecto: { el muñeco: logica/avatar.js } }
 // Todo es opcional. Que un campo falte es «como viene de serie». `null` es «lo volvió a poner como estaba»: se pinta igual, pero deja su sello, para
 // ganar a un cambio más viejo que llegue después desde otro aparato.
 //
 // Cada campo se manda entero y lleva su sello: el fondo que se cambia en un aparato y el orden que se cambia en otro se quedan los dos. Si los dos
-// ordenan los iconos, se queda entero el orden del último, porque mezclar dos daría uno que no ha hecho nadie.
+// ordenan los iconos, se queda entero el orden del último, porque mezclar dos daría uno que no ha hecho nadie. Y con el muñeco pasa igual.
+import { aspectoCon, aspectoPuesto, DE_SERIE, formaDeAspecto } from "avatar";
 import { CLAVE_DATOS, camposEditados, datosDeEdicion, datosNuevos, editarCampos } from "datos-operaciones";
 import { sinVentanasVacias } from "inicio-disposicion";
 import { iguales } from "sincro-sellos";
@@ -24,6 +25,7 @@ const rutaApariencia = (campo) => `apariencia.${campo}`;
 const FORMAS = {
   orden: (o) => esObjeto(o) && Array.isArray(o.ventanas) && o.ventanas.every(sonClaves) && sonClaves(o.barra),
   fondo: (f) => esObjeto(f) && typeof f.cual === "string" && f.cual.length > 0 && typeof f.dibujos === "boolean",
+  aspecto: formaDeAspecto,
 };
 const tieneSuForma = ([campo, valor]) => valor === null || !Object.prototype.hasOwnProperty.call(FORMAS, campo) || FORMAS[campo](valor);
 
@@ -56,6 +58,20 @@ export function opApariencia(actual, cambios) {
 export function opOrdenar(actual, catalogo, movimiento) {
   const hecho = movimiento(aparienciaDe(actual).orden, catalogo);
   return { ...hecho, operacion: hecho.orden ? opApariencia(actual, { orden: sinVentanasVacias(hecho.orden) }) : null };
+}
+
+// Cambiar el muñeco. `cambios`: los de `aspectoCon` (logica/avatar.js). Tocar lo que ya estaba puesto no escribe.
+export function opAspecto(actual, cambios) {
+  const nuevo = aspectoCon(aparienciaDe(actual).aspecto, avatarDeAntes(actual), cambios);
+  return nuevo && opApariencia(actual, { aspecto: nuevo });
+}
+const avatarDeAntes = (data) => data && data.perfil && data.perfil.avatar;
+
+// El muñeco de quien acaba de crear su perfil: el de serie, que ya es el que ve, pero guardado. Si no se guardara, una copia de la app de antes de esta tanda
+// abierta en otro aparato completaría `perfil.avatar` según el sexo, y el muñeco le cambiaría solo. Si ya tiene uno, elegido o de los de antes, null.
+export function opAspectoDeSerie(actual) {
+  const puesto = aspectoPuesto(aparienciaDe(actual).aspecto, avatarDeAntes(actual));
+  return puesto === DE_SERIE ? opApariencia(actual, { aspecto: DE_SERIE }) : null;
 }
 
 // Volver a como estaba al principio: el orden, las ventanas, los accesos directos y el fondo. El avatar no es del inicio y se queda. Si hay algo que

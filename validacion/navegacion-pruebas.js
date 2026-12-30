@@ -367,7 +367,7 @@ const PREFIJOS_NUEVOS = [
   "area.", "barra.", "cabecera.", "inicio.", "entreno.", "musculo.", "equipo.",
   "tipoEjercicio.", "tipoSerie.", "cuerpo.", "feedback.ejercicio", "fitdraft.", "antesDeEmpezar.",
   "perfilView.anioFueraDeRango", "ajustes.", "privacidad.", "foto.", "premiumView.pendiente",
-  "premiumView.avisoMetodos", "exportacion.", "avisoPolitica.", "pantalla.", "salir.", "compra.", "listaCompra.", "informes.", "etapas.",
+  "premiumView.avisoMetodos", "exportacion.", "avisoPolitica.", "pantalla.", "salir.", "compra.", "listaCompra.", "informes.", "etapas.", "avatar.",
 ];
 
 const MUJER = { sexo: "mujer" };
@@ -409,7 +409,7 @@ function casosDeLasTablas(destinos, { DESTINOS_NAV, BARRAS, ICONOS, DE_SERIE, BA
     }), { desconocidos: "", repetidos: "", sinSitio: "", sinDibujo: "", sinColor: "", carpetas: true }),
     // Se guardarán en la cuenta (el orden que elija cada persona): cambiar una descolocaría el inicio de quien ya la tenga. Una nueva se añade aquí.
     caso("Las claves de los iconos no cambian nunca", () => lista(CLAVES), "nutricion, fitdraft, cuerpo, menus, que-tengo, compra, que-cocino, platos, combinaciones, catalogo, "
-      + "entrenar, rutinas, ejercicios, historial, progreso, peso, sueno, pasos, periodo, informes, cruzados, constructor, premium, perfil, ajustes, ayuda, a-menu-hoy, a-empezar-entreno, "
+      + "entrenar, rutinas, ejercicios, historial, progreso, peso, sueno, pasos, periodo, informes, cruzados, constructor, premium, perfil, avatar, ajustes, ayuda, a-menu-hoy, a-empezar-entreno, "
       + "a-peso, a-sueno, a-compra, a-que-tengo, a-rutinas, a-progreso, a-historial, a-ejercicios, a-pasos"),
     caso("Los accesos directos: once, los únicos con clave de «a-», y cada uno lleva a la pantalla de un icono", () => ({
       cuantos: CLAVES.filter((c) => ICONOS[c].acceso).length, malLlamados: lista(CLAVES.filter((c) => c.startsWith("a-") !== !!ICONOS[c].acceso)),

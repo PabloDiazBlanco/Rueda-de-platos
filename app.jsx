@@ -117,9 +117,9 @@ export default function RuedaDePlatos() {
   // Y la fecha del menú, para la compra: no cuenta los días anteriores a generarlo.
   const despensa = useDespensa(data, menuCompleto.menu, datos, menuCompleto.fecha);
   const catalogo = useCatalogo(datos);
-  const perfil = usePerfil(datos);
-  const peso = usePeso(datos);
   const apariencia = useApariencia(datos);
+  const perfil = usePerfil(datos, { alCrear: apariencia.guardarAspectoDeSerie });
+  const peso = usePeso(datos);
   const entreno = useEntreno(data, apariencia.aspecto);
   const cuerpo = useCuerpo();
   const reintentarCarga = useCargaInicial(

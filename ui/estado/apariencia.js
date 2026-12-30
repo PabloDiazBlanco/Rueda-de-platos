@@ -3,7 +3,7 @@
 // datos principales, por el motor de sincronización (logica/apariencia-operaciones.js). Mirar no escribe nada, y lo que no cambia nada, tampoco. Los iconos se
 // ordenan con ui/estado/ordenar.js, que es quien dice qué hay que pintar y qué se ha movido; aquí se guarda.
 import { useMemo } from "react";
-import { aparienciaDe, opApariencia, opInicioDeSerie, opOrdenar } from "apariencia-operaciones";
+import { aparienciaDe, opApariencia, opAspecto, opAspectoDeSerie, opInicioDeSerie, opOrdenar } from "apariencia-operaciones";
 import { aspectoPuesto } from "avatar";
 import { fondoCon, fondoPuesto } from "../inicio/fondos.js";
 import { catalogoDelInicio } from "../marco/navegacion.js";
@@ -38,6 +38,8 @@ export function useApariencia(datos) {
     fondo: fondoPuesto(fondo),
     cambiarFondo,
     aspecto,
+    cambiarAspecto: (cambios) => hacer(opAspecto(datos.actual(), cambios)),
+    guardarAspectoDeSerie: () => hacer(opAspectoDeSerie(datos.actual())),
     volverAlPrincipio: () => hacer(opInicioDeSerie(datos.actual())),
   };
 }

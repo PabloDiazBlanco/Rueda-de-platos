@@ -2,6 +2,7 @@
 // Las pantallas que no son de ningún área: el inicio, Perfil, Premium, Ajustes y Ayuda. Cómo funciona la tabla, en ui/pantallas.jsx.
 import React from "react";
 import { nombreEjercicio } from "entreno-nombres";
+import { AvatarView } from "../avatar/editor.jsx";
 import { InicioView } from "../inicio/inicio.jsx";
 import { PerfilRaizView } from "../perfil/perfil-raiz.jsx";
 import { DatosView } from "../perfil/datos.jsx";
@@ -27,7 +28,9 @@ export const PANTALLAS_GENERALES = {
     <InicioView marco={marco} irAlIcono={irAlIcono} ordenar={ordenar} apariencia={apariencia} perfil={data.perfil} premium={premium} avisos={avisos} idioma={idioma} />
   ),
 
-  perfil: ({ idioma, entrar }) => <PerfilRaizView entrar={entrar} idioma={idioma} />,
+  perfil: ({ idioma, apariencia, entrar }) => <PerfilRaizView aspecto={apariencia.aspecto} entrar={entrar} idioma={idioma} />,
+
+  avatar: ({ idioma, apariencia }) => <AvatarView apariencia={apariencia} idioma={idioma} />,
 
   "perfil-datos": ({ data, idioma, perfil }) => <DatosView perfil={data.perfil} onSave={perfil.savePerfil} idioma={idioma} />,
 
@@ -68,9 +71,7 @@ export const PANTALLAS_GENERALES = {
     <NotificacionesView perfil={data.perfil} data={data} premium={premium} onSave={perfil.savePerfil} params={params} idioma={idioma} />
   ),
 
-  "ajustes-fitdraft": ({ data, idioma, perfil, entreno, params }) => (
-    <FitdraftView perfil={data.perfil} onSave={perfil.savePerfil} entreno={entreno} params={params} idioma={idioma} />
-  ),
+  "ajustes-fitdraft": ({ idioma, entreno, params }) => <FitdraftView entreno={entreno} params={params} idioma={idioma} />,
 
   "ajustes-privacidad": ({ idioma, cuerpo, entrar, params }) => <PrivacidadView periodo={cuerpo.periodo} entrar={entrar} params={params} idioma={idioma} />,
 

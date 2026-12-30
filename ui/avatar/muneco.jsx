@@ -40,8 +40,25 @@ export function Muneco({ aspecto }) {
   );
 }
 
-// Solo la cabeza y un poco de los hombros, para un círculo o un cuadrado de `lado` píxeles. El de antes se encuadra más de cerca, como siempre; los de ahora
-// necesitan sitio para un moño o un pelo afro.
+// ---------- Encuadrado ----------
+// Qué trozo se ve. El de antes, en el retrato, se encuadra más de cerca, como siempre; los de ahora necesitan sitio para un moño o un pelo afro.
+const ENCUADRES = {
+  retrato: "-16 -49 32 32", // la cabeza y un poco de los hombros
+  busto: "-17 -50 34 42", // hasta donde llega la melena más larga: en el retrato, una melena y una media melena casi no se distinguen
+  cara: "-12 -41.5 24 24", // de cerca, para que se vean unas pecas
+  entero: "-19 -50 38 53",
+};
+const RETRATO_DE_ANTES = "-13 -43 26 26";
+
+// El dibujo suelto, sin el gimnasio. No dice nada a un lector de pantalla: el nombre va en lo que lo lleva dentro.
+export const Encuadrado = ({ aspecto, que, alto }) => {
+  const viewBox = que === "retrato" && esElDeAntes(aspecto) ? RETRATO_DE_ANTES : ENCUADRES[que], [, , ancho, altura] = viewBox.split(" ");
+  return <svg viewBox={viewBox} width={(alto * ancho) / altura} height={alto} aria-hidden="true"><Muneco aspecto={aspecto} /></svg>;
+};
+
+// En un círculo de `lado` píxeles: en Ajustes y en Perfil.
 export const Retrato = ({ aspecto, lado }) => (
-  <svg viewBox={esElDeAntes(aspecto) ? "-13 -43 26 26" : "-16 -49 32 32"} width={lado} height={lado} aria-hidden="true"><Muneco aspecto={aspecto} /></svg>
+  <span aria-hidden="true" style={{ display: "grid", flexShrink: 0, width: lado, height: lado, borderRadius: "50%", overflow: "hidden", background: "var(--green-soft)" }}>
+    <Encuadrado aspecto={aspecto} que="retrato" alto={lado} />
+  </span>
 );

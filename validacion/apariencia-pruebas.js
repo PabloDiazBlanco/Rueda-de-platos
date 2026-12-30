@@ -52,8 +52,8 @@ const casosDeLaOperacion = [
   }, { fondo: json(MENTA), perfil: false, alimentos: true, alta: false }),
   // Lo manda desde otra pestaña una versión más nueva, que comparte la cola. Y lo guardado con campos de más se queda.
   caso("Un campo que esta copia no conoce se guarda sin mirarlo, y los que ya había se quedan", () =>
-    queda(aplicar({ ...DOC, apariencia: { futuro: [1, { a: 2 }] } }, cambiar("a1", { aspecto: "lo que sea" }, T0), cambiar("a2", { fondo: { ...MENTA, brillo: 3 } }, T0 + 1))),
-  { apariencia: json({ futuro: [1, { a: 2 }], aspecto: "lo que sea", fondo: { ...MENTA, brillo: 3 } }), resultados: "aplicada aplicada" }),
+    queda(aplicar({ ...DOC, apariencia: { futuro: [1, { a: 2 }] } }, cambiar("a1", { raro: "lo que sea" }, T0), cambiar("a2", { fondo: { ...MENTA, brillo: 3 } }, T0 + 1))),
+  { apariencia: json({ futuro: [1, { a: 2 }], raro: "lo que sea", fondo: { ...MENTA, brillo: 3 } }), resultados: "aplicada aplicada" }),
   caso("Si lo guardado no es lo que tiene que ser, lo nuevo lo sustituye", () =>
     json(["roto", 7, [1], null].map((apariencia) => aparienciaDe(aplicar({ ...DOC, apariencia }, cambiar("a1", { fondo: MENTA }, T0)).doc))),
   json([1, 2, 3, 4].map(() => ({ fondo: MENTA })))),

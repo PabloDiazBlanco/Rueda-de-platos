@@ -35,7 +35,6 @@ export const AJUSTES = {
   gimnasio: { en: "ajustes-fitdraft", textoKey: "entreno.gimnasio.habitual" },
   importar: { en: "ajustes-fitdraft", textoKey: "entreno.importar.boton" },
   recalcular: { en: "ajustes-fitdraft", textoKey: "entreno.ajustes.reconstruir" },
-  avatar: { en: "ajustes-fitdraft", textoKey: "fitdraft.avatar.titulo", solo: "perfil" },
 
   politica: { en: "ajustes-privacidad", textoKey: "login.privacidad" },
   terminos: { en: "ajustes-privacidad", textoKey: "login.terminos" },
@@ -64,7 +63,7 @@ const camino = (destino) => [...antepasadosDe(destino).slice(1), destino];
 const otrasDe = (idioma, clave, destino) =>
   [...camino(destino).map((d) => filaDe(idioma, d)), t(idioma, "ajustes.buscar." + clave), ...(clave === "idioma" ? IDIOMAS_DISPONIBLES.map((i) => i.label) : [])].join(" ");
 
-// El índice para `buscarPorPalabras` (logica/buscar-por-palabras.js), en un idioma. `hay`: `{ avisosSinLlegar, periodo, perfil }`.
+// El índice para `buscarPorPalabras` (logica/buscar-por-palabras.js), en un idioma. `hay`: `{ avisosSinLlegar, periodo }`.
 export const indiceEn = (idioma, hay) =>
   Object.entries(AJUSTES)
     .filter(([, { solo }]) => !solo || hay[solo])
