@@ -22,6 +22,8 @@ export const COLOR_ICONO = {
   pasos: "#df7b31",
   periodo: "#d6566f",
   informes: "#5563c0",
+  resumen: "#2b7da3", // Cruzados
+  piezas: "#cf5b7d", // Constructor
   premium: "#e2a01f",
   // Los tres de la barra no llevan color en ella, pero sí si la persona los saca a una ventana.
   perfil: "#2f8d63",

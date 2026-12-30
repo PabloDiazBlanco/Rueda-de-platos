@@ -36,6 +36,10 @@ function useSinDesplazar({ filas, cabecera, pie }) {
   }, [quieta, cabecera, pie]);
 }
 
+// ¿Se está en el inicio y la página no se desplaza? Lo dice lo que hay puesto, y no la clase: los navegadores que no conocen `dvh` no la cumplen (Shell), y ahí
+// un dedo a lo alto sigue siendo para moverla.
+export const laPaginaEstaQuieta = () => getComputedStyle(document.documentElement).overflowY === "hidden";
+
 // `ventanas`: las de `useOrdenar` (ui/estado/ordenar.js). `cajas`: dónde está cada pieza (`{ sonda, cabecera, aviso, pista, puntos, pie }`, de `useRef`). Devuelve las páginas y
 // cuántos iconos lleva cada una; `forma`, que cambia solo si cambia el reparto; lo que mide una fila (`fila`) y lo que hay de ancho (`ancho`).
 export function usePaginas(ventanas, cajas) {

@@ -5,15 +5,20 @@ import React, { useEffect, useRef } from "react";
 import { Check, CloudOff } from "lucide-react";
 import { t } from "i18n";
 import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
+import { useSinImpulso } from "../comun/deslizar.js";
 import { useHoy } from "../comun/hoy.js";
 import { diaDeHoy } from "../menu/selector-dia.jsx";
 import { DibujoCasita } from "../inicio/dibujos.jsx";
+import { laPaginaEstaQuieta } from "../inicio/medida.js";
 
 // `fondo`: lo que se ve detrás de todo, si no es el papel de siempre (los del inicio, ui/inicio/fondos.js). `enInicio`: el inicio mide justo lo que se ve,
 // en columna (la cabecera, los iconos y el pie), y no se desplaza (ui/inicio/medida.js).
 export function Shell({ fondo = "var(--paper)", enInicio, children }) {
+  const caja = useRef(null);
+  useSinImpulso(caja, enInicio ? laPaginaEstaQuieta : null);
   return (
     <div
+      ref={caja}
       className={enInicio ? "marco marco-inicio" : "marco"}
       style={{
         "--paper": "#f1ede0",
@@ -73,7 +78,14 @@ export function Shell({ fondo = "var(--paper)", enInicio, children }) {
         /* Y la página, lo que mida él: los 100vh que piden estos tres en index.html son más de lo que se ve, y dejarían deslizarla (ui/inicio/medida.js). */
         html.en-el-inicio, html.en-el-inicio body, html.en-el-inicio #root { min-height: 0; }
         /* Solo donde se sabe lo que se ve de verdad: si no, el pie podría quedar escondido, y habrá que poder llegar a él. */
-        @supports (height: 100dvh) { html.inicio-quieto { overflow: hidden; } }
+        @supports (height: 100dvh) {
+          html.inicio-quieto { overflow: hidden; }
+          /* Un dedo a lo alto no desplaza nada: abre el buscador de apps (ui/comun/deslizar.js). La pista de las ventanas se desplaza de lado por su cuenta, y
+             lo que se desplaza no hereda esto de lo de fuera. */
+          html.inicio-quieto:not(.ampliada) :is(.marco-inicio, .pista-inicio) { touch-action: pan-x pinch-zoom; }
+        }
+        /* Con esta regla, y con la de arriba, hace falta useSinImpulso: sin él, Chrome se come el toque de después de deslizar deprisa. */
+        html:not(.ampliada) .franja-buscador { touch-action: pan-x pinch-zoom; }
         /* Lo que cada pantalla deja a los lados. */
         main { --margen: 22px; }
         @media (max-width: 480px) { main { --margen: 14px; } }

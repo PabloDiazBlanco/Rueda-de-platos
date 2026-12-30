@@ -1,9 +1,9 @@
-// Casos de Ajustes: el buscador (logica/buscar-ajuste.js) y su índice (ui/ajustes/indice.js), que se compara con los apartados pintados de verdad.
+// Casos de Ajustes: el buscador (logica/buscar-por-palabras.js) y su índice (ui/ajustes/indice.js), que se compara con los apartados pintados de verdad.
 // Los importa validacion/tests.js. No forma parte de la app. Los valores esperados, a mano. Lo que pasa al tocar un resultado (a la vista, resaltado
 // y con el foco), con el navegador, en ci/pruebas-app/ajustes.spec.mjs.
 import React from "react";
 import { DE_SERIE } from "avatar";
-import { buscarAjuste } from "buscar-ajuste";
+import { buscarPorPalabras } from "buscar-por-palabras";
 import { AJUSTES_POR_DEFECTO } from "entreno-almacen";
 import { clavesDeIdioma, t } from "i18n";
 import { AJUSTES, filaDe, indiceEn } from "../ui/ajustes/indice.js";
@@ -21,12 +21,12 @@ const INDICE = [
   { clave: "esfuerzo", etiqueta: "Columna de esfuerzo (RIR)", apartado: "FitDraft", otras: "anotar" },
   { clave: "salir", etiqueta: "Cerrar sesión", apartado: "Mi cuenta", otras: "desconectar" },
 ];
-const busca = (texto) => buscarAjuste(texto, INDICE).map((a) => a.clave).join(" ");
-const cuantos = (texto) => buscarAjuste(texto, INDICE).length;
+const busca = (texto) => buscarPorPalabras(texto, INDICE).map((a) => a.clave).join(" ");
+const cuantos = (texto) => buscarPorPalabras(texto, INDICE).length;
 
 const casosDelBuscador = [
   caso("Por su nombre, por otra palabra o por su apartado, y con los mismos datos que tenía", () => ({
-    nombre: busca("descanso"), otra: busca("libras"), apartado: busca("cuenta"), entero: buscarAjuste("libras", INDICE)[0] === INDICE[2],
+    nombre: busca("descanso"), otra: busca("libras"), apartado: busca("cuenta"), entero: buscarPorPalabras("libras", INDICE)[0] === INDICE[2],
   }), { nombre: "vibracion", otra: "peso", apartado: "salir", entero: true }),
   caso("Sin mirar mayúsculas, tildes ni signos, en lo escrito y en lo guardado", () => ({
     sinTilde: busca("VIBRACION"), conTilde: busca("vibración"), sesion: busca("cerrar sesion"), bascula: busca("bascula"), signos: busca("¿esfuerzo (rir)?"),
@@ -79,7 +79,7 @@ async function filasPintadas(Pantalla, idioma, { permiso, periodo, perfil }) {
   }
 }
 const enOrden = (claves) => [...claves].sort().join(" ");
-const primero = (idioma, texto) => (buscarAjuste(texto, indiceEn(idioma, { perfil: true }))[0] || { clave: "nada" }).clave;
+const primero = (idioma, texto) => (buscarPorPalabras(texto, indiceEn(idioma, { perfil: true }))[0] || { clave: "nada" }).clave;
 
 const casosDelIndice = ({ Pantalla }) => [
   caso("Cada ajuste del índice sale en su apartado, y cada fila con ajuste está en el índice, una vez", async () => {
@@ -116,14 +116,14 @@ const casosDelIndice = ({ Pantalla }) => [
   caso("Cada apartado se encuentra por lo que dice su fila, en los cinco idiomas", () => ["es", "en", "ca", "gl", "eu"].flatMap((idioma) =>
     [...new Set(Object.values(AJUSTES).map((a) => a.en))].filter((destino) => {
       const suyos = Object.entries(AJUSTES).filter(([, a]) => a.en === destino || antepasadosDe(a.en).includes(destino)).map(([clave]) => clave);
-      const encontrados = buscarAjuste(filaDe(idioma, destino), indiceEn(idioma, TODO)).map((a) => a.clave);
+      const encontrados = buscarPorPalabras(filaDe(idioma, destino), indiceEn(idioma, TODO)).map((a) => a.clave);
       return !suyos.every((clave) => encontrados.includes(clave));
     }).map((destino) => `${idioma}:${destino}`)).join(" "), ""),
   // El camino que se enseña es el que hay que seguir. «Ajustes» lo pone la portada, y no cuenta para buscar: está en todos.
   caso("Dónde está cada uno: el camino entero desde la portada, y «Ajustes» no los encuentra todos", () => {
     const donde = (idioma) => Object.fromEntries(indiceEn(idioma, TODO).map((a) => [a.clave, a.apartado]));
     const { fondo, dibujos, "volver-al-principio": volver, peso } = donde("es");
-    return { fondo, dibujos, volver, peso, enEuskera: donde("eu").fondo, ajustes: buscarAjuste("ajustes", indiceEn("es", TODO)).length };
+    return { fondo, dibujos, volver, peso, enEuskera: donde("eu").fondo, ajustes: buscarPorPalabras("ajustes", indiceEn("es", TODO)).length };
   }, {
     fondo: "Pantalla de inicio › Fondo", dibujos: "Pantalla de inicio › Fondo", volver: "Pantalla de inicio", peso: "FitDraft", enEuskera: "Hasierako pantaila › Atzeko planoa", ajustes: 0,
   }),

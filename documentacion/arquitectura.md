@@ -211,7 +211,11 @@ datos-iniciales.js     FOODS_SEED, CATEGORIAS_ALIMENTOS, initialData (cuenta nue
 cuestionario.js        opciones del cuestionario de alta y construirIngredientesDesdeCuestionario (con la
                          proteína predeterminada, que pasa a ser la «base» del motor, A9)
 migraciones.js         migrateData (también los números de cada plato de un grupo semanal, con grupos.js)
-buscar-ajuste.js       el buscador de Ajustes (buscarAjuste). Usa normalizarTexto, de entreno-ejercicios
+buscar-por-palabras.js la búsqueda por palabras de la app (buscarPorPalabras): el buscador de Ajustes y el de apps. Usa normalizarTexto, de
+                         entreno-ejercicios
+gestos.js              qué es deslizar un dedo a lo alto (sentidoDelGesto), por dónde empieza (porDondeEmpieza) y cuánto hay que girar la rueda
+                         (sumarRueda). Sin imports
+mas-usado.js           «Lo más usado» del buscador de apps (apuntarUso, masUsados, seCuenta). Usa sumarDias, de entreno-calculo
 inicio-disposicion.js  qué iconos hay en el inicio y dónde, con lo guardado (disposicion), en cuántas páginas caben (enPaginas) y cada
                          movimiento al ordenarlos (mover, intercambiar, soltar, ponerAcceso, quitarAcceso...). Usa sincro-sellos (iguales)
 pila-navegacion.js     los pasos dados por la app (pila de pantallas): empezar, entrar, volver, volverA... Sin imports
@@ -398,7 +402,8 @@ nada:
 
 No importan nada: `comun`, `avatar`, `macros`, `seleccion`, `objetivos`, `i18n` (salvo sus textos), `nevera`,
 `mapa-corporal`, `consentimientos`, `zip`, `entreno-ejercicios`, `entreno-nombres`,
-`entreno-calculo`, `sincro-sellos`, `grupos` y `entorno-firebase`. `inicio-disposicion` solo usa `sincro-sellos`. `auth-bootstrap.jsx` carga `sincro-motor` y `sincro-registro` (que trae las
+`entreno-calculo`, `sincro-sellos`, `grupos`, `gestos` y `entorno-firebase`. `inicio-disposicion` solo usa `sincro-sellos`; `buscar-por-palabras`, `entreno-ejercicios`; y
+`mas-usado`, `entreno-calculo`. `auth-bootstrap.jsx` carga `sincro-motor` y `sincro-registro` (que trae las
 operaciones de las áreas: `cuerpo-diario`, `datos-operaciones`, `entreno-operaciones`, `menu-operaciones`,
 `despensa-operaciones`, `comidas-meses` y `periodo`) con un `import()` dinámico al entrar en la app; si fallaran, la carga de todas las claves de la
 cuenta falla como sin conexión y

@@ -167,9 +167,12 @@ test("Con el dedo: se arrastra y pasa una página, sin abrir el icono de debajo 
   await seVeLaDe(a, LOS_25[0]);
   await enElInicio();
 
-  // 2. Hacia arriba no se mueve nada, y un toque abre.
+  // 2. Hacia arriba no se mueve nada: sale el buscador (buscador.spec.mjs), y al cerrarlo todo sigue donde estaba. Y un toque abre.
   await arrastrar(a, [200, 450], [200, 200]);
+  await expect(a.getByRole("dialog", { name: "Buscar en la app", exact: true })).toBeVisible();
   expect(await a.evaluate(() => window.scrollY)).toBe(0);
+  await a.keyboard.press("Escape");
+  await expect(a.getByRole("dialog")).toHaveCount(0);
   await seVeLaDe(a, LOS_25[15]);
   await abrirCarpeta(a, "Cuerpo");
   await a.keyboard.press("Escape");

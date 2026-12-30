@@ -27,6 +27,8 @@ import { useOrdenar } from "./ui/estado/ordenar.js";
 import { useAvisoPulsado } from "./ui/estado/avisos.js";
 import { useNavegacion } from "./ui/estado/navegacion.js";
 import { destinoDelIcono } from "./ui/estado/menu-en-uso.js";
+import { apuntarIcono } from "./ui/estado/mas-usado.js";
+import { useBuscador } from "./ui/estado/buscador.js";
 import { borrarRestos } from "./ui/estado/restos.js";
 import { ConRecuerdo } from "./ui/comun/recordado.js";
 import { useExplicacion } from "./ui/comun/explicaciones-vistas.js";
@@ -35,6 +37,8 @@ import { SalirSinGuardar } from "./ui/comun/salir-sin-guardar.jsx";
 import { useHayAlgoAMedias } from "./ui/comun/a-medias.js";
 import { Shell, Header } from "./ui/marco/cabecera.jsx";
 import { pintura } from "./ui/inicio/fondos.js";
+import { BotonBuscar } from "./ui/inicio/boton-buscar.jsx";
+import { PanelBuscar } from "./ui/inicio/panel-buscar.jsx";
 import { BarraInferior, ALTO_BARRA, PIE_DEL_INICIO } from "./ui/marco/barra-inferior.jsx";
 import { ProfileOnboarding } from "./ui/onboarding/asistente-perfil.jsx";
 import { PantallaAntesDeEmpezar } from "./ui/onboarding/antes-de-empezar.jsx";
@@ -155,6 +159,7 @@ export default function RuedaDePlatos() {
   const nav = useNavegacion(enLaApp);
   const explicacion = useExplicacion(explicacionDe(nav.destino, premium), nav.visita);
   const ordenar = useOrdenar({ apariencia, perfil: data && data.perfil, enInicio: enLaApp && nav.destino === BASE, idioma });
+  const buscador = useBuscador({ visita: nav.visita, enLaApp });
   // Lo que rodea a los iconos del inicio, que lo mide para saber cuántos caben (ui/inicio/medida.js). El pie se monta después que ellos, y con `useRef` no
   // estaría en la primera cuenta.
   const [pie, setPie] = useState(null);
@@ -172,9 +177,9 @@ export default function RuedaDePlatos() {
   });
   // Irse a otra pantalla con la barra, un icono o la casita olvida el aviso que espera. Guardar una rutina también navega, pero no pasa por aquí, y
   // entonces el aviso sí tiene que llegar a su sitio.
-  const elegir = (destino, alLlegar) => nav.empezar(destino, null, { alMoverse: () => { olvidarAviso(); if (alLlegar) alLlegar(); } });
-  // Lo que abre un icono, esté en el inicio, dentro de una carpeta o en una barra.
-  const irAlIcono = (icono) => elegir(destinoDelIcono(icono, menuCompleto, menuSimple));
+  const elegir = (destino, params = null, alLlegar) => nav.empezar(destino, params, { alMoverse: () => { olvidarAviso(); if (alLlegar) alLlegar(); } });
+  // Lo que abre un icono, esté en el inicio, dentro de una carpeta, en una barra o en el buscador; y se apunta, para «Lo más usado».
+  const irAlIcono = (icono) => elegir(destinoDelIcono(icono, menuCompleto, menuSimple), null, () => apuntarIcono(icono));
 
   // Antes que el error de carga: con datos de una versión más nueva, los cargadores también fallan (su lectura no
   // pasa), pero reintentar no lo arreglaría; lo que hace falta es la versión nueva de la app. Los hooks siguen
@@ -263,7 +268,7 @@ export default function RuedaDePlatos() {
   const avisos = { despensa: despensa.alertas.length > 0 };
   // `datos` (el hook): las pantallas que leen comidas de meses que no son el actual ni el anterior los piden con él (R4, S5b).
   const ctx = { marco, data, datos, idioma, premium, entrar, empezar: elegir, irAlIcono, avisos, volverA, params, menuCompleto, menuSimple, catalogo, perfil, peso, despensa, entreno, cuerpo, apariencia, ordenar,
-    irAOrdenar: (que) => elegir(BASE, () => ordenar.entrar(que)) };
+    irAOrdenar: (que) => elegir(BASE, null, () => ordenar.entrar(que)), abrirBuscador: buscador.abrir };
 
   return (
     <Shell enInicio={enInicio} fondo={enInicio ? pintura(apariencia.fondo).background : undefined}>
@@ -271,6 +276,7 @@ export default function RuedaDePlatos() {
         caja={marco.cabecera} titulo={tituloDe(destino)} visita={nav.visita} onInicio={enInicio ? null : () => elegir(BASE)}
         onListo={ordenar.activo ? ordenar.salir : null} explicacion={explicacion} estadoMotor={estadoMotor} idioma={idioma}
       />
+      {enInicio && !ordenar.activo && <BotonBuscar onClick={buscador.abrir} idioma={idioma} />}
 
       {/* Con barra (y con la pastilla del entreno en curso), <main> deja libre abajo lo que ocupan, para que lo último de cada pantalla no quede
           escondido detrás. El inicio pone sus propios márgenes: sus páginas van de lado a lado, y el pie ocupa su sitio. */}
@@ -287,6 +293,8 @@ export default function RuedaDePlatos() {
         <BarraInferior barra={barra} destino={destino} irAlIcono={irAlIcono} avisos={avisos} ordenar={ordenar} premium={premium} perfil={data.perfil} idioma={idioma} />
         <PastillaEntreno entreno={entreno} idioma={idioma} hayBarra={!!barra} enElPie={enInicio} />
       </div>
+
+      {buscador.abierto && <PanelBuscar buscador={buscador} ctx={ctx} />}
 
       <ModalesCatalogo catalogo={catalogo} data={data} idioma={idioma} />
 

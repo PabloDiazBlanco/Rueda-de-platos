@@ -80,10 +80,10 @@ export const PANTALLAS_GENERALES = {
 
   // Ayuda. Desde la ficha de un ejercicio llega con `params: { categoria: "ejercicio",
   // ejercicioId }`, y la pantalla ofrece arriba el correo ya rellenado con ese ejercicio.
-  feedback: ({ idioma, params, entreno, entrar }) => {
+  feedback: ({ idioma, params, entreno, entrar, abrirBuscador }) => {
     const id = params && params.categoria === "ejercicio" ? params.ejercicioId : null;
     const e = id ? entreno.ejercicioDe(id) : null;
-    return <FeedbackView idioma={idioma} ejercicio={id ? { id, nombre: nombreEjercicio(e || id, idioma) } : null} onCompartir={() => entrar("compartir")} />;
+    return <FeedbackView idioma={idioma} ejercicio={id ? { id, nombre: nombreEjercicio(e || id, idioma) } : null} onBuscar={abrirBuscador} onCompartir={() => entrar("compartir")} />;
   },
 
   compartir: ({ idioma }) => <CompartirView idioma={idioma} />,

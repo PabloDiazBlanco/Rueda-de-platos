@@ -468,6 +468,7 @@ en el dispositivo desde el que se elimina, las claves de esa cuenta (las que aca
 | `fooddraft:avisos-estrenar-token` | Se cerró sesión en este navegador: revocar su token antes de volver a usar los avisos | no (es del navegador) |
 | `fooddraft:idioma` | Idioma antes de haber perfil | no |
 | `fooddraft:politica-vista` | La fecha del último cambio de la política de privacidad que este aparato ya ha avisado (`avisarDeLaPolitica`) | no |
+| `fooddraft:mas-usado:<uid>` | Cuántas veces se ha abierto aquí cada icono, por día, de los últimos 14: `{ "2026-12-28": { compra: 3 } }` (`logica/mas-usado.js`; `navegacion.md`, «El buscador»). Período no se apunta. Al cerrar sesión se queda | sí |
 | `fooddraft:menu-en-uso` | El último menú que se ha usado (`completo` o `simple`): de cuál abre Compra la lista | no |
 | `fooddraft:explicaciones-vistas` | Las explicaciones que se han quitado con su ×, por la clave de su texto (`navegacion.md`, «Las explicaciones») | no |
 | `fooddraft:vista-despensa`, `fooddraft:vista-gimnasio`, `fooddraft:capas-gimnasio` | Vistas elegidas | no |

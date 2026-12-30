@@ -18,6 +18,7 @@ export const BASE = "inicio";
 // - `padre`: de quién cuelga. Al abrirla desde un acceso directo o un aviso, su padre queda debajo: así la flecha sale siempre, sin que nadie
 //   tenga que acordarse de ponerla.
 // - `pestana`: las que no cuelgan de ninguna (las **raíces**) dicen qué pestaña resaltan. Las que cuelgan, la de su raíz. Sin ella, no hay barra.
+// - `conDatos`: necesita saber cuál (qué rutina, qué ejercicio) y no se puede abrir sola: el buscador de apps no la ofrece (ui/inicio/indice.js).
 // - `barra`: la del inicio, que no resalta ninguna pestaña: ninguna lleva a él.
 // - `explicacion`: lo que dice su nota, la que se quita con la × y vuelve con el «?» de la cabecera (ui/comun/explicacion.jsx). Las que explican lo
 //   mismo comparten la clave: quitada en una, quitada en todas. Un aviso de salud o de privacidad no va aquí, sino fijo en su pantalla.
@@ -49,11 +50,11 @@ export const DESTINOS_NAV = {
 
   entreno: { titulo: "barra.entrenar", pestana: "entrenar" },
   "entreno-rutinas": { titulo: "barra.rutinas", pestana: "rutinas" },
-  "entreno-rutina": { titulo: "pantalla.rutina", padre: "entreno-rutinas" },
+  "entreno-rutina": { titulo: "pantalla.rutina", padre: "entreno-rutinas", conDatos: true },
   "entreno-ejercicios": { titulo: "barra.ejercicios", pestana: "ejercicios", explicacion: "explicacion.ejercicios" },
-  "entreno-ejercicio": { titulo: "pantalla.ejercicio", padre: "entreno-ejercicios" },
+  "entreno-ejercicio": { titulo: "pantalla.ejercicio", padre: "entreno-ejercicios", conDatos: true },
   "entreno-historial": { titulo: "barra.historial", pestana: "historial" },
-  "entreno-sesion": { titulo: "pantalla.entreno", padre: "entreno-historial" },
+  "entreno-sesion": { titulo: "pantalla.entreno", padre: "entreno-historial", conDatos: true },
   "entreno-progreso": { titulo: "barra.progreso", pestana: "progreso" },
 
   "perfil-peso": { titulo: "barra.peso", pestana: "peso", explicacion: "explicacion.peso" },

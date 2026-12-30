@@ -463,7 +463,8 @@ const enElPaso = (pagina, n) => expect(pagina.getByText(new RegExp(`Paso ${n} de
 // El alta entera por la interfaz, como una cuenta nueva: «Antes de empezar», el asistente de perfil y el cuestionario
 // del catálogo, con lo justo para que el menú tenga de todo (dos proteínas, un carbohidrato, una verdura, una grasa y
 // tostadas en el desayuno y la merienda), y la bienvenida de la primera vez («Vamos allá»). Acaba en la app.
-export async function hacerAlta(pagina) {
+// `enLaBienvenida`: lo que se hace con ella a la vista, antes de cerrarla.
+export async function hacerAlta(pagina, { enLaBienvenida = async () => {} } = {}) {
   await expect(pagina.getByText("Antes de empezar")).toBeVisible({ timeout: ABRE_EN });
   await pagina.getByPlaceholder("Ej: 1995").fill("1990");
   await pagina.getByRole("checkbox", { name: /acepto los términos de uso/ }).check();
@@ -506,6 +507,8 @@ export async function hacerAlta(pagina) {
   await boton(pagina, "Entrar en FoodDraft").click();
 
   // La bienvenida de la primera vez sale cuando el servidor confirma el alta (uno o dos segundos).
+  await expect(boton(pagina, "Vamos allá")).toBeVisible();
+  await enLaBienvenida();
   await boton(pagina, "Vamos allá").click();
   await expect(boton(pagina, "Vamos allá")).toBeHidden();
 }

@@ -5,6 +5,7 @@ import {
   test, expect, crearCuentaVerificada, darPremium, entrar, hacerAlta, enLaApp, irA, abrirCarpeta, casita, icono, boton, estoyEnLaSemana, noCruzarMedianoche,
   leerClave, escribirClave, DATOS, LLEGA_EN, ERRORES_SIN_CONEXION,
 } from "./ayudas-app.mjs";
+import { abierto, campo, panel, resultados } from "./ayudas-buscador.mjs";
 
 const MOVIL = { viewport: { width: 375, height: 812 } };
 const ESTRECHO = { viewport: { width: 320, height: 640 } };
@@ -22,6 +23,10 @@ async function cuentaNueva(aparatos, tamano) {
   await entrar(a, cuenta);
   await hacerAlta(a);
   return { cuenta, a };
+}
+async function abrirBuscador(pagina) {
+  await boton(pagina, "Buscar en la app").press("Enter");
+  await abierto(pagina);
 }
 async function cambiarPerfil(uid, cambios) {
   const datos = await leerClave(uid, DATOS);
@@ -81,6 +86,15 @@ test("Cada icono lleva a su pantalla, con su título y su barra, y la casita vue
   await abrirCarpeta(a, "Cuerpo");
   await expect(boton(a, "Peso, premium")).toBeVisible();
   await a.keyboard.press("Escape");
+  //    Y en el buscador de apps: ¿Qué cocino?, Peso, Cruzados, Constructor y «Apuntar mi peso»; y otra vez ¿Qué cocino?, que está en «Lo más usado» (se ha
+  //    abierto todo una vez, y a igualdad salen los cuatro primeros de la app). También en lo que se encuentra.
+  await abrirBuscador(a);
+  await expect(candados(panel(a))).toHaveCount(6);
+  await expect(boton(panel(a), "¿Qué cocino?, premium")).toHaveCount(2);
+  await campo(a).fill("cocino");
+  await expect(resultados(a).first()).toHaveText("¿Qué cocino?, premiumNutrición");
+  await expect(candados(resultados(a).first())).toHaveCount(1);
+  await a.keyboard.press("Escape");
   await irA(a, "Informes");
   await expect(candados(a.getByRole("navigation"))).toHaveCount(2);
   await expect(candados(a.getByRole("main"))).toHaveCount(1);
@@ -90,8 +104,11 @@ test("Cada icono lleva a su pantalla, con su título y su barra, y la casita vue
   await abrirCarpeta(a, "Cuerpo");
   await expect(boton(a, "Peso")).toBeVisible();
   await a.keyboard.press("Escape");
+  await abrirBuscador(a);
+  await expect(candados(panel(a))).toHaveCount(0);
+  await a.keyboard.press("Escape");
 
-  // 3. El punto rojo: en la carpeta y en su icono, cuando algo de la despensa se ha acabado.
+  // 3. El punto rojo: en la carpeta, en su icono y en el buscador, cuando algo de la despensa se ha acabado.
   await expect(puntos(a)).toHaveCount(0);
   await irA(a, "¿Qué tengo?");
   await boton(a, "Lista").click();
@@ -110,6 +127,12 @@ test("Cada icono lleva a su pantalla, con su título y su barra, y la casita vue
   await expect(puntos(a.getByRole("dialog"))).toHaveCount(1);
   expect(await bordeDe(puntos(a.getByRole("dialog")))).toBe("rgb(246, 242, 230)"); // y el de la hoja, #f6f2e6
   await expect(boton(a, "¿Qué tengo?, hay algo que se acaba")).toBeVisible();
+  await a.keyboard.press("Escape");
+  await abrirBuscador(a);
+  await expect(puntos(panel(a))).toHaveCount(2); // en Nutrición y en «Lo más usado»
+  await campo(a).fill("tengo");
+  await expect(resultados(a).first()).toHaveText("¿Qué tengo?, hay algo que se acabaNutrición");
+  await expect(puntos(resultados(a).first())).toHaveCount(1);
 
   await aparatos.comprobarAlFinal();
 });

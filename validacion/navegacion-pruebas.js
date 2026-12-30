@@ -404,7 +404,7 @@ function casosDeLasTablas(destinos, { DESTINOS_NAV, BARRAS, ICONOS, DE_SERIE, BA
       repetidos: lista([...repetidos(COLOCADOS), ...repetidos(PESTANAS)]),
       sinSitio: lista(CLAVES.filter((c) => !COLOCADOS.includes(c) && !PESTANAS.includes(c) && !ICONOS[c].acceso)), // esos los pone la persona
       sinDibujo: lista(CLAVES.filter((c) => !ICONOS[c].carpeta && !DIBUJOS[ICONOS[c].dibujo])),
-      sinColor: lista(CLAVES.filter((c) => COLOCADOS.includes(c) || ICONOS[c].acceso).filter((c) => !ICONOS[c].carpeta && !COLOR_ICONO[ICONOS[c].dibujo])),
+      sinColor: lista(CLAVES.filter((c) => !ICONOS[c].carpeta && !COLOR_ICONO[ICONOS[c].dibujo])),
       carpetas: lista(CLAVES.filter((c) => ICONOS[c].carpeta)) === lista(Object.keys(DE_SERIE.carpetas)),
     }), { desconocidos: "", repetidos: "", sinSitio: "", sinDibujo: "", sinColor: "", carpetas: true }),
     // Se guardarán en la cuenta (el orden que elija cada persona): cambiar una descolocaría el inicio de quien ya la tenga. Una nueva se añade aquí.
