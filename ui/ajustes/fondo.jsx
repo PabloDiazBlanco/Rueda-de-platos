@@ -54,6 +54,7 @@ function Opcion({ nombre, background, elegida, onClick }) {
           position: "relative", display: "grid", gridTemplateColumns: "repeat(2, 18px)", gap: 7, justifyContent: "center", alignContent: "start", width: "100%",
           height: 126, paddingTop: 34, borderRadius: 13, overflow: "hidden", background, boxShadow: "inset 0 0 0 1px var(--line)",
           outline: elegida ? "3px solid var(--green)" : "none", outlineOffset: 2,
+          forcedColorAdjust: "none", // el contraste alto de Windows pondría los suyos, y las ocho miniaturas saldrían iguales
         }}
       >
         <span style={{ ...banda, top: 0, height: 23 }} />

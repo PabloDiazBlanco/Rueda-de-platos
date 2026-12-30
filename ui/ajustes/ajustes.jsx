@@ -10,7 +10,7 @@ import { useRecordado } from "../comun/recordado.js";
 import { Dibujo } from "../inicio/dibujos.jsx";
 import { Apartado, FilaEntra, Grupo } from "./filas.jsx";
 import { idiomaPuesto } from "./idioma.jsx";
-import { filaDe, indiceEn } from "./indice.js";
+import { filaDe, loQueSeBusca } from "./indice.js";
 import { useCompletarRetirada } from "./periodo.jsx";
 import { ajustesQueHay } from "./que-hay.js";
 
@@ -20,7 +20,7 @@ export function AjustesView({ perfil, aspecto, periodo, entrar, idioma }) {
   const [texto, setTexto] = useRecordado("busqueda", ""); // al volver de un resultado, los demás siguen ahí
   useCompletarRetirada(periodo);
   const buscando = !!texto.trim();
-  const encontrados = buscando ? buscarPorPalabras(texto, indiceEn(idioma, ajustesQueHay(perfil, periodo))) : [];
+  const encontrados = buscando ? buscarPorPalabras(texto, loQueSeBusca(idioma, ajustesQueHay(perfil, periodo))) : [];
   return (
     <Apartado>
       <Buscador texto={texto} onCambio={setTexto} nombre={t(idioma, "ajustes.buscador")} resumen={buscando ? cuantosHay(encontrados.length, CUANTOS, idioma) : ""} />

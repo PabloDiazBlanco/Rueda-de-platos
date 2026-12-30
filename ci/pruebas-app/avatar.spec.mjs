@@ -96,6 +96,8 @@ test("Quien tenía el muñeco de la coleta lo sigue viendo, sin que se guarde na
   await seVeElElegido(enPantalla(a));
   await irA(a, "Ajustes");
   await seVeElElegido(enPantalla(a));
+  await irA(a, "Perfil");
+  await seVeElElegido(enPantalla(a));
 
   // 4. Cambiar otra cosa de la apariencia no lo toca: lo que aquí no se conoce sigue guardado para el aparato que sí lo conoce.
   await irAAjuste(a, "Pantalla de inicio");

@@ -65,6 +65,12 @@ test("El buscador: «kilos» encuentra Peso, entra con la fila a la vista y se c
   await aLaVista(a, "gimnasio");
   await expect(fila(a, "gimnasio")).toBeFocused();
 
+  //    El avatar ya no se cambia aquí, pero se encuentra, y «atrás» vuelve a la búsqueda.
+  await buscar(a, "muñeco", "Tu avatar");
+  await boton(a, "← Ajustes").click();
+  await expect(resultados(a).first()).toHaveText("Tu avatarAjustes › Tu perfil");
+  await buscar(a, "cadena", "Gimnasio habitual");
+
   // 4. Con «reducir movimiento», nada cambia poco a poco.
   const dura = (clave) => fila(a, clave).evaluate((f) => getComputedStyle(f).transitionDuration);
   expect(await dura("gimnasio")).toBe("0s"); // así van las pruebas de la app (playwright.config.mjs)

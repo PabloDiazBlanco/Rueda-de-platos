@@ -118,7 +118,7 @@ export default function RuedaDePlatos() {
   const despensa = useDespensa(data, menuCompleto.menu, datos, menuCompleto.fecha);
   const catalogo = useCatalogo(datos);
   const apariencia = useApariencia(datos);
-  const perfil = usePerfil(datos, { alCrear: apariencia.guardarAspectoDeSerie });
+  const perfil = usePerfil(datos, { alCrear: apariencia.estrenarAspecto });
   const peso = usePeso(datos);
   const entreno = useEntreno(data, apariencia.aspecto);
   const cuerpo = useCuerpo();

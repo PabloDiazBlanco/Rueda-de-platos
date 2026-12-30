@@ -18,7 +18,8 @@
 // 4. **Cada dato que cambia lleva el sello de la operación** (sincro-sellos.js) y solo se cambia si la operación es más
 //    nueva que el sello que tiene.
 // 5. **Toda operación deja marca de lo que ha hecho** (un sello, también al quitar). Es lo que permite saber, mirando una
-//    foto del servidor, si ya la contiene: si aplicarla otra vez no cambia nada, ya está (§5.7).
+//    foto del servidor, si ya la contiene: si aplicarla otra vez no cambia nada, ya está (§5.7). `estrenarAspecto` no deja
+//    sello: su marca es el propio muñeco que pone, que nada quita (logica/apariencia-operaciones.js, con el porqué).
 // 6. **Respeta las versiones**: nunca baja una `version` y conserva los campos que no conoce.
 // 7. **Nunca se quita ni cambia de significado**: la cola puede tener operaciones de otra versión de la app. Si hay que
 //    cambiar una, se crea otra con otro nombre.

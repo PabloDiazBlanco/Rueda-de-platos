@@ -125,6 +125,7 @@ import { gruposApariencia } from "./apariencia-pruebas.js";
 import { gruposFondos } from "./fondos-pruebas.js";
 import { gruposAvatar } from "./avatar-pruebas.js";
 import { gruposElegirAvatar } from "./avatar-elegir-pruebas.js";
+import { gruposEstrenarAvatar } from "./avatar-estreno-pruebas.js";
 import { gruposVentanas } from "./ventanas-pruebas.js";
 import { gruposOrdenar } from "./ordenar-pruebas.js";
 import { gruposBuscador } from "./buscador-pruebas.js";
@@ -1644,6 +1645,7 @@ export function crearGrupos(mod, carga) {
     ...gruposFondos(mod),
     ...gruposAvatar(mod),
     ...gruposElegirAvatar(mod),
+    ...gruposEstrenarAvatar(),
     ...gruposVentanas(),
     ...gruposOrdenar(),
     ...gruposBuscador(),

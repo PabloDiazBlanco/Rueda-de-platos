@@ -1,8 +1,9 @@
 // Elegir el muñeco en «Tu avatar» (ui/avatar/editor.jsx; documentacion/fitdraft-gimnasio.md, «El muñeco»): se ve en el momento, en el gimnasio, al recargar y en
-// el otro aparato; sin conexión y los dos a la vez; el alta no pregunta por él; y la pantalla, en estrecho y con la letra grande. Lo que se guarda en cada caso,
-// en validacion/avatar-elegir-pruebas.js; el de quien ya tenía uno, en avatar.spec.mjs.
+// el otro aparato; sin conexión y los dos a la vez; el alta no pregunta por él; el de serie, que se guarda con el perfil, cede ante uno elegido; y la pantalla, en
+// estrecho, con la letra grande y con el contraste alto. Lo que se guarda en cada caso, en validacion/avatar-elegir-pruebas.js y avatar-estreno-pruebas.js; el
+// de quien ya tenía uno, en avatar.spec.mjs.
 import {
-  test, expect, crearCuentaVerificada, cuentaEnDosAparatos, cuentaNueva, dejarListaSinConexion, enLaApp, entrar, irA, boton, campo,
+  test, expect, crearCuentaVerificada, cuentaEnDosAparatos, cuentaNueva, dejarListaSinConexion, enLaApp, entrar, irA, irAAjuste, boton, campo,
   leerClave, escribirClave, pendientesEnLaCola, DATOS, LLEGA_EN, ABRE_EN, ERRORES_SIN_CONEXION, MUNECO_DE_SERIE,
 } from "./ayudas-app.mjs";
 import { enPantalla, elegido, seVe } from "./ayudas-avatar.mjs";
@@ -119,6 +120,81 @@ test("El alta no pregunta por el avatar; y quien la salta sigue con el mismo cua
   await irA(a, "Entrenar");
   await seVe(enPantalla(a), MUNECO_DE_SERIE);
 
+  await aparatos.comprobarAlFinal();
+});
+
+test("Si se eligió uno en un aparato, crear el perfil en el otro, sin conexión y sin saberlo, no lo cambia por el de serie", async ({ aparatos }) => {
+  const { cuenta, A, a, b } = await cuentaEnDosAparatos(aparatos);
+  // La cuenta de quien se saltó el alta: sin perfil y sin muñeco guardado.
+  const { perfil, objetivos, apariencia, _sellos, ...saltada } = await leerClave(cuenta.uid, DATOS);
+  expect([!!perfil, !!objetivos, !!apariencia, !!_sellos, saltada.perfilOnboardingDone]).toEqual([true, true, true, true, true]);
+  await escribirClave(cuenta.uid, DATOS, saltada);
+  await dejarListaSinConexion(a);
+  await irA(a, "Tus datos");
+  await expect(campo(a, "Altura")).toHaveValue("", { timeout: LLEGA_EN });
+  await A.conConexion(false);
+
+  await irA(b, "Avatar");
+  await seVe(elegido(b), MUNECO_DE_SERIE);
+  await tocar(b, "Cresta");
+  const suyo = { ...MUNECO_DE_SERIE, corte: "cresta" };
+  await seGuarda(cuenta, suyo);
+
+  // En A se sigue viendo el de serie, que es el que sale con el perfil.
+  await a.getByRole("button", { name: "Mujer", exact: true }).click();
+  await campo(a, "Año de nacimiento").fill("1990");
+  await campo(a, "Altura").fill("170");
+  await campo(a, "Peso").fill("65");
+  await tocar(a, "Guardar cambios");
+  await expect(a.getByText(/^Perfil actualizado/)).toBeVisible();
+  await irA(a, "Avatar");
+  await seVe(elegido(a), MUNECO_DE_SERIE);
+  expect((await pendientesEnLaCola(a)).map((c) => c.op)).toEqual(["editarPerfil", "estrenarAspecto"]);
+
+  await A.conConexion(true);
+  await expect.poll(async () => ((await leerClave(cuenta.uid, DATOS)).perfil || {}).altura, { timeout: LLEGA_EN }).toBe(170);
+  await seVe(elegido(a), suyo);
+  await expect.poll(() => pendientesEnLaCola(a), { timeout: LLEGA_EN }).toEqual([]);
+  await seVe(elegido(b), suyo);
+  expect(await aspecto(cuenta)).toEqual(suyo);
+  await aparatos.comprobarAlFinal({ admitidos: { A: ERRORES_SIN_CONEXION } });
+});
+
+test("Con el contraste alto de Windows se ven los colores y los fondos; y con el teclado, en qué color se está, también en el negro", async ({ aparatos }) => {
+  const { a } = await cuentaNueva(aparatos);
+  await a.emulateMedia({ forcedColors: "active" });
+  // Cuántos colores distintos se ven en el centro de cada cosa que se elige, mirando la pantalla pintada: el estilo diría el suyo aunque no se viera.
+  const distintos = async (cosas) => {
+    const vistos = new Set();
+    for (const cosa of await cosas.all()) {
+      await cosa.scrollIntoViewIfNeeded();
+      const { x, y, width, height } = await cosa.boundingBox();
+      vistos.add((await a.screenshot({ clip: { x: x + width / 2 - 2, y: y + height / 2 - 2, width: 4, height: 4 } })).toString("base64"));
+    }
+    return vistos.size;
+  };
+  const opciones = (nombre) => enPantalla(a).getByRole("group", { name: nombre, exact: true }).getByRole("button");
+  await irA(a, "Avatar");
+  await tocar(a, "Piel");
+  expect(await distintos(opciones("Piel"))).toBe(6);
+  await tocar(a, "Ropa");
+  expect(await distintos(opciones("Color de la ropa"))).toBe(6);
+  await tocar(a, "Color");
+  expect(await distintos(opciones("Color"))).toBe(8);
+
+  // El marco es de dos colores, el oscuro y el blanco. Con el ratón no sale.
+  const marco = () => boton(a, "Pelo negro").evaluate((e) => { const { content, outlineStyle, boxShadow } = getComputedStyle(e, "::before"); return content === "none" ? "no hay" : `${outlineStyle}, ${boxShadow !== "none"}`; });
+  expect(await marco()).toBe("no hay");
+  await boton(a, "Color").focus();
+  await a.keyboard.press("Tab"); // Cara
+  await a.keyboard.press("Tab"); // Ropa
+  await a.keyboard.press("Tab");
+  await expect(boton(a, "Pelo negro")).toBeFocused();
+  expect(await marco()).toBe("solid, true");
+
+  await irAAjuste(a, "Pantalla de inicio");
+  await boton(a, /^Fondo/).click();
+  expect(await distintos(opciones("Fondo").locator("> :first-child"))).toBe(8);
   await aparatos.comprobarAlFinal();
 });
 

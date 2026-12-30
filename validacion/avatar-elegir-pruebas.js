@@ -1,16 +1,15 @@
-// Casos de cambiar el muñeco: qué se guarda al tocar cada cosa (logica/avatar.js y logica/apariencia-operaciones.js), qué pasa con dos aparatos, cuándo se
-// guarda el de serie (ui/estado/perfil.js) y la pantalla para elegirlo (ui/avatar/editor.jsx). Los importa validacion/tests.js. No forma parte de la app. Los
-// valores esperados, a mano. Las opciones y los dibujos, en avatar-pruebas.js; lo que pide un navegador, en ci/pruebas-app/avatar.spec.mjs.
+// Casos de cambiar el muñeco: qué se guarda al tocar cada cosa (logica/avatar.js y logica/apariencia-operaciones.js), qué pasa con dos aparatos
+// y la pantalla para elegirlo (ui/avatar/editor.jsx). Los importa validacion/tests.js. No forma parte de la app. Los valores esperados, a mano. Las opciones y
+// los dibujos, en avatar-pruebas.js; el de quien estrena perfil, en avatar-estreno-pruebas.js; lo que pide un navegador, en ci/pruebas-app/avatar*.spec.mjs.
 import React from "react";
-import { aparienciaDe, opApariencia, opAspecto, opAspectoDeSerie } from "apariencia-operaciones";
-import { aspectoCon, aspectoPuesto, conCosaDeLaCara, DE_SERIE, desdeElAntiguo, formaDeAspecto, OPCIONES } from "avatar";
+import { aparienciaDe, opApariencia, opAspecto } from "apariencia-operaciones";
+import { aspectoCon, conCosaDeLaCara, desdeElAntiguo, formaDeAspecto, OPCIONES } from "avatar";
 import { CLAVE_DATOS } from "datos-operaciones";
 import { construirExportacion } from "exportacion";
 import { IDIOMAS_DISPONIBLES, tSinCortes } from "i18n";
 import { aplicarOperacion } from "sincro-operaciones";
 import { registroDeLaApp } from "sincro-registro";
 import { congelar } from "sincro-sellos";
-import { usePerfil } from "../ui/estado/perfil.js";
 import { dosAparatos, hacer, valor } from "./apariencia-pruebas.js";
 import { caso, pintar } from "./navegacion-pruebas.js";
 import { canon, estadosCola, json, T0 } from "./sincro-pruebas.js";
@@ -90,13 +89,6 @@ const casosDeLaOperacion = [
     elegido: canon({ nombre: "editarApariencia", args: { cambios: { aspecto: { ...ANA, corte: "corto" } } } }),
     sinPerfil: "morena corto rizado negro [gafas] sudadera verde", sinDatos: "morena corto rizado negro [gafas] sudadera verde", igual: null,
   }),
-  caso("Al estrenar el perfil se guarda el de serie, si es el que se ve porque no hay otro", () => ({
-    nada: canon(opAspectoDeSerie({ perfil: { sexo: "mujer" } })), quitado: linea(opAspectoDeSerie({ perfil: {}, apariencia: { aspecto: null } }).args.cambios.aspecto), raro: linea(opAspectoDeSerie({ perfil: { avatar: "robot" } }).args.cambios.aspecto),
-    elegido: opAspectoDeSerie({ perfil: {}, apariencia: { aspecto: ANA } }), igualAlDeSerie: opAspectoDeSerie({ perfil: {}, apariencia: { aspecto: { ...DE_SERIE } } }), deAntes: opAspectoDeSerie({ perfil: { avatar: "mujer" } }),
-  }), {
-    nada: canon({ nombre: "editarApariencia", args: { cambios: { aspecto: { piel: "morena", corte: "media-melena", tipo: "rizado", colorPelo: "negro", cara: ["gafas"], ropa: "sudadera", colorRopa: "verde" } } } }),
-    quitado: "morena media-melena rizado negro [gafas] sudadera verde", raro: "morena media-melena rizado negro [gafas] sudadera verde", elegido: null, igualAlDeSerie: null, deAntes: null,
-  }),
   caso("Al descargar los datos sale tal cual", () => json(construirExportacion({ ahora: T0, datos: guardar(DEL_FUTURO) }).datos.apariencia), json({ aspecto: DEL_FUTURO })),
 ];
 
@@ -129,46 +121,20 @@ const casosConDosAparatos = [
     await mundo.avanzar(10000);
     return { enCola, escritas: escritas(), nube: loDe(nube.doc(D)), elDeAntes: nube.doc(D).perfil.avatar };
   }, { enCola: "editarApariencia:pendiente", escritas: 1, nube: "clara mono liso azul [gafas] camiseta verde", elDeAntes: "mujer" }),
-  // Lo que hace la app de antes en cuanto escribe algo: pone en `perfil.avatar` el que le parece por el sexo. Por eso se guarda el de serie al estrenar el perfil.
-  caso("Aunque una copia vieja de la app ponga después un `perfil.avatar`, se sigue viendo el de serie que se guardó", () => {
-    const op = opAspectoDeSerie(DOC), { aspecto } = op.args.cambios;
-    return { conEl: linea(aspectoPuesto(aspecto, "mujer")), sinEl: linea(aspectoPuesto(undefined, "mujer")) };
-  }, { conEl: "morena media-melena rizado negro [gafas] sudadera verde", sinEl: "clara coleta liso negro [] camiseta verde" }),
-];
-
-// ---------- Cuándo se estrena el perfil ----------
-// `perfil`: el que hay antes. Devuelve cuántas veces se ha pedido guardar el muñeco, y detrás de qué.
-async function alHacer(perfil, resultado, que) {
-  const hecho = [];
-  const datos = { actual: () => ({ ...DOC, perfil }), hacer: (nombre) => { hecho.push(nombre); return resultado; }, apuntarDecisiones: () => {} };
-  let devuelto = null;
-  function Usa() {
-    const acciones = usePerfil(datos, { alCrear: () => hecho.push("muñeco") });
-    React.useEffect(() => { devuelto = que(acciones); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-    return null;
-  }
-  await pintar(React.createElement(Usa));
-  return `${hecho.join(" ")} | ${devuelto}`;
-}
-const NUEVO = { nombre: "Ana", sexo: "mujer" };
-const casosDelEstreno = [
-  caso("El muñeco se guarda detrás del perfil que se estrena, y solo si el perfil se ha guardado", async () => ({
-    alta: await alHacer(null, "aplicada", (p) => p.guardarPerfilInicial(NUEVO)), otroAparato: await alHacer(null, "descartada", (p) => p.guardarPerfilInicial(NUEVO)),
-    altaSaltada: await alHacer(null, "aplicada", (p) => p.savePerfil(NUEVO, null)), sinPoder: await alHacer(null, "bloqueado", (p) => p.savePerfil(NUEVO, null)),
-    yaHabia: await alHacer({ nombre: "A" }, "aplicada", (p) => p.savePerfil(NUEVO, { nombre: "A" })), sinCambios: await alHacer(NUEVO, "aplicada", (p) => p.savePerfil(NUEVO, NUEVO)),
-    saltar: await alHacer(null, "aplicada", (p) => p.skipPerfil()),
-  }), {
-    alta: "guardarPerfilInicial muñeco | aplicada", otroAparato: "guardarPerfilInicial | descartada", altaSaltada: "editarPerfil muñeco | aplicada", sinPoder: "editarPerfil | bloqueado",
-    yaHabia: "editarPerfil | aplicada", sinCambios: " | hecha", saltar: "saltarPerfil | aplicada",
-  }),
 ];
 
 // ---------- La pantalla ----------
 const CUANTAS = { piel: "6", corte: "8", tipo: "4", colorPelo: "8", cara: "8", ropa: "4 6" };
-// La pantalla pintada con ese aspecto. `probar(tocar, caja, mandado)`: tocar un botón por su nombre, y lo último que ha mandado guardar.
-function enLaPantalla(Pantalla, aspecto, idioma, probar) {
+// La pantalla pintada con ese aspecto. `probar(tocar, caja, mandado)`: tocar un botón por su nombre, y lo último que ha mandado guardar. Con `aplica`, lo que
+// manda se ve puesto, como en la app.
+function enLaPantalla(Pantalla, deEntrada, idioma, probar, { aplica = false } = {}) {
   const mandado = [];
-  const pantalla = () => React.createElement(Pantalla, { destino: "avatar", ctx: { idioma, apariencia: { aspecto, cambiarAspecto: (cambios) => mandado.push(cambios) } } });
+  let aspecto = deEntrada;
+  const cambiarAspecto = (cambios) => {
+    mandado.push(cambios);
+    if (aplica) aspecto = { ...aspecto, ...cambios };
+  };
+  const pantalla = () => React.createElement(Pantalla, { destino: "avatar", ctx: { idioma, apariencia: { aspecto, cambiarAspecto } } });
   return pintar(pantalla(), async (repintar, caja) => {
     const nombreDe = (boton) => boton.getAttribute("aria-label") || boton.textContent;
     const tocar = async (nombre) => {
@@ -208,6 +174,24 @@ const casosDeLaPantalla = ({ Pantalla }) => [
     await tocar("Cresta");
     return { antes, despues, luego: dice(), entero: formaDeAspecto(mandado[0]) && Object.keys(mandado[0]).join(" ") === Object.keys(OPCIONES).join(" ") };
   }), { antes: "", despues: "Piel oscura, Trenzas, Afro, Pelo azul, Pecas, Tirantes, Ropa morada", luego: "", entero: true }),
+  // El sorteo siempre igual: con 0 sale la primera de cada lista (rapado) y con 0,3, la tercera de los cortes (media melena).
+  caso("Si «Al azar» rapa a quien estaba en el tipo, pasa al corte y se queda ahí; en otro apartado, no se mueve", async () => {
+    const enCual = (apartado) => enLaPantalla(Pantalla, ANA, "es", async ({ tocar, grupos, nombreDe }) => {
+      const deVerdad = Math.random, visto = [];
+      try {
+        await tocar(apartado);
+        for (const sale of [0, 0.3]) {
+          Math.random = () => sale;
+          await tocar("Al azar");
+          visto.push(nombreDe(grupos()[0].find((b) => b.getAttribute("aria-pressed") === "true")));
+        }
+      } finally {
+        Math.random = deVerdad;
+      }
+      return visto.join(" ");
+    }, { aplica: true });
+    return { tipo: await enCual("Tipo"), piel: await enCual("Piel") };
+  }, { tipo: "Corte Corte", piel: "Piel Piel" }),
   caso("Con el rapado no sale el apartado del tipo, ni se dice; y si se estaba en él, se ven los cortes", async () => {
     const apartados = (aspecto) => enLaPantalla(Pantalla, aspecto, "es", ({ grupos, nombreDe, caja }) => `${grupos()[0].map(nombreDe).join(" ")} | ${caja.querySelector('[role="img"]').getAttribute("aria-label")}`);
     return { rapado: await apartados({ ...ANA, corte: "rapado" }), conPelo: await apartados(ANA) };
@@ -222,4 +206,4 @@ const casosDeLaPantalla = ({ Pantalla }) => [
   }), { arriba: true, opciones: false, dibujos: 8, guardado: 0 }),
 ];
 
-export const gruposElegirAvatar = (mod) => [{ grupo: "Elegir el muñeco", casos: [...casosDeLoQueSeGuarda, ...casosDeLaOperacion, ...casosConDosAparatos, ...casosDelEstreno, ...casosDeLaPantalla(mod)] }];
+export const gruposElegirAvatar = (mod) => [{ grupo: "Elegir el muñeco", casos: [...casosDeLoQueSeGuarda, ...casosDeLaOperacion, ...casosConDosAparatos, ...casosDeLaPantalla(mod)] }];

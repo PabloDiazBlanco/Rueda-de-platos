@@ -1,5 +1,5 @@
 // ---------- ui/ajustes/indice.js ----------
-// Lo que encuentra el buscador de Ajustes: cada ajuste, en qué apartado está y cómo se llama. Las otras palabras con las que se le busca están en
+// Lo que encuentra el buscador de Ajustes: cada ajuste, en qué apartado está y cómo se llama, y el avatar. Las otras palabras con las que se le busca están en
 // los textos, `ajustes.buscar.<clave>`. Sin JSX, para que validacion/ (grupo «Ajustes») compruebe que cada uno sale de verdad en su apartado, con
 // ese nombre, y que ninguna fila se queda fuera.
 import { t, IDIOMAS_DISPONIBLES } from "i18n";
@@ -70,3 +70,10 @@ export const indiceEn = (idioma, hay) =>
     .map(([clave, { en, textoKey }]) => ({
       clave, destino: en, etiqueta: t(idioma, textoKey), apartado: camino(en).map((d) => t(idioma, tituloDe(d))).join(" › "), otras: otrasDe(idioma, clave, en),
     }));
+
+// Lo que encuentra el de Ajustes: además, el avatar. No es un ajuste, pero hasta la app de diciembre de 2026 se cambiaba aquí, y aquí volverá quien lo busque.
+// Va delante, porque «muñeco» encuentra también el paseo por el gimnasio. El buscador de apps no lo necesita: ya tiene su icono.
+export const loQueSeBusca = (idioma, hay) => [
+  { clave: "avatar", destino: "avatar", etiqueta: t(idioma, "avatar.titulo"), apartado: t(idioma, "ajustes.tuPerfil"), otras: t(idioma, "buscar.avatar") },
+  ...indiceEn(idioma, hay),
+];

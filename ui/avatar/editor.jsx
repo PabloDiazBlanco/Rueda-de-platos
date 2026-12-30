@@ -34,13 +34,19 @@ export function AvatarView({ apariencia, idioma }) {
     setRecienSorteado(sorteado);
     cambiarAspecto(cambios);
   };
+  const sortear = () => {
+    const nuevo = alAzar(Math.random);
+    // Si estaba en el tipo y sale rapado, pasa al corte y se queda ahí. Si no, al tocar otra vez volvería al tipo, y parecería un parpadeo.
+    if (apartado === "tipo" && !tieneTipo(nuevo.corte)) setElegido("corte");
+    cambiar(nuevo, true);
+  };
   return (
     <div style={{ maxWidth: 480, fontFamily: FUENTE_TEXTO, color: "var(--ink)" }}>
       <div style={{ position: "relative", marginBottom: 12 }}>
         <div role="img" aria-label={`${t(idioma, "avatar.titulo")}: ${comoEs(aspecto, idioma)}`} style={estiloEscenario}>
           <Encuadrado aspecto={aspecto} que="entero" alto={196} />
         </div>
-        <button type="button" onClick={() => cambiar(alAzar(Math.random), true)} style={estiloAlAzar}>{t(idioma, "avatar.alAzar")}</button>
+        <button type="button" onClick={sortear} style={estiloAlAzar}>{t(idioma, "avatar.alAzar")}</button>
       </div>
       {/* Con las demás, el botón que se ha tocado ya dice que está puesto. Con «Al azar» cambia todo, y sin esto un lector de pantalla no diría nada. */}
       <p role="status" style={SOLO_LECTOR}>{recienSorteado ? comoEs(aspecto, idioma) : ""}</p>
@@ -95,11 +101,20 @@ function Tarjetas({ campo, encuadre, aspecto, cambiar, idioma }) {
 function Colores({ campo, colorDe, aspecto, cambiar, idioma }) {
   return (
     <div role="group" aria-label={t(idioma, "avatar.apartado." + campo)} style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 14, padding: "14px 4px" }}>
+      {/* Con el teclado, en cuál se está: un marco oscuro y blanco por dentro, como el de los fondos (ui/ajustes/fondo.jsx). Uno solo no se vería sobre
+          el pelo negro o la piel muy clara, y por fuera está el borde del elegido. */}
+      <style>{`
+        .color-avatar:focus-visible { outline: none; }
+        .color-avatar:focus-visible::before {
+          content: ""; position: absolute; inset: 0; border-radius: 50%;
+          outline: 3px solid var(--ink); outline-offset: -3px; box-shadow: inset 0 0 0 5px var(--card);
+        }
+      `}</style>
       {OPCIONES[campo].map((opcion) => {
         const puesto = aspecto[campo] === opcion;
         return (
           <button
-            key={opcion} type="button" aria-pressed={puesto} aria-label={nombreDe(campo, opcion, idioma)} onClick={() => cambiar({ [campo]: opcion })}
+            key={opcion} type="button" className="color-avatar" aria-pressed={puesto} aria-label={nombreDe(campo, opcion, idioma)} onClick={() => cambiar({ [campo]: opcion })}
             style={{ ...estiloColor, background: colorDe(opcion), boxShadow: `0 0 0 3px var(--card), 0 0 0 ${puesto ? "6px var(--green)" : "4px var(--line)"}` }}
           >
             {puesto && <Marca style={{ right: -6, bottom: -6 }} />}
@@ -138,7 +153,8 @@ const estiloTarjeta = (puesta) => ({
   background: puesta ? "var(--green-soft)" : "var(--card)", boxShadow: puesta ? "inset 0 0 0 2.5px var(--green)" : "inset 0 0 0 1px var(--line)",
   color: puesta ? "var(--green-dark)" : "var(--ink)", fontSize: "inherit", fontWeight: 700, lineHeight: 1.2,
 });
-const estiloColor = { position: "relative", width: 44, height: 44, padding: 0, border: "none", borderRadius: "50%" };
+// `forcedColorAdjust`: el contraste alto de Windows cambia los colores de los botones por los suyos, y aquí el color es lo que se elige.
+const estiloColor = { position: "relative", width: 44, height: 44, padding: 0, border: "none", borderRadius: "50%", forcedColorAdjust: "none" };
 const estiloMarca = {
   position: "absolute", display: "grid", placeItems: "center", width: 18, height: 18, borderRadius: "50%", background: "var(--green)", color: "#fff", boxShadow: "0 0 0 2px var(--card)",
 };

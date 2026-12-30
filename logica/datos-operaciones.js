@@ -22,7 +22,7 @@
 // - **crear y editar son distintas**: editar lleva solo los campos que la persona ha cambiado (`cambios`, y en
 //   `quitar` los que ha dejado vacíos), cada uno con su sello, y se descarta si lo editado ya no existe (D-R4-2);
 // - **toda operación deja marca**, también al quitar (el sello se queda): es lo que deja saber, mirando una foto del
-//   servidor, si ya la contiene (§5.7).
+//   servidor, si ya la contiene (§5.7). La excepción, `estrenarAspecto`, está en logica/apariencia-operaciones.js.
 //
 // **Desde S2b, data-v1 va por el motor**: está en el registro de la app (logica/sincro-registro.js), `useDatos`
 // (ui/estado/datos.js) lo carga con la escucha y ya no lo guarda entero, y los cuatro hooks mandan solo estas

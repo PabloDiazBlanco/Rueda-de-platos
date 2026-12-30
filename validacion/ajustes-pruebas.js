@@ -6,7 +6,7 @@ import { DE_SERIE } from "avatar";
 import { buscarPorPalabras } from "buscar-por-palabras";
 import { AJUSTES_POR_DEFECTO } from "entreno-almacen";
 import { clavesDeIdioma, t } from "i18n";
-import { AJUSTES, filaDe, indiceEn } from "../ui/ajustes/indice.js";
+import { AJUSTES, filaDe, indiceEn, loQueSeBusca } from "../ui/ajustes/indice.js";
 import { antepasadosDe, tituloDe } from "../ui/marco/navegacion.js";
 import { caso, pintar } from "./navegacion-pruebas.js";
 
@@ -112,6 +112,18 @@ const casosDelIndice = ({ Pantalla }) => [
     gl: ["fondo", "papel tapiz", "debuxiños", "restablecer"], eu: ["atzeko planoa", "horma papera", "marrazkitxoak", "berrezarri"],
   }).map(([idioma, palabras]) => [idioma, palabras.map((p) => primero(idioma, p)).join(" ")])),
   Object.fromEntries(["es", "en", "ca", "gl", "eu"].map((idioma) => [idioma, "fondo fondo dibujos volver-al-principio"]))),
+  // Se cambiaba aquí hasta esta versión de la app. «Muñeco» encuentra también el del paseo por el gimnasio, que va detrás.
+  caso("El avatar se encuentra también desde aquí, aunque no sea un ajuste, en los cinco idiomas", () => Object.fromEntries(Object.entries({
+    es: ["avatar", "muñeco", "pelo"], en: ["avatar", "character", "hair"], ca: ["avatar", "ninot", "cabell"], gl: ["avatar", "boneco", "pelo"], eu: ["avatarra", "panpina", "ilea"],
+  }).map(([idioma, palabras]) => [idioma, palabras.map((palabra) => {
+    const { clave, destino, etiqueta, apartado } = buscarPorPalabras(palabra, loQueSeBusca(idioma, TODO))[0];
+    return [clave, destino, etiqueta, apartado].join(" | ");
+  }).filter((sale, i, todas) => todas.indexOf(sale) === i).join(" / ")])), {
+    es: "avatar | avatar | Tu avatar | Tu perfil", en: "avatar | avatar | Your avatar | Your profile", ca: "avatar | avatar | El teu avatar | El teu perfil",
+    gl: "avatar | avatar | O teu avatar | O teu perfil", eu: "avatar | avatar | Zure avatarra | Zure profila",
+  }),
+  caso("Y no les quita el sitio a los ajustes: lo demás se encuentra igual", () => ["peso", "dibujitos", "pe", "paseo", "fondo", "color"].map((p) => buscarPorPalabras(p, loQueSeBusca("es", TODO))[0].clave).join(" "),
+    "peso dibujos peso paseo fondo fondo"),
   // El texto exacto de cada fila, sin contar su valor («Español»): encuentra todo lo de su apartado, también lo que está una pantalla más adentro.
   caso("Cada apartado se encuentra por lo que dice su fila, en los cinco idiomas", () => ["es", "en", "ca", "gl", "eu"].flatMap((idioma) =>
     [...new Set(Object.values(AJUSTES).map((a) => a.en))].filter((destino) => {

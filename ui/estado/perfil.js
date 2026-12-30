@@ -15,9 +15,10 @@ const deHoy = () => {
   return { anio: hoy.getFullYear(), fecha: fechaISO(hoy) };
 };
 
-// `alCrear`: qué hacer cuando la cuenta estrena perfil, que es guardar su muñeco (app.jsx; logica/apariencia-operaciones.js, `opAspectoDeSerie`). Se
+// `alCrear`: qué hacer cuando la cuenta estrena perfil, que es guardar su muñeco (app.jsx; logica/apariencia-operaciones.js, `estrenarAspecto`). Se
 // estrena al acabar el asistente del alta o, si se saltó, la primera vez que se guarda algo en Perfil. Va en otra operación, detrás de la del perfil, y no
-// dentro de `guardarPerfilInicial`: esa ya está publicada, y una copia vieja de la app la aplicaría a su manera.
+// dentro de `guardarPerfilInicial`: esa ya está publicada, y una copia vieja de la app la aplicaría a su manera. Sin conexión, «aplicada» es solo aquí: si
+// otro aparato ya puso un perfil, esta se descarta al llegar. Por eso es la del muñeco la que mira, al llegar también, si ya hay otro.
 export function usePerfil(datos, { alCrear }) {
   const hacer = (o) => (o ? datos.hacer(o.nombre, o.args) : "hecha");
   const siSeEstrena = (resultado) => {
