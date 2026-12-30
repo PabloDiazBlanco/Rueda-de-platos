@@ -6,7 +6,7 @@
 // Con rizos el pelo son muchas bolas (hasta treinta), pero van juntas en un solo trazo: el muñeco se mueve en cada fotograma del gimnasio, y así el navegador
 // lleva dos piezas y no treinta. Para que al juntarlas no queden huecos donde se pisan, **todos los contornos van en el sentido de las agujas del reloj**.
 import React from "react";
-import { DETALLE } from "./tema.js";
+import { DETALLE, fuerzaDelRapado } from "./tema.js";
 
 // ---------- Las piezas de un trazo ----------
 const n = (v) => Math.round(v * 100) / 100;
@@ -74,8 +74,8 @@ const goma = (x, y, ancho, alto) => ({ x, y, width: ancho, height: alto, rx: Mat
 
 // Cada corte: con el tipo y sus rizos, lo que va detrás, lo que va delante y las gomas.
 const CORTES = {
-  // Sigue el borde de la cabeza y deja ver la piel: pelo de unos milímetros.
-  rapado: () => ({ detras: "", delante: "M-8.57-30.7A8.6 8.6 0 0 1 8.57-30.7Q6-35.8 0-35.8Q-6-35.8-8.57-30.7Z", fuerza: 0.55 }),
+  // Sigue el borde de la cabeza y deja ver la piel (cuánta, en tema.js, «El rapado»): pelo de unos milímetros.
+  rapado: () => ({ detras: "", delante: "M-8.57-30.7A8.6 8.6 0 0 1 8.57-30.7Q6-35.8 0-35.8Q-6-35.8-8.57-30.7Z", dejaVerLaPiel: true }),
   corto: (tipo, rizo) => casquete(FLEQUILLO_RECTO, rizo),
   "media-melena": (tipo, rizo) => conDetras(casquete(FLEQUILLO_DE_LADO, rizo), caida(-20.5, tipo, rizo)),
   melena: (tipo, rizo) => conDetras(casquete(FLEQUILLO_DE_LADO, rizo), caida(-13.5, tipo, rizo)),
@@ -99,9 +99,9 @@ export function peinadoDe(corte, tipo) {
 
 export const PeloDeDetras = ({ peinado, tono }) => (peinado.detras ? <path d={peinado.detras} fill={tono} /> : null);
 
-export const PeloDeDelante = ({ peinado, tono }) => (
+export const PeloDeDelante = ({ peinado, tono, colorPelo, piel }) => (
   <>
-    <path d={peinado.delante} fill={tono} opacity={peinado.fuerza} />
+    <path d={peinado.delante} fill={tono} opacity={peinado.dejaVerLaPiel ? fuerzaDelRapado(colorPelo, piel) : undefined} />
     {(peinado.gomas || []).map((medidas) => <rect key={medidas.x} {...medidas} fill={DETALLE.goma} />)}
   </>
 );

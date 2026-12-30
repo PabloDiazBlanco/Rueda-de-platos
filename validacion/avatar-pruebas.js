@@ -3,7 +3,9 @@
 import React from "react";
 import { OPCIONES, DE_SERIE, alAzar, aspectoPuesto, desdeElAntiguo, esElDeAntes, normalizar, tieneTipo } from "avatar";
 import { congelar } from "sincro-sellos";
-import { DE_ANTES, PECAS, PELO, PIEL, ROPA, tonoDePelo } from "../ui/avatar/tema.js";
+import { DETALLE, DE_ANTES, PECAS, PELO, PIEL, ROPA, tonoDePelo } from "../ui/avatar/tema.js";
+import { useApariencia } from "../ui/estado/apariencia.js";
+import { DIBUJO_DE_ANTES, piezasDe } from "./avatar-de-antes.js";
 import { caso, pintar } from "./navegacion-pruebas.js";
 import { json } from "./sincro-pruebas.js";
 
@@ -110,13 +112,31 @@ const dibujo = (svg) => svg.innerHTML;
 const distintos = async (Pantalla, aspectos) => new Set(await pintados(Pantalla, aspectos, dibujo)).size;
 
 const PEINADOS = OPCIONES.corte.flatMap((corte) => OPCIONES.tipo.map((tipo) => ({ ...LISO, corte, tipo })));
-// ¿Hay pelo en ese punto? `cual`: «delante» o «detras». Se pregunta al navegador, que rellena el trazo como al pintarlo.
+// ¿Hay pelo del que cae por detrás en esos puntos? Se pregunta al navegador, que rellena el trazo como al pintarlo.
 const lienzo = document.createElement("canvas").getContext("2d");
-function peloEn(svg, cual, puntos) {
+function peloDetrasEn(svg, puntos) {
   const trazos = [...svg.querySelectorAll(`[data-cuerpo] > path[fill="${PELO[LISO.colorPelo]}"]`)].map((p) => p.getAttribute("d"));
-  const d = cual === "delante" ? trazos[trazos.length - 1] : trazos.length > 1 ? trazos[0] : "";
-  const trazo = new Path2D(d);
+  const trazo = new Path2D(trazos.length > 1 ? trazos[0] : "");
   return puntos.filter(([x, y]) => lienzo.isPointInPath(trazo, x, y)).length;
+}
+// El color que queda a la vista en un punto: el de la última pieza que lo pinta, porque cada una va encima de las de antes.
+function trazoDe(el) {
+  const [cx, cy, r, x, y, ancho, alto, rx] = ["cx", "cy", "r", "x", "y", "width", "height", "rx"].map((cual) => Number(el.getAttribute(cual)));
+  if (el.tagName === "path") return new Path2D(el.getAttribute("d"));
+  const trazo = new Path2D();
+  if (el.tagName === "circle") trazo.arc(cx, cy, r, 0, 2 * Math.PI);
+  else trazo.roundRect(x, y, ancho, alto, rx);
+  return trazo;
+}
+function colorEn(svg, x, y) {
+  let color = "nada";
+  for (const el of svg.querySelectorAll("[data-cuerpo] > :is(path, circle, rect)")) {
+    const trazo = trazoDe(el), borde = el.getAttribute("stroke");
+    if (el.getAttribute("fill") !== "none" && lienzo.isPointInPath(trazo, x, y)) color = el.getAttribute("fill");
+    lienzo.lineWidth = Number(el.getAttribute("stroke-width"));
+    if (borde && lienzo.isPointInStroke(trazo, x, y)) color = borde;
+  }
+  return color;
 }
 const nombre = ({ corte, tipo }) => `${corte} ${tipo}`;
 
@@ -128,6 +148,8 @@ function enLab(hex) {
   return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
 }
 const distancia = (a, b) => Math.hypot(...enLab(a).map((v, i) => v - enLab(b)[i]));
+// El color que queda al pintar `encima`, medio transparente, sobre `debajo`.
+const mezclados = (encima, debajo, fuerza) => "#" + [1, 3, 5].map((i) => [encima, debajo].map((hex) => parseInt(hex.slice(i, i + 2), 16))).map(([a, b]) => Math.round(a * fuerza + b * (1 - fuerza)).toString(16).padStart(2, "0")).join("");
 
 const casosDeLosDibujos = ({ Pantalla }) => [
   caso("Cada color de las listas tiene el suyo, y no sobra ninguno", () => ({
@@ -139,16 +161,22 @@ const casosDeLosDibujos = ({ Pantalla }) => [
     const todos = await pintados(Pantalla, PEINADOS, dibujo);
     return { cuantos: todos.length, distintos: new Set(todos).size, aMedias: todos.filter((x) => /NaN|undefined|null|Infinity/.test(x)).length };
   }, { cuantos: 32, distintos: 29, aMedias: 0 }),
-  // La cabeza va de -38,6 a -21,4; los ojos están en -29,2 y la boca, en -25.
-  caso("Todos los peinados tapan lo alto de la cabeza y ninguno, los ojos ni la boca", async () => {
-    const vistos = await pintados(Pantalla, PEINADOS, (svg, a) => ({ cual: nombre(a), arriba: peloEn(svg, "delante", [[0, -38]]), cara: peloEn(svg, "delante", [[-3.1, -29.2], [3.1, -29.2], [0, -25]]) }));
-    return { sinPelo: vistos.filter((v) => !v.arriba).map((v) => v.cual).join(", "), tapada: vistos.filter((v) => v.cara).map((v) => v.cual).join(", ") };
-  }, { sinPelo: "", tapada: "" }),
+  // La cabeza va de -38,6 a -21,4; los ojos están en -29,2, y la boca pasa por -24,5. Con el pelo de detrás pintado delante, una melena sería una mancha sin
+  // cara; con el de delante pintado antes que la cabeza, todos calvos.
+  caso("Con los 32 peinados y con los dos de antes, arriba se ve el pelo, y en la cara, los ojos y la boca", async () => {
+    const deAntes = ["mujer", "hombre"].map(desdeElAntiguo);
+    const vistos = await pintados(Pantalla, [...PEINADOS, ...deAntes], (svg, a) => {
+      const [pelo, tinta] = deAntes.includes(a) ? [DE_ANTES.pelo, DE_ANTES.tinta] : [PELO[LISO.colorPelo], DETALLE.tinta];
+      const mal = [["arriba", 0, -38, pelo], ["un ojo", -3.1, -29.2, tinta], ["el otro ojo", 3.1, -29.2, tinta], ["la boca", 0, -24.5, tinta]].filter(([, x, y, color]) => colorEn(svg, x, y) !== color);
+      return mal.length ? `${nombre(a)}: ${mal.map(([donde]) => donde).join(" y ")}` : "bien";
+    });
+    return { cuantos: vistos.length, mal: vistos.filter((v) => v !== "bien").join(", ") };
+  }, { cuantos: 34, mal: "" }),
   // A 10 del centro, a los lados del cuello (-23) y del pecho (-16): el borde de la melena lisa, que es la más estrecha, va de 9,9 a 10,7. La coleta, que
   // solo cae por la derecha, un poco más afuera.
   caso("Lo que cae por detrás cae hasta donde toca y por donde toca, con los cuatro tipos", async () => {
     const lados = (x, y) => [[-x, y], [x, y]];
-    const cuanto = async (corte, puntos) => (await pintados(Pantalla, PEINADOS.filter((a) => a.corte === corte), (svg) => peloEn(svg, "detras", puntos))).join(" ");
+    const cuanto = async (corte, puntos) => (await pintados(Pantalla, PEINADOS.filter((a) => a.corte === corte), (svg) => peloDetrasEn(svg, puntos))).join(" ");
     return {
       corto: await cuanto("corto", lados(10, -23)), media: await cuanto("media-melena", lados(10, -23)), mediaAbajo: await cuanto("media-melena", lados(10, -16)),
       melena: await cuanto("melena", [...lados(10, -23), ...lados(10, -16)]), trenzas: await cuanto("trenzas", [...lados(10, -23), ...lados(10, -16)]),
@@ -162,26 +190,53 @@ const casosDeLosDibujos = ({ Pantalla }) => [
       piel: await con("piel", OPCIONES.piel), colorPelo: await con("colorPelo", OPCIONES.colorPelo), colorRopa: await con("colorRopa", OPCIONES.colorRopa),
     };
   }, { cara: 10, ropa: 4, piel: 6, colorPelo: 8, colorRopa: 6 }),
-  caso("En las 48 parejas de piel y pelo, el pelo se distingue de la cara; y las pecas, en las seis pieles", () => {
-    const parejas = OPCIONES.piel.flatMap((piel) => OPCIONES.colorPelo.map((pelo) => [`${piel} ${pelo}`, distancia(PIEL[piel], tonoDePelo(pelo, piel))]));
-    return { parejas: parejas.length, juntos: parejas.filter(([, d]) => d < 12).map(([cual]) => cual).join(", "), pecas: OPCIONES.piel.filter((piel) => distancia(PIEL[piel], PECAS[piel]) < 12).join(" ") };
-  }, { parejas: 48, juntos: "", pecas: "" }),
+  // El rapado se mide como se ve, ya mezclado con la piel que hay debajo, y con lo transparente que se pinta de verdad.
+  caso("En las 48 parejas de piel y pelo, el pelo se distingue de la cara, también rapado; y las pecas, en las seis pieles", async () => {
+    const parejas = OPCIONES.piel.flatMap((piel) => OPCIONES.colorPelo.map((colorPelo) => ({ ...LISO, piel, colorPelo })));
+    const cercanas = (colorDe) => parejas.filter((a, i) => distancia(PIEL[a.piel], colorDe(a, i)) < 12).map((a) => `${a.piel} ${a.colorPelo}`).join(", ");
+    const tono = (a) => tonoDePelo(a.colorPelo, a.piel);
+    const fuerzas = await pintados(Pantalla, parejas.map((a) => ({ ...a, corte: "rapado" })), (svg) => Number(svg.querySelector("[data-cuerpo] > path[opacity]").getAttribute("opacity")));
+    return {
+      parejas: parejas.length, entero: cercanas(tono), rapado: cercanas((a, i) => mezclados(tono(a), PIEL[a.piel], fuerzas[i])),
+      pecas: OPCIONES.piel.filter((piel) => distancia(PIEL[piel], PECAS[piel]) < 12).join(" "),
+    };
+  }, { parejas: 48, entero: "", rapado: "", pecas: "" }),
   // Lo mueve ui/entreno/gimnasio.jsx, que busca estas marcas. Fuera de `data-cuerpo`, una pieza se quedaría quieta mientras lo demás anda.
   caso("El gimnasio lo puede hacer andar: la sombra, dos piernas y el cuerpo, con todo lo demás dentro", async () => {
     const vistos = await pintados(Pantalla, [...PEINADOS, DE_SERIE, desdeElAntiguo("mujer"), desdeElAntiguo("hombre")], (svg) =>
       [...svg.children].map((el) => (el.hasAttribute("data-cuerpo") ? "cuerpo" : el.dataset.pierna || el.tagName)).join(" "));
     return { cuantos: vistos.length, piezas: [...new Set(vistos)].join(", ") };
   }, { cuantos: 35, piezas: "ellipse a b cuerpo" }),
-  caso("Los de antes salen con su dibujo y sus colores de entonces; en cuanto cambian algo, con los de ahora", async () => {
-    const [mujer, hombre, cambiado] = await pintados(Pantalla, [desdeElAntiguo("mujer"), desdeElAntiguo("hombre"), { ...desdeElAntiguo("mujer") }], (svg) => ({
-      deEntonces: svg.querySelectorAll(`[fill="${DE_ANTES.piel}"]`).length, deAhora: svg.querySelectorAll(`[fill="${PIEL.clara}"]`).length,
-      pelo: svg.querySelectorAll(`[data-cuerpo] [fill="${DE_ANTES.pelo}"]`).length, goma: svg.querySelectorAll(`[fill="${DE_ANTES.goma}"]`).length,
-    }));
-    return { mujer: json(mujer), hombre: json(hombre), cambiado: json(cambiado) };
-  }, {
-    // La cabeza y las dos manos; el pelo, con la coleta o sin ella. En el de ahora, además, los dos brazos.
-    mujer: json({ deEntonces: 3, deAhora: 0, pelo: 2, goma: 1 }), hombre: json({ deEntonces: 3, deAhora: 0, pelo: 1, goma: 0 }), cambiado: json({ deEntonces: 0, deAhora: 5, pelo: 0, goma: 1 }),
-  }),
+  // Entero, con el encuadre del círculo de Ajustes: es lo que ve quien no lo ha cambiado.
+  caso("Los dos de antes se pintan exactamente como entonces, pieza a pieza", async () => {
+    const vistos = await pintados(Pantalla, [desdeElAntiguo("mujer"), desdeElAntiguo("hombre")], piezasDe);
+    const cambiadas = (piezas, deEntonces) => [...piezas.filter((p) => !deEntonces.includes(p)), ...deEntonces.filter((p) => !piezas.includes(p)).map((p) => "falta " + p)].join(", ");
+    return {
+      mujer: cambiadas(vistos[0], DIBUJO_DE_ANTES.mujer), hombre: cambiadas(vistos[1], DIBUJO_DE_ANTES.hombre),
+      enSuOrden: json(vistos) === json([DIBUJO_DE_ANTES.mujer, DIBUJO_DE_ANTES.hombre]),
+    };
+  }, { mujer: "", hombre: "", enSuOrden: true }),
+  caso("En cuanto uno de antes cambia algo, sale con el dibujo y los colores de ahora", async () => {
+    const [cambiado] = await pintados(Pantalla, [{ ...desdeElAntiguo("mujer") }], (svg) =>
+      ({ deEntonces: svg.querySelectorAll(`[fill="${DE_ANTES.piel}"], [fill="${DE_ANTES.pelo}"]`).length, deAhora: svg.querySelectorAll(`[fill="${PIEL.clara}"]`).length }));
+    return cambiado;
+  }, { deEntonces: 0, deAhora: 5 }), // la cabeza, las dos manos y los dos brazos, que en el de antes tapaba la manga
 ];
 
-export const gruposAvatar = (mod) => [{ grupo: "El muñeco", casos: [...casosDeLasOpciones, ...casosDeQuienEs, ...casosDelAzar, ...casosDeLosDibujos(mod)] }];
+// ---------- El que reciben las pantallas ----------
+const casosDelHook = [
+  // Cada copia de los datos que llega de la nube trae otro objeto, aunque diga lo mismo, y el gimnasio se pinta entero cada vez que cambia el suyo.
+  caso("El muñeco es el mismo objeto mientras diga lo mismo, lleguen los datos que lleguen; y otro, en cuanto cambia", async () => {
+    const vistos = [];
+    function Ver({ data }) { vistos.push(useApariencia({ data }).aspecto); return null; }
+    const con = (avatar, apariencia) => React.createElement(Ver, { data: { perfil: { avatar }, apariencia: structuredClone(apariencia) } });
+    await pintar(con("mujer", undefined), async (repintar) => {
+      for (const apariencia of [{ fondo: { cual: "menta", dibujos: true } }, { aspecto: desdeElAntiguo("mujer") }, { aspecto: ANA }, { aspecto: ANA, fondo: { cual: "menta", dibujos: true } }, { aspecto: { ...ANA, cara: [] } }]) {
+        await repintar(con("mujer", apariencia));
+      }
+    });
+    return { cambia: vistos.slice(1).map((v, i) => (v === vistos[i] ? "el mismo" : "otro")).join(", "), ultimo: linea(vistos[vistos.length - 1]) };
+  }, { cambia: "el mismo, otro, otro, el mismo, otro", ultimo: "oscura trenzas afro azul [] tirantes morado" }),
+];
+
+export const gruposAvatar = (mod) => [{ grupo: "El muñeco", casos: [...casosDeLasOpciones, ...casosDeQuienEs, ...casosDelAzar, ...casosDeLosDibujos(mod), ...casosDelHook] }];

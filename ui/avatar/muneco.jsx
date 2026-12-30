@@ -34,7 +34,7 @@ export function Muneco({ aspecto }) {
         <Ropa ropa={aspecto.ropa} colorRopa={aspecto.colorRopa} piel={piel} />
         <circle cx="0" cy="-30" r="8.6" fill={PIEL[piel]} />
         <Cara cara={aspecto.cara} colorPelo={colorPelo} piel={piel} tono={tono} />
-        <PeloDeDelante peinado={peinado} tono={tono} />
+        <PeloDeDelante peinado={peinado} tono={tono} colorPelo={colorPelo} piel={piel} />
       </g>
     </>
   );

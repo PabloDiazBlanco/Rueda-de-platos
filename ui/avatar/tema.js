@@ -8,11 +8,17 @@ export const PIEL = {
 export const PELO = {
   negro: "#2b211d", "castano-oscuro": "#5d3c28", castano: "#9b6439", rubio: "#dcab55", pelirrojo: "#b84a32", gris: "#a3a8a8", rosa: "#e58bac", azul: "#4c78b8",
 };
-// El pelo que se confunde con la piel (menos de 20 de distancia de color, medida con la lámina de todas las parejas) sale en esa piel con el mismo color un
-// tono más claro o más oscuro: sin eso, una melena castaña oscura en la piel más oscura era una mancha con ojos. Se descartó un filete alrededor de la cara:
-// el muñeco es todo de colores planos, y con él parecía de otro dibujo.
+// El pelo que se confunde con la piel sale en esa piel con el mismo color un tono más claro o más oscuro: sin eso, una melena castaña oscura en la piel más
+// oscura era una mancha con ojos. Son las cuatro parejas de color parecido (a 20 de distancia o menos) que además son igual de claras (menos de 10 de
+// diferencia). El castaño oscuro en la piel oscura no está: queda a 16, pero es bastante más oscuro que ella y se ve. Se descartó un filete alrededor de la
+// cara: el muñeco es todo de colores planos, y con él parecía de otro dibujo.
 const OTRO_TONO = { media: { rubio: "#efcf86" }, morena: { castano: "#7f4d29" }, oscura: { castano: "#ab7443" }, "muy-oscura": { "castano-oscuro": "#7f543a" } };
 export const tonoDePelo = (colorPelo, piel) => OTRO_TONO[piel]?.[colorPelo] || PELO[colorPelo];
+
+// El rapado deja ver la piel, y así el pelo se le acerca todavía más: en las parejas en las que no se notaría, casi no la deja ver.
+const RAPADO = 0.55, RAPADO_TUPIDO = 0.9;
+const TUPIDOS = { media: ["rubio"], morena: ["castano"], oscura: ["castano-oscuro", "castano"], "muy-oscura": ["negro", "castano-oscuro"] };
+export const fuerzaDelRapado = (colorPelo, piel) => (TUPIDOS[piel]?.includes(colorPelo) ? RAPADO_TUPIDO : RAPADO);
 
 export const ROPA = { verde: "#2f6b4f", mostaza: "#d9a441", azul: "#3b86c8", rojo: "#c2452d", morado: "#6f63c4", gris: "#39444c" };
 

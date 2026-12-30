@@ -12,9 +12,10 @@ import { catalogoDelInicio } from "../marco/navegacion.js";
 export function useApariencia(datos) {
   const { orden, fondo, aspecto: guardado } = aparienciaDe(datos.data);
   // El muñeco: el que ha elegido o, si no ha elegido ninguno, el que ya tenía, que se deduce sin escribir nada (logica/avatar.js). Tiene que ser siempre el
-  // mismo objeto mientras no cambie: el gimnasio, que es un dibujo grande, se vuelve a pintar cuando cambia.
-  const antiguo = datos.data?.perfil?.avatar;
-  const aspecto = useMemo(() => aspectoPuesto(guardado, antiguo), [guardado, antiguo]);
+  // mismo objeto mientras diga lo mismo: el gimnasio, que es un dibujo grande, se vuelve a pintar cuando cambia. Por eso se compara escrito, y no el objeto:
+  // cada copia de los datos que llega de la nube, aunque el cambio sea de otra cosa, trae uno nuevo.
+  const antiguo = datos.data?.perfil?.avatar, escrito = JSON.stringify(guardado);
+  const aspecto = useMemo(() => aspectoPuesto(escrito && JSON.parse(escrito), antiguo), [escrito, antiguo]);
   const hacer = (o) => (o ? datos.hacer(o.nombre, o.args) : "hecha");
 
   // `{ cual }` o `{ dibujos }`: lo que se ha tocado.

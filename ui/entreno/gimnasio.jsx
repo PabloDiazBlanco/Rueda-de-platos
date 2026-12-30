@@ -19,7 +19,6 @@
 // plano se pinta una vez y solo vuelve a pintarse si cambia lo que enseña (tinte, ruta, aro...).
 // Con «reducir movimiento», nada se anima: la cámara salta, el avatar aparece donde iba y no hay puerta.
 import React, { useRef, useEffect, useMemo, useState, useImperativeHandle, forwardRef } from "react";
-import { DE_SERIE } from "avatar";
 import { t } from "i18n";
 import {
   ANCHO, ALTO, FONDO, ZONA, ESTACION, ESTACIONES, SITIO, SITIOS, ENTRADA_FUERA, ENTRADA_DENTRO, libre, aEstrella, largoRuta, puntoDe,
@@ -44,8 +43,9 @@ const cosaDe = (tipo, id) => (tipo === "est" ? ESTACION[id] : tipo === "sitio" ?
 export const MapaGimnasio = forwardRef(function MapaGimnasio(props, ref) {
   // Los avisos hacia fuera (onZona, onSitio, onTocar, onCamara y alEntrar) no se sacan aquí: se leen de `p.current`
   // (abajo), que siempre tiene los últimos, porque los llaman manejadores que se crean una sola vez.
+  // `aspecto`, el muñeco, no lleva ninguno por defecto a propósito: con él, un mapa que se olvidara de pasarlo enseñaría el de otra persona sin avisar.
   const {
-    pre, idioma, aspecto = DE_SERIE, estados, tinte = true, pizarra, semana, paradas = [], siguiente = null, resaltada = null,
+    pre, idioma, aspecto, estados, tinte = true, pizarra, semana, paradas = [], siguiente = null, resaltada = null,
     modo = "explorar", pasear = false, saluda = false,
     margenArriba = 40, margenAbajo = 90, estilo,
   } = props;
