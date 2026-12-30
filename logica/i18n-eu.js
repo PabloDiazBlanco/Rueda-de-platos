@@ -115,7 +115,10 @@ export default {
   "error.sinConexion": "Ez dago konexiorik. Egiaztatu interneteko konexioa eta saiatu berriro.",
 
   "tab.perfil": "Profila",
-  "barra.avatar": "Avatarra",
+  // Con la letra grande no caben enteros en la barra del inicio: «\u00AD» es por dónde se parten (documentacion/navegacion.md, «Reglas de esta área»).
+  "barra.avatar": "Avata\u00ADrra",
+  "barra.ajustes": "Ezar\u00ADpenak",
+  "barra.ayuda": "Lagun\u00ADtza",
   "header.guardando": "Gordetzen…",
   "header.guardado": "Gordeta",
   "header.sinGuardar": "Gorde gabe",

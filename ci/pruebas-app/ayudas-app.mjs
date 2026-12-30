@@ -513,10 +513,13 @@ export async function hacerAlta(pagina, { enLaBienvenida = async () => {} } = {}
   await expect(boton(pagina, "Vamos allá")).toBeHidden();
 }
 
+// El muñeco que se guarda al estrenar el perfil (logica/avatar.js): lo lleva toda cuenta nueva.
+export const MUNECO_DE_SERIE = { piel: "morena", corte: "media-melena", tipo: "rizado", colorPelo: "negro", cara: ["gafas"], ropa: "sudadera", colorRopa: "verde" };
+
 // Una cuenta nueva, con el alta hecha, en un aparato de ese tamaño.
-export async function cuentaNueva(aparatos, viewport) {
+export async function cuentaNueva(aparatos, viewport, opciones = {}) {
   const cuenta = await crearCuentaVerificada();
-  const a = await (await aparatos.abrir("A", { viewport })).pestana();
+  const a = await (await aparatos.abrir("A", { viewport, ...opciones })).pestana();
   await entrar(a, cuenta);
   await hacerAlta(a);
   return { cuenta, a };

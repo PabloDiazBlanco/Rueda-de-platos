@@ -48,7 +48,7 @@ const ICONOS = [
   ["Cuerpo", "Peso", "Peso", "Cuerpo"], ["Cuerpo", "Sueño", "Sueño", "Cuerpo"], ["Cuerpo", "Pasos", "Pasos", "Cuerpo"],
   [null, "Informes", "Informes", "Informes"], [null, "Período", "Período", null], [null, "Premium", "Premium", null],
   [null, "Menú de hoy", "Menús", "Nutrición"], [null, "Empezar entreno", "Rutinas", "FitDraft"],
-  [null, "Perfil", "Perfil", null], [null, "Ajustes", "Ajustes", null], [null, "Ayuda", "Ayuda", null],
+  [null, "Perfil", "Perfil", null], [null, "Avatar", "Tu avatar", null], [null, "Ajustes", "Ajustes", null], [null, "Ayuda", "Ayuda", null],
 ];
 
 test("Cada icono lleva a su pantalla, con su título y su barra, y la casita vuelve; el candado se quita al pagar y el punto rojo dice que algo se acaba", async ({ aparatos }) => {

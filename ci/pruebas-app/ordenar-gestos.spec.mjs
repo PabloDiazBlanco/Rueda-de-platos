@@ -5,7 +5,7 @@ import { test, expect, cuentaEnDosAparatos, boton, LLEGA_EN } from "./ayudas-app
 import {
   LISTO, titulo, copias, elegidos, ordenando, sinOrdenar, empezar, sonLasPaginas, esLaBarra, seGuarda, ponerOrden, nadaPendiente, centro, enMedio, enLaEquis,
 } from "./ayudas-ordenar.mjs";
-import { MOVIL, ESTRECHO, DE_SERIE, abrir, icono, enLaBarra, iconosPorPagina, punto, seVeLaDe, ponerUnDedo, ponerVariosDedos } from "./ayudas-ventanas.mjs";
+import { MOVIL, ESTRECHO, DE_SERIE, BARRA_DE_SERIE, abrir, icono, enLaBarra, iconosPorPagina, punto, seVeLaDe, ponerUnDedo, ponerVariosDedos } from "./ayudas-ventanas.mjs";
 
 const CON_DEDO = { isMobile: true, hasTouch: true };
 const [A_UN_LADO, Y_DEBAJO] = [370, 300]; // un punto del borde derecho de un móvil, a media altura
@@ -13,7 +13,7 @@ const [A_UN_LADO, Y_DEBAJO] = [370, 300]; // un punto del borde derecho de un m�
 for (const tamano of [ESTRECHO, MOVIL]) {
   test(`La × solo quita si se toca su círculo, y desde ella también se arrastra, a ${tamano.width} px`, async ({ aparatos }) => {
     const { cuenta, a } = await abrir(aparatos, tamano, CON_DEDO);
-    await ponerOrden(cuenta, a, [DE_SERIE.join(" ")], "perfil a-peso ajustes a-sueno ayuda");
+    await ponerOrden(cuenta, a, [`${DE_SERIE.join(" ")} avatar`], "perfil a-peso ajustes a-sueno ayuda");
     await empezar(a);
 
     // 1. Punto por punto, el cuadro de cada icono es suyo, menos lo que tapa su círculo rojo. Tampoco lo pisa la × del icono de al lado.
@@ -52,22 +52,22 @@ for (const tamano of [ESTRECHO, MOVIL]) {
       await dedo.levantar();
     };
     await llevar(await enMedio(icono(a, "a-empezar-entreno")), await enMedio(icono(a, "nutricion")));
-    await sonLasPaginas(a, "a-empezar-entreno nutricion fitdraft cuerpo informes periodo premium a-menu-hoy");
+    await sonLasPaginas(a, "a-empezar-entreno nutricion fitdraft cuerpo informes periodo premium a-menu-hoy avatar");
     const equis = await enLaEquis(a, "a-menu-hoy");
     await llevar(equis, [equis[0] - 40, equis[1]], equis); // con menos de 15 px, el navegador dice que el dedo no se ha movido
     await llevar(equis, await enMedio(icono(a, "nutricion")));
-    await sonLasPaginas(a, "a-empezar-entreno a-menu-hoy nutricion fitdraft cuerpo informes periodo premium");
+    await sonLasPaginas(a, "a-empezar-entreno a-menu-hoy nutricion fitdraft cuerpo informes periodo premium avatar");
     await llevar(await enLaEquis(a, "a-peso"), await enMedio(icono(a, "nutricion")));
     await esLaBarra(a, "perfil ajustes a-sueno ayuda");
 
     // 4. Y tocándola quita, en su círculo y también un poco por fuera, que con el dedo no se afina.
     const [x, y] = await enLaEquis(a, "a-menu-hoy");
     await tocar([x - 10, y - 10]);
-    await sonLasPaginas(a, "a-empezar-entreno a-peso nutricion fitdraft cuerpo informes periodo premium");
+    await sonLasPaginas(a, "a-empezar-entreno a-peso nutricion fitdraft cuerpo informes periodo premium avatar");
     await tocar(await enLaEquis(a, "a-empezar-entreno"));
-    await sonLasPaginas(a, "a-peso nutricion fitdraft cuerpo informes periodo premium");
+    await sonLasPaginas(a, "a-peso nutricion fitdraft cuerpo informes periodo premium avatar");
     await tocar(await enLaEquis(a, "a-sueno"));
-    await seGuarda(cuenta, ["a-peso nutricion fitdraft cuerpo informes periodo premium"], "perfil ajustes ayuda");
+    await seGuarda(cuenta, ["a-peso nutricion fitdraft cuerpo informes periodo premium avatar"], "perfil ajustes ayuda");
     await aparatos.comprobarAlFinal();
   });
 }
@@ -107,8 +107,8 @@ test("Por la barra y por las ventanas, el icono que se lleva no cambia de sitio 
     return [...document.querySelectorAll("[data-zona] [data-icono]")].map((b) => b.dataset.icono).join(" ");
   });
   const DE_LAS_VENTANAS = "nutricion fitdraft informes premium a-menu-hoy a-empezar-entreno a-rutinas a-pasos";
-  for (const [barra, sobre] of [["ayuda a-compra perfil a-peso ajustes", "perfil"], ["ayuda a-peso perfil", "perfil"], ["perfil ajustes ayuda", "a-empezar-entreno"]]) {
-    await ponerOrden(cuenta, a, [[...DE_LAS_VENTANAS.split(" "), "cuerpo", "periodo", ...["perfil", "ajustes", "ayuda"].filter((clave) => !barra.includes(clave))].join(" ")], barra);
+  for (const [barra, sobre] of [["ayuda a-compra perfil a-peso ajustes", "perfil"], ["ayuda a-peso perfil", "perfil"], [BARRA_DE_SERIE, "a-empezar-entreno"]]) {
+    await ponerOrden(cuenta, a, [[...DE_LAS_VENTANAS.split(" "), "cuerpo", "periodo", ...BARRA_DE_SERIE.split(" ").filter((clave) => !barra.includes(clave))].join(" ")], barra);
     const [, y] = await enMedio(a.locator(`[data-zona] [data-icono="${sobre}"]`));
     await a.mouse.move(...await enMedio(icono(a, "premium")));
     await a.mouse.down();
@@ -132,7 +132,7 @@ test("Por la barra y por las ventanas, el icono que se lleva no cambia de sitio 
 
 test("Con tres ventanas: se mantiene y se arrastra de un tirón sin que se vaya la página, y quieto en el borde se pasa de una a otra. Dos dedos quietos no hacen nada", async ({ aparatos }) => {
   const { cuenta, a } = await abrir(aparatos, MOVIL, CON_DEDO);
-  await ponerOrden(cuenta, a, ["nutricion fitdraft cuerpo informes", "premium a-menu-hoy", "periodo a-empezar-entreno"], "perfil ajustes ayuda");
+  await ponerOrden(cuenta, a, ["nutricion fitdraft cuerpo informes", "premium a-menu-hoy", "periodo a-empezar-entreno"], BARRA_DE_SERIE);
   const { dedos } = await ponerVariosDedos(a);
   const dedo = await ponerUnDedo(a);
 
@@ -157,7 +157,7 @@ test("Con tres ventanas: se mantiene y se arrastra de un tirón sin que se vaya 
   await seVeLaDe(a, "informes");
   await dedo.levantar();
   await seVeLaDe(a, "informes");
-  await seGuarda(cuenta, ["informes nutricion fitdraft cuerpo", "premium a-menu-hoy", "periodo a-empezar-entreno"], "perfil ajustes ayuda");
+  await seGuarda(cuenta, ["informes nutricion fitdraft cuerpo", "premium a-menu-hoy", "periodo a-empezar-entreno"], BARRA_DE_SERIE);
 
   // 4. Quieto en el borde no se queda en la segunda: sigue a la tercera y, si aún no se aparta, a una nueva.
   await dedo.poner(await centro(icono(a, "informes")));
@@ -177,7 +177,7 @@ test("Con tres ventanas: se mantiene y se arrastra de un tirón sin que se vaya 
   await a.waitForTimeout(60);
   await dedo.llevar([362, enLaBarraDeAbajo]);
   await a.waitForTimeout(600); // más de lo que tarda en pasar
-  await esLaBarra(a, "perfil ajustes ayuda informes");
+  await esLaBarra(a, `${BARRA_DE_SERIE} informes`);
   await seVeLaDe(a, "nutricion");
 
   // 6. Pasando por el hueco de encima de los iconos, se queda en el último sitio por el que ha pasado: no se va al final.
@@ -246,7 +246,7 @@ test("Si otro aparato quita el acceso que se lleva en el dedo, deja de llevarse,
   await expect(elegidos(a)).toHaveCount(0);
   await icono(a, "premium").click();
   await icono(a, "nutricion").click();
-  await seGuarda(cuenta, ["premium fitdraft cuerpo informes periodo nutricion a-empezar-entreno"], "perfil ajustes ayuda");
+  await seGuarda(cuenta, ["premium fitdraft cuerpo informes periodo nutricion a-empezar-entreno"], BARRA_DE_SERIE);
   await boton(a, LISTO).click();
   await expect(titulo(a)).toBeFocused();
   await nadaPendiente(a);

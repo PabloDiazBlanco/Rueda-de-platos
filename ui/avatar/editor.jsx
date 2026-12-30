@@ -83,7 +83,7 @@ function Tarjetas({ campo, encuadre, aspecto, cambiar, idioma }) {
       {OPCIONES[campo].map((opcion) => (
         <button key={opcion} type="button" aria-pressed={puesta(opcion)} aria-label={nombreDe(campo, opcion, idioma)} onClick={() => tocar(opcion)} style={estiloTarjeta(puesta(opcion))}>
           <Encuadrado aspecto={{ ...aspecto, [campo]: varias ? [opcion] : opcion }} que={encuadre} alto={60} />
-          <span style={{ maxWidth: "100%", overflowWrap: "break-word" }}>{t(idioma, `avatar.${campo}.${opcion}`)}</span>
+          <span>{t(idioma, `avatar.${campo}.${opcion}`)}</span>
           {puesta(opcion) && <Marca style={{ top: 5, right: 5 }} />}
         </button>
       ))}
@@ -129,12 +129,14 @@ const estiloApartado = (elegido) => ({
   flex: "1 0 auto", minWidth: 44, minHeight: 44, padding: "0 5px", border: "none", borderBottom: `3px solid ${elegido ? "var(--green)" : "var(--line)"}`,
   background: "none", color: elegido ? "var(--green-dark)" : "var(--ink-soft)", fontSize: 13, fontWeight: 700,
 });
-// Cuatro por fila, y menos con la letra grande: las columnas se miden con ella.
-const estiloTarjetas = { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(max(5.6em, calc(25% - 6px)), 1fr))", gap: 8, fontSize: 11.5 };
+// Cuatro por fila. Con la letra del móvil muy grande, las que quepan sin partir ninguna palabra: por eso no es una cuadrícula, que habría que medir en `em`, y
+// esa letra no los cambia. Todas en negrita, también las que no están puestas: si no, elegir una la ensancharía, y podría cambiar cuántas caben.
+const estiloTarjetas = { display: "flex", flexWrap: "wrap", gap: 8, fontSize: 11.5 };
 const estiloTarjeta = (puesta) => ({
-  position: "relative", display: "flex", flexDirection: "column", alignItems: "center", gap: 4, minWidth: 0, padding: "7px 2px 8px", border: "none", borderRadius: 14,
+  position: "relative", display: "flex", flexDirection: "column", alignItems: "center", gap: 4, flex: "1 1 calc(25% - 6px)", boxSizing: "border-box", minWidth: "min-content",
+  padding: "7px 6px 8px", border: "none", borderRadius: 14,
   background: puesta ? "var(--green-soft)" : "var(--card)", boxShadow: puesta ? "inset 0 0 0 2.5px var(--green)" : "inset 0 0 0 1px var(--line)",
-  color: puesta ? "var(--green-dark)" : "var(--ink)", fontSize: "inherit", fontWeight: puesta ? 700 : 600, lineHeight: 1.2,
+  color: puesta ? "var(--green-dark)" : "var(--ink)", fontSize: "inherit", fontWeight: 700, lineHeight: 1.2,
 });
 const estiloColor = { position: "relative", width: 44, height: 44, padding: 0, border: "none", borderRadius: "50%" };
 const estiloMarca = {

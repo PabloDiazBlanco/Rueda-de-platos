@@ -115,7 +115,10 @@ export default {
   "error.sinConexion": "Non hai conexión. Comproba a túa conexión a internet e téntao de novo.",
 
   "tab.perfil": "Perfil",
+  // Con la letra grande no caben enteros en la barra del inicio: «\u00AD» es por dónde se parten (documentacion/navegacion.md, «Reglas de esta área»).
   "barra.avatar": "Avatar",
+  "barra.ajustes": "Axus\u00ADtes",
+  "barra.ayuda": "Axuda",
   "header.guardando": "Gardando…",
   "header.guardado": "Gardado",
   "header.sinGuardar": "Sen gardar",

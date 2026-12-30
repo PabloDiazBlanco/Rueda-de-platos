@@ -6,9 +6,10 @@ export const BAJO = { width: 375, height: 667 };
 export const ESTRECHO = { width: 320, height: 568 };
 export const TUMBADO = { width: 640, height: 320 };
 
-// La app solo tiene once iconos que se puedan poner en el inicio (sin contar los de dentro de las carpetas). Para llegar a 25, la prueba le añade accesos
+// La app solo tiene doce iconos que se puedan poner en el inicio (sin contar los de dentro de las carpetas). Para llegar a 25, la prueba le añade accesos
 // directos que no existen, con dibujos y nombres de los que sí, y escribe el orden en la cuenta, como lo dejaría la persona.
 export const DE_SERIE = ["nutricion", "fitdraft", "cuerpo", "informes", "periodo", "premium", "a-menu-hoy", "a-empezar-entreno"];
+export const BARRA_DE_SERIE = "perfil avatar ajustes ayuda";
 const DE_MENTIRA = ["nevera", "compra", "cocino", "platos", "combos", "alimentos", "pesas", "rutinas", "ejercicios", "historial", "progreso", "peso", "sueno", "pasos", "informes", "periodo", "menu"]
   .map((dibujo, i) => ({ clave: `a-${dibujo}-de-mentira`, dibujo, etiqueta: ["inicio.menuDeHoy", "inicio.empezarEntreno", "inicio.combinaciones"][i % 3] }));
 export const LOS_25 = [...DE_SERIE, ...DE_MENTIRA.map(({ clave }) => clave)];
@@ -30,7 +31,7 @@ export async function abrir(aparatos, viewport, opciones = {}) {
   await hacerAlta(a);
   const poner = async (...ventanas) => {
     const datos = await leerClave(cuenta.uid, DATOS);
-    await escribirClave(cuenta.uid, DATOS, { ...datos, apariencia: { orden: { ventanas, barra: ["perfil", "ajustes", "ayuda"] } } });
+    await escribirClave(cuenta.uid, DATOS, { ...datos, apariencia: { ...datos.apariencia, orden: { ventanas, barra: BARRA_DE_SERIE.split(" ") } } });
     await expect.poll(() => iconosPorPagina(a), { timeout: LLEGA_EN }).toEqual(expect.arrayContaining([expect.stringContaining(ventanas.at(-1).at(-1))]));
   };
   return { cuenta, aparato, a, poner };

@@ -3,7 +3,7 @@
 // Las cuentas (qué operación gana, el contraste de los nombres), en validacion/apariencia-pruebas.js y validacion/fondos-pruebas.js.
 import {
   test, expect, crearCuentaVerificada, cuentaEnDosAparatos, dejarListaSinConexion, entrar, hacerAlta, enLaApp, irA, irAAjuste, casita, boton,
-  leerClave, escribirClave, pendientesEnLaCola, DATOS, LLEGA_EN, ERRORES_SIN_CONEXION,
+  leerClave, escribirClave, pendientesEnLaCola, DATOS, LLEGA_EN, ERRORES_SIN_CONEXION, MUNECO_DE_SERIE,
 } from "./ayudas-app.mjs";
 
 const ESTRECHO = { viewport: { width: 320, height: 640 } };
@@ -68,7 +68,7 @@ test("El fondo se elige, se ve solo en el inicio, sigue al recargar y llega al o
   await casita(a).click();
   await seVe(a, "Menta", false);
   await seVe(b, "Menta", false);
-  await expect.poll(() => apariencia(cuenta), { timeout: LLEGA_EN }).toEqual({ fondo: { cual: "menta", dibujos: false } });
+  await expect.poll(() => apariencia(cuenta), { timeout: LLEGA_EN }).toEqual({ aspecto: MUNECO_DE_SERIE, fondo: { cual: "menta", dibujos: false } });
   await a.reload();
   await enLaApp(a);
   await seVe(a, "Menta", false);
@@ -84,7 +84,7 @@ test("El fondo se elige, se ve solo en el inicio, sigue al recargar y llega al o
   await expect(titulo(b)).toHaveText("FoodDraft");
   await seVe(b, "Crema", true);
   await seVe(a, "Crema", true);
-  await expect.poll(() => apariencia(cuenta), { timeout: LLEGA_EN }).toEqual({ orden: null, fondo: null });
+  await expect.poll(() => apariencia(cuenta), { timeout: LLEGA_EN }).toEqual({ aspecto: MUNECO_DE_SERIE, orden: null, fondo: null });
   expect(await loDemas(cuenta)).toEqual(resto);
 
   await aparatos.comprobarAlFinal();
@@ -113,16 +113,16 @@ test("Sin conexión el fondo cambia igual y sale solo al volver la red; y el ord
   await enLaApp(a);
   await seVe(a, "Noche", true);
   await seVe(b, "Noche", true);
-  await expect.poll(() => apariencia(cuenta), { timeout: LLEGA_EN }).toEqual({ fondo: { cual: "noche", dibujos: true } });
+  await expect.poll(() => apariencia(cuenta), { timeout: LLEGA_EN }).toEqual({ aspecto: MUNECO_DE_SERIE, fondo: { cual: "noche", dibujos: true } });
 
-  // El orden, tal como lo guardará la app cuando los iconos se puedan mover, con uno que esta no conoce.
+  // Un orden con uno que esta copia no conoce, y sin el del avatar, como el de quien lo guardó antes de que lo hubiera: le sale al final de la barra.
   const orden = { ventanas: [["premium", "del-futuro", "nutricion"], ["cuerpo", "fitdraft", "informes"]], barra: ["ayuda", "perfil", "ajustes"] };
   const datos = await leerClave(cuenta.uid, DATOS);
   await escribirClave(cuenta.uid, DATOS, { ...datos, apariencia: { ...datos.apariencia, orden } });
   const nombres = (pagina, donde) => pagina.locator(`${donde} button`).evaluateAll((botones) => botones.map((x) => x.innerText.replace(/\u00AD/g, "").trim()));
   await expect.poll(async () => (await nombres(b, "main"))[0], { timeout: LLEGA_EN }).toBe("Premium");
   expect((await nombres(b, "main")).slice(0, 5)).toEqual(["Premium", "Nutrición", "Cuerpo", "FitDraft", "Informes"]);
-  expect(await nombres(b, "nav")).toEqual(["Ayuda", "Perfil", "Ajustes"]);
+  expect(await nombres(b, "nav")).toEqual(["Ayuda", "Perfil", "Ajustes", "Avatar"]);
   await irA(b, "Premium");
   await casita(b).click();
   expect((await apariencia(cuenta)).orden).toEqual(orden);

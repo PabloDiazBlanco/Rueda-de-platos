@@ -2,11 +2,10 @@
 // los iconos. Y lo que deja de valer al coger uno o al irse. Los gestos, en ordenar-gestos.spec.mjs; lo demás de ordenar, en ordenar.spec.mjs.
 import { test, expect, boton, casita } from "./ayudas-app.mjs";
 import { LISTO, VENTANA, CARPETAS_NO, titulo, copias, elegidos, sinOrdenar, empezar, dice, sonLasPaginas, esLaBarra, seGuarda, ponerOrden, nadaPendiente, centro } from "./ayudas-ordenar.mjs";
-import { MOVIL, LOS_25, abrir, icono, enLaBarra, iconosPorPagina, punto, aLaVista, seVeLaDe, ponerUnDedo } from "./ayudas-ventanas.mjs";
+import { MOVIL, LOS_25, BARRA_DE_SERIE as BARRA, abrir, icono, enLaBarra, iconosPorPagina, punto, aLaVista, seVeLaDe, ponerUnDedo } from "./ayudas-ventanas.mjs";
 
 const CON_DEDO = { isMobile: true, hasTouch: true };
 const TRES = ["nutricion fitdraft cuerpo informes", "premium a-menu-hoy", "periodo a-empezar-entreno"];
-const BARRA = "perfil ajustes ayuda";
 const [EN_EL_BORDE, DENTRO] = [[370, 300], [200, 300]]; // a media altura, donde no hay iconos
 
 // Se ve esa página, y sigue ahí un momento después: saltar a otra tarda un poco.
@@ -107,6 +106,6 @@ test("Tocando: quitar el primero de una página y terminar en una vacía no llev
   await casita(a).click();
   await expect(titulo(a)).toHaveText("FoodDraft");
   await sinOrdenar(a);
-  await esLaBarra(a, "perfil ajustes ayuda");
+  await esLaBarra(a, BARRA);
   await aparatos.comprobarAlFinal();
 });

@@ -131,8 +131,8 @@ export const ICONOS = {
   premium: { destino: "perfil-premium", dibujo: "premium" },
   perfil: { destino: "perfil", dibujo: "perfil" },
   avatar: { destino: "avatar", dibujo: "avatar", etiqueta: "barra.avatar" },
-  ajustes: { destino: "ajustes", dibujo: "ajustes" },
-  ayuda: { destino: "feedback", dibujo: "ayuda" },
+  ajustes: { destino: "ajustes", dibujo: "ajustes", etiqueta: "barra.ajustes" },
+  ayuda: { destino: "feedback", dibujo: "ayuda", etiqueta: "barra.ayuda" },
 
   "a-menu-hoy": { destino: "menus-root", menuDeHoy: true, dibujo: "menu", etiqueta: "inicio.menuDeHoy", acceso: true },
   "a-empezar-entreno": { destino: "entreno-rutinas", dibujo: "pesas", etiqueta: "inicio.empezarEntreno", acceso: true },

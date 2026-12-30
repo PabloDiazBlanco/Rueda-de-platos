@@ -2,16 +2,14 @@
 // accesos directos, las ventanas y la barra; y dos aparatos a la vez. Lo fino de los gestos, en ordenar-gestos.spec.mjs; en qué página se queda, en ordenar-paginas.spec.mjs; las cuentas de cada movimiento, en validacion/ordenar-pruebas.js.
 import {
   test, expect, cuentaEnDosAparatos, cuentaNueva, dejarListaSinConexion, enLaApp, irAAjuste, casita, boton,
-  leerClave, escribirClave, pendientesEnLaCola, DATOS, LLEGA_EN, ERRORES_SIN_CONEXION,
+  leerClave, escribirClave, pendientesEnLaCola, DATOS, LLEGA_EN, ERRORES_SIN_CONEXION, MUNECO_DE_SERIE,
 } from "./ayudas-app.mjs";
 import {
   LISTO, HUECO, ACCESO, VENTANA, CARPETAS_NO, titulo, copias, elegidos, ordenando, sinOrdenar, empezar, dice, sonLasPaginas, orden, seGuarda, ponerOrden, nadaPendiente, centro,
 } from "./ayudas-ordenar.mjs";
 import {
-  MOVIL, ESTRECHO, DE_SERIE, LOS_25, abrir, icono, enLaBarra, losDeLaBarra, punto, puntos, iconosPorPagina, cuantosPorPagina, seVeLaDe, ponerUnDedo, pellizcar,
+  MOVIL, ESTRECHO, DE_SERIE, BARRA_DE_SERIE, LOS_25, abrir, icono, enLaBarra, losDeLaBarra, punto, puntos, iconosPorPagina, cuantosPorPagina, seVeLaDe, ponerUnDedo, pellizcar,
 } from "./ayudas-ventanas.mjs";
-
-const BARRA_DE_SERIE = "perfil ajustes ayuda";
 
 // Dónde está y cuánto mide todo lo que no puede moverse al empezar a ordenar.
 const sitios = (a) => a.evaluate(() => [...document.querySelectorAll("header, .pista-inicio, nav, .pista-inicio [data-icono]")].map((e) => {
@@ -51,24 +49,22 @@ test("Tocando: se entra desde Ajustes sin que nada se mueva, se cambian de sitio
   await boton(a, "Poner aquí, en el sitio de Premium, 6 de 8").click();
   await sonLasPaginas(a, "premium fitdraft cuerpo informes periodo nutricion a-menu-hoy a-empezar-entreno");
   await dice(a, "Nutrición está ahora donde estaba Premium.");
-  await seGuarda(cuenta, ["premium fitdraft cuerpo informes periodo nutricion a-menu-hoy a-empezar-entreno"], "perfil ajustes ayuda");
+  await seGuarda(cuenta, ["premium fitdraft cuerpo informes periodo nutricion a-menu-hoy a-empezar-entreno"], BARRA_DE_SERIE);
 
   // 3. La barra. Con hueco, se añade; una carpeta no va, ni al hueco ni por otro; sin elegir ninguno se dice qué hacer; y llena, se cambian.
   await boton(a, HUECO).click();
   await dice(a, "Toca antes el icono que quieras poner aquí.");
-  for (const clave of ["premium", "informes"]) {
-    await icono(a, clave).click();
-    await boton(a, HUECO).click();
-  }
-  await expect.poll(() => losDeLaBarra(a)).toBe("perfil ajustes ayuda premium informes");
+  await icono(a, "premium").click();
+  await boton(a, HUECO).click();
+  await expect.poll(() => losDeLaBarra(a)).toBe("perfil avatar ajustes ayuda premium");
   await expect(boton(a, HUECO)).toHaveCount(0);
   await icono(a, "cuerpo").click();
   await enLaBarra(a, "ayuda").click();
   await dice(a, CARPETAS_NO);
   await icono(a, "periodo").click();
   await enLaBarra(a, "perfil").click();
-  await expect.poll(() => losDeLaBarra(a)).toBe("periodo ajustes ayuda premium informes");
-  await sonLasPaginas(a, "fitdraft cuerpo perfil nutricion a-menu-hoy a-empezar-entreno");
+  await expect.poll(() => losDeLaBarra(a)).toBe("periodo avatar ajustes ayuda premium");
+  await sonLasPaginas(a, "fitdraft cuerpo informes perfil nutricion a-menu-hoy a-empezar-entreno");
 
   // 4. Una ventana nueva y un acceso directo, que sale en ella. Los que ya están no se ofrecen.
   await boton(a, VENTANA).click();
@@ -78,14 +74,14 @@ test("Tocando: se entra desde Ajustes sin que nada se mueva, se cambian de sitio
   await expect(hoja.getByRole("button", { name: "Menú de hoy" })).toHaveCount(0);
   await expect(hoja.getByRole("listitem").or(hoja.locator("div > button:not([aria-label])"))).toHaveCount(9);
   await boton(a, "Apuntar mi peso").click();
-  await sonLasPaginas(a, "fitdraft cuerpo perfil nutricion a-menu-hoy a-empezar-entreno", "a-peso");
+  await sonLasPaginas(a, "fitdraft cuerpo informes perfil nutricion a-menu-hoy a-empezar-entreno", "a-peso");
   await expect(icono(a, "a-peso")).toBeFocused();
   //    Con uno elegido, un punto lo lleva a esa página. Quitar un acceso no quita nada más, y se puede volver a poner.
   await punto(a, 1, 2).click();
   await seVeLaDe(a, "cuerpo");
   await icono(a, "cuerpo").click();
   await boton(a, "Llevar a la página 2 de 2").click();
-  await sonLasPaginas(a, "fitdraft perfil nutricion a-menu-hoy a-empezar-entreno", "a-peso cuerpo");
+  await sonLasPaginas(a, "fitdraft informes perfil nutricion a-menu-hoy a-empezar-entreno", "a-peso cuerpo");
   await seVeLaDe(a, "cuerpo");
   await punto(a, 1, 2).click();
   await boton(a, "Quitar Menú de hoy").click();
@@ -94,7 +90,7 @@ test("Tocando: se entra desde Ajustes sin que nada se mueva, se cambian de sitio
   await expect(boton(a, "Quitar FitDraft")).toHaveCount(0);
 
   // 5. Al recargar, todo sigue así, y cada icono abre lo suyo.
-  const [primera, segunda, barra] = ["fitdraft perfil nutricion a-empezar-entreno", "a-peso cuerpo", "periodo ajustes ayuda premium informes"];
+  const [primera, segunda, barra] = ["fitdraft informes perfil nutricion a-empezar-entreno", "a-peso cuerpo", "periodo avatar ajustes ayuda premium"];
   await seGuarda(cuenta, [primera, segunda], barra);
   await a.reload();
   await enLaApp(a);
@@ -119,7 +115,7 @@ test("Tocando: se entra desde Ajustes sin que nada se mueva, se cambian de sitio
   await boton(a, VENTANA).click();
   await expect(punto(a, 3, 3)).toHaveAttribute("aria-current", "true");
   await boton(a, LISTO).click();
-  await sonLasPaginas(a, `${primera} ajustes ayuda premium informes`, segunda);
+  await sonLasPaginas(a, `${primera} avatar ajustes ayuda premium`, segunda);
   expect(await losDeLaBarra(a)).toBe("periodo");
 
   // 7. Y volver a como estaba.
@@ -127,7 +123,7 @@ test("Tocando: se entra desde Ajustes sin que nada se mueva, se cambian de sitio
   await boton(a, "Volver a como estaba al principio").click();
   await boton(a, "Sí, volver").click();
   await sonLasPaginas(a, DE_SERIE.join(" "));
-  expect(await losDeLaBarra(a)).toBe("perfil ajustes ayuda");
+  expect(await losDeLaBarra(a)).toBe(BARRA_DE_SERIE);
   await expect.poll(() => orden(cuenta), { timeout: LLEGA_EN }).toBe(null);
 
   await aparatos.comprobarAlFinal();
@@ -175,7 +171,7 @@ test("Con el dedo: mantener pulsado empieza a ordenar, y se arrastra a otro siti
   await dedo.levantar();
   await expect(copias(a)).toHaveCount(0);
   await dice(a, "Informes está ahora en el sitio 1 de 8.");
-  await seGuarda(cuenta, ["informes nutricion fitdraft cuerpo periodo premium a-menu-hoy a-empezar-entreno"], "perfil ajustes ayuda");
+  await seGuarda(cuenta, ["informes nutricion fitdraft cuerpo periodo premium a-menu-hoy a-empezar-entreno"], BARRA_DE_SERIE);
 
   // 3. «Atrás» con el icono en el dedo lo deja donde estaba, y se sigue ordenando. Lo que haga después ese dedo ya no cuenta.
   await llevar(icono(a, "premium"), icono(a, "informes"));
@@ -190,7 +186,7 @@ test("Con el dedo: mantener pulsado empieza a ordenar, y se arrastra a otro siti
   // 4. A la barra, y una carpeta, que vuelve a su sitio.
   await llevar(icono(a, "premium"), enLaBarra(a, "ajustes"));
   await dedo.levantar();
-  await expect.poll(() => losDeLaBarra(a)).toBe("perfil premium ajustes ayuda");
+  await expect.poll(() => losDeLaBarra(a)).toBe("perfil avatar premium ajustes ayuda");
   await llevar(icono(a, "cuerpo"), enLaBarra(a, "ajustes"));
   await dedo.levantar();
   await dice(a, CARPETAS_NO);
@@ -201,7 +197,7 @@ test("Con el dedo: mantener pulsado empieza a ordenar, y se arrastra a otro siti
   await sonLasPaginas(a, "informes nutricion fitdraft cuerpo a-menu-hoy a-empezar-entreno", "periodo");
   await dedo.llevar([200, 350]);
   await dedo.levantar();
-  await seGuarda(cuenta, ["informes nutricion fitdraft cuerpo a-menu-hoy a-empezar-entreno", "periodo"], "perfil premium ajustes ayuda");
+  await seGuarda(cuenta, ["informes nutricion fitdraft cuerpo a-menu-hoy a-empezar-entreno", "periodo"], "perfil avatar premium ajustes ayuda");
   await seVeLaDe(a, "periodo");
   await llevar(icono(a, "periodo"), [5, 350]);
   await seVeLaDe(a, "nutricion");
@@ -216,7 +212,7 @@ test("Con el dedo: mantener pulsado empieza a ordenar, y se arrastra a otro siti
   await ordenando(a);
   await dedo.llevar(await centro(icono(a, "informes")));
   await dedo.levantar();
-  await seGuarda(cuenta, ["a-menu-hoy informes periodo nutricion fitdraft cuerpo a-empezar-entreno"], "perfil premium ajustes ayuda");
+  await seGuarda(cuenta, ["a-menu-hoy informes periodo nutricion fitdraft cuerpo a-empezar-entreno"], "perfil avatar premium ajustes ayuda");
 
   await aparatos.comprobarAlFinal();
 });
@@ -243,14 +239,14 @@ test("Con el ratón también se arrastra; el botón derecho no ordena; y con la 
   };
   await llevar(icono(a, "informes"), boton(a, HUECO));
   await llevar(icono(a, "premium"), enLaBarra(a, "perfil"));
-  await expect.poll(() => losDeLaBarra(a)).toBe("premium perfil ajustes ayuda informes");
+  await expect.poll(() => losDeLaBarra(a)).toBe("premium avatar ajustes ayuda informes");
   await llevar(icono(a, "periodo"), enLaBarra(a, "ajustes"));
-  await expect.poll(() => losDeLaBarra(a)).toBe("premium perfil periodo ayuda informes");
-  await sonLasPaginas(a, "nutricion fitdraft cuerpo ajustes a-menu-hoy a-empezar-entreno");
+  await expect.poll(() => losDeLaBarra(a)).toBe("premium avatar periodo ayuda informes");
+  await sonLasPaginas(a, "nutricion fitdraft cuerpo ajustes perfil a-menu-hoy a-empezar-entreno");
   await expect(icono(a, "ajustes")).toHaveAttribute("aria-pressed", "false"); // el clic de soltar no es de nadie
   // De la barra a la rejilla.
   await llevar(enLaBarra(a, "informes"), icono(a, "nutricion"));
-  await seGuarda(cuenta, ["informes nutricion fitdraft cuerpo ajustes a-menu-hoy a-empezar-entreno"], "premium perfil periodo ayuda");
+  await seGuarda(cuenta, ["informes nutricion fitdraft cuerpo ajustes perfil a-menu-hoy a-empezar-entreno"], "premium avatar periodo ayuda");
 
   await aparatos.comprobarAlFinal();
 });
@@ -300,7 +296,7 @@ test("Solo con el teclado: se empieza, se mueve a otra página y a la barra, se 
   await a.keyboard.press("Escape");
   await sinOrdenar(a);
   await expect(icono(a, "a-menu-hoy")).toBeFocused();
-  await expect.poll(async () => (await orden(cuenta)).barra, { timeout: LLEGA_EN }).toEqual(["perfil", "ajustes", "ayuda", "premium"]);
+  await expect.poll(async () => (await orden(cuenta)).barra, { timeout: LLEGA_EN }).toEqual(["perfil", "avatar", "ajustes", "ayuda", "premium"]);
   expect((await orden(cuenta)).ventanas.flat().toSorted()).toEqual(LOS_25.filter((clave) => clave !== "premium").toSorted());
 
   await aparatos.comprobarAlFinal();
@@ -322,12 +318,12 @@ test("Dos aparatos: el fondo en uno y el orden en el otro se quedan los dos; si 
   await boton(b, /^Fondo/).click();
   await boton(b, "Menta").click();
   await casita(b).click();
-  await expect.poll(async () => (await leerClave(cuenta.uid, DATOS)).apariencia, { timeout: LLEGA_EN }).toEqual({ fondo: { cual: "menta", dibujos: true } });
+  await expect.poll(async () => (await leerClave(cuenta.uid, DATOS)).apariencia, { timeout: LLEGA_EN }).toEqual({ aspecto: MUNECO_DE_SERIE, fondo: { cual: "menta", dibujos: true } });
   await A.conConexion(true);
   for (const pagina of [a, b]) await expect.poll(() => iconosPorPagina(pagina), { timeout: LLEGA_EN }).toEqual([cambiados]);
   const deUna = [cambiados.split(" ")];
   await expect.poll(async () => (await leerClave(cuenta.uid, DATOS)).apariencia, { timeout: LLEGA_EN })
-    .toEqual({ fondo: { cual: "menta", dibujos: true }, orden: { ventanas: deUna, barra: ["perfil", "ajustes", "ayuda"] } });
+    .toEqual({ aspecto: MUNECO_DE_SERIE, fondo: { cual: "menta", dibujos: true }, orden: { ventanas: deUna, barra: BARRA_DE_SERIE.split(" ") } });
 
   // 2. Con un icono en la mano llega el orden del otro aparato: se queda en la mano, y al soltarlo se mueve sobre el nuevo.
   await empezar(a);
@@ -351,11 +347,11 @@ test("Dos aparatos: el fondo en uno y el orden en el otro se quedan los dos; si 
   await irAAjuste(b, "Pantalla de inicio");
   await boton(b, "Volver a como estaba al principio").click();
   await boton(b, "Sí, volver").click();
-  await expect.poll(async () => (await leerClave(cuenta.uid, DATOS)).apariencia, { timeout: LLEGA_EN }).toEqual({ orden: null, fondo: null });
+  await expect.poll(async () => (await leerClave(cuenta.uid, DATOS)).apariencia, { timeout: LLEGA_EN }).toEqual({ aspecto: MUNECO_DE_SERIE, orden: null, fondo: null });
   await A.conConexion(true);
   await nadaPendiente(a);
   for (const pagina of [a, b]) await expect.poll(() => iconosPorPagina(pagina), { timeout: LLEGA_EN }).toEqual([DE_SERIE.join(" ")]);
-  expect((await leerClave(cuenta.uid, DATOS)).apariencia).toEqual({ orden: null, fondo: null });
+  expect((await leerClave(cuenta.uid, DATOS)).apariencia).toEqual({ aspecto: MUNECO_DE_SERIE, orden: null, fondo: null });
 
   await aparatos.comprobarAlFinal({ admitidos: { A: ERRORES_SIN_CONEXION } });
 });
@@ -438,7 +434,7 @@ test("Con cualquier letra, los nombres de la barra no se montan ni se parten si 
   };
   for (const idioma of ["es", "en", "ca", "gl", "eu"]) {
     for (const barra of ["a-empezar-entreno a-peso a-sueno a-compra a-rutinas", "premium informes a-pasos perfil", BARRA_DE_SERIE]) {
-      await ponerOrden(cuenta, a, [[...DE_SERIE, "ajustes", "ayuda", "perfil"].filter((clave) => !barra.split(" ").includes(clave)).join(" ")], barra, { idioma });
+      await ponerOrden(cuenta, a, [[...DE_SERIE, "avatar", "ajustes", "ayuda", "perfil"].filter((clave) => !barra.split(" ").includes(clave)).join(" ")], barra, { idioma });
       await expect.poll(() => a.evaluate(() => document.documentElement.lang), { timeout: LLEGA_EN }).toBe(idioma);
       const quieta = await conCadaLetra();
       await a.mouse.move(...await centro(icono(a, "nutricion")));
@@ -451,11 +447,11 @@ test("Con cualquier letra, los nombres de la barra no se montan ni se parten si 
       TAMANOS.forEach(([{ width }, letra], n) => {
         const donde = `${idioma}, ${barra}, ${width} px, letra ${letra} %`;
         if (quieta[n].alto !== ordenandola[n].alto) malos.push(`${donde}: al ordenar pasa de ${quieta[n].alto} a ${ordenandola[n].alto}`);
-        // En la de siempre, cada nombre en una línea. En euskera, «Ezarpenak» no cabe al 160 % en lo que mide con el hueco al lado.
-        const enUna = barra === BARRA_DE_SERIE && !(idioma === "eu" && letra === 160);
+        // En la de siempre, cada nombre en una línea; al 160 %, y en euskera ya al 130 %, los que no caben se parten por su guion, y no por cualquier letra.
+        const deSerie = barra === BARRA_DE_SERIE, enUna = deSerie && letra <= (idioma === "eu" ? 100 : 130);
         for (const { nombres } of [quieta[n], ordenandola[n]]) {
           malos.push(...nombres.flatMap(({ que, right, lineas, seSale }, i) => [
-            right > (nombres[i + 1] ? nombres[i + 1].left : width) && "se monta", seSale && "se sale de su sitio", enUna && lineas > 1 && "se parte",
+            right > (nombres[i + 1] ? nombres[i + 1].left : width) && "se monta", seSale && "se sale de su sitio", enUna && lineas > 1 && "se parte", deSerie && lineas > que.split("\u00AD").length && "se parte por donde no toca",
           ].filter(Boolean).map((mal) => `${donde}: «${que}» ${mal}`)));
         }
       });

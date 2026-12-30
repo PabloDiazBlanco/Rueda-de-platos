@@ -277,6 +277,17 @@ const casosDeLaDisposicion = [
       sinPerfil: con(undefined).ventanas[0].claves.length, movido: con({ sexo: "mujer" }, { ventanas: [["periodo", "a-menu-hoy"]], barra: ["ayuda"] }).ventanas[0].claves.join(" "),
     };
   }, { mujer: true, hombre: false, sinPerfil: 7, movido: "periodo a-menu-hoy nutricion fitdraft cuerpo informes premium" }),
+  // Quien ordenó su inicio antes de que hubiera icono del avatar.
+  caso("El del avatar le sale al final de la barra a quien ya la tenía ordenada; y si está llena, al final de la última ventana", () => {
+    const con = (barra) => {
+      const { ventanas, barra: queda } = disposicion({ ventanas: [["nutricion", "fitdraft", "cuerpo"], ["informes", "periodo", "premium"]], barra: barra.split(" ") }, catalogoDelInicio({ sexo: "mujer" }));
+      return `${ventanas.map(({ claves }) => claves.join(" ")).join(" / ")} | ${queda.join(" ")}`;
+    };
+    return { conSitio: con("ayuda perfil ajustes"), llena: con("perfil ajustes ayuda a-peso a-compra") };
+  }, {
+    conSitio: "nutricion fitdraft cuerpo / informes periodo premium | ayuda perfil ajustes avatar",
+    llena: "nutricion fitdraft cuerpo / informes periodo premium avatar | perfil ajustes ayuda a-peso a-compra",
+  }),
 ];
 
 export const gruposApariencia = () => [

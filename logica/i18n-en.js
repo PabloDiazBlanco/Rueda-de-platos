@@ -115,7 +115,10 @@ export default {
   "error.sinConexion": "No connection. Check your internet and try again.",
 
   "tab.perfil": "Profile",
+  // Con la letra grande no caben enteros en la barra del inicio: «\u00AD» es por dónde se parten (documentacion/navegacion.md, «Reglas de esta área»).
   "barra.avatar": "Avatar",
+  "barra.ajustes": "Set\u00ADtings",
+  "barra.ayuda": "Help",
   "header.guardando": "Saving…",
   "header.guardado": "Saved",
   "header.sinGuardar": "Not saved",

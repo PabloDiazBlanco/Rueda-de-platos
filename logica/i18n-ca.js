@@ -115,7 +115,10 @@ export default {
   "error.sinConexion": "No hi ha connexió. Comprova la connexió a internet i torna-ho a provar.",
 
   "tab.perfil": "Perfil",
+  // Con la letra grande no caben enteros en la barra del inicio: «\u00AD» es por dónde se parten (documentacion/navegacion.md, «Reglas de esta área»).
   "barra.avatar": "Avatar",
+  "barra.ajustes": "Ajus\u00ADtos",
+  "barra.ayuda": "Ajuda",
   "header.guardando": "Desant…",
   "header.guardado": "Desat",
   "header.sinGuardar": "Sense desar",

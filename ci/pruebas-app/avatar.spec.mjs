@@ -1,17 +1,14 @@
 // El muñeco de cada persona (logica/avatar.js, ui/avatar/; documentacion/fitdraft-gimnasio.md) en una cuenta de verdad: quien tenía uno de los dos de antes lo
 // sigue viendo igual, y sin que se guarde nada; quien tiene el suyo elegido, ve el suyo, y lo que esta copia no conoce se queda guardado. Qué toca pintar con
-// cada cosa y los dibujos, en validacion/avatar-pruebas.js.
-import { test, expect, cuentaNueva, irA, irAAjuste, boton, leerClave, escribirClave, pendientesEnLaCola, DATOS, LLEGA_EN } from "./ayudas-app.mjs";
+// cada cosa y los dibujos, en validacion/avatar-pruebas.js. La pantalla para elegirlo, con dos aparatos y en el alta, en avatar-elegir.spec.mjs.
+import { test, expect, cuentaNueva, irA, irAAjuste, boton, leerClave, escribirClave, pendientesEnLaCola, DATOS, LLEGA_EN, MUNECO_DE_SERIE } from "./ayudas-app.mjs";
+import { enPantalla, elegido, muneco, piezas, seVe } from "./ayudas-avatar.mjs";
 
-// Los colores que solo tiene uno de los dos dibujos (ui/avatar/tema.js).
+// Los colores de entonces (ui/avatar/tema.js).
 const DE_ANTES = { pelo: "#3a3d38", piel: "#e8c9a6", goma: "#d9a441" };
-const DE_AHORA = { pielMuyOscura: "#583624", peloAzul: "#4c78b8", chaquetaRoja: "#c2452d", gafas: "#26282a" };
 // Como lo dejaría una versión más nueva: con un pendiente y un sombrero que esta no conoce.
 const ELEGIDO = { piel: "muy-oscura", corte: "mono", tipo: "afro", colorPelo: "azul", cara: ["gafas", "pendiente"], ropa: "chaqueta", colorRopa: "rojo", sombrero: "paja" };
 
-const enPantalla = (pagina) => pagina.getByRole("main");
-const muneco = (donde) => donde.locator("[data-cuerpo]");
-const piezas = (donde, color) => muneco(donde).locator(`[fill="${color}"], [stroke="${color}"]`);
 async function seVeElDeAntes(donde, conColeta) {
   await expect(muneco(donde)).toHaveCount(1);
   await expect(piezas(donde, DE_ANTES.piel)).toHaveCount(3, { timeout: LLEGA_EN }); // la cabeza y las dos manos
@@ -19,11 +16,7 @@ async function seVeElDeAntes(donde, conColeta) {
   await expect(piezas(donde, DE_ANTES.goma)).toHaveCount(conColeta ? 1 : 0);
 }
 async function seVeElElegido(donde) {
-  await expect(muneco(donde)).toHaveCount(1);
-  await expect(piezas(donde, DE_AHORA.pielMuyOscura)).toHaveCount(3, { timeout: LLEGA_EN }); // con manga larga, también la cabeza y las manos
-  await expect(piezas(donde, DE_AHORA.peloAzul)).toHaveCount(2); // lo de detrás, con el moño, y lo de delante
-  await expect(piezas(donde, DE_AHORA.chaquetaRoja)).toHaveCount(3); // el cuerpo y las dos mangas
-  await expect(piezas(donde, DE_AHORA.gafas)).toHaveCount(3); // los dos cristales y el puente
+  await seVe(donde, { ...ELEGIDO, cara: ["gafas"] });
   await expect(piezas(donde, DE_ANTES.piel)).toHaveCount(0);
 }
 
@@ -59,24 +52,35 @@ test("Quien tenía el muñeco de la coleta lo sigue viendo, sin que se guarde na
   const { cuenta, a } = await cuentaNueva(aparatos, { width: 375, height: 812 });
 
   // 1. Una cuenta de antes: «mujer», y con el otro sexo en el perfil, que no tiene nada que ver con el muñeco.
-  const alta = await leerClave(cuenta.uid, DATOS);
-  expect(alta.apariencia).toBeUndefined();
+  const { apariencia, ...alta } = await leerClave(cuenta.uid, DATOS);
+  expect(apariencia).toEqual({ aspecto: MUNECO_DE_SERIE });
   const deAntes = { ...alta, perfil: { ...alta.perfil, sexo: "hombre", avatar: "mujer" } };
   await escribirClave(cuenta.uid, DATOS, deAntes);
   await irA(a, "Entrenar");
   await seVeElDeAntes(enPantalla(a), true);
   await irA(a, "Ajustes");
   await seVeElDeAntes(enPantalla(a), true);
+  //    También en la pantalla para elegirlo, que lo enseña arriba y marca lo que lleva. Entrar, mirar los apartados y tocar lo que ya está puesto no cambia nada.
+  await irA(a, "Avatar");
+  await seVeElDeAntes(elegido(a), true);
+  for (const [apartado, puesta] of [["Piel", "Piel clara"], ["Tipo", "Liso"], ["Color", "Pelo negro"], ["Ropa", "Camiseta"], ["Corte", "Coleta"]]) {
+    await boton(a, apartado).click();
+    await expect(boton(a, puesta)).toHaveAttribute("aria-pressed", "true");
+    await boton(a, puesta).click();
+  }
+  await seVeElDeAntes(elegido(a), true);
   await a.waitForTimeout(3000); // lo que se comprueba es que no salga nada
   expect(await pendientesEnLaCola(a)).toEqual([]);
   expect(await leerClave(cuenta.uid, DATOS)).toEqual(deAntes);
 
-  // 2. Lo cambia por el otro de los dos, donde se ha cambiado siempre.
-  await irAAjuste(a, "FitDraft");
-  await a.getByRole("radio", { name: "Hombre", exact: true }).click();
+  // 2. En cuanto cambia algo, sale con el dibujo de ahora, partiendo del suyo. El campo de antes se queda como estaba: lo leen las copias viejas de la app.
+  await boton(a, "Cresta").click();
+  const suyo = { piel: "clara", corte: "cresta", tipo: "liso", colorPelo: "negro", cara: [], ropa: "camiseta", colorRopa: "verde" };
+  await seVe(elegido(a), suyo);
   await irA(a, "Entrenar");
-  await seVeElDeAntes(enPantalla(a), false);
-  await expect.poll(async () => (await leerClave(cuenta.uid, DATOS)).perfil.avatar, { timeout: LLEGA_EN }).toBe("hombre");
+  await seVe(enPantalla(a), suyo);
+  await expect.poll(async () => (await leerClave(cuenta.uid, DATOS)).apariencia, { timeout: LLEGA_EN }).toEqual({ aspecto: suyo });
+  expect((await leerClave(cuenta.uid, DATOS)).perfil.avatar).toBe("mujer");
 
   // 3. El elegido, que llega de otro aparato con el gimnasio abierto. Manda sobre el de antes, que sigue guardado.
   const datos = await leerClave(cuenta.uid, DATOS);
@@ -90,7 +94,14 @@ test("Quien tenía el muñeco de la coleta lo sigue viendo, sin que se guarde na
   await boton(a, /^Fondo/).click();
   await boton(a, "Menta").click();
   await expect.poll(async () => (await leerClave(cuenta.uid, DATOS)).apariencia, { timeout: LLEGA_EN }).toEqual({ aspecto: ELEGIDO, fondo: { cual: "menta", dibujos: true } });
-  expect((await leerClave(cuenta.uid, DATOS)).perfil.avatar).toBe("hombre");
+  expect((await leerClave(cuenta.uid, DATOS)).perfil.avatar).toBe("mujer");
+
+  //    Ni cambiar aquí otra cosa del muñeco: el pendiente y el sombrero siguen, aunque no se vean.
+  await irA(a, "Avatar");
+  await boton(a, "Ropa").click();
+  await boton(a, "Ropa azul").click();
+  await expect.poll(async () => (await leerClave(cuenta.uid, DATOS)).apariencia.aspecto, { timeout: LLEGA_EN }).toEqual({ ...ELEGIDO, colorRopa: "azul" });
+  await boton(a, "Ropa roja").click();
 
   // 5. Los otros dos mapas del gimnasio reciben el muñeco cada uno por su lado: el de la rutina y el pequeño del descanso.
   await enElMapaDeLaRutina(a, seVeElElegido);
