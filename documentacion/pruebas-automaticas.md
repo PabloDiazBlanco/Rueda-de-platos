@@ -150,7 +150,7 @@ de la app» y «Cobertura y mutación», abajo):
    alertas») y `test:administracion` (el script de administración, con los emuladores de Firestore y Auth: `backend.md`,
    «Derechos por correo y datos huérfanos»). Los emuladores van con el proyecto `demo-rueda-de-platos` (sin claves y sin
    hablar nunca con la nube). Se ejecutan las cinco aunque falle una, para ver todos los fallos de una vez (salvo si falla la instalación).
-   `firebase` es el de `ci/` (versión fija) y Java, el 21.
+   `firebase` es el de `ci/` (versión fija) y Java, el 25: `firebase-tools`, desde la 16, no arranca los emuladores con uno anterior.
 4. **Construir la web**: primero **traduce la interfaz** (`ci/traducir.mjs`, unos segundos y sin instalar nada) y rellena
    `codigo-traducido.json` en su copia; si falta un archivo o uno no se puede traducir, falla y no se publica. Va antes de Jekyll, que deja lo
    compilado a nombre de root. Después, la misma compilación que hacía GitHub con «Deploy from a branch» (Jekyll, con los
@@ -961,8 +961,8 @@ Por eso `CLAUDE.md` mantiene que nada se sube sin verificarlo antes.
   en `ci/`. Para que salga de la copia lo de la rama, copia antes los `.mjs` de `ci/` (la lista de lo viejo se lee del
   repositorio, no de la copia). Para podar la lista, la primera orden con `--prune-suppressions` al final;
   `node ci/supresiones.mjs` no necesita instalar nada.
-- **Las pruebas de la app**: con la misma copia de `ci/`, Java 21 y los emuladores en marcha en otra terminal (con el
-  `firebase` de la copia o el del ordenador):
+- **Las pruebas de la app**: con la misma copia de `ci/` y los emuladores en marcha en otra terminal, con el `firebase` de
+  la copia y Java 25, o con el del ordenador y el Java que pida su versión («Qué Java y qué emulador», abajo):
   ```
   # terminal 1: los emuladores de Auth y Firestore, con el firebase.json del repositorio
   firebase emulators:start --only auth,firestore --project demo-rueda-de-platos --config <ruta del repositorio>/firebase.json
@@ -974,6 +974,16 @@ Por eso `CLAUDE.md` mantiene que nada se sube sin verificarlo antes.
   vídeo y traza en `test-results/`, y otro tanto en el informe: se borran después de mirarlos. Para repetirlas varias
   veces, cada ejecución con su carpeta (`--output resultados-1`, `resultados-2`...): Playwright vacía la suya al
   empezar, y una ejecución que falla perdería su detalle con la siguiente.
+- **Qué Java y qué emulador**: el `firebase` de `ci/` pide Java 25, y uno de la 15 se conforma con el 21. Si el `java` del
+  ordenador es anterior, el 25 se pone solo en la terminal de los emuladores, sin cambiar los ajustes de Windows. Lo que
+  cuenta es el `PATH`: con otro `java` delante, `JAVA_HOME` no sirve. Cada versión descarga además su emulador de Firestore
+  (unos 130 MB) en la carpeta común `~/.cache/firebase/emulators` y **borra el de la otra**: con dos versiones distintas, a la
+  de `ci/` se le da una carpeta suya, y ninguna de las dos lo vuelve a descargar cada vez.
+  ```
+  # en PowerShell, en la terminal de los emuladores
+  $env:PATH = "<carpeta del JDK 25>\bin;$env:PATH"
+  $env:FIREBASE_EMULATORS_PATH = "<una carpeta aparte, fuera de OneDrive>"
+  ```
 - **La app con los emuladores, a mano**: con los emuladores en marcha, `localhost:8420/index.html?emulador=1`. La
   consola lo dice («FoodDraft con los emuladores de Firebase…», un `info`). La cuenta se crea como siempre; el enlace
   para verificar el correo (o recuperar la contraseña) sale en la terminal de los emuladores (no llega ningún correo) y
@@ -1038,12 +1048,14 @@ no cambie el resultado de un día para otro. Se suben a mano, de una en una, con
 Las acciones de GitHub (`actions/checkout`…) van por su versión mayor (`@v7`): son de GitHub y dentro de una
 mayor no cambian nada que se use aquí.
 
-Las librerías de `ci/` tienen avisos de seguridad conocidos, algunos altos. Los vigilan las alertas de Dependabot
+`firebase-tools` arrastra dos cosas al subir: la versión mínima de Java de los emuladores (`java-version`, en los dos trabajos
+de `calidad.yml` que los usan) y la del emulador de Firestore, que se descarga otra vez.
+
+Las librerías de `ci/` tienen avisos de seguridad conocidos. Los vigilan las alertas de Dependabot
 (`backend.md`, «Dependencias al día»); GitHub cierra solo, sin avisar, las de ciertos tipos en herramientas de
 desarrollo (colgarse o gastar memoria), aunque sean altas, y `npm audit` en `ci/` las enseña todas. Los traen las
-herramientas: casi todos `firebase-tools` (los altos son de `tar`, que usa para empaquetar App Hosting, que aquí
-no se usa, y para compilar una pieza si no la encuentra ya hecha) y el resto Stryker (`qs`, por
-`typed-rest-client`, y `minimatch`, que también llega por `firebase-tools`).
+herramientas: Stryker (`qs`, por `typed-rest-client`, y `minimatch`), ESLint y `eslint-plugin-sonarjs` (`minimatch`) y
+`firebase-tools` (`glob` y `minimatch`, por `archiver` y `exegesis`).
 
 Se dejan a propósito: todo `ci/` corre solo en la máquina de GitHub o en el ordenador, con entradas propias (ni
 datos de usuarios ni nada que llegue de fuera), y nada de `ci/` se publica. Se revisan al subir de versión cada
