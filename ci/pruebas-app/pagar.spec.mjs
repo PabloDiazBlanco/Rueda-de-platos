@@ -5,7 +5,7 @@
 // Nada de esto llega a Stripe: la función la contesta la prueba (`contestarFuncion`), y la dirección del pago es una página inventada (`.test` es un
 // dominio reservado, que no existe).
 import {
-  test, expect, crearCuentaVerificada, darPremium, entrar, hacerAlta, enLaApp, irA, boton, contestarFuncion, falloDeFuncion, retenerPremium,
+  test, expect, crearCuentaVerificada, darPremium, entrar, hacerAlta, enLaApp, irA, boton, casita, contestarFuncion, falloDeFuncion, retenerPremium,
   ERROR_DE_FUNCION, SIN_COMPROBAR, LLEGA_EN,
 } from "./ayudas-app.mjs";
 
@@ -138,6 +138,43 @@ test("Suscribirme: si el servidor no abre el pago se dice por qué, si el premiu
   await boton(a, "Suscribirme").click();
   await a.waitForURL(`${PAGO}primero`);
   expect(pedidos).toHaveLength(4);
+
+  await aparatos.comprobarAlFinal({ admitidos: { A: [ERROR_DE_FUNCION("createCheckoutSession")] } });
+});
+
+test("Con el teclado: el botón de pagar no pierde el foco si el pago falla, y si llega el premium lo hereda el nuevo; el que está en otro sitio no se toca", async ({ aparatos }) => {
+  const { cuenta, a } = await cuentaLista(aparatos);
+  let contestar;
+  const pedidos = await contestarFuncion(a, "createCheckoutSession", () => contestar());
+  await irA(a, "Premium");
+  const pagar = boton(a, "Suscribirme");
+  await expect(pagar).toBeVisible({ timeout: LLEGA_EN });
+
+  // 1. El pago falla: el foco sigue en el botón, también mientras espera, y otro Intro lo vuelve a probar.
+  let soltar;
+  contestar = () => new Promise((listo) => { soltar = listo; });
+  await pagar.focus();
+  await a.keyboard.press("Enter");
+  await expect(boton(a, "Un momento…")).toBeFocused();
+  await a.keyboard.press("Enter"); // mientras espera no hace nada: es una sola petición
+  await expect.poll(() => pedidos.length).toBe(1);
+  soltar(falloDeFuncion("unavailable"));
+  await expect(main(a).getByRole("alert")).toBeVisible();
+  await expect(pagar).toBeFocused();
+  expect(pedidos).toHaveLength(1);
+
+  // 2. Lo vuelve a probar y el premium llega entretanto: el botón se va, y el foco pasa al que sale en su lugar.
+  await a.keyboard.press("Enter");
+  await expect.poll(() => pedidos.length).toBe(2);
+  await darPremium(cuenta.uid);
+  await expect(boton(a, "Gestionar mi suscripción")).toBeFocused({ timeout: LLEGA_EN });
+  soltar({ url: `${PAGO}segundo` });
+
+  // 3. Con el foco en otro sitio (la casita), la pantalla cambia igual y no se lo quita.
+  await casita(a).focus();
+  await darPremium(cuenta.uid, false);
+  await expect(pagar).toBeVisible({ timeout: LLEGA_EN });
+  await expect(casita(a)).toBeFocused();
 
   await aparatos.comprobarAlFinal({ admitidos: { A: [ERROR_DE_FUNCION("createCheckoutSession")] } });
 });

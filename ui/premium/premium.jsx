@@ -7,6 +7,7 @@ import { t } from "i18n";
 import { mensajeErrorFuncion } from "../comun/errores.js";
 import { TextoSuave } from "../entreno/comun.jsx";
 import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
+import { useNoPerderElFoco } from "../inicio/pagina.js";
 
 // ---------- Premium ----------
 
@@ -57,7 +58,8 @@ function Situacion({ situacion, premium, idioma }) {
 
 // El botón que lleva a Stripe (a pagar o a gestionar la suscripción), con su espera y su error. Si desaparece mientras se pide la dirección, ya no se
 // va a ella: es lo que pasa si el premium llega justo entonces (se acaba de pagar y se vuelve a pulsar, o se ha pagado en otra pestaña), y seguir
-// abriría un segundo pago.
+// abriría un segundo pago. Mientras espera se apaga sin `disabled`: con él, quien lo acaba de pulsar con el teclado perdería el foco, y si el pago
+// falla tendría que volver a buscarlo desde el principio de la página.
 function BotonDeStripe({ crearSesion, contexto, texto, estilo, idioma }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -93,8 +95,7 @@ function BotonDeStripe({ crearSesion, contexto, texto, estilo, idioma }) {
         </div>
       )}
       <button
-        onClick={ir}
-        disabled={loading}
+        type="button" onClick={loading ? undefined : ir} aria-disabled={loading || undefined}
         style={{
           width: "100%", fontFamily: FUENTE_TEXTO, fontSize: 14, fontWeight: 700,
           borderRadius: 9, padding: "12px", cursor: loading ? "default" : "pointer", ...estilo,
@@ -121,6 +122,8 @@ function BotonDeStripe({ crearSesion, contexto, texto, estilo, idioma }) {
 // El servidor tampoco abre un pago a quien ya tiene premium o uno en marcha (functions/createCheckoutSession.js).
 export function PremiumView({ premium, idioma }) {
   const situacion = situacionDe(premium);
+  const botones = useRef(null);
+  const delFoco = useNoPerderElFoco(situacion, () => botones.current.querySelector("button"));
 
   return (
     <div style={{ maxWidth: 480 }}>
@@ -152,31 +155,33 @@ export function PremiumView({ premium, idioma }) {
         </div>
       )}
 
-      {/* Son dos botones y no uno que cambia: al llegar el premium, el de pagar desaparece con su espera y su error. */}
-      {(situacion === "premium" || situacion === "pendiente") && (
-        <BotonDeStripe
-          crearSesion={() => window.createPortalSession()}
-          contexto="portal"
-          texto={t(idioma, "premiumView.gestionarSuscripcion")}
-          estilo={{ color: "var(--green-dark)", background: "#fff", border: "1px solid var(--line)" }}
-          idioma={idioma}
-        />
-      )}
-      {situacion === "sinPremium" && (
-        <>
+      {/* Son dos botones y no uno que cambia: al llegar el premium, el de pagar desaparece con su espera y su error. Si tenía el foco, pasa al otro. */}
+      <div ref={botones} {...delFoco}>
+        {(situacion === "premium" || situacion === "pendiente") && (
           <BotonDeStripe
-            crearSesion={() => window.createCheckoutSession()}
-            contexto="pago"
-            texto={t(idioma, "premiumView.suscribirme")}
-            estilo={{ color: "#fff", background: "var(--mustard-dark)", border: "none" }}
+            crearSesion={() => window.createPortalSession()}
+            contexto="portal"
+            texto={t(idioma, "premiumView.gestionarSuscripcion")}
+            estilo={{ color: "var(--green-dark)", background: "#fff", border: "1px solid var(--line)" }}
             idioma={idioma}
           />
-          {/* Antes de pagar: los pagos que tardan (domiciliación) no activan el premium al momento. */}
-          <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 11.5, lineHeight: 1.5, color: "var(--ink-soft)", marginTop: 10 }}>
-            {t(idioma, "premiumView.avisoMetodos")}
-          </div>
-        </>
-      )}
+        )}
+        {situacion === "sinPremium" && (
+          <>
+            <BotonDeStripe
+              crearSesion={() => window.createCheckoutSession()}
+              contexto="pago"
+              texto={t(idioma, "premiumView.suscribirme")}
+              estilo={{ color: "#fff", background: "var(--mustard-dark)", border: "none" }}
+              idioma={idioma}
+            />
+            {/* Antes de pagar: los pagos que tardan (domiciliación) no activan el premium al momento. */}
+            <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 11.5, lineHeight: 1.5, color: "var(--ink-soft)", marginTop: 10 }}>
+              {t(idioma, "premiumView.avisoMetodos")}
+            </div>
+          </>
+        )}
+      </div>
     </div>
   );
 }
