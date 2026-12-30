@@ -117,17 +117,33 @@ export async function crearCuentaVerificada() {
 }
 
 // Premium, como lo deja el webhook de Stripe: `users/<uid>` → `premium.active: true` (solo lo escriben las funciones; aquí,
-// el administrador del emulador). La app lo escucha en vivo (`window.subscribePremiumStatus`): no hace falta recargar. `activo: false`, al cancelar.
-export async function darPremium(uid, activo = true) {
+// el administrador del emulador). La app lo escucha en vivo (`window.subscribePremiumStatus`): no hace falta recargar. `activo: false`, al cancelar;
+// con `pendiente: true`, un primer pago que se está cobrando (una domiciliación).
+export async function darPremium(uid, activo = true, { pendiente = false } = {}) {
   await json(
     await pedir(`${DOCUMENTOS}/users/${uid}?updateMask.fieldPaths=premium`, {
       method: "PATCH",
       headers: COMO_ADMINISTRADOR,
-      body: JSON.stringify({ fields: { premium: { mapValue: { fields: { active: { booleanValue: activo } } } } } }),
+      body: JSON.stringify({ fields: { premium: { mapValue: { fields: { active: { booleanValue: activo }, pendiente: { booleanValue: pendiente } } } } } }),
     }),
     "Dar premium en el emulador"
   );
 }
+
+// La app no pregunta por el premium hasta que la prueba quiere (`window.preguntarPremium()`). Mientras, es como una red lenta, o como la escucha que
+// falla y se repite sin avisar. Se pone antes de cargar la página, y el puente de verdad (auth-bootstrap.jsx) queda envuelto en cuanto aparece.
+export function retenerPremium() {
+  let puente;
+  const retenido = (avisar) => {
+    let dejar = () => {};
+    window.preguntarPremium = () => { dejar = puente(avisar); };
+    return () => dejar();
+  };
+  Object.defineProperty(window, "subscribePremiumStatus", { get: () => puente && retenido, set: (f) => { puente = f; } });
+}
+
+// Lo que dice la app si no llega a saberlo.
+export const SIN_COMPROBAR = /^No se ha podido comprobar si tienes premium/;
 
 // Lo guardado en una clave de la cuenta (`users/<uid>/keys/<clave>`, con su `value` en texto JSON, como lo escribe
 // window.storage), ya leído: el objeto, o null si el documento no existe. Es lo que a mano se miraba en la consola de
@@ -368,6 +384,10 @@ export function avisosDeError(pagina) {
 // Las funciones de la app van al emulador de funciones (127.0.0.1:5001, firebase.json), que aquí no está en marcha: la llamada a `nombre` se
 // contesta desde la prueba, con `resultado(datos)`. Una función «callable» es un POST con `{ data }` que responde `{ result }`; el navegador
 // pregunta antes si puede (CORS, un OPTIONS), y se le dice que sí. Devuelve lo que se va pidiendo.
+// `resultado` puede tardar (una promesa) o devolver `falloDeFuncion("failed-precondition")`, y la app recibe ese error como si lo lanzara la función;
+// la respuesta sale entonces en la consola, y se admite con `ERROR_DE_FUNCION(nombre)`.
+export const falloDeFuncion = (codigo) => ({ codigoDeFallo: codigo });
+export const ERROR_DE_FUNCION = (nombre) => new RegExp(`127\\.0\\.0\\.1:5001/.*/${nombre}\\b`);
 export async function contestarFuncion(pagina, nombre, resultado) {
   const pedidos = [];
   await pagina.route(`http://127.0.0.1:5001/${PROYECTO}/*/${nombre}`, async (ruta) => {
@@ -375,9 +395,10 @@ export async function contestarFuncion(pagina, nombre, resultado) {
     if (ruta.request().method() === "OPTIONS") return ruta.fulfill({ status: 204, headers: cors });
     const { data } = ruta.request().postDataJSON();
     pedidos.push(data);
-    return ruta.fulfill({
-      status: 200, headers: { ...cors, "Content-Type": "application/json" }, body: JSON.stringify({ result: resultado(data) }),
-    });
+    const result = await resultado(data);
+    const fallo = result && result.codigoDeFallo;
+    const cuerpo = fallo ? { error: { status: fallo.toUpperCase().replaceAll("-", "_"), message: "Un error de la prueba" } } : { result };
+    return ruta.fulfill({ status: fallo ? 400 : 200, headers: { ...cors, "Content-Type": "application/json" }, body: JSON.stringify(cuerpo) });
   });
   return pedidos;
 }

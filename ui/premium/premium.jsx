@@ -1,7 +1,7 @@
 // ---------- ui/premium/premium.jsx ----------
 // Pantalla de Premium (ventajas, pago y gestión de la suscripción) y el aviso que se enseña en
 // las funciones premium sin suscripción.
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Sparkles, CalendarDays, Camera, Scale } from "lucide-react";
 import { t } from "i18n";
 import { mensajeErrorFuncion } from "../comun/errores.js";
@@ -20,27 +20,59 @@ const VENTAJAS_PREMIUM = [
   { icon: CalendarDays, textoKey: "premiumView.ventaja4" },
 ];
 
-// Pantalla única para hacerse premium o gestionar la suscripción ya activa — la diferencia entre
-// las dos la decide "premium.active", que llega desde Firestore en vivo (ver
-// window.subscribePremiumStatus en auth-bootstrap.jsx). El botón redirige entero a Stripe
-// (Checkout o el portal de facturación, según el caso) — no hay formulario de tarjeta propio en
-// ningún sitio de esta app.
-// Tres situaciones (auditoría de noviembre de 2026, R9, decisión de Pablo del 12-nov):
-// - premium activo → «Ya eres premium» y gestionar la suscripción;
-// - `premium.pendiente`: el primer pago se está cobrando (domiciliación u otro pago que tarda; lo decide el webhook,
-//   functions/estadoPremium.js) → se explica que se activará solo y se puede gestionar la suscripción (cancelarla);
-// - nada → hacerse premium, con el aviso de antes de pagar de que los pagos lentos tardan unos días en activarlo.
-export function PremiumView({ premium, idioma }) {
+// Lo que se dice mientras no se sabe si se tiene premium (`sabido`, usePremium): «Cargando…» y, si tarda, que no se ha podido comprobar.
+const textoDeEspera = (premium, idioma) => t(idioma, premium.tarda ? "premiumNotice.sinComprobar" : "loading.cargando");
+
+// En qué situación está la cuenta. Antes de que conteste el servidor, `active: false` solo quiere decir que aún no se sabe: tratarlo como «sin
+// premium» era ofrecer otro pago a quien ya paga.
+function situacionDe(premium) {
+  if (!premium.sabido) return "espera";
+  if (premium.active) return "premium";
+  return premium.pendiente ? "pendiente" : "sinPremium";
+}
+
+const TITULOS = { premium: "premiumView.yaEres", pendiente: "premiumView.pendienteTitulo", sinPremium: "premiumView.hazte" };
+
+// Lo de arriba: el título y, sin premium, el precio; o la espera. Es siempre el mismo elemento, también al llegar la respuesta: un lector de pantalla
+// solo lee los cambios de un `role="status"` que ya estaba. Y con el alto reservado de lo que más ocupa (un título de dos líneas, 24 × 1,3 × 2 px, que
+// son 4,8 veces la letra de 13), las ventajas de debajo no se mueven al pasar de una cosa a otra.
+function Situacion({ situacion, premium, idioma }) {
+  return (
+    <div
+      role="status"
+      style={{
+        minHeight: "4.8em", display: "flex", flexDirection: "column", justifyContent: "center",
+        fontFamily: FUENTE_TEXTO, fontSize: 13, lineHeight: 1.5, color: "var(--ink-soft)",
+      }}
+    >
+      {situacion === "espera" ? textoDeEspera(premium, idioma) : (
+        <h2 style={{ fontFamily: FUENTE_TITULOS, fontSize: 24, lineHeight: 1.3, color: "var(--green-dark)", margin: 0 }}>
+          {t(idioma, TITULOS[situacion])}
+        </h2>
+      )}
+      {situacion === "sinPremium" && <div style={{ marginTop: 4 }}>{t(idioma, "premiumView.precio")}</div>}
+    </div>
+  );
+}
+
+// El botón que lleva a Stripe (a pagar o a gestionar la suscripción), con su espera y su error. Si desaparece mientras se pide la dirección, ya no se
+// va a ella: es lo que pasa si el premium llega justo entonces (se acaba de pagar y se vuelve a pulsar, o se ha pagado en otra pestaña), y seguir
+// abriría un segundo pago.
+function BotonDeStripe({ crearSesion, contexto, texto, estilo, idioma }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const pendiente = !premium.active && !!premium.pendiente;
+  const sigue = useRef(true);
+  useEffect(() => {
+    sigue.current = true;
+    return () => { sigue.current = false; };
+  }, []);
 
-  async function irA(crearSesion, contexto) {
+  async function ir() {
     setError("");
     setLoading(true);
     try {
       const url = await crearSesion();
-      window.location.href = url;
+      if (sigue.current) window.location.href = url;
     } catch (err) {
       setLoading(false);
       setError(mensajeErrorFuncion(err, idioma, contexto));
@@ -48,17 +80,53 @@ export function PremiumView({ premium, idioma }) {
   }
 
   return (
+    <>
+      {error && (
+        <div
+          role="alert"
+          style={{
+            fontFamily: FUENTE_TEXTO, fontSize: 12, lineHeight: 1.5, color: "var(--rust)",
+            background: "var(--rust-soft)", borderRadius: 8, padding: "9px 12px", marginBottom: 12,
+          }}
+        >
+          {error}
+        </div>
+      )}
+      <button
+        onClick={ir}
+        disabled={loading}
+        style={{
+          width: "100%", fontFamily: FUENTE_TEXTO, fontSize: 14, fontWeight: 700,
+          borderRadius: 9, padding: "12px", cursor: loading ? "default" : "pointer", ...estilo,
+        }}
+      >
+        {loading ? t(idioma, "premiumView.unMomento") : texto}
+      </button>
+    </>
+  );
+}
+
+// Pantalla única para hacerse premium o gestionar la suscripción ya activa — la diferencia entre
+// las dos la decide "premium.active", que llega desde Firestore en vivo (ver
+// window.subscribePremiumStatus en auth-bootstrap.jsx). El botón redirige entero a Stripe
+// (Checkout o el portal de facturación, según el caso) — no hay formulario de tarjeta propio en
+// ningún sitio de esta app.
+// Cuatro situaciones (auditoría de noviembre de 2026, R9, decisión de Pablo del 12-nov; la espera, de diciembre):
+// - no se sabe todavía → «Cargando…» o, si tarda, que no se ha podido comprobar. Ni el precio ni ningún botón: a quien ya paga se le ofrecería pagar
+//   otra vez. Cuando llega la respuesta, la pantalla cambia sola;
+// - premium activo → «Ya eres premium» y gestionar la suscripción;
+// - `premium.pendiente`: el primer pago se está cobrando (domiciliación u otro pago que tarda; lo decide el webhook,
+//   functions/estadoPremium.js) → se explica que se activará solo y se puede gestionar la suscripción (cancelarla);
+// - nada → hacerse premium, con el aviso de antes de pagar de que los pagos lentos tardan unos días en activarlo.
+// El servidor tampoco abre un pago a quien ya tiene premium o uno en marcha (functions/createCheckoutSession.js).
+export function PremiumView({ premium, idioma }) {
+  const situacion = situacionDe(premium);
+
+  return (
     <div style={{ maxWidth: 480 }}>
       <div style={{ textAlign: "center", marginBottom: 20 }}>
         <Sparkles size={30} color="var(--mustard-dark)" style={{ marginBottom: 8 }} />
-        <h2 style={{ fontFamily: FUENTE_TITULOS, fontSize: 24, color: "var(--green-dark)", margin: "0 0 4px" }}>
-          {premium.active ? t(idioma, "premiumView.yaEres") : pendiente ? t(idioma, "premiumView.pendienteTitulo") : t(idioma, "premiumView.hazte")}
-        </h2>
-        {!premium.active && !pendiente && (
-          <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 13, color: "var(--ink-soft)" }}>
-            {t(idioma, "premiumView.precio")}
-          </div>
-        )}
+        <Situacion situacion={situacion} premium={premium} idioma={idioma} />
       </div>
 
       <div style={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 12, padding: "18px 18px 20px", marginBottom: 16 }}>
@@ -72,18 +140,7 @@ export function PremiumView({ premium, idioma }) {
         </div>
       </div>
 
-      {error && (
-        <div
-          style={{
-            fontFamily: FUENTE_TEXTO, fontSize: 12, color: "var(--rust)",
-            background: "var(--rust-soft)", borderRadius: 8, padding: "9px 12px", marginBottom: 12,
-          }}
-        >
-          {error}
-        </div>
-      )}
-
-      {pendiente && (
+      {situacion === "pendiente" && (
         <div
           role="status"
           style={{
@@ -95,37 +152,30 @@ export function PremiumView({ premium, idioma }) {
         </div>
       )}
 
-      {premium.active || pendiente ? (
-        <button
-          onClick={() => irA(window.createPortalSession, "portal")}
-          disabled={loading}
-          style={{
-            width: "100%", fontFamily: FUENTE_TEXTO, fontSize: 14, fontWeight: 700,
-            color: "var(--green-dark)", background: "#fff", border: "1px solid var(--line)",
-            borderRadius: 9, padding: "12px", cursor: loading ? "default" : "pointer",
-          }}
-        >
-          {loading ? t(idioma, "premiumView.unMomento") : t(idioma, "premiumView.gestionarSuscripcion")}
-        </button>
-      ) : (
-        <button
-          onClick={() => irA(window.createCheckoutSession, "pago")}
-          disabled={loading}
-          style={{
-            width: "100%", fontFamily: FUENTE_TEXTO, fontSize: 14, fontWeight: 700,
-            color: "#fff", background: "var(--mustard-dark)", border: "none",
-            borderRadius: 9, padding: "12px", cursor: loading ? "default" : "pointer",
-          }}
-        >
-          {loading ? t(idioma, "premiumView.unMomento") : t(idioma, "premiumView.suscribirme")}
-        </button>
+      {/* Son dos botones y no uno que cambia: al llegar el premium, el de pagar desaparece con su espera y su error. */}
+      {(situacion === "premium" || situacion === "pendiente") && (
+        <BotonDeStripe
+          crearSesion={() => window.createPortalSession()}
+          contexto="portal"
+          texto={t(idioma, "premiumView.gestionarSuscripcion")}
+          estilo={{ color: "var(--green-dark)", background: "#fff", border: "1px solid var(--line)" }}
+          idioma={idioma}
+        />
       )}
-
-      {/* Antes de pagar: los pagos que tardan (domiciliación) no activan el premium al momento. */}
-      {!premium.active && !pendiente && (
-        <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 11.5, lineHeight: 1.5, color: "var(--ink-soft)", marginTop: 10 }}>
-          {t(idioma, "premiumView.avisoMetodos")}
-        </div>
+      {situacion === "sinPremium" && (
+        <>
+          <BotonDeStripe
+            crearSesion={() => window.createCheckoutSession()}
+            contexto="pago"
+            texto={t(idioma, "premiumView.suscribirme")}
+            estilo={{ color: "#fff", background: "var(--mustard-dark)", border: "none" }}
+            idioma={idioma}
+          />
+          {/* Antes de pagar: los pagos que tardan (domiciliación) no activan el premium al momento. */}
+          <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 11.5, lineHeight: 1.5, color: "var(--ink-soft)", marginTop: 10 }}>
+            {t(idioma, "premiumView.avisoMetodos")}
+          </div>
+        </>
       )}
     </div>
   );
@@ -136,7 +186,7 @@ export function PremiumView({ premium, idioma }) {
 // tarda demasiado, que no se ha podido comprobar.
 export function PremiumRequiredNotice({ premium, titulo, texto, onGoPremium, idioma }) {
   if (!premium.sabido) {
-    return <div role="status"><TextoSuave>{t(idioma, premium.tarda ? "premiumNotice.sinComprobar" : "loading.cargando")}</TextoSuave></div>;
+    return <div role="status"><TextoSuave>{textoDeEspera(premium, idioma)}</TextoSuave></div>;
   }
   return (
     <div

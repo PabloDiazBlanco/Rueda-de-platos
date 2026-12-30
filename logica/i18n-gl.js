@@ -152,6 +152,7 @@ export default {
   "errorFuncion.cocinar.revisar": "Manda unha foto, escribe que ingredientes tes ou inclúe a túa despensa.",
   "errorFuncion.cocinar.interpretar": "Non se puido interpretar a resposta. Téntao de novo.",
   "errorFuncion.cocinar.generico": "Non se puideron xerar suxestións. Téntao de novo.",
+  "errorFuncion.pago.yaPremium": "A túa conta xa ten premium ou un pagamento en marcha: non se abriu outro, para que non pagues dúas veces. Se aquí non o ves, pecha a app e volve abrila.",
   "errorFuncion.pago.generico": "Non se puido iniciar o pagamento. Téntao de novo.",
   "errorFuncion.portal.sinSuscripcion": "Non se atopou ningunha subscrición asociada á túa conta.",
   "errorFuncion.portal.generico": "Non se puido abrir a xestión da túa subscrición. Téntao de novo.",

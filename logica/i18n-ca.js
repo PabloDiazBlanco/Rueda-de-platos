@@ -152,6 +152,7 @@ export default {
   "errorFuncion.cocinar.revisar": "Envia una foto, escriu quins ingredients tens o inclou el teu rebost.",
   "errorFuncion.cocinar.interpretar": "No s’ha pogut interpretar la resposta. Torna-ho a provar.",
   "errorFuncion.cocinar.generico": "No s’han pogut generar suggeriments. Torna-ho a provar.",
+  "errorFuncion.pago.yaPremium": "El teu compte ja té prèmium o un pagament en marxa: no se n’ha obert cap altre, perquè no paguis dues vegades. Si aquí no ho veus, tanca l’app i torna-la a obrir.",
   "errorFuncion.pago.generico": "No s’ha pogut iniciar el pagament. Torna-ho a provar.",
   "errorFuncion.portal.sinSuscripcion": "No s’ha trobat cap subscripció associada al teu compte.",
   "errorFuncion.portal.generico": "No s’ha pogut obrir la gestió de la teva subscripció. Torna-ho a provar.",

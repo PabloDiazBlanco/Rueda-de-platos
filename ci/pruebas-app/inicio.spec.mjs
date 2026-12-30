@@ -3,7 +3,7 @@
 // vuelve siempre al menú del que se ha salido, y que los nombres de las barras caben enteros en el móvil más estrecho, en los cinco idiomas.
 import {
   test, expect, crearCuentaVerificada, darPremium, entrar, hacerAlta, enLaApp, irA, abrirCarpeta, casita, icono, boton, estoyEnLaSemana, noCruzarMedianoche,
-  leerClave, escribirClave, DATOS, LLEGA_EN, ERRORES_SIN_CONEXION,
+  leerClave, escribirClave, retenerPremium, SIN_COMPROBAR, DATOS, LLEGA_EN, ERRORES_SIN_CONEXION,
 } from "./ayudas-app.mjs";
 import { abierto, campo, panel, resultados } from "./ayudas-buscador.mjs";
 
@@ -280,20 +280,6 @@ test("La carpeta con el teclado, el entreno a medias encima de la barra y la cab
 
   await aparatos.comprobarAlFinal();
 });
-
-// La app no pregunta por el premium hasta que la prueba quiere (`window.preguntarPremium()`). Mientras, es como una red lenta, o como la escucha que
-// falla y se repite sin avisar. Se pone antes de cargar la página, y el puente de verdad (auth-bootstrap.jsx) queda envuelto en cuanto aparece.
-function retenerPremium() {
-  let puente;
-  const retenido = (avisar) => {
-    let dejar = () => {};
-    window.preguntarPremium = () => { dejar = puente(avisar); };
-    return () => dejar();
-  };
-  Object.defineProperty(window, "subscribePremiumStatus", { get: () => puente && retenido, set: (f) => { puente = f; } });
-}
-
-const SIN_COMPROBAR = /^No se ha podido comprobar si tienes premium/;
 
 test("Mientras no se sabe si se tiene premium no sale ningún candado ni «es premium», y si no llega a saberse, se dice", async ({ aparatos }) => {
   const cuenta = await crearCuentaVerificada();

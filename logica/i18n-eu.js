@@ -152,6 +152,7 @@ export default {
   "errorFuncion.cocinar.revisar": "Bidali argazki bat, idatzi zer osagai dituzun edo sartu zure jakitokia.",
   "errorFuncion.cocinar.interpretar": "Ezin izan da erantzuna interpretatu. Saiatu berriro.",
   "errorFuncion.cocinar.generico": "Ezin izan da iradokizunik sortu. Saiatu berriro.",
+  "errorFuncion.pago.yaPremium": "Zure kontuak badu premium edo abian dagoen ordainketa bat: ez da besterik ireki, bi aldiz ordain ez dezazun. Hemen ikusten ez baduzu, itxi aplikazioa eta ireki berriro.",
   "errorFuncion.pago.generico": "Ezin izan da ordainketa hasi. Saiatu berriro.",
   "errorFuncion.portal.sinSuscripcion": "Ez da zure kontuari lotutako harpidetzarik aurkitu.",
   "errorFuncion.portal.generico": "Ezin izan da zure harpidetzaren kudeaketa ireki. Saiatu berriro.",
