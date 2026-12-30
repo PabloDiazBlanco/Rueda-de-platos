@@ -9,9 +9,12 @@
 //   pagado. Ahora el webhook no lee el estado del aviso: pregunta a Stripe el estado actual de la suscripción y decide
 //   con eso (lo que recomienda Stripe: «retrieve the associated subscription and confirm that its status»). Da igual el
 //   orden en que lleguen, se escribe siempre la verdad del momento.
-// - Con un pago que tarda, Stripe puede dejar la suscripción «active» desde el principio, y si el cobro falla después
-//   anula la factura **pero la suscripción sigue activa** (docs.stripe.com/billing/subscriptions/overview). Por eso no
-//   basta con mirar el estado de la suscripción: hay que mirar si la **primera factura** está pagada.
+// - Con un pago que tarda, Stripe puede dejar la suscripción «active» desde el principio, cuando el dinero aún no ha
+//   llegado. Por eso no basta con mirar el estado de la suscripción: hay que mirar si la **primera factura** está pagada.
+//   Si el cobro falla después, la factura se queda abierta y la suscripción pasa a `past_due`
+//   (docs.stripe.com/billing/subscriptions/overview, «Payment methods with delayed payment confirmation»). Una primera
+//   factura anulada con la suscripción todavía activa también cuenta como fallida: esa página dice que anular una
+//   factura no cambia el estado de la suscripción.
 //
 // La regla:
 // - Primera factura pagada (o ya es una renovación) y suscripción `active`/`trialing` → premium.
