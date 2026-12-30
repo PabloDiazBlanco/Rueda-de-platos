@@ -63,6 +63,9 @@ en los cinco idiomas y los compara con el índice.
 - Solo se lleva una vez: al volver atrás desde otra pantalla, el apartado queda por donde iba. Y lo escrito en el buscador sigue ahí al volver a la
   portada.
 - Un lector de pantalla oye cuántos hay («3 ajustes encontrados»): `resumen`, en `Buscador`, y la frase la hace `cuantosHay`.
+- **También encuentra «Tu avatar»**, que no es un ajuste ni está aquí: antes se cambiaba en Ajustes, y aquí lo buscará quien lo recuerde. Sale con el camino de
+  la tarjeta («Ajustes › Tu perfil») y abre su pantalla. Está en `loQueSeBusca` (`indice.js`) y no en `indiceEn`, que es lo que lee el buscador de apps: allí ya
+  sale por su icono, y saldría dos veces.
 - **Desde el buscador de apps** se llega a los mismos ajustes, de la misma manera (`{ ajuste }`), y ahí se encuentran también escribiendo «ajustes».
 
 ## Lo que no se ve a primera vista

@@ -461,17 +461,19 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
   del entreno a medias encima de la barra. Y **mide los nombres** del inicio y de las barras a 320 px en los cinco idiomas: que ninguno se sale, se corta ni
   toca al de al lado. En Linux las letras no son las mismas que en un móvil: lo que se comprueba es el hueco, con la fuente de cada máquina.
 - `ajustes.spec.mjs` (`ajustes.md`): el buscador encuentra «Peso» con «kilos», entra con la fila a la vista, resaltada y con el foco, y se cambia la
-  unidad; retirar el consentimiento de salud llega a la ventana de eliminar la cuenta; los avisos, con el permiso del navegador y el buzón puestos
+  unidad; «muñeco» lleva a «Tu avatar» y «atrás» vuelve a la búsqueda; retirar el consentimiento de salud llega a la ventana de eliminar la cuenta; los avisos, con el permiso del navegador y el buzón puestos
   por la prueba (los de verdad necesitan los servidores de Google); y todo lo que se toca mide 44 px o más.
 - `a-tu-gusto.spec.mjs` (`navegacion.md`, «El inicio a tu gusto»): mirar no escribe nada; el fondo se ve en el inicio y en ninguna otra pantalla, sigue
   al recargar y llega al otro aparato, también cambiado sin conexión; volver a como estaba lo quita en los dos y no toca nada más; un orden de los
   iconos ya guardado se respeta; el apartado cabe a 320 px en los cinco idiomas; y con el teclado se ve en qué fondo se está.
 - `avatar.spec.mjs` (`fitdraft-gimnasio.md`, «El muñeco»): quien tenía el de la coleta lo sigue viendo en el gimnasio, en Ajustes y en «Tu avatar», con otro
-  sexo en el perfil también, y sin que se escriba nada hasta que cambia algo; el que llega elegido de otro aparato sale en los dos sitios con el gimnasio abierto; cambiar el fondo o la
+  sexo en el perfil también, y sin que se escriba nada hasta que cambia algo; el que llega elegido de otro aparato sale en los dos sitios con el gimnasio abierto, y también en Perfil; cambiar el fondo o la
   ropa no le quita lo que esta versión no conoce; y sale también en los otros dos mapas, el de la rutina y el pequeño del descanso.
 - `avatar-elegir.spec.mjs` (el mismo apartado): se cambia y se ve en el momento, en el gimnasio, al recargar y en el otro aparato, también sin conexión; si lo
   cambian los dos, se queda entero el último; el alta no pregunta por él, y quien la salta sigue con el mismo al crear su perfil, aunque una copia vieja de la
-  app le ponga el campo de antes; y a 320 px, en los cinco idiomas y con la letra al 160 %, nada se sale y todo mide 44 px.
+  app le ponga el campo de antes; si crea el perfil sin conexión y en otro aparato ya se había elegido uno, se queda el elegido en los dos; a 320 px, en los
+  cinco idiomas y con la letra al 160 %, nada se sale y todo mide 44 px; y con el contraste alto de Windows, simulado en Chromium, los colores y los fondos se
+  distinguen, y con el teclado se ve en cuál se está.
 - `ventanas.spec.mjs` (`navegacion.md`, «Las ventanas y las páginas del inicio»): con 25 iconos, en cuatro pantallas, ninguna se desplaza hacia abajo y se
   llega a todos; tampoco con un entreno en curso, con el aviso de la política ni con la letra grande; y en 113 altos seguidos, lo que hay de una fila a
   la siguiente, nada se mete debajo de la barra. La excepción, tumbado y con el entreno: sí se desplaza, no va y viene, la barra sigue a la vista y el

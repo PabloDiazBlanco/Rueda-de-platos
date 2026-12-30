@@ -367,7 +367,7 @@ de ese momento, para no perder el valor de antes. Un perfil muy antiguo con `act
 ### 5.8 `apariencia`
 
 Cómo ha puesto cada persona su pantalla de inicio (`navegacion.md`, «El inicio a tu gusto») y su muñeco (`fitdraft-gimnasio.md`, «El muñeco»). Es solo comodidad: no es de salud, no dice nada de lo que
-come o entrena y **no sirve para estudios**. Lo escribe `editarApariencia` (`logica/apariencia-operaciones.js`), cada campo entero. Campo **opcional**:
+come o entrena y **no sirve para estudios**. Lo escriben `editarApariencia`, cada campo entero, y `estrenarAspecto`, el muñeco de serie al crear el perfil (`logica/apariencia-operaciones.js`). Campo **opcional**:
 no sube la `version`, y una copia vieja de la app lo conserva sin tocarlo. Sale en `datos.json` («Descargar mis datos») tal cual, y en ninguna tabla.
 
 | Campo | Qué es | Tipo y unidad | Si falta | Salud | Origen · clase | Para estudios |
@@ -375,7 +375,7 @@ no sube la `version`, y una copia vieja de la app lo conserva sin tocarlo. Sale 
 | `apariencia.orden` | Qué iconos hay en el inicio y en qué orden: `{ ventanas: [[claves], …], barra: [claves] }`. Las claves, las de `ICONOS` (`ui/marco/navegacion.js`); puede haber alguna que esta versión no conozca. Va entero, también con lo que esa persona no ve. Lo escribe cada movimiento al ordenar los iconos, y «Volver a como estaba», a `null` | objeto de listas de texto | el de serie. `null` = lo volvió a poner como estaba | — | U · T | No |
 | `apariencia.fondo.cual` | El fondo | `crema`, `menta`, `azulejo` (en pantalla, «Cocina»), `mantel`, `tarde` («Atardecer»), `cielo`, `gimnasio`, `noche`; puede haber otro de una versión más nueva | `crema`. `apariencia.fondo` a `null` = lo volvió a poner como estaba | — | U · T | No |
 | `apariencia.fondo.dibujos` | Si el fondo lleva dibujitos | sí/no | = sí | — | U · T | No |
-| `apariencia.aspecto` | Su muñeco: `{ piel, corte, tipo, colorPelo, cara: [cosas], ropa, colorRopa }`. Es un dibujo: el tono de piel o el maquillaje que lleva no dicen nada de la persona, y no se usan para calcular. Se elige en «Tu avatar» y va entero en cada cambio; al crear el perfil se guarda el de serie | palabras, las de `OPCIONES` (`logica/avatar.js`); puede haber alguna de una versión más nueva, que se pinta como la de serie y no se toca | el de `perfil.avatar`; sin él, el de serie | — | U · T | No |
+| `apariencia.aspecto` | Su muñeco: `{ piel, corte, tipo, colorPelo, cara: [cosas], ropa, colorRopa }`. Es un dibujo: el tono de piel o el maquillaje que lleva no dicen nada de la persona, y no se usan para calcular. Se elige en «Tu avatar» y va entero en cada cambio; al crear el perfil se guarda el de serie si no hay otro, y ese no lleva sello | palabras, las de `OPCIONES` (`logica/avatar.js`); puede haber alguna de una versión más nueva, que se pinta como la de serie y no se toca | el de `perfil.avatar`; sin él, el de serie | — | U · T | No |
 
 ## 6. Menús
 

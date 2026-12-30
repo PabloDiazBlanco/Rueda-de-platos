@@ -62,7 +62,7 @@ casos (`logica/datos-operaciones.js`, abajo, «Las operaciones de data-v1»), si
 | `logica/versiones.js` | `protegerVersiones` envuelve también `transaccion` y `escuchar` (versión y pausa de «Eliminar cuenta», abajo) |
 | `logica/cuerpo-diario.js` | Las primeras claves y operaciones del registro (`CLAVES_CUERPO`, `OPERACIONES_CUERPO`): sueño, pasos y favoritos |
 | `logica/datos-operaciones.js` | Las de `data-v1` (`CLAVES_DATOS`, `OPERACIONES_DATOS`), su migración y su poda, y lo que manda cada pantalla (`cambiosParaEditar` y las `op…`, con `cambiosEntre`, `argsPonerPesada` y `argsCerrarCiclo`) |
-| `logica/apariencia-operaciones.js` | La de cómo está puesto el inicio (`editarApariencia`), que también escribe en `data-v1`. Abajo, «La apariencia» |
+| `logica/apariencia-operaciones.js` | Las de cómo ha puesto cada persona su inicio y su muñeco (`editarApariencia`, `estrenarAspecto`), que también escriben en `data-v1`. Abajo, «La apariencia» |
 | `logica/sincro-registro.js` | El registro de la app (`registroDeLaApp`): las áreas que van por el motor (`AREAS_DEL_MOTOR`: Cuerpo, `data-v1`, la apariencia del inicio, el entreno, los menús, la despensa, las comidas por meses y el período), juntas sin que un nombre repetido tape a otro (`juntarAreas`, lanza; también si una clave fija encaja en un patrón). Lo crea `auth-bootstrap.jsx` y lo usa `validacion/` tal cual |
 | `logica/menu-operaciones.js` | Las de los menús (`CLAVES_MENUS`, `OPERACIONES_MENUS`): generar, deshacer y las raciones de un hueco, su migración (`migrarMenu`, `migrarHistorial`), el menú actual (`entradaActual`) y lo que manda cada pantalla (`opGenerar`, `opDeshacer`, `opHueco`). Abajo, «Los menús en el motor (S4a)» |
 | `logica/despensa-operaciones.js` | Las de la despensa (`CLAVES_DESPENSA`, `OPERACIONES_DESPENSA`): recuentos y movimientos, la compra, la confirmación, la limpieza, y las tres que tocan también `data-v1` (marcar y desmarcar una comida, borrar un alimento); su migración determinista, su poda y su `selloMaximo`, y lo que manda cada pantalla. Abajo, «La despensa en el motor (S4b)» |
@@ -124,7 +124,8 @@ camino de antes (`window.storage.set`) para esas claves.
      pantalla), cada uno con su sello; los objetos únicos de la cuenta (el perfil, los ajustes) se crean al editarlos si
      faltan;
    - **cada dato cambiado lleva el sello** de la operación (`gana` y `conSello`), y **toda operación deja marca**,
-     también al quitar (el sello del dato quitado se queda): es lo que deja saber si una foto ya la contiene;
+     también al quitar (el sello del dato quitado se queda): es lo que deja saber si una foto ya la contiene. Una no lo
+     deja, `estrenarAspecto`, y abajo se cuenta por qué puede («La apariencia»);
    - **resultado**: `aplicada`; `hecha` si no cambia nada (ya hecha, superada, lo quitado ya no está); `descartada`
      **solo** si se edita algo que de verdad ya no existe (sale el aviso de D-R4-2);
    - respetan las versiones y conservan lo que no conocen; **nunca se quitan ni cambian de significado** (la cola puede
@@ -208,8 +209,6 @@ que empieza hoy `useDatos`, ya migrado): la primera operación lo crea.
 - **El fondo de un aparato y el orden de otro se quedan los dos.** Si los dos ordenan, se queda entero el orden del último: mezclar dos daría uno que no
   ha hecho nadie.
 - **El muñeco también va entero** (`opAspecto`): si lo cambian dos aparatos a la vez se queda el del último, y no uno mezclado que no ha elegido nadie.
-  `opAspectoDeSerie` guarda el de serie detrás de `guardarPerfilInicial`, o del primer `editarPerfil` si no había perfil, y solo cuando esa se ha aplicado y no
-  hay otro muñeco ni un `perfil.avatar`. Son dos operaciones, y no una que haga las dos cosas, porque una operación ya publicada no cambia de significado.
 - **Cada movimiento es una operación** (`opOrdenar`) con el orden entero que queda, calculado sobre lo que el aparato tiene en ese momento. Varios seguidos
   sin conexión esperan como uno solo.
 - **`null` es «lo volvió a poner como estaba»**, y no lo mismo que quitar el campo: deja su sello, y así no lo deshace un cambio más viejo que llegue
@@ -219,6 +218,18 @@ que empieza hoy `useDatos`, ya migrado): la primera operación lo crea.
 - **Un campo que esta copia no conoce se guarda sin mirarlo**: lo manda otra pestaña con una versión más nueva, que comparte la cola. Los que sí conoce
   se apartan si no tienen su forma.
 - No pasa por `conPerfil`: ni crea un perfil ni apunta decisiones.
+
+`estrenarAspecto { aspecto }` guarda el muñeco de serie de quien crea su perfil. Va detrás de `guardarPerfilInicial`, o del primer `editarPerfil` si no había
+perfil. Son dos operaciones, y no una que haga las dos cosas, porque una ya publicada no cambia de significado.
+- **Cede ante cualquiera que se haya elegido.** Solo lo pone si no hay `apariencia.aspecto`, ni `perfil.avatar`, ni sello de `apariencia.aspecto`; si no, `hecha`,
+  sin aviso. **Lo mira al aplicarse, y no al mandarla**: quien crea su perfil sin conexión no sabe si en otro aparato ya se eligió uno, ni si allí ya hay un
+  perfil. En ese caso `guardarPerfilInicial` se descarta al llegar, pero la del muñeco llega igual.
+- **No deja sello**, que es saltarse la regla de arriba. Con él, el de serie ganaría a uno elegido antes sin conexión que llega después, y no lo ha elegido
+  nadie. Lo que hace el sello en las demás, aquí lo hace el propio muñeco: si se repite (se perdió la respuesta, dos pestañas, una recarga) ya encuentra uno
+  puesto y es `hecha`; y una foto del servidor ya la contiene en cuanto trae un muñeco, el suyo u otro, así que sale de la cola sin ningún «repensarse».
+  **Vale mientras nada quite el muñeco.** Lo que un día lo quite tiene que dejar su sello, como todo lo que se quita: con él tampoco vuelve.
+- **No declara qué dato pone** (`datos`): al compactar la cola quitaría de ella un muñeco elegido que aún no ha salido, y luego podría no poner nada.
+- Los casos, con dos aparatos en los dos órdenes, en `validacion/avatar-estreno-pruebas.js`.
 
 ### El historial de decisiones (`decisiones`)
 

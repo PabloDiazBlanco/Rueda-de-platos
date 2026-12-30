@@ -79,14 +79,17 @@ opción vale para cualquiera, nada se separa en «de mujer» o «de hombre» y n
   Añadir una es ponerla en su lista, con su color o su dibujo en `ui/avatar/`; los casos «El muñeco» de `validacion/` cuentan que no falte ninguna.
 - **Dónde se elige**: en «Tu avatar» (`ui/avatar/editor.jsx`, destino `avatar`), que tiene su icono en la barra del inicio y su tarjeta en Perfil, se tenga o
   no el perfil relleno. Se guarda al tocar cada cosa y se ve en el momento. Todas las opciones salen a todo el mundo, y ningún texto dice que se parezca a
-  nadie. Rapado, el apartado del tipo de pelo no sale, pero lo elegido sigue guardado y vuelve con otro corte. Cada opción es un botón con su nombre, también
-  los colores, que no lo llevan escrito, y la elegida se nota por el borde y por una marca. Con la letra del móvil muy grande
+  nadie. Rapado, el apartado del tipo de pelo no sale, pero lo elegido sigue guardado y vuelve con otro corte. Si es «Al azar» quien rapa a alguien que estaba
+  en ese apartado, pasa a «Corte» y se queda ahí. Cada opción es un botón con su nombre, también los colores, que no lo llevan escrito, y la elegida se nota por
+  el borde y por una marca. El contraste alto de Windows cambia los colores de los botones: los de la piel, el pelo y la ropa llevan
+  `forced-color-adjust: none`, o saldrían todos iguales, y lo mismo las miniaturas de los fondos (`ui/ajustes/fondo.jsx`). Con la letra del móvil muy grande
   salen menos tarjetas por fila. Nada se mueve, así que con «reducir movimiento» es igual.
 - **Lo que se guarda** (`aspectoCon`; la operación, en `sincronizacion.md`, «La apariencia»): lo que ya había, con lo que se ha tocado encima. Así no se pierde
   lo que haya puesto una versión más nueva, tampoco con «Al azar» ni al cambiar la cara. Tocar algo que ya se ve puesto no guarda nada.
-- **En el alta no se pregunta**. Al crear el perfil, en el alta o después desde la pantalla que sea, se guarda el de serie si no hay otro
-  (`guardarAspectoDeSerie`, que `app.jsx` le pasa a `usePerfil` como `alCrear`). Hace falta por las copias viejas de la app: en cuanto guardan algo, a un perfil
-  sin `perfil.avatar` le ponen uno según el sexo, y a esa persona le cambiaría el muñeco sin haber tocado nada.
+- **En el alta no se pregunta**. Al crear el perfil, en el alta o después desde la pantalla que sea, se guarda el de serie si no hay otro, tampoco uno que se
+  haya elegido en otro aparato y aquí no se sepa (`estrenarAspecto`, que `app.jsx` le pasa a `usePerfil` como `alCrear`; el porqué, en `sincronizacion.md`, «La
+  apariencia»). Hace falta por las copias viejas de la app: en cuanto guardan algo, a un perfil sin `perfil.avatar` le ponen uno según el sexo, y a esa persona
+  le cambiaría el muñeco sin haber tocado nada.
 - **Cuál se pinta** (`aspectoPuesto`, que llama `useApariencia`): el elegido; si no hay, el que se deduce de `perfil.avatar`; y si tampoco, el de serie. Al leer
   **no se escribe nada**. Una palabra que no se conoce se pinta como la de serie y se deja guardada: la puso una versión más nueva en otro aparato.
 - **Los dos de antes** («mujer», con coleta, y «hombre», con el pelo corto) se siguen viendo exactamente igual hasta que su dueño los cambie: `de-antes.jsx`
@@ -106,4 +109,4 @@ opción vale para cualquiera, nada se separa en «de mujer» o «de hombre» y n
 - **`MapaGimnasio` no tiene ningún muñeco por defecto**, a propósito: con él, el mapa que se olvidara de pasar `aspecto` enseñaría el de otra persona sin avisar.
 - **Lo que protege el de cada uno**: `validacion/avatar-de-antes.js` es una copia, pieza a pieza, de los dos de antes, sacada de la versión que los pintaba. Si
   ese caso falla se arregla el dibujo, no la copia. Que los tres mapas pasen el suyo, en `ci/pruebas-app/avatar.spec.mjs`; elegirlo, en
-  `validacion/avatar-elegir-pruebas.js` y `ci/pruebas-app/avatar-elegir.spec.mjs`.
+  `validacion/avatar-elegir-pruebas.js` y `ci/pruebas-app/avatar-elegir.spec.mjs`; y que el de serie no pise uno elegido, en `validacion/avatar-estreno-pruebas.js`.

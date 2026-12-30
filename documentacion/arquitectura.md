@@ -314,8 +314,8 @@ sincro-cola.js         la cola del aparato sin tocar localStorage: leerla, compa
                          grupos de envío, ritmo y esperas, errores permanentes, nombres de las claves de la cola
 sincro-motor.js        el motor (crearMotor): cola con cerrojos, escucha, envío, versiones, cerrar; y
                          entornoDelNavegador. No toca nada global: auth-bootstrap.jsx le pasa la nube y el entorno
-apariencia-operaciones.js  cómo ha puesto cada persona su inicio y su muñeco, en data-v1: la operación (OPERACIONES_APARIENCIA), aparienciaDe y
-                         lo que mandan las pantallas (opApariencia, opOrdenar, opInicioDeSerie, opAspecto, opAspectoDeSerie). Lo importan sincro-registro.js y ui/estado/apariencia.js
+apariencia-operaciones.js  cómo ha puesto cada persona su inicio y su muñeco, en data-v1: las operaciones (OPERACIONES_APARIENCIA), aparienciaDe y
+                         lo que mandan las pantallas (opApariencia, opOrdenar, opInicioDeSerie, opAspecto, opEstrenarAspecto). Lo importan sincro-registro.js y ui/estado/apariencia.js
 datos-operaciones.js   los datos principales (data-v1) como operaciones del motor (R4, S2): perfil y alta, peso,
                          catálogo, comidas hechas y listas de la compra (OPERACIONES_DATOS, CLAVES_DATOS), la migración
                          del motor (migrarDatos: migrateData más los ids que falten) y su poda (podarDatos), y lo que
