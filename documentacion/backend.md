@@ -116,7 +116,8 @@ fuera del despliegue. `functions/borrarCuenta.js` no es una función sino lo com
   mantiene lo último que se sabía, así que un corte de red no quita el premium.
 - Al abrir la app, hasta que contesta no se sabe si se tiene (`sabido`, `usePremium`): no sale ningún candado, y lo que es premium dice
   «Cargando…» en vez de «es premium». Si a los 10 s sigue sin contestar (`tarda`), dice que no se ha podido comprobar. Todo lo premium pasa
-  por `PremiumRequiredNotice` (`ui/premium/premium.jsx`), que es quien lo mira: hay que darle `premium`.
+  por `PremiumRequiredNotice` (`ui/premium/premium.jsx`), que es quien lo mira: hay que darle `premium`. La pantalla Premium, igual: hasta
+  que se sabe, ni «Hazte premium», ni el precio, ni ningún botón («Que nadie pague dos veces», abajo).
 - **Qué premium toca lo decide Stripe, no el aviso** (`functions/estadoPremium.js`, con sus pruebas: `npm run
   test:premium`). Ante cualquiera de los avisos atendidos, `stripeWebhook` pide a Stripe la suscripción tal como está
   ahora (`subscriptions.retrieve` con `latest_invoice`) y escribe `premium { active, pendiente, … }`. Así da igual el
@@ -140,6 +141,41 @@ fuera del despliegue. `functions/borrarCuenta.js` no es una función sino lo com
   resumen mensual (nutrición y entreno), sueño, pasos, período y «Descargar mis datos» (es un derecho: nunca premium).
 - **Premium**: seguimiento de peso (y con él el apartado de peso del resumen y el recordatorio de pesaje), las funciones de Gemini y los
   informes cruzados y el constructor del área Cuerpo.
+
+### Que nadie pague dos veces
+
+Cada pago abierto es una suscripción más, y con ella **un cliente más en Stripe** (el Checkout lleva `customer_email`, no `customer`, y
+Stripe crea uno nuevo cada vez). La ficha de la cuenta solo guarda los últimos. Con dos suscripciones, Stripe cobra las dos, «Gestionar mi
+suscripción» enseña solo la última y «Eliminar cuenta» cancela solo esa. Lo que lo evita:
+
+- **La pantalla** (`PremiumView`): mientras no se sabe si se tiene premium no ofrece pagar, y al llegar la respuesta cambia sola. Lo de
+  arriba (el título o la espera) es siempre el mismo `role="status"`, para que un lector de pantalla lea el cambio, y con el alto reservado,
+  para que lo de debajo no se mueva. Si el premium llega mientras se abre el pago, el botón de pagar desaparece y ya no se va a la dirección.
+- **El servidor** (`createCheckoutSession`): antes de llamar a Stripe lee la ficha y decide con `pagoQueYaTiene` (`estadoPremium.js`). Con
+  premium, o con un primer pago cobrándose (`pendiente`), no abre otro. Si no puede leerla, tampoco.
+
+| La función contesta | Cuándo | La app dice |
+|---|---|---|
+| `failed-precondition` | Ya tiene premium o un pago en marcha | Que no se ha abierto otro, para que no pague dos veces (`errorFuncion.pago.yaPremium`) |
+| `unavailable` | No se ha podido leer la ficha. Deja una línea `ERROR` (la app no cuenta ese código, y nadie se enteraría de que no se puede pagar) | Que no se ha podido conectar y que se vuelva a probar |
+
+No se usa `already-exists`, aunque diga lo mismo: no está entre las `RESPUESTAS_PREVISTAS` de `logica/registro-errores.js`, y cada vez
+llegaría un correo de alerta.
+
+**Lo que no cubre**, porque la ficha no lo sabe:
+
+- **Un pago recién hecho** cuyo aviso de Stripe no ha llegado: al volver a la app, durante unos segundos, sale «Hazte premium».
+- **Dos pagos abiertos a la vez** (dos pestañas o dos aparatos): cada uno vale 24 horas y se pueden pagar los dos.
+- **Una suscripción viva con un cobro fallido** (`past_due`, `unpaid`, `paused`): para la app es «sin premium» y ofrece pagar otra vez, pero
+  Stripe puede seguir intentando cobrar la de antes. Además, cuando la vieja se cancele, su aviso escribirá «sin premium» encima de la
+  nueva: `stripeWebhook` escribe lo que diga la suscripción del aviso, sin mirar si la ficha es de otra.
+
+**Orden de publicación**: primero la función (`firebase deploy --only functions:createCheckoutSession --project prod`) y después la app. Al
+revés no se rompe nada. Con la función nueva, la app de antes dice el error genérico del pago; con la función de antes, la app nueva abre el
+pago como siempre. No hay reglas ni índices que publicar.
+
+**Pruebas**: `npm run test:premium` (la decisión y la función entera, con un Stripe y una ficha de mentira) y `ci/pruebas-app/pagar.spec.mjs`
+(la pantalla con la respuesta frenada, y qué pasa al pulsar «Suscribirme»).
 
 ## Eliminar la cuenta
 
