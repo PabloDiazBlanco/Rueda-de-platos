@@ -102,8 +102,8 @@ export async function pellizcar(a, [x, y]) {
   await cdp.detach();
   return escala;
 }
-// Lo arrastra de un sitio a otro. Se para antes de levantarse: con impulso, el navegador sin pantalla de las pruebas se queda a medio camino, también en una
-// página que no tiene nada de la app.
+// Lo arrastra de un sitio a otro. Se para antes de levantarse, como quien apunta: con impulso, las páginas del inicio siguen moviéndose solas un rato, y
+// Chrome gasta en pararlas el toque siguiente. El gesto deprisa es `lanzar`.
 export async function arrastrar(a, desde, hasta) {
   const dedo = await ponerUnDedo(a);
   await dedo.poner(desde);
@@ -111,4 +111,20 @@ export async function arrastrar(a, desde, hasta) {
   await a.waitForTimeout(200);
   await dedo.levantar();
   await dedo.guardar();
+}
+// Desliza deprisa y suelta sin pararse, a 3000 px/s, que es como lo hace quien ya se lo sabe. Cada movimiento lleva puesta su hora: la velocidad es siempre
+// esa, por lento que vaya el ordenador.
+export async function lanzar(a, [x, y], [hastaX, hastaY]) {
+  const cdp = await a.context().newCDPSession(a);
+  let hora = Date.now() / 1000;
+  const mandar = (type, touchPoints = []) => cdp.send("Input.dispatchTouchEvent", { type, timestamp: hora, touchPoints });
+  await mandar("touchStart", [{ x, y }]);
+  const segundos = Math.hypot(hastaX - x, hastaY - y) / 3000;
+  const pasos = Math.max(4, Math.round(segundos / 0.008));
+  for (let i = 1; i <= pasos; i++) {
+    hora += segundos / pasos;
+    await mandar("touchMove", [{ x: x + (hastaX - x) * (i / pasos), y: y + (hastaY - y) * (i / pasos) }]);
+  }
+  await mandar("touchEnd");
+  await cdp.detach();
 }
