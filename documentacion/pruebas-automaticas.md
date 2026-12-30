@@ -467,8 +467,8 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
   al recargar y llega al otro aparato, también cambiado sin conexión; volver a como estaba lo quita en los dos y no toca nada más; un orden de los
   iconos ya guardado se respeta; el apartado cabe a 320 px en los cinco idiomas; y con el teclado se ve en qué fondo se está.
 - `avatar.spec.mjs` (`fitdraft-gimnasio.md`, «El muñeco»): quien tenía el de la coleta lo sigue viendo en el gimnasio y en Ajustes, con otro sexo en el perfil
-  también, y sin que se escriba nada; el que llega elegido de otro aparato sale en los dos sitios con el gimnasio abierto; y cambiar el fondo no le quita lo
-  que esta versión no conoce.
+  también, y sin que se escriba nada; el que llega elegido de otro aparato sale en los dos sitios con el gimnasio abierto; cambiar el fondo no le quita lo
+  que esta versión no conoce; y sale también en los otros dos mapas, el de la rutina y el pequeño del descanso.
 - `ventanas.spec.mjs` (`navegacion.md`, «Las ventanas y las páginas del inicio»): con 25 iconos, en cuatro pantallas, ninguna se desplaza hacia abajo y se
   llega a todos; tampoco con un entreno en curso, con el aviso de la política ni con la letra grande; y en 113 altos seguidos, lo que hay de una fila a
   la siguiente, nada se mete debajo de la barra. La excepción, tumbado y con el entreno: sí se desplaza, no va y viene, la barra sigue a la vista y el
@@ -581,8 +581,9 @@ ver si la prueba hace lo mismo que la prueba a mano (el punto de decisión de 15
 aparato al otro tiene 20 s (a mano, «unos segundos»), y abrir la app, 30 s; cada prueba, 5 minutos como mucho. Las que
 apuntan algo «de hoy» (una comida, una pesada, un entreno, una noche) y lo buscan después: si faltan menos de 3 minutos
 para la medianoche de España, esperan a que pase (`noCruzarMedianoche`), para no apuntar un día y buscar en el siguiente.
-En GitHub, la tanda entera pasaba de media hora, y por eso va **en dos partes a la vez**, de unos 17 minutos cada una. Cada parte tiene 30: con menos,
-unas pocas pruebas más o un día lento la cortarían a medias.
+En GitHub, la tanda entera pasaba de media hora, y por eso va **en dos partes a la vez**, de unos 17 minutos cada una. Cada parte tiene 45: con menos,
+unas pocas pruebas más o un día lento la cortarían a medias. Con 30 pasó, porque instalar Chromium se atascó; ese paso tiene ahora su límite, 5 minutos (lo normal
+es menos de medio). Si se corta ahí, no ha fallado ninguna prueba: se repite el trabajo.
 - **Qué va en cada parte lo reparte Playwright** (`shard`, por archivos y en orden alfabético; `PARTE_APP` en `playwright.config.mjs`). No hay ninguna lista
   que mantener: una prueba nueva entra sola en una de las dos, y ninguna se queda fuera ni sale dos veces. Se comprueba con `npx playwright test --project=app
   --list`, con `PARTE_APP=1/2`, con `2/2` y sin ella.

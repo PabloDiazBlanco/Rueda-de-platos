@@ -86,5 +86,10 @@ El que anda por el gimnasio y sale en Ajustes, en «Tu perfil». **No tiene gén
   `data-cuerpo`: todo lo que va de cintura para arriba, también el pelo de detrás, va dentro de `data-cuerpo`. `Retrato` es solo la cabeza.
 - **El pelo** (`pelo.jsx`) son dos trazos, lo de detrás y lo de delante, aunque tenga treinta rizos: el muñeco se vuelve a pintar en cada fotograma. Todos los
   contornos van en el mismo sentido, o quedarían huecos donde se pisan. Cuando un color de pelo se confunde con la piel, sale con otro tono
-  (`tonoDePelo`, en `tema.js`): las 48 parejas tienen que distinguirse.
-- **El `aspecto` que recibe el mapa tiene que ser el mismo objeto mientras no cambie**: con otro, se vuelve a pintar el gimnasio entero.
+  (`tonoDePelo`, en `tema.js`): las 48 parejas tienen que distinguirse. El rapado deja ver la piel y se le parece más, así que se mide ya mezclado con ella; en
+  las parejas en las que no se notaría va casi entero (`fuerzaDelRapado`).
+- **El `aspecto` que recibe el mapa tiene que ser el mismo objeto mientras diga lo mismo**: con otro, se vuelve a pintar el gimnasio entero. `useApariencia` lo
+  compara escrito, porque cada copia de los datos que llega de la nube trae un objeto nuevo.
+- **`MapaGimnasio` no tiene ningún muñeco por defecto**, a propósito: con él, el mapa que se olvidara de pasar `aspecto` enseñaría el de otra persona sin avisar.
+- **Lo que protege el de cada uno**: `validacion/avatar-de-antes.js` es una copia, pieza a pieza, de los dos de antes, sacada de la versión que los pintaba. Si
+  ese caso falla se arregla el dibujo, no la copia. Que los tres mapas pasen el suyo, en `ci/pruebas-app/avatar.spec.mjs`.
