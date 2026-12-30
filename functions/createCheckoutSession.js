@@ -4,10 +4,18 @@
 // subscription_data.metadata son el convenio documentado en stripeWebhook.js: sin esto, el
 // webhook no podría saber a qué usuario de Firebase pertenece la suscripción cuando lleguen los
 // eventos de checkout.session.completed / customer.subscription.updated|deleted.
+//
+// Antes de llamar a Stripe mira la ficha de la cuenta (users/{uid}.premium, la que escribe el webhook): a quien ya tiene
+// premium o un pago en marcha no se le abre otro. Cada Checkout crea una suscripción nueva, y Stripe cobraría las dos. La
+// app ya no enseña el botón en esos casos, pero un límite solo en la interfaz no protege nada: una pantalla abierta desde
+// hace rato, o una copia vieja de la app, seguirían pidiéndolo.
 
 const { onCall, HttpsError } = require("firebase-functions/https");
 const { defineSecret } = require("firebase-functions/params");
+const logger = require("firebase-functions/logger");
+const { getFirestore } = require("firebase-admin/firestore");
 const Stripe = require("stripe");
+const { pagoQueYaTiene } = require("./estadoPremium");
 
 const stripeSecretKey = defineSecret("STRIPE_SECRET_KEY");
 
@@ -22,12 +30,33 @@ const PREMIUM_PRICE_ID = "price_1UDp7pCMHxsh90BIwwOSRcjD";
 // Firestore, que la app está escuchando en vivo (ver window.subscribePremiumStatus).
 const URL_APP = "https://pablodiazblanco.github.io/Rueda-de-platos/";
 
+// Si la ficha no se puede leer, no se abre el pago: es mejor que haya que volver a pulsar que cobrar dos veces. `unavailable`
+// es el código con el que la app dice «inténtalo de nuevo». Es una línea ERROR, que manda un correo, porque la app no cuenta
+// ese código en el registro de errores: sin ella, nadie se enteraría de que no se puede pagar.
+async function comprobarQuePuedePagar(uid) {
+  let ficha;
+  try {
+    ficha = (await getFirestore().doc(`users/${uid}`).get()).data();
+  } catch (err) {
+    logger.error("No se ha podido leer si la cuenta ya tiene premium; no se abre el pago", { uid, error: err && err.message });
+    throw new HttpsError("unavailable", "No se ha podido comprobar tu cuenta. No se ha abierto ningún pago: inténtalo de nuevo.");
+  }
+  const motivo = pagoQueYaTiene(ficha);
+  if (!motivo) return;
+  // `failed-precondition` y no `already-exists`, que diría lo mismo: las copias de la app ya publicadas lo tienen entre las
+  // respuestas normales de una función (logica/registro-errores.js), y el otro mandaría un correo de alerta cada vez.
+  logger.info("La cuenta ya tiene premium o un pago en marcha: no se abre otro.", { uid, motivo });
+  throw new HttpsError("failed-precondition", "Tu cuenta ya tiene premium o un pago en marcha: no se ha abierto otro.");
+}
+
 exports.createCheckoutSession = onCall({ secrets: [stripeSecretKey], enforceAppCheck: true }, async (request) => {
   if (!request.auth) {
     throw new HttpsError("unauthenticated", "Hay que iniciar sesión para hacerse premium.");
   }
 
   const uid = request.auth.uid;
+  await comprobarQuePuedePagar(uid);
+
   const stripe = new Stripe(stripeSecretKey.value());
 
   const session = await stripe.checkout.sessions.create({

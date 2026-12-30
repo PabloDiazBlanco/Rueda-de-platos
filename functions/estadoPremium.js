@@ -46,6 +46,19 @@ function estadoPremium(suscripcion) {
   return nada;
 }
 
+// ¿Hay algo por lo que no se le pueda abrir otro pago a esta cuenta? `ficha`: el documento users/{uid} (`undefined` si no existe: nunca ha pagado).
+// Devuelve "premium" (ya lo tiene), "pendiente" (su primer pago se está cobrando) o `null`: puede pagar. La usa createCheckoutSession.js.
+// Mira lo mismo que las funciones premium (`premium.active`): a quien ellas le dicen que no lo tiene, aquí se le deja pagarlo, salvo que ya lo esté
+// pagando.
+// Lo que la ficha **no** sabe: un pago hecho hace unos segundos, cuyo aviso de Stripe aún no ha llegado, ni una suscripción viva con un cobro
+// fallido, que aquí es «sin premium» (documentacion/backend.md, «Que nadie pague dos veces»).
+function pagoQueYaTiene(ficha) {
+  const premium = ficha && ficha.premium;
+  if (!premium) return null;
+  if (premium.active) return "premium";
+  return premium.pendiente ? "pendiente" : null;
+}
+
 // La suscripción de la que habla un aviso de Stripe (su id), según el tipo de aviso. `null` si no habla de ninguna
 // (un pago suelto, por ejemplo). En las facturas, desde la versión de la API de 2025 el id vive en
 // `parent.subscription_details.subscription`; se mira también el campo antiguo por si el aviso llega con otra versión.
@@ -73,4 +86,4 @@ const AVISOS_ATENDIDOS = [
   "invoice.payment_failed",
 ];
 
-module.exports = { estadoPremium, suscripcionDelAviso, AVISOS_ATENDIDOS };
+module.exports = { estadoPremium, pagoQueYaTiene, suscripcionDelAviso, AVISOS_ATENDIDOS };
