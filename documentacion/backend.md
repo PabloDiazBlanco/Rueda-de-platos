@@ -54,7 +54,8 @@ fuera del despliegue. `functions/borrarCuenta.js` no es una función sino lo com
   `librerias/`): se mira si afecta a la app y, si hace falta, se cambia de versión (`arquitectura.md`, «Las
   librerías»). **No ven** el `firebase` instalado en el
   ordenador, con el que se despliega: los avisos de `firebase-tools` en `ci/` sirven de pista, y se pone al día
-  con `npm install -g firebase-tools`. Antes de cada despliegue se lanza también la orden a mano. El `npm audit`
+  con `npm install -g firebase-tools` (desde la 16, los emuladores de las pruebas de `functions/` piden Java 25 en el `PATH`;
+  desplegar no usa Java). Antes de cada despliegue se lanza también la orden a mano. El `npm audit`
   completo enseña además los de las herramientas de prueba (`@grpc/grpc-js`, por `firebase` y
   `@firebase/rules-unit-testing`), que no se despliegan.
 - **`firebase-admin` 14, en su forma modular**: `initializeApp` de `firebase-admin/app` (solo en `index.js`) y, en

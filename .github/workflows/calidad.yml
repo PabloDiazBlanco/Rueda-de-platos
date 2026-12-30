@@ -292,11 +292,11 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: ci/package-lock.json
-      # Los emuladores son programas de Java.
+      # Los emuladores son programas de Java, y desde la 16 firebase-tools no los arranca con uno anterior al 25.
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: 21
+          java-version: 25
       - name: Instalar ci/
         run: npm ci --no-audit --no-fund
       # Lo normal son 13-30 segundos. Si se atasca, se corta pronto, y se ve que ha sido esto y no las pruebas: basta con repetir el trabajo.
@@ -396,11 +396,11 @@ jobs:
           cache-dependency-path: |
             ci/package-lock.json
             functions/package-lock.json
-      # Los emuladores de Firestore y Auth son programas de Java.
+      # Java para los emuladores: el mismo que en «app», por lo mismo.
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: 21
+          java-version: 25
       - name: Instalar ci/ (firebase-tools)
         id: instalar-ci
         working-directory: ci
