@@ -992,7 +992,7 @@ export default {
   "editModal.probabilidadDentroGrupo": "Probabilitat dins del grup (%)",
 
   "privacidad.titulo": "Política de privacitat — FoodDraft",
-  "privacidad.actualizado": "Última actualització: 29 de desembre de 2026",
+  "privacidad.actualizado": "Última actualització: 30 de desembre de 2026",
   "privacidad.responsableHeader": "Responsable del tractament",
   "privacidad.responsableTexto": "Pablo Díaz Blanco, Espanya.<br />Contacte: <a href=\"mailto:draftedfood@gmail.com\">draftedfood@gmail.com</a>",
   "privacidad.datosHeader": "Quines dades es recullen",
@@ -1023,7 +1023,7 @@ export default {
   "privacidad.volver": "← Torna a FoodDraft",
 
   "terminos.titulo": "Termes d'ús — FoodDraft",
-  "terminos.actualizado": "Última actualització: 29 de desembre de 2026",
+  "terminos.actualizado": "Última actualització: 30 de desembre de 2026",
   "terminos.quienesSomosHeader": "Qui som",
   "terminos.quienesSomosTexto": "FoodDraft és un servei operat per Pablo Díaz Blanco, Espanya.<br />Contacte: <a href=\"mailto:draftedfood@gmail.com\">draftedfood@gmail.com</a>",
   "terminos.queEsHeader": "Què és el servei",

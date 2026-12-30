@@ -1009,7 +1009,7 @@ export default {
   // Parche de la etapa 2 de la auditoría (11-nov-2026): base legal con el consentimiento explícito de «Antes de
   // empezar», edad mínima, retirar el consentimiento, AEPD, transferencias, plazos, buzón de avisos, firmas y
   // almacenamiento en el dispositivo. La versión definitiva (con el abogado) llegará antes de abrir a desconocidos.
-  "privacidad.actualizado": "Última actualización: 29 de diciembre de 2026",
+  "privacidad.actualizado": "Última actualización: 30 de diciembre de 2026",
   "privacidad.responsableHeader": "Responsable del tratamiento",
   "privacidad.responsableTexto": "Pablo Díaz Blanco, España.<br />Contacto: <a href=\"mailto:draftedfood@gmail.com\">draftedfood@gmail.com</a>",
   "privacidad.datosHeader": "Qué datos se recogen",
@@ -1040,7 +1040,7 @@ export default {
   "privacidad.volver": "← Volver a FoodDraft",
 
   "terminos.titulo": "Términos de uso — FoodDraft",
-  "terminos.actualizado": "Última actualización: 29 de diciembre de 2026",
+  "terminos.actualizado": "Última actualización: 30 de diciembre de 2026",
   "terminos.quienesSomosHeader": "Quiénes somos",
   "terminos.quienesSomosTexto": "FoodDraft es un servicio operado por Pablo Díaz Blanco, España.<br />Contacto: <a href=\"mailto:draftedfood@gmail.com\">draftedfood@gmail.com</a>",
   "terminos.queEsHeader": "Qué es el servicio",

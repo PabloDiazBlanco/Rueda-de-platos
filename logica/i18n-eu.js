@@ -992,7 +992,7 @@ export default {
   "editModal.probabilidadDentroGrupo": "Taldearen barruko probabilitatea (%)",
 
   "privacidad.titulo": "Pribatutasun-politika — FoodDraft",
-  "privacidad.actualizado": "Azken eguneratzea: 2026ko abenduaren 29",
+  "privacidad.actualizado": "Azken eguneratzea: 2026ko abenduaren 30",
   "privacidad.responsableHeader": "Tratamenduaren arduraduna",
   "privacidad.responsableTexto": "Pablo Díaz Blanco, Espainia.<br />Kontaktua: <a href=\"mailto:draftedfood@gmail.com\">draftedfood@gmail.com</a>",
   "privacidad.datosHeader": "Zein datu biltzen diren",
@@ -1023,7 +1023,7 @@ export default {
   "privacidad.volver": "← Itzuli FoodDraft-era",
 
   "terminos.titulo": "Erabilera-baldintzak — FoodDraft",
-  "terminos.actualizado": "Azken eguneratzea: 2026ko abenduaren 29a",
+  "terminos.actualizado": "Azken eguneratzea: 2026ko abenduaren 30a",
   "terminos.quienesSomosHeader": "Nortzuk garen",
   "terminos.quienesSomosTexto": "FoodDraft Pablo Díaz Blanco-k, Espainian, kudeatutako zerbitzu bat da.<br />Kontaktua: <a href=\"mailto:draftedfood@gmail.com\">draftedfood@gmail.com</a>",
   "terminos.queEsHeader": "Zerbitzua zer den",
