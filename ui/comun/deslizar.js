@@ -85,6 +85,7 @@ export function useSinImpulso(caja, puede) {
       dedo = vale ? { x, y, empieza: null } : null;
     };
     const alMover = (e) => {
+      if (e.touches.length > 1) dedo = null; // el segundo puede estar fuera de `caja`, y entonces no se le ha visto llegar
       if (!dedo) return;
       const [{ clientX: x, clientY: y }] = e.touches;
       dedo.empieza = dedo.empieza || porDondeEmpieza(dedo, { x, y });
