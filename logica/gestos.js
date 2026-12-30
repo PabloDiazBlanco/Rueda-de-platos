@@ -13,6 +13,15 @@ export function sentidoDelGesto(inicio, ahora) {
   return y < 0 ? "arriba" : "abajo";
 }
 
+// Por dónde empieza a moverse un dedo: "alto", "lado", o null si todavía no se sabe. Con 6 px: un iPhone avisa de cada uno, y el primero puede ser un temblor;
+// un Android, a partir de 8, y para entonces hay que tenerlo decidido. En diagonal justa, a lo alto, que es lo que hace Chrome.
+export const SE_HA_MOVIDO = 6;
+export function porDondeEmpieza(inicio, ahora) {
+  const [x, y] = [Math.abs(ahora.x - inicio.x), Math.abs(ahora.y - inicio.y)];
+  if (Math.max(x, y) < SE_HA_MOVIDO) return null;
+  return y >= x ? "alto" : "lado";
+}
+
 // ---------- La rueda ----------
 // Una rueda da un salto grande por muesca, y dos dedos en un panel táctil, muchos pequeños que siguen llegando un buen rato después de soltar (la
 // inercia). Por eso se suma, y por eso, después de abrir o de cerrar algo, no se vuelve a contar hasta que lleva un momento quieta: si no, la inercia

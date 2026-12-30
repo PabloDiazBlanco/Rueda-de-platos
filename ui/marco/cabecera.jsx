@@ -5,15 +5,20 @@ import React, { useEffect, useRef } from "react";
 import { Check, CloudOff } from "lucide-react";
 import { t } from "i18n";
 import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
+import { useSinImpulso } from "../comun/deslizar.js";
 import { useHoy } from "../comun/hoy.js";
 import { diaDeHoy } from "../menu/selector-dia.jsx";
 import { DibujoCasita } from "../inicio/dibujos.jsx";
+import { laPaginaEstaQuieta } from "../inicio/medida.js";
 
 // `fondo`: lo que se ve detrás de todo, si no es el papel de siempre (los del inicio, ui/inicio/fondos.js). `enInicio`: el inicio mide justo lo que se ve,
 // en columna (la cabecera, los iconos y el pie), y no se desplaza (ui/inicio/medida.js).
 export function Shell({ fondo = "var(--paper)", enInicio, children }) {
+  const caja = useRef(null);
+  useSinImpulso(caja, enInicio ? laPaginaEstaQuieta : null);
   return (
     <div
+      ref={caja}
       className={enInicio ? "marco marco-inicio" : "marco"}
       style={{
         "--paper": "#f1ede0",
@@ -79,6 +84,7 @@ export function Shell({ fondo = "var(--paper)", enInicio, children }) {
              lo que se desplaza no hereda esto de lo de fuera. */
           html.inicio-quieto:not(.ampliada) :is(.marco-inicio, .pista-inicio) { touch-action: pan-x pinch-zoom; }
         }
+        /* Con esta regla, y con la de arriba, hace falta useSinImpulso: sin él, Chrome se come el toque de después de deslizar deprisa. */
         html:not(.ampliada) .franja-buscador { touch-action: pan-x pinch-zoom; }
         /* Lo que cada pantalla deja a los lados. */
         main { --margen: 22px; }

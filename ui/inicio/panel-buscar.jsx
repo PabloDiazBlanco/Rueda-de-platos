@@ -12,7 +12,7 @@ import { ajustesQueHay } from "../ajustes/que-hay.js";
 import { useAtras } from "../comun/atras.js";
 import { useBloqueoScroll } from "../comun/bloqueo-scroll.js";
 import { Buscador, cuantosHay } from "../comun/buscador.jsx";
-import { estaAmpliada, useDeslizar } from "../comun/deslizar.js";
+import { estaAmpliada, useDeslizar, useSinImpulso } from "../comun/deslizar.js";
 import { darLaVuelta } from "../comun/tabulador.js";
 import { iconosMasUsados } from "../estado/mas-usado.js";
 import { FUENTE_TEXTO, FUENTE_TITULOS, SOLO_LECTOR } from "../estilos.js";
@@ -23,6 +23,7 @@ import { buscarEnLaApp, gruposDeLaApp, iconosDeLaApp } from "./indice.js";
 const CUANTOS = { nada: "buscador.nada", uno: "buscador.uno", varios: "buscador.varios" };
 const FONDO = "var(--paper)";
 const ANCHO = { width: "100%", maxWidth: 480, margin: "0 auto" };
+const estaQuieta = () => true; // la página de detrás, siempre (`useBloqueoScroll`)
 
 // El foco entra en el panel, y al cerrarlo vuelve a donde estaba, si sigue ahí. `alCampo`: al campo de escribir; si no, al panel, para que no salga el teclado.
 function useFocoDentro(alCampo, campo, panel) {
@@ -46,6 +47,7 @@ export function PanelBuscar({ buscador, ctx }) {
   useBloqueoScroll();
   useFocoDentro(alCampo, campo, panel);
   useDeslizar("abajo", cerrar, (e) => franja.current.contains(e.target) && !estaAmpliada());
+  useSinImpulso(franja, estaQuieta);
   // Lo que se encuentra empieza siempre por el principio.
   useLayoutEffect(() => { lista.current.scrollTop = 0; }, [texto]);
 

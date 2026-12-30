@@ -2,12 +2,12 @@
 // ui/estado/mas-usado.js) y qué se encuentra (ui/inicio/indice.js). Los importa validacion/tests.js. No forma parte de la app. Los valores esperados, a mano. El
 // panel, con el navegador y un deslizamiento de verdad, en ci/pruebas-app/buscador.spec.mjs.
 import React from "react";
-import { RECORRIDO, ruedaGastada, sentidoDelGesto, sumarRueda } from "gestos";
+import { porDondeEmpieza, RECORRIDO, ruedaGastada, SE_HA_MOVIDO, sentidoDelGesto, sumarRueda } from "gestos";
 import { clavesDeIdioma, IDIOMAS_DISPONIBLES, t, tieneTraduccion } from "i18n";
 import { apuntarUso, masUsados, seCuenta } from "mas-usado";
 import { fechaISO } from "peso";
 import { AJUSTES } from "../ui/ajustes/indice.js";
-import { useDeslizar } from "../ui/comun/deslizar.js";
+import { useDeslizar, useSinImpulso } from "../ui/comun/deslizar.js";
 import { apuntarIcono, iconosMasUsados } from "../ui/estado/mas-usado.js";
 import { buscarEnLaApp, gruposDeLaApp, iconosDeLaApp, partesDeLaApp } from "../ui/inicio/indice.js";
 import { DESTINOS_NAV, ICONOS } from "../ui/marco/navegacion.js";
@@ -36,6 +36,30 @@ async function conEventos(eventos, puede = () => true) {
 const OTRO_DEDO = { isPrimary: false, pointerId: 2 };
 const RATON = { pointerType: "mouse" };
 
+// Uno o más dedos dentro de una caja con `useSinImpulso`, que lleva dentro una lista que se desplaza a lo alto y otra que no. `[tipo, dentro de qué, ...dedos]`.
+// Devuelve, de cada movimiento, si la página se lo ha quedado. Con un `Event` normal: en un ordenador, Safari no sabe crear un `TouchEvent`.
+function Frenada({ puede }) {
+  const caja = React.useRef(null);
+  useSinImpulso(caja, puede);
+  const listaDe = (alto) => h("div", { style: { height: 50, overflowY: "auto" } }, h("p", { style: { height: alto, margin: 0 } }));
+  return h("div", { ref: caja }, h("i"), listaDe(200), listaDe(20));
+}
+const LARGA = "div div:nth-of-type(1) p";
+const CORTA = "div div:nth-of-type(2) p";
+async function frenando(eventos, puede = () => true) {
+  const suyos = [];
+  await pintar(h(Frenada, { puede }), (_, caja) => {
+    document.body.append(caja); // suelta no mide nada, y la lista larga no se desplazaría
+    for (const [tipo, donde, ...dedos] of eventos) {
+      const evento = Object.assign(new Event("touch" + tipo, { bubbles: true, cancelable: true }), { touches: dedos.map(([clientX, clientY]) => ({ clientX, clientY })) });
+      caja.querySelector(donde).dispatchEvent(evento);
+      if (tipo === "move") suyos.push(evento.defaultPrevented ? "sí" : "no");
+    }
+    caja.remove();
+  });
+  return lista(suyos);
+}
+
 const casosDelGesto = [
   caso("Con 60 px basta y con 59 no, hacia arriba y hacia abajo; quieto, nada", () => ({
     recorrido: RECORRIDO, arriba: hacia(0, -60), casiArriba: hacia(0, -59), abajo: hacia(0, 60), casiAbajo: hacia(0, 59), quieto: hacia(0, 0),
@@ -63,6 +87,25 @@ const casosDelGesto = [
     const contestando = (...respuestas) => conEventos([["down", 100, 500], ["up", 100, 300]], () => respuestas.shift());
     return { siempre: await contestando(true, true), alEmpezarNo: await contestando(false, true), alSoltarNo: await contestando(true, false) };
   }, { siempre: 1, alEmpezarNo: 0, alSoltarNo: 0 }),
+  caso("Por dónde empieza un dedo: con menos de 6 px no se sabe; en diagonal justa, a lo alto", () => {
+    const de = (x, y) => porDondeEmpieza(DESDE, { x: DESDE.x + x, y: DESDE.y + y });
+    return { hacenFalta: SE_HA_MOVIDO, quieto: de(0, 0), temblor: de(5, -5), alto: de(0, -6), bajo: de(5, 6), lado: de(6, 5), otroLado: de(-6, 0), diagonal: de(-20, 20), casi: de(21, 20) };
+  }, { hacenFalta: 6, quieto: null, temblor: null, alto: "alto", bajo: "alto", lado: "lado", otroLado: "lado", diagonal: "alto", casi: "lado" }),
+  caso("Sin impulso: la página se queda con un dedo que empieza a lo alto, hasta que se levanta; con el de lado, no, aunque se tuerza", async () => ({
+    aLoAlto: await frenando([["start", "i", [100, 500]], ["move", "i", [100, 497]], ["move", "i", [100, 490]], ["move", "i", [100, 400]], ["move", "i", [300, 400]]]),
+    deLado: await frenando([["start", "i", [100, 500]], ["move", "i", [120, 500]], ["move", "i", [120, 300]]]),
+    elSiguiente: await frenando([["start", "i", [100, 500]], ["move", "i", [120, 500]], ["start", "i", [100, 500]], ["move", "i", [100, 480]]]),
+    sinPoner: await frenando([["move", "i", [100, 400]]]),
+  }), { aLoAlto: "no sí sí sí", deLado: "no no", elSiguiente: "no sí", sinPoner: "no" }),
+  caso("Pero no con dos dedos, ni si la página se desplaza, ni dentro de algo que se desplaza a lo alto", async () => {
+    const subir = (donde) => [["start", donde, [100, 500]], ["move", donde, [100, 400]]];
+    return {
+      dosDedos: await frenando([["start", "i", [100, 500], [200, 500]], ["move", "i", [100, 400], [200, 600]]]),
+      elSegundoDespues: await frenando([...subir("i"), ["start", "i", [100, 400], [200, 500]], ["move", "i", [100, 300], [200, 600]], ["move", "i", [100, 200]]]),
+      siSeDesplaza: await frenando(subir("i"), () => false), sinPreguntar: await frenando(subir("i"), null),
+      enUnaLista: await frenando(subir(LARGA)), enUnaQueCabe: await frenando(subir(CORTA)),
+    };
+  }, { dosDedos: "no", elSegundoDespues: "sí no no", siSeDesplaza: "no", sinPreguntar: "no", enUnaLista: "no", enUnaQueCabe: "sí" }),
 ];
 
 // ---------- La rueda ----------
