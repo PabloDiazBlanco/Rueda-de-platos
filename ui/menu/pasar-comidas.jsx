@@ -82,6 +82,8 @@ function useArrastre({ caja, pista, vecinaDe, onPasar, alCruzar }) {
       mover(x, true);
       acabando = setTimeout(acabar, DURA);
     }
+    // El clic de un toque llega justo después de soltar. Más tarde ya es otro: con el teclado o un lector de pantalla no hay `pointerdown` que lo diga.
+    const olvidarElClic = () => setTimeout(() => { sinClic = false; }, 50);
     function soltar(dx, ms) {
       const sentido = hacia(dx);
       const vecina = ahora.current.vecinaDe(sentido);
@@ -115,12 +117,14 @@ function useArrastre({ caja, pista, vecinaDe, onPasar, alCruzar }) {
       if (!dedo || e.pointerId !== dedo.id) return;
       const { x, desde, empieza } = dedo;
       dedo = null;
+      olvidarElClic();
       if (empieza) soltar(e.clientX - x, e.timeStamp - desde);
     }
     function alPerderlo(e) {
       if (!dedo || e.pointerId !== dedo.id) return;
       if (dedo.empieza) terminar(0);
       dedo = null;
+      olvidarElClic();
     }
     // Sin esto, Chrome se guarda el impulso de un dedo que va deprisa y se come el toque siguiente (ui/comun/deslizar.js, «El impulso»).
     const sinImpulso = (e) => { if (dedo && dedo.empieza && e.cancelable) e.preventDefault(); };
