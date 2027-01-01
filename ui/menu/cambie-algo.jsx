@@ -54,7 +54,7 @@ function ComidoDeMas({ food, gramos, onGramos, onQuitar, idioma }) {
           </>
         )}
       </div>
-      <button onClick={onQuitar} aria-label={t(idioma, "cambieAlgo.masQuitarNombre", { nombre })} style={{ ...botonLinea, color: "var(--rust)", marginTop: 8 }}>
+      <button onClick={onQuitar} aria-label={food && t(idioma, "cambieAlgo.masQuitarNombre", { nombre })} style={{ ...botonLinea, color: "var(--rust)", marginTop: 8 }}>
         {t(idioma, "cambieAlgo.masQuitar")}
       </button>
     </div>

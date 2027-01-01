@@ -168,6 +168,9 @@ test("La fecha del menú: uno que ha acabado se repite como nuevo, uno de antes 
   await dia(a, nombreDelDia(hoy)).click();
   await filaComida(a, "Cena").click();
   await boton(a, "No la hice").click();
+  // Ninguna comida es la de hoy: no está «Cambié algo», y el recuadro no lo recomienda.
+  await expect(a.getByText(/^Con «Comí otra cosa» no se sabe/)).toBeVisible();
+  await expect(a.getByText(/«Cambié algo»/)).toHaveCount(0);
   await boton(a, "No comí").click();
   await expect(a.getByText(/^Ese día no es de este menú/)).toBeVisible();
   await cerrarVentana(a);

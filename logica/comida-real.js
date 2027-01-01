@@ -456,13 +456,15 @@ function macrosConCambios(data, meal, registro) {
 
 // Las macros de una comida del menú como se comió: las reales si se marcó con cambios; 0 si se marcó «No comí» (`noComida`);
 // si no, las del menú (también con «Comí otra cosa», `otraCosa`: no se sabe qué fue). `conCifra`: si hay unas kcal que enseñar,
-// aunque sean 0 (todo bajado a 0 raciones). Un hueco vacío o unos alimentos sin sus datos también suman 0, pero ahí no se sabe.
+// aunque sean 0 (todo bajado a 0 raciones). Un hueco vacío o unos alimentos sin sus datos también suman 0, pero ahí no se sabe; si llevan algo
+// de más, sí hay algo que enseñar: lo que eso suma, que el día ya cuenta.
 export function totalesComidaReal(data, meal, indice = indiceRegistros(data && data.comidasCompletadas)) {
   const r = meal && indice.get(meal.id);
   const respuesta = respuestaDe(r);
   const marcas = { cambiada: tieneCambios(r), noComida: respuesta === NO_COMI, otraCosa: respuesta === OTRA_COSA };
   if (marcas.noComida) return { ...emptyMacros(), ...marcas, conCifra: true };
-  const conCifra = mealComponents(data, meal).some((c) => !!c.macros);
+  const algoDeMas = marcas.cambiada && (r.extras || []).length > 0;
+  const conCifra = algoDeMas || mealComponents(data, meal).some((c) => !!c.macros);
   return { ...(marcas.cambiada ? macrosConCambios(data, meal, r) : mealTotals(data, meal)), ...marcas, conCifra };
 }
 

@@ -310,7 +310,7 @@ export function MealDetailModal({ meal, data, onUpdateMeal, onUpsertRule, onClos
           {avisoDespensa}
         </div>
       )}
-      {noHecha && <NoLaHice mealType={meal.mealType} {...noHecha} idioma={idioma} />}
+      {noHecha && <NoLaHice mealType={meal.mealType} {...noHecha} conCambieAlgo={!!hoy} idioma={idioma} />}
     </ModalShell>
   );
 }

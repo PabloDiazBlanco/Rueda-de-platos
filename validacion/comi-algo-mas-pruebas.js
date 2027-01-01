@@ -174,6 +174,23 @@ function grupoPantalla() {
           );
         },
       },
+      {
+        // Un plato que ya no está en el catálogo y un hueco vacío suman 0 y no enseñan cifra; con 20 g de chocolate, 120 kcal, las que cuenta el día.
+        nombre: "Un plato sin datos o un hueco vacío, con algo de más: sus kcal se enseñan; sin nada de más, no hay cifra",
+        ejecutar: () => {
+          const sinDatos = hueco({ protein: "Otro plato", carbo: null, verdura: null });
+          const vacio = hueco({ protein: null, carbo: null, verdura: null });
+          const cifra = (meal, extras) => {
+            const con = { ...DATA, comidasCompletadas: { [F]: { Cena: registroComida(DATA, meal, null, HISTORIAL, extras) } } };
+            const una = totalesComidaReal(con, meal);
+            return `${una.conCifra}|${una.kcal}|${totalesDiaReal(con, [meal], 1, "Viernes", F).kcal}`;
+          };
+          return comparar(
+            { sinDatos: cifra(sinDatos, [CHOCO_20]), vacio: cifra(vacio, [CHOCO_20]), nada: cifra(sinDatos, null) },
+            { sinDatos: "true|120|120", vacio: "true|120|120", nada: "false|0|0" }
+          );
+        },
+      },
     ],
   };
 }
