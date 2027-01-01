@@ -4,7 +4,7 @@
 // - la comida de hoy, «Hecha» en A, pasa a «No comí» en B: la despensa recupera lo descontado y los dos enseñan 0 kcal;
 // - la cena de ayer, «Comí otra cosa» en A sin conexión: B no la ve hasta que vuelve, y como el menú se ha generado hoy, no se dice
 //   de qué comida era (no se sabe cuál tocaba ayer);
-// - tocar otra vez la respuesta la quita, y las demás comidas (las de mañana) no tienen el enlace.
+// - tocar otra vez la respuesta la quita, y las demás comidas (las de mañana) no tienen el enlace, ni «Hecha» ni «Cambié algo»; la de ayer, solo el enlace.
 // Los totales del día y del mes, las macros planificadas y los casos raros, con las cuentas hechas a mano, están en validacion/
 // (no-la-hice-pruebas.js): con un menú al azar aquí no se pueden fijar.
 import {
@@ -20,6 +20,12 @@ async function marcaEnElEmulador(uid, fecha, tipo) {
   return mes?.comidasCompletadas?.[fecha]?.[tipo] ?? null;
 }
 const recuadro = (pagina) => pagina.getByRole("group", { name: /\((hoy|ayer)\)/ });
+// El detalle de una comida que no es de hoy ni de ayer: se ve, sin ninguna de las tres formas de marcarla.
+async function seMiraPeroNoSeMarca(pagina) {
+  await expect(pagina.getByText("Total de la comida")).toBeVisible();
+  await expect(botonMarcar(pagina)).toHaveCount(0);
+  for (const nombre of ["Cambié algo", "No la hice"]) await expect(boton(pagina, nombre)).toHaveCount(0);
+}
 // El día en el selector del menú: «Lunes», o «Lunes (hoy)» si es el de hoy.
 const verDia = (pagina, dia) => pagina.getByRole("button", { name: new RegExp(`^${dia}( \\(hoy\\))?$`) }).click();
 
@@ -92,6 +98,8 @@ test("«No la hice»: hoy y ayer, en dos aparatos, con la despensa y la descarga
   await verDia(a, nombreDelDia(ayer));
   await filaComida(a, "Cena").click();
   await boton(a, "No la hice").click();
+  await expect(botonMarcar(a)).toHaveCount(0);
+  await expect(boton(a, "Cambié algo")).toHaveCount(0);
   await expect(recuadro(a)).toContainText(`Cena del ${nombreDelDia(ayer).toLowerCase()} (ayer)`);
   // El menú se ha generado hoy: ayer aún no se seguía, y lo dice. En lunes, además, ayer no es un día de este menú.
   await expect(recuadro(a)).not.toContainText("Semana");
@@ -132,8 +140,7 @@ test("«No la hice»: hoy y ayer, en dos aparatos, con la despensa y la descarga
   await verDia(b, nombreDelDia(hoy));
   await boton(b, "Semana 2").click();
   await filaComida(b, "Cena").click();
-  await expect(botonMarcar(b)).toBeVisible();
-  await expect(boton(b, "No la hice")).toHaveCount(0);
+  await seMiraPeroNoSeMarca(b);
   await cerrarVentana(b);
   await boton(b, "Semana 1").click();
   await filaComida(b, "Cena").click();
@@ -141,8 +148,7 @@ test("«No la hice»: hoy y ayer, en dos aparatos, con la despensa y la descarga
   await cerrarVentana(b);
   await verDia(b, nombreDelDia(masDias(hoy, 1)));
   await filaComida(b, "Cena").click();
-  await expect(botonMarcar(b)).toBeVisible();
-  await expect(boton(b, "No la hice")).toHaveCount(0);
+  await seMiraPeroNoSeMarca(b);
 
   await aparatos.comprobarAlFinal({ admitidos: { A: ERRORES_SIN_CONEXION } });
 });

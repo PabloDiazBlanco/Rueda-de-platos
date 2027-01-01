@@ -112,6 +112,7 @@ import { gruposLibrerias } from "./librerias-pruebas.js";
 import { gruposPropiedadesMigraciones } from "./migraciones-propiedades-pruebas.js";
 import { gruposDecisiones } from "./decisiones-pruebas.js";
 import { gruposNoLaHice } from "./no-la-hice-pruebas.js";
+import { gruposComiAlgoMas } from "./comi-algo-mas-pruebas.js";
 import { gruposFechaDelMenu } from "./fecha-menu-pruebas.js";
 import { gruposPantallas } from "./pantallas-pruebas.js";
 import { gruposSuenoPasos } from "./sueno-pasos-pruebas.js";
@@ -1678,6 +1679,7 @@ export function crearGrupos(mod, carga) {
     ...gruposPropiedadesMigraciones(),
     ...gruposDecisiones(),
     ...gruposNoLaHice(),
+    ...gruposComiAlgoMas(),
     ...gruposFechaDelMenu(),
     ...gruposPantallas(),
     ...gruposSuenoPasos(),
@@ -4687,7 +4689,7 @@ function grupoExportacion() {
               pesadas: "2026-10-01;82.5;0;;cerrado\n2026-10-04;84.1;1;Viaje;cerrado\n2026-11-02;81.95;0;;en_curso",
               tipos: "number,number,",
               ciclos: "2026-10-01;2026-10-22;-0.5;optimo;0;1",
-              comidas: "2026-11-01;Comida;1;;;;;;;;;;;;;\n2026-11-02;Desayuno;1;;;;;;;;;;;;;\n2026-11-02;Cena;1;650;45.5;20;70.25;1;m9;;;;;;;",
+              comidas: "2026-11-01;Comida;1;;;;;;;;;;;;;;\n2026-11-02;Desayuno;1;;;;;;;;;;;;;;\n2026-11-02;Cena;1;650;45.5;20;70.25;1;m9;;;;;;;;",
             }
           );
         },
@@ -4853,7 +4855,7 @@ function grupoExportacion() {
                 { id: "b", operacion: "ponerPasos", datos: { fecha: "2026-11-03", pasos: 500 }, hechoEn: "2026-11-03T09:00:00.000Z", motivo: "rechazada" },
                 { id: "c", operacion: "ponerSueno", datos: { fecha: "2026-11-04" }, hechoEn: "2026-11-04T07:00:00.000Z", motivo: "parado" },
               ]),
-              vacio: "[]", version: 4,
+              vacio: "[]", version: 5,
             }
           );
         },

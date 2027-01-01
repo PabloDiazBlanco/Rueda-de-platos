@@ -47,7 +47,7 @@ import { VERSIONES, exigirVersionConocida } from "versiones";
 import { ZONAS, despensaVacia, zonaPorDefecto, zonaAlComprar, usaCantidad, menuEstaConfirmado, sellarCambios } from "despensa";
 import { getFood, platoSinAlimento } from "macros";
 import { necesidadesComida } from "lista-compra-neta";
-import { necesidadesComidaReal, estaHecha } from "comida-real";
+import { necesidadesComidaReal, estaHecha, tieneCambios } from "comida-real";
 import { CLAVE_DATOS, OPERACIONES_DATOS } from "datos-operaciones";
 import { clavesDeComida, marcarEnSuSitio, quitarEnSuSitio, esSuMarcaComida, claveMesComidas, mesDeFechaComida } from "comidas-meses";
 
@@ -786,7 +786,9 @@ function descuentoDe(datos, P, menu, { registro, meal, cambios, consumo }) {
   const confirmado = menuEstaConfirmado(P, menu);
   if (!estaHecha(registro)) return confirmado || consumo ? { slotId: registro.slotId ?? null, necesidades: [] } : null;
   if (!confirmado) return null;
-  return { slotId: meal.id, necesidades: cambios ? necesidadesComidaReal(datos, meal, cambios) : necesidadesComida(datos, meal) };
+  // Lo de «+ Comí algo más» va en el registro. Se mira aparte de `cambios`: puede ser lo único distinto.
+  const deVerdad = cambios || tieneCambios(registro);
+  return { slotId: meal.id, necesidades: deVerdad ? necesidadesComidaReal(datos, meal, cambios, registro.extras) : necesidadesComida(datos, meal) };
 }
 // Marcar («Hecha», «Cambié algo», «No la hice») o desmarcar (`registro` null) una comida de `fecha`. El descuento
 // (`descuentoDe`) sale de lo que se ve: el menú confirmado, el catálogo y el consumo; `desde`, el `_t` del consumo que se ve (hora 0 si es de antes de S4), o null si no hay, y también si lo que se

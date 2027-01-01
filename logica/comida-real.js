@@ -24,6 +24,7 @@
 //     macros: { kcal, prot, fat, carb },  // lo comido, redondeado: sirve aunque ese menú ya no exista
 //     planificado: { kcal, prot, fat, carb } | null,   // lo que propuso la app para esa comida (abajo, «Lo planificado»)
 //     cambios: { [clave de la línea]: ({ foodId, gramos } | { omitido: true }) + antes } }   // solo si hubo cambios
+//     // y, solo si hubo alguno, extras: [{ foodId, gramos }], lo de «+ Comí algo más» (abajo, «Lo comido de más»)
 //   `antes` de un cambio: `{ foodId, gramos }`, el alimento que proponía el menú en esa línea, o null si no se sabe.
 // «No la hice» (hoy o ayer), con dos respuestas porque dicen cosas distintas de lo comido:
 //   «No comí»:         { hecha: false, slotId, semana, dia, macros: todo a 0, planificado }   // se sabe que fueron 0 kcal
@@ -117,14 +118,35 @@ export function opcionesCambio(data, linea) {
   };
 }
 
+// ---------- Lo comido de más ----------
+// «+ Comí algo más»: alimentos del catálogo que no estaban en la comida, cada uno con sus gramos. Decisiones de Pablo (1-ene-2027):
+// - suman **siempre**, también la fruta y la verdura. La verdura del plato no cuenta porque viene con el menú; esto se apunta a propósito;
+// - solo se apunta: no ajusta el resto del día ni el menú, y no toca `planificado` (la app no lo propuso) ni `cambios` (no sustituye a nada).
+// `macros` ya los incluye, así que quien suma las kcal de un día no tiene que saber que existen. Falta el campo si no hubo ninguno, como en
+// los registros de antes. Una copia de la app de antes de este cambio que vuelva a guardar la comida los pierde: el registro se sustituye entero.
+//
+// Los que se guardan: con gramos (vacío o 0 es que al final no se comió) y de un alimento que sigue en el catálogo (sin él no se sabe
+// cuánto suma, y `macros` dejaría de incluirlos). El mismo alimento dos veces son dos: se apuntaron por separado, y suman los dos.
+export function extrasLimpios(data, extras) {
+  return (Array.isArray(extras) ? extras : [])
+    .filter((e) => e && getFood(data, e.foodId))
+    .map((e) => ({ foodId: e.foodId, gramos: Math.round(Number(e.gramos) || 0) }))
+    .filter((e) => e.gramos > 0);
+}
+
+// ¿Se comió algo distinto de lo que decía el menú? Es lo que hay que mirar, y no solo `cambios`, para decir «con cambios» y para enseñar
+// lo comido de verdad en vez de lo del menú: se puede comer todo tal cual y, además, otra cosa.
+const tieneExtras = (registro) => Array.isArray(registro.extras) && registro.extras.length > 0;
+export const tieneCambios = (registro) => !!registro && estaHecha(registro) && ((!!registro.cambios && Object.keys(registro.cambios).length > 0) || tieneExtras(registro));
+
 // ---------- Lo comido ----------
-// Aplica los cambios a las líneas de la comida. Devuelve:
+// Aplica los cambios a las líneas de la comida y le suma lo comido de más. Devuelve:
 //   lineas:      cada línea con su `cambio` (si lo hay)
 //   comido:      lo que se comió de verdad: [{ foodId, gramos, cuenta }] (sin lo marcado «no lo comí»)
 //   macros:      sus macros (lo que cuenta)
 //   planificadas: las macros del menú para esa comida, para enseñar la diferencia
 //   hayCambios
-export function comidaReal(data, meal, cambios = {}) {
+export function comidaReal(data, meal, cambios = {}, extras = []) {
   const lineas = lineasComida(data, meal).map((l) => ({ ...l, cambio: (cambios && cambios[l.clave]) || null }));
   const comido = [];
   lineas.forEach((l) => {
@@ -137,10 +159,12 @@ export function comidaReal(data, meal, cambios = {}) {
     }
     if (l.foodId) comido.push({ foodId: l.foodId, gramos: l.gramos, cuenta: l.cuenta });
   });
+  const deMas = extrasLimpios(data, extras);
+  deMas.forEach((e) => comido.push({ ...e, cuenta: true }));
   const macros = comido
     .filter((c) => c.cuenta)
     .reduce((acc, c) => addMacros(acc, macrosFor(data, { foodId: c.foodId, gramos: c.gramos })), emptyMacros());
-  const hayCambios = lineas.some((l) => l.cambio);
+  const hayCambios = deMas.length > 0 || lineas.some((l) => l.cambio);
   return { lineas, comido, macros, planificadas: mealTotals(data, meal), hayCambios };
 }
 
@@ -225,8 +249,8 @@ function racionesCambiadas(data, meal, propuesto) {
 
 // El registro que se guarda al marcar la comida: «Hecha» (sin cambios) o con lo que se cambió. Los
 // cambios que no cambian nada (el mismo alimento con los mismos gramos) no se guardan. `historial`: el de los menús, para lo
-// planificado y el alimento original de cada cambio.
-export function registroComida(data, meal, cambios = null, historial = null) {
+// planificado y el alimento original de cada cambio. `extras`: lo de «+ Comí algo más».
+export function registroComida(data, meal, cambios = null, historial = null, extras = null) {
   const propuesto = huecoPropuesto(meal, historial);
   const lineasPropuestas = propuesto ? lineasComida(data, propuesto) : [];
   const antesDe = (clave) => {
@@ -243,12 +267,14 @@ export function registroComida(data, meal, cambios = null, historial = null) {
       limpios[clave] = { foodId: c.foodId, gramos: Math.max(0, Math.round(Number(c.gramos) || 0)), antes: antesDe(clave) };
     }
   });
-  const real = comidaReal(data, meal, limpios);
+  const deMas = extrasLimpios(data, extras);
+  const real = comidaReal(data, meal, limpios, deMas);
   const registro = { hecha: true, ...delHueco(meal, historial), macros: redondearMacros(real.macros), planificado: macrosPlanificadas(data, propuesto) };
   // Como `cambios`: solo si hay algo que decir (null también lo es: no se sabe).
   const raciones = racionesCambiadas(data, meal, propuesto);
   if (!raciones || Object.keys(raciones).length) registro.raciones = raciones;
   if (Object.keys(limpios).length) registro.cambios = limpios;
+  if (deMas.length) registro.extras = deMas;
   return registro;
 }
 
@@ -345,10 +371,18 @@ export function fechaDeNoHecha(meal, hoy, diaSemana, inicio = null) {
   return [hoy, sumarDias(hoy, -1)].find(esLaDe) || null;
 }
 
+// ¿Es esta la comida de hoy? Solo ella se marca («Hecha», «Cambié algo»): la marca va siempre a hoy, y en la de otro día diría que está hecha
+// la que no es. Como en `fechaDeNoHecha`, con la fecha del menú hoy es un solo día de los catorce (o ninguno, si aún no ha empezado o ya ha
+// acabado); sin ella, el de su nombre, en las dos semanas.
+export function esLaComidaDeHoy(meal, hoy, diaSemana, inicio = null) {
+  const suya = fechaDelHueco(inicio, meal);
+  return suya ? suya === hoy : diaSemana(hoy) === meal.day;
+}
+
 // Lo que hay que descontar de la despensa por lo comido: el mismo formato que necesidadesComida
 // (logica/lista-compra-neta.js), con `gramos: null` para lo que se apunta sin cantidad (verdura, fruta).
-export function necesidadesComidaReal(data, meal, cambios) {
-  return comidaReal(data, meal, cambios).comido.map((c) => {
+export function necesidadesComidaReal(data, meal, cambios, extras) {
+  return comidaReal(data, meal, cambios || {}, extras).comido.map((c) => {
     const food = getFood(data, c.foodId);
     return { foodId: c.foodId, nombre: food ? food.name : c.foodId, gramos: usaCantidad(food) ? c.gramos : null };
   });
@@ -408,13 +442,14 @@ function racionesTocadasDespues(data, meal, registro) {
 // Las de una comida marcada con cambios: las que se guardaron al marcarla, que son lo que se comió. Las de ahora cambiarían al borrar un alimento o
 // corregir el plato. Solo valen estas si después se han tocado sus raciones, que es decir que se comió otra cantidad (y ni así si el plato ya no
 // lleva los alimentos cambiados), o en un registro de antes, sin `antes`, que tampoco apuntaba las raciones. Si son las mismas, las de ahora: las
-// guardadas están redondeadas.
+// guardadas están redondeadas. Lo comido de más, igual: si su alimento se ha borrado del catálogo ya no se puede calcular, y valen las guardadas.
 function macrosConCambios(data, meal, registro) {
   const { cambios, movidos } = cambiosEnSuSitio(data, meal, registro.cambios);
-  const deAhora = comidaReal(data, meal, cambios).macros;
+  const deAhora = comidaReal(data, meal, cambios, registro.extras).macros;
   const guardadas = registro.macros;
-  const deAntes = Object.values(registro.cambios).some((c) => c.antes === undefined);
-  if (!guardadas || (!movidos && (deAntes || racionesTocadasDespues(data, meal, registro)))) return deAhora;
+  const deAntes = Object.values(registro.cambios || {}).some((c) => c.antes === undefined);
+  const faltaUno = (registro.extras || []).some((e) => !e || !getFood(data, e.foodId));
+  if (!guardadas || (!movidos && !faltaUno && (deAntes || racionesTocadasDespues(data, meal, registro)))) return deAhora;
   const redondeadas = redondearMacros(deAhora);
   return Object.keys(redondeadas).every((k) => redondeadas[k] === guardadas[k]) ? deAhora : guardadas;
 }
@@ -425,7 +460,7 @@ function macrosConCambios(data, meal, registro) {
 export function totalesComidaReal(data, meal, indice = indiceRegistros(data && data.comidasCompletadas)) {
   const r = meal && indice.get(meal.id);
   const respuesta = respuestaDe(r);
-  const marcas = { cambiada: !respuesta && !!(r && r.cambios && Object.keys(r.cambios).length), noComida: respuesta === NO_COMI, otraCosa: respuesta === OTRA_COSA };
+  const marcas = { cambiada: tieneCambios(r), noComida: respuesta === NO_COMI, otraCosa: respuesta === OTRA_COSA };
   if (marcas.noComida) return { ...emptyMacros(), ...marcas, conCifra: true };
   const conCifra = mealComponents(data, meal).some((c) => !!c.macros);
   return { ...(marcas.cambiada ? macrosConCambios(data, meal, r) : mealTotals(data, meal)), ...marcas, conCifra };

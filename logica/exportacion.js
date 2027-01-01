@@ -42,7 +42,7 @@ import { nombreEjercicio } from "entreno-nombres";
 import { duracionEfectiva, fechaLocal } from "entreno-calculo";
 import { emparejarPlan, seriesDelPlan, sustituidoPor, tienePlan } from "entreno-plan";
 import { entradasDecisiones } from "decisiones";
-import { estaHecha, respuestaDe } from "comida-real";
+import { estaHecha, respuestaDe, tieneCambios } from "comida-real";
 import { puedeSerRecorte } from "cuerpo-diario";
 import { listasDelPeriodo } from "periodo";
 import { crearXlsx } from "xlsx";
@@ -56,7 +56,8 @@ export const FORMATO_EXPORTACION = "fooddraft-exportacion";
 //   hice», la semana y el día del menú y lo previsto; la tabla `series-previstas`, y en `entrenos` y `series`, la zona y si había plan.
 // - 4: el período de la cuenta, en `cuerpo.periodo`. `soloEsteAparato.periodo` se queda para lo que haya en el aparato sin subir
 //   (`null` si no hay), y `periodo.csv` junta los dos sin cambiar de forma.
-export const VERSION_EXPORTACION = 4;
+// - 5: en `comidas-hechas`, lo comido de más (`extras`).
+export const VERSION_EXPORTACION = 5;
 
 // Los campos técnicos del motor de sincronización (diseño de R4, §5.2), que la exportación no saca.
 export const CAMPOS_TECNICOS = ["_sellos", "_aplicadas", "_t", "_g", "_e", "_i"];
@@ -279,6 +280,7 @@ export const CABECERAS = {
   comidasHechas: [
     "fecha", "comida", "hecha", "kcal", "prot_g", "grasa_g", "carb_g", "con_cambios", "id_menu",
     "respuesta", "semana_menu", "dia_menu", "kcal_prevista", "prot_prevista_g", "grasa_prevista_g", "carb_prevista_g",
+    "extras",
   ],
   entrenos: [
     "sesion_id", "inicio_local", "fin_local", "inicio_utc", "fin_utc", "duracion_seg", "nombre", "rutina_id", "esfuerzo",
@@ -333,9 +335,13 @@ const posicionComida = (tipo) => {
 
 // Comidas hechas: una fila por comida marcada. Un registro antiguo (`true` o `{ hecha: true }` sin más) sale como
 // hecho, con las macros y «con cambios» vacías: no se sabe, y no se inventa. Las de «No la hice» salen con `hecha` 0 y su
-// `respuesta`: «no_comi» (macros a 0, que sí se saben) u «otra_cosa» (macros vacías). `con_cambios` es solo de las hechas. Las
+// `respuesta`: «no_comi» (macros a 0, que sí se saben) u «otra_cosa» (macros vacías). `con_cambios` es solo de las hechas,
+// y también es 1 si solo se comió algo de más. `extras`: eso de más, en una casilla, «Plátano 120 g + Pan 30 g» (del alimento que ya no
+// está en el catálogo, su id: el nombre no se sabe). Sus kcal ya están en las de la comida: no hay que sumarlas otra vez. Las
 // columnas nuevas van al final, para no mover las de antes a quien ya las lea por su posición.
 export function filasComidasHechas(exp) {
+  const nombres = new Map(((exp.datos && exp.datos.foods) || []).map((f) => [f.id, f.name]));
+  const deMas = (r) => (Array.isArray(r.extras) ? r.extras : []).filter(Boolean).map((e) => `${nombres.get(e.foodId) || e.foodId} ${e.gramos} g`).join(" + ");
   const cc = (exp.datos && exp.datos.comidasCompletadas) || {};
   const filas = [];
   Object.keys(cc).sort().forEach((fecha) => {
@@ -349,13 +355,14 @@ export function filasComidasHechas(exp) {
         const registro = r === true ? { hecha: true } : r;
         const m = registro.macros || null;
         const p = registro.planificado || null;
-        const conCambios = m && estaHecha(registro) ? !!(registro.cambios && Object.keys(registro.cambios).length) : undefined;
+        const conCambios = m && estaHecha(registro) ? tieneCambios(registro) : undefined;
         filas.push([
           fecha, tipo, siNo(estaHecha(registro)),
           valorNumero(m && m.kcal), valorNumero(m && m.prot), valorNumero(m && m.fat), valorNumero(m && m.carb),
           siNo(conCambios), valorTexto(registro.slotId),
           respuestaDe(registro), valorNumero(registro.semana), valorTexto(registro.dia),
           valorNumero(p && p.kcal), valorNumero(p && p.prot), valorNumero(p && p.fat), valorNumero(p && p.carb),
+          valorTexto(deMas(registro)),
         ]);
       });
   });

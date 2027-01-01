@@ -13,7 +13,7 @@
 // en la consola de Firebase, y dos descargan «Descargar mis datos» y buscan las comidas.
 
 import {
-  test, expect, crearCuentaVerificada, entrar, hacerAlta, irA, boton, filaComida, botonMarcar, cerrarVentana, indicadorGuardado,
+  test, expect, crearCuentaVerificada, entrar, hacerAlta, irA, boton, estoyEnLaSemana, filaComida, botonMarcar, cerrarVentana, indicadorGuardado,
   leerClave, escribirClave, hoyEnEspana, claveMesComidas, descargarMisDatos, archivoDelZip, leerCSV, noCruzarMedianoche, APP,
   ERRORES_SIN_CONEXION, LLEGA_EN, DATOS, enLaApp, pendientesEnLaCola,
 } from "./ayudas-app.mjs";
@@ -45,6 +45,8 @@ async function preparar(aparatos) {
   await irA(a, "Menú completo");
   await boton(a, "Generar menú (2 semanas)").click();
   await expect(filaComida(a, "Desayuno")).toBeVisible();
+  // Solo se marca la comida de hoy, y en sábado y domingo el menú nuevo empieza el lunes que viene.
+  await estoyEnLaSemana(a, "Semana 1");
 
   const B = await aparatos.abrir("B");
   const b = await B.pestana();

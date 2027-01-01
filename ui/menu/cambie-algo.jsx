@@ -4,9 +4,10 @@
 // (abre el catálogo propio, primero la misma carpeta y después el resto) y «No lo comí». Al cambiar se
 // propone la cantidad con las mismas kcal, editable. Abajo, las kcal del menú frente a las comidas, y
 // «Guardar como hecha», que marca la comida como hecha con esos cambios (y la despensa descuenta lo
-// comido de verdad). Toda la lógica está en logica/comida-real.js; aquí solo se pinta y se elige.
+// comido de verdad). Debajo de la lista, «+ Comí algo más» apunta lo que no estaba en la comida, con sus gramos: suma siempre y no
+// ajusta nada (logica/comida-real.js, «Lo comido de más»). Toda la lógica está en logica/comida-real.js; aquí solo se pinta y se elige.
 import React, { useState } from "react";
-import { ArrowRight, Undo2 } from "lucide-react";
+import { ArrowRight, Plus, Undo2 } from "lucide-react";
 import { getFood, filasSinAlimento, fmt } from "macros";
 import { t } from "i18n";
 import { mealComponents } from "comida-calculo";
@@ -24,12 +25,50 @@ const botonLinea = {
   display: "inline-flex", alignItems: "center", gap: 4,
 };
 
-export function CambieAlgo({ data, meal, cambiosIniciales, onGuardar, onCancelar, idioma }) {
-  const [cambios, setCambios] = useState(() => cambiosEnSuSitio(data, meal, cambiosIniciales).cambios);
-  const [eligiendo, setEligiendo] = useState(null); // clave de la línea que se está cambiando
+// Lo que se elige cuando no es el sustituto de una línea. Ninguna clave de línea es así.
+const ALGO_MAS = "+";
+
+// Un alimento de más: «Plátano», sus gramos y «Quitar». Si ya no está en el catálogo no se sabe cuánto suma: se dice, y al guardar se va.
+function ComidoDeMas({ food, gramos, onGramos, onQuitar, idioma }) {
+  const nombre = food ? food.name : t(idioma, "cambieAlgo.masBorrado");
+  return (
+    <div style={{ paddingBottom: 10, borderBottom: "1px solid var(--line)", fontFamily: FUENTE_TEXTO }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <span style={{ fontSize: 17, flexShrink: 0 }}>{food ? emojiDe(food) : "❔"}</span>
+        <span style={{ flex: 1, minWidth: 0, fontSize: 13.5, color: food ? "var(--ink)" : "var(--rust)" }}>
+          {nombre}
+          {food && <span style={{ fontSize: 11, fontWeight: 700, color: "var(--green-dark)" }}> · {t(idioma, "cambieAlgo.masDeMas")}</span>}
+        </span>
+        {food && (
+          <>
+            <input
+              type="number"
+              inputMode="numeric"
+              min="0"
+              value={gramos}
+              onChange={(e) => onGramos(e.target.value === "" ? "" : Math.max(0, Number(e.target.value)))}
+              aria-label={t(idioma, "cambieAlgo.gramosDe", { nombre })}
+              style={{ ...inputStyle, width: 72, textAlign: "center", padding: "6px 4px", fontSize: 16, flexShrink: 0 }}
+            />
+            <span style={{ fontSize: 12, color: "var(--ink-soft)", flexShrink: 0 }}>g</span>
+          </>
+        )}
+      </div>
+      <button onClick={onQuitar} aria-label={t(idioma, "cambieAlgo.masQuitarNombre", { nombre })} style={{ ...botonLinea, color: "var(--rust)", marginTop: 8 }}>
+        {t(idioma, "cambieAlgo.masQuitar")}
+      </button>
+    </div>
+  );
+}
+
+// `marca`: lo ya guardado de esta comida hoy (o null), para volver a abrirla como se dejó. `onGuardar(cambios, extras)`.
+export function CambieAlgo({ data, meal, marca, onGuardar, onCancelar, idioma }) {
+  const [cambios, setCambios] = useState(() => cambiosEnSuSitio(data, meal, marca && marca.cambios).cambios);
+  const [extras, setExtras] = useState(() => (marca && marca.extras) || []);
+  const [eligiendo, setEligiendo] = useState(null); // clave de la línea que se está cambiando, o ALGO_MAS
   // «Atrás» vuelve al detalle de la comida, como «Cancelar»; mientras se elige un alimento, a esta lista (lo hace `ElegirAlimento`).
-  useAtras(onCancelar, { hayCambios: useHaCambiado(cambios) });
-  const real = comidaReal(data, meal, cambios);
+  useAtras(onCancelar, { hayCambios: useHaCambiado([cambios, extras]) });
+  const real = comidaReal(data, meal, cambios, extras);
   const falta = mealComponents(data, meal).some((c) => filasSinAlimento(data, c.ingredient) > 0);
 
   function poner(clave, valor) {
@@ -39,6 +78,21 @@ export function CambieAlgo({ data, meal, cambiosIniciales, onGuardar, onCancelar
       else delete nuevo[clave];
       return nuevo;
     });
+  }
+
+  // ---------- Elegir lo comido de más ----------
+  // No sustituye a nada, así que no hay kcal que igualar: `propuestaGramos` da la cantidad de partida de su carpeta.
+  if (eligiendo === ALGO_MAS) {
+    return (
+      <ElegirAlimento
+        data={data}
+        titulo={t(idioma, "cambieAlgo.masTitulo")}
+        tituloLista={t(idioma, "cambieAlgo.masLista")}
+        onElegir={(f) => { setExtras((e) => [...e, { foodId: f.id, gramos: propuestaGramos(data, {}, f.id) }]); setEligiendo(null); }}
+        onVolver={() => setEligiendo(null)}
+        idioma={idioma}
+      />
+    );
   }
 
   // ---------- Elegir el sustituto ----------
@@ -123,7 +177,21 @@ export function CambieAlgo({ data, meal, cambiosIniciales, onGuardar, onCancelar
             </div>
           );
         })}
+        {/* Por su puesto: el mismo alimento puede estar dos veces. */}
+        {extras.map((e, i) => (
+          <ComidoDeMas
+            key={i}
+            food={getFood(data, e.foodId)}
+            gramos={e.gramos}
+            onGramos={(gramos) => setExtras((lista) => lista.map((x, k) => (k === i ? { ...x, gramos } : x)))}
+            onQuitar={() => setExtras((lista) => lista.filter((_, k) => k !== i))}
+            idioma={idioma}
+          />
+        ))}
       </div>
+      <button onClick={() => setEligiendo(ALGO_MAS)} style={{ ...botonLinea, width: "100%", justifyContent: "center", minHeight: 40, marginTop: 10, border: "1px dashed var(--line)" }}>
+        <Plus size={14} /> {t(idioma, "cambieAlgo.masBoton")}
+      </button>
 
       <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", marginTop: 12, padding: "10px 12px", borderRadius: 10, background: "var(--paper)", fontFamily: FUENTE_TEXTO, fontSize: 12.5 }}>
         <span style={{ color: "var(--ink-soft)" }}>{t(idioma, "cambieAlgo.menu", { kcal: Math.round(real.planificadas.kcal) })}</span>
@@ -135,7 +203,7 @@ export function CambieAlgo({ data, meal, cambiosIniciales, onGuardar, onCancelar
 
       <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 14 }}>
         <ModalBtn onClick={onCancelar} variant="ghost">{t(idioma, "common.cancelar")}</ModalBtn>
-        <ModalBtn onClick={() => onGuardar(cambios)} variant="solid">{t(idioma, "cambieAlgo.guardar")}</ModalBtn>
+        <ModalBtn onClick={() => onGuardar(cambios, extras)} variant="solid">{t(idioma, "cambieAlgo.guardar")}</ModalBtn>
       </div>
     </div>
   );
