@@ -190,5 +190,11 @@
   "ui/peso/seguimiento.jsx",
   "ui/premium/cocinando.jsx",
   "ui/premium/premium.jsx",
-  "ui/premium/que-cocino.jsx"
+  "ui/premium/que-cocino.jsx",
+  "ui/servido/montones.jsx",
+  "ui/servido/piezas.jsx",
+  "ui/servido/plato-servido.jsx",
+  "ui/servido/sueltos.jsx",
+  "ui/servido/tema.js",
+  "ui/servido/vajilla.jsx"
 ]
