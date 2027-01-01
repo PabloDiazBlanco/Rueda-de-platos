@@ -5,14 +5,14 @@
 // estructura, la opción de pasar esos cambios a la rutina. Sin foto, ni descripción pública, ni
 // visibilidad: lo que se quitó de las apps de las capturas. Compartir reutiliza BotonCompartir (texto o
 // imagen), que una reseña de Strong pedía justo para «copiar el resumen a Strava».
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useRef } from "react";
 import { Medal } from "lucide-react";
 import { t } from "i18n";
 import { camposDeTipo, GIMNASIOS_HABITUALES } from "entreno-ejercicios";
 import {
   resumenSesion, mejoresDeEjercicioEnSesion, recordsBatidos, seriesPorMusculo, anioEntrenoValido, ANIO_MIN_ENTRENO, ANIO_MAX_ENTRENO,
 } from "entreno-calculo";
-import { terminarSesion, cambiosEstructurales, esfuerzoDe, ESFUERZO_MIN, ESFUERZO_MAX, ESFUERZO_PASO } from "entreno-sesion";
+import { terminarSesion, cambiosEstructurales, esfuerzoDe, esfuerzoAGuardar, ESFUERZO_MIN, ESFUERZO_MAX, ESFUERZO_PASO } from "entreno-sesion";
 import { Field, inputStyle, ModalShell, ModalBtn } from "../comun/modal.jsx";
 import { useHaCambiado } from "../comun/a-medias.js";
 import { BotonCompartir } from "../comun/compartir.jsx";
@@ -112,17 +112,26 @@ export function documentoSesion(sesion, entreno, idioma) {
 function CampoEsfuerzo({ valor, onCambiar, idioma }) {
   const pregunta = t(idioma, "entreno.terminar.duro");
   const comun = { valor, onCambio: onCambiar, min: ESFUERZO_MIN, max: ESFUERZO_MAX, paso: ESFUERZO_PASO, etiqueta: pregunta, idioma };
+  const linea = useRef(null);
+  // El botón de quitar desaparece al pulsarlo: el foco pasa a la línea, que un lector de pantalla lee entonces como «Sin contestar».
+  function quitar() {
+    onCambiar(null);
+    const control = linea.current && linea.current.querySelector("input");
+    if (control) control.focus({ preventScroll: true });
+  }
   return (
     <div style={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 10, padding: "10px 14px", marginBottom: 14 }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
         <span aria-hidden="true" style={{ fontFamily: FUENTE_TEXTO, fontSize: 14, fontWeight: 700, minWidth: 0 }}>{pregunta}</span>
         <span style={{ flexShrink: 0, minWidth: 152, textAlign: "right" }}><MasMenos {...comun} soloPasos grande fondo="var(--green-soft)" /></span>
       </div>
-      <LineaArrastrable {...comun} extremos={[t(idioma, "entreno.terminar.duroMin"), t(idioma, "entreno.terminar.duroMax")]} />
+      <div ref={linea}>
+        <LineaArrastrable {...comun} extremos={[t(idioma, "entreno.terminar.duroMin"), t(idioma, "entreno.terminar.duroMax")]} />
+      </div>
       <div style={{ display: "flex", alignItems: "center", minHeight: 44 }}>
         {valor === null
           ? <TextoSuave style={{ fontSize: 12 }}>{t(idioma, "entreno.terminar.duroAyuda")}</TextoSuave>
-          : <BotonTexto onClick={() => onCambiar(null)} style={{ minHeight: 44 }}>{t(idioma, "entreno.terminar.duroQuitar")}</BotonTexto>}
+          : <BotonTexto onClick={quitar} style={{ minHeight: 44 }}>{t(idioma, "entreno.terminar.duroQuitar")}</BotonTexto>}
       </div>
     </div>
   );
@@ -131,7 +140,7 @@ function CampoEsfuerzo({ valor, onCambiar, idioma }) {
 export function TerminarEntreno({ entreno, idioma, onVolver, onGuardado }) {
   const s = entreno.borrador;
   const [nombre, setNombre] = useState(s.nombre || "");
-  const [esfuerzo10, setEsfuerzo10] = useState(esfuerzoDe(s)); // null = sin contestar: no se guarda nada
+  const [esfuerzo10, setEsfuerzo10] = useState(esfuerzoAGuardar(esfuerzoDe(s))); // null = sin contestar: no se guarda nada
   const [nota, setNota] = useState(s.nota || "");
   const [inicio, setInicio] = useState(aLocal(s.inicio));
   // G2: dónde se entrenó; sale ya puesto el habitual de los ajustes.

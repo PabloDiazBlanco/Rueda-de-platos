@@ -472,9 +472,10 @@ test("C3: un entreno terminado en Bogotá escribiendo la hora a mano, y un ejerc
   // El esfuerzo, del 1 al 10 de cuarto en cuarto: se contesta, se deja otra vez sin contestar y se contesta.
   const esfuerzo = b.getByRole("slider", { name: "¿Cómo de duro fue?" });
   await esfuerzo.fill("4");
-  await boton(b, "Dejar sin contestar").click();
+  await boton(b, "Dejar sin contestar").press("Enter");
   await expect(boton(b, "Dejar sin contestar")).toHaveCount(0);
   await expect(esfuerzo).toHaveAttribute("aria-valuetext", "Sin contestar");
+  await expect(esfuerzo).toBeFocused(); // el botón desaparece: el foco no se pierde
   await esfuerzo.fill("7.25");
   await boton(b, "Guardar entreno").click();
   await expect(boton(b, "← Historial")).toBeVisible({ timeout: LLEGA_EN });
