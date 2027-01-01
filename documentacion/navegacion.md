@@ -70,6 +70,8 @@ La app abre en el **inicio**, y todo lo demás se abre desde él:
 | Accesos directos | «Menú de hoy» y «Empezar entreno», de serie; y otros nueve que se pueden poner | La de donde llevan |
 | Barra del inicio | Perfil (con sus tarjetas, la primera la del avatar), Avatar (`fitdraft-gimnasio.md`, «El muñeco»), Ajustes (con sus siete apartados, `ajustes.md`) y Ayuda (con Compartir) | — |
 
+- **Menús son dos pantallas**, `menu` y `menu-simple`, las dos raíces de la misma pestaña: se pasa de una a otra con «Completo / Simple», arriba (`empezar`), y el
+  buscador encuentra cada una por su nombre.
 - **Raíces y lo que cuelga de ellas**: una raíz se abre desde su icono o su pestaña, sin flecha; lo demás, desde la tarjeta de su raíz, y la flecha
   vuelve a ella también si se llega por un enlace. Combinaciones y «¿Qué cocino?» son raíces sin pestaña propia: resaltan la de Platos, porque
   también tienen allí su tarjeta.
@@ -116,8 +118,8 @@ esperaba a que se terminara el entreno manda sobre el detalle.
   Escape, y el foco vuelve a ella; mientras está abierta, el tabulador no sale de la hoja. Lo de detrás se oscurece y se desenfoca, porque el
   título de la carpeta cae sobre los nombres de los iconos. No se queda abierta debajo de la pantalla a la que se va.
 - **Los accesos directos**: «Empezar entreno» abre Rutinas, también con un entreno a medias (para seguirlo está su pastilla). «Menú de hoy» abre el
-  último menú que se ha usado en este aparato (`destinoMenuDeHoy`, `logica/menu-en-uso.js`: el mismo del que Compra saca la lista) o, si no hay
-  ninguno, Menús. Los demás llevan a una pantalla, la misma que su icono. Se distinguen solo en el nombre que lee un lector de pantalla («…, acceso
+  último menú que se ha usado en este aparato (`menuDeHoy` en `ICONOS`; `destinoMenuDeHoy`, `logica/menu-en-uso.js`: el mismo del que Compra saca la lista), igual que
+  el icono y la pestaña Menús. Si no hay ninguno, el último que se abrió o, en un aparato nuevo, el completo. Los demás llevan a una pantalla, la misma que su icono. Se distinguen solo en el nombre que lee un lector de pantalla («…, acceso
   directo»).
 - **A dónde va un icono** lo dice `destinoDelIcono` (`ui/estado/menu-en-uso.js`), y lo abre una sola función, `irAlIcono` (`app.jsx`): la usan el inicio,
   las carpetas, la barra y el buscador, porque el mismo icono puede estar en cualquiera de los cuatro. También es la que lo apunta para «Lo más usado».
@@ -301,7 +303,7 @@ directos y ajustes. No busca platos, alimentos ni ejercicios: cada uno tiene ya 
 
 - Cuenta abrir un icono o un acceso (`irAlIcono`), y solo si se cambia de pantalla. No cuentan una carpeta, un ajuste, una pantalla sin icono, la flecha ni un aviso.
 - **Período no se apunta nunca, ni sale** (`seCuenta`: nada con `soloMujer`). Es un dato de salud, y esto se queda escrito en el aparato.
-- De dos que llevan al mismo sitio (Peso y «Apuntar mi peso») sale el más abierto. «Menú de hoy» y Menús van a pantallas distintas, y pueden salir los dos.
+- De dos que llevan al mismo sitio (Peso y «Apuntar mi peso», Menús y «Menú de hoy») sale el más abierto.
 - Se guarda solo en el aparato, con el uid (`datos.md`, «Claves en el dispositivo»). No va a la nube, a la IA, a los avisos, a la exportación ni al registro
   de errores.
 

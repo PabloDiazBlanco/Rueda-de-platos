@@ -202,7 +202,7 @@ grupos.js              grupos del catálogo (bloques, diseño 14): la regla com�
                          cada plato), grupoDeCerrados e ID_GRUPO_CERRADOS, y lo que enseñan las pantallas
                          (lineaDelGrupo, numeroDelPlato, estadoEditorGrupo, totalesDeLaSemana). Sin imports
 peso.js                seguimiento de peso: tendencia, cambios atípicos, ciclos, días sugeridos
-salud-publica.js       resumenNutrientesSemana: sal, azúcares y fibra contra los umbrales de la OMS
+salud-publica.js       sal, azúcares y fibra contra los umbrales de la OMS: la media de la semana (resumenNutrientesSemana) y un día (nutrientesDelDia)
 resumen-mensual.js     calcularResumenMensual, pesoEnMes, cumplimientoMacrosMes, etapaAlAcabarElMes,
                          comidasPorDiaDelMes
 decisiones.js          el historial de las decisiones del perfil y de la zona horaria (`decisiones` de data-v1): decisionesTras
@@ -239,7 +239,9 @@ despensa.js            stock de la despensa: zonas, menú confirmado, descontar 
                          destachar compras, queda poco (alertasStock), limpieza, fecha de cambio
                          (sellarCambios), migrarDespensa, lo que se manda a «¿Qué cocino?»
                          (resumenDespensaParaIA)
-menu-en-uso.js         menuEnUso: de qué menú abre Compra la lista. Sin imports
+menu-en-uso.js         menuEnUso: de qué menú abre Compra la lista; destinoMenuDeHoy: a cuál van Menús y «Menú de hoy». Sin imports
+menu-dia.js            un día del menú: la comida que toca, la de al lado, lo que lleva cada una, lo marcado y lo que se
+                         lleva comido hoy. Solo lo usan las pantallas del menú
 lista-compra-neta.js   necesidadesComida, calcularListaNeta (lista de la compra menos lo que hay)
 comida-real.js         lo comido de verdad («Cambié algo», «Comí algo más», «No la hice») y lo planificado: lineasComida,
                          propuestaGramos, comidaReal, registroComida, registroNoHecha, huecoPropuesto,
@@ -377,6 +379,7 @@ nada:
 | `despensa` | comun, datos-iniciales |
 | `lista-compra-neta` | comida-calculo, despensa, macros |
 | `comida-real` | comida-calculo, datos-iniciales, despensa, entreno-calculo (`sumarDias`), macros, peso (`fechaISO`) |
+| `menu-dia` | comida-calculo, comida-real, comun, entreno-calculo (`sumarDias`), macros |
 | `entreno-plan` | (nada) |
 | `entreno-sesion` | comun, entreno-plan |
 | `entreno-importar` | comun, entreno-ejercicios |
