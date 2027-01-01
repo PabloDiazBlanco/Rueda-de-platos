@@ -455,7 +455,8 @@ Lo que ve la persona y las reglas del área, en `entreno.md` («Reglas de guarda
 - **Los meses**, de dos maneras (diseño §5): `usarMes(mes)` los usa mientras una pantalla los enseña (`motor.usar` antes de
   `motor.cargar`, que si no los soltaría al momento; devuelve `{ soltar, cargado }`), y el hook sostiene el mes actual (se
   recalcula al volver a la app y al terminar) y el de la sesión en curso; `leerMeses(lista)` los lee una vez con
-  `motor.leer`, sin quedarse escuchando, y se queda con lo último leído de cada uno (si una lectura falla, no lo vacía; un
+  `motor.leer`, sin quedarse escuchando (los que otra pantalla ya escucha enteros no se piden: se apunta como leído lo que se
+  ve de ellos; `entreno.md`, «Los meses»), y se queda con lo último leído de cada uno (si una lectura falla, no lo vacía; un
   mes que llega incompleto, provisional, no sustituye al que ya se había leído entero). Al soltar un mes que también se
   había leído, se queda lo último que se escuchó, si llegó a tener la foto del servidor (si no, era provisional y se queda
   lo leído). `meses` junta los dos.
