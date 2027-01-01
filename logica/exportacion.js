@@ -40,6 +40,7 @@ import { PRESETS_COMIDAS } from "objetivos";
 import { ejercicioPorId } from "entreno-ejercicios";
 import { nombreEjercicio } from "entreno-nombres";
 import { duracionEfectiva, fechaLocal } from "entreno-calculo";
+import { esfuerzoDe } from "entreno-sesion";
 import { emparejarPlan, seriesDelPlan, sustituidoPor, tienePlan } from "entreno-plan";
 import { entradasDecisiones } from "decisiones";
 import { estaHecha, respuestaDe } from "comida-real";
@@ -56,7 +57,8 @@ export const FORMATO_EXPORTACION = "fooddraft-exportacion";
 //   hice», la semana y el día del menú y lo previsto; la tabla `series-previstas`, y en `entrenos` y `series`, la zona y si había plan.
 // - 4: el período de la cuenta, en `cuerpo.periodo`. `soloEsteAparato.periodo` se queda para lo que haya en el aparato sin subir
 //   (`null` si no hay), y `periodo.csv` junta los dos sin cambiar de forma.
-export const VERSION_EXPORTACION = 4;
+// - 5: en `entrenos`, el esfuerzo del 1 al 10 (`esfuerzo_sobre_10`).
+export const VERSION_EXPORTACION = 5;
 
 // Los campos técnicos del motor de sincronización (diseño de R4, §5.2), que la exportación no saca.
 export const CAMPOS_TECNICOS = ["_sellos", "_aplicadas", "_t", "_g", "_e", "_i"];
@@ -282,7 +284,7 @@ export const CABECERAS = {
   ],
   entrenos: [
     "sesion_id", "inicio_local", "fin_local", "inicio_utc", "fin_utc", "duracion_seg", "nombre", "rutina_id", "esfuerzo",
-    "gimnasio", "origen", "lote", "nota", "zona", "con_plan",
+    "gimnasio", "origen", "lote", "nota", "zona", "con_plan", "esfuerzo_sobre_10",
   ],
   series: [
     "sesion_id", "inicio_local", "orden_ejercicio", "ejercicio_id", "ejercicio", "tipo_ejercicio", "pareja", "serie",
@@ -363,13 +365,14 @@ export function filasComidasHechas(exp) {
 }
 
 // `zona` vacía: no se sabe, y las horas locales son las de este aparato. `con_plan`: 1 si salió de una rutina (lo que tocaba está en
-// `series-previstas`), 0 si fue libre y vacío si no se sabe. Las columnas nuevas, al final, como en `comidas-hechas`.
+// `series-previstas`), 0 si fue libre y vacío si no se sabe. `esfuerzo` es lo contestado del 1 al 5, solo en los entrenos de antes;
+// `esfuerzo_sobre_10`, el de todos en una sola escala (los de antes, al doble). Las columnas nuevas, al final, como en `comidas-hechas`.
 export function filasEntrenos(exp) {
   return ((exp.entreno && exp.entreno.sesiones) || []).map((s) => [
     valorTexto(s.id), horaLocal(s.inicio, s.zona) || null, horaLocal(s.fin, s.zona) || null, valorTexto(s.inicio), valorTexto(s.fin),
     s.inicio && s.fin ? duracionEfectiva(s) : null,
     valorTexto(s.nombre), valorTexto(s.rutinaId), valorNumero(s.esfuerzo), valorTexto(s.gimnasio), valorTexto(s.origen),
-    valorTexto(s.lote), valorTexto(s.nota), valorTexto(s.zona), siNo(tienePlan(s)),
+    valorTexto(s.lote), valorTexto(s.nota), valorTexto(s.zona), siNo(tienePlan(s)), valorNumero(esfuerzoDe(s)),
   ]);
 }
 

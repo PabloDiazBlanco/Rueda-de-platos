@@ -322,7 +322,42 @@ export function reanudar(s, ahora) {
 
 export const estaPausada = (s) => (s.pausas || []).some((p) => p.fin === null);
 
+// ---------- El esfuerzo («¿Cómo de duro fue?») ----------
+// Desde enero de 2027 se apunta del 1 al 10, de cuarto en cuarto, en `esfuerzo10`. Antes era `esfuerzo`, un entero del 1 al 5, y los entrenos
+// de entonces lo conservan: ni se convierte ni se reescribe. Dos campos y no uno porque un 4 suelto no dice de qué escala es: con uno solo,
+// una copia vieja de la app y un entreno ya convertido podrían doblarlo dos veces o leer un 4 de 10 como un 4 de 5. Un entreno nuevo deja
+// `esfuerzo` en null, y una copia vieja lo enseña «sin contestar», no con una nota falsa.
+export const ESFUERZO_MIN = 1;
+export const ESFUERZO_MAX = 10;
+export const ESFUERZO_PASO = 0.25;
+
+const enRango = (n, min, max) => typeof n === "number" && n >= min && n <= max;
+
+// El esfuerzo de una sesión del 1 al 10, o null si no se contestó. **Todo el que lo lea pasa por aquí**, nunca por los campos. Manda el nuevo;
+// si no está (o no es válido), el de antes al doble: 4 de 5 son 8 de 10. Como el de antes empezaba en 1, lo más bajo que da es un 2.
+export function esfuerzoDe(sesion) {
+  if (!sesion) return null;
+  if (enRango(sesion.esfuerzo10, ESFUERZO_MIN, ESFUERZO_MAX)) return sesion.esfuerzo10;
+  return enRango(sesion.esfuerzo, 1, 5) ? sesion.esfuerzo * 2 : null;
+}
+
+// Lo que se guarda de lo que se ha elegido: al cuarto más cercano y dentro de 1-10 (al escribirlo a mano cabe un 7,3). Lo que no es un
+// número es «sin contestar».
+export function esfuerzoAGuardar(n) {
+  if (typeof n !== "number" || !Number.isFinite(n)) return null;
+  return Math.min(ESFUERZO_MAX, Math.max(ESFUERZO_MIN, Math.round(n / ESFUERZO_PASO) * ESFUERZO_PASO));
+}
+
 // ---------- Terminar ----------
+// La sesión con el esfuerzo elegido; sin decir nada (undefined), igual. Sin contestar, `esfuerzo10` no va (es un campo opcional, como `zona`) y
+// `esfuerzo` queda en null: si no, quitar la respuesta dejaría ver la de antes.
+function conEsfuerzo(s, elegido) {
+  if (elegido === undefined) return s;
+  const { esfuerzo10: _, ...resto } = s;
+  const valor = esfuerzoAGuardar(elegido);
+  return valor === null ? { ...resto, esfuerzo: null } : { ...resto, esfuerzo10: valor };
+}
+
 // La sesión con otra zona horaria; sin decir cuál (undefined), igual; con null, sin ella.
 function conZona(s, zona) {
   if (zona === undefined) return s;
@@ -333,10 +368,10 @@ function conZona(s, zona) {
 // Lo que se guarda: solo las series hechas y los ejercicios que tienen alguna; cierra una pausa abierta,
 // pone la hora de fin y quita el descanso (que solo tiene sentido en curso). `inicio` (opcional) cambia la
 // fecha y hora del entreno (por si se apunta después): se mueve todo, conservando la duración. `gimnasio`
-// (G2, opcional): dónde se entrenó, texto libre (vacío = null).
+// (G2, opcional): dónde se entrenó, texto libre (vacío = null). `esfuerzo10`: lo contestado, del 1 al 10 (null = sin contestar).
 // `zona`: la del aparato que termina. Solo cuenta si se cambia la fecha: la hora que se escribe es la de ese aparato, y con la zona de
 // donde se empezó, unas 08:15 tecleadas en Bogotá saldrían como las 14:15 de Madrid. Si el navegador no la da (null), «no se sabe».
-export function terminarSesion(s, ahora, { nombre, esfuerzo, nota, inicio, gimnasio, zona } = {}) {
+export function terminarSesion(s, ahora, { nombre, esfuerzo10, nota, inicio, gimnasio, zona } = {}) {
   let t = ms(ahora);
   let cerrada = reanudar(s, ahora);
   let pausas = cerrada.pausas || [];
@@ -353,9 +388,8 @@ export function terminarSesion(s, ahora, { nombre, esfuerzo, nota, inicio, gimna
     .filter((ej) => ej.series.length);
   const { descanso, ...resto } = cerrada;
   return {
-    ...resto,
+    ...conEsfuerzo(resto, esfuerzo10),
     nombre: nombre !== undefined ? nombre : s.nombre,
-    esfuerzo: esfuerzo !== undefined ? esfuerzo : s.esfuerzo,
     nota: nota !== undefined ? nota : s.nota,
     gimnasio: gimnasio !== undefined ? (String(gimnasio || "").replace(/\s+/g, " ").trim() || null) : s.gimnasio || null,
     inicio: inicioFinal, fin: iso(t), pausas, ejercicios,

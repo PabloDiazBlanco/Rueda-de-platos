@@ -157,6 +157,7 @@ test("S3: un entreno visto avanzar en el otro aparato, terminado sin conexión, 
   const sesiones = await sesionesDelMes(cuenta.uid, mesDeHoy());
   expect(sesiones.map((s) => s.ejercicios.flatMap((e) => e.series.map((r) => [r.kg, r.reps]))))
     .toEqual([Array.from({ length: total }, () => [60, 8])]);
+  expect(["esfuerzo10" in sesiones[0], sesiones[0].esfuerzo]).toEqual([false, null]); // no se tocó la línea: no se guarda nada
   expect((await borrador(cuenta.uid))?.sesion ?? null).toBeNull();
 
   await aparatos.comprobarAlFinal({ admitidos: { A: ERRORES_SIN_CONEXION } });
@@ -468,8 +469,16 @@ test("C3: un entreno terminado en Bogotá escribiendo la hora a mano, y un ejerc
   const fecha = b.locator("input[type=datetime-local]");
   const escrita = `${(await fecha.inputValue()).slice(0, 10)}T08:15`;
   await fecha.fill(escrita);
+  // El esfuerzo, del 1 al 10 de cuarto en cuarto: se contesta, se deja otra vez sin contestar y se contesta.
+  const esfuerzo = b.getByRole("slider", { name: "¿Cómo de duro fue?" });
+  await esfuerzo.fill("4");
+  await boton(b, "Dejar sin contestar").click();
+  await expect(boton(b, "Dejar sin contestar")).toHaveCount(0);
+  await expect(esfuerzo).toHaveAttribute("aria-valuetext", "Sin contestar");
+  await esfuerzo.fill("7.25");
   await boton(b, "Guardar entreno").click();
   await expect(boton(b, "← Historial")).toBeVisible({ timeout: LLEGA_EN });
+  await expect(b.getByText("Esfuerzo 7,25/10", { exact: true })).toBeVisible();
   await expect(tarjeta(b, PRESS)).toBeVisible();
   await expect(b.getByText(/En lugar de/)).toHaveCount(0);
 
@@ -477,8 +486,11 @@ test("C3: un entreno terminado en Bogotá escribiendo la hora a mano, y un ejerc
   await expect.poll(async () => (await sesionesDelMes(cuenta.uid, mes)).length, { timeout: LLEGA_EN }).toBe(1);
   const [guardada] = await sesionesDelMes(cuenta.uid, mes);
   expect([guardada.zona, guardada.inicio, guardada.ejercicios[0].sustituyeA, guardada.plan]).toEqual(["America/Bogota", `${escrita.slice(0, 10)}T13:15:00.000Z`, null, null]);
+  // En su campo; el de antes (del 1 al 5) queda sin contestar.
+  expect([guardada.esfuerzo10, guardada.esfuerzo]).toEqual([7.25, null]);
   const [fila] = leerCSV(archivoDelZip(await descargarMisDatos(a), "entrenos.csv"));
   expect([fila.inicio_local, fila.zona, fila.con_plan]).toEqual([escrita.replace("T", " "), "America/Bogota", "0"]);
+  expect([fila.esfuerzo_sobre_10, fila.esfuerzo]).toEqual(["7.25", ""]);
 
   await aparatos.comprobarAlFinal();
 });

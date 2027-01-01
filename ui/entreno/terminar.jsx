@@ -1,6 +1,6 @@
 // ---------- ui/entreno/terminar.jsx ----------
 // «Terminar entreno» (diseño, §4.3): el resumen antes de guardar. Nombre, duración, volumen, series y
-// ejercicios; «¿cómo de duro fue?» (1-5, opcional); nota privada; fecha y hora (por si se apunta después);
+// ejercicios; «¿cómo de duro fue?» (del 1 al 10, de cuarto en cuarto, opcional); nota privada; fecha y hora (por si se apunta después);
 // los récords batidos en una línea discreta, sin confeti; y, si venía de una rutina y hoy cambió su
 // estructura, la opción de pasar esos cambios a la rutina. Sin foto, ni descripción pública, ni
 // visibilidad: lo que se quitó de las apps de las capturas. Compartir reutiliza BotonCompartir (texto o
@@ -12,14 +12,14 @@ import { camposDeTipo, GIMNASIOS_HABITUALES } from "entreno-ejercicios";
 import {
   resumenSesion, mejoresDeEjercicioEnSesion, recordsBatidos, seriesPorMusculo, anioEntrenoValido, ANIO_MIN_ENTRENO, ANIO_MAX_ENTRENO,
 } from "entreno-calculo";
-import { terminarSesion, cambiosEstructurales } from "entreno-sesion";
+import { terminarSesion, cambiosEstructurales, esfuerzoDe, ESFUERZO_MIN, ESFUERZO_MAX, ESFUERZO_PASO } from "entreno-sesion";
 import { Field, inputStyle, ModalShell, ModalBtn } from "../comun/modal.jsx";
 import { useHaCambiado } from "../comun/a-medias.js";
 import { BotonCompartir } from "../comun/compartir.jsx";
 import { MapaCorporal } from "../comun/mapa-corporal.jsx";
-import { FUENTE_TEXTO, FUENTE_MONO } from "../estilos.js";
+import { FUENTE_TEXTO, FUENTE_TITULOS, FUENTE_MONO } from "../estilos.js";
 import {
-  CapaCompleta, BotonPrincipal, BotonSecundario, TextoSuave, duracionTexto, textoPeso, textoDistancia, nombreDe,
+  CapaCompleta, BotonPrincipal, BotonSecundario, BotonTexto, TextoSuave, duracionTexto, textoPeso, textoDistancia, nombreDe,
   formatoNumero, pesoAPantalla, reloj, fechaLarga,
 } from "./comun.jsx";
 import { etiquetasSeries } from "./fila-serie.jsx";
@@ -105,10 +105,39 @@ export function documentoSesion(sesion, entreno, idioma) {
   };
 }
 
+// «¿Cómo de duro fue?», del 1 al 10. Es opcional: mientras no se toca enseña «—» y no se guarda nada, y «Dejar sin contestar» vuelve ahí. Sin
+// contestar, la línea se queda en medio para que no parezca una nota ya puesta en un extremo.
+const ESFUERZO_EN_MEDIO = (ESFUERZO_MIN + ESFUERZO_MAX) / 2;
+function CampoEsfuerzo({ valor, onCambiar, idioma }) {
+  const contestado = valor !== null;
+  const texto = contestado ? formatoNumero(valor, idioma, 2) : t(idioma, "entreno.terminar.duroSin");
+  return (
+    <div style={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 10, padding: "12px 14px", marginBottom: 14, fontFamily: FUENTE_TEXTO }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+        <span style={{ fontSize: 14, fontWeight: 700 }}>{t(idioma, "entreno.terminar.duro")}</span>
+        <span style={{ fontFamily: FUENTE_TITULOS, fontSize: 20, color: "var(--green-dark)" }} aria-hidden="true">{contestado ? texto : "—"}</span>
+      </div>
+      <input
+        type="range" min={ESFUERZO_MIN} max={ESFUERZO_MAX} step={ESFUERZO_PASO} value={contestado ? valor : ESFUERZO_EN_MEDIO}
+        onChange={(e) => onCambiar(Number(e.target.value))}
+        aria-label={t(idioma, "entreno.terminar.duro")} aria-valuetext={texto}
+        style={{ width: "100%", accentColor: contestado ? "var(--green)" : "var(--line)", margin: "8px 0 2px", minHeight: 44 }}
+      />
+      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "var(--ink-soft)" }}>
+        <span>{t(idioma, "entreno.terminar.duroMin")}</span>
+        <span>{t(idioma, "entreno.terminar.duroMax")}</span>
+      </div>
+      {contestado
+        ? <BotonTexto onClick={() => onCambiar(null)}>{t(idioma, "entreno.terminar.duroQuitar")}</BotonTexto>
+        : <TextoSuave style={{ fontSize: 11.5, marginTop: 6 }}>{t(idioma, "entreno.terminar.duroAyuda")}</TextoSuave>}
+    </div>
+  );
+}
+
 export function TerminarEntreno({ entreno, idioma, onVolver, onGuardado }) {
   const s = entreno.borrador;
   const [nombre, setNombre] = useState(s.nombre || "");
-  const [esfuerzo, setEsfuerzo] = useState(s.esfuerzo || null);
+  const [esfuerzo10, setEsfuerzo10] = useState(esfuerzoDe(s)); // null = sin contestar: no se guarda nada
   const [nota, setNota] = useState(s.nota || "");
   const [inicio, setInicio] = useState(aLocal(s.inicio));
   // G2: dónde se entrenó; sale ya puesto el habitual de los ajustes.
@@ -128,17 +157,17 @@ export function TerminarEntreno({ entreno, idioma, onVolver, onGuardado }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- s.inicio es el de la sesión que se termina, fijo desde que empezó
   }, [inicio]);
   // Cómo quedaría guardada: sin las series sin hacer ni los ejercicios vacíos.
-  const final = terminarSesion(s, Date.now(), { nombre, esfuerzo, nota, inicio: inicioISO, gimnasio });
+  const final = terminarSesion(s, Date.now(), { nombre, esfuerzo10, nota, inicio: inicioISO, gimnasio });
   const resumen = resumenSesion(final, entreno.ejercicioDe, entreno.pesoCorporal);
   const records = recordsDeSesion(final, entreno);
   const rutinaCambiada = !!rutina && cambiosEstructurales(final, rutina);
   const [actualizarRutina, setActualizarRutina] = useState(false);
   const vacia = !final.ejercicios.length;
-  const hayCambios = useHaCambiado([nombre, esfuerzo, nota, inicio, gimnasio, actualizarRutina]);
+  const hayCambios = useHaCambiado([nombre, esfuerzo10, nota, inicio, gimnasio, actualizarRutina]);
 
   async function guardar() {
     setGuardando(true);
-    const guardada = await entreno.terminar({ nombre, esfuerzo, nota, inicio: inicioISO, gimnasio }, { actualizarRutina: rutinaCambiada && actualizarRutina });
+    const guardada = await entreno.terminar({ nombre, esfuerzo10, nota, inicio: inicioISO, gimnasio }, { actualizarRutina: rutinaCambiada && actualizarRutina });
     // Si no se ha podido terminar (app bloqueada, un fallo del código; R4, S3b), la sesión sigue en curso: no se sale como si
     // se hubiera guardado y el botón vuelve a funcionar.
     if (!guardada) {
@@ -190,26 +219,7 @@ export function TerminarEntreno({ entreno, idioma, onVolver, onGuardado }) {
 
       <MapaSesion sesion={final} entreno={entreno} idioma={idioma} />
 
-      <Field label={t(idioma, "entreno.terminar.duro")}>
-        <div style={{ display: "flex", gap: 6 }} role="radiogroup" aria-label={t(idioma, "entreno.terminar.duro")}>
-          {[1, 2, 3, 4, 5].map((n) => (
-            <button
-              key={n}
-              role="radio"
-              aria-checked={esfuerzo === n}
-              onClick={() => setEsfuerzo(esfuerzo === n ? null : n)}
-              style={{
-                flex: 1, minHeight: 44, borderRadius: 10, cursor: "pointer", fontFamily: FUENTE_MONO, fontSize: 16, fontWeight: 700,
-                border: `1px solid ${esfuerzo === n ? "var(--green)" : "var(--line)"}`, background: esfuerzo === n ? "var(--green-soft)" : "var(--card)",
-                color: esfuerzo === n ? "var(--green-dark)" : "var(--ink)",
-              }}
-            >
-              {n}
-            </button>
-          ))}
-        </div>
-        <TextoSuave style={{ fontSize: 11.5, marginTop: 4 }}>{t(idioma, "entreno.terminar.duroAyuda")}</TextoSuave>
-      </Field>
+      <CampoEsfuerzo valor={esfuerzo10} onCambiar={setEsfuerzo10} idioma={idioma} />
 
       <Field label={t(idioma, "entreno.terminar.nota")}>
         <textarea value={nota} onChange={(e) => setNota(e.target.value)} rows={3} placeholder={t(idioma, "entreno.terminar.notaPlaceholder")} style={{ ...inputStyle, fontSize: 16, resize: "vertical", fontFamily: FUENTE_TEXTO }} />
