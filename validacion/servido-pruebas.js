@@ -30,6 +30,21 @@ const casosDePieza = [
   "patatasFritas patata tortitas tortilla judiasVerdes alubias granoDorado arroz"),
   caso("En los cinco idiomas, con tildes, ñ y plurales", () => nombres(["Maduixes", "Strawberries", "Piña", "Ñoquis", "Oilasko", "Queixo", "Pa de pagès", "Brócoli", "TÉ VERDE"]),
     "fresas fresas melon gnocchi pollo queso barra brocoli infusion"),
+  caso("Lo de detrás de la preposición es con qué va, y no cuenta", () =>
+    nombres(["Atún en agua", "Tuna in water", "Tonyina en aigua", "Atún en auga", "Tuna in olive oil", "Sardines in olive oil", "Merluza en salsa verde", "Mejillones en salsa de tomate", "Pasta con tomate frito", "Lentejas con chorizo", "Macarrones con queso", "Pollo con queso", "Solomillo al vino", "Yogur con proteína en polvo", "Macarrons i formatge", "Atún (en aceite)"]),
+  "atun atun atun atun atun sardinas pescado gambas pasta lentejas pasta pollo filete yogur pasta atun"),
+  caso("Salvo si la lleva dentro; y si delante no hay nada conocido, el nombre entero", () =>
+    nombres(["Arroz con leche", "Café con leche", "Chocolate con leche", "Proteína en polvo", "Cacahuete en polvo", "Bol con arroz", "Cola de rape", "Colas de gambas", "Coca-Cola", "Cola cao"]),
+  "yogur cafe chocolate polvo polvo arroz pescado gambas zumo polvo"),
+  caso("Los plurales en catalán", () =>
+    nombres(["Patates", "Galetes", "Torrades", "Cebes", "Pastanagues", "Cigrons", "Peres", "Salsitxes", "Hamburgueses", "Gambes", "Mandonguilles", "Amanides", "Albergínies", "Carxofes", "Mongetes tendres"]),
+  "patata galletas tostada cebolla zanahoria garbanzos pera salchicha hamburguesa gambas picada ensalada calabacin verduras judiasVerdes"),
+  caso("En euskera, con el artículo y en plural", () =>
+    nombres(["Arrautzak", "Patatak", "Tomateak", "Sagarrak", "Makarroiak", "Txitxirioak", "Azenarioak", "Tipulak", "Piperrak", "Sardinak", "Bananak", "Platanoak", "Laranjak", "Udareak", "Mahatsak"]),
+  "huevo patata tomate manzana pasta garbanzos zanahoria cebolla pimiento sardinas platano platano naranja pera uvas"),
+  caso("Y lo demás del euskera y del gallego", () =>
+    nombres(["Jogurtak", "Espinakak", "Txanpinoiak", "Zerealak", "Oilaskoa", "Olioa", "Ura", "Oliba-olioa", "Olibak", "Iogur", "Noces", "Améndoas", "Patacas", "Ovos", "Mexillóns"]),
+  "yogur espinacas setas cerealesClaros pollo aceite agua aceite aceitunas yogur frutosSecos frutosSecos patata huevo gambas"),
   caso("Solo palabras enteras: la panceta no es pan, ni un pastel, pasta", () => nombres(["Panceta", "Pastel", "Colines"]), "jamon galletas generico"),
   caso("El pavo de la carpeta de embutido son lonchas; la hamburguesa y la picada de ave, claras", () => [
     piezaDe({ name: "Pavo", categoria: "proteinas" }), piezaDe({ name: "Pavo", categoria: "embutido_fiambre" }), piezaDe({ name: "Hamburguesa de pavo" }), piezaDe({ name: "Hamburguesa" }), piezaDe({ name: "Carne picada de pollo" }),
@@ -77,6 +92,13 @@ const casosDeRecipiente = [
     enQue("", ["Lentejas", 180], ["Chorizo", 30]), enQue("", ["f_pure_verduras", 250], ["f_aove", 5]), enQue("Estofado de la abuela", ["Ternera", 150], ["f_patata", 200]),
     enQue("", ["Ternera", 150], ["f_patata", 200]), enQue("", ["f_merluza", 150], ["f_pure_verduras", 200]), enQue("", ["f_garbanzos_cocidos", 75], ["f_ensalada", 150]),
   ].join(" "), "hondo hondo hondo llano llano llano"),
+  caso("Yogur con miel o con mermelada, en bol", () => [["Miel", 20], ["Mermelada de fresa", 20]].map((x) => enQue("", ["f_yogur_prot", 125], x)).join(" "), "bol bol"),
+  caso("El nombre solo manda si empieza por el guiso o lo dice: unas tostadas con jamón cocido no lo son", () => [
+    enQue("Tostada con crema de cacahuete", ["f_pan_molde", 60], ["Crema de cacahuete", 20]), enQue("Tostadas con jamón cocido", ["f_pan_molde", 60], ["Jamón cocido", 40]),
+    enQue("Ensalada con huevo cocido", ["f_ensalada", 150], ["f_huevo", 60]), enQue("Ensalada de lentejas", ["Lentejas", 150], ["f_tomate", 100]), enQue("Crema de cacahuete con plátano", ["Crema de cacahuete", 20], ["f_platano", 120]),
+    enQue("Cocido madrileño", ["Ternera", 150]), enQue("Crema de calabaza", ["Ternera", 50]), enQue("Ternera guisada", ["Ternera", 150]), enQue("Chicken soup", ["f_pechuga_pollo", 100]), enQue("Las lentejas de mamá", ["Ternera", 50]),
+  ].join(" "), "llano llano llano llano llano hondo hondo hondo hondo hondo"),
+  caso("La proteína en polvo con leche va dentro del vaso", () => { const p = platoServido(con(["Leche", 250], ["Proteína en polvo", 30])); return `${p.recipiente} ${p.bebidas.length} ${p.encima.length}`; }, "vaso 1 0"),
   caso("El café, en taza; con tostadas, la taza en una esquina del plato", () => {
     const solo = platoServido(con(["f_cafe_leche", 200]));
     const desayuno = platoServido(con(["f_cafe_leche", 200], ["f_pan_molde", 60]));
@@ -94,6 +116,8 @@ const casosDeRecipiente = [
 // Lo que una pieza se sale del centro, y cuánto se pisan dos (0, nada; 1, una encima de otra).
 const alcance = (c) => Math.hypot(Math.abs(c.x) + c.largo, c.y) + c.r;
 const sePisan = (a, b) => 1 - Math.hypot(Math.max(0, Math.abs(a.x - b.x) - a.largo - b.largo), a.y - b.y) / (a.r + b.r);
+// Hasta dónde puede llegar algo en cada recipiente: el interior del llano mide 80 de radio, y el del hondo y el del bol, 71.
+const LIMITE = { llano: 86, hondo: 72, bol: 72 };
 // Comidas de dos a siete cosas, con pocos y con muchos gramos, recorriendo todo el catálogo.
 function muchasComidas() {
   const comidas = [];
@@ -116,10 +140,19 @@ const casosDeSitio = [
   caso("La misma comida sale siempre igual", () => new Set([1, 2, 3].map(() => JSON.stringify(platoServido(con(...COMIDA))))).size, 1),
   caso("En más de dos mil comidas, nada llega al borde del plato ni tapa a su vecino más de un cuarto", () => {
     const todas = muchasComidas();
-    const seSale = todas.filter((p) => p.piezas.some((c) => !(alcance(c) < 86))).length;
+    const seSale = todas.filter((p) => p.piezas.some((c) => !(alcance(c) < LIMITE[p.recipiente]))).length;
     const seTapa = todas.filter((p) => p.piezas.some((a, i) => p.piezas.slice(i + 1).some((b) => !(sePisan(a, b) < 0.27)))).length;
     return { bastantes: todas.length > 2000, seSale, seTapa };
   }, { bastantes: true, seSale: 0, seTapa: 0 }),
+  caso("Tampoco en el bol y en el plato hondo", () => {
+    const frutas = ["f_manzana", "f_platano", "f_naranja", "f_pera", "f_fresas", "f_uvas", "f_cereales_cacao", "f_anacardos", "f_choco85"];
+    const verduras = ["Lentejas", "f_tomate", "f_cebolla", "f_pimiento", "f_patata", "Zanahoria", "Chorizo"];
+    const platos = [20, 100, 300].flatMap((g) => [2, 4, 6].flatMap((n) => [
+      ...frutas.map((_, i) => platoServido(con(["f_yogur_prot", 125], ...Array.from({ length: n }, (__, k) => [frutas[(i + k) % frutas.length], g])))),
+      ...verduras.map((_, i) => platoServido(con(...Array.from({ length: n }, (__, k) => [verduras[(i + k) % verduras.length], g])), { nombre: "Guiso" })),
+    ]));
+    return { recipientes: [...new Set(platos.map((p) => p.recipiente))].join(" "), seSale: platos.filter((p) => p.piezas.some((c) => !(alcance(c) < LIMITE[p.recipiente]))).length };
+  }, { recipientes: "bol hondo", seSale: 0 }),
   caso("Con demasiadas cosas salen las siete más grandes, y se dice cuántas faltan", () => {
     // Diez, todas con 80 g y sin nada que vaya por encima ni de beber: faltan tres.
     const p = platoServido(con(...["f_pechuga_pollo", "f_pasta", "f_ensalada", "f_tomate", "f_huevo", "f_jamon", "f_garbanzos_cocidos", "f_manzana", "f_pan_molde", "f_choco85"].map((x) => [x, 80])));
@@ -158,6 +191,15 @@ const casosDeMenu = [
     const sitios = (p) => p.piezas.map((x) => `${x.pieza}${x.x},${x.y},${x.r}`).join(" ");
     return { igual: sitios(antes) === sitios(despues), quitada: pieza(despues, "ensalada").quitado };
   }, { igual: true, quitada: true }),
+  caso("Con dos panes, quitar uno encoge el montón en su sitio y no mueve lo demás", () => {
+    // De 90 g de pan a 60: de tres rebanadas a dos.
+    const panes = (quitado) => platoServido([...con(["Pan integral", 60]), ...con(["f_pan_molde", 30, quitado], ["f_jamon", 40])]);
+    const [antes, despues] = [panes(false), panes(true)].map((p) => ({ pan: pieza(p, "tostada"), jamon: pieza(p, "jamon") }));
+    return {
+      n: `${antes.pan.n} ${despues.pan.n}`, mismoSitio: antes.pan.x === despues.pan.x && antes.pan.y === despues.pan.y, encoge: despues.pan.r < antes.pan.r, sinPuntos: !despues.pan.quitado,
+      jamonIgual: JSON.stringify(antes.jamon) === JSON.stringify(despues.jamon), piezas: panes(true).piezas.length,
+    };
+  }, { n: "3 2", mismoSitio: true, encoge: true, sinPuntos: true, jamonIgual: true, piezas: 2 }),
   caso("Sin comida o sin datos, nada", () => alimentosDeComida(null, null).length + alimentosDeComida(DATOS, null).length, 0),
 ];
 
@@ -180,6 +222,17 @@ const casosDeDibujo = ({ PlatoServido, DIBUJOS_SERVIDOS }) => {
         }
       }
       return rotos.join(" ");
+    }, ""),
+    // Una forma sin `fill` sale negra, y React quita el atributo si el color no existe: no deja rastro en el texto. Las líneas
+    // rectas no cuentan: no encierran nada que rellenar.
+    caso("Ninguna forma se queda sin color", async () => {
+      const sinColor = [];
+      for (const [clave, p] of Object.entries(PIEZAS)) {
+        const sobran = await pintar(h("svg", null, DIBUJOS_SERVIDOS[clave]({ r: p.r, largo: p.largo, n: p.max })), (_, caja) =>
+          [...caja.querySelectorAll("path, circle, ellipse, rect, polygon")].filter((f) => !f.closest("[fill]") && !/^[MLHVl0-9\s,.-]+$/.test(f.getAttribute("d") || "x")).length);
+        if (sobran) sinColor.push(clave);
+      }
+      return sinColor.join(" ");
     }, ""),
     caso("El plato entero: con lo que no se comió a puntos, y callado para el lector de pantalla salvo que se le dé una etiqueta", async () => {
       const normal = await svg(h(PlatoServido, { alimentos: con(...COMIDA), tamano: 58 }));

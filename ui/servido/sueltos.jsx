@@ -89,8 +89,8 @@ export const gambas = (m, c) => enCorro({ ...m, r: m.r }, (u, i) => a(Math.max(u
   </>
 ), i * 70));
 
-// Huevos fritos: con 120 g, dos.
-export const huevos = (m, c) => enCorro(m, (u, i) => a(u, 24, (
+// Huevos fritos: con 120 g, dos. Uno solo llenaría todo su círculo y se vería más grande que cada uno de los dos: se encoge un poco.
+export const huevos = (m, c) => enCorro(m, (u, i) => a(m.n === 1 ? u * 0.9 : u, 24, (
   <>
     <path d="M-23,2 Q-26,-13 -12,-18 Q0,-27 11,-19 Q26,-15 23,0 Q25,14 11,18 Q0,26 -11,19 Q-23,17 -23,2Z" fill={c.clara} stroke={c.borde} strokeWidth="1.8" />
     <circle cx="0" cy="-1" r="9.6" fill={c.yema} />

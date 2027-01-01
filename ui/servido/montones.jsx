@@ -41,11 +41,10 @@ export function granos({ r }, c) {
 }
 
 // Garbanzos, cereales, guisantes, arándanos: bolitas amontonadas. `t`, su radio; `ovalo`, lo que se aplastan (las alubias).
-export function bolitas({ r }, c, { t = 5, ovalo = 1, brillo = false } = {}) {
+export function bolitas({ r }, c, { t = 5, ovalo = 1 } = {}) {
   return puntos(cuantas(r, t, 1.25), r - t * 0.8).map(({ i, x, y }) => (
     <g key={i} transform={`translate(${x} ${y}) rotate(${i * 53})`}>
       <ellipse cx="0" cy="0" rx={t} ry={redondear(t * ovalo)} fill={tonoDe(c.tonos, i)} stroke={c.borde} strokeWidth="0.7" />
-      {brillo && <ellipse cx={-t * 0.3} cy={-t * 0.3} rx={t * 0.28} ry={t * 0.2} fill={c.tonos[0]} stroke="none" opacity="0.5" style={{ filter: "brightness(1.9)" }} />}
     </g>
   ));
 }

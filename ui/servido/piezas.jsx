@@ -135,6 +135,8 @@ export const DIBUJOS_SERVIDOS = {
   hummus: (m) => crema(m, C.hummus),
   salsa: (m) => crema(m, C.salsa),
   salsaClara: (m) => crema(m, C.salsaClara),
+  miel: (m) => crema(m, C.miel),
+  mermelada: (m) => crema(m, C.mermelada),
   cremaDeCacahuete: (m) => crema(m, C.cremaDeCacahuete),
 
   // Sin saber qué es: un montoncito neutro con una hoja, que dice «comida» sin decir cuál.

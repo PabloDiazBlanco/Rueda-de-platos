@@ -127,6 +127,8 @@ export const PIEZAS = {
   hummus: P("otro", 50, 19, { enCuenco: true }),
   salsa: P("otro", 30, 16, { enCuenco: true }),
   salsaClara: P("otro", 20, 15, { enCuenco: true }),
+  miel: P("otro", 20, 15, { ...DULCE, enCuenco: true }),
+  mermelada: P("otro", 20, 15, { ...DULCE, enCuenco: true }),
   cremaDeCacahuete: P("otro", 20, 15, { ...DULCE, enCuenco: true }),
   // Lo que no se sabe qué es
   generico: P("otro", 100, 27),
@@ -147,119 +149,147 @@ export const PIEZA_DE_LA_SEMILLA = {
   f_choco85: "chocolate", f_nachos: "nachos", f_guacamole: "guacamole",
 };
 
-// Los que añade la gente, por el nombre: palabras enteras (o en plural), en los cinco idiomas. Van en dos listas porque un nombre suele
-// llevar dos alimentos: primero lo que dice **qué es** («zumo», «pan», «hamburguesa») y solo si no hay nada de eso, el ingrediente. Así un
-// «Orange juice» es un zumo y no una naranja, aunque la naranja vaya delante. Dentro de cada lista gana lo que antes sale en el nombre
-// («Ensalada de pasta» es una ensalada) y, si empiezan en el mismo sitio, lo más largo («patatas fritas», y no «patatas»).
-// Las palabras van sin tildes y con la ñ como n, que es como las deja `normalizar`.
+// Los que añade la gente, por el nombre: palabras enteras, en los cinco idiomas. La regla, en orden (`porElNombre`, abajo):
+//   1. Se mira solo lo de **antes de la preposición** («Atún en agua», «Lentejas con chorizo», «Solomillo al vino»): lo de detrás es con qué
+//      va. Salvo las expresiones que la llevan dentro («Arroz con leche», «Proteína en polvo»), que se miran enteras.
+//   2. Ahí, primero lo que dice **qué es** (QUE_ES: «zumo», «pan», «hamburguesa») y solo si no hay nada de eso, de qué está hecho
+//      (INGREDIENTES). Así un «Orange juice» es un zumo y no una naranja, aunque la naranja vaya delante.
+//   3. Dentro de cada lista gana lo que antes sale («Ensalada de pasta» es una ensalada) y, si empiezan en el mismo sitio, lo más largo
+//      («patatas fritas», y no «patatas»).
+//   4. Si antes de la preposición no hay nada conocido, lo mismo con el nombre entero.
+// Las palabras van sin tildes y con la ñ como n, que es como las deja `normalizar`, y en singular: los plurales los pone `conPlural`. Las del
+// euskera van aparte (la tercera columna), porque terminan de otra forma y en las demás lenguas alargarían palabras que no son.
 const QUE_ES = [
-  ["zumo", "zumo|jugo|juice|suc|zume|zuku|smoothie|orange juice|refresco|cola|soda|limonada"],
-  ["leche", "leche|bebida de (?:soja|avena|almendra|arroz|coco)|beguda de (?:soja|civada|ametlla)|llet|leite|esnea?|batido|batut|kefir|horchata|(?:oat|almond|soy|coconut) milk"],
-  ["cafe", "cafe|cafe con leche|coffee|cappuccino|capuchino|cortado|latte|kafea?"],
-  ["infusion", "te|te verde|te negro|infusion|tea|infusio|manzanilla|matcha"],
-  ["agua", "agua|water|aigua|auga"],
-  ["cerveza", "cerveza|beer|cervesa|garagardoa?"],
-  ["vino", "vino|wine|vi negre|vi blanc"],
-  ["cottage", "cottage|queso cottage|queso fresco batido|requeson|mato|formatge fresc batut|cuajada"],
-  ["quesoRallado", "queso rallado|mozzarella rallada|parmesano|grated cheese|formatge ratllat|queixo relado|gazta birrindua"],
-  ["yogur", "yogur|yogurt|iogurt|jogurta?|skyr|quark|natillas|flan|pudin|pudding|arroz con leche|rice pudding|helado|gelat|xeado|izozkia?|ice cream"],
-  ["queso", "queso|cheese|formatge|queixo|gazta|mozzarella|burrata|feta|cheddar"],
-  ["hamburguesa", "hamburguesa|burger|hamburger|hanburgesa"],
-  ["picada", "carne picada|picada|carn picada|minced meat|ground beef|mince|albondiga|mandonguilla|meatball"],
-  ["salchicha", "salchicha|frankfurt|salsitxa|botifarra|sausage|saltxitxa"],
-  ["fiambre", "fiambre|jamon (?:york|cocido|dulce)|pernil dolc|mortadela|pechuga de pavo fiambre|cooked ham"],
-  ["jamon", "jamon|pernil|xamon|ham|urdaiazpikoa?|cecina|bacon|beicon|panceta"],
-  ["embutido", "lomo embuchado|llom embotit|chorizo|txorizoa?|xorico|salchichon|fuet|longaniza|sobrasada|salami|morcilla|pepperoni"],
-  ["tortilla", "tortilla|truita|omelette|omelet"],
+  ["zumo", "zumo|jugo|juice|suc|zume|smoothie|orange juice|refresco|cola(?!s? de )|soda|limonada", "zuku|freskagarri"],
+  ["leche", "leche|bebida de (?:soja|avena|almendra|arroz|coco)|beguda de (?:soja|civada|ametlla)|llet|leite|batido|batut|kefir|horchata|(?:oat|almond|soy|coconut) milk", "esne"],
+  ["cafe", "cafe|cafe con leche|cafe con leite|cafe amb llet|coffee|cappuccino|capuchino|cortado|latte", "kafe|kafesne"],
+  ["infusion", "te|te verde|te negro|infusion|tea|infusio|manzanilla|matcha", "infusio"],
+  ["agua", "agua|water|aigua|auga", "ur"],
+  ["cerveza", "cerveza|beer|cervesa", "garagardo"],
+  ["vino", "vino|wine|vi negre|vi blanc", "ardo"],
+  ["cottage", "cottage|queso cottage|queso fresco batido|requeson|mato|formatge fresc batut|cuajada", "gaztanbera"],
+  ["quesoRallado", "queso rallado|mozzarella rallada|parmesano|grated cheese|formatge ratllat|queixo relado", "gazta birrindu"],
+  ["yogur", "yogur|yogurt|iogurt|iogur|skyr|quark|natillas|flan|pudin|pudding|arroz con leche|arroz con leite|arros amb llet|rice pudding|helado|gelat|xeado|ice cream", "jogurt|izozki|natila"],
+  ["queso", "queso|cheese|formatge|queixo|mozzarella|burrata|feta|cheddar", "gazta"],
+  ["hamburguesa", "hamburguesa|burger|hamburger", "hanburgesa"],
+  ["picada", "carne picada|picada|carn picada|minced meat|ground beef|mince|albondiga|mandonguilla|meatball", "haragi xehatu|albondiga"],
+  ["salchicha", "salchicha|frankfurt|salsitxa|botifarra|sausage", "saltxitxa"],
+  ["fiambre", "fiambre|jamon (?:york|cocido|dulce)|pernil dolc|mortadela|pechuga de pavo fiambre|cooked ham", "urdaiazpiko egosi"],
+  ["jamon", "jamon|pernil|xamon|ham|cecina|bacon|beicon|panceta", "urdaiazpiko|hirugihar"],
+  ["embutido", "lomo embuchado|llom embotit|chorizo|xorico|salchichon|fuet|longaniza|sobrasada|salami|morcilla|pepperoni", "txorizo|saltxitxoi"],
+  ["tortilla", "tortilla|truita|omelette|omelet", "tortilla"],
   ["tortitas", "tortitas?|tortitas de (?:arroz|maiz)|coqueta d.?arros|rice cake|pancake|crepe|wrap|fajita|tortilla de (?:trigo|maiz|harina)|tortilla wrap|pan pita|pan de pita|pita"],
   ["bollo", "pan de hamburguesa|hamburger bun|burger bun|brioche|bollo|panecillo|croissant|cruasan|magdalena|muffin|bagel|ensaimada"],
   ["barra", "barra de pan|baguette|chapata|ciabatta|pan de pueblo|pa de pages|pan rustico|picos"],
-  ["tostada", "pan|pan de molde|pan integral|bread|toast|tostada|torrada|biscote|pa|pa de motlle|ogia?"],
-  ["pureClaro", "pure de patata|pure de patatas|mashed potato|pure de pataca|patata purea"],
-  ["pure", "pure|crema de (?:calabacin|calabaza|verduras?|zanahoria|puerro)|crema de (?:carbasso|carbassa|verdures)|purea"],
-  ["sopa", "sopa|caldo|soup|brou|broth|consome|salda|zopa"],
-  ["gazpacho", "gazpacho|salmorejo|gaspatxo"],
-  ["salsa", "salsa|tomate frito|ketchup|mermelada|melmelada|marmelada|jam|salsa de tomate|tomate triturado|sauce"],
-  ["salsaClara", "mayonesa|mahonesa|maionesa|mayonnaise|alioli|allioli|mostaza|mostassa|nata|miel|mel|honey|eztia?|queso crema|queso de untar|cream cheese"],
+  ["tostada", "pan|pan de molde|pan integral|bread|toast|tostada|torrada|biscote|pa|pa de motlle", "ogi"],
+  ["pureClaro", "pure de patata|pure de patatas|mashed potato|pure de pataca", "patata pure"],
+  ["pure", "pure|crema de (?:calabacin|calabaza|verduras?|zanahoria|puerro)|crema de (?:carbasso|carbassa|verdures)|purea", "pure"],
+  ["sopa", "sopa|caldo|soup|brou|broth|consome", "zopa|salda"],
+  ["gazpacho", "gazpacho|salmorejo|gaspatxo", "gazpatxo"],
+  ["salsa", "salsa|tomate frito|ketchup|salsa de tomate|tomate triturado|sauce", "saltsa|tomate frijitu"],
+  ["salsaClara", "mayonesa|mahonesa|maionesa|mayonnaise|alioli|allioli|mostaza|mostassa|nata|queso crema|queso de untar|cream cheese", "maionesa|ziape|esnegain"],
+  ["miel", "miel|mel|honey|sirope|syrup|dulce de leche", "ezti"],
+  ["mermelada", "mermelada|melmelada|marmelada|confitura|jam", "marmelada"],
   ["cremaDeCacahuete", "(?:crema|mantequilla|mantega|manteiga) de (?:cacahuete|cacauet|almendras?|avellanas?)|peanut butter|almond butter|nocilla|nutella|tahini"],
   ["hummus", "hummus"],
   ["guacamole", "guacamole"],
-  ["cereales", "cereales de (?:chocolate|cacao)|cereals de xocolata|chocolate cereal|choco krispies"],
-  ["cerealesClaros", "cereal|corn ?flakes|muesli|granola|avena|copos de avena|harina de avena|porridge|oat|oatmeal|civada|avea|oloa"],
-  ["chocolate", "chocolate|xocolata|txokolatea?|onza de chocolate"],
-  ["galletas", "galleta|galeta|cookie|biscuit|gailetak?|barrita|bizcocho|pastel|tarta|cake"],
-  ["polvo", "cola ?cao|nesquik|proteina en polvo|whey|cacao en polvo|cacao puro|cocoa powder|protein powder|canela|(?:cacahuete|cacauet) en polvo"],
-  ["ensalada", "ensalada|salad|amanida|entsalada"],
-  ["aceite", "olive oil"],
-  ["patatasFritas", "patatas fritas|patates fregides|patacas fritidas|french fries|chips"],
+  ["cereales", "cereales de (?:chocolate|cacao)|cereals de xocolata|chocolate cereal|choco krispies", "txokolatezko zereal"],
+  ["cerealesClaros", "cereal|corn ?flakes|muesli|granola|avena|copos de (?:avena|maiz|trigo)|harina de avena|porridge|oat|oatmeal|civada|avea", "zereal|olo"],
+  ["chocolate", "chocolate|xocolata|onza de chocolate", "txokolate"],
+  ["galletas", "galleta|galeta|cookie|biscuit|barrita|bizcocho|pastel|tarta|cake", "gaileta"],
+  ["polvo", "cola ?cao|nesquik|proteina en polvo|proteina en pols|whey|cacao en polvo|cacau en pols|cacao puro|cocoa powder|protein powder|canela|(?:cacahuete|cacauet) en (?:polvo|pols)"],
+  ["ensalada", "ensalada|salad|amanida", "entsalada"],
+  ["aceite", "olive oil", "oliba[- ]?olio"],
+  ["patatasFritas", "patatas fritas|patates fregides|patacas fritidas|french fries|chips", "patata frijitu"],
   ["nachos", "nachos|doritos|totopos|snack"],
 ];
 
 const INGREDIENTES = [
-  ["pollo", "pollo|pechuga|pavo|chicken|turkey|pollastre|gall dindi|polo|oilasko|contramuslo|muslo|conejo"],
-  ["filete", "ternera|cerdo|cordero|filete|solomillo|entrecot|beef|pork|steak|vedella|porc|tenreira|txerria?|txekorra?|lomo de cerdo|cinta de lomo|secreto|buey|seitan|lamb|carne"],
-  ["salmon", "salmon|salmo|izokina?|trucha|truita de riu"],
-  ["pescado", "merluza|pescada|pescado|bacalao|bacalla|lluc|dorada|lubina|rape|lenguado|emperador|pez espada|panga|fish|cod|hake|peix|peixe|arraina?|legatza?|tilapia"],
-  ["atun", "atun|tuna|tonyina|bonito|ventresca|caballa|hegaluzea?"],
-  ["sardinas", "sardina|sardine|boqueron|anchoa|anxova|antxoa"],
-  ["gambas", "gamba|langostino|camaron|shrimp|prawn|llagosti|calamar|sepia|pulpo|mejillon|marisco|almeja|ganba|otarrainxka"],
-  ["huevo", "huevo|egg|ou|ovo|arrautza|clara de huevo|claras"],
+  ["pollo", "pollo|pechuga|pavo|chicken|turkey|pollastre|gall dindi|polo|contramuslo|muslo|conejo", "oilasko|indioilar|untxi"],
+  ["filete", "ternera|cerdo|cordero|filete|solomillo|entrecot|beef|pork|steak|vedella|porc|tenreira|lomo de cerdo|cinta de lomo|secreto|buey|seitan|lamb|carne", "txerri|txekor|txahal|haragi|xerra"],
+  ["salmon", "salmon|salmo|trucha|truita de riu", "izokin|amuarrain"],
+  ["pescado", "merluza|pescada|pescado|bacalao|bacalla|lluc|dorada|lubina|rape|lenguado|emperador|pez espada|panga|fish|cod|hake|peix|peixe|tilapia", "arrain|legatz|bakailao"],
+  ["atun", "atun|tuna|tonyina|bonito|ventresca|caballa", "hegaluze|atun"],
+  ["sardinas", "sardina|sardine|boqueron|anchoa|anxova", "sardina|antxoa"],
+  ["gambas", "gamba|langostino|camaron|shrimp|prawn|llagosti|calamar|sepia|pulpo|polbo|mejillon|mexillon|musclo|marisco|almeja", "ganba|otarrainxka|txipiroi|olagarro|muskuilu"],
+  ["huevo", "huevo|egg|ou|ovo|clara de huevo|claras", "arrautza"],
   ["tofu", "tofu|tempeh|soja texturizada|heura"],
-  ["espaguetis", "espagueti|espaguetis|spaghetti|tallarin|tallarines|fideo|noodle|linguine|espagueti integral|ramen"],
-  ["pasta", "pasta|macarron|macarrones|macarro|macarrons|makarroi|espiral|espirales|penne|lasana|ravioli|tortellini"],
+  ["espaguetis", "espagueti|espaguetis|spaghetti|tallarin|tallarines|fideo|noodle|linguine|espagueti integral|ramen", "espageti|fideo"],
+  ["pasta", "pasta|macarron|macarrones|macarro|macarrons|espiral|espirales|penne|lasana|ravioli|tortellini", "makarroi|pasta"],
   ["gnocchi", "gnocchi|noqui|noquis|nyoqui"],
-  ["granoDorado", "arroz integral|brown rice|arros integral|quinoa|quinua|cuscus|couscous|bulgur|trigo sarraceno|espelta|mijo"],
-  ["arroz", "arroz|rice|arros|arroza"],
-  ["boniato", "boniato|batata|sweet potato|moniato|batata doce|calabaza|carbassa|pumpkin|cabaza"],
-  ["patata", "patata|potato|potatoes|pataca|papas|yuca"],
-  ["garbanzos", "garbanzo|cigro|chickpea|garavanzo|txitxirio"],
-  ["lentejas", "lenteja|llentia|llenties|lentil|lentella|dilistak?"],
-  ["guisantes", "guisante|pea|pesol|chicharo|ilarrak?|edamame|haba|habitas"],
-  ["judiasVerdes", "judia verde|judias verdes|mongeta tendra|mongetes tendres|green bean|feixon verde|leka"],
-  ["alubias", "alubia|judia|judion|frijol|frijoles|mongeta|mongetes|bean|faba|feixon|babarrunak?"],
-  ["espinacas", "espinaca|acelga|spinach|espinac|ziazerba|kale|col|col rizada|berza|repollo|grelos"],
-  ["ensalada", "lechuga|canonigo|rucula|lettuce|enciam|leituga|letxuga|brotes|endivia|escarola"],
-  ["tomate", "tomate|tomato|tomatoes|tomaquet|tomata"],
-  ["pimiento", "pimiento|pebrot|pepper|pemento|piperra?"],
-  ["cebolla", "cebolla|onion|ceba|cebola|tipula|puerro|porro|cebolleta"],
-  ["zanahoria", "zanahoria|carrot|pastanaga|cenoria|azenarioa?"],
-  ["calabacin", "calabacin|pepino|zucchini|cucumber|carbasso|cogombre|cabacin|kalabazina?|berenjena|alberginia|eggplant|berenxena"],
-  ["brocoli", "brocoli|broccoli|brecol|coliflor|cauliflower|romanesco|coles de bruselas|brokolia?"],
-  ["esparragos", "esparrago|asparagus|esparrec|zainzuriak?"],
-  ["setas", "seta|champinon|champinones|mushroom|xampinyo|bolet|cogumelo|perretxiko"],
-  ["maiz", "maiz|corn|blat de moro|millo|artoa?"],
-  ["verduras", "verdura|menestra|salteado|vegetables|verdures|alcachofa|remolacha|barazkiak?"],
-  ["aguacate", "aguacate|avocado|alvocat"],
-  ["manzana", "manzana|apple|poma|pomes|maza|mazan|sagarra?"],
-  ["pera", "pera|pear|udarea?"],
-  ["platano", "platano|banana|platan|banano"],
-  ["naranja", "naranja|mandarina|clementina|orange|taronja|taronges|laranxa|laranja|pomelo|limon|lemon"],
-  ["kiwi", "kiwi"],
-  ["fresas", "fresa|maduixa|maduixes|strawberry|strawberries|amorodo|marrubiak?|frambuesa|raspberry|raspberries|gerd"],
-  ["uvas", "uva|grape|raim|mahatsa?|cereza|cherry|cherries|cirera|cireres"],
-  ["arandanos", "arandano|nabiu|blueberry|blueberries|mora|ahabiak?|pasas|datil|datiles|ciruela"],
-  ["sandia", "sandia|watermelon|sindria"],
-  ["melon", "melon|melo|mango|pina|pineapple|pinya|papaya|melocoton|peach|nectarina|albaricoque|pressec|anana"],
-  ["fruta", "fruta|macedonia|fruit|fruita"],
+  ["granoDorado", "arroz integral|brown rice|arros integral|quinoa|quinua|cuscus|couscous|bulgur|trigo sarraceno|espelta|mijo", "arroz integral|kinoa|kuskus"],
+  ["arroz", "arroz|rice|arros", "arroz"],
+  ["boniato", "boniato|batata|sweet potato|moniato|batata doce|calabaza|carbassa|pumpkin|cabaza", "batata|kalabaza"],
+  ["patata", "patata|potato|potatoes|pataca|papas|yuca", "patata"],
+  ["garbanzos", "garbanzo|cigro|chickpea|garavanzo", "txitxirio|garbantzu"],
+  ["lentejas", "lenteja|llentia|llenties|lentil|lentella", "dilista"],
+  ["guisantes", "guisante|pea|pesol|chicharo|edamame|haba|habitas", "ilar|ilarr"],
+  ["judiasVerdes", "judia verde|judias verdes|mongeta tendra|mongetes tendres|green bean|feixon verde|xudia verde|xudias verdes", "leka"],
+  ["alubias", "alubia|judia|judion|frijol|frijoles|mongeta|xudia|bean|faba|feixon", "babarrun|indaba"],
+  ["espinacas", "espinaca|acelga|spinach|espinac|bleda|kale|col|col rizada|berza|repollo|grelos", "espinaka|ziazerba|zerba"],
+  ["ensalada", "lechuga|canonigo|rucula|lettuce|enciam|leituga|brotes|endivia|escarola", "letxuga|uraza"],
+  ["tomate", "tomate|tomato|tomatoes|tomaquet|tomata", "tomate"],
+  ["pimiento", "pimiento|pebrot|pepper|pemento", "piper|piperr"],
+  ["cebolla", "cebolla|onion|ceba|cebola|puerro|porro|cebolleta", "tipula|porru"],
+  ["zanahoria", "zanahoria|carrot|pastanaga|pastanagues|cenoria", "azenario"],
+  ["calabacin", "calabacin|pepino|zucchini|cucumber|carbasso|cogombre|cabacin|berenjena|alberginia|eggplant|berenxena", "kalabazin|luzoker|berenjena"],
+  ["brocoli", "brocoli|broccoli|brecol|coliflor|cauliflower|romanesco|coles de bruselas", "brokoli|azalore"],
+  ["esparragos", "esparrago|asparagus|esparrec", "zainzuri"],
+  ["setas", "seta|champinon|champinones|mushroom|xampinyo|bolet|cogumelo", "perretxiko|txanpinoi|onddo"],
+  ["maiz", "maiz|corn|blat de moro|millo", "arto"],
+  ["verduras", "verdura|menestra|salteado|vegetables|verdures|alcachofa|carxofa|remolacha", "barazki|orburu"],
+  ["aguacate", "aguacate|avocado|alvocat", "ahuakate"],
+  ["manzana", "manzana|apple|poma|pomes|maza|mazan", "sagar|sagarr"],
+  ["pera", "pera|pear", "udare|madari"],
+  ["platano", "platano|banana|platan|banano", "banana|platano"],
+  ["naranja", "naranja|mandarina|clementina|orange|taronja|taronges|laranxa|laranja|pomelo|limon|llimona|lemon", "laranja|mandarina|limoi"],
+  ["kiwi", "kiwi", "kiwi"],
+  ["fresas", "fresa|maduixa|maduixes|strawberry|strawberries|amorodo|frambuesa|raspberry|raspberries|gerd", "marrubi|mugurdi"],
+  ["uvas", "uva|grape|raim|cereza|cherry|cherries|cirera|cereixa", "mahats|gerezi"],
+  ["arandanos", "arandano|nabiu|blueberry|blueberries|mora|pasas|datil|datiles|ciruela|pruna", "ahabi"],
+  ["sandia", "sandia|watermelon|sindria", "angurri"],
+  ["melon", "melon|melo|mango|pina|pineapple|pinya|papaya|melocoton|peach|nectarina|albaricoque|pressec|pexego|anana", "meloi|anana|mertxika"],
+  ["fruta", "fruta|macedonia|fruit|fruita", "fruta"],
   ["queso", "brie|camembert|manchego|gouda|emmental|havarti"],
   ["leche", "milk"],
-  ["aceite", "aceite|oli|oil|olio|vinagre|vinegar"],
-  ["mantequilla", "mantequilla|margarina|butter|mantega|manteiga|gurina?|ghee"],
+  ["aceite", "aceite|oli|oil|olio|vinagre|vinegar", "olio|ozpin"],
+  ["mantequilla", "mantequilla|margarina|butter|mantega|manteiga|ghee", "gurin"],
   ["semillas", "semilla|chia|lino|sesamo|pipas|seed|llavors|sementes"],
-  ["anacardos", "anacardo|cashew|anacard"],
-  ["pistachos", "pistacho|pistachio|festuc|pistatxo"],
-  ["aceitunas", "aceituna|oliva|olive|oliba"],
-  ["frutosSecos", "almendra|ametlla|ametlles|almond|nuez|nueces|nous|walnut|avellana|hazelnut|cacahuete|cacauet|peanut|fruto seco|frutos secos|nut|noz|intxaurrak?|almendrak?"],
-  ["polvo", "cacao|cocoa"],
+  ["anacardos", "anacardo|cashew|anacard", "anakardo"],
+  ["pistachos", "pistacho|pistachio|festuc", "pistatxo"],
+  ["aceitunas", "aceituna|oliva|olive", "oliba"],
+  ["frutosSecos", "almendra|ametlla|ametlles|almond|nuez|nueces|nous|walnut|avellana|hazelnut|cacahuete|cacauet|peanut|fruto seco|frutos secos|nut|noz|noces|amendoa|abela", "intxaur|intxaurr|almendra|hurr|kakahuete|fruitu lehor"],
+  ["polvo", "cacao|cocoa", "kakao"],
 ];
+
+// El plural de una palabra. Además del de siempre (-s, -es), el del catalán: «patata, patates» y «meló, melons». En las palabras muy cortas no,
+// que se parecerían a otras.
+function conPlural(palabra) {
+  if (/[a-z]{3}a$/.test(palabra)) return `${palabra.slice(0, -1)}(?:as?|es)`;
+  if (/[a-z]{3}o$/.test(palabra)) return `${palabra}(?:[ne]?s)?`;
+  return `${palabra}(?:e?s)?`;
+}
+// En euskera el artículo va pegado: «patata, patatak» y «arrain, arraina, arrainak».
+const conArticulo = (palabra) => `${palabra}a?k?`;
+
+// Las preposiciones y conjunciones que separan un alimento de lo que lo acompaña, en los cinco idiomas, y los signos que hacen lo mismo.
+const SEPARA = / (?:con|en|a|al|als|ao|aos|sin|y|e|i|amb|sense|sen|with|without|in|and|eta) |[(,/+&]/;
 
 // Cada pieza, con sus palabras en una sola expresión: se prepara una vez, al cargar, porque el menú pregunta por cinco comidas a la vez.
 // Las alternativas, de más larga a más corta: una expresión se queda con la primera que encaja, no con la más larga.
-const prepararLista = (lista) => lista.map(([pieza, palabras]) => {
-  const ordenadas = palabras.split(/\|(?![^(]*\))/).sort((a, b) => b.length - a.length);
-  return { pieza, buscar: new RegExp(`(?:^|[^a-z])((?:${ordenadas.join("|")})(?:e?s)?)(?![a-z])`) };
-});
+const enPartes = (palabras) => (palabras ? palabras.split(/\|(?![^(]*\))/) : []);
+const preparar = (pieza, formas) => ({ pieza, buscar: new RegExp(`(?:^|[^a-z])(${formas.join("|")})(?![a-z])`) });
+const deLargaACorta = (a, b) => b.length - a.length;
+const prepararLista = (lista) => lista.map(([pieza, palabras, euskera]) => preparar(pieza, [
+  ...enPartes(palabras).map((p) => [p, conPlural(p)]),
+  ...enPartes(euskera).map((p) => [p, conArticulo(p)]),
+].sort(([a], [b]) => deLargaACorta(a, b)).map(([, forma]) => forma)));
 const LISTAS = [prepararLista(QUE_ES), prepararLista(INGREDIENTES)];
+// Las que llevan la preposición dentro: «arroz con leche», «proteína en polvo».
+const EXPRESIONES = [...QUE_ES, ...INGREDIENTES]
+  .map(([pieza, palabras]) => [pieza, enPartes(palabras).filter((p) => SEPARA.test(p.replace(/\(.*?\)/g, "x"))).sort(deLargaACorta)])
+  .filter(([, palabras]) => palabras.length)
+  .map(([pieza, palabras]) => preparar(pieza, palabras));
 
 // Lo primero que sale en el nombre; a igualdad, lo más largo.
 function enLaLista(lista, nombre) {
@@ -271,6 +301,16 @@ function enLaLista(lista, nombre) {
     const gana = !mejor || desde < mejor.desde || (desde === mejor.desde && m[1].length > mejor.largo);
     if (gana) mejor = { pieza, desde, largo: m[1].length };
   });
+  return mejor;
+}
+
+// La pieza que dice un nombre ya normalizado, o null. La regla, arriba.
+function porElNombre(nombre) {
+  const corte = nombre.search(SEPARA);
+  const expresion = enLaLista(EXPRESIONES, nombre);
+  if (expresion && (corte < 0 || expresion.desde <= corte)) return expresion.pieza;
+  const enTrozo = (trozo) => enLaLista(LISTAS[0], trozo) || enLaLista(LISTAS[1], trozo);
+  const mejor = (corte > 0 && enTrozo(nombre.slice(0, corte))) || enTrozo(nombre);
   return mejor && mejor.pieza;
 }
 
@@ -296,7 +336,7 @@ export function piezaDe(alimento) {
   if (!alimento) return "generico";
   if (PIEZA_DE_LA_SEMILLA[alimento.id]) return PIEZA_DE_LA_SEMILLA[alimento.id];
   const nombre = normalizar(alimento.name);
-  const porNombre = enLaLista(LISTAS[0], nombre) || enLaLista(LISTAS[1], nombre);
+  const porNombre = porElNombre(nombre);
   if (porNombre) return afinar(porNombre, nombre, alimento.categoria);
   return PIEZA_DE_LA_CARPETA[alimento.categoria] || "generico";
 }
@@ -319,32 +359,42 @@ function gramosDe(valor) {
   return Number.isFinite(g) ? Math.max(0, g) : null;
 }
 
-// Junta lo que se sirve igual (dos panes, el arroz de dos filas): en el plato es un solo montón. Lo quitado va aparte de lo que no.
+// Junta lo que se sirve igual (dos panes, el arroz de dos filas): en el plato es un solo montón. Uno sin gramos cuenta como una ración
+// corriente. `queda`: cuánto de ese montón se comió (de 0 a 1). Se coloca siempre con todo, y solo al pintarlo mengua: así, al quitar en
+// «Cambié algo» uno de los dos panes, lo demás del plato no se mueve.
 function juntar(alimentos) {
   const juntos = new Map();
   (alimentos || []).filter(Boolean).forEach(({ alimento, gramos, quitado }) => {
     const g = gramosDe(gramos);
     if (g === 0) return;
     const pieza = piezaDe(alimento);
-    const clave = `${pieza}${quitado ? ":quitado" : ""}`;
-    const antes = juntos.get(clave);
-    if (!antes) {
-      juntos.set(clave, { clave, pieza, gramos: g, quitado: !!quitado });
-      return;
-    }
-    // Uno con gramos y otro sin ellos: el segundo cuenta como una ración corriente.
-    const deReferencia = PIEZAS[pieza].g;
-    const suma = (antes.gramos === null ? deReferencia : antes.gramos) + (g === null ? deReferencia : g);
-    juntos.set(clave, { ...antes, gramos: suma });
+    const grupo = juntos.get(pieza) || { pieza, filas: [] };
+    grupo.filas.push({ g, pesa: g === null ? PIEZAS[pieza].g : g, quitado: !!quitado });
+    juntos.set(pieza, grupo);
   });
-  return [...juntos.values()].map((x) => {
-    const p = PIEZAS[x.pieza];
-    return { ...x, ...p, escala: escalaDe(x.gramos, p.g), n: unidadesDe(p, x.gramos) };
+  const sumar = (filas) => filas.reduce((s, f) => s + f.pesa, 0);
+  return [...juntos.values()].map(({ pieza, filas }) => {
+    const p = PIEZAS[pieza];
+    const comidas = filas.filter((f) => !f.quitado);
+    const quitado = !comidas.length;
+    const gramos = filas.length === 1 ? filas[0].g : sumar(filas);
+    const quedan = quitado || comidas.length === filas.length ? gramos : sumar(comidas);
+    const escala = escalaDe(gramos, p.g);
+    return { ...p, clave: pieza, pieza, gramos, quitado, escala, queda: escalaDe(quedan, p.g) / escala, n: unidadesDe(p, quedan) };
   });
 }
 
 // ---------- En qué se sirve ----------
-const ES_GUISO = /(?:^|[^a-z])(?:guiso|guisado|guisat|estofado|estofat|potaje|potatge|cocido|fabada|puchero|sopa|soup|stew|curry|caldo|crema de|escudella|caldereta|marmitako|lentejas|llenties)(?![a-z])/;
+// Por el nombre del plato: si **empieza** por un guiso («Lentejas estofadas», «Crema de calabaza») o dice en cualquier parte que lo es
+// («Ternera guisada», «Chicken soup»). Empezar importa: «Tostadas con jamón cocido» no es un cocido. Y hay cremas que se untan.
+const SE_UNTA = "cacahuete|cacauet|almendra|ametlla|avellana|cacao|cacau|chocolate|xocolata|queso|formatge|queixo|arroz|limon";
+const ES_GUISO = new RegExp(
+  "^(?:(?:el|la|los|las|les|els|o|a|os|as|un|una|plato de|plat de|prato de|bol de) )*"
+  + `(?:guiso|guisat|potaje|potatge|pote|cocido|fabada|puchero|sopa|zopa|salda|brou|caldo|crema(?= de (?!${SE_UNTA}))|escudella|caldereta|marmitako|lentejas|llenties|lentellas|dilistak)(?![a-z])`
+  + "|(?:^|[^a-z])(?:guisad[oa]s?|estofad[oa]s?|estofat|caldos[oa]s?|soup|stew|curry)(?![a-z])",
+);
+// Lo que va en plato llano lleve lo que lleve: unas tostadas con hummus, una ensalada de lentejas.
+const ES_DE_LLANO = /^(?:tostadas?|tostas?|torrad(?:a|as|es)|ogi|toast|bocadillos?|bocatas?|entrepans?|sandwich(?:es)?|hamburgues(?:a|as|es)|burger|ensaladas?|amanid(?:a|es)|entsalada|yogur|yogurt|iogurt?|jogurt)(?![a-z])|(?:^|[^a-z])salad$/;
 const CARNE_DE_PLANCHA = (x) => x.rol === "proteina";
 
 const vaEnBol = (comida) => comida.every((x) => x.enBol) && comida.some((x) => x.rol === "cuchara" || x.pideBol || x.conCereales);
@@ -352,7 +402,9 @@ const vaEnBol = (comida) => comida.every((x) => x.enBol) && comida.some((x) => x
 // Hondo: un plato que se llama guiso o sopa, o algo de cuchara que no acompaña a un filete ni va con pan. El puré y los garbanzos son
 // también guarnición, así que solo lo piden si no hay ningún hidrato más (`solo`).
 function vaEnHondo(comida, nombre) {
-  if (ES_GUISO.test(normalizar(nombre))) return true;
+  const plato = normalizar(nombre).trim();
+  if (ES_DE_LLANO.test(plato)) return false;
+  if (ES_GUISO.test(plato)) return true;
   if (comida.some(CARNE_DE_PLANCHA) || comida.some((x) => x.pieza === "tostada" || x.pieza === "barra")) return false;
   return comida.some((x) => x.hondo && (!x.solo || !comida.some((y) => y !== x && (y.rol === "hidrato" || y.rol === "verdura"))));
 }
@@ -453,11 +505,11 @@ function colocar(cuerpos, { radio, lleno }) {
 }
 
 const redondo = (x) => Math.round(x * 10) / 10 || 0;
-const paraPintar = (c) => ({ clave: c.clave, pieza: c.pieza, x: redondo(c.x), y: redondo(c.y), r: redondo(c.r), largo: redondo(c.largo), n: c.n, quitado: c.quitado, enCuenco: !!c.enCuenco });
+const paraPintar = (c) => ({ clave: c.clave, pieza: c.pieza, x: redondo(c.x), y: redondo(c.y), r: redondo(c.r * c.queda), largo: redondo(c.largo * c.queda), n: c.n, quitado: c.quitado, enCuenco: !!c.enCuenco });
 
 // Lo que llena el fondo: el yogur o la leche del bol, y la crema o el caldo del plato hondo. También más ancho cuantos más gramos.
 const FONDO = { bol: 58, hondo: 60 };
-const fondoDe = (x, recipiente) => x && { clave: x.clave, pieza: x.pieza, r: redondo(acotar(FONDO[recipiente] * x.escala, 46, 68)), quitado: x.quitado };
+const fondoDe = (x, recipiente) => x && { clave: x.clave, pieza: x.pieza, r: redondo(acotar(FONDO[recipiente] * x.escala * x.queda, 46, 68)), quitado: x.quitado };
 const masGrande = (lista) => lista.reduce((m, x) => (!m || x.escala > m.escala ? x : m), null);
 
 function separarFondo(comida, recipiente) {
@@ -493,7 +545,9 @@ export function platoServido(alimentos, { nombre = "" } = {}) {
   const hayCereales = todo.some((x) => x.pideBol);
   const esBebida = (x) => x.rol === "bebida" && !(x.conCereales && hayCereales);
   const bebidas = todo.filter(esBebida);
-  const comida = todo.filter((x) => !esBebida(x));
+  const resto = todo.filter((x) => !esBebida(x));
+  // La proteína o el cacao en polvo, con la leche y nada más, van dentro del vaso.
+  const comida = bebidas.length && resto.every((x) => x.pieza === "polvo") ? [] : resto;
   const recipiente = recipienteDe(comida, bebidas, nombre);
   const sola = recipiente === "taza" || recipiente === "vaso";
   const fondo = separarFondo(comida, recipiente);
