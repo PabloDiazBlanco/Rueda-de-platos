@@ -1025,6 +1025,9 @@ retirar y subir la copia cortados en cada punto, y dos aparatos (uno sin conexi�
 `validacion/entreno-plan-pruebas.js` (cuatro grupos «Lo planificado del entreno»): lo que se guarda al empezar, 300 entrenos al azar en los que
 el plan no cambia y las cuentas cuadran, el camino por el borrador, el mes y una corrección, lo que se compara y la descarga.
 
+`validacion/esfuerzo-pruebas.js` (tres grupos «Esfuerzo del 1 al 10»): qué se lee de los entrenos de antes y de ahora, que `esfuerzo10` no se
+pierde al migrar, corregir ni terminar en dos aparatos (uno con la app vieja), y los informes y la descarga en una sola escala.
+
 Para una clave nueva, copia un caso de dos aparatos y cambia las operaciones de prueba por las de verdad (como
 `grupoCuerpoDosAparatos`, con el registro de la app).
 

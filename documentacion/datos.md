@@ -261,7 +261,8 @@ hook la reescribía (auditoría de noviembre de 2026, R12 y el primer paso de R1
    S3b que aún no se hayan pasado a ella. Un cambio en ella sube a la vez `entrenoMes` y `entrenoBorrador`, y la
    versión nueva tiene que aceptar sesiones de la forma anterior que le lleguen en esas operaciones y en esas copias
    (las sube ella, tal cual). **Un campo opcional nuevo en la sesión no sube ninguna de las dos** (regla 1): las copias viejas lo conservan al
-   guardar y al corregir, y que falte quiere decir «no se sabe». Así entraron `zona` y `plan` (`entreno.md`, «Modelo de datos»).
+   guardar y al corregir, y que falte quiere decir «no se sabe». Así entraron `zona`, `plan` y `esfuerzo10` (`entreno.md`, «Modelo de datos»)
+   (`esfuerzo10` convive con el `esfuerzo` de antes, que no se convierte: los dos se leen con `esfuerzoDe`).
 7. Si pruebas la subida en `localhost`, los datos de esa cuenta en el proyecto de pruebas se quedan en la versión
    nueva, y cualquier rama sin la subida se bloqueará ahí. Déjalos como estaban al terminar.
 8. Una clave nueva en la nube entra en `CLAVES` (`logica/versiones.js`): el grupo «Versiones» de `validacion/`

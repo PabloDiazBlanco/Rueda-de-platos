@@ -481,7 +481,8 @@ es un registro con fecha que solo cambia si la persona la edita (`actualizado` d
 | `zona` | Zona horaria del aparato al empezar; en un importado, la del aparato que importa. No cambia aunque se termine en otra zona, salvo si al terminar se escribe otra fecha: entonces, la del aparato donde se escribe | nombre IANA (`Europe/Madrid`) | sin el campo = no se sabe (de antes o de una copia vieja) | Sis · M | Dice por dónde se anda, no dónde: como mucho, el país |
 | `plan` | Lo que tocaba (abajo). Se pone al empezar y no cambia | objeto | **`null` = entreno libre; sin el campo = no se sabe** (de antes, importado o de una copia vieja) | A · M | — |
 | `pausas[]` | `{ inicio, fin }` del cronómetro | instantes ISO | lista vacía | Sis · M | — |
-| `esfuerzo` | «¿Qué tal ha ido?» | 1 a 5 | `null` = no contestado | U · M | — |
+| `esfuerzo` | «¿Cómo de duro fue?» en los entrenos de antes | entero, 1 a 5 | `null` = no contestado, o contestado en `esfuerzo10` | U · M | Junto con el siguiente: `esfuerzoDe` (`logica/entreno-sesion.js`) |
+| `esfuerzo10` | «¿Cómo de duro fue?» | 1 a 10, de 0,25 en 0,25 | sin el campo = no contestado, o de antes (`esfuerzo`, que se lee al doble) | U · M | No es el mismo instrumento que el 1-5: uno de antes, al doble, solo da 2, 4, 6, 8 y 10 |
 | `nota` | Nota de la sesión | texto libre | `""` | U · M | Fuera de los estudios |
 | `gimnasio` | Dónde se entrenó | texto libre | `null` | U · M | Ubicación aproximada: fuera de los estudios |
 | `origen` | `app`, `importado:hevy`, `importado:lyfta` | texto | — | Sis · M | Es el campo de fuente que pide H5: ya está |
@@ -681,7 +682,7 @@ Ajustes → Privacidad descarga un ZIP con todo lo de este documento (`logica/ex
 
 | En `datos.json` | Qué es | Sección |
 |---|---|---|
-| `formato`, `versionFormato` | `fooddraft-exportacion` y la versión de esta forma (`VERSION_EXPORTACION`: 3 desde el historial de decisiones, con lo planificado de comidas y entrenos; 4 desde que el período va en `cuerpo.periodo`) | — |
+| `formato`, `versionFormato` | `fooddraft-exportacion` y la versión de esta forma (`VERSION_EXPORTACION`: 3 desde el historial de decisiones, con lo planificado de comidas y entrenos; 4 desde que el período va en `cuerpo.periodo`; 5 con `esfuerzo_sobre_10` en `entrenos`) | — |
 | `exportadoEn`, `zonaHorariaDelAparato`, `idioma`, `unidades` | Cuándo (UTC), la zona del aparato **en ese momento** (no la de cada dato), el idioma y las unidades | — |
 | `cuenta.autenticacion` | `email`, `proveedor`, `emailVerificado`, `creada`, `ultimoAcceso` (ISO 8601) | 1 |
 | `cuenta.ficha` | `users/{uid}` tal cual, o `null` | 2 |
@@ -716,7 +717,7 @@ no):
 | `pesadas.csv` | pesada | `fecha`, `peso_kg` (`peso`), `atipica`, `motivo`, `ciclo` (`cerrado` si viene de `historial`, `en_curso` si de `entradas`) |
 | `ciclos-peso.csv` | ciclo cerrado | `inicio`, `fin`, `tendencia_pct_semana` (`pctSemana`), `nivel`, `ajuste_kcal_aplicado`, `peso_actualizado` |
 | `comidas-hechas.csv` | comida marcada | `fecha`, `comida` (el `mealType`), `hecha`, `kcal`, `prot_g`, `grasa_g`, `carb_g` (`macros`), `con_cambios` (vacío si no se hizo), `id_menu` (`slotId`), `respuesta` (`no_comi`, `otra_cosa` o vacío si se hizo), `semana_menu` (`semana`), `dia_menu` (`dia`), `kcal_prevista`, `prot_prevista_g`, `grasa_prevista_g`, `carb_prevista_g` (`planificado`) |
-| `entrenos.csv` | sesión | `sesion_id`, `inicio_local`, `fin_local`, `inicio_utc`, `fin_utc`, `duracion_seg` (sin pausas), `nombre`, `rutina_id`, `esfuerzo`, `gimnasio`, `origen`, `lote`, `nota`, `zona` (vacío = no se sabe), `con_plan` (1 = de una rutina; 0 = libre; vacío = no se sabe) |
+| `entrenos.csv` | sesión | `sesion_id`, `inicio_local`, `fin_local`, `inicio_utc`, `fin_utc`, `duracion_seg` (sin pausas), `nombre`, `rutina_id`, `esfuerzo`, `gimnasio`, `origen`, `lote`, `nota`, `zona` (vacío = no se sabe), `con_plan` (1 = de una rutina; 0 = libre; vacío = no se sabe), `esfuerzo_sobre_10` (`esfuerzoDe`: del 1 al 10, los de antes al doble; `esfuerzo` solo lo llevan los de antes, del 1 al 5) |
 | `series.csv` | serie hecha | `sesion_id`, `inicio_local`, `orden_ejercicio`, `ejercicio_id`, `ejercicio` (nombre en el idioma de la app), `tipo_ejercicio`, `pareja`, `serie`, `tipo_serie`, `kg`, `reps`, `reps_izq`, `reps_der`, `segundos`, `km`, `rir`, `sustituye_a`, `superserie`, `nota_ejercicio`, `prevista` (1 = estaba en el plan; 0 = se añadió o el entreno era libre; vacío = no se sabe) |
 | `series-previstas.csv` | serie del `plan` (8.2) | De la rutina: `sesion_id`, `inicio_local`, `rutina`, `orden_ejercicio`, `ejercicio_id`, `ejercicio`, `tipo_ejercicio`, `superserie`, `descanso_seg`, `nota_rutina`, `serie`, `tipo_serie`, `kg`, `reps`, `segundos`, `km`. Lo que la app dejó en la casilla (vacío = nada): `precargado`, `kg_escrito`, `reps_escrito`, `reps_izq_escrito`, `reps_der_escrito`, `segundos_escrito`, `km_escrito`. Lo que se hizo: `hecha`, `unida_por` (`id` = consta que es esa; `orden` = el ejercicio se quitó y se volvió a añadir), `ejercicio_id_hecho` (otro si se sustituyó), `orden_ejercicio_hecho` y `serie_hecha` (su fila en `series.csv`), `tipo_serie_hecha`, `kg_hecho`, `reps_hecho`, `segundos_hecho`, `km_hecho` |
 | `sueno-pasos.csv` | día con algo | `fecha`, `sueno_horas`, `sueno_calidad`, `pasos`, `sueno_posible_recorte` (1 = noche de 3 u 11 h de antes, que pudo ser un recorte; 0 = horas de verdad; vacío = sin noche) |
