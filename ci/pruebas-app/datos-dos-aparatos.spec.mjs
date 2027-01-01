@@ -78,19 +78,19 @@ test("S2b, prueba 1: el perfil desde dos aparatos, con el formulario abierto en 
 
 test("S2b, prueba 3: el catálogo en dos aparatos, también editar lo que el otro acaba de borrar", async ({ aparatos }) => {
   const { cuenta, a, b } = await cuentaEnDosAparatos(aparatos);
-  const vegetales = (pagina) => pagina.getByRole("button", { name: /Vegetales/ });
+  const verduras = (pagina) => pagina.getByRole("button", { name: /Verduras/ });
   for (const pagina of [a, b]) {
     await irA(pagina, "Catálogo");
-    await vegetales(pagina).click();
+    await verduras(pagina).click();
   }
   const kcal = (pagina) => campo(pagina, /^calorías \(kcal\)$/i);
   const fibra = (pagina) => campo(pagina, /^fibra \(g\)$/i);
   const prueba = /Prueba S2$/;
 
-  // 1. A crea «Prueba S2» en Vegetales, con 100 kcal: B lo ve sin recargar.
+  // 1. A crea «Prueba S2» en Verduras, con 100 kcal: B lo ve sin recargar.
   await boton(a, "Nuevo alimento").click();
   await a.getByPlaceholder("Ej: Pechuga de pollo (cruda)").fill("Prueba S2");
-  await campo(a, /^categoría$/i).selectOption({ label: "🥗 Vegetales" });
+  await campo(a, /^categoría$/i).selectOption({ label: "🥗 Verduras" });
   await kcal(a).fill("100");
   await boton(a, "Guardar").click();
   await expect(b.getByText(prueba)).toBeVisible({ timeout: LLEGA_EN });
@@ -138,7 +138,7 @@ test("S2b, prueba 3: el catálogo en dos aparatos, también editar lo que el otr
     await pagina.reload();
     await enLaApp(pagina);
     await irA(pagina, "Catálogo");
-    await vegetales(pagina).click();
+    await verduras(pagina).click();
     await expect(pagina.getByText(/Ensalada variada/)).toBeVisible();
     await expect(pagina.getByText(tomate)).toHaveCount(0);
   }

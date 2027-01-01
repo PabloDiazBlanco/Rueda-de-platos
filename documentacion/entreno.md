@@ -325,8 +325,8 @@ memoria: con dos aparatos se pisaban (una rutina cambiada en uno la borraba el o
   detrás del grupo; franja mostaza y «Superserie N». Al marcar una serie, el foco va por rondas
   (`ordenDeSeries`/`siguienteSerie`: A1 B1 A2 B2…). Cada ejercicio conserva su descanso. Crear o deshacer una
   durante el entreno cuenta como cambio de la rutina; las importadas llegan con el mismo modelo.
-- **Capas a pantalla completa y hojas inferiores**: `CapaCompleta` y `HojaInferior` en `ui/entreno/comun.jsx`
-  (que también tiene los formatos: números y fechas con el idioma, con tablas propias de meses y días para
-  cuando el navegador no trae gallego o euskera, unidades de pantalla y duraciones).
+- **Capas a pantalla completa**: `CapaCompleta` en `ui/entreno/comun.jsx`; la hoja y los botones, en `ui/comun/` (`navegacion.md`)
+  (`comun.jsx` también tiene los formatos: fechas con el idioma, con tablas propias de meses y días para
+  cuando el navegador no trae gallego o euskera, unidades de pantalla y duraciones; los números, de `ui/comun/numeros.js`).
 - **Avisos** de actividad y de grupos sin entrenar: en `cuerpo.md` (su lógica está en `informes.js`; su
   estado, en `catalogo.aviso`).

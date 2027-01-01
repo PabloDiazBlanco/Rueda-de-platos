@@ -555,7 +555,7 @@ const EN_UNA_CARPETA = {
 };
 const EN_UNA_TARJETA = {
   "Menú completo": "Menús", "Menú simple": "Menús", "Macros": "Platos", "Comidas especiales": "Platos", "Limpieza y casa": "Compra",
-  "Carbohidratos": "Macros", "Verduras": "Macros",
+  "Hidratos": "Macros", "Verduras": "Macros",
   "Nutrición": "Informes", "Entreno": "Informes", "Cruzados": "Informes",
   "Tus datos": "Perfil", "Objetivo y actividad": "Perfil", "Tus objetivos": "Perfil", "Reparto de comidas": "Perfil", "Tus etapas": "Perfil",
   "Compartir la app": "Ayuda",

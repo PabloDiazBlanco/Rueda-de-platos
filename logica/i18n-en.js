@@ -350,7 +350,7 @@ export default {
   "objetivosModal.proteina": "Protein",
   "objetivosModal.grasa": "Fat",
   "objetivosModal.carbos": "Carbs",
-  "objetivosModal.carbMinAviso": "With your usual training, the ideal would be a minimum of {carbMin}g of carbohydrate, but with these kcal and fat already at its safety floor ({fatFloor}g), it can't be reached without more calorie room. This figure isn't from an exact study — it's the value that, tested against many profiles, best balances your macro split without breaking the rest.",
+  "objetivosModal.carbMinAviso": "With your usual training, the ideal would be a minimum of {carbMin}g of carbs, but with these kcal and fat already at its safety floor ({fatFloor}g), it can't be reached without more calorie room. This figure isn't from an exact study — it's the value that, tested against many profiles, best balances your macro split without breaking the rest.",
   "objetivosModal.repartoPorComida": "Split by meal",
   "objetivosModal.formula": "Calculated with the Mifflin-St Jeor formula for your day-to-day, plus the kcal from your usual training added separately, with a reasonable margin of error (no calculation without a lab is 100% exact). If anything changes (weight, training...), update it in Profile and it'll recalculate itself.",
 
@@ -920,7 +920,7 @@ export default {
   "foodEditModal.calorias": "Calories (kcal)",
   "foodEditModal.proteina": "Protein (g)",
   "foodEditModal.grasa": "Fat (g)",
-  "foodEditModal.carbohidratos": "Carbohydrates (g)",
+  "foodEditModal.carbohidratos": "Carbs (g)",
   "foodEditModal.detalleAdicional": "Additional detail (optional)",
   "foodEditModal.saturadas": "Of which saturated (g)",
   "foodEditModal.azucares": "Of which sugars (g)",
@@ -2347,4 +2347,9 @@ export default {
   "fitdraft.monitor.tiempo.2": "You're back! The dumbbells were asking about you. Well, one. The 12 kg one.",
   "fitdraft.monitor.tiempo.3": "Long time no see… even the plant in reception has grown. Easy does it today, OK?",
   "fitdraft.monitor.tiempo.4": "The chair and I missed you. Well, the chair more.",
+
+  // Las piezas comunes: la línea que se arrastra y el − y + (ui/comun/linea.jsx, ui/comun/mas-menos.jsx).
+  "piezas.sinContestar": "Not answered",
+  "piezas.menos": "{nombre}: less",
+  "piezas.mas": "{nombre}: more",
 };
