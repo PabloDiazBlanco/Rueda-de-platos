@@ -190,7 +190,7 @@ export function crearGrupos(mod, carga) {
           nombre: "Todo archivo de ui/archivos.json se usa de verdad",
           ejecutar: () => {
             // Las piezas comunes de la estética nueva se hacen antes que las pantallas que las estrenan. Al estrenar una, se quita de aquí.
-            const sinEstrenar = ["ui/comun/linea.jsx", "ui/comun/mas-menos.jsx"];
+            const sinEstrenar = [];
             const sobran = carga.archivosLista.filter((f) => !carga.archivosCargados.includes(f) && !sinEstrenar.includes(f));
             return comparar({ sobranEnLaLista: sobran.join(", ") }, { sobranEnLaLista: "" });
           },
