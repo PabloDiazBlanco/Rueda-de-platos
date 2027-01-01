@@ -1,5 +1,5 @@
 // ---------- ui/comun/elegir-alimento.jsx ----------
-// Elegir en el catálogo propio el alimento que sustituye a otro, con buscador: primero los de su misma carpeta y después el resto
+// Elegir en el catálogo propio un alimento, casi siempre el que sustituye a otro, con buscador: primero los de su misma carpeta y después el resto
 // (opcionesCambio, logica/comida-real.js). Lo usan «Cambié algo» (ui/menu/cambie-algo.jsx) y el aviso de borrar un alimento que está en
 // algún plato (ui/catalogo/borrar-alimento.jsx).
 import React, { useState } from "react";
@@ -39,8 +39,9 @@ function Grupo({ titulo, alimentos, onElegir, idioma }) {
   );
 }
 
-// `foodId` y `nombre`, los del que se cambia. `onElegir` recibe el alimento elegido.
-export function ElegirAlimento({ data, foodId, nombre, onElegir, onVolver, idioma }) {
+// `foodId` y `nombre`, los del que se cambia. Si no se cambia ninguno («+ Comí algo más»), `titulo` y `tituloLista` en su lugar: la lista es una
+// sola, con todo el catálogo. `onElegir` recibe el alimento elegido.
+export function ElegirAlimento({ data, foodId, nombre, titulo, tituloLista, onElegir, onVolver, idioma }) {
   const [busqueda, setBusqueda] = useState("");
   useAtras(onVolver);
   const { mismaCarpeta, resto } = opcionesCambio(data, { foodId });
@@ -49,7 +50,7 @@ export function ElegirAlimento({ data, foodId, nombre, onElegir, onVolver, idiom
   return (
     <div>
       <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 13.5, fontWeight: 700, color: "var(--green-dark)", marginBottom: 8 }}>
-        {t(idioma, "cambieAlgo.elegirTitulo", { nombre })}
+        {titulo || t(idioma, "cambieAlgo.elegirTitulo", { nombre })}
       </div>
       <div style={{ position: "relative", marginBottom: 10 }}>
         <Search size={14} color="var(--ink-soft)" style={{ position: "absolute", left: 9, top: 11 }} />
@@ -62,7 +63,7 @@ export function ElegirAlimento({ data, foodId, nombre, onElegir, onVolver, idiom
         />
       </div>
       <Grupo titulo={t(idioma, "cambieAlgo.mismaCarpeta")} alimentos={filtrar(mismaCarpeta)} onElegir={onElegir} idioma={idioma} />
-      <Grupo titulo={t(idioma, "cambieAlgo.resto")} alimentos={filtrar(resto)} onElegir={onElegir} idioma={idioma} />
+      <Grupo titulo={tituloLista || t(idioma, "cambieAlgo.resto")} alimentos={filtrar(resto)} onElegir={onElegir} idioma={idioma} />
       <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 8 }}>
         <ModalBtn onClick={onVolver} variant="ghost">{t(idioma, "cambieAlgo.volver")}</ModalBtn>
       </div>

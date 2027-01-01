@@ -20,6 +20,11 @@ const lunesDe = (fecha) => masDias(fecha, -((new Date(fecha + "T12:00:00Z").getU
 const inicios = async (uid, clave = HISTORIAL) => ((await leerClave(uid, clave)) || []).map((e) => e.inicio ?? null);
 const dia = (pagina, nombre) => pagina.getByRole("button", { name: new RegExp(`^${nombre}( \\(hoy\\))?$`) });
 const elegido = (pagina, nombre) => expect(dia(pagina, nombre)).toHaveAttribute("aria-pressed", "true", { timeout: LLEGA_EN });
+const seVeSinMarcar = async (pagina) => {
+  await expect(pagina.getByText("Total de la comida")).toBeVisible();
+  await expect(botonMarcar(pagina)).toHaveCount(0);
+  await expect(boton(pagina, "Cambié algo")).toHaveCount(0);
+};
 const generar = async (pagina) => {
   await boton(pagina, "Generar menú (2 semanas)").click();
   await expect(boton(pagina, "🛒 Lista de la compra")).toBeVisible();
@@ -55,6 +60,12 @@ test("La fecha del menú: se cambia en un aparato y se ve en el otro, y sin cone
   const cena = async () => (await leerClave(cuenta.uid, claveMesComidas(hoy)))?.comidasCompletadas?.[hoy]?.Cena;
   await expect.poll(async () => { const r = await cena(); return r && [r.semana, r.dia, r.fechaMenu]; }, { timeout: LLEGA_EN }).toEqual([2, nombreDelDia(hoy), hoy]);
   await cerrarVentana(b);
+  //    La del mismo día de la semana 1 no es la de hoy: no sale hecha ni se puede marcar.
+  await boton(b, "Semana 1").click();
+  await filaComida(b, "Cena").click();
+  await seVeSinMarcar(b);
+  await cerrarVentana(b);
+  await boton(b, "Semana 2").click();
 
   // 4. A, sin conexión, dice que va por la 1 y se cierra. Al abrir otra pestaña con red, sale, y B lo ve.
   await A.conConexion(false);
@@ -94,6 +105,13 @@ test("La fecha del menú: uno que ha acabado se repite como nuevo, uno de antes 
   await irA(a, "Menú completo");
   await a.waitForTimeout(3000);
   expect(await inicios(cuenta.uid)).toEqual([null]);
+  //    Sin fecha, la de hoy es la de ese día de la semana, en las dos semanas.
+  for (const semana of ["Semana 1", "Semana 2", "Semana 1"]) {
+    await boton(a, semana).click();
+    await filaComida(a, "Cena").click();
+    await expect(botonMarcar(a)).toHaveText("Marcar como completada hoy");
+    await cerrarVentana(a);
+  }
   await boton(a, "Decirlo").click();
   await a.getByRole("button", { name: /^Semana 1 El menú / }).click();
   await expect.poll(() => inicios(cuenta.uid), { timeout: LLEGA_EN }).toEqual([lunes]);
@@ -113,6 +131,10 @@ test("La fecha del menú: uno que ha acabado se repite como nuevo, uno de antes 
   await escribirClave(cuenta.uid, mesDeEntonces, { ...documento, comidasCompletadas: { ...documento.comidasCompletadas, [entonces]: { Comida: { ...marcada, fechaMenu: entonces } } } });
   await ponerInicio(masDias(lunes, -21));
   await expect(a.getByText(/^Este menú acabó el domingo /)).toBeVisible({ timeout: LLEGA_EN });
+  //    Ya no tiene una comida de hoy: la misma que se acaba de marcar se abre sin el botón.
+  await filaComida(a, "Comida").click();
+  await seVeSinMarcar(a);
+  await cerrarVentana(a);
   const antes = await leerClave(cuenta.uid, MENU);
   // Con un plato que ya no está en el catálogo no se ofrece repetirlo, y se dice por qué.
   await escribirClave(cuenta.uid, MENU, antes.map((h) => (h.carbo ? { ...h, carbo: "Un plato que ya no está" } : h)));
@@ -146,6 +168,9 @@ test("La fecha del menú: uno que ha acabado se repite como nuevo, uno de antes 
   await dia(a, nombreDelDia(hoy)).click();
   await filaComida(a, "Cena").click();
   await boton(a, "No la hice").click();
+  // Ninguna comida es la de hoy: no está «Cambié algo», y el recuadro no lo recomienda.
+  await expect(a.getByText(/^Con «Comí otra cosa» no se sabe/)).toBeVisible();
+  await expect(a.getByText(/«Cambié algo»/)).toHaveCount(0);
   await boton(a, "No comí").click();
   await expect(a.getByText(/^Ese día no es de este menú/)).toBeVisible();
   await cerrarVentana(a);

@@ -29,15 +29,16 @@ const TEXTO_DEL_MOTIVO = {
 };
 
 // Las líneas de debajo de las respuestas. Si no se sabe qué comida del menú era, que el menú y la compra no se tocan. Con una puesta, cómo quitarla; sin ninguna, que ese día está hecha (y se cambiaría) y qué
-// pierde «Comí otra cosa». Lo de «Cambié algo» solo se dice hoy: esos dos botones marcan siempre el día de hoy.
-function ayudas(idioma, { registro, respuesta, motivo, esHoy }) {
+// pierde «Comí otra cosa». Lo de «Cambié algo» solo se dice si está en la pantalla (`conCambieAlgo`): no basta con
+// que sea hoy, porque con un menú que ha acabado o aún no ha empezado ninguna comida es la de hoy.
+function ayudas(idioma, { registro, respuesta, motivo, conCambieAlgo }) {
   const sinComida = motivo ? [t(idioma, TEXTO_DEL_MOTIVO[motivo])] : [];
   if (respuesta) return [...sinComida, t(idioma, "noHecha.quitar")];
   const hecha = estaHecha(registro) ? [t(idioma, "noHecha.estaHecha")] : [];
-  return [...hecha, t(idioma, esHoy ? "noHecha.avisoHoy" : "noHecha.avisoAyer"), ...sinComida];
+  return [...hecha, t(idioma, conCambieAlgo ? "noHecha.avisoHoy" : "noHecha.avisoAyer"), ...sinComida];
 }
 
-export function NoLaHice({ mealType, dia, semana: semanaAbierta, motivo, esHoy, registro, onResponder, idioma }) {
+export function NoLaHice({ mealType, dia, semana: semanaAbierta, motivo, esHoy, conCambieAlgo, registro, onResponder, idioma }) {
   const [abierto, setAbierto] = useState(false);
   const respuesta = respuestaDe(registro);
   // Con una respuesta puesta, la semana es la que se guardó: puede estar abierta la misma comida de la otra semana.
@@ -96,7 +97,7 @@ export function NoLaHice({ mealType, dia, semana: semanaAbierta, motivo, esHoy, 
         {boton(NO_COMI, t(idioma, "noHecha.noComi"))}
         {boton(OTRA_COSA, t(idioma, "noHecha.otraCosa"))}
       </div>
-      {ayudas(idioma, { registro, respuesta, motivo, esHoy }).map((texto) => (
+      {ayudas(idioma, { registro, respuesta, motivo, conCambieAlgo }).map((texto) => (
         <div key={texto} style={{ fontSize: 11, color: "var(--ink-soft)", marginTop: 8, lineHeight: 1.45 }}>{texto}</div>
       ))}
     </div>

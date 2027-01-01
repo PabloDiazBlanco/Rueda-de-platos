@@ -71,7 +71,7 @@ casillas en `data.listaCompraSimple`):
   estarlo. `calcularListaNeta` no sabe nada de fechas.
 - **Completar una comida descuenta** lo que lleva (sin bajar de cero) y desmarcarla devuelve exactamente lo
   descontado (`despensa.consumos`). Una comida con consumo ya no cuenta como pendiente: nada se cuenta dos
-  veces. Si se marca con «Cambié algo», se devuelve lo descontado antes y se descuenta lo comido de verdad
+  veces. Si se marca con «Cambié algo», se devuelve lo descontado antes y se descuenta lo comido de verdad, con lo de «+ Comí algo más»
   (`necesidadesComidaReal`). Solo se descuenta con un menú confirmado.
 - **«No la hice» no descuenta nada y devuelve lo que «Hecha» hubiera descontado.** Deja su consumo vacío (`items: []`) con el `slotId`
   de la comida: ya no está pendiente y sale de la lista de la compra. Si no se sabe qué comida era (`slotId: null`; ver `menu.md`),

@@ -638,14 +638,15 @@ export async function estoyEnLaSemana(pagina, respuesta) {
   await expect(pagina.getByText("¿En qué semana estás?")).toHaveCount(0);
 }
 
-// El botón de marcar del detalle de una comida: dice «Marcar como completada hoy» o «Completada hoy».
-export const botonMarcar = (pagina) => pagina.getByRole("button", { name: /^(Marcar como completada hoy|Completada hoy|Completada hoy con cambios)$/ });
+// El botón de marcar del detalle de una comida: dice «Marcar como completada hoy», «Completada hoy» o, si se cambió algo, «Hecha hoy, con cambios».
+export const botonMarcar = (pagina) => pagina.getByRole("button", { name: /^(Marcar como completada hoy|Completada hoy|Hecha hoy, con cambios)$/ });
 
-// Cierra el detalle de una comida (o cualquier ventana de la app) como una persona: pulsando en el fondo oscuro, fuera de
+// Cierra el detalle de una comida como una persona: pulsando en el fondo oscuro, fuera de
 // la caja (ModalShell, ui/comun/modal.jsx; la esquina de arriba a la izquierda siempre es fondo).
+// Se espera a que se vaya el total, que está en todas: el botón de marcar solo sale en la de hoy.
 export async function cerrarVentana(pagina) {
   await pagina.mouse.click(4, 4);
-  await expect(botonMarcar(pagina)).toBeHidden();
+  await expect(pagina.getByText("Total de la comida")).toHaveCount(0);
 }
 
 // ---------- «Descargar mis datos» ----------

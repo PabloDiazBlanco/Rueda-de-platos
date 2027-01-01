@@ -8,6 +8,7 @@ import { Check, ThumbsUp, ThumbsDown, Pencil } from "lucide-react";
 import { filasSinAlimento, fmt } from "macros";
 import { RULE_LEVELS } from "seleccion";
 import { mealComponents, mealTotals, ingredientePorNombre } from "comida-calculo";
+import { tieneCambios } from "comida-real";
 import { uid } from "comun";
 import { t } from "i18n";
 import { ModalShell } from "../comun/modal.jsx";
@@ -128,16 +129,18 @@ function ComboAfinidad({ meal, data, onUpsertRule, idioma }) {
 // `avisoDespensa` (opcional): una línea bajo el botón de completada que explica qué pasa con la
 // despensa al marcarla (se descuenta, ya se descontó, o no se toca porque el menú no está
 // confirmado). La decide quien abre el modal (MenuView), que es quien conoce la despensa.
-// `registro`: lo guardado de esta comida si se marcó (ver logica/comida-real.js); `cambiosHoy`: los
-// cambios con que se marcó hoy este tipo de comida, para volver a abrir «Cambié algo» con ellos.
-// `onGuardarCambios(cambios)`: la marca como hecha con esos cambios. `noHecha`: lo de «No la hice» para el día de esta comida
+// `registro`: lo guardado de esta comida si se marcó (ver logica/comida-real.js); `marcaHoy`: lo guardado hoy de
+// esta comida si se marcó con cambios, para volver a abrir «Cambié algo» con ellos.
+// `hoy`: la fecha de hoy si esta comida es la de hoy, o null; en las demás no salen «Hecha» ni «Cambié algo» (esLaComidaDeHoy).
+// `onGuardarCambios(cambios, extras, fecha)`: la marca como hecha con esos cambios y lo comido de más; la fecha es la de cuando se abrió
+// «Cambié algo», para que la cena que se empezó a apuntar antes de medianoche no se guarde en el día siguiente. `noHecha`: lo de «No la hice» para el día de esta comida
 // ({ dia, semana, motivo, esHoy, registro, onResponder }), o null si no es la de hoy ni la de ayer.
-export function MealDetailModal({ meal, data, onUpdateMeal, onUpsertRule, onClose, completadaHoy, onToggleCompletada, onGuardarCambios, registro, cambiosHoy, avisoDespensa, noHecha, idioma }) {
-  const [cambiando, setCambiando] = useState(false);
+export function MealDetailModal({ meal, data, onUpdateMeal, onUpsertRule, onClose, completadaHoy, onToggleCompletada, onGuardarCambios, hoy, registro, marcaHoy, avisoDespensa, noHecha, idioma }) {
+  const [cambiando, setCambiando] = useState(null); // la fecha en que se abrió «Cambié algo», o null
   const components = mealComponents(data, meal);
   const totals = mealTotals(data, meal);
   const titulo = `${t(idioma, "dia." + meal.day)} · ${t(idioma, "mealType." + meal.mealType)}`;
-  const conCambios = !!(registro && registro.cambios && Object.keys(registro.cambios).length);
+  const conCambios = tieneCambios(registro);
 
   if (cambiando) {
     return (
@@ -145,9 +148,9 @@ export function MealDetailModal({ meal, data, onUpdateMeal, onUpsertRule, onClos
         <CambieAlgo
           data={data}
           meal={meal}
-          cambiosIniciales={cambiosHoy}
-          onCancelar={() => setCambiando(false)}
-          onGuardar={(cambios) => { onGuardarCambios(cambios); setCambiando(false); }}
+          marca={marcaHoy}
+          onCancelar={() => setCambiando(null)}
+          onGuardar={(cambios, extras) => { onGuardarCambios(cambios, extras, cambiando); setCambiando(null); }}
           idioma={idioma}
         />
       </ModalShell>
@@ -277,8 +280,8 @@ export function MealDetailModal({ meal, data, onUpdateMeal, onUpsertRule, onClos
       </div>
 
       {/* «Hecha» sigue siendo lo principal (da todo por bueno); al lado, «Cambié algo» para decir qué se
-          comió de verdad. */}
-      <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
+          comió de verdad. Solo en la comida de hoy: las dos marcan el día de hoy. */}
+      {hoy && <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
         <button
           onClick={onToggleCompletada}
           style={{
@@ -289,10 +292,10 @@ export function MealDetailModal({ meal, data, onUpdateMeal, onUpsertRule, onClos
             display: "flex", alignItems: "center", justifyContent: "center", gap: 6, cursor: "pointer",
           }}
         >
-          <Check size={15} /> {completadaHoy ? t(idioma, cambiosHoy ? "mealDetail.completadaConCambios" : "mealDetail.completadaHoy") : t(idioma, "mealDetail.marcarCompletada")}
+          <Check size={15} /> {completadaHoy ? t(idioma, marcaHoy ? "mealDetail.completadaConCambios" : "mealDetail.completadaHoy") : t(idioma, "mealDetail.marcarCompletada")}
         </button>
         <button
-          onClick={() => setCambiando(true)}
+          onClick={() => setCambiando(hoy)}
           style={{
             flexShrink: 0, fontFamily: FUENTE_TEXTO, fontSize: 12.5, fontWeight: 700, color: "var(--green-dark)",
             background: "transparent", border: "1px solid var(--line)", borderRadius: 9, padding: "10px 12px",
@@ -301,13 +304,13 @@ export function MealDetailModal({ meal, data, onUpdateMeal, onUpsertRule, onClos
         >
           <Pencil size={13} /> {t(idioma, "cambieAlgo.boton")}
         </button>
-      </div>
+      </div>}
       {avisoDespensa && (
         <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 11, color: "var(--ink-soft)", textAlign: "center", marginTop: 7, lineHeight: 1.4 }}>
           {avisoDespensa}
         </div>
       )}
-      {noHecha && <NoLaHice mealType={meal.mealType} {...noHecha} idioma={idioma} />}
+      {noHecha && <NoLaHice mealType={meal.mealType} {...noHecha} conCambieAlgo={!!hoy} idioma={idioma} />}
     </ModalShell>
   );
 }

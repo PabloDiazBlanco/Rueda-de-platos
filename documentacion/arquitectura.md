@@ -241,7 +241,7 @@ despensa.js            stock de la despensa: zonas, menú confirmado, descontar 
                          (resumenDespensaParaIA)
 menu-en-uso.js         menuEnUso: de qué menú abre Compra la lista. Sin imports
 lista-compra-neta.js   necesidadesComida, calcularListaNeta (lista de la compra menos lo que hay)
-comida-real.js         lo comido de verdad («Cambié algo», «No la hice») y lo planificado: lineasComida,
+comida-real.js         lo comido de verdad («Cambié algo», «Comí algo más», «No la hice») y lo planificado: lineasComida,
                          propuestaGramos, comidaReal, registroComida, registroNoHecha, huecoPropuesto,
                          macrosPlanificadas, totalesDiaReal, necesidadesComidaReal; estaHecha, macrosDe y
                          respuestaDe, para leer una marca
@@ -389,7 +389,7 @@ nada:
 | `gimnasio` | entreno-calculo (fechas) |
 | `periodo` | versiones, sincro-sellos (`gana`, `conSello`), sincro-operaciones (los resultados), consentimientos (qué firma toca) |
 | `buzon-avisos` | peso (`fechaISO`, `PESO_FRECUENCIAS`), menu-fechas (`posicionDelDiaPedido`) |
-| `exportacion` | comida-real (`estaHecha`, `respuestaDe`), cuerpo-diario (`puedeSerRecorte`), decisiones (`entradasDecisiones`), entreno-calculo, entreno-ejercicios, entreno-nombres, entreno-plan, i18n, objetivos (`PRESETS_COMIDAS`, solo el orden de las comidas), xlsx, despensa (`despensaVacia`, para una cuenta sin despensa), periodo (`listasDelPeriodo`) |
+| `exportacion` | comida-real (`estaHecha`, `respuestaDe`, `tieneCambios`), cuerpo-diario (`puedeSerRecorte`), decisiones (`entradasDecisiones`), entreno-calculo, entreno-ejercicios, entreno-nombres, entreno-plan, i18n, objetivos (`PRESETS_COMIDAS`, solo el orden de las comidas), xlsx, despensa (`despensaVacia`, para una cuenta sin despensa), periodo (`listasDelPeriodo`) |
 | `xlsx` | zip |
 | `sincro-operaciones` | sincro-sellos |
 | `cuerpo-diario` | versiones, sincro-sellos (`gana`, `conSello`), sincro-operaciones (los resultados) |
@@ -398,7 +398,7 @@ nada:
 | `datos-operaciones` | migraciones, datos-iniciales, objetivos, peso, decisiones, sincro-sellos, sincro-operaciones (los resultados), grupos (`patronesAlDia` y lo que usan las operaciones de los grupos) |
 | `apariencia-operaciones` | avatar (qué muñeco se guarda), datos-operaciones (`editarCampos` y compañía: un campo se edita como los demás de data-v1), inicio-disposicion (`sinVentanasVacias`), sincro-sellos, sincro-operaciones (los resultados) |
 | `menu-operaciones` | sincro-sellos, sincro-operaciones (los resultados), versiones (`exigirVersionConocida`), datos-operaciones (`reiniciarListaEnDatos`: generar y deshacer reinician la lista en la misma operación) |
-| `despensa-operaciones` | sincro-sellos, sincro-operaciones (los resultados), versiones, despensa, macros (`platoSinAlimento`), lista-compra-neta (`necesidadesComida`), comida-real (`necesidadesComidaReal`), datos-operaciones (`quitarAlimento`, que aplica la de dos claves), comidas-meses (marcar y desmarcar en su sitio, desde S5b) |
+| `despensa-operaciones` | sincro-sellos, sincro-operaciones (los resultados), versiones, despensa, macros (`platoSinAlimento`), lista-compra-neta (`necesidadesComida`), comida-real (`necesidadesComidaReal`, `estaHecha`, `tieneCambios`), datos-operaciones (`quitarAlimento`, que aplica la de dos claves), comidas-meses (marcar y desmarcar en su sitio, desde S5b) |
 | `sincro-registro` | sincro-operaciones (`crearRegistro`), cuerpo-diario, datos-operaciones, entreno-operaciones, menu-operaciones, despensa-operaciones, comidas-meses, periodo, apariencia-operaciones |
 | `comidas-meses` | datos-operaciones (`OPERACIONES_COMIDAS`: con data-v1 en la versión 1 se escribe con ellas; `CLAVE_DATOS`, `rutaComida`, `datosNuevos`), versiones, sincro-sellos, sincro-operaciones (los resultados), grupos (`patronesAlDia`) |
 

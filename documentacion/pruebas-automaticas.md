@@ -532,6 +532,8 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
   bandeja del aparato y el dedo están simulados, con su porqué en la cabecera.
 - `no-la-hice.spec.mjs` («No la hice»): una comida «Hecha» en uno pasa a «No comí» en el otro, con lo planificado guardado, la despensa
   devuelta y 0 kcal en los dos; la cena de ayer, sin conexión, con «Comí otra cosa»; las dos en «Descargar mis datos», y quitarla.
+- `comi-algo-mas.spec.mjs` («+ Comí algo más»): se añade en uno, suma, descuenta de la despensa y sale en la descarga; el otro lo encuentra puesto, lo
+  quita y vuelve a la despensa; y la comida de mañana no se puede marcar.
 - `menus-despensa.spec.mjs` (la guía de S4, y la prueba 5 de S2b): generar y confirmar el menú en uno y verlo en el otro;
   la lista de la compra tachada sin conexión que entra en la despensa del otro; «Hecha» en uno que descuenta de la
   despensa del otro y desmarcarla que lo devuelve; un recuento sin conexión que llega a la nube después de un descuento

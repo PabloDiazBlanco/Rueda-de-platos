@@ -457,10 +457,10 @@ function grupoLectores() {
           return comparar(
             { cabecera: CABECERAS.comidasHechas.join(";"), filas: filasComidasHechas(exp).map((f) => f.join(";")).join("\n"), json: canon(exp.datos.comidasCompletadas["2026-12-08"].Cena) },
             {
-              cabecera: "fecha;comida;hecha;kcal;prot_g;grasa_g;carb_g;con_cambios;id_menu;respuesta;semana_menu;dia_menu;kcal_prevista;prot_prevista_g;grasa_prevista_g;carb_prevista_g",
+              cabecera: "fecha;comida;hecha;kcal;prot_g;grasa_g;carb_g;con_cambios;id_menu;respuesta;semana_menu;dia_menu;kcal_prevista;prot_prevista_g;grasa_prevista_g;carb_prevista_g;extras",
               filas: [
-                "2026-12-08;Desayuno;0;0;0;0;0;;;no_comi;;;;;;", "2026-12-08;Comida;0;;;;;;m1;otra_cosa;1;Lunes;600;44.4;4.8;93.6",
-                "2026-12-08;Merienda;0;0;0;0;0;;m1;no_comi;1;Lunes;600;44.4;4.8;93.6", "2026-12-08;Cena;1;320;38.8;4;31.2;0;m1;;1;Lunes;600;44.4;4.8;93.6",
+                "2026-12-08;Desayuno;0;0;0;0;0;;;no_comi;;;;;;;", "2026-12-08;Comida;0;;;;;;m1;otra_cosa;1;Lunes;600;44.4;4.8;93.6;",
+                "2026-12-08;Merienda;0;0;0;0;0;;m1;no_comi;1;Lunes;600;44.4;4.8;93.6;", "2026-12-08;Cena;1;320;38.8;4;31.2;0;m1;;1;Lunes;600;44.4;4.8;93.6;",
               ].join("\n"),
               json: canon(r),
             }
@@ -580,7 +580,7 @@ function grupoDespensa() {
           const exp = construirExportacion({ ahora: 0, datos: { comidasCompletadas: r.estados[KM].comidasCompletadas } });
           return comparar(
             { marca: canon(r.estados[KM].comidasCompletadas[F].Cena), casa: gramos(r.estados[PK]), fila: filasComidasHechas(exp)[0].join(";") },
-            { marca: canon(vieja), casa: "460|600", fila: `${F};Cena;1;320;38.8;4;31.2;0;m1;;;;;;;` }
+            { marca: canon(vieja), casa: "460|600", fila: `${F};Cena;1;320;38.8;4;31.2;0;m1;;;;;;;;` }
           );
         },
       },

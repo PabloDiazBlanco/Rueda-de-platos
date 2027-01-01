@@ -22,7 +22,7 @@
 // y la cena siempre lo llevan, y es lo que se mira en la despensa.
 
 import {
-  test, expect, cuentaEnDosAparatos, irA, boton, filaComida, botonMarcar, cerrarVentana, indicadorGuardado, noCruzarMedianoche,
+  test, expect, cuentaEnDosAparatos, irA, boton, estoyEnLaSemana, filaComida, botonMarcar, cerrarVentana, indicadorGuardado, noCruzarMedianoche,
   leerClave, hoyEnEspana, descargarMisDatos, archivoDelZip, DATOS, LLEGA_EN, AVISO_DESCARTADA, ERRORES_SIN_CONEXION,
 } from "./ayudas-app.mjs";
 
@@ -72,6 +72,8 @@ test("S4: menús y despensa en dos aparatos, con la compra, las comidas hechas y
   await expect(b.getByText("Todavía no has generado ningún menú.", { exact: false })).toBeVisible();
   await boton(a, "Generar menú (2 semanas)").click();
   await expect(filaComida(a, "Desayuno")).toBeVisible();
+  // Solo se marca la comida de hoy, y en sábado y domingo el menú nuevo empieza el lunes que viene.
+  await estoyEnLaSemana(a, "Semana 1");
   await expect(filaComida(b, "Desayuno")).toBeVisible({ timeout: LLEGA_EN });
   await expect(boton(b, "Confirmar menú")).toBeVisible();
 
