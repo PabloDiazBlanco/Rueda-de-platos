@@ -6,7 +6,7 @@
 // envío (FCM no tiene emulador; la forma del mensaje la miran las pruebas de functions/), la bandeja de avisos (Chromium sin pantalla no
 // da permiso de notificaciones, así que se apunta lo que se manda enseñar) y el dedo: un toque hecho desde una prueba no deja abrir ni
 // poner delante una ventana, y también se apunta. Que el móvil enseñe uno y abra la app lo prueba una persona.
-import { test, expect, APP, boton, casita, crearCuentaVerificada, entrar, hacerAlta, enLaApp, icono, irA, irAAjuste, salirSinGuardar, estoyEnLaSemana, dejarListaSinConexion, filaComida, campo, noCruzarMedianoche, hoyEnEspana, masDias, nombreDelDia, LLEGA_EN, ABRE_EN } from "./ayudas-app.mjs";
+import { test, expect, APP, boton, casita, crearCuentaVerificada, entrar, hacerAlta, enLaApp, icono, irA, irAAjuste, salirSinGuardar, estoyEnLaSemana, dejarListaSinConexion, filaComida, abrirComida, cambieAlgo, diaDelMenu, campo, noCruzarMedianoche, hoyEnEspana, masDias, nombreDelDia, LLEGA_EN, ABRE_EN } from "./ayudas-app.mjs";
 
 // Lo que llega al aparato cuando functions/buzonAvisos.js manda un aviso.
 const mensaje = (titulo, tag, dia) => ({ from: "1", notification: { title: titulo, body: "Texto", tag }, data: dia ? { tag, dia } : { tag } });
@@ -58,7 +58,7 @@ async function conAvisos(aparato, pagina) {
   return { entregar, ensenados, tocar, llegaYSeToca };
 }
 
-const elDia = (pagina, fecha) => pagina.getByRole("button", { name: new RegExp(`^${nombreDelDia(fecha)}( \\(hoy\\))?$`) });
+const enElDia = (pagina, fecha) => expect(diaDelMenu(pagina)).toHaveText(`${nombreDelDia(fecha)} ${Number(fecha.slice(8))}`, { timeout: LLEGA_EN });
 const enPeso = (pagina) => expect(icono(pagina.getByRole("navigation"), "Peso")).toHaveAttribute("aria-current", "page", { timeout: ABRE_EN });
 const PESAJE = mensaje("Toca pesarse", "recordatorio-pesaje");
 const descongelar = (dia) => mensaje("¿Algo que descongelar?", "aviso-descongelar", dia);
@@ -98,13 +98,13 @@ test("Un aviso sale una sola vez, y al pulsarlo se abre su pantalla", async ({ a
   expect(await ensenados()).toEqual([3, "Toca pesarse|recordatorio-pesaje"]);
   await a.goto(APP + new URL(direccion, baseURL).hash);
   await enLaApp(a);
-  await expect(elDia(a, manana)).toHaveAttribute("aria-pressed", "true");
+  await enElDia(a, manana);
   // La dirección queda limpia: al recargar, el menú se abre en hoy, como siempre.
   expect(new URL(a.url()).search + new URL(a.url()).hash).toBe("?emulador=1");
   await a.reload();
   await enLaApp(a);
   await icono(a, "Menú de hoy").click();
-  await expect(elDia(a, hoyEnEspana())).toHaveAttribute("aria-pressed", "true");
+  await enElDia(a, hoyEnEspana());
 
   // 3. Con la app abierta en un entreno, el de pesaje la pone delante, en el peso. El entreno sigue en su pastilla.
   await irA(a, "Entrenar");
@@ -118,12 +118,12 @@ test("Un aviso sale una sola vez, y al pulsarlo se abre su pantalla", async ({ a
 
   // 4. Con el menú abierto en otro día, el de descongelar lo lleva a mañana.
   await irA(a, "Menú completo");
-  await expect(elDia(a, hoyEnEspana())).toHaveAttribute("aria-pressed", "true");
+  await enElDia(a, hoyEnEspana());
   await llegaYSeToca(descongelar(manana));
-  await expect(elDia(a, manana)).toHaveAttribute("aria-pressed", "true");
+  await enElDia(a, manana);
   // Y uno de hace días, que ya no tiene un mañana que enseñar, a hoy.
   await llegaYSeToca(descongelar(masDias(hoyEnEspana(), -2)));
-  await expect(elDia(a, hoyEnEspana())).toHaveAttribute("aria-pressed", "true");
+  await enElDia(a, hoyEnEspana());
 
   await aparatos.comprobarAlFinal();
 });
@@ -141,7 +141,7 @@ test("Un aviso pulsado con algo a medio escribir espera a que se cierre, y no se
 
   // 1. Mirar una comida no es tener nada a medias: se va al momento.
   await irA(a, "Menú completo");
-  await filaComida(a, "Comida").click();
+  await abrirComida(a, "Comida");
   await llegaYSeToca(PESAJE);
   await enPeso(a);
   //    Con el buscador de apps abierto, tampoco: se va con él, y no se queda tapando la pantalla ni vuelve al volver al inicio.
@@ -159,7 +159,7 @@ test("Un aviso pulsado con algo a medio escribir espera a que se cierre, y no se
   // 2. «Cambié algo» sin guardar: espera, y va al cancelarlo.
   await irA(a, "Menú completo");
   await filaComida(a, "Comida").click();
-  await boton(a, "Cambié algo").click();
+  await cambieAlgo(a).click();
   await boton(a, "No lo comí").first().click();
   await llegaYSeToca(PESAJE);
   await sigueAhi(() => expect(boton(a, "Sí lo comí")).toBeVisible());

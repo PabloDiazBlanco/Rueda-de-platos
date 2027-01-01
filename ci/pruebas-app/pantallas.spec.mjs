@@ -1,10 +1,9 @@
 // Cada pantalla en su sitio (inicio nuevo, parte 1b; documentacion/navegacion.md): Compra, Informes, Perfil, Pasos, Platos, Catálogo y Ayuda,
 // recorridas como lo haría una persona. Lo que hace cada una por dentro lo prueban los demás archivos; aquí, que se llega a todo, que enseña lo
 // suyo y que se vuelve a donde se estaba.
-import { test, expect, crearCuentaVerificada, entrar, hacerAlta, enLaApp, icono, irA, boton, estoyEnLaSemana, noCruzarMedianoche } from "./ayudas-app.mjs";
+import { test, expect, crearCuentaVerificada, entrar, hacerAlta, enLaApp, icono, irA, boton, abrirLaCompra, estoyEnLaSemana, seVeElDia, verDia, noCruzarMedianoche } from "./ayudas-app.mjs";
 
-const jueves = (pagina) => pagina.getByRole("button", { name: /^Jueves( \(hoy\))?$/ });
-const LISTA = "🛒 Lista de la compra";
+const hayMenu = (pagina) => expect(boton(pagina, "Menú nuevo")).toBeVisible({ timeout: 15000 });
 const titulo = (pagina, nombre) => pagina.getByRole("main").getByRole("heading", { name: nombre, exact: true });
 const pestana = (pagina, nombre) => icono(pagina.getByRole("navigation"), nombre);
 const enLaPestana = (pagina, nombre) => expect(pestana(pagina, nombre)).toHaveAttribute("aria-current", "page");
@@ -31,28 +30,26 @@ test("Compra: abre la lista del último menú usado, y al volver el menú está 
   await boton(a, "Ir a Menús").click();
   await enLaPestana(a, "Menús");
 
-  // 2. El Menú completo, por el jueves de la semana 2. Su botón abre esa semana, y al volver sigue en ese jueves.
+  // 2. El Menú completo, por el jueves de la semana 2. Desde «⋯», la lista se abre en esa semana, y al volver sigue en ese jueves.
   await irA(a, "Menú completo");
   await boton(a, "Generar menú (2 semanas)").click();
-  await expect(boton(a, LISTA)).toBeVisible();
+  await hayMenu(a);
   await estoyEnLaSemana(a, "Semana 1");
-  await boton(a, "Semana 2").click();
-  await jueves(a).click();
-  await boton(a, LISTA).click();
+  await verDia(a, "Jueves", 2);
+  await abrirLaCompra(a);
   await enLaPestana(a, "Compra");
   await expect(titulo(a, "Menú completo")).toBeVisible();
   await expect(a.getByText(/^Semana 2 · /)).toBeVisible();
   await expect(a.getByRole("checkbox", { name: "Lavavajillas" })).toBeVisible();
   await expect(boton(a, "Ver la del Menú simple")).toHaveCount(0); // aún no hay
   await boton(a, "← Menú completo").click();
-  await expect(boton(a, "Semana 2")).toHaveAttribute("aria-pressed", "true");
-  await expect(jueves(a)).toHaveAttribute("aria-pressed", "true");
+  await seVeElDia(a, "Jueves", 2);
 
   // 3. Con el simple generado, Compra abre la suya; se puede pasar a la del otro, y esa es la que queda para la próxima vez, también al recargar.
   //    Desde la pestaña, la semana es la de hoy (la 1), no la que se estaba mirando.
   await irA(a, "Menú simple");
   await boton(a, "Generar menú (2 semanas)").click();
-  await expect(boton(a, LISTA)).toBeVisible();
+  await hayMenu(a);
   await pestana(a, "Compra").click();
   await expect(titulo(a, "Menú simple")).toBeVisible();
   await boton(a, "Ver la del Menú completo").click();
@@ -87,11 +84,11 @@ test("Compra: abre la lista del último menú usado, y al volver el menú está 
 
   // 5. Abrir un menú, sin generarlo ni mirar su lista, ya lo deja como el último usado.
   await irA(a, "Menú simple");
-  await expect(boton(a, LISTA)).toBeVisible();
+  await hayMenu(a);
   await pestana(a, "Compra").click();
   await expect(titulo(a, "Menú simple")).toBeVisible();
   await irA(a, "Menú completo");
-  await expect(boton(a, LISTA)).toBeVisible();
+  await hayMenu(a);
   await pestana(a, "Compra").click();
   await expect(titulo(a, "Menú completo")).toBeVisible();
 

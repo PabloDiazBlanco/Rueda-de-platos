@@ -2,7 +2,7 @@
 // cambian los gramos, se quita uno, y lo apuntado llega a la cuenta, a la despensa, al otro aparato (que lo encuentra puesto al reabrir) y a la
 // descarga. Y la comida de otro día no se puede marcar. Las cuentas de kcal y los casos raros, a mano, en validacion/ (comi-algo-mas-pruebas.js).
 import {
-  test, expect, cuentaEnDosAparatos, irA, boton, filaComida, noCruzarMedianoche, estoyEnLaSemana, masDias, nombreDelDia, leerClave, hoyEnEspana,
+  test, expect, cuentaEnDosAparatos, irA, boton, filaComida, abrirComida, abrirLaCompra, cambieAlgo, diaDelMenu, noCruzarMedianoche, estoyEnLaSemana, masDias, nombreDelDia, leerClave, hoyEnEspana,
   claveMesComidas, descargarMisDatos, archivoDelZip, leerCSV, LLEGA_EN, DATOS,
 } from "./ayudas-app.mjs";
 
@@ -22,8 +22,8 @@ test("Comí algo más: se apunta, suma, descuenta de la despensa y se corrige de
   await irA(a, "Menú completo");
   await boton(a, "Generar menú (2 semanas)").click();
   await estoyEnLaSemana(a, "Semana 1");
-  await boton(a, "Confirmar menú").click();
-  await boton(a, "🛒 Lista de la compra").click();
+  await boton(a, "Confirmar").click();
+  await abrirLaCompra(a);
   await a.getByRole("checkbox", { name: ARROZ }).check();
   await expect.poll(enCasa, { timeout: LLEGA_EN }).toBeGreaterThan(0);
   const comprado = await enCasa();
@@ -31,7 +31,7 @@ test("Comí algo más: se apunta, suma, descuenta de la despensa y se corrige de
 
   // 1. A, en la comida de hoy, añade arroz dos veces y quita uno. El buscador no dice que se cambie nada por otra cosa.
   await filaComida(a, "Comida").click();
-  await boton(a, "Cambié algo").click();
+  await cambieAlgo(a).click();
   const antes = await comido(a);
   for (let i = 0; i < 2; i++) {
     await boton(a, "Comí algo más").click();
@@ -46,7 +46,10 @@ test("Comí algo más: se apunta, suma, descuenta de la despensa y se corrige de
   const deMas = arroz.kcal / 2;
   await expect.poll(async () => Math.abs((await comido(a)) - antes - deMas)).toBeLessThanOrEqual(1);
   await boton(a, "Guardar como hecha").click();
-  await expect(boton(a, "Hecha hoy, con cambios")).toBeVisible();
+  // Se ha abierto desde la tarjeta: al guardar se vuelve a ella, ya hecha, con lo de más en su lista.
+  await expect(a.getByText("con cambios", { exact: true })).toBeVisible();
+  await expect(a.getByText("50 g · de más")).toBeVisible();
+  await expect(boton(a, "Deshacer")).toBeVisible();
 
   // 2. En la cuenta: los extras en su campo, sin `cambios`, con las kcal dentro de `macros` y lo planificado como estaba.
   await expect.poll(async () => (await comida())?.extras, { timeout: LLEGA_EN }).toEqual([{ foodId: arroz.id, gramos: 50 }]);
@@ -64,21 +67,22 @@ test("Comí algo más: se apunta, suma, descuenta de la despensa y se corrige de
   // 4. B la reabre y lo encuentra puesto. Lo quita y guarda: vuelve el arroz de más a la despensa, y A deja de verla con cambios.
   await irA(b, "Menú completo");
   await expect(b.getByText("con cambios", { exact: true })).toBeVisible({ timeout: LLEGA_EN });
-  await filaComida(b, "Comida").click();
-  await boton(b, "Cambié algo").click();
+  await abrirComida(b, "Comida");
+  await cambieAlgo(b).click();
   await expect(gramos(b)).toHaveValue("50");
   await boton(b, `Quitar ${ARROZ}`).click();
   await boton(b, "Guardar como hecha").click();
   await expect(boton(b, "Completada hoy")).toBeVisible();
-  await expect(boton(a, "Completada hoy")).toBeVisible({ timeout: LLEGA_EN });
+  await expect(a.getByText("con cambios", { exact: true })).toHaveCount(0, { timeout: LLEGA_EN });
+  await expect(filaComida(a, "Comida")).toHaveAccessibleName(/, Hecha$/);
   await expect.poll(async () => { const r = await comida(); return r.hecha && !("extras" in r); }, { timeout: LLEGA_EN }).toBe(true);
   await expect.poll(enCasa, { timeout: LLEGA_EN }).toBeCloseTo(conExtra + 50, 0);
 
   // 5. La comida de mañana se abre sin «Hecha» ni «Cambié algo», aunque la de hoy esté hecha.
   await b.mouse.click(4, 4);
-  await b.getByRole("button", { name: new RegExp(`^${nombreDelDia(masDias(hoy, 1))}( \\(hoy\\))?$`) }).click();
-  await filaComida(b, "Comida").click();
-  await expect(b.getByText("Total de la comida")).toBeVisible();
+  await boton(b, "El día siguiente").click();
+  await expect(diaDelMenu(b)).toHaveText(new RegExp(`^${nombreDelDia(masDias(hoy, 1))}`));
+  await abrirComida(b, "Comida");
   for (const nombre of ["Completada hoy", "Marcar como completada hoy", "Cambié algo"]) await expect(boton(b, nombre)).toHaveCount(0);
 
   await aparatos.comprobarAlFinal();

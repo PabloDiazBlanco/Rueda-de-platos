@@ -554,12 +554,14 @@ const EN_UNA_CARPETA = {
   "Peso": "Cuerpo", "Sueño": "Cuerpo", "Pasos": "Cuerpo",
 };
 const EN_UNA_TARJETA = {
-  "Menú completo": "Menús", "Menú simple": "Menús", "Macros": "Platos", "Comidas especiales": "Platos", "Limpieza y casa": "Compra",
+  "Macros": "Platos", "Comidas especiales": "Platos", "Limpieza y casa": "Compra",
   "Hidratos": "Macros", "Verduras": "Macros",
   "Nutrición": "Informes", "Entreno": "Informes", "Cruzados": "Informes",
   "Tus datos": "Perfil", "Objetivo y actividad": "Perfil", "Tus objetivos": "Perfil", "Reparto de comidas": "Perfil", "Tus etapas": "Perfil",
   "Compartir la app": "Ayuda",
 };
+// Los dos menús son la misma pestaña: se abre en el último usado, y se pasa de uno a otro con «Completo / Simple», arriba.
+const DEL_MENU = { "Menú completo": "Completo", "Menú simple": "Simple" };
 const literal = (texto) => texto.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 // Un icono del inicio o una pestaña. Su nombre puede llevar más detrás: «Peso, premium», «¿Qué tengo?, hay algo que se acaba».
 export const icono = (contenedor, nombre) => contenedor.getByRole("button", { name: new RegExp(`^${literal(nombre)}(,|$)`) });
@@ -568,6 +570,12 @@ export const abrirCarpeta = (pagina, nombre) => boton(pagina, new RegExp(`^${lit
 
 // `sinGuardar`: en la pantalla de la que se sale hay algo a medias. Se comprueba que la app pregunta, y se sale.
 export async function irA(pagina, pantalla, { sinGuardar = false } = {}) {
+  if (DEL_MENU[pantalla]) {
+    await irA(pagina, "Menús", { sinGuardar });
+    await boton(pagina, DEL_MENU[pantalla]).click();
+    await expect(pagina.getByRole("banner").getByRole("heading", { level: 1, name: pantalla })).toBeVisible();
+    return;
+  }
   const raiz = EN_UNA_TARJETA[pantalla];
   if (raiz) {
     await irA(pagina, raiz, { sinGuardar });
@@ -625,17 +633,55 @@ export function pendientesEnLaCola(pagina) {
   });
 }
 
-// La fila de una comida de hoy en el Menú completo (el día de hoy es el que sale al abrirlo), por su tipo: «Desayuno»,
-// «Comida», «Merienda» o «Cena». Al pulsarla se abre su detalle, con «Marcar como completada hoy».
-export const filaComida = (pagina, tipo) => pagina.getByText(tipo, { exact: true }).first();
+// ---------- El menú ----------
+// La pantalla del menú enseña un día y, de él, una comida en grande (documentacion/menu.md, «Un día a la vez»). Sus vecinas se pintan a los lados, pero no
+// cuentan como botones hasta que se pasa a ellas.
 
-// Contesta a «¿En qué semana estás?» del menú abierto (la ventana de «Cambiar»; el botón «Semana 1» de la pantalla solo enseña esa
-// semana, no cambia la fecha). Una prueba que genera un menú y luego mira el día de hoy tiene que decir «Semana 1»: en sábado y domingo
-// el menú nuevo empieza el lunes que viene y se abre en ese lunes, y la prueba fallaría solo los fines de semana.
+// Una comida del día que se ve, por su tipo («Desayuno», «Comida»...): su círculo en la línea de arriba. Pulsarlo la pone en grande.
+export const filaComida = (pagina, tipo) => pagina.getByRole("group", { name: "Las comidas del día", exact: true }).getByRole("button", { name: new RegExp(`^${literal(tipo)}(,|$)`) });
+// Su detalle, con «Marcar como completada hoy»: se abre tocando lo que lleva.
+export async function abrirComida(pagina, tipo) {
+  await filaComida(pagina, tipo).click();
+  await boton(pagina, `Ver ${tipo} con detalle`).click();
+  await expect(pagina.getByText("Total de la comida")).toBeVisible();
+}
+// «Cambié algo» está en la tarjeta y en el detalle, que va encima.
+export const cambieAlgo = (pagina) => boton(pagina, "Cambié algo").last();
+
+// Una fila de «⋯»: «Compartir», «Lista de la compra», «Volver al menú de antes»...
+export async function enElMenu(pagina, fila) {
+  await boton(pagina, "Más opciones del menú").click();
+  await pagina.getByRole("dialog", { name: "Tu menú", exact: true }).getByRole("button", { name: new RegExp(`^${literal(fila)}`) }).click();
+}
+export const abrirLaCompra = (pagina) => enElMenu(pagina, "Lista de la compra");
+
+// El día que se ve, en grande («Jueves 31»), que es también el botón de la hoja con los catorce.
+export const diaDelMenu = (pagina) => pagina.getByRole("main").getByRole("heading", { level: 2 }).getByRole("button");
+export const seVeHoy = (pagina) => expect(pagina.getByRole("main").getByText(/^Hoy( ·|$)/)).toBeVisible({ timeout: LLEGA_EN });
+const hojaDeDias = (pagina) => pagina.getByRole("dialog", { name: "¿Qué día quieres ver?", exact: true });
+const diaDeLaHoja = (pagina, dia, semana) =>
+  hojaDeDias(pagina).locator("section").filter({ has: pagina.getByRole("heading", { name: new RegExp(`^Semana ${semana}`) }) }).getByRole("button", { name: new RegExp(`^${dia}`) });
+export async function verDia(pagina, dia, semana) {
+  await diaDelMenu(pagina).click();
+  await diaDeLaHoja(pagina, dia, semana).click();
+  await expect(hojaDeDias(pagina)).toHaveCount(0);
+  await expect(diaDelMenu(pagina)).toHaveText(new RegExp(`^${dia}`));
+}
+// Que el que se ve es ese, de esa semana.
+export async function seVeElDia(pagina, dia, semana) {
+  await expect(diaDelMenu(pagina)).toHaveText(new RegExp(`^${dia}`), { timeout: LLEGA_EN });
+  await diaDelMenu(pagina).click();
+  await expect(diaDeLaHoja(pagina, dia, semana)).toHaveAttribute("aria-pressed", "true", { timeout: LLEGA_EN });
+  await pagina.keyboard.press("Escape");
+  await expect(hojaDeDias(pagina)).toHaveCount(0);
+}
+
+// Contesta a «¿En qué semana estás?» del menú abierto, en «⋯» → «Cambiar las fechas». Una prueba que genera un menú y luego mira el día de hoy tiene que decir
+// «Semana 1»: en sábado y domingo el menú nuevo empieza el lunes que viene y se abre en ese lunes, y la prueba fallaría solo los fines de semana.
 export async function estoyEnLaSemana(pagina, respuesta) {
-  await boton(pagina, "Cambiar").click();
+  await enElMenu(pagina, "Cambiar las fechas");
   await pagina.getByRole("button", { name: new RegExp(`^${respuesta} El menú `) }).click();
-  await expect(pagina.getByText("¿En qué semana estás?")).toHaveCount(0);
+  await expect(pagina.getByRole("dialog", { name: "¿En qué semana estás?" })).toHaveCount(0);
 }
 
 // El botón de marcar del detalle de una comida: dice «Marcar como completada hoy», «Completada hoy» o, si se cambió algo, «Hecha hoy, con cambios».

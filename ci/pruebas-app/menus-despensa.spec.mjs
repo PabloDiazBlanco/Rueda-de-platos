@@ -22,7 +22,7 @@
 // y la cena siempre lo llevan, y es lo que se mira en la despensa.
 
 import {
-  test, expect, cuentaEnDosAparatos, irA, boton, estoyEnLaSemana, filaComida, botonMarcar, cerrarVentana, indicadorGuardado, noCruzarMedianoche,
+  test, expect, cuentaEnDosAparatos, irA, boton, estoyEnLaSemana, filaComida, abrirComida, abrirLaCompra, botonMarcar, cerrarVentana, indicadorGuardado, noCruzarMedianoche,
   leerClave, hoyEnEspana, descargarMisDatos, archivoDelZip, DATOS, LLEGA_EN, AVISO_DESCARTADA, ERRORES_SIN_CONEXION,
 } from "./ayudas-app.mjs";
 
@@ -50,7 +50,7 @@ async function gramos(pagina, nombre) {
 
 // Marca o desmarca la comida de hoy de ese tipo en el Menú completo (que tiene que estar abierto).
 async function alternarComida(pagina, tipo, esperado) {
-  await filaComida(pagina, tipo).click();
+  await abrirComida(pagina, tipo);
   await botonMarcar(pagina).click();
   await expect(botonMarcar(pagina)).toHaveText(esperado);
   await cerrarVentana(pagina);
@@ -75,19 +75,18 @@ test("S4: menús y despensa en dos aparatos, con la compra, las comidas hechas y
   // Solo se marca la comida de hoy, y en sábado y domingo el menú nuevo empieza el lunes que viene.
   await estoyEnLaSemana(a, "Semana 1");
   await expect(filaComida(b, "Desayuno")).toBeVisible({ timeout: LLEGA_EN });
-  await expect(boton(b, "Confirmar menú")).toBeVisible();
+  await expect(boton(b, "Confirmar")).toBeVisible();
 
   // 2. A lo confirma, y B lo ve confirmado.
-  await boton(a, "Confirmar menú").click();
-  await expect(boton(a, "Quitar confirmación")).toBeVisible();
-  await expect(b.getByText(/^Menú confirmado/)).toBeVisible({ timeout: LLEGA_EN });
-  await expect(boton(b, "Confirmar menú")).toHaveCount(0);
+  await boton(a, "Confirmar").click();
+  await expect(boton(a, "Confirmar")).toHaveCount(0);
+  await expect(boton(b, "Confirmar")).toHaveCount(0, { timeout: LLEGA_EN });
 
   // 3. B mira la despensa: aún no hay arroz. A, sin conexión, tacha el arroz en la lista de la compra («lo he comprado»).
   await abrirDespensa(b);
   await expect(b.getByText(ARROZ, { exact: true })).toHaveCount(0);
   await A.conConexion(false);
-  await boton(a, "🛒 Lista de la compra").click();
+  await abrirLaCompra(a);
   await a.getByRole("checkbox", { name: ARROZ }).check();
   await expect(a.getByText(/^1 de \d+ comprados$/)).toBeVisible();
   await expect(indicadorGuardado(a)).toHaveText("Se guardará al volver la conexión", { timeout: LLEGA_EN });
@@ -163,7 +162,6 @@ test("S4: menús y despensa en dos aparatos, con la compra, las comidas hechas y
 
 test("S2b, prueba 5: la lista de la compra del Menú simple tachada desde los dos, y con un menú nuevo generado en el otro", async ({ aparatos }) => {
   const { cuenta, A, a, b } = await cuentaEnDosAparatos(aparatos);
-  const lista = boton(a, "🛒 Lista de la compra");
   // «N de M marcados», arriba de la lista abierta.
   const marcados = (pagina) => pagina.getByText(/^\d+ de \d+ marcados$/);
   const filas = (pagina) => pagina.getByRole("checkbox");
@@ -175,9 +173,8 @@ test("S2b, prueba 5: la lista de la compra del Menú simple tachada desde los do
   await irA(a, "Menú simple");
   await irA(b, "Menú simple");
   await boton(a, "Generar menú (2 semanas)").click();
-  await expect(lista).toBeVisible({ timeout: LLEGA_EN });
-  await expect(boton(b, "🛒 Lista de la compra")).toBeVisible({ timeout: LLEGA_EN });
-  for (const pagina of [a, b]) await boton(pagina, "🛒 Lista de la compra").click();
+  for (const pagina of [a, b]) await expect(filaComida(pagina, "Comida")).toBeVisible({ timeout: LLEGA_EN });
+  for (const pagina of [a, b]) await abrirLaCompra(pagina);
   await expect(marcados(a)).toHaveText(/^0 de \d+ marcados$/);
 
   // 2. A tacha dos filas: B pasa a 2 sin recargar. B tacha otra: A pasa a 3.
@@ -199,12 +196,12 @@ test("S2b, prueba 5: la lista de la compra del Menú simple tachada desde los do
   await expect(marcados(a)).toHaveText(/^4 de \d+ marcados$/);
   await expect(indicadorGuardado(a)).toHaveText("Se guardará al volver la conexión", { timeout: LLEGA_EN });
   await boton(b, "← Menú simple").click();
-  await boton(b, "Generar otro menú").click();
+  await boton(b, "Menú nuevo").click();
   await expect.poll(async () => (await listaEnElEmulador())?.generadoEn, {
     timeout: LLEGA_EN,
     message: "el menú nuevo de B no ha llegado a la nube",
   }).not.toBe(antes);
-  await boton(b, "🛒 Lista de la compra").click();
+  await abrirLaCompra(b);
   await expect(marcados(b)).toHaveText(/^0 de \d+ marcados$/);
   await A.conConexion(true);
   await expect(a.getByText(AVISO_DESCARTADA)).toBeVisible({ timeout: LLEGA_EN });
