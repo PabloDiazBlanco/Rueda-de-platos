@@ -37,7 +37,7 @@ function relleno(valor, min, max) {
 // El número del sitio que se ha tocado. El clic de un lector de pantalla o de un programa no lo dice (`detail` 0): vale el de la bola escondida.
 function dondeSeToca(e, limites) {
   const linea = e.currentTarget;
-  if (e.detail === 0) return Number(linea.value);
+  if (e.type === "click" && e.detail === 0) return Number(linea.value);
   const { left, width } = linea.getBoundingClientRect();
   const parte = entre((e.clientX - left - BOLA / 2) / (width - BOLA), 0, 1);
   return alPaso(limites.min + parte * (limites.max - limites.min), limites);
@@ -49,9 +49,20 @@ function dondeSeToca(e, limites) {
 // - `extremos`: los dos textos de debajo, `["1 · Muy fácil", "10 · Al límite"]`.
 // - `empiezaEn`: desde dónde se mueve con el teclado si está sin contestar; si no se dice, el medio.
 export function LineaArrastrable({ valor = null, onCambio, min, max, paso = 1, empiezaEn, etiqueta, decir, extremos, idioma }) {
-  const alTocar = useRef(null);
+  const alTocar = useRef(undefined); // lo que había al posar el dedo o pulsar en ella; `undefined`, si no se está tocando
   const sinContestar = valor === null;
   const leido = decir || ((n) => numeroEditable(n, idioma, decimalesDe(paso)));
+  // Tocar donde espera la bola escondida no la mueve (y en algún navegador, puede que tampoco tocar en otro sitio), así que no hay aviso de ningún
+  // cambio; pero sí es una respuesta: la del sitio tocado, que la bola no se ve. Cuenta solo si se ha pulsado aquí, no al soltar encima lo de otro sitio.
+  function alSoltar(e) {
+    if (sinContestar && alTocar.current !== undefined && e.button === 0) onCambio(dondeSeToca(e, { min, max, paso }));
+    alTocar.current = undefined;
+  }
+  // El dedo que baja la página pasando por encima la mueve al posarse. Cuando el navegador ve que era para bajar, quita el toque: vuelve lo de antes.
+  function alQuitarse() {
+    if (alTocar.current !== undefined && alTocar.current !== valor) onCambio(alTocar.current);
+    alTocar.current = undefined;
+  }
   return (
     <div>
       <style>{ESTILOS}</style>
@@ -60,12 +71,9 @@ export function LineaArrastrable({ valor = null, onCambio, min, max, paso = 1, e
         min={min} max={max} step={paso} value={valor ?? empiezaEn ?? elMedio({ min, max, paso })}
         aria-label={etiqueta} aria-valuetext={sinContestar ? t(idioma, "piezas.sinContestar") : leido(valor)}
         onChange={(e) => onCambio(Number(e.target.value))}
-        // Tocar donde espera la bola escondida no la mueve (y en algún navegador, puede que tampoco tocar en otro sitio), así que no hay aviso de
-        // ningún cambio; pero sí es una respuesta: la del sitio tocado, que la bola no se ve.
+        // El clic es para los lectores de pantalla: con el dedo, Chrome no lo manda en una línea así, y por eso lo demás se mira al soltar.
         onClick={(e) => { if (sinContestar) onCambio(dondeSeToca(e, { min, max, paso })); }}
-        // El dedo que baja la página pasando por encima la mueve al posarse. Cuando el navegador ve que era para bajar, quita el toque: vuelve lo de antes.
-        onPointerDown={() => { alTocar.current = valor; }}
-        onPointerCancel={() => { if (alTocar.current !== valor) onCambio(alTocar.current); }}
+        onPointerDown={() => { alTocar.current = valor; }} onPointerUp={alSoltar} onPointerCancel={alQuitarse}
         style={{ "--relleno": relleno(valor, min, max) }}
       />
       {extremos && (

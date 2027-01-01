@@ -95,6 +95,19 @@ const casosPintados = [
     })).avisos;
     return { alPrincipio: await tocando(14), dosTercios: await tocando(214), pasada: await tocando(327) };
   }, { alPrincipio: "1", dosTercios: "7", pasada: "10" }),
+  // Con el dedo, Chrome no manda ningún clic. 164 es el centro de la línea de 328 px: el 5,5. Soltar encima lo que se pulsó fuera, o el botón derecho, nada.
+  caso("Con el dedo también contesta, sin clic; soltar encima algo que se pulsó en otro sitio, no", async () => {
+    const { LineaArrastrable } = await traer("ui/comun/linea.jsx");
+    const con = async (tipos, button = 0) => (await conPieza(LineaArrastrable, ESFUERZO, null, async (caja) => {
+      caja.style.width = "328px";
+      const linea = caja.querySelector("input");
+      for (const tipo of tipos) linea.dispatchEvent(new PointerEvent(tipo, { bubbles: true, button, clientX: linea.getBoundingClientRect().left + 164 }));
+      await unMomento();
+      return {};
+    })).avisos;
+    const toque = ["pointerdown", "pointerup"];
+    return { dedo: await con(toque), deFuera: await con(["pointerup"]), derecho: await con(toque, 2), bajando: await con(["pointerdown", "pointercancel", "pointerup"]) };
+  }, { dedo: "5.5", deFuera: "", derecho: "", bajando: "" }),
   // El dedo se posa (8) y el navegador ve que era para bajar la página: vuelve a estar sin contestar.
   caso("Bajar la página pasando el dedo por la línea no contesta por la persona", async () => {
     const { LineaArrastrable } = await traer("ui/comun/linea.jsx");
