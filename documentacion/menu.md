@@ -142,8 +142,8 @@ más es ya la versión 2 (la fecha del menú no lo ha necesitado: va dentro de c
   en las comidas con cambios (`totalesDiaReal`). La despensa descuenta lo comido de verdad.
   - **Solo en la comida de hoy** (`esLaComidaDeHoy`): la de otro día se mira y se ajusta, pero sale sin «Hecha» ni «Cambié algo». Antes salían
     en todas y marcaban siempre hoy, así que con la comida del jueves hecha la del viernes decía «Completada hoy». Con la fecha del menú, hoy es
-    un solo día de los catorce, o ninguno si aún no ha empezado o ya ha acabado (entonces no se puede marcar nada hasta repetirlo o
-    corregir la fecha). Sin fecha, es el día de la semana, en las dos semanas: las dos enseñan lo marcado hoy. Si «Cambié algo» se abre antes de medianoche y se guarda después,
+    un solo día de los catorce, o ninguno si aún no ha empezado o ya ha acabado (entonces ninguna se puede dar por hecha hasta repetirlo o
+    corregir la fecha; «No la hice» sí sale, y no recomienda «Cambié algo», que ahí no está). Sin fecha, es el día de la semana, en las dos semanas: las dos enseñan lo marcado hoy. Si «Cambié algo» se abre antes de medianoche y se guarda después,
     queda en el día en que se abrió.
 - **«+ Comí algo más»**, dentro de «Cambié algo»: abre el buscador de siempre (solo el catálogo propio) y añade un alimento de más, con sus gramos
   (de partida, los de su carpeta: no sustituye a nada, no hay kcal que igualar) y «Quitar». Pueden ser varios, y el mismo dos veces. Se guarda en `extras:
@@ -331,6 +331,10 @@ lo pasó a «X veces» no vuelve a poner el patrón.
 - «Comí algo más» y las copias viejas: una copia de la app de antes de `extras` que vuelva a guardar esa comida (con «Hecha», «Cambié algo» o «No la
   hice») los pierde, porque el registro se sustituye entero. Aceptado. Si solo la mira, no pasa nada: las kcal del día en Informes le salen bien (van en
   `macros`), aunque en el menú le enseña las del plan si no había otro cambio.
+- «Comí algo más» y un menú nuevo el mismo día: la comida sale «Completada hoy», pero «Cambié algo» se abre vacío, porque lo guardado es de una comida
+  del menú anterior. Guardar lo sustituye entero, también lo de más. Con `cambios` es lógico (dependen del plato); conservar los `extras` está sin decidir.
+- La frase de debajo de la lista de «Cambié algo» («la cantidad que te proponemos da más o menos las mismas kcal») solo vale para lo que se cambia por
+  otra cosa: en un alimento de más, la cantidad es la de partida de su carpeta.
 - La fecha del menú: la que se pone sola es una suposición (quien genera un jueves para la semana siguiente tiene que cambiarla); generar en
   fin de semana quita de la vista el menú que aún se usa sábado y domingo («Deshacer» lo recupera, pero quita el nuevo); cambiar la fecha no rehace el `fechaMenu` de lo ya
   marcado; y un menú repetido conserva las raciones de hace dos semanas, aunque hayan cambiado los objetivos, y su `planificado` parte de ellas.
