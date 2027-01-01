@@ -88,23 +88,19 @@ test("Atrás: una ventana, una pantalla cada vez, y al final se sale; al recarga
   await entrar(a, cuenta);
   await hacerAlta(a);
 
-  // 1. Tres pasos, con una ventana encima. La flecha dice a dónde vuelve cada una.
+  // 1. Dos pasos, con una ventana encima. La flecha dice a dónde vuelve.
   const hastaProteinas = async () => {
-    await irA(a, "Platos");
-    await a.getByRole("button", { name: /^Macros/ }).click();
-    await a.getByRole("button", { name: /^Proteínas/ }).click();
-    await expect(boton(a, "← Macros")).toBeVisible();
+    await irA(a, "Proteínas");
+    await expect(boton(a, "← Tus platos")).toBeVisible();
   };
   await hastaProteinas();
-  await boton(a, "Añadir proteína").click();
-  await expect(boton(a, "Guardar")).toBeVisible();
+  await boton(a, "Añadir").click();
+  await expect(boton(a, "Listo")).toBeVisible();
   await atras(a);
-  await expect(boton(a, "Guardar")).toHaveCount(0);
-  await expect(boton(a, "← Macros")).toBeVisible();
+  await expect(boton(a, "Listo")).toHaveCount(0);
+  await expect(boton(a, "← Tus platos")).toBeVisible();
   await atras(a);
-  await expect(boton(a, "← Platos")).toBeVisible();
-  await atras(a);
-  await expect(a.getByRole("button", { name: /^Macros/ })).toBeVisible();
+  await expect(boton(a, "Hidratos")).toBeVisible();
   await expect(a.getByRole("button", { name: /^← / })).toHaveCount(0);
   await atras(a);
   await enLaBase(a);
@@ -112,8 +108,8 @@ test("Atrás: una ventana, una pantalla cada vez, y al final se sale; al recarga
 
   // 2. La flecha hace lo mismo. La casita vuelve al inicio de golpe, y una carpeta abierta se cierra con «atrás», sin salir de él.
   await hastaProteinas();
-  await boton(a, "← Macros").click();
-  await expect(boton(a, "← Platos")).toBeVisible();
+  await boton(a, "← Tus platos").click();
+  await expect(boton(a, "Hidratos")).toBeVisible();
   await casita(a).click();
   await enLaBase(a);
   await abrirCarpeta(a, "Nutrición");
@@ -123,14 +119,12 @@ test("Atrás: una ventana, una pantalla cada vez, y al final se sale; al recarga
   await enLaBase(a);
 
   // 3. Escape cierra una ventana, pero no sale de la pantalla.
-  await irA(a, "Platos");
-  await a.getByRole("button", { name: /^Macros/ }).click();
-  await a.getByRole("button", { name: /^Proteínas/ }).click();
-  await boton(a, "Añadir proteína").click();
+  await irA(a, "Proteínas");
+  await boton(a, "Añadir").click();
   await a.keyboard.press("Escape");
-  await expect(boton(a, "Guardar")).toHaveCount(0);
+  await expect(boton(a, "Listo")).toHaveCount(0);
   await a.keyboard.press("Escape");
-  await expect(boton(a, "← Macros")).toBeVisible();
+  await expect(boton(a, "← Tus platos")).toBeVisible();
 
   // 4. Un aviso pulsado olvida lo recorrido: detrás queda solo el inicio.
   await a.evaluate(() => {

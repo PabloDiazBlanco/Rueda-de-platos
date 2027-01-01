@@ -1,9 +1,8 @@
 // ---------- ui/pantallas/nutricion.jsx ----------
 // Las pantallas de Nutrición: los menús, la compra, la despensa, los platos y el catálogo. Cómo funciona la tabla, en ui/pantallas.jsx.
 import React from "react";
-import { Utensils, Package, CalendarDays, Layers, Camera, ListChecks } from "lucide-react";
+import { CalendarDays, ListChecks } from "lucide-react";
 import { t } from "i18n";
-import { CATEGORY_META, MACRO_CATS, ESPECIALES_CATS } from "../comun/categorias.js";
 import { BigCardGrid } from "../comun/tarjetas.jsx";
 import { ICONOS, conCandado } from "../marco/navegacion.js";
 import { MenuView } from "../menu/menu-completo.jsx";
@@ -12,19 +11,15 @@ import { CompraView, CompraLimpiezaView } from "../menu/compra.jsx";
 import { DespensaView } from "../despensa/despensa.jsx";
 import { FoodsView } from "../catalogo/alimentos.jsx";
 import { RulesView } from "../catalogo/reglas.jsx";
+import { MesaDePlatos } from "../catalogo/mesa.jsx";
 import { PantallaCategoria, PANTALLAS_CATEGORIA } from "../catalogo/categoria.jsx";
 import { PremiumRequiredNotice } from "../premium/premium.jsx";
 import { SuggestMealsView } from "../premium/que-cocino.jsx";
 
-const tarjetasDe = (categorias, idioma) => categorias.map((key) => {
-  const { labelKey, icon, color } = CATEGORY_META[key];
-  return { key, label: t(idioma, labelKey), icon, color };
-});
-
 // Una por categoría de platos: proteina, carbo, verdura, grasa, desayuno, media_manana, merienda, cerrado y especial.
 const deCategorias = Object.fromEntries(Object.keys(PANTALLAS_CATEGORIA).map((categoria) => [
   categoria,
-  ({ data, idioma, catalogo }) => <PantallaCategoria categoria={categoria} data={data} catalogo={catalogo} idioma={idioma} />,
+  ({ data, idioma, catalogo, params, empezar }) => <PantallaCategoria categoria={categoria} data={data} catalogo={catalogo} params={params} empezar={empezar} idioma={idioma} />,
 ]));
 
 export const PANTALLAS_NUTRICION = {
@@ -96,39 +91,14 @@ export const PANTALLAS_NUTRICION = {
     <DespensaView data={data} despensa={despensa} idioma={idioma} onIrACocinar={() => entrar("cocinar")} />
   ),
 
-  // Platos: lo que puede salir en los menús.
-  "config-root": ({ idioma, entrar, premium }) => (
-    <BigCardGrid
-      onSelect={entrar}
-      cards={[
-        { key: "macros-root", label: t(idioma, "nav.macros"), desc: t(idioma, "nav.macros.desc"), icon: Utensils, color: "var(--green)" },
-        { key: "especiales-root", label: t(idioma, "nav.comidasEspeciales"), desc: t(idioma, "nav.comidasEspeciales.desc"), icon: Package, color: "var(--rust)" },
-        { key: "combos", label: t(idioma, "nav.combinaciones"), desc: t(idioma, "nav.combinaciones.desc"), icon: Layers, color: "var(--olive)" },
-        { key: "cocinar", label: t(idioma, "nav.queCocino"), desc: t(idioma, "nav.queCocino.descTuyo"), icon: Camera, color: "var(--rust)", candado: conCandado(ICONOS["que-cocino"], premium) && t(idioma, "inicio.esPremium") },
-      ]}
-    />
-  ),
-
-  "macros-root": ({ idioma, entrar }) => (
-    <BigCardGrid onSelect={entrar} cards={tarjetasDe(MACRO_CATS, idioma)} />
-  ),
-
-  "especiales-root": ({ idioma, entrar }) => (
-    <BigCardGrid onSelect={entrar} cards={tarjetasDe(ESPECIALES_CATS, idioma)} />
+  // Platos: lo que puede salir en los menús, con la mesa puesta.
+  "config-root": ({ data, idioma, catalogo, entrar, premium }) => (
+    <MesaDePlatos data={data} catalogo={catalogo} entrar={entrar} candado={conCandado(ICONOS["que-cocino"], premium) && t(idioma, "inicio.esPremium")} idioma={idioma} />
   ),
 
   ...deCategorias,
 
-  combos: ({ data, idioma, catalogo }) => (
-    <RulesView
-      rules={data.rules || []}
-      ingredients={data.ingredients}
-      onEdit={(rule) => catalogo.setEditingRule({ mode: "edit", rule })}
-      onNew={() => catalogo.setEditingRule({ mode: "new" })}
-      onDelete={(rule) => catalogo.setConfirmDeleteRule(rule)}
-      idioma={idioma}
-    />
-  ),
+  combos: ({ data, idioma, catalogo }) => <RulesView data={data} catalogo={catalogo} idioma={idioma} />,
 
   // «¿Qué cocino?»: la pantalla premium de sugerencias, o su aviso para quien no tiene premium.
   cocinar: ({ data, idioma, entrar, premium, catalogo, despensa }) => (premium.active ? (

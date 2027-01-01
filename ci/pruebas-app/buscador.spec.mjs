@@ -171,7 +171,7 @@ test("«kilos» lleva a cambiar la unidad, y «atrás» al inicio; lo que más s
   await seccion(a, "Cuerpo").nth(2).click();
   await expect(titulo(a)).toHaveText("Pasos");
   await irA(a, "Platos");
-  await expect(titulo(a)).toHaveText("Platos");
+  await expect(titulo(a)).toHaveText("Tus platos");
   await casita(a).click();
   const fila = async () => {
     await deslizar(a);

@@ -8,9 +8,10 @@
 // - S1b, prueba 5 (la que nunca se hizo): las estrellas de los informes, de un aparato al otro y sin conexión.
 
 import {
-  test, expect, cuentaEnDosAparatos, darPremium, irA, boton, botonIcono, indicadorGuardado, leerClave, hoyEnEspana,
+  test, expect, cuentaEnDosAparatos, darPremium, irA, boton, indicadorGuardado, leerClave, hoyEnEspana,
   noCruzarMedianoche, DATOS, LLEGA_EN, AVISO_DESCARTADA, ERRORES_SIN_CONEXION, contestarFuncion,
 } from "./ayudas-app.mjs";
+import { numero } from "./ayudas-platos.mjs";
 
 const SE_GUARDARA = "Se guardará al volver la conexión";
 
@@ -126,29 +127,29 @@ test("S2b, prueba 9 (premium): «¿Qué cocino?» → «Guardar como plato cerra
   expect(pedidos[0].otrosIngredientes).toBe("huevos y arroz");
 
   // 2. «Guardar como plato cerrado» abre el editor con el nombre y las tres filas del catálogo (la sal no lo es). Cambiar
-  //    los gramos de una fila cambia solo esa, y la papelera de otra quita solo esa (antes de arreglarlo, cambiaban y se
+  //    los gramos de una fila cambia solo esa, y «quitar» en otra quita solo esa (antes de arreglarlo, cambiaban y se
   //    iban todas a la vez).
   await boton(a, "Guardar como plato cerrado").click();
-  await expect(a.getByPlaceholder("Ej: Salmón")).toHaveValue("Huevos con arroz y tomate");
-  const gramos = a.getByPlaceholder("g", { exact: true });
+  const hoja = a.getByRole("dialog", { name: "Huevos con arroz y tomate" });
+  await expect(hoja).toBeVisible();
+  const gramos = hoja.getByRole("textbox", { name: /^Gramos de / });
   await expect(gramos).toHaveCount(3);
   await gramos.nth(0).fill("150");
   await expect(gramos.nth(1)).toHaveValue("80");
   await expect(gramos.nth(2)).toHaveValue("100");
-  await botonIcono(gramos.nth(1).locator("xpath=.."), "trash2").click();
+  await hoja.getByRole("button", { name: /^Quitar ./ }).nth(1).click();
   await expect(gramos).toHaveCount(2);
   await expect(gramos.nth(0)).toHaveValue("150");
   await expect(gramos.nth(1)).toHaveValue("100");
 
   // 3. Guardar: la cuenta no tenía grupo de platos cerrados, y este plato lo crea (antes, el botón no hacía nada). El plato
   //    sale en Platos cerrados de A y de B sin recargar, y en el emulador con sus dos filas.
-  await boton(a, "Guardar").click();
-  await expect(a.getByPlaceholder("Ej: Salmón")).toBeHidden();
+  await boton(a, "Listo").click();
+  await expect(boton(a, "Listo")).toHaveCount(0);
   for (const pagina of [a, b]) {
-    await irA(pagina, "Comidas especiales", { sinGuardar: pagina === a }); // en A, las recetas siguen en pantalla, y pedirlas otra vez gasta cuota
-    await boton(pagina, "Platos cerrados").click();
+    await irA(pagina, "Platos cerrados", { sinGuardar: pagina === a }); // en A, las recetas siguen en pantalla, y pedirlas otra vez gasta cuota
     await expect(pagina.getByText("Huevos con arroz y tomate", { exact: true })).toBeVisible({ timeout: LLEGA_EN });
-    await expect(pagina.getByText("Grupo · 1× cada 2 semanas", { exact: true })).toBeVisible();
+    await expect(numero(pagina, "Cuántas veces salen")).toHaveValue("1");
   }
   await expect.poll(async () => {
     const datos = (await leerClave(cuenta.uid, DATOS)) || {};
@@ -157,7 +158,7 @@ test("S2b, prueba 9 (premium): «¿Qué cocino?» → «Guardar como plato cerra
   }, { timeout: LLEGA_EN }).toEqual({ grupo: "b_cerrados", gramos: [150, 100] });
 
   // 4. El paso 3 de la prueba 11 de los grupos: con el grupo ya creado, otro plato desde «¿Qué cocino?» va a ese mismo
-  //    grupo («nunca dos grupos de cerrados»). En A y en B, una sola tarjeta con los dos platos; en el emulador, un solo
+  //    grupo («nunca dos grupos de cerrados»). En A y en B, los dos platos en la misma lista; en el emulador, un solo
   //    grupo de cerrados y los dos platos en él. (Sin esto, crear otro grupo cada vez pasaba en verde: revisión de 15b-3b,
   //    M1.)
   await irA(a, "¿Qué cocino?");
@@ -165,15 +166,14 @@ test("S2b, prueba 9 (premium): «¿Qué cocino?» → «Guardar como plato cerra
   await boton(a, "¿Qué puedo cocinar?").click();
   await expect.poll(() => pedidos.length, { timeout: LLEGA_EN }).toBe(2);
   await boton(a, "Guardar como plato cerrado").click();
+  await a.getByRole("button", { name: /^Nombre/ }).click();
   await a.getByPlaceholder("Ej: Salmón").fill("Segundo plato cerrado");
-  await boton(a, "Guardar").click();
-  await expect(a.getByPlaceholder("Ej: Salmón")).toBeHidden();
+  await boton(a, "Listo").click();
+  await expect(boton(a, "Listo")).toHaveCount(0);
   for (const pagina of [a, b]) {
-    await irA(pagina, "Comidas especiales", { sinGuardar: pagina === a }); // en A, las recetas siguen en pantalla, y pedirlas otra vez gasta cuota
-    await boton(pagina, "Platos cerrados").click();
-    // Con dos grupos, cada plato saldría dos veces (una por tarjeta): primero se espera a que llegue, y después se cuenta.
+    await irA(pagina, "Platos cerrados", { sinGuardar: pagina === a }); // en A, las recetas siguen en pantalla, y pedirlas otra vez gasta cuota
+    // Con dos grupos, el segundo plato no saldría (la pantalla enseña el primero, como el menú): primero se espera a que llegue, y después se cuenta.
     await expect(pagina.getByText("Segundo plato cerrado", { exact: true }).first()).toBeVisible({ timeout: LLEGA_EN });
-    await expect(pagina.getByText("Grupo · 1× cada 2 semanas", { exact: true }), "un solo grupo de platos cerrados").toHaveCount(1);
     for (const plato of ["Huevos con arroz y tomate", "Segundo plato cerrado"]) {
       await expect(pagina.getByText(plato, { exact: true }), `«${plato}», una vez`).toHaveCount(1);
     }

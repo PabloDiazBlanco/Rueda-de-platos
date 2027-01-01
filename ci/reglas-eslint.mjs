@@ -275,7 +275,7 @@ function reglaDeColores(coloresTema, queMarca) {
               context.report({
                 node: nodo,
                 message:
-                  "Color escrito a mano («{{color}}») que no está en el tema: en ui/ los colores van como variables (Shell, ui/marco/cabecera.jsx; dibujos: ui/despensa/tema.js, ui/entreno/gimnasio-tema.js, ui/inicio/tema.js). Si es de la paleta, añádelo al tema.",
+                  "Color escrito a mano («{{color}}») que no está en el tema: en ui/ los colores van como variables (Shell, ui/marco/cabecera.jsx; dibujos: ui/despensa/tema.js, ui/entreno/gimnasio-tema.js, ui/inicio/tema.js, ui/catalogo/tema.js). Si es de la paleta, añádelo al tema.",
                 data: { color },
               });
             }

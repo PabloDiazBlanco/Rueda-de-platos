@@ -1,628 +1,268 @@
 // ---------- ui/catalogo/platos.jsx ----------
-// Configuración de comidas: tarjetas de ingredientes y bloques, y los modales para crearlos,
-// editarlos, borrarlos o cambiar su frecuencia. El editor de un grupo de proteína y su aviso de borrar están en
-// ui/catalogo/grupo.jsx (diseño 14, grupos del catálogo).
-import React, { useState, useRef } from "react";
-import { Plus, Trash2, Pencil, AlertCircle, Link2 } from "lucide-react";
-import { composedMacros, filasSinAlimento, fmt } from "macros";
+// La hoja de un plato (boceto 44): crearlo o cambiarlo. Qué enseña y qué se guarda, sin React, en logica/platos.js («La ficha de un plato»); quién la abre y
+// quién lo guarda, ui/catalogo/modales.jsx. Aquí están también el aviso de quitarlo.
+//
+// A diferencia de lo que se toca en la lista, la hoja se guarda con «Listo»: se cambian varias cosas a la vez, y cerrarla sin más deja todo como estaba.
+import React, { useEffect, useRef, useState } from "react";
+import { ChevronRight, Plus } from "lucide-react";
+import { composedMacros, filasSinAlimento, getFood } from "macros";
 import { uid } from "comun";
+import { VECES_MIN } from "grupos";
+import { abrirFicha, comidasAproximadas, comoSeCuenta, conVecesDeSemana, deCadaCuantas, grupoDeLaFicha, platoDeLaFicha, platosDelReparto, seCompone, topesDeSemana, HUECOS } from "platos";
 import { t } from "i18n";
-import { CATEGORY_META } from "../comun/categorias.js";
-import { ModalShell, Field, inputStyle, ModalBtn, IconBtn } from "../comun/modal.jsx";
-import { useHaCambiado } from "../comun/a-medias.js";
+import { HojaInferior, CabeceraHoja } from "../comun/hoja.jsx";
+import { Fila, FilaDato, FilaOpciones, Grupo } from "../comun/filas.jsx";
+import { MasMenos } from "../comun/mas-menos.jsx";
+import { BotonPrincipal, BotonSecundario, BotonTexto } from "../comun/botones.jsx";
+import { ElegirAlimento } from "../comun/elegir-alimento.jsx";
+import { ModalShell, ModalBtn, inputStyle } from "../comun/modal.jsx";
 import { MacroPill } from "../comun/tarjetas.jsx";
+import { useHaCambiado } from "../comun/a-medias.js";
 import { FUENTE_TEXTO } from "../estilos.js";
-import { tienePatron, lineaDelGrupo, numeroDelPlato, platosDelGrupo, totalesDeLaSemana, esNumeroDeVeces, TOPE_SEMANA } from "grupos";
-import { nombreDeGrupo, lineaDeVeces } from "./grupo.jsx";
+import { nombreCorto } from "../despensa/piezas.jsx";
+import { DibujoAlimento, alimentosDe } from "./dibujos.jsx";
 
-function ruleSummary(ing, idioma) {
-  if (ing.ruleType === "base") return t(idioma, "catalogo.baseDelMenu");
-  if (ing.ruleType === "frecuencia") {
-    const periodo = ing.freqPeriodo === "ciclo" ? t(idioma, "catalogo.cada2Semanas") : t(idioma, "catalogo.porSemana");
-    return t(idioma, "catalogo.vecesXPeriodo", { n: ing.freqCantidad, periodo });
-  }
-  if (ing.ruleType === "probabilidad") return t(idioma, "catalogo.probabilidadPct", { n: ing.probabilidad });
-  return "";
-}
+const GRAMOS_MAX = 2000;
+// El margen en negativo agranda lo que se toca sin separar las líneas.
+const enlace = { padding: "12px 6px", margin: "-12px -4px", border: "none", background: "none", font: "inherit", fontWeight: 700, color: "var(--green)" };
 
-// Un plato que lleva un alimento que ya no está en el catálogo: sus calorías son solo las del resto.
-function FaltaAlimento({ data, plato, idioma }) {
-  if (!data || !filasSinAlimento(data, plato)) return null;
+// ---------- Lo de arriba: el dibujo, el nombre y las kcal ----------
+// Las kcal y los macros de lo que hay puesto ahora mismo, aún sin guardar.
+function Macros({ macros, idioma }) {
+  const de = (clave, valor, macro) => <MacroPill label={t(idioma, "macro.letra." + clave)} value={Math.round(valor)} color={`var(--macro-${macro}-texto)`} bg={`var(--macro-${macro}-suave)`} />;
   return (
-    <span style={{ fontFamily: FUENTE_TEXTO, fontSize: 11, fontWeight: 700, color: "var(--rust)", display: "inline-flex", alignItems: "center", gap: 4 }}>
-      <AlertCircle size={11} /> {t(idioma, "plato.faltaAlimento")}
-    </span>
-  );
-}
-
-export function IngredientCard({ ingredient, data, onEdit, onDelete, extraNote, idioma }) {
-  const meta = CATEGORY_META[ingredient.category];
-  const m = data ? composedMacros(data, ingredient, 1) : null;
-  return (
-    <div
-      style={{
-        background: "var(--card)",
-        border: "1px solid var(--line)",
-        borderRadius: 10,
-        padding: "14px 14px 12px",
-        position: "relative",
-        boxShadow: "0 1px 2px rgba(0,0,0,0.04)",
-      }}
-    >
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
-        <div style={{ fontSize: 15, lineHeight: 1.3 }}>
-          {ingredient.name}
-          {ingredient.cantidad && (
-            <span style={{ fontFamily: FUENTE_TEXTO, fontSize: 11.5, color: "var(--ink-soft)", display: "block", marginTop: 2 }}>
-              {ingredient.cantidad}
-            </span>
-          )}
-        </div>
-        <div style={{ display: "flex", gap: 4, flexShrink: 0 }}>
-          <IconBtn onClick={onEdit}><Pencil size={13} /></IconBtn>
-          <IconBtn onClick={onDelete}><Trash2 size={13} /></IconBtn>
-        </div>
-      </div>
-      <div
-        style={{
-          fontFamily: FUENTE_TEXTO,
-          fontSize: 11.5,
-          fontWeight: 700,
-          color: meta.color,
-          background: meta.bg,
-          display: "inline-block",
-          padding: "3px 9px",
-          borderRadius: 20,
-          marginTop: 10,
-        }}
-      >
-        {ruleSummary(ingredient, idioma)}
-      </div>
-
-      {m ? (
-        <div style={{ marginTop: 9 }}>
-          <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 10, color: "var(--ink-soft)", marginBottom: 4 }}>
-            {t(idioma, "catalogo.unaRacion", { g: m.gramos })}
-          </div>
-          <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
-            <MacroPill label="kcal" value={fmt(m.kcal)} color="var(--rust)" bg="var(--rust-soft)" />
-            <MacroPill label={t(idioma, "macro.letra.prot")} value={fmt(m.prot)} color="var(--macro-prot-texto)" bg="var(--macro-prot-suave)" />
-            <MacroPill label={t(idioma, "macro.letra.grasa")} value={fmt(m.fat)} color="var(--macro-grasa-texto)" bg="var(--macro-grasa-suave)" />
-            <MacroPill label={t(idioma, "macro.letra.carb")} value={fmt(m.carb)} color="var(--macro-carb-texto)" bg="var(--macro-carb-suave)" />
-          </div>
-        </div>
-      ) : (
-        <div style={{
-          fontFamily: FUENTE_TEXTO, fontSize: 10.5,
-          color: "var(--ink-soft)", marginTop: 9, display: "flex", alignItems: "center", gap: 4,
-        }}>
-          <AlertCircle size={11} /> {t(idioma, "catalogo.sinEnlazar")}
-        </div>
-      )}
-
-      <FaltaAlimento data={data} plato={ingredient} idioma={idioma} />
-
-      {extraNote && (
-        <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 11, color: "var(--ink-soft)", marginTop: 8 }}>
-          {extraNote}
-        </div>
-      )}
+    <div style={{ display: "flex", flexWrap: "wrap", gap: 5, marginTop: 7 }}>
+      <MacroPill label={Math.round(macros.kcal)} value="kcal" color="var(--ink)" bg="var(--paper)" />
+      {de("prot", macros.prot, "prot")}{de("grasa", macros.fat, "grasa")}{de("carb", macros.carb, "carb")}
     </div>
   );
 }
 
-// La tarjeta de un grupo: la etiqueta de su frecuencia y una línea que dice lo que hace el menú (lineaDelGrupo, logica/grupos.js;
-// ningún grupo enseña ya su `distribucion`, decisión de Pablo D4). De proteína: lápiz (su editor, `onEditGroup`) y papelera
-// (`onDeleteGroup`), y en cada plato su número (D3: «peso 3» o, con patrón, «2 y 1»; «—» si le faltan). El de platos cerrados:
-// el lápiz de sus veces (`onEditFrequency`), sin papelera (no se borra, D7), cada plato con su %, y sin su botón «Añadir al
-// grupo» (la pantalla tiene «Añadir plato cerrado», D2): el botón solo sale con `onAddMember`.
-export function BlockCard({ block, data, members, onEditMember, onDeleteMember, onAddMember, onEditFrequency, onEditGroup, onDeleteGroup, showProbabilities, idioma }) {
-  const esCerrado = block.category === "cerrado";
-  const semanal = !esCerrado && tienePatron(block);
-  const linea = lineaDelGrupo(block, data ? data.ingredients : members);
-  const numeroDe = (m) => {
-    const n = numeroDelPlato(block, m);
-    if (!("semanas" in n)) return t(idioma, "catalogo.grupo.peso", { n: n.peso });
-    return n.semanas ? t(idioma, "catalogo.grupo.semanas", { a: n.semanas[0], b: n.semanas[1] }) : "—";
-  };
-  const editar = onEditGroup || onEditFrequency;
+function Cabecera({ ficha, compuesto, data, onElegir, idioma }) {
+  const borrador = compuesto ? { composicion: ficha.composicion } : { foodId: ficha.foodId, gramos: ficha.gramos };
+  const food = compuesto ? null : getFood(data, ficha.foodId);
+  const macros = composedMacros(data, borrador, 1);
+  // El nombre del alimento, solo si no es el del plato: «Pollo» lleva «Pechuga de pollo (cruda)».
+  const deDonde = food && food.name === ficha.nombre ? t(idioma, "platos.ficha.delCatalogo") : food && food.name;
   return (
-    <div
-      style={{
-        gridColumn: "1 / -1",
-        background: "var(--card)",
-        border: "1.5px dashed var(--line)",
-        borderRadius: 10,
-        padding: "14px 16px",
-      }}
+    <CabeceraHoja
+      titulo={ficha.nombre.trim() || t(idioma, "platos.ficha.nuevo")}
+      dibujo={<div style={{ display: "grid", placeItems: "center", width: 88, height: 88, borderRadius: "50%", background: "var(--paper)" }}><DibujoAlimento food={alimentosDe(data, borrador)[0] || null} tamano={60} /></div>}
     >
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
-        <div style={{ fontSize: 15 }}>{nombreDeGrupo(block, idioma)}</div>
-        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-          <div
-            style={{
-              fontFamily: FUENTE_TEXTO,
-              fontSize: 11.5,
-              fontWeight: 700,
-              color: "var(--mustard-dark)",
-              background: "var(--mustard-soft)",
-              padding: "3px 9px",
-              borderRadius: 20,
-            }}
-          >
-            {semanal ? t(idioma, "catalogo.grupoSemanal") : t(idioma, "catalogo.grupoFrecuencia", { n: block.cicloFrecuencia })}
-          </div>
-          {editar && <IconBtn onClick={() => editar(block)}><Pencil size={11} /></IconBtn>}
-          {onDeleteGroup && <IconBtn onClick={() => onDeleteGroup(block)}><Trash2 size={11} /></IconBtn>}
-        </div>
-      </div>
-      <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 12, color: "var(--ink-soft)", margin: "8px 0 12px 0" }}>
-        {t(idioma, `catalogo.grupo.linea.${linea}`, { n: block.cicloFrecuencia })}
-      </div>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-        {members.map((m) => (
-          <div
-            key={m.id}
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 8,
-              background: "var(--paper)",
-              border: "1px solid var(--line)",
-              borderRadius: 8,
-              padding: "7px 10px",
-              fontSize: 13,
-            }}
-          >
-            <span>{m.name}</span>
-            {(() => {
-              const mm = data ? composedMacros(data, m, 1) : null;
-              return mm ? (
-                <span style={{ fontFamily: FUENTE_TEXTO, fontSize: 10.5, color: "var(--ink-soft)" }}>
-                  {mm.gramos} g · {fmt(mm.kcal)} kcal
+      {!compuesto && (
+        <span style={{ fontSize: 13.5 }}>
+          {deDonde || t(idioma, "platos.ficha.sinAlimento")} ·{" "}
+          <button type="button" onClick={onElegir} style={enlace}>{t(idioma, food ? "platos.cambiar" : "platos.ficha.elegir")}</button>
+        </span>
+      )}
+      {macros && <Macros macros={macros} idioma={idioma} />}
+    </CabeceraHoja>
+  );
+}
+
+// ---------- Las filas ----------
+// Un texto que casi nunca se cambia (el nombre, la nota): una fila que, al tocarla, se vuelve una casilla.
+function FilaEscrita({ titulo, ayuda, valor, onCambio, placeholder, abierta, idioma }) {
+  const [escribiendo, setEscribiendo] = useState(!!abierta);
+  if (escribiendo) {
+    return (
+      <Fila style={{ padding: "10px 0" }}>
+        <label style={{ display: "block", fontWeight: 700 }}>
+          {titulo}
+          <input
+            autoFocus value={valor} onChange={(e) => onCambio(e.target.value)} placeholder={placeholder} enterKeyHint="done"
+            onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} style={{ ...inputStyle, minHeight: 44, marginTop: 6, fontSize: 16 }}
+          />
+        </label>
+      </Fila>
+    );
+  }
+  return (
+    <Fila>
+      <button type="button" onClick={() => setEscribiendo(true)} style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", minHeight: 58, padding: "8px 0", border: "none", background: "none", font: "inherit", color: "inherit", textAlign: "left" }}>
+        <span style={{ flex: "0 1 auto", minWidth: "4em" }}>
+          <span style={{ fontWeight: 700 }}>{titulo}</span>
+          {ayuda && <span style={{ display: "block", marginTop: 2, fontSize: 12.5, color: "var(--ink-soft)" }}>{ayuda}</span>}
+        </span>
+        <span style={{ flex: "1 1 0", minWidth: 0, textAlign: "right", fontSize: 14, color: "var(--ink-soft)", overflowWrap: "anywhere" }}>{valor || t(idioma, "platos.anadir")}</span>
+        <ChevronRight size={17} color="var(--ink-soft)" aria-hidden="true" style={{ flexShrink: 0 }} />
+      </button>
+    </Fila>
+  );
+}
+
+const Numero = ({ titulo, ayuda, ...resto }) => <FilaDato destacada titulo={titulo} ayuda={ayuda}><MasMenos etiqueta={titulo} {...resto} /></FilaDato>;
+
+// Lo que lleva un plato completo (un desayuno, un plato cerrado): sus alimentos con sus gramos.
+function Composicion({ ficha, data, poner, onElegir, idioma }) {
+  const cambiarFila = (id, gramos) => poner({ composicion: ficha.composicion.map((f) => (f.id === id ? { ...f, gramos } : f)) });
+  const quitarFila = (id) => poner({ composicion: ficha.composicion.filter((f) => f.id !== id) });
+  return (
+    <Grupo sinCaja rotulo={t(idioma, "platos.ficha.loQueLleva")} pie={filasSinAlimento(data, ficha) ? t(idioma, "plato.faltaAlimentoAyuda") : null}>
+      {ficha.composicion.map((fila) => {
+        const food = getFood(data, fila.foodId);
+        const nombre = food ? nombreCorto(food.name) : t(idioma, "plato.faltaAlimento");
+        const gramos = Number(fila.gramos) || null;
+        return (
+          <FilaDato
+            key={fila.id} icono={<DibujoAlimento food={food} tamano={34} />} titulo={nombre}
+            ayuda={
+              <>
+                {food && gramos ? `${Math.round((food.kcal * gramos) / 100)} kcal` : ""}
+                <span style={{ display: "flex", gap: 20, marginTop: 7, paddingBottom: 3 }}>
+                  <button type="button" onClick={() => onElegir(fila.id)} aria-label={t(idioma, "platos.ficha.cambiarDe", { nombre })} style={enlace}>{t(idioma, "platos.cambiar")}</button>
+                  <button type="button" onClick={() => quitarFila(fila.id)} aria-label={t(idioma, "platos.ficha.quitarDe", { nombre })} style={{ ...enlace, color: "var(--rust)" }}>{t(idioma, "platos.ficha.quitar")}</button>
                 </span>
-              ) : null;
-            })()}
-            <FaltaAlimento data={data} plato={m} idioma={idioma} />
-            {(showProbabilities || !esCerrado) && (
-              <span style={{ fontFamily: FUENTE_TEXTO, fontSize: 11, color: "var(--mustard-dark)", fontWeight: 700 }}>
-                {showProbabilities ? `${m.probabilidad}%` : numeroDe(m)}
-              </span>
-            )}
-            <IconBtn onClick={() => onEditMember(m)}><Pencil size={11} /></IconBtn>
-            <IconBtn onClick={() => onDeleteMember(m)}><Trash2 size={11} /></IconBtn>
-          </div>
-        ))}
-        {onAddMember && <button
-          onClick={onAddMember}
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 6,
-            border: "1px dashed var(--line)",
-            background: "transparent",
-            borderRadius: 8,
-            padding: "7px 10px",
-            fontSize: 12.5,
-            color: "var(--ink-soft)",
-            fontFamily: FUENTE_TEXTO,
-          }}
-        >
-          <Plus size={12} /> {t(idioma, "catalogo.anadirAlGrupo")}
-        </button>}
-      </div>
-    </div>
+              </>
+            }
+          >
+            <MasMenos valor={gramos} onCambio={(n) => cambiarFila(fila.id, n)} min={1} max={GRAMOS_MAX} paso={5} decimales={1} empiezaEn={100} unidad="g" etiqueta={t(idioma, "platos.ficha.gramosDe", { nombre })} idioma={idioma} />
+          </FilaDato>
+        );
+      })}
+      <Fila style={{ padding: "4px 0" }}>
+        <BotonTexto holgado onClick={() => onElegir(uid())}><Plus size={14} strokeWidth={3} aria-hidden="true" /> {t(idioma, "platos.ficha.anadirAlimento")}</BotonTexto>
+      </Fila>
+    </Grupo>
   );
 }
 
-const CAMPOS_EDITOR_INGREDIENTE = [
-  "id", "name", "category", "ruleType", "active", "cantidad", "composicion", "foodId", "gramos", "peso", "blockId",
-  "freqCantidad", "freqPeriodo", "probabilidad", "vecesSemanas",
-];
+const enComidas = (n, idioma) => (n > 1 ? t(idioma, "platos.ficha.comidas.varias", { n }) : t(idioma, n ? "platos.ficha.comidas.una" : "platos.ficha.comidas.ninguna"));
 
-// Un número escrito en un campo del editor: entero ≥ 0 (las veces de cada semana) o número ≥ 0 (un peso); null si no lo es.
-const enteroDe = (texto) => (String(texto).trim() === "" || !esNumeroDeVeces(Number(texto)) ? null : Number(texto));
-const pesoDe = (texto) => {
-  if (String(texto).trim() === "") return null;
-  const n = Number(texto);
-  return Number.isFinite(n) && n >= 0 ? n : null;
-};
-const textoDe = (x) => (x === undefined || x === null ? "" : String(x));
-
-export function EditModal({ state, foods = [], blocks = [], ingredients = [], onClose, onSave, idioma }) {
-  const { mode, category, blockId } = state;
-  const existing = state.ingredient;
-  const [name, setName] = useState(existing ? existing.name : "");
-  const [ruleType, setRuleType] = useState(existing ? existing.ruleType : (blockId ? "bloque_miembro" : ["carbo", "verdura", "grasa", "desayuno", "media_manana", "merienda"].includes(category) ? "probabilidad" : "frecuencia"));
-  const [freqCantidad, setFreqCantidad] = useState(existing?.freqCantidad ?? 1);
-  const [freqPeriodo, setFreqPeriodo] = useState(existing?.freqPeriodo ?? "semana");
-  const [probabilidad, setProbabilidad] = useState(existing?.probabilidad ?? 25);
-  const [cantidad, setCantidad] = useState(existing?.cantidad ?? "");
-  const [foodId, setFoodId] = useState(existing?.foodId ?? "");
-  const [gramos, setGramos] = useState(existing?.gramos ?? "");
-  // Cada fila de la composición se cambia y se quita por su id, así que la que llega sin él (las de «¿Qué cocino?» →
-  // «Guardar como plato cerrado», ui/premium/que-cocino.jsx, y las que se guardaron así antes) recibe uno al abrir: sin
-  // él, cambiar los gramos de una fila los cambiaba en todas, y quitar una las quitaba todas. Los ids inventados aquí se
-  // apuntan (`idsInventados`) para que guardar sin cambiar nada un plato que se guardó así no mande nada (ver
-  // `composicionAGuardar`).
-  const idsInventados = useRef(null);
-  if (!idsInventados.current) idsInventados.current = new Set();
-  const [composicion, setComposicion] = useState(() => {
-    if (!existing?.composicion) return [];
-    return existing.composicion.map((c) => {
-      if (c.id) return { ...c };
-      const id = uid();
-      idsInventados.current.add(id);
-      return { ...c, id };
-    });
-  });
-
-  const isBlockMember = category === "cerrado" || !!blockId;
-  // Un plato de un grupo de proteína (diseño 14): su peso (grupo «X veces») o sus dos números (grupo «Distinto cada
-  // semana»). Lleva siempre las dos cosas, se vean o no (un plato nuevo, peso 1 y 1 y 1, decisión de Pablo D6): así, si
-  // otro aparato cambia la frecuencia del grupo a la vez, el plato sale igualmente; y uno que ya las tenía las conserva
-  // (si no, se borrarían al guardar y no se recuperarían al cambiar de frecuencia).
-  const grupo = blocks.find((b) => b.id === (blockId || (existing && existing.blockId))) || null;
-  const esPlatoDeProteina = isBlockMember && category !== "cerrado" && !!grupo;
-  const semanalGrupo = esPlatoDeProteina && tienePatron(grupo);
-  const [pesoGrupo, setPesoGrupo] = useState(existing ? textoDe(existing.peso) : "1");
-  const [vecesA, setVecesA] = useState(existing ? textoDe(existing.vecesSemanas && existing.vecesSemanas[0]) : "1");
-  const [vecesB, setVecesB] = useState(existing ? textoDe(existing.vecesSemanas && existing.vecesSemanas[1]) : "1");
-  // Con patrón, los dos números son obligatorios y el total de cada semana del grupo (con los demás platos) no pasa de 14,
-  // como en el editor del grupo. Un peso vacío se puede dejar (cuenta 0); uno escrito tiene que valer.
-  const numerosPlato = [enteroDe(vecesA), enteroDe(vecesB)];
-  const otros = esPlatoDeProteina ? platosDelGrupo(ingredients, grupo.id).filter((p) => !existing || p.id !== existing.id).map((p) => p.vecesSemanas) : [];
-  const totalesGrupo = totalesDeLaSemana([...otros, numerosPlato]);
-  const avisoGrupo = !esPlatoDeProteina ? null
-    : semanalGrupo && numerosPlato.some((n) => n === null) ? "grupoModal.faltanNumerosPlato"
-      : semanalGrupo && (totalesGrupo[0] > TOPE_SEMANA || totalesGrupo[1] > TOPE_SEMANA) ? "grupoModal.tope"
-        : !semanalGrupo && String(pesoGrupo).trim() !== "" && pesoDe(pesoGrupo) === null ? "grupoModal.pesoMal" : null;
-  // Desayuno, media mañana, merienda y platos cerrados son "platos completos": se componen
-  // sumando varios alimentos de la base de datos, en vez de enlazar uno solo directamente.
-  const usesComposition = category === "desayuno" || category === "media_manana" || category === "merienda" || (isBlockMember && category === "cerrado");
-  const selectedFood = foods.find((f) => f.id === foodId) || null;
-
-  function addComposRow() {
-    setComposicion((rows) => [...rows, { id: uid(), foodId: "", gramos: "" }]);
-  }
-  function updateComposRow(id, patch) {
-    setComposicion((rows) => rows.map((r) => (r.id === id ? { ...r, ...patch } : r)));
-  }
-  function removeComposRow(id) {
-    setComposicion((rows) => rows.filter((r) => r.id !== id));
-  }
-  const composTotal = composicion.reduce((acc, row) => {
-    const f = foods.find((ff) => ff.id === row.foodId);
-    if (!f || !row.gramos) return acc;
-    const factor = Number(row.gramos) / 100;
-    return { kcal: acc.kcal + f.kcal * factor, prot: acc.prot + f.prot * factor, fat: acc.fat + f.fat * factor, carb: acc.carb + f.carb * factor };
-  }, { kcal: 0, prot: 0, fat: 0, carb: 0 });
-
-  // Vista previa en vivo de los macros de una ración, para comprobar que los gramos cuadran
-  // antes de guardar, sin tener que ir al menú a verificarlo.
-  const preview = selectedFood && gramos
-    ? {
-        kcal: (selectedFood.kcal * Number(gramos)) / 100,
-        prot: (selectedFood.prot * Number(gramos)) / 100,
-        fat: (selectedFood.fat * Number(gramos)) / 100,
-        carb: (selectedFood.carb * Number(gramos)) / 100,
-      }
-    : null;
-
-  // Los campos que maneja este editor: los pone o los deja fuera según el tipo de ingrediente (una composición o un
-  // alimento con sus gramos, una frecuencia o una probabilidad), así que el ingrediente se rehace con ellos. Lo que no
-  // conoce (un campo de una versión más nueva de la app) se copia tal cual: desde R4 (S2b) se manda solo lo cambiado
-  // (ui/estado/catalogo.js), y un campo que faltara aquí se borraría.
-  //
-  // El id: el del ingrediente que se edita o, si no lo tiene, uno nuevo. Que haya `existing` no basta: «Guardar como
-  // plato cerrado» abre este editor para crear (modo "new") con el nombre y la composición ya puestos, pero sin id, y
-  // sin id la operación de crearlo no se puede hacer (logica/datos-operaciones.js, opGuardarEnCatalogo).
-  //
-  // La composición: las filas completas, cada una con su id. Al editar, si solo se distingue de la que se abrió en los
-  // ids que ha inventado este editor (mismos alimentos y gramos, en el mismo orden), se guarda la de antes tal cual:
-  // guardar sin cambiar nada no crea ninguna operación (R4) y un cambio de esa composición hecho en otro aparato no se
-  // pisa. Si se cambia algo, las filas se guardan ya con su id.
-  function composicionAGuardar() {
-    const filas = composicion.filter((c) => c.foodId && c.gramos).map((c) => ({ id: c.id, foodId: c.foodId, gramos: Number(c.gramos) }));
-    const previa = mode === "edit" && Array.isArray(existing?.composicion) ? existing.composicion : null;
-    const igual = (fila, antes) =>
-      (idsInventados.current.has(fila.id) ? !antes.id : fila.id === antes.id) &&
-      fila.foodId === antes.foodId && fila.gramos === Number(antes.gramos);
-    if (previa && previa.length === filas.length && filas.every((f, i) => igual(f, previa[i] || {}))) return previa;
-    return filas;
-  }
-
-  function handleSave() {
-    if (!name.trim() || avisoGrupo) return;
-    const ajenos = {};
-    Object.keys(existing || {}).forEach((k) => {
-      if (!CAMPOS_EDITOR_INGREDIENTE.includes(k)) ajenos[k] = existing[k];
-    });
-    const ing = {
-      ...ajenos,
-      id: existing && existing.id ? existing.id : uid(),
-      name: name.trim(),
-      category,
-      ruleType: isBlockMember ? "bloque_miembro" : ruleType,
-      active: true,
-      cantidad: cantidad.trim() || undefined,
-      ...(usesComposition
-        ? { composicion: composicionAGuardar() }
-        : { foodId: foodId || undefined, gramos: gramos ? Number(gramos) : undefined }),
-      ...(existing?.peso !== undefined ? { peso: existing.peso } : {}),
-      ...(existing?.vecesSemanas !== undefined ? { vecesSemanas: existing.vecesSemanas } : {}),
-      ...(blockId ? { blockId } : existing?.blockId ? { blockId: existing.blockId } : {}),
-    };
-    if (esPlatoDeProteina) {
-      // Lo escrito si vale; si no (un campo que no se ve), lo que tenía, y en uno nuevo, peso 1 y 1 y 1. Un peso que se ve
-      // y se deja vacío es 0, lo que enseña la tarjeta («peso 0»), salvo en un plato que ya venía sin peso, que se queda sin
-      // él (también cuenta 0, y así guardar sin tocar nada no manda nada). Ronda 1 de la revisión del código, S1.
-      const pe = pesoDe(pesoGrupo);
-      const vacioQueSeVe = !semanalGrupo && String(pesoGrupo).trim() === "";
-      if (pe !== null) ing.peso = pe;
-      else if (vacioQueSeVe && (!existing || existing.peso !== undefined)) ing.peso = 0;
-      else if (!existing) ing.peso = 1;
-      if (numerosPlato[0] !== null && numerosPlato[1] !== null) ing.vecesSemanas = numerosPlato;
-      else if (!existing) ing.vecesSemanas = [1, 1];
-    }
-    if (!isBlockMember && ruleType === "frecuencia") {
-      ing.freqCantidad = Number(freqCantidad);
-      ing.freqPeriodo = freqPeriodo;
-    }
-    if ((!isBlockMember && ruleType === "probabilidad") || (isBlockMember && category === "cerrado")) {
-      ing.probabilidad = Number(probabilidad);
-    }
-    onSave(ing);
-  }
-
-  const hayCambios = useHaCambiado([
-    name, ruleType, freqCantidad, freqPeriodo, probabilidad, cantidad, foodId, gramos, composicion, pesoGrupo, vecesA, vecesB,
-  ]);
+// Cuánto sale: en %, por veces, o dentro de su grupo. Cada uno, con las mismas piezas que la lista.
+function EnReparto({ ficha, abierta, data, poner, idioma }) {
+  const comidas = comidasAproximadas(data, abierta.category, ficha.parte);
+  const otros = platosDelReparto(data, abierta.category).filter((p) => !abierta.ingredient || p.id !== abierta.ingredient.id);
   return (
-    <ModalShell onClose={onClose} hayCambios={hayCambios} title={mode === "new" ? t(idioma, "editModal.tituloNuevo") : t(idioma, "editModal.tituloEditar")}>
-      <Field label={t(idioma, "editModal.nombre")}>
-        <input
-          autoFocus
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          style={inputStyle}
-          placeholder={t(idioma, "editModal.nombrePlaceholder")}
+    <Numero
+      titulo={t(idioma, "platos.ficha.cuantoSale")} ayuda={comidas === null ? t(idioma, "platos.ficha.losDemas") : enComidas(comidas, idioma)}
+      valor={ficha.parte} onCambio={(parte) => poner({ parte })} min={otros.length ? 0 : 100} max={100} paso={5} unidad="%" idioma={idioma}
+    />
+  );
+}
+function PorVeces({ ficha, abierta, poner, idioma }) {
+  const esBase = ficha.regla === "base";
+  return (
+    <>
+      {abierta.category === "proteina" && (
+        <FilaOpciones
+          titulo={<b>{t(idioma, "platos.ficha.comoSale")}</b>} valor={ficha.regla} onCambio={(regla) => poner({ regla })}
+          opciones={[["frecuencia", t(idioma, "platos.ficha.unasVeces")], ["base", t(idioma, "platos.base")]]}
         />
-      </Field>
-
-      {usesComposition ? (
-        <div
-          style={{
-            background: "var(--paper)", border: "1px solid var(--line)", borderRadius: 8,
-            padding: "11px 12px", marginBottom: 12,
-          }}
-        >
-          <div style={{
-            fontFamily: FUENTE_TEXTO, fontSize: 11, fontWeight: 700,
-            color: "var(--green-dark)", textTransform: "uppercase", letterSpacing: 0.5,
-            marginBottom: 9, display: "flex", alignItems: "center", gap: 5,
-          }}>
-            <Link2 size={12} /> {t(idioma, "editModal.ingredientesDelPlato")}
-          </div>
-
-          <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 10 }}>
-            {composicion.map((row) => {
-              const f = foods.find((ff) => ff.id === row.foodId);
-              const rowKcal = f && row.gramos ? fmt((f.kcal * Number(row.gramos)) / 100) : null;
-              return (
-                <div key={row.id} style={{ background: "#fff", border: "1px solid var(--line)", borderRadius: 7, padding: "8px 9px" }}>
-                  <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                    <select
-                      value={row.foodId}
-                      onChange={(e) => updateComposRow(row.id, { foodId: e.target.value })}
-                      style={{ ...inputStyle, flex: 1, minWidth: 0 }}
-                    >
-                      <option value="">{t(idioma, "editModal.elegirAlimento")}</option>
-                      {foods.map((ff) => (
-                        <option key={ff.id} value={ff.id}>{ff.name}</option>
-                      ))}
-                    </select>
-                    <input
-                      type="number"
-                      min={0}
-                      value={row.gramos}
-                      onChange={(e) => updateComposRow(row.id, { gramos: e.target.value })}
-                      placeholder="g"
-                      style={{ ...inputStyle, width: 62, flexShrink: 0 }}
-                    />
-                    <IconBtn onClick={() => removeComposRow(row.id)}><Trash2 size={12} /></IconBtn>
-                  </div>
-                  {row.foodId && !f && (
-                    <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 11, color: "var(--rust)", marginTop: 5 }}>
-                      {t(idioma, "plato.faltaAlimentoAyuda")}
-                    </div>
-                  )}
-                  {rowKcal !== null && (
-                    <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 10.5, color: "var(--ink-soft)", marginTop: 5 }}>
-                      {rowKcal} kcal
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-
-          <button
-            onClick={addComposRow}
-            style={{
-              display: "flex", alignItems: "center", gap: 6, border: "1px dashed var(--line)",
-              background: "transparent", borderRadius: 7, padding: "7px 10px", fontSize: 12.5,
-              color: "var(--ink-soft)", fontFamily: FUENTE_TEXTO, marginBottom: 10,
-            }}
-          >
-            <Plus size={12} /> {t(idioma, "editModal.anadirIngrediente")}
-          </button>
-
-          {composicion.length > 0 ? (
-            <div style={{ display: "flex", gap: 5, flexWrap: "wrap", borderTop: "1px solid var(--line)", paddingTop: 9 }}>
-              <span style={{ fontFamily: FUENTE_TEXTO, fontSize: 10.5, color: "var(--ink-soft)", alignSelf: "center", marginRight: 2 }}>
-                {t(idioma, "editModal.totalDelPlato")}
-              </span>
-              <MacroPill label="kcal" value={fmt(composTotal.kcal)} color="var(--rust)" bg="var(--rust-soft)" />
-              <MacroPill label={t(idioma, "macro.letra.prot")} value={`${fmt(composTotal.prot)} g`} color="var(--macro-prot-texto)" bg="var(--macro-prot-suave)" />
-              <MacroPill label={t(idioma, "macro.letra.grasa")} value={`${fmt(composTotal.fat)} g`} color="var(--macro-grasa-texto)" bg="var(--macro-grasa-suave)" />
-              <MacroPill label={t(idioma, "macro.letra.carb")} value={`${fmt(composTotal.carb)} g`} color="var(--macro-carb-texto)" bg="var(--macro-carb-suave)" />
-            </div>
-          ) : (
-            <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 11, color: "var(--ink-soft)" }}>
-              {t(idioma, "editModal.anadeIngrediente")}
-            </div>
-          )}
-        </div>
-      ) : (
-        <div
-          style={{
-            background: "var(--paper)", border: "1px solid var(--line)", borderRadius: 8,
-            padding: "11px 12px", marginBottom: 12,
-          }}
-        >
-          <div style={{
-            fontFamily: FUENTE_TEXTO, fontSize: 11, fontWeight: 700,
-            color: "var(--green-dark)", textTransform: "uppercase", letterSpacing: 0.5,
-            marginBottom: 8, display: "flex", alignItems: "center", gap: 5,
-          }}>
-            <Link2 size={12} /> {t(idioma, "editModal.datosNutricionales")}
-          </div>
-
-          <Field label={t(idioma, "editModal.alimentoBaseDatos")}>
-            <select value={foodId} onChange={(e) => setFoodId(e.target.value)} style={inputStyle}>
-              <option value="">{t(idioma, "editModal.sinEnlazar")}</option>
-              {foods.map((f) => (
-                <option key={f.id} value={f.id}>{f.name}</option>
-              ))}
-            </select>
-          </Field>
-
-          <Field label={t(idioma, "editModal.gramosPorRacion")}>
-            <input
-              type="number"
-              min={0}
-              value={gramos}
-              onChange={(e) => setGramos(e.target.value)}
-              style={inputStyle}
-              placeholder={t(idioma, "editModal.gramosPlaceholder")}
-            />
-          </Field>
-
-          {preview ? (
-            <div style={{ display: "flex", gap: 5, flexWrap: "wrap", marginTop: 2 }}>
-              <MacroPill label="kcal" value={fmt(preview.kcal)} color="var(--rust)" bg="var(--rust-soft)" />
-              <MacroPill label={t(idioma, "macro.letra.prot")} value={`${fmt(preview.prot)} g`} color="var(--macro-prot-texto)" bg="var(--macro-prot-suave)" />
-              <MacroPill label={t(idioma, "macro.letra.grasa")} value={`${fmt(preview.fat)} g`} color="var(--macro-grasa-texto)" bg="var(--macro-grasa-suave)" />
-              <MacroPill label={t(idioma, "macro.letra.carb")} value={`${fmt(preview.carb)} g`} color="var(--macro-carb-texto)" bg="var(--macro-carb-suave)" />
-            </div>
-          ) : (
-            <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 11, color: "var(--ink-soft)" }}>
-              {t(idioma, "editModal.enlazaAlimento")}
-            </div>
-          )}
-        </div>
       )}
-
-      <Field label={t(idioma, "editModal.notaCantidad")}>
-        <input
-          value={cantidad}
-          onChange={(e) => setCantidad(e.target.value)}
-          style={inputStyle}
-          placeholder={t(idioma, "editModal.notaCantidadPlaceholder")}
+      {esBase && <Fila style={{ padding: "0 0 12px", fontSize: 12.5, lineHeight: 1.45, color: "var(--ink-soft)" }}>{t(idioma, "platos.ficha.baseAyuda")}</Fila>}
+      {!esBase && (
+        <Numero
+          titulo={t(idioma, "platos.ficha.cuantasVeces")} valor={ficha.cantidad} onCambio={(cantidad) => poner({ cantidad })} min={VECES_MIN}
+          max={ficha.periodo === "semana" ? HUECOS / 2 : HUECOS} idioma={idioma}
         />
-      </Field>
-
-      {!isBlockMember && category === "proteina" && (
-        <Field label={t(idioma, "editModal.tipoDeRegla")}>
-          <select value={ruleType} onChange={(e) => setRuleType(e.target.value)} style={inputStyle}>
-            <option value="frecuencia">{t(idioma, "editModal.frecuenciaFija")}</option>
-            <option value="base">{t(idioma, "editModal.baseDelMenuOpcion")}</option>
-          </select>
-        </Field>
       )}
-
-      {!isBlockMember && ruleType === "frecuencia" && (
-        <Field label={t(idioma, "editModal.frecuencia")}>
-          <div style={{ display: "flex", gap: 8 }}>
-            <input
-              type="number"
-              min={1}
-              value={freqCantidad}
-              onChange={(e) => setFreqCantidad(e.target.value)}
-              style={{ ...inputStyle, width: 70 }}
-            />
-            <select value={freqPeriodo} onChange={(e) => setFreqPeriodo(e.target.value)} style={{ ...inputStyle, flex: 1 }}>
-              <option value="semana">{t(idioma, "catalogo.porSemana")}</option>
-              <option value="ciclo">{t(idioma, "catalogo.cada2Semanas")}</option>
-            </select>
-          </div>
-        </Field>
+      {!esBase && (
+        <FilaOpciones
+          titulo={<b>{t(idioma, "platos.ficha.cadaCuanto")}</b>} valor={ficha.periodo} onCambio={(periodo) => poner({ periodo })}
+          opciones={[["semana", t(idioma, "catalogo.porSemana")], ["ciclo", t(idioma, "catalogo.cada2Semanas")]]}
+        />
       )}
+    </>
+  );
+}
+function EnSuGrupo({ ficha, abierta, data, poner, semanal, idioma }) {
+  const grupo = grupoDeLaFicha(abierta, data);
+  if (semanal) {
+    const topes = topesDeSemana(grupo, data.ingredients, { id: abierta.ingredient && abierta.ingredient.id, vecesSemanas: ficha.veces });
+    return ["editModal.vecesUnaSemana", "editModal.vecesLaOtra"].map((titulo, s) => (
+      <Numero
+        key={titulo} titulo={t(idioma, titulo)} valor={ficha.veces ? ficha.veces[s] : null} onCambio={(n) => poner({ veces: conVecesDeSemana(ficha.veces, s, n) })}
+        min={0} max={topes[s]} empiezaEn={Math.min(1, topes[s])} idioma={idioma}
+      />
+    ));
+  }
+  const cuantas = deCadaCuantas(grupo, data.ingredients);
+  return (
+    <Numero
+      titulo={t(idioma, "platos.ficha.enElGrupo")} ayuda={cuantas ? t(idioma, "platos.ficha.masSale") : t(idioma, `catalogo.grupo.linea.${grupo.cicloFrecuencia === 1 ? "unaVez" : "veces"}`)}
+      valor={ficha.peso} onCambio={(peso) => poner({ peso })} min={0} max={99} decimales={2} empiezaEn={1} idioma={idioma}
+    />
+  );
+}
 
-      {!isBlockMember && ruleType === "probabilidad" && (
-        <Field label={t(idioma, "editModal.probabilidadPct")}>
-          <input
-            type="number"
-            min={0}
-            max={100}
-            value={probabilidad}
-            onChange={(e) => setProbabilidad(e.target.value)}
-            style={inputStyle}
-          />
-        </Field>
-      )}
+// ---------- La hoja ----------
+// Al pasar de la ficha a elegir un alimento, y al volver, lo que tenía el foco ya no está: se lleva a lo que se ve ahora.
+function ConFoco({ children }) {
+  const caja = useRef(null);
+  useEffect(() => { if (!caja.current.contains(document.activeElement)) caja.current.focus({ preventScroll: true }); }, []);
+  return <div ref={caja} tabIndex={-1} style={{ outline: "none" }}>{children}</div>;
+}
 
-      {esPlatoDeProteina && !semanalGrupo && (
-        <Field label={t(idioma, "editModal.pesoEnGrupo")}>
-          <input type="number" min={0} value={pesoGrupo} onChange={(e) => setPesoGrupo(e.target.value)} style={inputStyle} />
-          <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 11, color: "var(--ink-soft)", marginTop: 5 }}>
-            {lineaDeVeces(grupo.cicloFrecuencia, idioma)}
-          </div>
-        </Field>
-      )}
+// Qué alimento se está eligiendo: el del plato, o el de una fila de la composición (`fila`, también una que aún no está).
+function Eligiendo({ fila, ficha, data, poner, onVolver, idioma }) {
+  const deLaFila = fila && ficha.composicion.find((f) => f.id === fila);
+  const foodId = fila ? deLaFila && deLaFila.foodId : ficha.foodId;
+  const food = getFood(data, foodId);
+  function elegir(f) {
+    if (!fila) poner({ foodId: f.id, nombre: ficha.nombre || nombreCorto(f.name), gramos: ficha.gramos ?? 100 });
+    else if (deLaFila) poner({ composicion: ficha.composicion.map((x) => (x.id === fila ? { ...x, foodId: f.id } : x)) });
+    else poner({ composicion: [...ficha.composicion, { id: fila, foodId: f.id, gramos: 100 }] });
+    onVolver();
+  }
+  return (
+    <ConFoco>
+      <ElegirAlimento
+        data={data} foodId={food ? food.id : undefined} nombre={food && food.name} onElegir={elegir} onVolver={onVolver} idioma={idioma}
+        titulo={food ? undefined : t(idioma, "platos.ficha.eligeAlimento")} tituloLista={food ? undefined : t(idioma, "platos.ficha.tuCatalogo")}
+      />
+      {!fila && ficha.foodId && <BotonTexto holgado color="var(--rust)" onClick={() => { poner({ foodId: "" }); onVolver(); }}>{t(idioma, "platos.ficha.dejarSin")}</BotonTexto>}
+    </ConFoco>
+  );
+}
 
-      {semanalGrupo && (
+// `state`: lo que se abre (`editing`, ui/estado/catalogo.js). `onSave(plato, ficha)`. `onQuitar`, solo en uno que ya existe.
+export function EditModal({ state: abierta, data, onClose, onSave, onQuitar, idioma }) {
+  const [ficha, setFicha] = useState(() => abrirFicha(abierta, data, uid));
+  const [eligiendo, setEligiendo] = useState(null); // null, o `{ fila }`
+  const hayCambios = useHaCambiado(ficha);
+  const poner = (cambios) => setFicha((antes) => ({ ...antes, ...cambios }));
+  const nuevo = abierta.mode === "new";
+  const compuesto = seCompone(abierta.category);
+  const cuenta = comoSeCuenta(abierta, data);
+  const puede = !!ficha.nombre.trim();
+  const comunes = { ficha, abierta, data, poner, idioma };
+  const titulo = ficha.nombre.trim() || t(idioma, "platos.ficha.nuevo");
+  if (eligiendo) {
+    return (
+      <HojaInferior key="elegir" titulo={titulo} onCerrar={onClose} hayCambios={hayCambios} idioma={idioma}>
+        <Eligiendo fila={eligiendo.fila} onVolver={() => setEligiendo(null)} {...comunes} />
+      </HojaInferior>
+    );
+  }
+  return (
+    <HojaInferior
+      key="ficha" titulo={titulo} onCerrar={onClose} hayCambios={hayCambios} idioma={idioma}
+      cabecera={<Cabecera compuesto={compuesto} onElegir={() => setEligiendo({})} {...comunes} />}
+      pie={
         <div style={{ display: "flex", gap: 10 }}>
-          <div style={{ flex: 1 }}>
-            <Field label={t(idioma, "editModal.vecesUnaSemana")}>
-              <input type="number" min={0} max={TOPE_SEMANA} value={vecesA} onChange={(e) => setVecesA(e.target.value)} style={inputStyle} />
-            </Field>
-          </div>
-          <div style={{ flex: 1 }}>
-            <Field label={t(idioma, "editModal.vecesLaOtra")}>
-              <input type="number" min={0} max={TOPE_SEMANA} value={vecesB} onChange={(e) => setVecesB(e.target.value)} style={inputStyle} />
-            </Field>
-          </div>
+          {onQuitar
+            ? <BotonSecundario relleno peligro onClick={onQuitar} style={{ flex: "1 1 30%" }}>{t(idioma, "platos.quitar")}</BotonSecundario>
+            : <BotonSecundario relleno onClick={onClose} style={{ flex: "1 1 30%" }}>{t(idioma, "common.cancelar")}</BotonSecundario>}
+          <BotonPrincipal disabled={!puede} onClick={() => onSave(platoDeLaFicha(ficha, abierta, data, uid), ficha)} style={{ flex: "2 1 60%" }}>{t(idioma, "platos.listo")}</BotonPrincipal>
         </div>
-      )}
-      {semanalGrupo && (
-        <p style={{ fontFamily: FUENTE_TEXTO, fontSize: 11, color: "var(--ink-soft)", margin: "-4px 0 8px" }}>{t(idioma, "catalogo.grupo.linea.semanal")}</p>
-      )}
-      {avisoGrupo && (
-        <p role="alert" style={{ fontFamily: FUENTE_TEXTO, fontSize: 12, color: "var(--rust)", margin: "0 0 8px" }}>
-          {t(idioma, avisoGrupo, { n: TOPE_SEMANA })}
-        </p>
-      )}
-
-      {isBlockMember && category === "cerrado" && (
-        <Field label={t(idioma, "editModal.probabilidadDentroGrupo")}>
-          <input
-            type="number"
-            min={0}
-            max={100}
-            value={probabilidad}
-            onChange={(e) => setProbabilidad(e.target.value)}
-            style={inputStyle}
+      }
+    >
+      <Grupo sinCaja>
+        <FilaEscrita titulo={t(idioma, "editModal.nombre")} valor={ficha.nombre} onCambio={(nombre) => poner({ nombre })} placeholder={t(idioma, "editModal.nombrePlaceholder")} abierta={nuevo && !ficha.nombre} idioma={idioma} />
+        {!compuesto && (
+          <Numero
+            titulo={t(idioma, "platos.ficha.cantidad")} ayuda={t(idioma, "platos.ficha.unaRacion")} valor={ficha.gramos} onCambio={(gramos) => poner({ gramos })}
+            min={0} max={GRAMOS_MAX} paso={5} decimales={1} empiezaEn={100} unidad="g" idioma={idioma}
           />
-        </Field>
-      )}
-
-      <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 20 }}>
-        <ModalBtn onClick={onClose} variant="ghost">{t(idioma, "common.cancelar")}</ModalBtn>
-        <ModalBtn onClick={handleSave} variant="solid" disabled={!!avisoGrupo}>{t(idioma, "common.guardar")}</ModalBtn>
-      </div>
-    </ModalShell>
+        )}
+        {cuenta === "reparto" && <EnReparto {...comunes} />}
+        {cuenta === "veces" && <PorVeces {...comunes} />}
+        {(cuenta === "peso" || cuenta === "semanal") && <EnSuGrupo semanal={cuenta === "semanal"} {...comunes} />}
+        <FilaEscrita titulo={t(idioma, "platos.ficha.nota")} ayuda={t(idioma, "platos.ficha.notaAyuda")} valor={ficha.nota} onCambio={(nota) => poner({ nota })} placeholder={t(idioma, "editModal.notaCantidadPlaceholder")} idioma={idioma} />
+      </Grupo>
+      {compuesto && <Composicion onElegir={(fila) => setEligiendo({ fila })} {...comunes} />}
+    </HojaInferior>
   );
 }
 
@@ -635,31 +275,6 @@ export function ConfirmModal({ ingredient, onCancel, onConfirm, idioma }) {
       <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 20 }}>
         <ModalBtn onClick={onCancel} variant="ghost">{t(idioma, "common.cancelar")}</ModalBtn>
         <ModalBtn onClick={onConfirm} variant="danger">{t(idioma, "confirmModal.titulo")}</ModalBtn>
-      </div>
-    </ModalShell>
-  );
-}
-
-export function FrequencyModal({ block, onClose, onSave, idioma }) {
-  const [value, setValue] = useState(block.cicloFrecuencia);
-  return (
-    <ModalShell onClose={onClose} hayCambios={String(value) !== String(block.cicloFrecuencia)} title={t(idioma, "frequencyModal.titulo", { nombre: nombreDeGrupo(block, idioma) })}>
-      <Field label={t(idioma, "frequencyModal.vecesCada2Semanas")}>
-        <input
-          type="number"
-          min={1}
-          max={28}
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          style={inputStyle}
-        />
-      </Field>
-      <p style={{ fontFamily: FUENTE_TEXTO, fontSize: 12, color: "var(--ink-soft)", marginTop: -4 }}>
-        {t(idioma, "frequencyModal.ejemplo")}
-      </p>
-      <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 20 }}>
-        <ModalBtn onClick={onClose} variant="ghost">{t(idioma, "common.cancelar")}</ModalBtn>
-        <ModalBtn onClick={() => onSave(Number(value) || 1)} variant="solid">{t(idioma, "common.guardar")}</ModalBtn>
       </div>
     </ModalShell>
   );

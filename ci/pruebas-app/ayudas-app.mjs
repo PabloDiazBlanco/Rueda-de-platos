@@ -554,12 +554,14 @@ const EN_UNA_CARPETA = {
   "Peso": "Cuerpo", "Sueño": "Cuerpo", "Pasos": "Cuerpo",
 };
 const EN_UNA_TARJETA = {
-  "Menú completo": "Menús", "Menú simple": "Menús", "Macros": "Platos", "Comidas especiales": "Platos", "Limpieza y casa": "Compra",
-  "Hidratos": "Macros", "Verduras": "Macros",
+  "Menú completo": "Menús", "Menú simple": "Menús", "Limpieza y casa": "Compra",
+  "Proteínas": "Platos", "Hidratos": "Platos", "Verduras": "Platos", "Platos cerrados": "Platos",
   "Nutrición": "Informes", "Entreno": "Informes", "Cruzados": "Informes",
   "Tus datos": "Perfil", "Objetivo y actividad": "Perfil", "Tus objetivos": "Perfil", "Reparto de comidas": "Perfil", "Tus etapas": "Perfil",
   "Compartir la app": "Ayuda",
 };
+// Lo que dice su botón, si no es el nombre de la pantalla.
+const COMO_SE_LLAMA_ALLI = { "Platos cerrados": "Cerrados" };
 const literal = (texto) => texto.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 // Un icono del inicio o una pestaña. Su nombre puede llevar más detrás: «Peso, premium», «¿Qué tengo?, hay algo que se acaba».
 export const icono = (contenedor, nombre) => contenedor.getByRole("button", { name: new RegExp(`^${literal(nombre)}(,|$)`) });
@@ -571,8 +573,9 @@ export async function irA(pagina, pantalla, { sinGuardar = false } = {}) {
   const raiz = EN_UNA_TARJETA[pantalla];
   if (raiz) {
     await irA(pagina, raiz, { sinGuardar });
-    // El nombre del botón de una tarjeta lleva también su dibujo o su descripción: vale con que contenga el de la pantalla.
-    await pagina.getByRole("main").getByRole("button", { name: new RegExp(literal(pantalla)) }).click();
+    // El nombre del botón de una tarjeta lleva también su dibujo o su descripción: vale con que contenga el de la pantalla. El primero: en
+    // Platos, la parte elegida sale también en la lista de debajo de la mesa.
+    await pagina.getByRole("main").getByRole("button", { name: new RegExp(literal(COMO_SE_LLAMA_ALLI[pantalla] || pantalla)) }).first().click();
     return;
   }
   await enLaApp(pagina);

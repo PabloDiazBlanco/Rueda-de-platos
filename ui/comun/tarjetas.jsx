@@ -1,13 +1,12 @@
 // ---------- ui/comun/tarjetas.jsx ----------
 // Piezas de presentación reutilizadas en muchas pantallas: rejillas de tarjetas,
-// enlaces de vuelta, distintivos de macros y de suma de probabilidades.
+// enlaces de vuelta y distintivos de macros.
 import React from "react";
-import { Plus, AlertCircle, ChevronRight } from "lucide-react";
-import { t } from "i18n";
+import { ChevronRight } from "lucide-react";
 import { FUENTE_TEXTO } from "../estilos.js";
 import { Candado } from "../inicio/icono.jsx";
 
-// Rejilla de tarjetas grandes: las de Menús, Platos, Informes y Perfil, y las categorías dentro de Macros y de Comidas especiales.
+// Rejilla de tarjetas grandes: las de Menús, Informes y Perfil.
 // `candado`: si la tarjeta lo lleva, lo que quiere decir («premium»), que es como se lee en voz alta.
 export function BigCardGrid({ cards, onSelect }) {
   return (
@@ -84,69 +83,5 @@ export function MacroPill({ label, value, color, bg }) {
     >
       {label} {value}
     </span>
-  );
-}
-
-export function ProbabilitySumBadge({ total, idioma }) {
-  const ok = total === 100;
-  return (
-    <div
-      style={{
-        display: "inline-flex",
-        alignItems: "center",
-        gap: 6,
-        fontFamily: FUENTE_TEXTO,
-        fontSize: 12,
-        fontWeight: 600,
-        padding: "6px 12px",
-        borderRadius: 20,
-        marginBottom: 16,
-        background: ok ? "var(--green-soft)" : "var(--rust-soft)",
-        color: ok ? "var(--green-dark)" : "var(--rust)",
-      }}
-    >
-      {!ok && <AlertCircle size={13} />}
-      {t(idioma, "catalogo.sumaActual", { n: total, estado: ok ? t(idioma, "catalogo.correcto") : t(idioma, "catalogo.deberiaSer100") })}
-    </div>
-  );
-}
-
-export function CardGrid({ children }) {
-  return (
-    <div
-      style={{
-        display: "grid",
-        gridTemplateColumns: "repeat(auto-fill, minmax(230px, 1fr))",
-        gap: 14,
-      }}
-    >
-      {children}
-    </div>
-  );
-}
-
-export function AddCard({ label, onClick }) {
-  return (
-    <button
-      onClick={onClick}
-      style={{
-        border: "1.5px dashed var(--line)",
-        background: "transparent",
-        borderRadius: 10,
-        padding: "14px",
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: 6,
-        color: "var(--ink-soft)",
-        fontFamily: FUENTE_TEXTO,
-        fontSize: 12.5,
-        minHeight: 78,
-      }}
-    >
-      <Plus size={18} />
-      {label}
-    </button>
   );
 }

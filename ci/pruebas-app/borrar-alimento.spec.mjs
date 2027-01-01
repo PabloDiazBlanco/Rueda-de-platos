@@ -2,30 +2,10 @@
 // un plato cerrado con dos alimentos y otro con uno solo; cambiarlo por otro con las mismas calorías; no poder quitar el único de un plato; y
 // un plato al que ya le faltaba uno (de antes), que lo dice en el catálogo y en su editor en vez de enseñar un identificador interno.
 import { test, expect, crearCuentaVerificada, entrar, hacerAlta, enLaApp, irA, boton, filaCon, botonIcono, leerClave, escribirClave, DATOS, LLEGA_EN } from "./ayudas-app.mjs";
+import { crearPlatoCerrado, filaPlato } from "./ayudas-platos.mjs";
 
 const HUEVO = "Huevo entero (crudo)";
 const TOMATE = "Tomate (crudo)";
-const PLATO = "Ej: Salmón";
-
-async function abrirPlatosCerrados(pagina) {
-  await irA(pagina, "Platos");
-  await pagina.getByRole("button", { name: /^Comidas especiales/ }).click();
-  await boton(pagina, "Platos cerrados").click();
-}
-
-// Un plato cerrado con sus alimentos: [[nombre, gramos], ...].
-async function crearPlato(pagina, nombre, alimentos) {
-  await boton(pagina, "Añadir plato cerrado").click();
-  await pagina.getByPlaceholder(PLATO).fill(nombre);
-  for (const [alimento, gramos] of alimentos) {
-    await boton(pagina, "Añadir ingrediente").click();
-    await pagina.locator("select").filter({ has: pagina.locator("option", { hasText: "— Elige un alimento —" }) }).last().selectOption({ label: alimento });
-    await pagina.getByPlaceholder("g", { exact: true }).last().fill(String(gramos));
-  }
-  await boton(pagina, "Guardar").click();
-  await expect(pagina.getByPlaceholder(PLATO)).toBeHidden();
-}
-
 // Pulsa la papelera de un alimento (Catálogo → buscarlo).
 async function borrarAlimento(pagina, nombre) {
   await irA(pagina, "Catálogo");
@@ -43,9 +23,9 @@ test("Borrar un alimento de un plato: cambiarlo por otro, no dejar un plato vac�
   const idDe = async (nombre) => (await datos()).foods.find((f) => f.name === nombre)?.id;
 
   // 1. Dos platos con tomate: uno con huevo y otro solo de tomate.
-  await abrirPlatosCerrados(a);
-  await crearPlato(a, "Revuelto", [[HUEVO, 150], [TOMATE, 100]]);
-  await crearPlato(a, "Tomate solo", [[TOMATE, 200]]);
+  await irA(a, "Platos cerrados");
+  await crearPlatoCerrado(a, "Revuelto", [[HUEVO, 150], [TOMATE, 100]]);
+  await crearPlatoCerrado(a, "Tomate solo", [[TOMATE, 200]]);
   await expect.poll(async () => (await composicion("Tomate solo")).length, { timeout: LLEGA_EN }).toBe(1);
   const { foods } = await datos();
   const tomate = foods.find((f) => f.name === TOMATE);
@@ -80,10 +60,10 @@ test("Borrar un alimento de un plato: cambiarlo por otro, no dejar un plato vac�
   });
   await a.reload();
   await enLaApp(a);
-  await abrirPlatosCerrados(a);
-  await expect(filaCon(a, "Revuelto", "pencil")).toContainText("Falta un alimento");
-  await expect(filaCon(a, "Tomate solo", "pencil")).not.toContainText("Falta un alimento");
-  await botonIcono(filaCon(a, "Revuelto", "pencil"), "pencil").click();
+  await irA(a, "Platos cerrados");
+  await expect(filaPlato(a, "Revuelto")).toContainText("Falta un alimento");
+  await expect(filaPlato(a, "Tomate solo")).not.toContainText("Falta un alimento");
+  await filaPlato(a, "Revuelto").click();
   await expect(a.getByText("El alimento que había aquí se borró. Elige otro o quita esta fila.")).toHaveCount(1);
   await expect(a.getByText(/f_que_ya_no_esta/)).toHaveCount(0);
 });
@@ -93,8 +73,8 @@ test("Borrar un alimento de un plato que lleva más cosas: quitarlo", async ({ a
   const a = await (await aparatos.abrir("A")).pestana();
   await entrar(a, cuenta);
   await hacerAlta(a);
-  await abrirPlatosCerrados(a);
-  await crearPlato(a, "Revuelto", [[HUEVO, 150], [TOMATE, 100]]);
+  await irA(a, "Platos cerrados");
+  await crearPlatoCerrado(a, "Revuelto", [[HUEVO, 150], [TOMATE, 100]]);
   await borrarAlimento(a, TOMATE);
   await boton(a, "Quitarlo de los platos").click();
   await expect.poll(async () => {

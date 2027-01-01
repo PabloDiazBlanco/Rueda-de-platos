@@ -197,10 +197,8 @@ test("Un aviso pulsado con algo a medio escribir espera a que se cierre, y no se
   await sigueAhi(() => expect(rutina).toHaveValue("Pierna"));
   await rutina.fill("");
   await enPeso(a);
-  await irA(a, "Platos");
-  await a.getByRole("button", { name: /^Macros/ }).click();
-  await a.getByRole("button", { name: /^Proteínas/ }).click();
-  await sigueAhi(() => expect(boton(a, "← Macros")).toBeVisible());
+  await irA(a, "Proteínas");
+  await sigueAhi(() => expect(boton(a, "← Tus platos")).toBeVisible());
 
   // Ir a irse a otra pantalla y quedarse («Seguir aquí») no lo olvida: al guardar, va.
   await irA(a, "Rutinas");

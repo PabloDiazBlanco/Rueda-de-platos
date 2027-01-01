@@ -204,16 +204,6 @@
       "count": 2
     }
   },
-  "ui/catalogo/grupo.jsx": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
-  "ui/catalogo/platos.jsx": {
-    "sonarjs/cognitive-complexity": {
-      "count": 2
-    }
-  },
   "ui/cuerpo/constructor.jsx": {
     "sonarjs/cognitive-complexity": {
       "count": 1
