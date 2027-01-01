@@ -2351,4 +2351,9 @@ export default {
   "fitdraft.monitor.tiempo.2": "Volviches! As mancuernas preguntaban por ti. Bo, unha. A de 12.",
   "fitdraft.monitor.tiempo.3": "Canto tempo… ata a planta da recepción medrou. Hoxe, pouquiño a pouco, vale?",
   "fitdraft.monitor.tiempo.4": "A cadeira e mais eu botabámoste de menos. Bo, a cadeira máis.",
+
+  // Las piezas comunes: la línea que se arrastra y el − y + (ui/comun/linea.jsx, ui/comun/mas-menos.jsx).
+  "piezas.sinContestar": "Sen contestar",
+  "piezas.menos": "{nombre}: menos",
+  "piezas.mas": "{nombre}: máis",
 };

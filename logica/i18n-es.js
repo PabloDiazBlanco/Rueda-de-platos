@@ -2370,4 +2370,9 @@ export default {
   "fitdraft.monitor.tiempo.2": "¡Has vuelto! Las mancuernas preguntaban por ti. Bueno, una. La de 12.",
   "fitdraft.monitor.tiempo.3": "Cuánto tiempo… hasta la planta de recepción ha crecido. Hoy, poquito a poco, ¿vale?",
   "fitdraft.monitor.tiempo.4": "La silla y yo te echábamos de menos. Bueno, la silla más.",
+
+  // Las piezas comunes: la línea que se arrastra y el − y + (ui/comun/linea.jsx, ui/comun/mas-menos.jsx).
+  "piezas.sinContestar": "Sin contestar",
+  "piezas.menos": "{nombre}: menos",
+  "piezas.mas": "{nombre}: más",
 };
