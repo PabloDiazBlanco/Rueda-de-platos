@@ -412,7 +412,7 @@ encima de cada pieza; aquí, cuál es para qué. Los casos, en `validacion/pieza
   como siempre, con su título y su ×. `titulo` hace falta en los dos casos: es lo que lee un lector de pantalla.
 - **`hayCambios` lo dice quien la rellena.** Sin él, «atrás» la cierra sin preguntar: casi todas las hojas son para elegir algo y no pierden nada. Con él,
   cuenta además como algo a medias al cambiar de pantalla.
-- El foco entra en la hoja y vuelve a donde estaba, el tabulador no sale de ella y la página de debajo no se mueve. Si algo de dentro coge el foco al
+- El foco entra en la hoja y vuelve a donde estaba (si de una hoja se ha pasado a otra, a donde estaba antes de la primera), el tabulador no sale de ella y la página de debajo no se mueve. Si algo de dentro coge el foco al
   abrirse, se le deja.
 - Tapa la barra de abajo (su capa es la de los modales) y sale de golpe, sin animación.
 
@@ -441,7 +441,10 @@ encima de cada pieza; aquí, cuál es para qué. Los casos, en `validacion/pieza
 
 - Junto a una línea, `soloPasos`: lo escrito va al paso más cercano. Sin él se queda como se escribió (183 g, de 5 en 5), y el + va al siguiente múltiplo (185).
 - `onCambio` llega a cada tecla, **ya dentro de los límites**: en un iPhone se puede tocar «Guardar» sin haber salido de la casilla.
-- Sin contestar, el primer toque en − o en + pone el medio, o `empiezaEn`.
+- Sin contestar, el primer toque en − o en + pone el medio, o `empiezaEn`. **Volver a «sin contestar» lo pone la pantalla** («Dejar sin contestar»), donde
+  la respuesta no sea obligatoria: ni la línea ni el − y + lo ofrecen, y vaciar la casilla deja lo que había.
+- **El número que se le pasa a `MasMenos`, ya redondeado a sus `decimales`**: con 182,5 en una casilla de enteros se ve «183», y el valor sigue siendo 182,5.
+- Pon siempre un `max`: con él se reserva el sitio del número más largo, y los botones no se mueven debajo del dedo al pasar de 5 a 5,25.
 - Los límites de una línea tienen que caer en un paso. Si el dedo la roza al bajar la página, vuelve a lo que había.
 
 ## Capas (`z-index`)
