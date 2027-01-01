@@ -45,6 +45,12 @@ const casosDePieza = [
   caso("Y lo demás del euskera y del gallego", () =>
     nombres(["Jogurtak", "Espinakak", "Txanpinoiak", "Zerealak", "Oilaskoa", "Olioa", "Ura", "Oliba-olioa", "Olibak", "Iogur", "Noces", "Améndoas", "Patacas", "Ovos", "Mexillóns"]),
   "yogur espinacas setas cerealesClaros pollo aceite agua aceite aceitunas yogur frutosSecos frutosSecos patata huevo gambas"),
+  caso("«Tostadas» no siempre son tostadas, ni «fruits secs» es fruta", () =>
+    nombres(["Ametlles torrades", "Almendras tostadas", "Pipas tostadas", "Tostadas", "Fruits secs", "Froitos secos", "Fruitu lehorrak", "Fruitu lehorra", "Fruta", "Froita"]),
+  "frutosSecos frutosSecos semillas tostada frutosSecos frutosSecos frutosSecos frutosSecos fruta fruta"),
+  caso("Palabras sueltas de cada idioma", () =>
+    nombres(["Pan hamburguesa integral", "Patacas fritas", "Troita", "Albercocs", "Fideus", "Melokotoiak", "Txerrikia", "Berries", "Sweetcorn", "Bistec", "Mac and cheese"]),
+  "bollo patatasFritas tortilla melon espaguetis melon filete arandanos maiz filete pasta"),
   caso("Solo palabras enteras: la panceta no es pan, ni un pastel, pasta", () => nombres(["Panceta", "Pastel", "Colines"]), "jamon galletas generico"),
   caso("El pavo de la carpeta de embutido son lonchas; la hamburguesa y la picada de ave, claras", () => [
     piezaDe({ name: "Pavo", categoria: "proteinas" }), piezaDe({ name: "Pavo", categoria: "embutido_fiambre" }), piezaDe({ name: "Hamburguesa de pavo" }), piezaDe({ name: "Hamburguesa" }), piezaDe({ name: "Carne picada de pollo" }),
@@ -98,6 +104,7 @@ const casosDeRecipiente = [
     enQue("Ensalada con huevo cocido", ["f_ensalada", 150], ["f_huevo", 60]), enQue("Ensalada de lentejas", ["Lentejas", 150], ["f_tomate", 100]), enQue("Crema de cacahuete con plátano", ["Crema de cacahuete", 20], ["f_platano", 120]),
     enQue("Cocido madrileño", ["Ternera", 150]), enQue("Crema de calabaza", ["Ternera", 50]), enQue("Ternera guisada", ["Ternera", 150]), enQue("Chicken soup", ["f_pechuga_pollo", 100]), enQue("Las lentejas de mamá", ["Ternera", 50]),
   ].join(" "), "llano llano llano llano llano hondo hondo hondo hondo hondo"),
+  caso("Un wrap al curry no va en caldo; un pollo al curry, sí", () => [enQue("Wrap de pollo al curry", ["Wrap", 60], ["f_pechuga_pollo", 100]), enQue("Pollo al curry", ["f_pechuga_pollo", 150], ["f_arroz_basmati", 80])].join(" "), "llano hondo"),
   caso("La proteína en polvo con leche va dentro del vaso", () => { const p = platoServido(con(["Leche", 250], ["Proteína en polvo", 30])); return `${p.recipiente} ${p.bebidas.length} ${p.encima.length}`; }, "vaso 1 0"),
   caso("El café, en taza; con tostadas, la taza en una esquina del plato", () => {
     const solo = platoServido(con(["f_cafe_leche", 200]));

@@ -177,9 +177,9 @@ const QUE_ES = [
   ["fiambre", "fiambre|jamon (?:york|cocido|dulce)|pernil dolc|mortadela|pechuga de pavo fiambre|cooked ham", "urdaiazpiko egosi"],
   ["jamon", "jamon|pernil|xamon|ham|cecina|bacon|beicon|panceta", "urdaiazpiko|hirugihar"],
   ["embutido", "lomo embuchado|llom embotit|chorizo|xorico|salchichon|fuet|longaniza|sobrasada|salami|morcilla|pepperoni", "txorizo|saltxitxoi"],
-  ["tortilla", "tortilla|truita|omelette|omelet", "tortilla"],
+  ["tortilla", "tortilla|truita|troita|omelette|omelet", "tortilla"],
   ["tortitas", "tortitas?|tortitas de (?:arroz|maiz)|coqueta d.?arros|rice cake|pancake|crepe|wrap|fajita|tortilla de (?:trigo|maiz|harina)|tortilla wrap|pan pita|pan de pita|pita"],
-  ["bollo", "pan de hamburguesa|hamburger bun|burger bun|brioche|bollo|panecillo|croissant|cruasan|magdalena|muffin|bagel|ensaimada"],
+  ["bollo", "pan de hamburguesa|pan hamburguesa|hamburger bun|burger bun|brioche|bollo|panecillo|croissant|cruasan|magdalena|muffin|bagel|ensaimada"],
   ["barra", "barra de pan|baguette|chapata|ciabatta|pan de pueblo|pa de pages|pan rustico|picos"],
   ["tostada", "pan|pan de molde|pan integral|bread|toast|tostada|torrada|biscote|pa|pa de motlle", "ogi"],
   ["pureClaro", "pure de patata|pure de patatas|mashed potato|pure de pataca", "patata pure"],
@@ -200,13 +200,16 @@ const QUE_ES = [
   ["polvo", "cola ?cao|nesquik|proteina en polvo|proteina en pols|whey|cacao en polvo|cacau en pols|cacao puro|cocoa powder|protein powder|canela|(?:cacahuete|cacauet) en (?:polvo|pols)"],
   ["ensalada", "ensalada|salad|amanida", "entsalada"],
   ["aceite", "olive oil", "oliba[- ]?olio"],
-  ["patatasFritas", "patatas fritas|patates fregides|patacas fritidas|french fries|chips", "patata frijitu"],
+  // «Tostadas» es aquí cómo están las almendras, y no unas tostadas.
+  ["frutosSecos", "(?:almendras?|avellanas?|nueces|castanas?) tostadas|(?:ametlles|avellanes) torrades|(?:amendoas|abelas) torradas"],
+  ["semillas", "(?:semillas|pipas) tostadas"],
+  ["patatasFritas", "patatas fritas|patates fregides|patacas fritidas|patacas fritas|french fries|chips", "patata frijitu"],
   ["nachos", "nachos|doritos|totopos|snack"],
 ];
 
 const INGREDIENTES = [
   ["pollo", "pollo|pechuga|pavo|chicken|turkey|pollastre|gall dindi|polo|contramuslo|muslo|conejo", "oilasko|indioilar|untxi"],
-  ["filete", "ternera|cerdo|cordero|filete|solomillo|entrecot|beef|pork|steak|vedella|porc|tenreira|lomo de cerdo|cinta de lomo|secreto|buey|seitan|lamb|carne", "txerri|txekor|txahal|haragi|xerra"],
+  ["filete", "ternera|cerdo|cordero|filete|solomillo|entrecot|beef|pork|steak|vedella|porc|tenreira|lomo de cerdo|cinta de lomo|secreto|buey|seitan|lamb|bistec|carne", "txerri|txerriki|txekor|txahal|haragi|xerra"],
   ["salmon", "salmon|salmo|trucha|truita de riu", "izokin|amuarrain"],
   ["pescado", "merluza|pescada|pescado|bacalao|bacalla|lluc|dorada|lubina|rape|lenguado|emperador|pez espada|panga|fish|cod|hake|peix|peixe|tilapia", "arrain|legatz|bakailao"],
   ["atun", "atun|tuna|tonyina|bonito|ventresca|caballa", "hegaluze|atun"],
@@ -214,8 +217,8 @@ const INGREDIENTES = [
   ["gambas", "gamba|langostino|camaron|shrimp|prawn|llagosti|calamar|sepia|pulpo|polbo|mejillon|mexillon|musclo|marisco|almeja", "ganba|otarrainxka|txipiroi|olagarro|muskuilu"],
   ["huevo", "huevo|egg|ou|ovo|clara de huevo|claras", "arrautza"],
   ["tofu", "tofu|tempeh|soja texturizada|heura"],
-  ["espaguetis", "espagueti|espaguetis|spaghetti|tallarin|tallarines|fideo|noodle|linguine|espagueti integral|ramen", "espageti|fideo"],
-  ["pasta", "pasta|macarron|macarrones|macarro|macarrons|espiral|espirales|penne|lasana|ravioli|tortellini", "makarroi|pasta"],
+  ["espaguetis", "espagueti|espaguetis|spaghetti|tallarin|tallarines|fideo|fideu|noodle|linguine|espagueti integral|ramen", "espageti|fideo"],
+  ["pasta", "pasta|mac|macarron|macarrones|macarro|macarrons|espiral|espirales|penne|lasana|ravioli|tortellini", "makarroi|pasta"],
   ["gnocchi", "gnocchi|noqui|noquis|nyoqui"],
   ["granoDorado", "arroz integral|brown rice|arros integral|quinoa|quinua|cuscus|couscous|bulgur|trigo sarraceno|espelta|mijo", "arroz integral|kinoa|kuskus"],
   ["arroz", "arroz|rice|arros", "arroz"],
@@ -236,7 +239,7 @@ const INGREDIENTES = [
   ["brocoli", "brocoli|broccoli|brecol|coliflor|cauliflower|romanesco|coles de bruselas", "brokoli|azalore"],
   ["esparragos", "esparrago|asparagus|esparrec", "zainzuri"],
   ["setas", "seta|champinon|champinones|mushroom|xampinyo|bolet|cogumelo", "perretxiko|txanpinoi|onddo"],
-  ["maiz", "maiz|corn|blat de moro|millo", "arto"],
+  ["maiz", "maiz|corn|sweetcorn|blat de moro|millo", "arto"],
   ["verduras", "verdura|menestra|salteado|vegetables|verdures|alcachofa|carxofa|remolacha", "barazki|orburu"],
   ["aguacate", "aguacate|avocado|alvocat", "ahuakate"],
   ["manzana", "manzana|apple|poma|pomes|maza|mazan", "sagar|sagarr"],
@@ -246,10 +249,10 @@ const INGREDIENTES = [
   ["kiwi", "kiwi", "kiwi"],
   ["fresas", "fresa|maduixa|maduixes|strawberry|strawberries|amorodo|frambuesa|raspberry|raspberries|gerd", "marrubi|mugurdi"],
   ["uvas", "uva|grape|raim|cereza|cherry|cherries|cirera|cereixa", "mahats|gerezi"],
-  ["arandanos", "arandano|nabiu|blueberry|blueberries|mora|pasas|datil|datiles|ciruela|pruna", "ahabi"],
+  ["arandanos", "arandano|nabiu|blueberry|blueberries|mora|berry|berries|frutos rojos|frutos del bosque|pasas|datil|datiles|ciruela|pruna", "ahabi"],
   ["sandia", "sandia|watermelon|sindria", "angurri"],
-  ["melon", "melon|melo|mango|pina|pineapple|pinya|papaya|melocoton|peach|nectarina|albaricoque|pressec|pexego|anana", "meloi|anana|mertxika"],
-  ["fruta", "fruta|macedonia|fruit|fruita", "fruta"],
+  ["melon", "melon|melo|mango|pina|pineapple|pinya|papaya|melocoton|peach|nectarina|albaricoque|albercoc|pressec|pexego|anana", "meloi|anana|mertxika|melokotoi"],
+  ["fruta", "fruta|macedonia|fruit|fruita|froita", "fruta"],
   ["queso", "brie|camembert|manchego|gouda|emmental|havarti"],
   ["leche", "milk"],
   ["aceite", "aceite|oli|oil|olio|vinagre|vinegar", "olio|ozpin"],
@@ -258,7 +261,7 @@ const INGREDIENTES = [
   ["anacardos", "anacardo|cashew|anacard", "anakardo"],
   ["pistachos", "pistacho|pistachio|festuc", "pistatxo"],
   ["aceitunas", "aceituna|oliva|olive", "oliba"],
-  ["frutosSecos", "almendra|ametlla|ametlles|almond|nuez|nueces|nous|walnut|avellana|hazelnut|cacahuete|cacauet|peanut|fruto seco|frutos secos|nut|noz|noces|amendoa|abela", "intxaur|intxaurr|almendra|hurr|kakahuete|fruitu lehor"],
+  ["frutosSecos", "almendra|ametlla|ametlles|almond|nuez|nueces|nous|walnut|avellana|hazelnut|cacahuete|cacauet|peanut|fruto seco|frutos secos|fruit sec|fruits secs|froitos secos|nut|noz|noces|amendoa|abela", "intxaur|intxaurr|almendra|hurr|kakahuete|fruitu lehorr?"],
   ["polvo", "cacao|cocoa", "kakao"],
 ];
 
@@ -394,7 +397,7 @@ const ES_GUISO = new RegExp(
   + "|(?:^|[^a-z])(?:guisad[oa]s?|estofad[oa]s?|estofat|caldos[oa]s?|soup|stew|curry)(?![a-z])",
 );
 // Lo que va en plato llano lleve lo que lleve: unas tostadas con hummus, una ensalada de lentejas.
-const ES_DE_LLANO = /^(?:tostadas?|tostas?|torrad(?:a|as|es)|ogi|toast|bocadillos?|bocatas?|entrepans?|sandwich(?:es)?|hamburgues(?:a|as|es)|burger|ensaladas?|amanid(?:a|es)|entsalada|yogur|yogurt|iogurt?|jogurt)(?![a-z])|(?:^|[^a-z])salad$/;
+const ES_DE_LLANO = /^(?:tostadas?|tostas?|torrad(?:a|as|es)|ogi|toast|bocadillos?|bocatas?|entrepans?|sandwich(?:es)?|hamburgues(?:a|as|es)|burger|wraps?|tortitas?|fajitas?|burritos?|tacos?|quesadillas?|pizzas?|ensaladas?|amanid(?:a|es)|entsalada|yogur|yogurt|iogurt?|jogurt)(?![a-z])|(?:^|[^a-z])salad$/;
 const CARNE_DE_PLANCHA = (x) => x.rol === "proteina";
 
 const vaEnBol = (comida) => comida.every((x) => x.enBol) && comida.some((x) => x.rol === "cuchara" || x.pideBol || x.conCereales);
