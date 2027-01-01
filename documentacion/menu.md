@@ -135,11 +135,26 @@ más es ya la versión 2 (la fecha del menú no lo ha necesitado: va dentro de c
 - **Hecha y «Cambié algo»** (B1+B3; solo Menú completo, el único que marca comidas): en el detalle de una
   comida, «Hecha» la da por buena y «Cambié algo» deja cambiar cada alimento por otro del catálogo propio
   (primero su carpeta, luego el resto; cantidad propuesta con las mismas kcal, redondeada sin pasar del
-  ±10 %, editable) o marcar «no lo comí». Se marca para **hoy**, en `data.comidasCompletadas[fecha][tipo]` (desde R4 · S5b, guardado
+  ±10 %, editable) o marcar «no lo comí». Se marca para **hoy**, y solo en la comida de hoy (abajo), en `data.comidasCompletadas[fecha][tipo]` (desde R4 · S5b, guardado
   en el documento de su mes, `comidas-AAAA-MM-v1`; `data` lo junta: abajo, «Las comidas, por meses»),
-  con un registro `{ hecha: true, slotId, semana, dia, fechaMenu?, macros, planificado, raciones?, cambios? }` (`registroComida`); los antiguos `true` los
+  con un registro `{ hecha: true, slotId, semana, dia, fechaMenu?, macros, planificado, raciones?, cambios?, extras? }` (`registroComida`); los antiguos `true` los
   convierte `migrateData` en `{ hecha: true }`. Las kcal del día y de cada comida enseñan lo comido de verdad
   en las comidas con cambios (`totalesDiaReal`). La despensa descuenta lo comido de verdad.
+  - **Solo en la comida de hoy** (`esLaComidaDeHoy`): la de otro día se mira y se ajusta, pero sale sin «Hecha» ni «Cambié algo». Antes salían
+    en todas y marcaban siempre hoy, así que con la comida del jueves hecha la del viernes decía «Completada hoy». Con la fecha del menú, hoy es
+    un solo día de los catorce, o ninguno si aún no ha empezado o ya ha acabado (entonces no se puede marcar nada hasta repetirlo o
+    corregir la fecha). Sin fecha, es el día de la semana, en las dos semanas: las dos enseñan lo marcado hoy. Si «Cambié algo» se abre antes de medianoche y se guarda después,
+    queda en el día en que se abrió.
+- **«+ Comí algo más»**, dentro de «Cambié algo»: abre el buscador de siempre (solo el catálogo propio) y añade un alimento de más, con sus gramos
+  (de partida, los de su carpeta: no sustituye a nada, no hay kcal que igualar) y «Quitar». Pueden ser varios, y el mismo dos veces. Se guarda en `extras:
+  [{ foodId, gramos }]`, solo si hay alguno, y `macros` ya los incluye: quien suma un día no tiene que saber que existen.
+  - **Suma siempre**, también la fruta y la verdura (la del plato no cuenta porque viene con el menú; esto se apunta a propósito). Solo se
+    apunta: ni el resto del día, ni el menú, ni `planificado`, ni `cambios` cambian. La despensa lo descuenta y lo devuelve como lo demás.
+  - **¿Tiene cambios?** lo dice `tieneCambios(registro)`, nunca `registro.cambios` a mano: una comida puede tener solo algo de más.
+  - Sin gramos, a 0 o de un alimento que no está en el catálogo, no se guarda. Si se borra del catálogo después, la comida sigue enseñando las kcal
+    guardadas; al abrir otra vez «Cambié algo» lo dice en su línea, y si se guarda deja de contar.
+  - Campo opcional: sin migración, sin subir `version` y sin tocar las reglas de Firestore (el documento del mes es texto para ellas). Un registro
+    sin el campo no tuvo nada de más, o es de antes de que existiera.
 - **«No la hice»** (`ui/menu/no-la-hice.jsx`; solo Menú completo): un enlace discreto al final del detalle, con dos respuestas, que
   se quitan tocándolas otra vez. Se guarda en el mismo sitio que «Hecha», con `hecha: false` (`registroNoHecha`):
   - **«No comí»**: `macros` a 0. El día se puede sumar (500 + 800 + 300 + 0) y en el menú esa comida cuenta 0 kcal;
@@ -147,7 +162,7 @@ más es ya la versión 2 (la fecha del menú no lo ha necesitado: va dentro de c
     comida sigue con las kcal del plan y la etiqueta «otra cosa». Si lo comido está en el catálogo, «Cambié algo» lo cuenta mejor, y la pantalla lo dice;
   - vale para **hoy y ayer**, y el día sale de la comida abierta (`fechaDeNoHecha`): la del lunes, abierta el martes, es la de ayer. En
     las demás no sale el enlace. Con la fecha del menú, un día suyo solo tiene una comida (la de esa fecha, no la de la otra semana), y en
-    un día que no es del menú se puede contestar igual, sin decir de qué comida era. «Hecha» y «Cambié algo» siguen siendo solo para hoy;
+    un día que no es del menú se puede contestar igual, sin decir de qué comida era. «Hecha» y «Cambié algo» son solo para la de hoy;
   - en el menú, un «No comí» pone su comida a 0 solo durante 14 días (`DIAS_DEL_MENU`): el menú son dos semanas, y si se sigue usando
     después, esa comida es ya la de otra vuelta. Un «No comí» de otra vuelta tampoco deja ver lo cambiado en una anterior.
 - **Qué se lee de una marca: dos preguntas, dos funciones** (`logica/comida-real.js`). ¿Se hizo? `estaHecha`. ¿Cuánto se comió?
@@ -313,6 +328,9 @@ lo pasó a «X veces» no vuelve a poner el patrón.
 
 ## Limitaciones conocidas
 
+- «Comí algo más» y las copias viejas: una copia de la app de antes de `extras` que vuelva a guardar esa comida (con «Hecha», «Cambié algo» o «No la
+  hice») los pierde, porque el registro se sustituye entero. Aceptado. Si solo la mira, no pasa nada: las kcal del día en Informes le salen bien (van en
+  `macros`), aunque en el menú le enseña las del plan si no había otro cambio.
 - La fecha del menú: la que se pone sola es una suposición (quien genera un jueves para la semana siguiente tiene que cambiarla); generar en
   fin de semana quita de la vista el menú que aún se usa sábado y domingo («Deshacer» lo recupera, pero quita el nuevo); cambiar la fecha no rehace el `fechaMenu` de lo ya
   marcado; y un menú repetido conserva las raciones de hace dos semanas, aunque hayan cambiado los objetivos, y su `planificado` parte de ellas.

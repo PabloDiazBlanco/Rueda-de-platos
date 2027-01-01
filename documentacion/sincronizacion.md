@@ -1015,6 +1015,9 @@ y dos aparatos (zonas distintas, uno que vuelve tras días sin conexión, dos ca
 `validacion/no-la-hice-pruebas.js` (cinco grupos: lo planificado y «No la hice»): lo que se guarda, quién lo lee (la serie, el mes, el menú,
 la exportación), la despensa con recuentos en medio y dos aparatos que cambian «Hecha» por «No la hice» sin verse.
 
+`validacion/comi-algo-mas-pruebas.js` (cinco grupos: lo comido de más y cuál es la comida de hoy): lo que se guarda y se enseña, la despensa, la descarga
+y dos aparatos, con uno que vuelve a guardar la comida sin los extras (lo que haría una copia vieja de la app).
+
 `validacion/sueno-pasos-pruebas.js` (cuatro grupos de sueño y pasos): lo que se guarda de cada noche y quién la lee, el paso del diario a la
 versión 2, una copia de la app sin actualizar (con su migración y sus operaciones de antes: otro aparato, uno sin conexión que se actualiza
 después y otra pestaña del mismo) y los pasos de otros días.
