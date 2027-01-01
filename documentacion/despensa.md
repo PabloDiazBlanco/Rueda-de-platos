@@ -31,7 +31,7 @@ Léelo antes de tocar `ui/despensa/`, `ui/estado/despensa.js`, `logica/despensa.
   no tiene carpeta de bebidas.
 - **Los colores salen del tema** (`ui/despensa/tema.js`, hoy solo «retro»), nunca escritos a mano en los
   componentes: otro estilo sería una entrada nueva ahí. Dibujos en SVG propio, sin imágenes externas.
-- **Al añadir un alimento a `FOODS_SEED`, dibújalo** en `ui/despensa/alimentos.jsx` (con su id como clave,
+- **Al añadir un alimento a `FOODS_SEED`, dibújalo** (y ponle su pieza servida: `servido.md`) en `ui/despensa/alimentos.jsx` (con su id como clave,
   caja de 48 × 48): el caso «Dibujo propio» de `validacion/` cuenta que estén todos.
 - La fecha de cambio (`actualizado` de cada entrada) la pone **`sellarCambios`** (`logica/despensa.js`) con cada cambio:
   desde S4b, cada operación del motor al aplicarse, con su día (la fecha real del aparato al hacerla).

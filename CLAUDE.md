@@ -75,7 +75,7 @@ esta página que se ven en el código (claves de texto en los cinco idiomas, col
   entre archivos no dan problemas. Lo de un archivo que no forma ciclo de imports con el que lo usa (como
   `ui/estilos.js`, que no importa nada) sí se puede; ESLint marca el uso al cargar de uno que forma ciclo.
 - Estilos en línea; colores **siempre** como variables de tema (`Shell` en `ui/marco/cabecera.jsx`; dibujos:
-  `ui/inicio/tema.js`, `ui/inicio/fondos.js`, `ui/despensa/tema.js`, `ui/entreno/gimnasio-tema.js`); macros
+  `ui/inicio/tema.js`, `ui/inicio/fondos.js`, `ui/despensa/tema.js`, `ui/servido/tema.js`, `ui/entreno/gimnasio-tema.js`); macros
   con `--macro-prot`, `--macro-grasa` (oliva) y `--macro-carb`; tipografías con `FUENTE_TEXTO`,
   `FUENTE_TITULOS` y `FUENTE_MONO` de `ui/estilos.js` (nunca el nombre de la fuente a mano). Gráficas: verde
   lo tuyo, mostaza la referencia, óxido fuera de rango, gris sin dato.
@@ -180,6 +180,7 @@ compromiso: no cambies una sin la otra. El aviso MIT de `ui/comun/mapa-trazados.
 | Ajustes, sus apartados, su buscador, el interruptor | `documentacion/ajustes.md` |
 | Menús, generar, preentreno, «Hecha»/«Cambié algo», compartir | `documentacion/menu.md` |
 | Despensa, nevera, cocina dibujada, lista de la compra neta | `documentacion/despensa.md` |
+| El plato servido dibujado (`logica/servido.js`, `ui/servido/`) | `documentacion/servido.md` |
 | Entreno (`logica/entreno-*`, `ui/entreno/`, `ui/estado/entreno.js`) | `documentacion/entreno.md` |
 | Gimnasio dibujado de FitDraft (`logica/gimnasio.js`, `ui/entreno/gimnasio-*`) | `documentacion/fitdraft-gimnasio.md` |
 | Área Cuerpo: peso, informes, constructor, sueño, pasos, período, báscula, informes del mes, avisos | `documentacion/cuerpo.md` |
