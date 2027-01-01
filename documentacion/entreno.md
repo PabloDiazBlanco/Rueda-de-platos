@@ -167,7 +167,11 @@ memoria: con dos aparatos se pisaban (una rutina cambiada en uno la borraba el o
    índice que se ve, solo con la pantalla visible. Si una lectura falla, se sigue enseñando lo que había, con
    `AvisoMesesSinLeer`: nunca se vacía (tampoco por un mes que llega incompleto, provisional: se queda el que ya se había
    leído entero, y lo pendiente se le añade desde la cola). Lo que necesita todos los meses para escribir (buscar
-   duplicados al importar) usa `cargarTodosLosMeses`, que lanza si falta alguno.
+   duplicados al importar) usa `cargarTodosLosMeses`, que lanza si falta alguno. Si al leer un mes otra pantalla lo está
+   escuchando entero, no se pide: se apunta como leído lo que se ve, para que siga ahí cuando ella lo suelte. Un mes que no
+   está cuenta como vacío en `sesionesDeMes`, así que lo que compare meses tiene que mirar `faltan`: el aviso de actividad no
+   dice nada hasta tener enteros los dos que usa (sin conexión puede no salir, pero nunca dice «0 entrenos» sin serlo).
+   Casos: `validacion/aviso-actividad-pruebas.js`, con la pantalla de verdad.
 8. **La carga** espera el catálogo, el índice y el borrador (sin ellos no se puede empezar ni seguir un entreno sin pisar
    nada); sin conexión, «Reintentar», como todo lo que va por el motor. Los meses no la frenan.
 9. **Las copias del aparato de antes de S3b** (`fooddraft:entreno-borrador:<uid>`, `fooddraft:entreno-pendientes:<uid>`,

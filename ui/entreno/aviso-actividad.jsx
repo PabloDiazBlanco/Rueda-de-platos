@@ -4,7 +4,7 @@
 // ofrece tres salidas: ajustar la actividad, decir que se está de pausa o no avisar durante unas semanas.
 // Se ve en «Entrenar» y arriba de «Objetivo y actividad». Sin push y sin cambiar nada solo: la regla está en
 // evaluarAvisoActividad (logica/informes.js), con sus casos en validacion/.
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { X, PauseCircle } from "lucide-react";
 import { t } from "i18n";
 import { sesionesPorSemana, evaluarAvisoActividad, declaradoPorSemana } from "informes";
@@ -20,11 +20,19 @@ export function AvisoActividad({ entreno, data, idioma, entrar, enActividad = fa
   const mesHoy = hoy.slice(0, 7);
   // Las 3 semanas anteriores pueden caer en el mes pasado: se leen los dos.
   const mesAntes = sumarDias(hoy, -28).slice(0, 7);
-  // Se leen una vez (R4, S3b): el actual ya lo escucha el hook, y el anterior solo cambia con una corrección o una importación.
+  // Se leen una vez (R4, S3b): el actual ya lo escucha el hook, y el anterior solo cambia con una corrección o una importación. Otra
+  // vez, solo si cambia el mes con la pantalla abierta (la app dura días abierta).
+  // Hasta que están los dos enteros no se compara nada: un mes que aún no ha llegado, o que no se puede leer sin conexión, contaría
+  // como un mes sin entrenos, y el aviso diría «0» sin ser verdad.
+  // Se guarda para qué meses vale: los de antes no dicen nada de los de ahora.
+  const meses = `${mesAntes} ${mesHoy}`;
+  const [completos, setCompletos] = useState(null);
   useEffect(() => {
-    entreno.leerMeses([mesHoy, mesAntes]).catch(() => {});
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- a propósito: se leen una vez al montar (comentario de arriba)
-  }, []);
+    let vivo = true;
+    entreno.leerMeses([mesHoy, mesAntes]).then(({ faltan }) => { if (vivo) setCompletos(faltan === 0 ? meses : null); }).catch(() => {});
+    return () => { vivo = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- a propósito: se leen una vez por cada par de meses (comentario de arriba)
+  }, [meses]);
 
   if (!entreno.catalogo) return null;
   const aviso = entreno.catalogo.aviso || {};
@@ -41,6 +49,7 @@ export function AvisoActividad({ entreno, data, idioma, entrar, enActividad = fa
     );
   }
 
+  if (completos !== meses) return null;
   const sesiones = [...entreno.sesionesDeMes(mesAntes), ...(mesAntes !== mesHoy ? entreno.sesionesDeMes(mesHoy) : [])];
   // El índice que se ve ya cuenta los entrenos terminados que aún no han llegado a la cuenta (R4, S3b): la cola no se suma aparte.
   const totalRegistradas = Object.values(entreno.indice.meses || {}).reduce((x, n) => x + n, 0);
