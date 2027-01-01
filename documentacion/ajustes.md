@@ -18,7 +18,7 @@ Léelo antes de tocar `ui/ajustes/`, `logica/buscar-por-palabras.js`, `ui/entren
 | `ajustes-licencias` | `licencias.jsx` | Las librerías y el mapa corporal (`mapa-corporal.md`) |
 | `ajustes-cuenta` | `cuenta.jsx`, con `eliminar-cuenta.jsx` y `ui/comun/cerrar-sesion.jsx` | Repetir el cuestionario, cerrar sesión y eliminar la cuenta |
 
-- `ui/ajustes/filas.jsx`: las piezas con las que se hacen todos. `ui/ajustes/indice.js` y `logica/buscar-por-palabras.js`: el buscador; el campo es
+- `ui/comun/filas.jsx`: las filas con las que se hacen todos, que son las de toda la app. `ui/ajustes/filas.jsx` las reexporta y les pone la caja que sabe traer a la vista la que se ha buscado. `ui/ajustes/indice.js` y `logica/buscar-por-palabras.js`: el buscador; el campo es
   `ui/comun/buscador.jsx`, que no sabe qué se busca. `que-hay.js` (`ajustesQueHay`): qué ajustes de los que no salen siempre hay ahora. Lo usan también los
   resultados del buscador de apps (`navegacion.md`, «El buscador»).
 - `compartir.jsx` y `exportar.js` están en la misma carpeta y no son apartados: compartir la app (se abre desde Ayuda) y reunir los datos que se

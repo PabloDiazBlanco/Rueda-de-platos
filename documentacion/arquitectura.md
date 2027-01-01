@@ -152,7 +152,8 @@ ui/estado/              hooks: datos.js (useDatos, usePremium, useCargaInicial, 
                           van por el motor de sincronización (sincronizacion.md), y perfil, peso, catálogo y menús mandan
                           operaciones de data-v1 por useDatos; motor.js (no es un hook) es lo que comparten los tres: el
                           motor de la sesión y hacer una operación sin que la pantalla se rompa
-ui/comun/               piezas reutilizadas: modal, confirmar (la pregunta de antes de hacer algo), tarjetas, buscador (el campo de buscar), categorias (iconos y colores),
+ui/comun/               las piezas de las pantallas (navegacion.md, «Las piezas comunes»): hoja, filas, botones, mas-menos, linea y
+                          numeros.js (escribir, leer y mover números); y lo demás reutilizado: modal, confirmar (la pregunta de antes de hacer algo), tarjetas, buscador (el campo de buscar), categorias (iconos y colores),
                           cerrar-sesion, compartir (BotonCompartir), bloqueo-scroll (useBloqueoScroll),
                           a-medias (useAMedias, useSinGuardar, useHaCambiado: si hay algo a medio escribir), atras
                           (useAtras: qué se cierra con «atrás»), ventana (useVentana: lo que tienen en común las ventanas),

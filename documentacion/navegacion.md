@@ -49,7 +49,7 @@ Léelo antes de tocar `ui/inicio/` (el inicio y sus carpetas), `ui/marco/` (nave
 - **Un formulario cuenta como a medias por lo que ha cambiado**, no por estar abierto: si no, «¿Salir sin guardar?» sale sin nada que perder.
 - **Desde una pantalla se navega con `entrar` y `volverA`** (van en `ctx`), y **ninguna pinta su propia flecha**: la pone `app.jsx`.
 - **Una ventana, hoja o capa nueva** se hace con las cajas de siempre (`ModalShell`, `CapaCompleta`, `HojaInferior`, `MarcoPanel`), que ya se
-  cierran con «atrás» y con Escape. Una pieza propia que se pueda cerrar o que tenga pasos por dentro llama a `useAtras`.
+  cierran con «atrás» y con Escape (la hoja y lo que lleva dentro, en «Las piezas comunes»). Una pieza propia que se pueda cerrar o que tenga pasos por dentro llama a `useAtras`.
 - **Una ventana que se rellena sin teclado** (botones, listas) tiene que decir cuándo tiene cambios (`hayCambios`): si no, «atrás» la cierra sin
   preguntar.
 - **Nunca `history.pushState` fuera de `ui/estado/historia.js`**, ni sin un toque de la persona (abajo, «Volver atrás»).
@@ -316,7 +316,7 @@ el «?» de la cabecera.
 
 - **Cuál es la de cada una**, en `DESTINOS_NAV` (`explicacion`, una clave `explicacion.*`). La pinta `app.jsx`, entre la flecha y la pantalla: así el
   «?» y la nota no pueden dejar de casar, y ninguna pantalla sabe nada de esto. `validacion/explicaciones-pruebas.js` tiene la lista escrita a mano.
-- **Las que dicen lo mismo comparten la clave**, y quitada en una, quitada en todas: la de los porcentajes (carbohidratos, verduras, desayuno, media
+- **Las que dicen lo mismo comparten la clave**, y quitada en una, quitada en todas: la de los porcentajes (hidratos, verduras, desayuno, media
   mañana y merienda) y la de los objetivos (Tus datos, y Objetivo y actividad).
 - **Dos sitios sin la cabecera del «?»** usan el mismo texto: bajo el fregadero (`ui/despensa/fregadero.jsx`, una ventana) sale la nota de Limpieza y
   casa, que es la misma lista; se quita igual, el foco va a la lista y vuelve con el «?» de esa pantalla. Y en el alta, el paso del reparto de
@@ -370,6 +370,80 @@ pila. En la base, sin nada abierto, salen de la app. Escape cierra lo mismo, per
 - `page.goBack()` de Playwright no ve el salto de Chrome: por eso `ci/pruebas-app/atras.spec.mjs` cuenta las entradas creadas sin un toque y exige
   cero, también al abrir la app desde un aviso, que es cuando hace falta una sin que nadie haya tocado nada. El gesto en un móvil lo prueba una persona.
 
+## Las piezas comunes
+
+Lo que comparten las pantallas de las tres áreas, en `ui/comun/`. **Antes de escribir un botón, una fila o una hoja a mano, mira si está aquí.** Todas se
+tocan en unos 44 px, van con teclado y con lector de pantalla, aguantan la letra grande y solo llevan colores y fuentes del tema. Las props, comentadas
+encima de cada pieza; aquí, cuál es para qué. Los casos, en `validacion/piezas-pruebas.js`.
+
+| Archivo | Qué da |
+|---|---|
+| `hoja.jsx` | `HojaInferior`, `CabeceraHoja`, `OpcionHoja` |
+| `filas.jsx` | `Grupo`, `Circulo` y las filas: `FilaEntra`, `FilaDato`, `FilaAccion`, `FilaInterruptor`, `FilaOpciones`, `FilaLista`, `FilaElegible`, `FilaTexto`, `Fila`, `Nota` |
+| `botones.jsx` | `BotonPrincipal`, `BotonSecundario`, `BotonTexto` |
+| `mas-menos.jsx` | `MasMenos`: un número entre − y +, que también se escribe |
+| `linea.jsx` | `LineaArrastrable`: una línea que se arrastra |
+| `numeros.js` | `formatoNumero`, `numeroEditable`, `leerNumero` y los pasos, sin React |
+
+`ui/entreno/comun.jsx` y `ui/ajustes/filas.jsx` reexportan lo que tenían antes. Lo nuevo se importa de `ui/comun/`.
+
+**Una hoja que se rellena**, con su dibujo, sus filas y «Guardar» quieto abajo:
+
+```jsx
+<HojaInferior
+  titulo={plato.nombre} idioma={idioma} onCerrar={cerrar} hayCambios={gramos !== plato.gramos}
+  cabecera={<CabeceraHoja dibujo={<Dibujo />} titulo={plato.nombre}>{t(idioma, "...")}</CabeceraHoja>}
+  pie={
+    <div style={{ display: "flex", gap: 10 }}>
+      <BotonSecundario relleno onClick={cerrar}>{t(idioma, "common.cancelar")}</BotonSecundario>
+      <BotonPrincipal onClick={guardar} style={{ flex: 1 }}>{t(idioma, "common.guardar")}</BotonPrincipal>
+    </div>
+  }
+>
+  <Grupo sinCaja>
+    <FilaDato destacada titulo={t(idioma, "...")} ayuda={t(idioma, "...")}>
+      <MasMenos valor={gramos} onCambio={setGramos} min={5} max={2000} paso={5} unidad="g" etiqueta={t(idioma, "...")} idioma={idioma} />
+    </FilaDato>
+  </Grupo>
+</HojaInferior>
+```
+
+- Con `cabecera`, la hoja lleva el aspecto nuevo (esquinas más redondas, más aire) y **no hay ×**: la rayita de arriba es el botón de cerrar. Sin ella sale
+  como siempre, con su título y su ×. `titulo` hace falta en los dos casos: es lo que lee un lector de pantalla.
+- **`hayCambios` lo dice quien la rellena.** Sin él, «atrás» la cierra sin preguntar: casi todas las hojas son para elegir algo y no pierden nada. Con él,
+  cuenta además como algo a medias al cambiar de pantalla.
+- El foco entra en la hoja y vuelve a donde estaba, el tabulador no sale de ella y la página de debajo no se mueve. Si algo de dentro coge el foco al
+  abrirse, se le deja.
+- Tapa la barra de abajo (su capa es la de los modales) y sale de golpe, sin animación.
+
+**Un grupo de filas** en una pantalla, con su círculo:
+
+```jsx
+<Grupo rotulo={t(idioma, "...")}>
+  <FilaEntra
+    destacada titulo={t(idioma, "...")} ayuda={t(idioma, "...")} onClick={() => entrar("...")}
+    icono={<Circulo fondo="var(--mustard-soft)" color="var(--mustard-dark)"><Star size={20} /></Circulo>}
+  />
+</Grupo>
+```
+
+- `rotulo` es el título callado de las pantallas nuevas; `titulo`, el de Ajustes. Cada fila hace **una sola cosa**: si lleva un − y +, es `FilaDato`, no
+  `FilaEntra`, que es toda ella un botón y por dentro solo admite `span` y dibujos.
+- Las filas tienen que ir dentro de un `Grupo`: es quien pone la raya entre ellas.
+- `ajuste` solo sirve en Ajustes: su buscador pone su propia caja a las filas con `CajaDeFila`, y `ui/comun/` no sabe nada de él.
+
+**Un número, con línea o sin ella.** Los dos comparten el estado, y `null` es «sin contestar»: ni bola ni número, para que nada parezca elegido.
+
+```jsx
+<MasMenos valor={v} onCambio={setV} min={1} max={10} paso={0.25} soloPasos grande etiqueta={que} idioma={idioma} />
+<LineaArrastrable valor={v} onCambio={setV} min={1} max={10} paso={0.25} etiqueta={que} extremos={["1 · …", "10 · …"]} idioma={idioma} />
+```
+
+- Junto a una línea, `soloPasos`: lo escrito va al paso más cercano. Sin él se queda como se escribió (183 g, de 5 en 5), y el + va al siguiente múltiplo (185).
+- `onCambio` llega a cada tecla, **ya dentro de los límites**: en un iPhone se puede tocar «Guardar» sin haber salido de la casilla.
+- Sin contestar, el primer toque en − o en + pone el medio, o `empiezaEn`.
+- Los límites de una línea tienen que caer en un paso. Si el dedo la roza al bajar la página, vuelve a lo que había.
+
 ## Capas (`z-index`)
 
 | Capa | `z-index` |
@@ -384,6 +458,6 @@ pila. En la base, sin nada abierto, salen de la app. Escape cierra lo mismo, per
 | Aviso discreto del motor de sincronización (`ui/comun/aviso-motor.jsx`): puede llegar con cualquier capa abierta | 60 |
 | `HistoriaScreen` de `auth-bootstrap.jsx` («Por qué existe esta app») | 9999 |
 
-Las capas a pantalla completa (sesión, `CapaCompleta`, paneles de la nevera, carpeta, buscador) bloquean el scroll con
+Las capas a pantalla completa (sesión, `CapaCompleta`, paneles de la nevera, carpeta, buscador) y las hojas (`HojaInferior`) bloquean el scroll con
 `useBloqueoScroll` (`ui/comun/bloqueo-scroll.js`), un contador común. El mapa de la rutina es también a
 pantalla completa y todavía no lo usa (pendiente de la limpieza). El resto de `z-index` del código (frutero y mosca 3, desplegable de idioma 5, piezas del gimnasio 4-7, puertas 1-2) son contextos locales.
