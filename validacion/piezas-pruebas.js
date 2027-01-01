@@ -82,6 +82,19 @@ const casosPintados = [
       return { antes, despues: estado() };
     });
   }, { avisos: "5.5", antes: "true Sin contestar", despues: "false 5,5" }),
+  // Donde tocar no mueve la bola, vale el sitio. En una línea de 328 px el centro de la bola recorre 300, de 14 a 314: 14 es el 1; 314, el 10; y 214,
+  // dos tercios, el 7. Pasada la punta, el límite.
+  caso("Sin contestar, un toque que no mueve la bola apunta el número del sitio tocado, no el del medio", async () => {
+    const { LineaArrastrable } = await traer("ui/comun/linea.jsx");
+    const tocando = async (x) => (await conPieza(LineaArrastrable, ESFUERZO, null, async (caja) => {
+      caja.style.width = "328px";
+      const linea = caja.querySelector("input");
+      linea.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1, clientX: linea.getBoundingClientRect().left + x }));
+      await unMomento();
+      return {};
+    })).avisos;
+    return { alPrincipio: await tocando(14), dosTercios: await tocando(214), pasada: await tocando(327) };
+  }, { alPrincipio: "1", dosTercios: "7", pasada: "10" }),
   // El dedo se posa (8) y el navegador ve que era para bajar la página: vuelve a estar sin contestar.
   caso("Bajar la página pasando el dedo por la línea no contesta por la persona", async () => {
     const { LineaArrastrable } = await traer("ui/comun/linea.jsx");
@@ -127,6 +140,120 @@ const casosPintados = [
       return {};
     });
   }, { avisos: "7.25" }),
+  caso("− y +: las flechas del teclado también mueven, el número nuevo se dice en voz alta, y se calla si lo cambia otro", async () => {
+    const { MasMenos } = await traer("ui/comun/mas-menos.jsx");
+    return pintar(h(MasMenos, { ...GRAMOS, valor: 90, etiqueta: "Cantidad", unidad: "g", idioma: "es", onCambio() {} }), async (repintar, caja) => {
+      const avisos = [];
+      const con = (valor) => h(MasMenos, { ...GRAMOS, valor, etiqueta: "Cantidad", unidad: "g", idioma: "es", onCambio: (n) => avisos.push(n) });
+      const dicho = () => caja.querySelector("[aria-live]").textContent;
+      const tecla = (key) => caja.querySelector("input").dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+      document.body.append(caja);
+      try {
+        await repintar(con(90));
+        tecla("ArrowUp");
+        await repintar(con(95));
+        const sube = dicho();
+        tecla("ArrowDown");
+        await repintar(con(90));
+        const baja = dicho();
+        await repintar(con(200));
+        return { avisos: lista(avisos), sube, baja, deOtro: dicho() };
+      } finally {
+        caja.remove();
+      }
+    });
+  }, { avisos: "95 90", sube: "95 g", baja: "90 g", deOtro: "" }),
+  caso("Con la unidad pegada («183 g») también se lee", async () => {
+    const { MasMenos } = await traer("ui/comun/mas-menos.jsx");
+    return conPieza(MasMenos, { ...GRAMOS, unidad: "g" }, 90, async (caja) => {
+      escribir(caja.querySelector("input"), "183 g");
+      await unMomento();
+      return {};
+    });
+  }, { avisos: "183" }),
+  caso("El − y el + no se mueven cuando cambia lo largo del número", async () => {
+    const { MasMenos } = await traer("ui/comun/mas-menos.jsx");
+    const anchos = async (props, valores) => pintar(null, async (repintar, caja) => {
+      document.body.append(caja);
+      try {
+        const vistos = new Set();
+        for (const valor of valores) {
+          await repintar(h(MasMenos, { ...props, valor, etiqueta: "Cantidad", idioma: "es", onCambio() {} }));
+          vistos.add(caja.querySelector('[role="group"]').getBoundingClientRect().width);
+        }
+        return vistos.size;
+      } finally {
+        caja.remove();
+      }
+    });
+    return { esfuerzo: await anchos({ ...ESFUERZO, grande: true }, [null, 5, 5.5, 5.25, 9.75, 10]), gramos: await anchos({ ...GRAMOS, unidad: "g" }, [null, 5, 90, 180, 2000]) };
+  }, { esfuerzo: 1, gramos: 1 }),
+  caso("El interruptor de una fila avisa de lo contrario de lo que enseña, y ocupado no hace nada", async () => {
+    const { FilaInterruptor, Grupo } = await traer("ui/comun/filas.jsx");
+    const avisos = [];
+    const con = (props) => h(Grupo, null, h(FilaInterruptor, { titulo: "Avisar", onCambio: (x) => avisos.push(x), ...props }));
+    await pintar(con({ activo: false }), async (repintar, caja) => {
+      const boton = () => caja.querySelector('[role="switch"]');
+      boton().click();
+      await repintar(con({ activo: true }));
+      boton().click();
+      await repintar(con({ activo: true, ocupada: true }));
+      boton().click();
+    });
+    return lista(avisos);
+  }, "true false"),
+  caso("Con algo sin guardar, «atrás» pregunta antes de cerrar la hoja; sin nada, la cierra", async () => {
+    const { HojaInferior, cerrarLaUltima } = await traer("validacion/hoja-y-atras.js");
+    const conCambios = async (hayCambios) => {
+      const hecho = [];
+      await pintar(h(HojaInferior, { titulo: "Arroz", idioma: "es", hayCambios, onCerrar: () => hecho.push("cierra") }), () => { cerrarLaUltima(() => hecho.push("pregunta")); });
+      return lista(hecho);
+    };
+    return { con: await conCambios(true), sin: await conCambios(false) };
+  }, { con: "pregunta", sin: "cierra" }),
+  caso("Con cabecera, la rayita de arriba es el botón de cerrar; y el tabulador da la vuelta, también desde una lista", async () => {
+    const { HojaInferior } = await traer("ui/comun/hoja.jsx");
+    let cierres = 0;
+    const hoja = h(HojaInferior, { titulo: "Arroz", cabecera: h("h2", null, "Arroz"), idioma: "es", onCerrar: () => { cierres += 1; } }, h("button", null, "Uno"), h("select", null, h("option", null, "Gramos")));
+    return pintar(hoja, async (_, caja) => {
+      document.body.append(caja);
+      try {
+        const rayita = caja.querySelector('button[aria-label="Cerrar"]');
+        const lista = caja.querySelector("select");
+        const tabular = (shiftKey) => document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", shiftKey, bubbles: true, cancelable: true }));
+        lista.focus();
+        tabular(false);
+        const delante = document.activeElement === rayita;
+        tabular(true);
+        const atras = document.activeElement === lista;
+        rayita.click();
+        return { delante, atras, cierres };
+      } finally {
+        caja.remove();
+      }
+    });
+  }, { delante: true, atras: true, cierres: 1 }),
+  // Del menú ⋮ a otra hoja: la segunda recuerda un botón de la primera, que ya no está. Con `autoFocus`, la primera no llega ni a devolver el foco.
+  caso("De una hoja a otra, al cerrar la segunda el foco vuelve a donde estaba antes de la primera", async () => {
+    const { HojaInferior } = await traer("ui/comun/hoja.jsx");
+    const conSegunda = (dentro) => pintar(h("button", { id: "abre" }), async (repintar, caja) => {
+      document.body.append(caja);
+      const pantalla = (hoja) => h(React.Fragment, null, h("button", { id: "abre" }), hoja);
+      const hojaDe = (titulo, hijo) => h(HojaInferior, { key: titulo, titulo, idioma: "es", onCerrar() {} }, hijo);
+      try {
+        await repintar(pantalla(null));
+        caja.querySelector("#abre").focus();
+        await repintar(pantalla(hojaDe("Menú", h("button", { id: "opcion" }))));
+        caja.querySelector("#opcion").focus();
+        await repintar(pantalla(hojaDe("Nota", dentro)));
+        await repintar(pantalla(null));
+        return document.activeElement.id;
+      } finally {
+        caja.remove();
+      }
+    });
+    return { normal: await conSegunda(h("button", null, "Un minuto")), conCampo: await conSegunda(h("input", { autoFocus: true })) };
+  }, { normal: "abre", conCampo: "abre" }),
   caso("La hoja coge el foco, para la página de debajo y, al cerrarse, devuelve las dos cosas", async () => {
     const { HojaInferior } = await traer("ui/comun/hoja.jsx");
     const abridor = document.createElement("button");

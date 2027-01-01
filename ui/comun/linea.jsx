@@ -8,7 +8,7 @@
 import React, { useRef } from "react";
 import { t } from "i18n";
 import { FUENTE_TEXTO } from "../estilos.js";
-import { decimalesDe, elMedio, entre, numeroEditable } from "./numeros.js";
+import { alPaso, decimalesDe, elMedio, entre, numeroEditable } from "./numeros.js";
 
 const BOLA = 28;
 
@@ -34,6 +34,15 @@ function relleno(valor, min, max) {
   return `linear-gradient(to right, var(--green) ${hasta}, var(--line) ${hasta})`;
 }
 
+// El número del sitio que se ha tocado. El clic de un lector de pantalla o de un programa no lo dice (`detail` 0): vale el de la bola escondida.
+function dondeSeToca(e, limites) {
+  const linea = e.currentTarget;
+  if (e.detail === 0) return Number(linea.value);
+  const { left, width } = linea.getBoundingClientRect();
+  const parte = entre((e.clientX - left - BOLA / 2) / (width - BOLA), 0, 1);
+  return alPaso(limites.min + parte * (limites.max - limites.min), limites);
+}
+
 // - `valor`: el número, o `null` si está sin contestar. `onCambio(numero)`, en cada movimiento.
 // - `min`, `max` y `paso`: los dos límites tienen que caer en un paso (de 1 a 10 de 0,25 en 0,25), porque el navegador los cuenta desde `min`.
 // - `etiqueta`: qué se elige, para los lectores de pantalla. `decir(numero)`: cómo se lee el número, si no basta con él («7 horas y media»).
@@ -51,8 +60,9 @@ export function LineaArrastrable({ valor = null, onCambio, min, max, paso = 1, e
         min={min} max={max} step={paso} value={valor ?? empiezaEn ?? elMedio({ min, max, paso })}
         aria-label={etiqueta} aria-valuetext={sinContestar ? t(idioma, "piezas.sinContestar") : leido(valor)}
         onChange={(e) => onCambio(Number(e.target.value))}
-        // Tocar justo donde espera la bola escondida no la mueve, así que el navegador no avisa de ningún cambio; pero sí es una respuesta.
-        onClick={(e) => { if (sinContestar) onCambio(Number(e.currentTarget.value)); }}
+        // Tocar donde espera la bola escondida no la mueve (y en algún navegador, puede que tampoco tocar en otro sitio), así que no hay aviso de
+        // ningún cambio; pero sí es una respuesta: la del sitio tocado, que la bola no se ve.
+        onClick={(e) => { if (sinContestar) onCambio(dondeSeToca(e, { min, max, paso })); }}
         // El dedo que baja la página pasando por encima la mueve al posarse. Cuando el navegador ve que era para bajar, quita el toque: vuelve lo de antes.
         onPointerDown={() => { alTocar.current = valor; }}
         onPointerCancel={() => { if (alTocar.current !== valor) onCambio(alTocar.current); }}

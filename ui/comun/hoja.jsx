@@ -12,14 +12,26 @@ import { useVentana } from "./ventana.js";
 
 // El foco entra en la hoja al abrirse, si no lo ha cogido ya algo de dentro (un campo con `autoFocus`), y al cerrarse vuelve a donde estaba. No
 // vuelve a un campo de escribir, que en un móvil sacaría el teclado, ni si al cerrarse se ha ido a otro sitio (otra hoja).
+//
+// De una hoja se puede pasar a otra (del menú ⋮ de un ejercicio, a su descanso): lo que tenía el foco al abrirse la segunda era un botón de la
+// primera, que ya no está. Entonces vuelve a donde habría vuelto la primera. El trozo quitado de la página sigue entero, así que se sabe de cuál era.
+const VUELTAS = new WeakMap(); // de cada hoja, lo que tenía el foco al abrirse
+function dondeVolver(antes) {
+  let sitio = antes;
+  while (sitio && !sitio.isConnected) sitio = VUELTAS.get(sitio.closest('[role="dialog"]'));
+  return sitio;
+}
+
 function useFocoDentro() {
   const caja = useRef(null);
   const [antes] = useState(() => document.activeElement); // al pintar: en un efecto, lo de dentro ya lo habría cogido
   useEffect(() => {
+    VUELTAS.set(caja.current, antes);
     if (!caja.current.contains(document.activeElement)) caja.current.focus({ preventScroll: true });
     return () => {
       const perdido = !document.activeElement || document.activeElement === document.body;
-      if (perdido && antes && antes.isConnected && !antes.matches("input, textarea, select")) antes.focus({ preventScroll: true });
+      const sitio = perdido && dondeVolver(antes);
+      if (sitio && !sitio.matches("input, textarea, select")) sitio.focus({ preventScroll: true });
     };
   }, [antes]);
   return caja;
