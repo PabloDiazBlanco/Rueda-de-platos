@@ -1,143 +1,88 @@
 // ---------- ui/menu/estadisticas.jsx ----------
-// Estadísticas del menú: panel del día, resumen de sal/azúcares/fibra frente a la OMS y el modal
-// de objetivos nutricionales.
+// Los números del Menú completo: la tarjeta del día (las kcal, los macros y, debajo, la fibra, los azúcares y la sal), las medias de la semana de esos tres
+// frente a la OMS, que salen en la hoja de los días, y la hoja de los objetivos.
 import React from "react";
 import { fmt } from "macros";
-import { totalesDiaReal } from "comida-real";
-import { resumenNutrientesSemana } from "salud-publica";
+import { nutrientesDelDia, resumenNutrientesSemana } from "salud-publica";
 import { t } from "i18n";
-import { ModalShell, ModalBtn } from "../comun/modal.jsx";
-import { MacroPill } from "../comun/tarjetas.jsx";
+import { formatoNumero } from "../comun/numeros.js";
+import { HojaInferior } from "../comun/hoja.jsx";
 import { NivelBadge } from "../peso/seguimiento.jsx";
-import { TusObjetivos } from "../perfil/objetivos.jsx";
+import { CifraDelDia, TusObjetivos } from "../perfil/objetivos.jsx";
+import { conMiles } from "./cifras.js";
 import { FUENTE_TEXTO } from "../estilos.js";
 
-// La tarjeta de macros del día elegido (Bloque MENÚ de la parte estética, 26-oct-2026: opción A «sin aro»
-// de local/ideas/esteticas/v2-02-macros.html). A la izquierda, el anillo cuenta solo el reparto de las kcal
-// entre los tres macros, con las kcal en el centro, y debajo la pastilla del % del objetivo de kcal (mostaza
-// si te quedas corto, verde si estás en el ±10 %, óxido si te pasas: el mismo criterio que antes). A la
-// derecha, cada macro contra su objetivo: la barra es lo que llevas y la raya mostaza, el 100 % (la escala
-// llega al 130 %, para que se vea cuánto te pasas); una barra que pasa del 110 % se pinta en óxido, como su
-// cifra. Así responde a «¿llego hoy a mis objetivos?» sin leer números, con el criterio de gráficas: un color,
-// un significado. Sin objetivos calculados no hay barras: quedan el anillo y las pastillas P/G/C.
-//
-// Las kcal y macros del día son las de verdad (B1+B3): en las comidas que se marcaron con cambios, lo
-// que se comió; en las de «No comí», 0; en el resto, lo del menú. Se avisa debajo cuando hay alguna así. El día lo elige
-// quien la pinta (MenuView, con SelectorDia), para que la gráfica y las comidas de debajo vayan a la par.
-export function DayStatsPanel({ data, menu, week, day, objetivos, idioma }) {
-  const totals = totalesDiaReal(data, menu, week, day);
-
-  const segments = [
-    { key: "prot", kcal: totals.prot * 4, color: "var(--macro-prot)" },
-    { key: "fat", kcal: totals.fat * 9, color: "var(--macro-grasa)" },
-    { key: "carb", kcal: totals.carb * 4, color: "var(--macro-carb)" },
-  ];
-  const totalForRing = segments.reduce((s, x) => s + x.kcal, 0);
-  const R = 50;
-  const C = 2 * Math.PI * R;
-  // Un pequeño hueco entre segmentos, para que se lean tres trozos y no una mancha.
-  const HUECO = totalForRing > 0 ? 2 : 0;
-  let acc = 0;
-
-  const pct = objetivos?.kcal ? Math.round((totals.kcal / objetivos.kcal) * 100) : null;
-  const pctStyle =
-    pct === null ? null :
-    pct < 90 ? { bg: "var(--mustard-soft)", fg: "var(--mustard-dark)" } :
-    pct > 110 ? { bg: "var(--rust-soft)", fg: "var(--rust)" } :
-    { bg: "var(--green-soft)", fg: "var(--green-dark)" };
-
-  const conObjetivos = !!(objetivos && objetivos.kcal && objetivos.prot && objetivos.fat && objetivos.carb);
-  const barras = [
-    { key: "prot", nombre: t(idioma, "objetivosModal.proteina"), valor: totals.prot, obj: objetivos?.prot, color: "var(--macro-prot)" },
-    { key: "fat", nombre: t(idioma, "objetivosModal.grasa"), valor: totals.fat, obj: objetivos?.fat, color: "var(--macro-grasa)" },
-    { key: "carb", nombre: t(idioma, "objetivosModal.carbos"), valor: totals.carb, obj: objetivos?.carb, color: "var(--macro-carb)" },
-  ];
-  // La escala de las barras llega al 130 %: la raya del objetivo cae en 1/1,3 del ancho.
-  const TOPE = 1.3;
-  const rayaObjetivo = `${(100 / TOPE).toFixed(2)}%`;
-
+// Una cantidad contra su objetivo o su tope: la barra se llena al llegar. Si se pasa de donde no debe, en óxido, ella y la cifra (el criterio de las gráficas).
+function Barra({ nombre, valor, tope, color, fuera, decimales = 0, fina, pie, idioma }) {
+  const cifra = (n) => formatoNumero(n, idioma, decimales);
   return (
-    <div style={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 12, padding: "14px 14px 12px", marginBottom: 12 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 14, justifyContent: "center" }}>
-        <div style={{ width: 124, flexShrink: 0, textAlign: "center" }}>
-          <div style={{ position: "relative", width: 124, height: 124 }}>
-            <svg viewBox="0 0 124 124" width="124" height="124" aria-hidden="true">
-              <circle cx="62" cy="62" r={R} fill="none" stroke="var(--paper)" strokeWidth="14" />
-              {totalForRing > 0 && segments.map((s) => {
-                const len = (s.kcal / totalForRing) * C;
-                const dashoffset = -acc;
-                acc += len;
-                return (
-                  <circle
-                    key={s.key} cx="62" cy="62" r={R} fill="none" stroke={s.color} strokeWidth="14"
-                    strokeDasharray={`${Math.max(0, len - HUECO)} ${C}`} strokeDashoffset={dashoffset}
-                    transform="rotate(-90 62 62)"
-                  />
-                );
-              })}
-            </svg>
-            <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
-              <div style={{ fontSize: 23, color: "var(--green-dark)", lineHeight: 1.1 }}>{Math.round(totals.kcal)}</div>
-              <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 10, color: "var(--ink-soft)" }}>kcal</div>
-            </div>
-          </div>
-          {pct !== null && (
-            <span style={{
-              display: "inline-block", marginTop: 6, fontFamily: FUENTE_TEXTO, fontSize: 10.5, fontWeight: 700, lineHeight: 1.3,
-              padding: "3px 9px", borderRadius: 20, background: pctStyle.bg, color: pctStyle.fg,
-            }}>
-              {t(idioma, "menu.dia.pctDe", { pct, kcal: objetivos.kcal })}
-            </span>
-          )}
-        </div>
-
-        {conObjetivos ? (
-          <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 12, fontFamily: FUENTE_TEXTO }}>
-            {barras.map((b) => {
-              const r = b.valor / b.obj;
-              const fuera = r > 1.1;
-              return (
-                <div key={b.key}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 6, marginBottom: 4 }}>
-                    <span style={{ fontSize: 11, fontWeight: 700, color: "var(--ink)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{b.nombre}</span>
-                    <span style={{ fontSize: 10.5, color: fuera ? "var(--rust)" : "var(--ink-soft)", fontWeight: fuera ? 700 : 400, whiteSpace: "nowrap" }}>
-                      {Math.round(b.valor)} / {Math.round(b.obj)} g
-                    </span>
-                  </div>
-                  <div style={{ position: "relative", height: 8, borderRadius: 4, background: "var(--paper)" }}>
-                    <div style={{ height: 8, borderRadius: 4, width: `${(Math.min(TOPE, r) / TOPE) * 100}%`, background: fuera ? "var(--rust)" : b.color }} />
-                    <div aria-hidden="true" style={{ position: "absolute", left: rayaObjetivo, top: -3, width: 2.5, height: 14, marginLeft: -1.25, borderRadius: 1, background: "var(--mustard)" }} />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        ) : (
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 6 }}>
-            <MacroPill label={t(idioma, "macro.letra.prot")} value={`${fmt(totals.prot)}g`} color="var(--macro-prot-texto)" bg="var(--macro-prot-suave)" />
-            <MacroPill label={t(idioma, "macro.letra.grasa")} value={`${fmt(totals.fat)}g`} color="var(--macro-grasa-texto)" bg="var(--macro-grasa-suave)" />
-            <MacroPill label={t(idioma, "macro.letra.carb")} value={`${fmt(totals.carb)}g`} color="var(--macro-carb-texto)" bg="var(--macro-carb-suave)" />
-          </div>
-        )}
+    <div style={{ flex: "1 1 88px", minWidth: 0 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "0 4px", fontSize: 11.5 }}>
+        <span style={{ color: "var(--ink-soft)" }}>{nombre}</span>
+        <b style={{ color: fuera ? "var(--rust)" : "var(--ink)" }}>{cifra(valor)}{tope ? `/${cifra(tope)}` : " g"}</b>
       </div>
-
-      {totals.cambiadas > 0 && (
-        <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 10.5, color: "var(--ink-soft)", marginTop: 10, textAlign: "center" }}>
-          {t(idioma, totals.cambiadas === 1 ? "dayStats.conCambiosUna" : "dayStats.conCambios", { n: totals.cambiadas })}
+      {!!tope && (
+        <div aria-hidden="true" style={{ height: fina ? 5 : 7, marginTop: 5, borderRadius: 9, background: "var(--paper)", overflow: "hidden" }}>
+          <div style={{ width: `${Math.min(100, (valor / tope) * 100)}%`, height: "100%", borderRadius: 9, background: fuera ? "var(--rust)" : color }} />
         </div>
       )}
-      {totals.noComidas > 0 && (
-        <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 10.5, color: "var(--ink-soft)", marginTop: totals.cambiadas > 0 ? 4 : 10, textAlign: "center" }}>
-          {t(idioma, totals.noComidas === 1 ? "dayStats.noComidasUna" : "dayStats.noComidas", { n: totals.noComidas })}
-        </div>
-      )}
-
-      {!objetivos?.kcal && (
-        <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 10.5, color: "var(--ink-soft)", marginTop: 10, textAlign: "center" }}>
-          {t(idioma, "dayStats.fijaObjetivo")}
-        </div>
-      )}
+      {pie && <div style={{ marginTop: 3, fontSize: 11.5, color: "var(--ink-soft)" }}>{pie}</div>}
     </div>
+  );
+}
+const TRES = { display: "flex", flexWrap: "wrap", gap: "12px 10px" };
+
+// El color del % de kcal. Con lo que se lleva comido, quedarse corto es lo normal a media mañana; con el día entero del menú, no.
+function colorDelPorcentaje(pct, loComido) {
+  if (pct > 110) return "var(--rust)";
+  return pct < 90 && !loComido ? "var(--mustard-dark)" : "var(--green)";
+}
+
+// Lo que hay que saber de esas cifras, debajo.
+function notasDelDia({ totales, plan, esHoy, loComido, objetivos, faltan, idioma }) {
+  const cuantas = (n, una, varias) => n > 0 && t(idioma, n === 1 ? una : varias, { n });
+  return [
+    loComido && t(idioma, "menuDia.todoElMenu", { n: conMiles(plan.kcal, idioma) }),
+    !loComido && esHoy && t(idioma, "menuDia.alMarcar"),
+    !loComido && cuantas(totales.cambiadas, "dayStats.conCambiosUna", "dayStats.conCambios"),
+    !loComido && cuantas(totales.noComidas, "dayStats.noComidasUna", "dayStats.noComidas"),
+    !(objetivos && objetivos.kcal) && t(idioma, "dayStats.fijaObjetivo"),
+    faltan.length > 0 && t(idioma, "menuDia.faltaDato", { lista: faltan.map((que) => t(idioma, `saludPublica.${que}.nombre`)).join(", ") }),
+  ].filter(Boolean);
+}
+
+// La tarjeta del día. `totales`: lo que se enseña, con sus macros, fibra, azúcares y sal. Hoy, en cuanto se marca una comida, es lo que se lleva comido
+// (`loComido`) y el menú entero (`plan`) pasa a una línea; sin nada marcado, y en los demás días, el menú entero, con lo comido de verdad donde se sabe. `faltan`: de qué
+// nutrientes falta el dato en algún alimento (`datosQueFaltan`, logica/menu-dia.js).
+export function DayStatsPanel({ totales, plan, esHoy, loComido, faltan, objetivos, idioma }) {
+  const objetivo = (objetivos && objetivos.kcal) || null;
+  const pct = objetivo && Math.round((totales.kcal / objetivo) * 100);
+  const macro = (clave, nombre, color) => ({ clave, nombre: t(idioma, "objetivosModal." + nombre), valor: totales[clave], tope: objetivos && objetivos[clave], color: `var(--macro-${color})` });
+  const macros = [macro("prot", "proteina", "prot"), macro("fat", "grasa", "grasa"), macro("carb", "carbos", "carb")];
+  return (
+    <section aria-label={t(idioma, "menuDia.numeros")} style={{ marginBottom: 16, padding: "18px 15px 15px", borderRadius: 20, background: "var(--card)", boxShadow: "0 2px 10px var(--borde-flotante)", fontFamily: FUENTE_TEXTO }}>
+      <div style={{ display: "flex", alignItems: "baseline", flexWrap: "wrap", gap: "0 6px" }}>
+        <b style={{ fontSize: 32, lineHeight: 1.1 }}>{conMiles(totales.kcal, idioma)}</b>
+        <span style={{ fontSize: 13, color: "var(--ink-soft)" }}>{objetivo ? t(idioma, "menuDia.deKcal", { total: conMiles(objetivo, idioma) }) : "kcal"}</span>
+        {pct !== null && <b style={{ marginLeft: "auto", fontSize: 16, color: colorDelPorcentaje(pct, loComido) }}>{pct} %</b>}
+      </div>
+      {objetivo && (
+        <div aria-hidden="true" style={{ height: 9, margin: "9px 0 15px", borderRadius: 9, background: "var(--paper)", overflow: "hidden" }}>
+          <div style={{ width: `${Math.min(100, pct)}%`, height: "100%", borderRadius: 9, background: pct > 110 ? "var(--rust)" : "var(--mustard)" }} />
+        </div>
+      )}
+      <div style={{ ...TRES, marginTop: objetivo ? 0 : 12 }}>
+        {macros.map(({ clave, ...m }) => <Barra key={clave} {...m} fuera={!!m.tope && m.valor > m.tope * 1.1} idioma={idioma} />)}
+      </div>
+      <div style={{ ...TRES, marginTop: 14, paddingTop: 13, borderTop: "1px solid var(--line)" }}>
+        {nutrientesDelDia(totales, objetivo).map((n) => (
+          <Barra key={n.clave} nombre={t(idioma, "menuDia." + n.clave)} valor={n.valor} tope={n.tope} color="var(--ink-soft)" fuera={n.fuera} decimales={n.clave === "sal" ? 1 : 0} fina pie={t(idioma, "menuDia." + n.tipo)} idioma={idioma} />
+        ))}
+      </div>
+      {notasDelDia({ totales, plan, esHoy, loComido, objetivos, faltan, idioma }).map((nota) => (
+        <p key={nota} style={{ margin: "11px 0 0", fontSize: 12, lineHeight: 1.4, color: "var(--ink-soft)" }}>{nota}</p>
+      ))}
+    </section>
   );
 }
 
@@ -157,7 +102,7 @@ export function ResumenSaludPublica({ data, menu, week, objetivos, idioma }) {
   const avisos = ["sal", "azucares", "fibra"].filter((k) => resumen.faltanDatos[k].length > 0);
 
   return (
-    <div style={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 12, padding: "14px 16px", marginBottom: 16 }}>
+    <div style={{ background: "var(--paper)", borderRadius: 14, padding: "14px 16px" }}>
       <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 12.5, fontWeight: 700, color: "var(--ink)", marginBottom: 2 }}>
         {t(idioma, "saludPublica.titulo")}
       </div>
@@ -189,14 +134,11 @@ export function ResumenSaludPublica({ data, menu, week, objetivos, idioma }) {
   );
 }
 
-// La ventana del botón «Objetivos» del Menú completo: lo mismo que Perfil › Tus objetivos.
-export function ObjetivosModal({ perfil, onClose, idioma }) {
+// «Tus objetivos», en «⋯»: lo mismo que Perfil › Tus objetivos, con las kcal del día arriba. `platos`: los de las comidas que se están viendo, para reconocerlas.
+export function HojaDeObjetivos({ perfil, platos, onCerrar, idioma }) {
   return (
-    <ModalShell soloVer onClose={onClose} title={t(idioma, "objetivosModal.titulo")}>
-      <TusObjetivos perfil={perfil} idioma={idioma} />
-      <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 16 }}>
-        <ModalBtn onClick={onClose} variant="solid">{t(idioma, "common.cerrar")}</ModalBtn>
-      </div>
-    </ModalShell>
+    <HojaInferior titulo={t(idioma, "menuDia.objetivos")} cabecera={<CifraDelDia perfil={perfil} idioma={idioma} />} onCerrar={onCerrar} idioma={idioma}>
+      <TusObjetivos perfil={perfil} platos={platos} idioma={idioma} />
+    </HojaInferior>
   );
 }

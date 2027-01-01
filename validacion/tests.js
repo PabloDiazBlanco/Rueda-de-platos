@@ -134,6 +134,7 @@ import { gruposBuscador } from "./buscador-pruebas.js";
 import { gruposExplicaciones } from "./explicaciones-pruebas.js";
 import { gruposBorrarAlimento } from "./borrar-alimento-pruebas.js";
 import { gruposPiezas } from "./piezas-pruebas.js";
+import { gruposMenuDia } from "./menu-dia-pruebas.js";
 import { gruposAvisoActividadPantalla } from "./aviso-actividad-pruebas.js";
 import { congelar } from "sincro-sellos";
 import { VERSION_COLA } from "sincro-cola";
@@ -1693,6 +1694,7 @@ export function crearGrupos(mod, carga) {
     ...gruposIdiomas(),
     ...gruposBorrarAlimento(),
     ...gruposPiezas(),
+    ...gruposMenuDia(),
     ...gruposAvisoActividadPantalla(),
     ...gruposSincronizacion(),
     ...gruposSincronizacionDatos(),

@@ -33,9 +33,8 @@ export function apuntarUso(usos, clave, hoy) {
   return Object.fromEntries([...dias].map(([dia, cuentas]) => [dia, Object.fromEntries(cuentas)]));
 }
 
-// Dos iconos que llevan al mismo sitio son el mismo a estos efectos (Peso y «Apuntar mi peso»). «Menú de hoy» no: su `destino` escrito es el de cuando no
-// hay menú, y lo normal es que lleve a otra pantalla que Menús.
-const sitioDe = (icono) => (icono.menuDeHoy ? icono.clave : icono.destino);
+// Dos iconos que llevan al mismo sitio son el mismo a estos efectos: Peso y «Apuntar mi peso», Menús y «Menú de hoy».
+const sitioDe = (icono) => icono.destino;
 
 // La fila: los más abiertos de `iconos` (los de ahora mismo, en el orden de la app), o ninguno si son menos de tres sitios. A igualdad, el que se abrió
 // hace menos; si no, el primero en la app.

@@ -1,19 +1,16 @@
 // ---------- ui/menu/selector-dia.jsx ----------
-// «Un solo día a la vez» (Bloque MENÚ de la parte estética, 26-oct-2026): el usuario eligió el fondo
-// «mínimo pulido» de las maquetas (local/ideas/esteticas/02-fondo-menu.html, opción E, y
-// v2-02-macros.html) con la condición de que el menú enseñe un día cada vez en vez de la semana entera
-// apilada: con la semana entera, la gráfica de macros de arriba hablaba de un día y las comidas de
-// debajo de siete, y no se veía a qué día se refería cada cosa. Así, los botones de día cambian a la vez
-// la gráfica (solo en el Menú completo) y las comidas de debajo. Al abrir, sale hoy.
-//
-// Lo usan los dos menús (el simple comparte el fondo, sin gráfica): aquí están los botones de día, el
-// día de hoy y la tarjeta de un día, que recibe las filas de comida ya pintadas por cada menú (cada uno
-// enseña cosas distintas: kcal y etiquetas en el completo, solo la combinación en el simple).
+// El día que se ve en el menú y cómo se cambia: su nombre en grande entre dos flechas, y la hoja con los catorce días, que se abre al tocarlo. Un solo día a
+// la vez (documentacion/menu.md): con la semana entera apilada no se veía a qué día se refería cada cosa. Lo usan los dos menús.
 import React from "react";
+import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { DAYS } from "comun";
 import { t } from "i18n";
-import { LineaPreentreno } from "../perfil/preentreno.jsx";
-import { fechaDelMenuCorta } from "./fecha-menu.jsx";
+import { fechaDelDia } from "menu-fechas";
+import { diaDeAlLado } from "menu-dia";
+import { HojaInferior } from "../comun/hoja.jsx";
+import { FONDO_SUAVE } from "./cifras.js";
+import { semanaConFechas } from "./fecha-menu.jsx";
+import { TituloDeHoja } from "./titulo-hoja.jsx";
 import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
 
 // El día de la semana de hoy con el nombre del modelo de datos (DAYS empieza en lunes; getDay, en domingo).
@@ -21,71 +18,83 @@ export function diaDeHoy(fecha = new Date()) {
   return DAYS[(fecha.getDay() + 6) % 7];
 }
 
-// Los siete botones, del ancho de la pantalla. El de hoy lleva un punto mostaza debajo (mostaza = la
-// referencia, como en el criterio de gráficas): así se ve dónde está hoy aunque se mire otro día. `esHoy(día)`: con la fecha del
-// menú, solo lo es el de su semana (useDiaDelMenu, fecha-menu.jsx).
-export function SelectorDia({ dia, onCambiar, esHoy, idioma }) {
+// «Viernes 1», o «Viernes» si el menú no tiene fecha. `corto`: «Vie 1».
+export function nombreDelDia(dia, fecha, idioma, corto) {
+  return t(idioma, (corto ? "menu.diaCorto." : "dia.") + dia) + (fecha ? ` ${Number(fecha.slice(8))}` : "");
+}
+
+function Flecha({ icono: Icono, nombre, onClick }) {
   return (
-    <div role="group" style={{ display: "flex", gap: 4, marginBottom: 12 }}>
-      {DAYS.map((d) => {
-        const activo = d === dia;
-        return (
+    <button
+      type="button" aria-label={nombre} aria-disabled={onClick ? undefined : true} onClick={onClick || undefined}
+      style={{ display: "grid", placeItems: "center", flexShrink: 0, width: 44, height: 44, padding: 0, border: "none", borderRadius: "50%", background: FONDO_SUAVE, color: "var(--green)", opacity: onClick ? 1 : 0.4 }}
+    >
+      <Icono size={22} aria-hidden="true" />
+    </button>
+  );
+}
+
+// `irADia(semana, dia)`. `subtitulo`: lo que se dice de ese día. Cambia solo al pasar de día, y entonces un lector de pantalla lo lee.
+export function CabeceraDelDia({ semana, dia, fecha, subtitulo, irADia, onVerDias, idioma }) {
+  const a = (sentido) => {
+    const otro = diaDeAlLado(semana, dia, sentido);
+    return otro && (() => irADia(otro.semana, otro.dia));
+  };
+  return (
+    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 12 }}>
+      <Flecha icono={ChevronLeft} nombre={t(idioma, "menuDia.diaAntes")} onClick={a(-1)} />
+      <div style={{ flex: 1, minWidth: 0, textAlign: "center" }}>
+        <h2 style={{ margin: 0, fontWeight: 400, fontSize: 25, lineHeight: 1.15 }}>
           <button
-            key={d}
-            onClick={() => onCambiar(d)}
-            aria-pressed={activo}
-            aria-label={t(idioma, "dia." + d) + (esHoy(d) ? ` (${t(idioma, "menu.dia.hoy")})` : "")}
-            title={t(idioma, "dia." + d)}
-            style={{
-              position: "relative", flex: 1, minWidth: 0, padding: "7px 0 8px", borderRadius: 20,
-              border: `1px solid ${activo ? "var(--green-dark)" : "var(--line)"}`,
-              background: activo ? "var(--green-dark)" : "var(--card)", color: activo ? "#fff" : "var(--ink)",
-              fontFamily: FUENTE_TEXTO, fontSize: 12, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden",
-            }}
+            type="button" onClick={onVerDias} aria-haspopup="dialog" title={t(idioma, "menuDia.verDias")}
+            style={{ minHeight: 44, margin: "-6px 0 -8px", padding: "0 8px", border: "none", background: "none", font: "inherit", fontFamily: FUENTE_TITULOS, color: "var(--green-dark)" }}
           >
-            {t(idioma, "menu.diaCorto." + d)}
-            {esHoy(d) && (
-              <span
-                aria-hidden="true"
-                style={{ position: "absolute", left: "50%", bottom: 2, width: 4, height: 4, marginLeft: -2, borderRadius: "50%", background: "var(--mustard)" }}
-              />
-            )}
+            <span aria-live="polite">{nombreDelDia(dia, fecha, idioma)}</span> <ChevronDown size={15} aria-hidden="true" style={{ verticalAlign: "1px" }} />
           </button>
-        );
-      })}
+        </h2>
+        <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 13, lineHeight: 1.35, color: "var(--ink-soft)" }}>{subtitulo}</div>
+      </div>
+      <Flecha icono={ChevronRight} nombre={t(idioma, "menuDia.diaDespues")} onClick={a(1)} />
     </div>
   );
 }
 
-// La tarjeta del día elegido: su nombre, con su fecha si se sabe («Jueves 31 dic», y «hoy» si lo es), la línea de preentreno (D3), las comidas y,
-// si se pasa `total` (kcal del día, solo el Menú completo), la fila del total. `key={dia}` en quien la
-// pinta hace que la tarjeta entre con un pequeño fundido al cambiar de día (nada con «reducir movimiento»).
-export function TarjetaDia({ dia, fecha, esHoy, perfil, total, idioma, children }) {
+// Un día de la hoja. El de hoy lleva un punto mostaza (la referencia, como en las gráficas) y lo dice: el color solo no basta.
+function Dia({ dia, fecha, puesto, deHoy, onClick, idioma }) {
   return (
-    <div className="menu-dia-aparece" style={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 10, padding: "12px 14px", marginBottom: 16 }}>
-      <style>{`
-        @media (prefers-reduced-motion: no-preference) {
-          .menu-dia-aparece { animation: menuDiaAparece 0.3s ease both; }
-        }
-        @keyframes menuDiaAparece { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-      `}</style>
-      <div style={{ fontFamily: FUENTE_TITULOS, fontSize: 15, marginBottom: 8 }}>
-        {t(idioma, "dia." + dia)}{fecha && ` ${fechaDelMenuCorta(fecha, idioma)}`}
-        {esHoy && <small style={{ fontFamily: FUENTE_TEXTO, fontSize: 10.5, fontWeight: 700, color: "var(--mustard-dark)", marginLeft: 6 }}>{t(idioma, "menu.dia.hoy")}</small>}
-      </div>
-      <LineaPreentreno perfil={perfil} day={dia} idioma={idioma} />
-      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>{children}</div>
-      {total != null && total > 0 && (
-        <div
-          style={{
-            display: "flex", justifyContent: "space-between", fontFamily: FUENTE_TEXTO, fontSize: 11.5, color: "var(--ink-soft)",
-            borderTop: "1px solid var(--line)", marginTop: 8, paddingTop: 8,
-          }}
-        >
-          <span>{t(idioma, "menu.dia.total")}</span>
-          <b style={{ color: "var(--ink)" }}>{t(idioma, "menu.kcal", { n: Math.round(total) })}</b>
-        </div>
-      )}
-    </div>
+    <button
+      type="button" aria-pressed={puesto} onClick={onClick}
+      aria-label={nombreDelDia(dia, fecha, idioma) + (deHoy ? ` (${t(idioma, "menu.dia.hoy")})` : "")}
+      style={{
+        position: "relative", minWidth: 0, minHeight: 58, padding: "6px 0 10px", border: "none", borderRadius: 14, overflow: "hidden", fontFamily: FUENTE_TEXTO, fontSize: 12.5,
+        background: puesto ? "var(--green)" : "var(--paper)", color: puesto ? "#fff" : "var(--ink)",
+      }}
+    >
+      {t(idioma, "menu.diaCorto." + dia)}
+      {fecha && <b style={{ display: "block", marginTop: 2, fontSize: 16 }}>{Number(fecha.slice(8))}</b>}
+      {deHoy && <span aria-hidden="true" style={{ position: "absolute", left: "50%", bottom: 5, width: 5, height: 5, marginLeft: -2.5, borderRadius: "50%", background: "var(--mustard)" }} />}
+    </button>
+  );
+}
+
+// Los días de las dos semanas, para saltar a uno. `children`: lo que se cuenta de la semana que se ve (sus medias de sal, azúcares y fibra).
+export function HojaDeDias({ inicio, semana, dia, esHoy, irADia, onCerrar, children, idioma }) {
+  return (
+    <HojaInferior titulo={t(idioma, "menuDia.queDia")} cabecera={<TituloDeHoja>{t(idioma, "menuDia.queDia")}</TituloDeHoja>} onCerrar={onCerrar} idioma={idioma}>
+      {[1, 2].map((s) => (
+        <section key={s} style={{ marginBottom: 16 }}>
+          <h3 style={{ margin: "0 0 8px", fontFamily: FUENTE_TEXTO, fontSize: 13.5, fontWeight: 700, color: "var(--ink-soft)" }}>{semanaConFechas(t(idioma, "menu.semana", { n: s }), inicio, s, idioma)}</h3>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(7, minmax(0, 1fr))", gap: 4 }}>
+            {DAYS.map((d) => (
+              <Dia
+                key={d} dia={d} fecha={fechaDelDia(inicio, s, d)} puesto={s === semana && d === dia} deHoy={esHoy(s, d)}
+                onClick={() => { irADia(s, d); onCerrar(); }} idioma={idioma}
+              />
+            ))}
+          </div>
+        </section>
+      ))}
+      {children}
+    </HojaInferior>
   );
 }

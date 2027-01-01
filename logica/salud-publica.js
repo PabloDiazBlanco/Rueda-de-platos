@@ -99,3 +99,14 @@ export function resumenNutrientesSemana(data, menu, week, kcalObjetivoDiario) {
     faltanDatos: alimentosSinDato(data, menu, week),
   };
 }
+
+// Lo mismo para un día, que es lo que enseña la pantalla del menú al lado de los macros: lo que se lleva (`totales`, con `fibra`, `azucares` y `sal`),
+// contra qué se mira y si está fuera. La fibra es un mínimo, y quedarse corto a media mañana no es estar fuera: solo lo están los máximos pasados.
+export function nutrientesDelDia(totales, kcalObjetivoDiario) {
+  const azucar = ((kcalObjetivoDiario || KCAL_REFERENCIA_OMS) * AZUCAR_PCT_MAXIMO) / 4;
+  const fila = (clave, tope, tipo) => {
+    const valor = totales[clave] || 0;
+    return { clave, valor, tope, tipo, fuera: tipo === "maximo" && valor > tope };
+  };
+  return [fila("fibra", UMBRAL_FIBRA_MIN_G, "minimo"), fila("azucares", azucar, "maximo"), fila("sal", UMBRAL_SAL_MAX_G, "maximo")];
+}

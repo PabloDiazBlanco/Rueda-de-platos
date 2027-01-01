@@ -1,7 +1,7 @@
 // ---------- ui/pantallas/nutricion.jsx ----------
 // Las pantallas de Nutrición: los menús, la compra, la despensa, los platos y el catálogo. Cómo funciona la tabla, en ui/pantallas.jsx.
 import React from "react";
-import { Utensils, Package, CalendarDays, Layers, Camera, ListChecks } from "lucide-react";
+import { Utensils, Package, Layers, Camera } from "lucide-react";
 import { t } from "i18n";
 import { CATEGORY_META, MACRO_CATS, ESPECIALES_CATS } from "../comun/categorias.js";
 import { BigCardGrid } from "../comun/tarjetas.jsx";
@@ -28,18 +28,9 @@ const deCategorias = Object.fromEntries(Object.keys(PANTALLAS_CATEGORIA).map((ca
 ]));
 
 export const PANTALLAS_NUTRICION = {
-  "menus-root": ({ idioma, entrar }) => (
-    <BigCardGrid
-      onSelect={entrar}
-      cards={[
-        { key: "menu", label: t(idioma, "pantalla.menuCompleto"), desc: t(idioma, "pantalla.menuCompleto.desc"), icon: CalendarDays, color: "var(--green)" },
-        { key: "menu-simple", label: t(idioma, "pantalla.menuSimple"), desc: t(idioma, "pantalla.menuSimple.desc"), icon: ListChecks, color: "var(--olive)" },
-      ]}
-    />
-  ),
-
+  // Los dos menús: se pasa de uno a otro con «Completo / Simple», que empieza de nuevo en la otra pantalla (`empezar`).
   // Desde el aviso para descongelar llegan (también al simple) con `params: { dia }`: el día que se enseña al entrar.
-  menu: ({ data, datos, idioma, menuCompleto, catalogo, despensa, params, entrar }) => (
+  menu: ({ data, datos, idioma, menuCompleto, catalogo, despensa, params, entrar, empezar }) => (
     <MenuView
       diaPedido={params && params.dia}
       datos={datos}
@@ -59,12 +50,13 @@ export const PANTALLAS_NUTRICION = {
       objetivos={data.objetivos}
       onUpsertRule={catalogo.upsertRule}
       despensa={despensa}
+      irA={empezar}
       onListaCompra={(semana) => entrar("compra", { menu: "completo", semana })}
       idioma={idioma}
     />
   ),
 
-  "menu-simple": ({ data, idioma, menuSimple, params, entrar }) => (
+  "menu-simple": ({ data, idioma, menuSimple, params, entrar, empezar }) => (
     <MenuSimpleView
       diaPedido={params && params.dia}
       menu={menuSimple.menu}
@@ -79,12 +71,13 @@ export const PANTALLAS_NUTRICION = {
       onRepetir={menuSimple.repetir}
       history={menuSimple.historial}
       data={data}
+      irA={empezar}
       onListaCompra={(semana) => entrar("compra", { menu: "simple", semana })}
       idioma={idioma}
     />
   ),
 
-  // Con `params: { menu, semana }`, la lista de ese menú y esa semana (el botón de cada menú); sin nada, la del último menú usado.
+  // Con `params: { menu, semana }`, la lista de ese menú y esa semana; sin nada, la del último menú usado.
   compra: ({ data, idioma, menuCompleto, menuSimple, despensa, params, entrar }) => (
     <CompraView data={data} menuCompleto={menuCompleto} menuSimple={menuSimple} despensa={despensa} params={params} entrar={entrar} idioma={idioma} />
   ),

@@ -1,19 +1,22 @@
 // ---------- ui/menu/fecha-menu.jsx ----------
-// La fecha del menú en pantalla, igual en el Menú completo y en el simple: qué semana y qué día se enseñan (`useDiaDelMenu`), la línea
-// de encima de los días que dice de cuándo a cuándo va, la ventana para cambiarlo y el recuadro de cuando se acaba. Las cuentas, en
+// La fecha del menú en pantalla, igual en el Menú completo y en el simple: qué semana y qué día se enseñan (`useDiaDelMenu`), lo que se avisa
+// de ella (`FechaDelMenu`: no se sabe, aún no ha empezado o ya ha acabado) y la hoja para cambiarla, que se abre ahí o en «⋯». Las cuentas, en
 // logica/menu-fechas.js; guardarla, en ui/estado/menu.js.
 //
 // Quien no quiera pensar en fechas no toca nada: el menú sale con la suya puesta. Y para cambiarla no se pide una fecha en un
 // calendario, sino lo que la persona sabe: «¿En qué semana estás?». Es la misma pregunta para un menú de antes, que no tiene ninguna.
-import React, { useState } from "react";
+import React from "react";
 import { sePuedeRepetir, hechoDesde } from "menu-operaciones";
 import { posicionEn, mandaLaFecha, semanaAlAbrir, posicionDelDiaPedido, finDelMenu, fechaDelDia, inicioPorDefecto, opcionesDeInicio } from "menu-fechas";
 import { sumarDias } from "entreno-calculo";
 import { t } from "i18n";
-import { ModalShell } from "../comun/modal.jsx";
+import { BotonPrincipal, BotonTexto } from "../comun/botones.jsx";
+import { Nota } from "../comun/filas.jsx";
+import { HojaInferior } from "../comun/hoja.jsx";
 import { useHoy } from "../comun/hoy.js";
 import { useRecordado } from "../comun/recordado.js";
 import { diaYMes } from "../entreno/comun.jsx";
+import { TituloDeHoja } from "./titulo-hoja.jsx";
 import { FUENTE_TEXTO } from "../estilos.js";
 
 // «28 dic», en el idioma de la app.
@@ -48,25 +51,19 @@ export function useDiaDelMenu({ fecha: { hueco, inicio }, semana, setSemana, dia
     const esElDePartida = dia === partida.dia && (!conFecha || nuevaSemana === partida.semana);
     setElegido(esElDePartida ? null : { clave, semana: nuevaSemana, dia });
   }
-  const fechaDe = (dia) => fechaDelDia(inicio, vista.semana, dia);
+  // Con fecha, hoy es un solo día de las dos semanas (o ninguno); sin ella, el de ese nombre en las dos.
+  const esElDeHoy = (s, dia) => (inicio ? fechaDelDia(inicio, s, dia) === hoy : dia === donde.dia);
   return {
-    hoy, semana: vista.semana, dia: vista.dia, fechaDe,
-    // Con fecha, hoy es un solo día de las dos semanas (o ninguno); sin ella, el de ese nombre en las dos.
-    esHoy: (dia) => (inicio ? fechaDe(dia) === hoy : dia === donde.dia),
-    elegirSemana: (s) => ver(s, vista.dia),
-    elegirDia: (d) => ver(vista.semana, d),
+    hoy, semana: vista.semana, dia: vista.dia, irADia: ver, esElDeHoy,
+    fechaDe: (dia) => fechaDelDia(inicio, vista.semana, dia),
+    esHoy: esElDeHoy(vista.semana, vista.dia),
   };
 }
 
-const enlace = {
-  background: "none", border: "none", padding: "6px 4px", margin: "-6px 0", cursor: "pointer",
-  fontFamily: FUENTE_TEXTO, fontSize: 12, fontWeight: 700, color: "var(--green-dark)", textDecoration: "underline",
-};
-
-// La línea, o el recuadro si el menú ha acabado. Nada si el menú no está en su historial (un caso muy raro): no hay dónde guardarla.
-// `nombre`: «completo» o «simple», como en las operaciones.
-export function FechaDelMenu({ nombre, menu, fecha: { hayEntrada, inicio }, hoy, data, onInicio, onRepetir, idioma }) {
-  const [abierta, setAbierta] = useState(false);
+// Lo que hay que decir de la fecha, encima del día: que no se sabe, que el menú aún no ha empezado o que ya ha acabado. En marcha no se dice nada: el día ya
+// lleva su número, y cambiarla está en «⋯». Tampoco si el menú no está en su historial (un caso muy raro): no hay dónde guardarla.
+// `abierta` y `setAbierta`: la hoja «¿En qué semana estás?», que también se abre desde «⋯». `nombre`: «completo» o «simple», como en las operaciones.
+export function FechaDelMenu({ nombre, menu, fecha: { hayEntrada, inicio }, hoy, data, onInicio, onRepetir, abierta, setAbierta, idioma }) {
   if (!hayEntrada) return null;
   const puedeRepetir = sePuedeRepetir(menu, data);
   const opciones = opcionesDeInicio(inicio, hoy, puedeRepetir, hechoDesde(nombre, menu, inicio, data));
@@ -74,14 +71,13 @@ export function FechaDelMenu({ nombre, menu, fecha: { hayEntrada, inicio }, hoy,
   const abrir = () => setAbierta(true);
   return (
     <>
-      {estado === "despues"
-        ? <MenuAcabado inicio={inicio} hoy={hoy} onRepetir={puedeRepetir ? onRepetir : null} onCambiar={opciones.length ? abrir : null} idioma={idioma} />
-        : (
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "baseline", marginBottom: 12, fontFamily: FUENTE_TEXTO, fontSize: 12, color: "var(--ink-soft)" }}>
-            <span>{textoDeLaFecha(estado, inicio, idioma)}</span>
-            <button onClick={abrir} style={enlace}>{t(idioma, estado === "sin" ? "menu.fecha.decirlo" : "menu.fecha.cambiar")}</button>
-          </div>
-        )}
+      {estado === "despues" && <MenuAcabado inicio={inicio} hoy={hoy} onRepetir={puedeRepetir ? onRepetir : null} onCambiar={opciones.length ? abrir : null} idioma={idioma} />}
+      {(estado === "sin" || estado === "antes") && (
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", justifyContent: "center", marginBottom: 6, fontFamily: FUENTE_TEXTO, fontSize: 13, color: "var(--ink-soft)" }}>
+          <span>{estado === "sin" ? t(idioma, "menu.fecha.sinFecha") : t(idioma, "menu.fecha.empieza", { fecha: fechaDelMenuCorta(inicio, idioma) })}</span>
+          <BotonTexto holgado onClick={abrir} style={{ textDecoration: "underline" }}>{t(idioma, estado === "sin" ? "menu.fecha.decirlo" : "menu.fecha.cambiar")}</BotonTexto>
+        </div>
+      )}
       {abierta && (
         <EnQueSemana
           opciones={opciones}
@@ -98,31 +94,22 @@ export function FechaDelMenu({ nombre, menu, fecha: { hayEntrada, inicio }, hoy,
 export const textoDelRango = (inicio, idioma) =>
   t(idioma, "menu.fecha.rango", { desde: fechaDelMenuCorta(inicio, idioma), hasta: fechaDelMenuCorta(finDelMenu(inicio), idioma) });
 
-function textoDeLaFecha(estado, inicio, idioma) {
-  if (estado === "sin") return t(idioma, "menu.fecha.sinFecha");
-  if (estado === "antes") return t(idioma, "menu.fecha.empieza", { fecha: fechaDelMenuCorta(inicio, idioma) });
-  return textoDelRango(inicio, idioma);
-}
-
 // Al acabar las dos semanas no pasa nada solo: se dice, y se ofrece repetirlo. «Repetir» hace un menú nuevo con los mismos platos
 // (`opRepetir`), y por eso no sale si alguno ya no está en el catálogo (se dice por qué: el menú guarda
-// nombres, así que también pasa al renombrarlo); «Generar otro menú» sigue arriba.
+// nombres, así que también pasa al renombrarlo); «Menú nuevo» sigue arriba.
 function MenuAcabado({ inicio, hoy, onRepetir, onCambiar, idioma }) {
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", marginBottom: 14, background: "var(--mustard-soft)", borderRadius: 10, padding: "10px 12px", fontFamily: FUENTE_TEXTO }}>
-      <span style={{ flex: "1 1 200px", fontSize: 12.5, color: "var(--ink)", lineHeight: 1.45 }}>
+    <div style={{ display: "flex", alignItems: "center", gap: "8px 12px", flexWrap: "wrap", marginBottom: 16, background: "var(--mustard-soft)", borderRadius: 18, padding: "12px 10px 12px 15px", fontFamily: FUENTE_TEXTO }}>
+      <span style={{ flex: "1 1 200px", fontSize: 13.5, color: "var(--ink)", lineHeight: 1.45 }}>
         {t(idioma, "menu.fecha.acabo", { fecha: fechaDelMenuCorta(finDelMenu(inicio), idioma) })}
-        {!onRepetir && <span style={{ display: "block", fontSize: 12, color: "var(--ink-soft)", marginTop: 3 }}>{t(idioma, "menu.fecha.faltaPlato")}</span>}
+        {!onRepetir && <span style={{ display: "block", fontSize: 12.5, color: "var(--ink-soft)", marginTop: 3 }}>{t(idioma, "menu.fecha.faltaPlato")}</span>}
       </span>
       {onRepetir && (
-        <button
-          onClick={onRepetir}
-          style={{ fontFamily: FUENTE_TEXTO, fontSize: 12.5, fontWeight: 700, color: "#fff", background: "var(--green)", border: "none", borderRadius: 8, padding: "8px 13px", cursor: "pointer" }}
-        >
+        <BotonPrincipal onClick={onRepetir} style={{ width: "auto", minHeight: 44, padding: "9px 15px", borderRadius: 14, fontSize: 13.5 }}>
           {t(idioma, "menu.fecha.repetir", { fecha: fechaDelMenuCorta(inicioPorDefecto(hoy), idioma) })}
-        </button>
+        </BotonPrincipal>
       )}
-      {onCambiar && <button onClick={onCambiar} style={enlace}>{t(idioma, "menu.fecha.cambiarFecha")}</button>}
+      {onCambiar && <BotonTexto holgado onClick={onCambiar} style={{ textDecoration: "underline" }}>{t(idioma, "menu.fecha.cambiarFecha")}</BotonTexto>}
     </div>
   );
 }
@@ -131,7 +118,9 @@ const nombreDeOpcion = { semana1: (i) => t(i, "menu.semana", { n: 1 }), semana2:
 
 function EnQueSemana({ opciones, onElegir, onClose, idioma }) {
   return (
-    <ModalShell onClose={onClose} title={t(idioma, "menu.fecha.titulo")}>
+    <HojaInferior titulo={t(idioma, "menu.fecha.titulo")} cabecera={<TituloDeHoja>{t(idioma, "menu.fecha.titulo")}</TituloDeHoja>} onCerrar={onClose} idioma={idioma}>
+      {/* Un menú acabado que no se puede repetir: cualquier respuesta sería otra vuelta. */}
+      {!opciones.length && <Nota>{t(idioma, "menu.fecha.faltaPlato")}</Nota>}
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         {opciones.map((o) => (
           <button
@@ -139,7 +128,7 @@ function EnQueSemana({ opciones, onElegir, onClose, idioma }) {
             onClick={() => onElegir(o.inicio)}
             aria-pressed={o.elegida}
             style={{
-              textAlign: "left", fontFamily: FUENTE_TEXTO, padding: "11px 13px", borderRadius: 9, cursor: "pointer",
+              textAlign: "left", fontFamily: FUENTE_TEXTO, padding: "12px 14px", borderRadius: 14, cursor: "pointer",
               border: `1px solid ${o.elegida ? "var(--green-dark)" : "var(--line)"}`,
               background: o.elegida ? "var(--green-soft)" : "var(--card)", color: "var(--ink)",
             }}
@@ -152,6 +141,6 @@ function EnQueSemana({ opciones, onElegir, onClose, idioma }) {
           </button>
         ))}
       </div>
-    </ModalShell>
+    </HojaInferior>
   );
 }
