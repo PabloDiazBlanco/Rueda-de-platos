@@ -17,7 +17,9 @@ import { Field, inputStyle, ModalShell, ModalBtn } from "../comun/modal.jsx";
 import { useHaCambiado } from "../comun/a-medias.js";
 import { BotonCompartir } from "../comun/compartir.jsx";
 import { MapaCorporal } from "../comun/mapa-corporal.jsx";
-import { FUENTE_TEXTO, FUENTE_TITULOS, FUENTE_MONO } from "../estilos.js";
+import { LineaArrastrable } from "../comun/linea.jsx";
+import { MasMenos } from "../comun/mas-menos.jsx";
+import { FUENTE_TEXTO, FUENTE_MONO } from "../estilos.js";
 import {
   CapaCompleta, BotonPrincipal, BotonSecundario, BotonTexto, TextoSuave, duracionTexto, textoPeso, textoDistancia, nombreDe,
   formatoNumero, pesoAPantalla, reloj, fechaLarga,
@@ -105,31 +107,23 @@ export function documentoSesion(sesion, entreno, idioma) {
   };
 }
 
-// «¿Cómo de duro fue?», del 1 al 10. Es opcional: mientras no se toca enseña «—» y no se guarda nada, y «Dejar sin contestar» vuelve ahí. Sin
-// contestar, la línea se queda en medio para que no parezca una nota ya puesta en un extremo.
-const ESFUERZO_EN_MEDIO = (ESFUERZO_MIN + ESFUERZO_MAX) / 2;
+// «¿Cómo de duro fue?», del 1 al 10: la línea para acercarse y − y + para acertar el cuarto. Es opcional: mientras no se toca enseña «—» y no se
+// guarda nada, y «Dejar sin contestar» vuelve ahí. El número y lo de debajo ocupan lo mismo contestado o no: si no, la línea se movería bajo el dedo.
 function CampoEsfuerzo({ valor, onCambiar, idioma }) {
-  const contestado = valor !== null;
-  const texto = contestado ? formatoNumero(valor, idioma, 2) : t(idioma, "entreno.terminar.duroSin");
+  const pregunta = t(idioma, "entreno.terminar.duro");
+  const comun = { valor, onCambio: onCambiar, min: ESFUERZO_MIN, max: ESFUERZO_MAX, paso: ESFUERZO_PASO, etiqueta: pregunta, idioma };
   return (
-    <div style={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 10, padding: "12px 14px", marginBottom: 14, fontFamily: FUENTE_TEXTO }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-        <span style={{ fontSize: 14, fontWeight: 700 }}>{t(idioma, "entreno.terminar.duro")}</span>
-        <span style={{ fontFamily: FUENTE_TITULOS, fontSize: 20, color: "var(--green-dark)" }} aria-hidden="true">{contestado ? texto : "—"}</span>
+    <div style={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 10, padding: "10px 14px", marginBottom: 14 }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
+        <span aria-hidden="true" style={{ fontFamily: FUENTE_TEXTO, fontSize: 14, fontWeight: 700, minWidth: 0 }}>{pregunta}</span>
+        <span style={{ flexShrink: 0, minWidth: 152, textAlign: "right" }}><MasMenos {...comun} soloPasos grande fondo="var(--green-soft)" /></span>
       </div>
-      <input
-        type="range" min={ESFUERZO_MIN} max={ESFUERZO_MAX} step={ESFUERZO_PASO} value={contestado ? valor : ESFUERZO_EN_MEDIO}
-        onChange={(e) => onCambiar(Number(e.target.value))}
-        aria-label={t(idioma, "entreno.terminar.duro")} aria-valuetext={texto}
-        style={{ width: "100%", accentColor: contestado ? "var(--green)" : "var(--line)", margin: "8px 0 2px", minHeight: 44 }}
-      />
-      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "var(--ink-soft)" }}>
-        <span>{t(idioma, "entreno.terminar.duroMin")}</span>
-        <span>{t(idioma, "entreno.terminar.duroMax")}</span>
+      <LineaArrastrable {...comun} extremos={[t(idioma, "entreno.terminar.duroMin"), t(idioma, "entreno.terminar.duroMax")]} />
+      <div style={{ display: "flex", alignItems: "center", minHeight: 44 }}>
+        {valor === null
+          ? <TextoSuave style={{ fontSize: 12 }}>{t(idioma, "entreno.terminar.duroAyuda")}</TextoSuave>
+          : <BotonTexto onClick={() => onCambiar(null)} style={{ minHeight: 44 }}>{t(idioma, "entreno.terminar.duroQuitar")}</BotonTexto>}
       </div>
-      {contestado
-        ? <BotonTexto onClick={() => onCambiar(null)}>{t(idioma, "entreno.terminar.duroQuitar")}</BotonTexto>
-        : <TextoSuave style={{ fontSize: 11.5, marginTop: 6 }}>{t(idioma, "entreno.terminar.duroAyuda")}</TextoSuave>}
     </div>
   );
 }

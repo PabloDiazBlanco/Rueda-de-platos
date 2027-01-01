@@ -1415,7 +1415,6 @@ export default {
   "entreno.terminar.vacio": "No hi ha cap sèrie marcada com a feta: no hi ha res a desar.",
   "entreno.terminar.duro": "Com de dur ha estat?",
   "entreno.terminar.duroAyuda": "Opcional. Si no toques la línia, no s’apunta res.",
-  "entreno.terminar.duroSin": "Sense contestar",
   "entreno.terminar.duroMin": "1 · Molt fàcil",
   "entreno.terminar.duroMax": "10 · Al límit",
   "entreno.terminar.duroQuitar": "Deixar sense contestar",

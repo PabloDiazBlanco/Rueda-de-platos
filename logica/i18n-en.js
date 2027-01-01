@@ -1415,7 +1415,6 @@ export default {
   "entreno.terminar.vacio": "No set is marked as done: there’s nothing to save.",
   "entreno.terminar.duro": "How hard was it?",
   "entreno.terminar.duroAyuda": "Optional. If you don’t touch the line, nothing is logged.",
-  "entreno.terminar.duroSin": "Not answered",
   "entreno.terminar.duroMin": "1 · Very easy",
   "entreno.terminar.duroMax": "10 · All-out",
   "entreno.terminar.duroQuitar": "Leave unanswered",

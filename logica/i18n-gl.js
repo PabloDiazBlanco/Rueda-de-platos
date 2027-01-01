@@ -1415,7 +1415,6 @@ export default {
   "entreno.terminar.vacio": "Non hai ningunha serie marcada como feita: non hai nada que gardar.",
   "entreno.terminar.duro": "Que duro foi?",
   "entreno.terminar.duroAyuda": "Opcional. Se non tocas a liña, non se apunta nada.",
-  "entreno.terminar.duroSin": "Sen contestar",
   "entreno.terminar.duroMin": "1 · Moi doado",
   "entreno.terminar.duroMax": "10 · Ao límite",
   "entreno.terminar.duroQuitar": "Deixar sen contestar",

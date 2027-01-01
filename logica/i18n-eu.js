@@ -1415,7 +1415,6 @@ export default {
   "entreno.terminar.vacio": "Ez dago eginda markatutako seriarik: ez dago ezer gordetzeko.",
   "entreno.terminar.duro": "Zein gogorra izan da?",
   "entreno.terminar.duroAyuda": "Aukerakoa. Lerroa ukitzen ez baduzu, ez da ezer idazten.",
-  "entreno.terminar.duroSin": "Erantzun gabe",
   "entreno.terminar.duroMin": "1 · Oso erraza",
   "entreno.terminar.duroMax": "10 · Mugaraino",
   "entreno.terminar.duroQuitar": "Utzi erantzun gabe",
