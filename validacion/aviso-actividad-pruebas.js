@@ -23,6 +23,8 @@ const h = React.createElement;
 const NOV = "2026-11";
 const DIC = "2026-12";
 const HOY = new Date(2026, 11, 2, 12).getTime();
+// La app, abierta desde diciembre, vuelve el martes 26 de enero: las tres semanas (4-10, 11-17 y 18-24) son de enero, que no se ha leído.
+const EN_ENERO = new Date(2027, 0, 26, 12).getTime();
 const PERFIL = { entrenamientos: [{ tipo: "pesas", horas: 1, frecuenciaSemanal: 4 }] };
 const CLAVE_VISTA = "fooddraft:vista-gimnasio";
 
@@ -69,6 +71,7 @@ async function conEntreno({ dias = MUCHOS, vista = "dibujo", Pantalla = null }, 
   function App() {
     const entreno = useEntreno(null, DE_SERIE);
     m.entreno = entreno;
+    m.repintar = React.useReducer((n) => n + 1, 0)[1];
     // eslint-disable-next-line react-hooks/exhaustive-deps -- se carga una vez, como la app
     React.useEffect(() => { entreno.cargar(); }, []);
     return Pantalla && entreno.cargado ? h("main", null, h(Pantalla, { data: { perfil: PERFIL }, idioma: "es", entreno, entrar: () => {} })) : null;
@@ -102,6 +105,9 @@ async function conEntreno({ dias = MUCHOS, vista = "dibujo", Pantalla = null }, 
 }
 const pulsar = (m, v) => [...m.caja.querySelectorAll("button")].find((b) => b.textContent === t("es", "fitdraft.vista." + v)).click();
 const vistos = (m) => [...m.avisos].join(" y ") || "ninguno";
+const terminarEnNoviembre = () => window.motor.hacer("terminarSesion", {
+  sesion: sesion(NOV, 29), mes: NOV, defs: { ex_press_banca_barra: { tipo: "peso_reps", pareja: false, unilateral: false } }, pesoCorporal: 80,
+});
 const enNoviembre = (m) => m.entreno.sesionesDeMes(NOV).length;
 
 const caso = (nombre, ejecutar, esperado) => ({ nombre, ejecutar: async () => comparar(await ejecutar(), esperado) });
@@ -154,17 +160,45 @@ export function gruposAvisoActividadPantalla() {
           const { docs, faltan } = await lectura;
           return { docs: docs.length, faltan, quedan: enNoviembre(m) };
         }), { docs: 1, faltan: 0, quedan: 12 }),
-      caso("Un mes leído entero no lo sustituye lo provisional: sin conexión se escucha, se suelta y sigue entero", () =>
+      caso("Con la Lista abierta, la app vuelve otro mes y sin conexión: tampoco dice «0»", async () =>
+        conEntreno({ Pantalla: await pantallaEntrenar(), vista: "lista" }, async (m) => {
+          const enDiciembre = vistos(m);
+          m.aparato.desconectar();
+          Date.now = () => EN_ENERO;
+          document.dispatchEvent(new Event("visibilitychange"));
+          m.repintar();
+          await m.pasa();
+          return { enDiciembre, enEnero: vistos(m) };
+        }), { enDiciembre: "ninguno", enEnero: "ninguno" }),
+      // Las 12 leídas y la pendiente. Mientras se escucha, noviembre es provisional: solo trae la que se acaba de terminar.
+      caso("Un mes leído entero no lo sustituye lo provisional: se termina un entreno en él sin conexión, se suelta y sigue entero", () =>
         conEntreno({}, async (m) => {
           await Promise.all([m.entreno.leerMeses([NOV]), m.pasa()]);
           m.aparato.desconectar();
+          await m.pasa();
           const uso = m.entreno.usarMes(NOV);
           await m.pasa();
+          terminarEnNoviembre();
+          await m.pasa();
+          const escuchado = m.entreno.meses[NOV].sesiones.length;
           const [{ faltan }] = await Promise.all([m.entreno.leerMeses([NOV]), m.pasa()]);
           uso.soltar();
           await m.pasa();
-          return { faltan, quedan: enNoviembre(m) };
-        }), { faltan: 1, quedan: 12 }),
+          return { escuchado, faltan, quedan: enNoviembre(m) };
+        }), { escuchado: 1, faltan: 1, quedan: 13 }),
+      caso("Tampoco si se suelta justo al llegar su foto, antes de que React pinte lo que trae", () =>
+        conEntreno({}, async (m) => {
+          await Promise.all([m.entreno.leerMeses([NOV]), m.pasa()]);
+          m.aparato.retenerFotos = true;
+          const uso = m.entreno.usarMes(NOV);
+          terminarEnNoviembre();
+          await new Promise((r) => { setTimeout(r, 0); });
+          const escuchado = m.entreno.meses[NOV].sesiones.length;
+          const suelto = uso.cargado.then(() => uso.soltar());
+          m.aparato.soltarFotos();
+          await Promise.all([suelto, m.pasa()]);
+          return { escuchado, quedan: enNoviembre(m) };
+        }), { escuchado: 1, quedan: 13 }),
     ],
   }];
 }

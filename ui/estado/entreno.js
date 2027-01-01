@@ -213,9 +213,10 @@ export function useEntreno(data, aspecto) {
       u.n--;
       if (u.n > 0 || usados.current.get(mes) !== u) return;
       usados.current.delete(mes);
+      const ultimo = motor.valor(clave); // antes de soltarlo: después, el motor ya no lo tiene
       u.quitar();
       u.soltar();
-      if (u.foto) guardarComoLeido(mes);
+      if (u.foto) guardarComoLeido(mes, ultimo);
       ponerMes(mes, undefined);
     };
     return { soltar, cargado };
@@ -226,11 +227,11 @@ export function useEntreno(data, aspecto) {
   // Solo si mientras se escuchaba llegó la foto del servidor (revisión de S3b, ronda 2, R2-1): un mes escuchado sin ella
   // (terminar un entreno sin conexión en un mes que solo se había leído abre su detalle, que lo escucha) es provisional,
   // solo con lo pendiente, y sustituiría a lo leído entero; entonces se queda lo leído, y lo pendiente se le añade desde la
-  // cola (`sesionesDeMes`), como en `leerMeses` (C5).
-  function guardarComoLeido(mes) {
-    const ultimo = ref.current.escuchados[mes];
-    if (!ultimo || !(mes in ref.current.leidos)) return;
-    apuntarLeidos({ [mes]: ultimo });
+  // cola (`sesionesDeMes`), como en `leerMeses` (C5). `ultimo` es el valor del motor y no el de `escuchados`, que es lo último
+  // pintado: si se suelta justo al llegar la foto, aún es el provisional de antes.
+  function guardarComoLeido(mes, ultimo) {
+    if (ultimo === undefined || !(mes in ref.current.leidos)) return;
+    apuntarLeidos({ [mes]: ultimo || mesVacio(mes) });
   }
   function soltarTodosLosMeses() {
     for (const [mes, u] of usados.current) {
