@@ -54,7 +54,7 @@ test("La explicación se quita con la ×, no vuelve al recargar y el «?» la tr
   await expect(ver(a)).toBeFocused();
 
   // 4. Las que dicen lo mismo se quitan de una vez; las demás siguen. Y en las pantallas sin explicación no hay «?».
-  await irA(a, "Carbohidratos");
+  await irA(a, "Hidratos");
   await quitar(a).click();
   await irA(a, "Verduras");
   await expect(ver(a)).toBeVisible();

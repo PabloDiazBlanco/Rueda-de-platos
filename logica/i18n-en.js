@@ -920,7 +920,7 @@ export default {
   "foodEditModal.calorias": "Calories (kcal)",
   "foodEditModal.proteina": "Protein (g)",
   "foodEditModal.grasa": "Fat (g)",
-  "foodEditModal.carbohidratos": "Carbohydrates (g)",
+  "foodEditModal.carbohidratos": "Carbs (g)",
   "foodEditModal.detalleAdicional": "Additional detail (optional)",
   "foodEditModal.saturadas": "Of which saturated (g)",
   "foodEditModal.azucares": "Of which sugars (g)",
