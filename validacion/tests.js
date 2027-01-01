@@ -131,6 +131,7 @@ import { gruposOrdenar } from "./ordenar-pruebas.js";
 import { gruposBuscador } from "./buscador-pruebas.js";
 import { gruposExplicaciones } from "./explicaciones-pruebas.js";
 import { gruposBorrarAlimento } from "./borrar-alimento-pruebas.js";
+import { gruposAvisoActividadPantalla } from "./aviso-actividad-pruebas.js";
 import { congelar } from "sincro-sellos";
 import { VERSION_COLA } from "sincro-cola";
 
@@ -1686,6 +1687,7 @@ export function crearGrupos(mod, carga) {
     ...gruposSeriesCalentamiento(),
     ...gruposIdiomas(),
     ...gruposBorrarAlimento(),
+    ...gruposAvisoActividadPantalla(),
     ...gruposSincronizacion(),
     ...gruposSincronizacionDatos(),
     ...gruposSincronizacionApp(),

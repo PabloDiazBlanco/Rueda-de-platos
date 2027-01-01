@@ -230,8 +230,7 @@ export function useEntreno(data, aspecto) {
   function guardarComoLeido(mes) {
     const ultimo = ref.current.escuchados[mes];
     if (!ultimo || !(mes in ref.current.leidos)) return;
-    ref.current.leidos = { ...ref.current.leidos, [mes]: ultimo };
-    setLeidos(ref.current.leidos);
+    apuntarLeidos({ [mes]: ultimo });
   }
   function soltarTodosLosMeses() {
     for (const [mes, u] of usados.current) {
@@ -266,7 +265,26 @@ export function useEntreno(data, aspecto) {
     sostener("sesion", s && s.inicio ? mesDe(s.inicio) : null);
   }
 
-  // Lee unos meses una vez, sin quedarse escuchando (motor.leer: los que ya se escuchan dan lo que se ve). Lo leído se guarda
+  function apuntarLeidos(nuevos) {
+    ref.current.leidos = { ...ref.current.leidos, ...nuevos };
+    setLeidos(ref.current.leidos);
+  }
+  // De unos meses, los que se están escuchando ahora mismo y ya tienen su foto del servidor: mes → lo que se ve. Se mira en
+  // `usados` y no en `escuchados`, que es lo último pintado: al cambiar de pantalla, React suelta los meses de la que se va y
+  // ejecuta los efectos de la que llega antes de volver a pintar, y un mes recién soltado parecía escuchado: ni se leía ni
+  // quedaba, y el aviso de actividad decía «0 entrenos».
+  function escuchadosEnteros(meses) {
+    const enVivo = {};
+    for (const m of meses) {
+      const u = usados.current.get(m);
+      const v = u && u.foto ? motorRef.current.valor(claveMes(m)) : undefined;
+      if (v !== undefined) enVivo[m] = v || mesVacio(m);
+    }
+    return enVivo;
+  }
+  // Lee unos meses una vez, sin quedarse escuchando. Los que ya se escuchan enteros no se piden: lo que se ve de ellos **se
+  // apunta como leído**, para que no se pierda cuando la otra pantalla los suelte (`guardarComoLeido` solo conserva los leídos).
+  // Los que se escuchan sin foto todavía se piden como los demás (motor.leer la espera). Lo leído se guarda
   // y se conserva si una lectura posterior falla (sin conexión, en el gimnasio: la ficha sigue enseñando lo que tenía, con el
   // aviso). Devuelve `{ docs, faltan }` (`faltan`: los que no se han podido leer o están incompletos). Con `estricto`, lanza
   // si alguno no se puede leer: para lo que escribe a partir de ellos (buscar duplicados al importar).
@@ -277,7 +295,9 @@ export function useEntreno(data, aspecto) {
     const motor = motorRef.current;
     if (!motor) throw errorSinConexion("Sin el motor de sincronización no se pueden leer los meses");
     const validos = [...new Set(lista || [])].filter(esMesValido).sort();
-    const porLeer = validos.filter((m) => !(m in ref.current.escuchados));
+    const enVivo = escuchadosEnteros(validos);
+    apuntarLeidos(enVivo);
+    const porLeer = validos.filter((m) => !(m in enVivo));
     let faltan = 0;
     if (porLeer.length) {
       try {
@@ -288,8 +308,7 @@ export function useEntreno(data, aspecto) {
           if (incompletas.has(claveMes(m)) && ref.current.leidos[m]) continue;
           nuevos[m] = r.valores[claveMes(m)] || mesVacio(m);
         }
-        ref.current.leidos = { ...ref.current.leidos, ...nuevos };
-        setLeidos(ref.current.leidos);
+        apuntarLeidos(nuevos);
         faltan = r.incompletas.length;
       } catch (e) {
         if (estricto) throw e;

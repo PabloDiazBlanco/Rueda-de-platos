@@ -4,7 +4,7 @@
 // ofrece tres salidas: ajustar la actividad, decir que se está de pausa o no avisar durante unas semanas.
 // Se ve en «Entrenar» y arriba de «Objetivo y actividad». Sin push y sin cambiar nada solo: la regla está en
 // evaluarAvisoActividad (logica/informes.js), con sus casos en validacion/.
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { X, PauseCircle } from "lucide-react";
 import { t } from "i18n";
 import { sesionesPorSemana, evaluarAvisoActividad, declaradoPorSemana } from "informes";
@@ -21,8 +21,13 @@ export function AvisoActividad({ entreno, data, idioma, entrar, enActividad = fa
   // Las 3 semanas anteriores pueden caer en el mes pasado: se leen los dos.
   const mesAntes = sumarDias(hoy, -28).slice(0, 7);
   // Se leen una vez (R4, S3b): el actual ya lo escucha el hook, y el anterior solo cambia con una corrección o una importación.
+  // Hasta que están los dos enteros no se compara nada: un mes que aún no ha llegado, o que no se puede leer sin conexión, contaría
+  // como un mes sin entrenos, y el aviso diría «0» sin ser verdad.
+  const [completos, setCompletos] = useState(false);
   useEffect(() => {
-    entreno.leerMeses([mesHoy, mesAntes]).catch(() => {});
+    let vivo = true;
+    entreno.leerMeses([mesHoy, mesAntes]).then(({ faltan }) => { if (vivo) setCompletos(faltan === 0); }).catch(() => {});
+    return () => { vivo = false; };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- a propósito: se leen una vez al montar (comentario de arriba)
   }, []);
 
@@ -41,6 +46,7 @@ export function AvisoActividad({ entreno, data, idioma, entrar, enActividad = fa
     );
   }
 
+  if (!completos) return null;
   const sesiones = [...entreno.sesionesDeMes(mesAntes), ...(mesAntes !== mesHoy ? entreno.sesionesDeMes(mesHoy) : [])];
   // El índice que se ve ya cuenta los entrenos terminados que aún no han llegado a la cuenta (R4, S3b): la cola no se suma aparte.
   const totalRegistradas = Object.values(entreno.indice.meses || {}).reduce((x, n) => x + n, 0);
