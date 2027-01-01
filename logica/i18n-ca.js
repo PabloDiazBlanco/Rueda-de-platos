@@ -2347,4 +2347,9 @@ export default {
   "fitdraft.monitor.tiempo.2": "Has tornat! Les manuelles preguntaven per tu. Bé, una. La de 12.",
   "fitdraft.monitor.tiempo.3": "Quant de temps… fins i tot la planta de recepció ha crescut. Avui, a poc a poc, d'acord?",
   "fitdraft.monitor.tiempo.4": "La cadira i jo et trobàvem a faltar. Bé, la cadira més.",
+
+  // Las piezas comunes: la línea que se arrastra y el − y + (ui/comun/linea.jsx, ui/comun/mas-menos.jsx).
+  "piezas.sinContestar": "Sense contestar",
+  "piezas.menos": "{nombre}: menys",
+  "piezas.mas": "{nombre}: més",
 };

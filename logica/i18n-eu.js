@@ -2347,4 +2347,9 @@ export default {
   "fitdraft.monitor.tiempo.2": "Itzuli zara! Halterak zutaz galdetzen ari ziren. Beno, bat. 12koa.",
   "fitdraft.monitor.tiempo.3": "Zenbat denbora… harrerako landarea ere hazi da. Gaur, poliki-poliki, ados?",
   "fitdraft.monitor.tiempo.4": "Aulkiak eta biok faltan botatzen zintugun. Beno, aulkiak gehiago.",
+
+  // Las piezas comunes: la línea que se arrastra y el − y + (ui/comun/linea.jsx, ui/comun/mas-menos.jsx).
+  "piezas.sinContestar": "Erantzun gabe",
+  "piezas.menos": "{nombre}: gutxiago",
+  "piezas.mas": "{nombre}: gehiago",
 };

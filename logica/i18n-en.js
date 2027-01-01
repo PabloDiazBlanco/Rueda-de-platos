@@ -2347,4 +2347,9 @@ export default {
   "fitdraft.monitor.tiempo.2": "You're back! The dumbbells were asking about you. Well, one. The 12 kg one.",
   "fitdraft.monitor.tiempo.3": "Long time no see… even the plant in reception has grown. Easy does it today, OK?",
   "fitdraft.monitor.tiempo.4": "The chair and I missed you. Well, the chair more.",
+
+  // Las piezas comunes: la línea que se arrastra y el − y + (ui/comun/linea.jsx, ui/comun/mas-menos.jsx).
+  "piezas.sinContestar": "Not answered",
+  "piezas.menos": "{nombre}: less",
+  "piezas.mas": "{nombre}: more",
 };

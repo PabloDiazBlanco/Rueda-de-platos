@@ -12,6 +12,7 @@ import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
 import { useBloqueoScroll } from "../comun/bloqueo-scroll.js";
 import { useVentana } from "../comun/ventana.js";
 import { useAtras } from "../comun/atras.js";
+import { LOCALES, soportado, localeDe, formatoNumero } from "../comun/numeros.js";
 
 // ---------- Meses que enseña una pantalla ----------
 // Desde R4 (S3b) el entreno va por el motor de sincronización: un mes se escucha (lo que se termina o se corrige en otro
@@ -70,29 +71,7 @@ export function CapaCompleta({ titulo, onCerrar, icono = "cerrar", pie, capa = 5
   );
 }
 
-const LOCALES = { es: "es-ES", en: "en-GB", ca: "ca-ES", gl: "gl-ES", eu: "eu-ES" };
-
-// No todos los navegadores traen los datos de formato de gallego y euskera (algunos solo incluyen los
-// idiomas «grandes»): entonces Intl cae al inglés y saldría «5,842.5 kg» y «16 Oct» en mitad de una
-// pantalla en euskera. Si el idioma no está, los números usan el formato español (el mismo separador
-// decimal y de miles que el gallego y el euskera) y las fechas, las tablas de abajo.
-const soportados = {};
-function soportado(locale) {
-  if (soportados[locale] === undefined) {
-    try {
-      soportados[locale] = Intl.DateTimeFormat.supportedLocalesOf([locale]).length > 0 && Intl.NumberFormat.supportedLocalesOf([locale]).length > 0;
-    } catch (e) {
-      soportados[locale] = false;
-    }
-  }
-  return soportados[locale];
-}
-export const localeDe = (idioma) => {
-  const l = LOCALES[idioma] || "es-ES";
-  return soportado(l) ? l : "es-ES";
-};
-
-// Nombres de meses y días (lunes primero) para cuando el navegador no los tiene (ver arriba).
+// Nombres de meses y días (lunes primero) para cuando el navegador no los tiene (`soportado`, ui/comun/numeros.js).
 const MESES = {
   es: ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"],
   en: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
@@ -125,11 +104,8 @@ export function prefiereMenosMovimiento() {
   }
 }
 
-// Número con los separadores del idioma (6.420 / 6,420; 61,3 / 61.3) y como mucho `decimales`.
-export function formatoNumero(n, idioma, decimales = 1) {
-  if (n === null || n === undefined || n === "" || Number.isNaN(Number(n))) return "";
-  return new Intl.NumberFormat(localeDe(idioma), { maximumFractionDigits: decimales }).format(Number(n));
-}
+// Los números y los formatos del idioma viven en ui/comun/numeros.js; se reexportan para las pantallas del entreno.
+export { localeDe, formatoNumero };
 
 // ---------- Unidades ----------
 // Las conversiones viven en logica/entreno-calculo.js (con sus pruebas); aquí se reexportan para las
