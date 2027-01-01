@@ -118,7 +118,8 @@ Desde la versión 2 se guardan las de verdad:
 - **La serie de cada día** (`construirSerie`, grupo «Cuerpo: la serie de cada día y la estadística honesta»):
   peso (sin atípicos), kcal y macros **solo de los días con todas las comidas marcadas y sus macros** (como
   `cumplimientoMacrosMes`; una marcada «No comí» son 0 kcal conocidas, y con «Comí otra cosa» ese día no tiene kcal: `menu.md`),
-  % de comidas hechas (las «No la hice» no lo son), entrenos, volumen (t), esfuerzo, duración, 1RM estimado por
+  % de comidas hechas (las «No la hice» no lo son), entrenos, volumen (t), esfuerzo (del 1 al 10, con
+  `esfuerzoDe`: `entreno.md`, «El esfuerzo»), duración, 1RM estimado por
   ejercicio, series por músculo, récords (por la fecha del índice), sueño, pasos y la fase del ciclo (**solo
   si se pasa el período**, el de la cuenta y con perfil de mujer: `listasDelPeriodo`). Como mucho
   dos años hacia atrás (`primerDiaPosible`: el inicio de la semana de hace `DIAS_MAXIMOS` días). Las comidas van por meses

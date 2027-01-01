@@ -12,6 +12,7 @@ import { camposDeTipo } from "entreno-ejercicios";
 import { resumenSesion, seriesConRecord, fechaLocal, sumarMeses } from "entreno-calculo";
 import { compararConPlan, sustituidoPor } from "entreno-plan";
 import { mesDe } from "entreno-almacen";
+import { esfuerzoDe } from "entreno-sesion";
 import { Field, inputStyle, ModalShell, ModalBtn } from "../comun/modal.jsx";
 import { useRecordado } from "../comun/recordado.js";
 import { BotonCompartir } from "../comun/compartir.jsx";
@@ -225,6 +226,7 @@ export function DetalleSesionView({ entreno, idioma, entrar, volverA, params }) 
   const r = resumenSesion(vista, entreno.ejercicioDe, entreno.pesoCorporal);
   const comparado = compararConPlan(vista); // null si fue libre o no se sabe lo que tocaba: se ve como siempre
   const ajustes = entreno.ajustes;
+  const esfuerzo = esfuerzoDe(sesion);
 
   const cambiarSerie = (inst, serieId, cambios) => setEditando((s) => ({ ...s, ejercicios: s.ejercicios.map((ej) => (ej.inst === inst ? { ...ej, series: ej.series.map((sr) => (sr.id === serieId ? { ...sr, ...cambios } : sr)) } : ej)) }));
   const quitarSerie = (inst, serieId) => setEditando((s) => ({
@@ -261,7 +263,7 @@ export function DetalleSesionView({ entreno, idioma, entrar, volverA, params }) 
         <span>{t(idioma, "entreno.sesion.duracion")} <b style={{ color: "var(--ink)" }}>{duracionTexto(r.duracionSeg, idioma)}</b></span>
         <span>{t(idioma, "entreno.sesion.volumen")} <b style={{ color: "var(--ink)" }}>{textoPeso(r.volumen, ajustes, idioma)}</b></span>
         <span>{t(idioma, "entreno.sesion.series")} <b style={{ color: "var(--ink)" }}>{comparado && comparado.previstas > 0 ? textoSeriesDelPlan(comparado, idioma) : r.series}</b></span>
-        {sesion.esfuerzo && <span>{t(idioma, "entreno.detalle.esfuerzo", { n: sesion.esfuerzo })}</span>}
+        {esfuerzo !== null && <span>{t(idioma, "entreno.detalle.esfuerzo", { n: formatoNumero(esfuerzo, idioma, 2) })}</span>}
       </div>
       {sesion.nota && !editando && <TextoSuave style={{ fontStyle: "italic", margin: "6px 0" }}>{sesion.nota}</TextoSuave>}
       {pendiente && <TextoSuave style={{ margin: "6px 0" }}>{t(idioma, "entreno.detalle.pendiente")}</TextoSuave>}

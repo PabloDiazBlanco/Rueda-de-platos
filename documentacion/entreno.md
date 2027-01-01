@@ -60,7 +60,7 @@ Cada una de las cuatro claves de la nube tiene su propia `version` en `VERSIONES
 forma de una sesión vive en los meses, en el borrador de la nube y, en el aparato, en la cola del motor (`ponerBorrador`
 y `terminarSesion` llevan la sesión entera, sin `version`): un cambio en ella sube a la vez `entrenoMes` y
 `entrenoBorrador`, y la versión nueva acepta las sesiones de la forma anterior que le lleguen en esas operaciones. **Un campo
-opcional nuevo, no** (`zona` y `plan`): las copias viejas lo conservan, y si falta es que no se sabe. Si la
+opcional nuevo, no** (`zona`, `plan` y `esfuerzo10`): las copias viejas lo conservan, y si falta es que no se sabe. Si la
 app lee una versión mayor que la suya (también a mitad de uso: un mes, el índice), no guarda nada y enseña «Actualiza
 FoodDraft»; lo terminado sin subir se queda en la cola del aparato y lo sube la versión nueva. Con el motor todo se
 escribe en transacciones que leen justo antes, así que nada se escribe encima de lo que no se ha leído. Todo, en
@@ -69,7 +69,7 @@ escribe en transacciones que leen justo antes, así que nada se escribe encima d
 Los ajustes del catálogo incluyen `paseoDescanso` (el mini-mapa del descanso; `true` por defecto, lo completa
 `migrarCatalogo`) y `gimnasio` (el habitual).
 
-Una sesión es `{ id, nombre, rutinaId, inicio, fin, pausas, esfuerzo, nota, origen, lote, gimnasio,
+Una sesión es `{ id, nombre, rutinaId, inicio, fin, pausas, esfuerzo, esfuerzo10?, nota, origen, lote, gimnasio,
 ejercicios: [{ inst, ejercicioId, sustituyeA, nota, descansoSeg, superserie, series: [{ id, tipo, kg, reps,
 seg, km, rir, hecha, lados?, repsIzq?, repsDer? }] }], actualizado }`. El borrador añade `descanso: { inicio,
 hasta, inst, avisado }`.
@@ -92,6 +92,18 @@ El plan se une con lo hecho por `inst` y por el `id` de cada serie, así que qui
 reordenar o cambiar el tipo de una serie (al poner un calentamiento delante, el `id` va con la serie de verdad: abajo). Un ejercicio quitado y vuelto a añadir tiene otros: se une por `ejercicioId` (o por el que
 sustituía) y sus series en orden, el calentamiento con el calentamiento (`emparejarPlan`). Con una sola serie no se hace: quitar una y volver a
 añadirla es una prevista sin hacer y una añadida, porque no se distingue de saltarse una y añadir otra.
+
+### El esfuerzo («¿Cómo de duro fue?»)
+
+Se apunta al terminar, del 1 al 10 y de 0,25 en 0,25, en `esfuerzo10` (opcional: sin contestar, el campo no va). `esfuerzo`, del 1 al 5, es el
+de los entrenos de antes: **no se convierte ni se reescribe**, y un entreno nuevo lo deja en `null`.
+
+- **Quien lo lea usa `esfuerzoDe(sesion)`** (`entreno-sesion.js`), nunca los campos: `esfuerzo10` si es un número de 1 a 10; si no, `esfuerzo` al
+  doble (4 → 8) si es de 1 a 5; si no, `null`. Así van el historial, los informes y la descarga.
+- Son dos campos porque un 4 suelto no dice de qué escala es. Con uno solo, una copia vieja de la app y un entreno ya convertido podrían doblarlo
+  dos veces. Una copia vieja enseña «sin contestar» en los nuevos; si es ella la que termina, guarda su 1-5 y aquí se ve al doble.
+- Lo que se guarda pasa por `esfuerzoAGuardar`: al cuarto más cercano y dentro de 1-10.
+- Casos: `validacion/esfuerzo-pruebas.js`.
 
 ### Poner un calentamiento delante
 
@@ -268,7 +280,8 @@ memoria: con dos aparatos se pisaban (una rutina cambiada en uno la borraba el o
   se abre en los 3 s siguientes al final, y nunca dos veces por el mismo final. Cuando pasa su
   hora, la barra y el paseo del mini-mapa dejan de enseñarse (`useDescansoActivo`), pero el descanso **no se quita del
   borrador**: eso solo lo hace lo que toca la persona (regla de guardado 1).
-- **Terminar** (`terminar.jsx`): resumen, esfuerzo 1-5, nota, fecha (solo cambia si se toca, y solo dentro
+- **Terminar** (`terminar.jsx`): resumen, esfuerzo del 1 al 10 (`CampoEsfuerzo`: `LineaArrastrable` con `MasMenos`; «—» mientras no se contesta, y «Dejar sin contestar»
+  para volver ahí), nota, fecha (solo cambia si se toca, y solo dentro
   de 1970-2099), gimnasio,
   récords batidos, «actualizar la rutina» si cambió su estructura (o el descanso de algún ejercicio),
   guardar, compartir (`documentoSesion` con `BotonCompartir`) y descartar con confirmación. Enseña el mapa

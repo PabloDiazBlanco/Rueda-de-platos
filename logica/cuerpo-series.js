@@ -8,7 +8,7 @@
 //    - comida: kcal y macros **solo de los días con todas las comidas marcadas y sus macros guardadas**
 //      (las que guarda cada comida desde B1+B3; el mismo criterio que cumplimientoMacrosMes), y el % de
 //      comidas hechas («No la hice» no lo es, pero de «No comí» sí se saben las kcal: 0);
-//    - entreno: sesiones, volumen, esfuerzo (1-5, el que se apunta al terminar), duración, 1RM estimado de
+//    - entreno: sesiones, volumen, esfuerzo (del 1 al 10, el que se apunta al terminar; los de antes, del 1 al 5, al doble), duración, 1RM estimado de
 //      cada ejercicio (Epley, entreno-calculo.js), series por músculo y récords (los que tiene hoy el índice,
 //      por la fecha en que se hicieron);
 //    - sueño y pasos: el diario del cuerpo (cuerpo-diario.js);
@@ -27,6 +27,7 @@
 //    correlación de Pearson r: |r| < 0,2 = sin relación a la vista; 0,2-0,4 pista débil; 0,4-0,6 pista;
 //    ≥ 0,6 pista clara. La interfaz siempre añade que no dice que una cosa cause la otra.
 import { e1rm, cargaSerie, fechaLocal, semanaDe, sumarDias, seriesPorMusculo, volumenSesion, duracionEfectiva } from "entreno-calculo";
+import { esfuerzoDe } from "entreno-sesion";
 import { iniciosDeRegla } from "periodo";
 import { estaHecha, macrosDe } from "comida-real";
 
@@ -151,7 +152,7 @@ export function construirSerie(ctx) {
     d.sesiones = usaEntreno ? ses.length : null;
     d.entreno = usaEntreno ? (ses.length ? "con" : "sin") : null;
     d.volumen = usaEntreno ? red(ses.reduce((t, s) => t + volumenSesion(s, ejercicioDe, pesoCorporal), 0) / 1000, 2) : null; // en toneladas
-    d.esfuerzo = red(media(ses.map((s) => (Number(s.esfuerzo) >= 1 ? Number(s.esfuerzo) : null))), 1);
+    d.esfuerzo = red(media(ses.map(esfuerzoDe)), 2); // dos decimales: se apunta de cuarto en cuarto, y un 7,25 no es un 7,3
     d.duracion = ses.length ? Math.round(ses.reduce((t, s) => t + duracionEfectiva(s, s.fin || s.inicio), 0) / 60) : null;
     d.records = usaEntreno ? records[fecha] || 0 : null;
     d.series = usaEntreno ? seriesPorMusculo(ses, ejercicioDe, null, null) : null;
@@ -205,7 +206,7 @@ const BASE = [
   { id: "entreno", grupo: "entreno", cat: ["sin", "con"], dia: (d) => d.entreno },
   { id: "sesiones", grupo: "entreno", unidad: "", dec: 0, agg: "suma", soloSemana: true, dia: (d) => d.sesiones },
   { id: "volumen", grupo: "entreno", unidad: "t", dec: 1, agg: "suma", dia: (d) => d.volumen },
-  { id: "esfuerzo", grupo: "entreno", unidad: "/5", dec: 1, agg: "media", dia: (d) => d.esfuerzo },
+  { id: "esfuerzo", grupo: "entreno", unidad: "/10", dec: 2, agg: "media", dia: (d) => d.esfuerzo },
   { id: "duracion", grupo: "entreno", unidad: "min", dec: 0, agg: "media", dia: (d) => d.duracion },
   { id: "records", grupo: "entreno", unidad: "", dec: 0, agg: "suma", soloSemana: true, dia: (d) => d.records },
 ];

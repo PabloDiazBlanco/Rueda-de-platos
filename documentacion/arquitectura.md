@@ -385,11 +385,11 @@ nada:
 | `informes` | comida-real (`estaHecha`), entreno-calculo, objetivos (solo lee), resumen-mensual |
 | `decisiones` | sincro-sellos (`selloDe`, `iguales`), objetivos (`NIVELES_ACTIVIDAD_LEGACY`) |
 | `resumen-mensual` | comida-real (`estaHecha`, `macrosDe`), decisiones |
-| `cuerpo-series` | comida-real (`estaHecha`, `macrosDe`), entreno-calculo, periodo |
+| `cuerpo-series` | comida-real (`estaHecha`, `macrosDe`), entreno-calculo, entreno-sesion (`esfuerzoDe`), periodo |
 | `gimnasio` | entreno-calculo (fechas) |
 | `periodo` | versiones, sincro-sellos (`gana`, `conSello`), sincro-operaciones (los resultados), consentimientos (qué firma toca) |
 | `buzon-avisos` | peso (`fechaISO`, `PESO_FRECUENCIAS`), menu-fechas (`posicionDelDiaPedido`) |
-| `exportacion` | comida-real (`estaHecha`, `respuestaDe`, `tieneCambios`), cuerpo-diario (`puedeSerRecorte`), decisiones (`entradasDecisiones`), entreno-calculo, entreno-ejercicios, entreno-nombres, entreno-plan, i18n, objetivos (`PRESETS_COMIDAS`, solo el orden de las comidas), xlsx, despensa (`despensaVacia`, para una cuenta sin despensa), periodo (`listasDelPeriodo`) |
+| `exportacion` | comida-real (`estaHecha`, `respuestaDe`, `tieneCambios`), cuerpo-diario (`puedeSerRecorte`), decisiones (`entradasDecisiones`), entreno-calculo, entreno-ejercicios, entreno-nombres, entreno-plan, entreno-sesion (`esfuerzoDe`), i18n, objetivos (`PRESETS_COMIDAS`, solo el orden de las comidas), xlsx, despensa (`despensaVacia`, para una cuenta sin despensa), periodo (`listasDelPeriodo`) |
 | `xlsx` | zip |
 | `sincro-operaciones` | sincro-sellos |
 | `cuerpo-diario` | versiones, sincro-sellos (`gana`, `conSello`), sincro-operaciones (los resultados) |

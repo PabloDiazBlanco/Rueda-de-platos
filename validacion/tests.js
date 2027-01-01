@@ -118,6 +118,7 @@ import { gruposPantallas } from "./pantallas-pruebas.js";
 import { gruposSuenoPasos } from "./sueno-pasos-pruebas.js";
 import { gruposPeriodoNube } from "./periodo-nube-pruebas.js";
 import { gruposEntrenoPlan } from "./entreno-plan-pruebas.js";
+import { gruposEsfuerzo } from "./esfuerzo-pruebas.js";
 import { gruposSeriesCalentamiento } from "./series-calentamiento-pruebas.js";
 import { gruposIdiomas } from "./idiomas-pruebas.js";
 import { gruposNavegacion } from "./navegacion-pruebas.js";
@@ -191,9 +192,7 @@ export function crearGrupos(mod, carga) {
         {
           nombre: "Todo archivo de ui/archivos.json se usa de verdad",
           ejecutar: () => {
-            // Las piezas comunes de la estética nueva se hacen antes que las pantallas que las estrenan. Al estrenar una, se quita de aquí.
-            const sinEstrenar = ["ui/comun/linea.jsx", "ui/comun/mas-menos.jsx"];
-            const sobran = carga.archivosLista.filter((f) => !carga.archivosCargados.includes(f) && !sinEstrenar.includes(f));
+            const sobran = carga.archivosLista.filter((f) => !carga.archivosCargados.includes(f));
             return comparar({ sobranEnLaLista: sobran.join(", ") }, { sobranEnLaLista: "" });
           },
         },
@@ -1689,6 +1688,7 @@ export function crearGrupos(mod, carga) {
     ...gruposSuenoPasos(),
     ...gruposPeriodoNube(),
     ...gruposEntrenoPlan(),
+    ...gruposEsfuerzo(),
     ...gruposSeriesCalentamiento(),
     ...gruposIdiomas(),
     ...gruposBorrarAlimento(),
@@ -2269,7 +2269,7 @@ function grupoEntrenoSesion() {
           s = marcarHecha(s, banca.inst, banca.series[2].id, AHORA_SESION, AJUSTES_PRUEBA);
           s = pausar(s, AHORA_SESION + 30 * 60000);
           const fin = AHORA_SESION + 45 * 60000;
-          const t = terminarSesion(s, fin, { nombre: "Torso corto", esfuerzo: 3 });
+          const t = terminarSesion(s, fin, { nombre: "Torso corto" });
           return comparar(
             { ejercicios: t.ejercicios.length, series: t.ejercicios[0].series.length, fin: t.fin, pausaCerrada: t.pausas[0].fin, nombre: t.nombre, descanso: t.descanso },
             { ejercicios: 1, series: 2, fin: new Date(fin).toISOString(), pausaCerrada: new Date(fin).toISOString(), nombre: "Torso corto", descanso: undefined }
@@ -3365,9 +3365,10 @@ function grupoCuerpoSeries() {
               volumen27: d27.volumen, rm27: d27.rm.ex_press_banca_barra, duracion27: d27.duracion, esfuerzo27: d27.esfuerzo, pecho27: d27.series.pecho, triceps27: d27.series.triceps,
               sueno26: d26.sueno, pasos27: d27.pasos, fase19: dia("2026-10-19").fase, fase20: dia("2026-10-20").fase, fase28: d28.fase, cicloDia28: d28.cicloDia },
             // 900+700 = 1600 kcal; 100 kg × 5 = 500 kg = 0,5 t (el calentamiento no cuenta); Epley 100 × (1 + 5/30) = 116,7;
+            // esfuerzo 4 de 5 (un entreno de antes) → 8 de 10;
             // del 19-oct (lunes del primer pesaje) al 28 = 10 días en 2 semanas; el 28 es el día 9 desde el inicio del 20.
             { dias: 10, semanas: 2, kcal26: 1600, prot26: 90, hidr26: 160, grasa26: 55, hechas26: 100, hechas27: 50, hechas28: 0, hechas25: null, kcal27: null, peso26: 79, peso27: null,
-              entreno26: null, entreno27: "con", entreno28: "sin", volumen27: 0.5, rm27: 116.7, duracion27: 60, esfuerzo27: 4, pecho27: 1, triceps27: 0.5, sueno26: 6.5, pasos27: 9000,
+              entreno26: null, entreno27: "con", entreno28: "sin", volumen27: 0.5, rm27: 116.7, duracion27: 60, esfuerzo27: 8, pecho27: 1, triceps27: 0.5, sueno26: 6.5, pasos27: 9000,
               fase19: null, fase20: "regla", fase28: "folicular", cicloDia28: 9 }
           );
         },
@@ -4711,8 +4712,8 @@ function grupoExportacion() {
               tipos: [typeof ent[1][5], typeof series[1][2], typeof series[1][9]].join(","),
             },
             {
-              s3: `s3;2026-10-30 10:00;2026-10-30 10:00;${L(9, 30, 10, 0)};${L(9, 30, 10, 0)};0;Importado;;;;importado:hevy;lot_1;;;`,
-              s1: `s1;2026-11-02 18:00;2026-11-02 19:10;${L(10, 2, 18, 0)};${L(10, 2, 19, 10)};3600;Torso;rt_1;4;Basic-Fit;app;;;;`,
+              s3: `s3;2026-10-30 10:00;2026-10-30 10:00;${L(9, 30, 10, 0)};${L(9, 30, 10, 0)};0;Importado;;;;importado:hevy;lot_1;;;;`,
+              s1: `s1;2026-11-02 18:00;2026-11-02 19:10;${L(10, 2, 18, 0)};${L(10, 2, 19, 10)};3600;Torso;rt_1;4;Basic-Fit;app;;;;;8`,
               series: [
                 "s1;2026-11-02 18:00;1;ex_press_banca_mancuernas;Press de banca con mancuernas;peso_reps;1;1;calentamiento;10;12;;;;;;;;;",
                 "s1;2026-11-02 18:00;1;ex_press_banca_mancuernas;Press de banca con mancuernas;peso_reps;1;2;normal;22.5;8;;;;;2;;;;",

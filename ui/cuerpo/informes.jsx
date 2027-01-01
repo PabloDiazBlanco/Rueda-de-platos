@@ -15,6 +15,7 @@ import React, { useState } from "react";
 import { Star, Wrench, ChevronRight } from "lucide-react";
 import { t } from "i18n";
 import { INFORMES, GRUPOS_INFORMES, informesVisibles } from "informes";
+import { variable } from "cuerpo-series";
 import { PremiumRequiredNotice } from "../premium/premium.jsx";
 import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
 import { TextoSuave, HojaInferior } from "../entreno/comun.jsx";
@@ -34,6 +35,7 @@ const conSigno = (v, idioma, dec = 1) => (v === null || v === undefined ? "—" 
 // logica/informes.js; aquí solo se escriben, en el idioma de la pantalla.
 export function textosInforme(id, r, idioma, entreno) {
   const c = r.cifras;
+  const esfuerzo = (v) => num(v, idioma, variable("esfuerzo").dec); // como en la gráfica de al lado
   const k = (s, v) => t(idioma, `cuerpo.inf.${id}.${s}`, v);
   const poco = (texto) => ({ tipo: "poco", corto: t(idioma, "cuerpo.pista.pocoCorto"), texto });
   const media = (texto) => ({ tipo: "pista", corto: t(idioma, "cuerpo.pista.mediaCorto"), texto });
@@ -47,7 +49,7 @@ export function textosInforme(id, r, idioma, entreno) {
         frase: r.suficiente ? media(k(c.pctSin !== null ? "frase" : "fraseSinObjetivo", { con: num(c.con, idioma), sin: num(c.sin, idioma), pct: c.pctSin, n: c.nCon + c.nSin })) : poco(k("poco", { con: c.nCon, sin: c.nSin })),
       };
     case "ce-hidr":
-      return { cifra: `${num(c.alto, idioma, 1)} / ${num(c.bajo, idioma, 1)}`, sub: k("sub", { g: num(c.umbral, idioma) }), frase: p1 };
+      return { cifra: `${esfuerzo(c.alto)} / ${esfuerzo(c.bajo)}`, sub: k("sub", { g: num(c.umbral, idioma) }), frase: p1 };
     case "ce-hechas":
       return { cifra: `${num(c.mas, idioma)} % / ${num(c.menos, idioma)} %`, sub: k("sub", { n: c.umbral }), frase: p1 };
     case "pc-balance":
@@ -89,8 +91,8 @@ export function textosInforme(id, r, idioma, entreno) {
       };
     case "ci-rinde":
       return {
-        cifra: `${num(c.regla, idioma, 1)} / ${num(c.folicular, idioma, 1)}`, sub: k("sub"),
-        frase: r.suficiente ? media(k("frase", { regla: num(c.regla, idioma, 1), folicular: num(c.folicular, idioma, 1), n: c.total })) : poco(k("poco")),
+        cifra: `${esfuerzo(c.regla)} / ${esfuerzo(c.folicular)}`, sub: k("sub"),
+        frase: r.suficiente ? media(k("frase", { regla: esfuerzo(c.regla), folicular: esfuerzo(c.folicular), n: c.total })) : poco(k("poco")),
       };
     case "m-sueno": {
       const p2 = textoPista(r.pista2, idioma);
