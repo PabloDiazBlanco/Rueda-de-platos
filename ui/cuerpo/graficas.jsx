@@ -173,7 +173,7 @@ export function Pares({ grupos, unidad = "", dec = 0, colores = ["var(--green)"]
 // ---------- Una cosa contra otra ----------
 // `p`: [[x, y, etiqueta]]; la raya fina mostaza es la tendencia (recta de mínimos cuadrados). Con
 // `colorDe`, el color de cada punto es una tercera variable (de claro a oscuro).
-export function Dispersion({ p, ejeX, ejeY, decX = 0, decY = 0, uX = "", uY = "", colorDe = null, colorTxt = "", onLeer, idioma }) {
+export function Dispersion({ p, ejeX, ejeY, decX = 0, decY = 0, uX = "", uY = "", colorDe = null, colorTxt = "", decColor = 1, onLeer, idioma }) {
   const x0 = 38, x1 = 290, y0 = 10, y1 = 112;
   const [ax, bx] = rango(p.map((q) => q[0]));
   const [ay, by] = rango(p.map((q) => q[1]));
@@ -196,7 +196,7 @@ export function Dispersion({ p, ejeX, ejeY, decX = 0, decY = 0, uX = "", uY = ""
       {n >= 3 && <line x1={X(ax)} y1={Y(aa + bb * ax)} x2={X(bx)} y2={Y(aa + bb * bx)} stroke="var(--mustard)" strokeWidth={1.5} strokeDasharray="4 4" />}
       {p.map((q, i) => (
         <circle key={i} cx={X(q[0])} cy={Y(q[1])} r={n > 40 ? 3.4 : 4.6} fill={colorDe ? tono(colorDe(q)) : "var(--green)"} fillOpacity={colorDe ? 1 : 0.75} stroke="var(--card)"
-          {...tocable(onLeer, `${q[2] || ""}: ${conUnidad(q[0], uX, idioma, decX)} · ${conUnidad(q[1], uY, idioma, decY)}${colorDe ? ` · ${colorTxt} ${num(colorDe(q), idioma, 1)}` : ""}`)} />
+          {...tocable(onLeer, `${q[2] || ""}: ${conUnidad(q[0], uX, idioma, decX)} · ${conUnidad(q[1], uY, idioma, decY)}${colorDe ? ` · ${colorTxt} ${num(colorDe(q), idioma, decColor)}` : ""}`)} />
       ))}
       <Txt x={x1} y={y1 + 14} a="end" s={8}>{ejeX}</Txt>
       <Txt x={10} y={y0} s={8} a="end" transform={`rotate(-90 10 ${y0})`}>{ejeY}</Txt>
@@ -207,8 +207,8 @@ export function Dispersion({ p, ejeX, ejeY, decX = 0, decY = 0, uX = "", uY = ""
         <>
           <defs><linearGradient id="cuerpo-grad-color" x1="0" x2="1"><stop offset="0" stopColor="rgb(214,230,216)" /><stop offset="1" stopColor="var(--green-dark)" /></linearGradient></defs>
           <rect x={x1 - 80} y={134} width={50} height={7} rx={3.5} fill="url(#cuerpo-grad-color)" />
-          <Txt x={x1 - 84} y={141} a="end" s={7.5}>{`${colorTxt}: ${num(ac, idioma, 1)}`}</Txt>
-          <Txt x={x1 - 26} y={141} s={7.5}>{num(bc, idioma, 1)}</Txt>
+          <Txt x={x1 - 84} y={141} a="end" s={7.5}>{`${colorTxt}: ${num(ac, idioma, decColor)}`}</Txt>
+          <Txt x={x1 - 26} y={141} s={7.5}>{num(bc, idioma, decColor)}</Txt>
         </>
       )}
     </svg>
@@ -646,6 +646,7 @@ export function GraficaMontada({ grafica, serie, idioma, entreno, onLeer }) {
         ejeX={`${nx.toLowerCase()}${ux ? ` (${ux})` : ""}`} ejeY={ny.toLowerCase()}
         decX={vx.dec} decY={vy.dec} uX={ux} uY={uy} onLeer={onLeer} idioma={idioma}
         colorDe={g.color ? (q) => q[3] : null} colorTxt={g.color ? nombreVariable(g.color, idioma, entreno) : ""}
+        decColor={(variable(g.color) || {}).dec}
       />
     );
   }
