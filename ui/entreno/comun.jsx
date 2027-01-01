@@ -11,7 +11,6 @@ import { pesoAPantalla, distanciaAPantalla } from "entreno-calculo";
 import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
 import { useBloqueoScroll } from "../comun/bloqueo-scroll.js";
 import { useVentana } from "../comun/ventana.js";
-import { useAtras } from "../comun/atras.js";
 import { LOCALES, soportado, localeDe, formatoNumero } from "../comun/numeros.js";
 
 // ---------- Meses que enseña una pantalla ----------
@@ -196,6 +195,10 @@ export function nombreDe(entreno, id, idioma) {
 }
 
 // ---------- Presentación ----------
+// Los botones y la hoja que sube son de toda la app (ui/comun/); se reexportan para las pantallas del entreno.
+export { BotonPrincipal, BotonSecundario, BotonTexto } from "../comun/botones.jsx";
+export { HojaInferior, OpcionHoja } from "../comun/hoja.jsx";
+
 export function Tarjeta({ children, style, onClick, ...resto }) {
   const Etiqueta = onClick ? "button" : "div";
   return (
@@ -213,57 +216,6 @@ export function Tarjeta({ children, style, onClick, ...resto }) {
   );
 }
 
-export function BotonPrincipal({ children, onClick, disabled, style, ...resto }) {
-  return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      {...resto}
-      style={{
-        display: "flex", alignItems: "center", justifyContent: "center", gap: 8, width: "100%", minHeight: 48,
-        background: "var(--green)", color: "#fff", border: "none", borderRadius: 10, padding: "12px 16px",
-        fontFamily: FUENTE_TEXTO, fontSize: 15, fontWeight: 700, opacity: disabled ? 0.5 : 1,
-        cursor: disabled ? "default" : "pointer", ...style,
-      }}
-    >
-      {children}
-    </button>
-  );
-}
-
-export function BotonSecundario({ children, onClick, peligro, style, ...resto }) {
-  return (
-    <button
-      onClick={onClick}
-      {...resto}
-      style={{
-        display: "flex", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 44,
-        background: "transparent", color: peligro ? "var(--rust)" : "var(--green-dark)",
-        border: `1px solid ${peligro ? "var(--rust-soft)" : "var(--line)"}`, borderRadius: 10, padding: "9px 14px",
-        fontFamily: FUENTE_TEXTO, fontSize: 13.5, fontWeight: 700, cursor: "pointer", ...style,
-      }}
-    >
-      {children}
-    </button>
-  );
-}
-
-// Botón solo de texto (acciones terciarias, enlaces dentro de una pantalla).
-export function BotonTexto({ children, onClick, color = "var(--green-dark)", style, ...resto }) {
-  return (
-    <button
-      onClick={onClick}
-      {...resto}
-      style={{
-        background: "none", border: "none", padding: "6px 0", cursor: "pointer", display: "inline-flex",
-        alignItems: "center", gap: 5, fontFamily: FUENTE_TEXTO, fontSize: 13, fontWeight: 700, color, ...style,
-      }}
-    >
-      {children}
-    </button>
-  );
-}
-
 export function TituloSeccion({ children, accion }) {
   return (
     <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", margin: "22px 0 10px" }}>
@@ -275,60 +227,6 @@ export function TituloSeccion({ children, accion }) {
 
 export function TextoSuave({ children, style }) {
   return <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 13, color: "var(--ink-soft)", lineHeight: 1.5, ...style }}>{children}</div>;
-}
-
-// Hoja que sube desde abajo con unas pocas opciones (tipo de serie, menú ⋮ de un ejercicio): se alcanza
-// con el pulgar, a diferencia de un menú desplegable arriba. Tocar fuera la cierra. Casi ninguna pierde nada al cerrarse; la que
-// sí (la nota de un ejercicio) lo dice con `hayCambios`.
-export function HojaInferior({ titulo, onCerrar, children, idioma, hayCambios = false }) {
-  useAtras(onCerrar, { hayCambios });
-  return (
-    <div
-      onClick={onCerrar}
-      style={{ position: "fixed", inset: 0, zIndex: 50, background: "rgba(31,77,56,0.35)", display: "flex", alignItems: "flex-end", justifyContent: "center" }}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={titulo}
-        onClick={(e) => e.stopPropagation()}
-        style={{
-          width: "100%", maxWidth: 520, background: "var(--card)", borderRadius: "16px 16px 0 0",
-          padding: "8px 14px calc(14px + env(safe-area-inset-bottom))", boxShadow: "0 -8px 30px rgba(0,0,0,0.18)",
-          maxHeight: "85vh", overflowY: "auto",
-        }}
-      >
-        <div style={{ width: 40, height: 4, borderRadius: 2, background: "var(--line)", margin: "4px auto 10px" }} />
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
-          <div style={{ fontFamily: FUENTE_TITULOS, fontSize: 17, color: "var(--green-dark)" }}>{titulo}</div>
-          <button onClick={onCerrar} aria-label={t(idioma, "common.cerrar")} style={{ width: 40, height: 40, display: "flex", alignItems: "center", justifyContent: "center", background: "none", border: "none", cursor: "pointer", color: "var(--ink-soft)" }}>
-            <X size={18} />
-          </button>
-        </div>
-        {children}
-      </div>
-    </div>
-  );
-}
-
-// Una opción de una hoja inferior: fila grande y fácil de tocar.
-export function OpcionHoja({ icono: Icono, children, onClick, peligro, activa, detalle }) {
-  return (
-    <button
-      onClick={onClick}
-      style={{
-        display: "flex", alignItems: "center", gap: 12, width: "100%", minHeight: 48, padding: "10px 8px",
-        background: activa ? "var(--green-soft)" : "none", border: "none", borderRadius: 8, cursor: "pointer", textAlign: "left",
-        fontFamily: FUENTE_TEXTO, fontSize: 14.5, fontWeight: activa ? 700 : 500, color: peligro ? "var(--rust)" : "var(--ink)",
-      }}
-    >
-      {Icono && <Icono size={18} style={{ flexShrink: 0 }} />}
-      <span style={{ flex: 1 }}>
-        {children}
-        {detalle && <span style={{ display: "block", fontSize: 12, fontWeight: 400, color: "var(--ink-soft)", marginTop: 2, lineHeight: 1.4 }}>{detalle}</span>}
-      </span>
-    </button>
-  );
 }
 
 // Chip de filtro o de opción (músculo, equipo, unidad...).
