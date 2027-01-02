@@ -6,7 +6,7 @@ Léelo antes de tocar `ui/despensa/`, `ui/estado/despensa.js`, `logica/despensa.
 ## Archivos
 
 - `ui/despensa/despensa.jsx`: la pantalla, con dos vistas del mismo contenido: **Dibujo** y **Lista**
-  (`lista.jsx`). La vista elegida se recuerda en `localStorage` (`fooddraft:vista-despensa`).
+  (`lista.jsx`), que se cambian en la pastilla de arriba, al lado de «+ Añadir». La vista elegida se recuerda en `localStorage` (`fooddraft:vista-despensa`).
 - `ui/despensa/cocina.jsx` (la escena), `panel.jsx` (interior a pantalla completa, `MarcoPanel`),
   `editar.jsx` (fichas), `anadir.jsx`, `fregadero.jsx`, `detalles.jsx` (frutero, planta, mosca, lámpara),
   `dibujos.jsx` (SVG de la escena, `ESCENA_ANCHO`/`ESCENA_ALTO`, `FondoCocina`), `alimentos.jsx` (dibujo
@@ -114,8 +114,8 @@ con un punto en el botón de su zona y un aviso arriba de «¿Qué tengo?» que 
 (`localStorage`, `fooddraft:aviso-stock-cerrado`). Solo automático, sin mínimos a mano (decisión de Pablo).
 
 **Limpieza y casa** (`despensa.limpieza`): lista de la compra de lo que no es comida, en texto libre, fuera
-del catálogo y del menú. Se ve debajo del fregadero (con la misma explicación que en Compra › Limpieza y casa: `navegacion.md`), en la vista de lista y al final de la lista de la
-compra del Menú completo.
+del catálogo y del menú. Se ve debajo del fregadero (con la misma explicación que en Compra › Limpieza y casa: `navegacion.md`), en la vista de lista y como una nota más en la
+compra, sea de qué menú sea (`menu.md`, «Compra»).
 
 **Emoji de cada alimento** (F3, `food.emoji`, opcional): los de `FOODS_SEED` traen uno distinto cada uno (lo
 completa `migrateData` en las cuentas existentes, sin pisar uno cambiado ni uno borrado a propósito, que se
@@ -159,6 +159,10 @@ de limpieza (uno por cosa pendiente de la lista) y queda un charco; tocar el cha
 devuelve todo a su sitio, la botella vacía y la puerta cerrada. El nivel se guarda en `localStorage`
 (`fooddraft:agua-fregadero`) y vuelve a cero en cuanto se desborda: si se sale con el charco en el suelo, al
 volver ya está recogido.
+
+**La nota de la puerta de la nevera** (`NotaEnLaPuerta`, `cocina.jsx`) lleva a Compra y dice cuántas cosas quedan (`useFaltanPorComprar`,
+`ui/menu/notas-compra.js`: las mismas que dirá la compra al abrirla, de la semana de hoy del menú en uso, con las de limpieza). Está pintada en la puerta y
+gira con ella; su botón va aparte, encima y solo con la puerta cerrada: el resto de la puerta sigue abriendo la nevera.
 
 **Una cosa a la vez** (`ocupada`, `cocina.jsx`), dentro del dibujo: desde que se toca una puerta, el estante, la vitro o el frutero, los demás no responden hasta que
 se cierra lo que se ha abierto.

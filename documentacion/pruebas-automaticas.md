@@ -514,7 +514,7 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
 - `avisos-fijos.spec.mjs` (los avisos que no se quitan): Cruzados y el Constructor dicen al pie que no sustituyen a un profesional; en Peso, la
   valoración del ciclo dice que es orientativa antes de ofrecer el cambio de calorías; y el lector de etiquetas, que la foto va a Google, antes de
   hacerla, de enviarla y de volver a leerla (la función se contesta desde la prueba: `contestarFuncion`). Los tres, enteros a 320 px en los cinco idiomas.
-- `pantallas.spec.mjs` (cada pantalla en su sitio): Compra abre la lista del último menú usado, se puede ver la del otro y al volver el menú está
+- `pantallas.spec.mjs` (cada pantalla en su sitio): Compra abre la lista del último menú usado, se puede pasar a la del otro y al volver el menú está
   en el mismo día; y se llega a todo lo de Informes, Perfil, Platos, Catálogo, Pasos y Ayuda, y se vuelve.
 - `fecha-menu.spec.mjs` (la fecha del menú): se cambia en un aparato y se ve en el otro, también sin conexión y cerrando la pestaña; uno
   acabado se repite como nuevo y se deshace; uno sin fecha sigue sin ella hasta que se dice; y el Menú simple tiene la suya. Y la compra sin los

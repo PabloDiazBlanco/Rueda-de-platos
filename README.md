@@ -102,6 +102,7 @@ Rueda-de-platos/
 │   ├── datos-iniciales.js, cuestionario.js       catálogo base; cuestionario del alta
 │   ├── migraciones.js                            migrateData (datos de versiones anteriores)
 │   ├── despensa.js, lista-compra-neta.js         lo que hay en casa; lista de la compra neta
+│   ├── compra-notas.js                           las notas de la compra en la nevera
 │   ├── menu-en-uso.js                            de qué menú abre Compra la lista
 │   ├── nevera.js                                 dónde va cada cosa en la nevera dibujada
 │   ├── entreno-ejercicios.js, entreno-nombres.js biblioteca de 80 ejercicios y sus nombres
