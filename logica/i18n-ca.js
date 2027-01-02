@@ -1924,6 +1924,7 @@ export default {
   "menuDia.noComido": "no t’ho vas menjar",
   "menuDia.sigue": "Continua arrossegant per passar a {diaMinuscula}",
   "menuDia.numeros": "Els números del dia",
+  "menuDia.sinSaber": "No compta el que vas menjar en lloc del menú: no se sap quant va ser.",
   "menuDia.todoElMenu": "Amb tot el menú d’avui: {n} kcal.",
   "menuDia.alMarcar": "És tot el menú d’avui. Quan marquis un àpat, aquí veuràs el que portes.",
   "menuDia.fibra": "Fibra",

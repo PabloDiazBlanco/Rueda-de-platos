@@ -4,10 +4,10 @@
 // 80 de hidratos, 1 de fibra y 0,5 de sal; pan, 250 kcal, 50 de hidratos, 4 de fibra, 3 de azúcares y 1 de sal; jamón, 200 kcal, 30 de proteína y 5 de sal; y
 // manzana, 50 kcal, 12 de hidratos, sin apuntar su fibra, sus azúcares ni su sal. El 28-dic-2026 es lunes.
 import {
-  alimentosDeLaComida, comidaAlLlegar, comidaDeAlLado, comidaQueToca, comidasDelDia, comidoHoy, datosQueFaltan, diaDeAlLado, marcadaYa, marcasDelMenu, pasaDeComida,
+  alimentosDeLaComida, comidaAlLlegar, comidaDeAlLado, comidaQueToca, comidasDelDia, comidoHoy, datosQueFaltan, diaDeAlLado, marcadaYa, marcasDeEstaVuelta, marcasDelMenu, pasaDeComida,
 } from "menu-dia";
 import { nutrientesDelDia } from "salud-publica";
-import { registroComida, registroNoHecha, NO_COMI, OTRA_COSA } from "comida-real";
+import { indiceRegistros, registroComida, registroNoHecha, totalesComidaReal, totalesDiaReal, NO_COMI, OTRA_COSA } from "comida-real";
 import { caso } from "./navegacion-pruebas.js";
 
 const DATA = {
@@ -118,10 +118,27 @@ const casosDeLoMarcado = [
     };
   }, { deAntes: true, deOtroMenu: "otro", sinMarcar: null, laDeOtroDia: true, sinSaberDeCual: null, noEsLaDeHoy: null }),
   caso("El ✓ de hace 14 días o más es de otra vuelta del menú; y el de hoy de una comida de otro día (la fecha se cambió) sí cuenta", () => ({
-    trece: !!marcasDelMenu({ "2026-12-15": { Cena: { hecha: true, slotId: "m2" } } }, HOY)(de("m2"), false),
-    catorce: !!marcasDelMenu({ "2026-12-14": { Cena: { hecha: true, slotId: "m2" } } }, HOY)(de("m2"), false),
+    trece: !!marcasDelMenu(marcasDeEstaVuelta({ "2026-12-15": { Cena: { hecha: true, slotId: "m2" } } }, HOY), HOY)(de("m2"), false),
+    catorce: !!marcasDelMenu(marcasDeEstaVuelta({ "2026-12-14": { Cena: { hecha: true, slotId: "m2" } } }, HOY), HOY)(de("m2"), false),
     hoyDeOtroDia: !!marcasDelMenu({ [HOY]: { Cena: { hecha: true, slotId: "m2" } } }, HOY)(de("m2"), false),
   }), { trece: true, catorce: false, hoyDeOtroDia: true }),
+  // El 28-dic menos 13 días es el 15-dic. Un menú que empezó el 7-dic y acabó el 20 conserva lo suyo desde una semana antes, el 30-nov.
+  caso("De esta vuelta: sin fecha, los últimos 14 días; con ella, desde una semana antes de empezar, aunque ya haya acabado", () => {
+    const marcas = Object.fromEntries(["2026-11-29", "2026-11-30", "2026-12-14", "2026-12-15", HOY].map((f) => [f, {}]));
+    const dias = (inicio) => Object.keys(marcasDeEstaVuelta(marcas, HOY, inicio)).join(" ");
+    return { sinFecha: dias(null), acabado: dias("2026-12-07"), deEstaSemana: dias(HOY), sinMarcas: Object.keys(marcasDeEstaVuelta(undefined, HOY)).length };
+  }, { sinFecha: "2026-12-15 2026-12-28", acabado: "2026-11-30 2026-12-14 2026-12-15 2026-12-28", deEstaSemana: "2026-12-15 2026-12-28", sinMarcas: 0 }),
+  caso("Lo que se cambió en la vuelta anterior no sale en la comida de ahora: ni en su lista, ni en sus kcal, ni en las del día", () => {
+    const sinPollo = registroComida(DATA, de("l2"), { protein: { omitido: true } });
+    const conMarcas = (fecha) => con(marcasDeEstaVuelta({ [fecha]: { Comida: sinPollo } }, HOY));
+    const ver = (data) => {
+      const indice = indiceRegistros(data.comidasCompletadas, HOY);
+      return `${enTexto(alimentosDeLaComida(data, de("l2"), indice.get("l2")))} = ${totalesComidaReal(data, de("l2"), indice).kcal}, el día ${totalesDiaReal(data, MENU, 1, "Lunes", HOY).kcal}`;
+    };
+    return { anterior: ver(conMarcas("2026-12-14")), esta: ver(conMarcas("2026-12-15")) };
+  }, { // el lunes: 230 del desayuno, 500 de la comida y 500 de la cena; sin el pollo, 150 menos
+    anterior: "Pollo:150 Arroz:100 Ensalada:120 = 500, el día 1230", esta: "Pollo:150:noComido Arroz:100 Ensalada:120 = 350, el día 1080",
+  }),
   caso("Con respuesta: «Hecha» y las dos de «No la hice»; sin marcar, no", () => ({
     hecha: marcadaYa({ hecha: true }), deAntes: marcadaYa(true), noComi: marcadaYa({ hecha: false, macros: {} }), otra: marcadaYa({ hecha: false, otra: true }), nada: marcadaYa(null),
   }), { hecha: true, deAntes: true, noComi: true, otra: true, nada: false }),
@@ -140,8 +157,9 @@ const casosDeLoComido = [
     { kcal: 250, prot: 30, carb: 24, fibra: 0, sal: 0, marcadas: 1 }),
   caso("«No comí» suma 0 y «Comí otra cosa» no se sabe: ninguna suma, pero las dos están marcadas", () => {
     const opciones = { fecha: HOY, hoy: HOY, historial: [] };
-    return llevo({ Comida: registroNoHecha(DATA, de("l2"), NO_COMI, opciones), Cena: registroNoHecha(DATA, de("l3"), OTRA_COSA, opciones) });
-  }, { ...SIN_MACROS, marcadas: 2 }),
+    const marcas = { Comida: registroNoHecha(DATA, de("l2"), NO_COMI, opciones), Cena: registroNoHecha(DATA, de("l3"), OTRA_COSA, opciones) };
+    return { ...llevo(marcas), sinSaber: comidoHoy(con({ [HOY]: marcas }), LUNES, HOY).sinSaber };
+  }, { ...SIN_MACROS, marcadas: 2, sinSaber: 1 }),
   caso("Lo marcado antes de cambiar de menú suma lo que se guardó, también si el de ahora no tiene esa comida", () => llevo({
     Comida: { hecha: true, slotId: "viejo", macros: { kcal: 700, prot: 40, fat: 20, carb: 90 } }, Merienda: { hecha: true, slotId: "viejo2", macros: { kcal: 100, prot: 5, fat: 1, carb: 10 } },
   }), { kcal: 800, prot: 45, carb: 100, fibra: 0, sal: 0, marcadas: 2 }),

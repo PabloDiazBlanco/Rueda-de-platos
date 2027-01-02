@@ -42,6 +42,7 @@ function colorDelPorcentaje(pct, loComido) {
 function notasDelDia({ totales, plan, esHoy, loComido, objetivos, faltan, idioma }) {
   const cuantas = (n, una, varias) => n > 0 && t(idioma, n === 1 ? una : varias, { n });
   return [
+    loComido && totales.sinSaber > 0 && t(idioma, "menuDia.sinSaber"),
     loComido && t(idioma, "menuDia.todoElMenu", { n: conMiles(plan.kcal, idioma) }),
     !loComido && esHoy && t(idioma, "menuDia.alMarcar"),
     !loComido && cuantas(totales.cambiadas, "dayStats.conCambiosUna", "dayStats.conCambios"),

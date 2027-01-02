@@ -5,7 +5,7 @@
 import { DAYS } from "comun";
 import { getFood, macrosFor, addMacros, emptyMacros } from "macros";
 import { mealComponents, mealTotals, ingredientePorNombre } from "comida-calculo";
-import { cambiosEnSuSitio, estaHecha, extrasLimpios, indiceRegistros, macrosDe, respuestaDe, tieneCambios, totalesComidaReal } from "comida-real";
+import { OTRA_COSA, cambiosEnSuSitio, estaHecha, extrasLimpios, indiceRegistros, macrosDe, respuestaDe, tieneCambios, totalesComidaReal } from "comida-real";
 import { sumarDias } from "entreno-calculo";
 
 // ---------- El orden ----------
@@ -88,17 +88,21 @@ export function alimentosDeLaComida(data, meal, registro = null) {
 }
 
 // ---------- Lo marcado ----------
-// Un menú son 14 días: lo marcado antes es de otra vuelta del mismo menú (sin fecha se puede usar varias seguidas), y su ✓ no es de esta.
+// Un menú son 14 días. Sin fecha se puede usar varias vueltas seguidas, y lo marcado hace 14 días o más es de otra: ni su ✓ ni lo que se cambió entonces dicen nada
+// de la comida de ahora, que es la que se va a cocinar. Con fecha (`inicio`) se sabe desde cuándo es esta, así que lo suyo cuenta también cuando ya ha
+// acabado; con una semana de margen, por si la fecha se corrigió después de empezar (como en `inicioDeLoHecho`, logica/menu-fechas.js).
 const DIAS_DEL_MENU = 14;
+export function marcasDeEstaVuelta(comidasCompletadas, hoy, inicio = null) {
+  const desde = [sumarDias(hoy, 1 - DIAS_DEL_MENU), inicio && sumarDias(inicio, -7)].filter(Boolean).sort()[0];
+  return Object.fromEntries(Object.entries(comidasCompletadas || {}).filter(([fecha]) => fecha >= desde));
+}
 
 // Qué se ha marcado de cada comida, para su ✓ y su tarjeta: `marcaDe(meal, esLaDeHoy)` da el registro, o null. La de hoy es la que haya hoy de ese tipo
 // (también la de antes, `true`, o la de un menú que se cambió después): es la misma que marca y quita «Hecha». Las demás, por su comida.
-export function marcasDelMenu(comidasCompletadas, hoy) {
-  const todas = comidasCompletadas || {};
-  const desde = sumarDias(hoy, 1 - DIAS_DEL_MENU);
-  const recientes = Object.fromEntries(Object.entries(todas).filter(([fecha]) => fecha >= desde && fecha !== hoy));
-  const indice = indiceRegistros(recientes, hoy);
-  const deHoy = todas[hoy] || {};
+// `marcas`: las de `marcasDeEstaVuelta`.
+export function marcasDelMenu(marcas, hoy) {
+  const { [hoy]: deHoy = {}, ...antes } = marcas;
+  const indice = indiceRegistros(antes, hoy);
   return (meal, esLaDeHoy) => {
     if (esLaDeHoy) return deHoy[meal.mealType] || null;
     const suyaDeHoy = Object.values(deHoy).find((r) => r && r.slotId === meal.id); // marcada hoy con el menú puesto en otra fecha
@@ -106,17 +110,19 @@ export function marcasDelMenu(comidasCompletadas, hoy) {
   };
 }
 
-// Lo que se lleva comido hoy, para «383 de 1.800 kcal»: `{ ...macros, marcadas }`. Sale de lo marcado, nunca de lo que falta por comer. `comidas`: las de
-// hoy en el menú. De una hecha, lo que se comió; de «No comí», 0; «Comí otra cosa» no se sabe cuánto fue y no suma. Lo marcado de otra comida (el
+// Lo que se lleva comido hoy, para «383 de 1.800 kcal»: `{ ...macros, marcadas, sinSaber }`. Sale de lo marcado, nunca de lo que falta por comer. `comidas`: las de
+// hoy en el menú. De una hecha, lo que se comió; de «No comí», 0; «Comí otra cosa» no se sabe cuánto fue y no suma (`sinSaber`, cuántas hay así). Lo marcado de otra comida (el
 // menú se cambió después de desayunar) suma lo que se guardó, que no lleva sal, azúcares ni fibra.
 export function comidoHoy(data, comidas, hoy) {
   const deHoy = ((data && data.comidasCompletadas) || {})[hoy] || {};
   const indice = indiceRegistros({ [hoy]: deHoy }, hoy);
   let total = emptyMacros();
   let marcadas = 0;
+  let sinSaber = 0;
   Object.entries(deHoy).forEach(([tipo, registro]) => {
     if (!registro) return;
     marcadas += 1;
+    if (respuestaDe(registro) === OTRA_COSA) sinSaber += 1;
     if (!estaHecha(registro)) return;
     const suya = comidas.find((h) => h.mealType === tipo);
     const esEsa = suya && (!registro.slotId || registro.slotId === suya.id);
@@ -124,7 +130,7 @@ export function comidoHoy(data, comidas, hoy) {
     if (esEsa) total = addMacros(total, totalesComidaReal(data, suya, indice));
     else total = addMacros(total, sinDetalle ? mealTotals(data, suya) : macrosDe(registro));
   });
-  return { ...total, marcadas };
+  return { ...total, marcadas, sinSaber };
 }
 
 // La respuesta de «No la hice», para quien pinta la tarjeta sin tener que saber de registros.

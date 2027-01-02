@@ -1924,6 +1924,7 @@ export default {
   "menuDia.noComido": "you didn’t eat it",
   "menuDia.sigue": "Keep dragging to go to {dia}",
   "menuDia.numeros": "The day’s numbers",
+  "menuDia.sinSaber": "What you ate instead of the menu isn’t counted: there’s no way to know how much it was.",
   "menuDia.todoElMenu": "With all of today’s menu: {n} kcal.",
   "menuDia.alMarcar": "This is all of today’s menu. Once you mark a meal, you’ll see here what you’ve eaten so far.",
   "menuDia.fibra": "Fibre",

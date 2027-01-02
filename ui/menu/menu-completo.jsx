@@ -7,7 +7,7 @@
 // y hoja-menu.jsx («⋯»). Lo que se guarda no ha cambiado con esta pantalla.
 import React, { useState, useEffect } from "react";
 import { registroComida, registroNoHecha, huecoDeNoHecha, motivoSinHueco, fechaDeNoHecha, esLaComidaDeHoy, estaHecha, respuestaDe, tieneCambios, indiceRegistros, totalesComidaReal, totalesDiaReal, NO_COMI } from "comida-real";
-import { alimentosDeLaComida, comidaAlLlegar, comidaQueToca, comidoHoy, datosQueFaltan, marcadaYa, marcasDelMenu } from "menu-dia";
+import { alimentosDeLaComida, comidaAlLlegar, comidaQueToca, comidoHoy, datosQueFaltan, marcadaYa, marcasDeEstaVuelta, marcasDelMenu } from "menu-dia";
 import { fechaISO } from "peso";
 import { sumarDias } from "entreno-calculo";
 import { t } from "i18n";
@@ -85,15 +85,18 @@ export function MenuView({ menu, onGenerate, generando, onUndo, puedeDeshacer, m
   const [hoja, setHoja] = useState(null); // «menu» («⋯») o lo que se abre desde ella: «compartir», «objetivos», «fechas», «anteriores»
   const [abierta, setAbierta] = useState(null); // `{ id, cambiar }`: la comida cuyo detalle está abierto, y si se abre ya en «Cambié algo»
 
-  // Lo guardado de cada comida del menú, por su id (B1+B3: para enseñar las kcal de verdad), y lo marcado de cada una, para su ✓.
-  const registros = indiceRegistros(data.comidasCompletadas);
-  const marcaDe = marcasDelMenu(data.comidasCompletadas, hoyISO);
+  // Todo lo que se enseña sale de lo marcado en esta vuelta del menú (`deEstaVuelta`, los datos de la cuenta con solo esas marcas). Lo guardado de cada comida, por su
+  // id (B1+B3: para enseñar lo comido de verdad), y lo marcado de cada una, para su ✓.
+  const marcas = marcasDeEstaVuelta(data.comidasCompletadas, hoyISO, fecha.inicio);
+  const deEstaVuelta = { ...data, comidasCompletadas: marcas };
+  const registros = indiceRegistros(marcas);
+  const marcaDe = marcasDelMenu(marcas, hoyISO);
   const esDeHoy = (meal) => esLaComidaDeHoy(meal, hoyISO, diaSemana, fecha.inicio);
   // Y un «No la hice» de ayer del que no se sabe de qué comida del menú era (huecoDeNoHecha): no cambia las kcal, pero quien lo ha contestado tiene que verlo.
   function registroDe(meal) {
     const registro = marcaDe(meal, esDeHoy(meal));
     if (registro || esDeHoy(meal)) return registro;
-    const suDia = (data.comidasCompletadas || {})[fechaDeNoHecha(meal, hoyISO, diaSemana, fecha.inicio)];
+    const suDia = marcas[fechaDeNoHecha(meal, hoyISO, diaSemana, fecha.inicio)];
     const suelto = suDia && suDia[meal.mealType];
     return respuestaDe(suelto) && !suelto.slotId ? suelto : null;
   }
@@ -162,8 +165,8 @@ export function MenuView({ menu, onGenerate, generando, onUndo, puedeDeshacer, m
   };
 
   // Los números del día: el menú entero, con lo comido de verdad donde se sabe; y hoy, en cuanto se marca algo, lo que se lleva.
-  const plan = totalesDiaReal(data, menu, donde.semana, donde.dia);
-  const llevo = donde.esHoy ? comidoHoy(data, delDia.comidas, hoyISO) : null;
+  const plan = totalesDiaReal(deEstaVuelta, menu, donde.semana, donde.dia);
+  const llevo = donde.esHoy ? comidoHoy(deEstaVuelta, delDia.comidas, hoyISO) : null;
   const loComido = !!llevo && llevo.marcadas > 0;
   const totales = loComido ? llevo : plan;
   const lasQueCuentan = delDia.comidas.filter((h) => !loComido || estaHecha(marcaDe(h, true)));

@@ -1924,6 +1924,7 @@ export default {
   "menuDia.noComido": "ez zenuen jan",
   "menuDia.sigue": "Jarraitu arrastatzen egun honetara joateko: {diaMinuscula}",
   "menuDia.numeros": "Eguneko zenbakiak",
+  "menuDia.sinSaber": "Ez du zenbatzen menuaren ordez jan zenuena: ez dakigu zenbat izan zen.",
   "menuDia.todoElMenu": "Gaurko menu osoarekin: {n} kcal.",
   "menuDia.alMarcar": "Gaurko menu osoa da. Otordu bat markatzean, daramazuna ikusiko duzu hemen.",
   "menuDia.fibra": "Zuntza",

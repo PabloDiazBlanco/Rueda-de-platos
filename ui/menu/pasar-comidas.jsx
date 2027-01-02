@@ -52,14 +52,17 @@ function Raya({ nombre, lado }) {
 }
 
 // El dedo (o el ratón) sobre la tarjeta. `vecinaDe(sentido)`: la que hay a ese lado, o null. `alCruzar(vecina)`: se está arrastrando hacia otro día (null, ya no).
-function useArrastre({ caja, pista, vecinaDe, onPasar, alCruzar }) {
+// `comida`: el id de la que se ve. Mientras la tarjeta acaba de pasar (`pendiente`) se puede tocar otra cosa: entonces termina en ese mismo instante, y lo que se ha
+// tocado cuenta sobre la comida nueva. Si la comida cambia por otro lado (un menú nuevo en otro aparato), lo que quedaba por pasar se olvida.
+function useArrastre({ caja, pista, comida, vecinaDe, onPasar, alCruzar }) {
   const ahora = useRef(null);
+  const pendiente = useRef(null); // { reloj, acabar, olvidar }
   useLayoutEffect(() => { ahora.current = { vecinaDe, onPasar, alCruzar }; });
+  useLayoutEffect(() => { if (pendiente.current) pendiente.current.olvidar(); }, [comida]);
   useEffect(() => {
     const donde = caja.current;
     const quien = pista.current;
     let dedo = null; // { id, x, y, desde, empieza }
-    let acabando = null;
     let sinClic = false; // el toque que arrastra no abre la comida ni pulsa el botón sobre el que empezó
 
     const mover = (x, suave) => {
@@ -71,17 +74,22 @@ function useArrastre({ caja, pista, vecinaDe, onPasar, alCruzar }) {
     const recorrido = (dx) => (ahora.current.vecinaDe(hacia(dx)) ? dx : dx * FRENO);
 
     function terminar(x, despues) {
-      const acabar = () => {
-        acabando = null;
+      const olvidar = () => {
+        if (pendiente.current) clearTimeout(pendiente.current.reloj);
+        pendiente.current = null;
         arrastrar(false);
         ahora.current.alCruzar(null);
+      };
+      const acabar = () => {
+        olvidar();
         if (despues) despues(); // la pista vuelve a 0 al pintarse la otra comida
         else mover(0);
       };
       if (prefiereMenosMovimiento()) { acabar(); return; }
       mover(x, true);
-      acabando = setTimeout(acabar, DURA);
+      pendiente.current = { reloj: setTimeout(acabar, DURA), acabar, olvidar };
     }
+    const acabarYa = () => { if (pendiente.current) pendiente.current.acabar(); };
     // El clic de un toque llega justo después de soltar. Más tarde ya es otro: con el teclado o un lector de pantalla no hay `pointerdown` que lo diga.
     const olvidarElClic = () => setTimeout(() => { sinClic = false; }, 50);
     function soltar(dx, ms) {
@@ -96,7 +104,7 @@ function useArrastre({ caja, pista, vecinaDe, onPasar, alCruzar }) {
       sinClic = false;
       const enElBorde = e.pointerType !== "mouse" && (e.clientX < BORDE || e.clientX > window.innerWidth - BORDE);
       if (!e.isPrimary || e.button !== 0) { if (dedo && dedo.empieza) terminar(0); dedo = null; return; }
-      dedo = acabando || enElBorde || estaAmpliada() ? null : { id: e.pointerId, x: e.clientX, y: e.clientY, desde: e.timeStamp, empieza: null };
+      dedo = enElBorde || estaAmpliada() ? null : { id: e.pointerId, x: e.clientX, y: e.clientY, desde: e.timeStamp, empieza: null };
     }
     function alMover(e) {
       if (!dedo || e.pointerId !== dedo.id) return;
@@ -132,8 +140,11 @@ function useArrastre({ caja, pista, vecinaDe, onPasar, alCruzar }) {
 
     const escuchas = [["pointerdown", alPulsar], ["pointermove", alMover], ["pointerup", alSoltar], ["pointercancel", alPerderlo], ["click", alPinchar, true], ["touchmove", sinImpulso, { passive: false }]];
     escuchas.forEach(([que, funcion, como]) => donde.addEventListener(que, funcion, como));
+    // En toda la página, y antes que nadie: lo que se toca puede ser otra comida de la línea, o esta misma tarjeta para volver a arrastrar.
+    ["pointerdown", "keydown"].forEach((que) => document.addEventListener(que, acabarYa, true));
     return () => {
-      clearTimeout(acabando);
+      if (pendiente.current) clearTimeout(pendiente.current.reloj);
+      ["pointerdown", "keydown"].forEach((que) => document.removeEventListener(que, acabarYa, true));
       escuchas.forEach(([que, funcion, como]) => donde.removeEventListener(que, funcion, como));
     };
   }, [caja, pista]);
@@ -144,7 +155,7 @@ export function PasarComidas({ actual, antes, despues, onPasar, pintar, idioma }
   const caja = useRef(null);
   const pista = useRef(null);
   const [cruza, setCruza] = useState(null);
-  useArrastre({ caja, pista, vecinaDe: (sentido) => (sentido > 0 ? despues : antes), onPasar, alCruzar: setCruza });
+  useArrastre({ caja, pista, comida: actual.comida.id, vecinaDe: (sentido) => (sentido > 0 ? despues : antes), onPasar, alCruzar: setCruza });
   // Al cambiar la comida que se ve, la pista vuelve a su sitio antes de que se pinte: la que se ha arrastrado ya está en el centro.
   useLayoutEffect(() => {
     pista.current.style.transition = "none";

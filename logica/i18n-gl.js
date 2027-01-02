@@ -1924,6 +1924,7 @@ export default {
   "menuDia.noComido": "non o comiches",
   "menuDia.sigue": "Segue arrastrando para pasar ao {diaMinuscula}",
   "menuDia.numeros": "Os números do día",
+  "menuDia.sinSaber": "Non conta o que comiches en vez do menú: non se sabe canto foi.",
   "menuDia.todoElMenu": "Con todo o menú de hoxe: {n} kcal.",
   "menuDia.alMarcar": "É todo o menú de hoxe. Cando marques unha comida, aquí verás o que levas.",
   "menuDia.fibra": "Fibra",
