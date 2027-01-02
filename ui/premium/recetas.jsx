@@ -1,0 +1,105 @@
+// ---------- ui/premium/recetas.jsx ----------
+// Las ideas de «¿Qué cocino?» (boceto 54 de local/ideas/menu-estetica/elegidos/): la primera abierta, con sus ingredientes dibujados y sus pasos, y las demás
+// plegadas, que dicen de un vistazo si hay que comprar algo. Cada una se abre y se cierra tocando su nombre.
+//
+// Solo enseña lo que ha contestado la función: `{ nombre, porque, ingredientes: [{ nombre, cantidad, gramos, id, comprar }], pasos }`. Lo que hay que comprar va
+// en una notita, como las de la compra.
+import React, { useId, useState } from "react";
+import { ChevronDown, ChevronUp, Plus } from "lucide-react";
+import { getFood } from "macros";
+import { t } from "i18n";
+import { BotonSecundario } from "../comun/botones.jsx";
+import { temaNevera } from "../despensa/tema.js";
+import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
+import { DibujoDeAlimento } from "./escena-cocina.jsx";
+
+const TARJETA = { position: "relative", marginBottom: 12, borderRadius: 20, overflow: "hidden", background: "var(--card)", fontFamily: FUENTE_TEXTO };
+
+// Lo que se puede guardar como plato cerrado: los ingredientes que son alimentos del catálogo y traen gramos.
+const composicionDe = (receta, data) => receta.ingredientes
+  .filter((i) => i.id && i.gramos && getFood(data, i.id))
+  .map((i) => ({ foodId: i.id, gramos: i.gramos }));
+
+// `onGuardar({ nombre, composicion })`: abre el editor de platos con la receta puesta.
+export function Recetas({ recetas, data, onGuardar, idioma }) {
+  const [abiertas, setAbiertas] = useState([0]);
+  const alternar = (i) => setAbiertas((v) => (v.includes(i) ? v.filter((x) => x !== i) : [...v, i]));
+  return recetas.map((receta, i) => <Receta key={i} receta={receta} abierta={abiertas.includes(i)} onAlternar={() => alternar(i)} data={data} onGuardar={onGuardar} idioma={idioma} />);
+}
+
+function Receta({ receta, abierta, onAlternar, data, onGuardar, idioma }) {
+  const id = useId();
+  const tema = temaNevera();
+  const conDibujo = receta.ingredientes.filter((i) => !i.comprar && i.id && getFood(data, i.id));
+  const aComprar = receta.ingredientes.filter((i) => i.comprar).map((i) => i.nombre.toLocaleLowerCase(idioma));
+  const Flecha = abierta ? ChevronUp : ChevronDown;
+  const nombre = (
+    <h3 style={{ margin: 0, fontFamily: FUENTE_TITULOS, fontWeight: 400, fontSize: abierta ? 23 : 17.5, lineHeight: 1.2, color: "var(--green-dark)", overflowWrap: "anywhere" }}>
+      <button type="button" aria-expanded={abierta} aria-describedby={abierta ? undefined : id} onClick={onAlternar} style={{ padding: 0, border: "none", background: "none", font: "inherit", color: "inherit", textAlign: "left", cursor: "pointer" }}>
+        {receta.nombre}
+        {/* Se toca en toda la tarjeta plegada; abierta, en la tabla y el nombre. */}
+        <span style={{ position: "absolute", inset: abierta ? "0 0 auto" : 0, height: abierta ? 124 : undefined }} />
+      </button>
+    </h3>
+  );
+  if (!abierta) {
+    return (
+      <article style={{ ...TARJETA, display: "flex", alignItems: "center", gap: 12, minHeight: 62, padding: "13px 15px", boxSizing: "border-box" }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          {nombre}
+          <div id={id} style={{ marginTop: 2, fontSize: 12.5, lineHeight: 1.35, color: "var(--ink-soft)" }}>
+            {aComprar.length ? t(idioma, "queCocino.comprarEsto", { que: aComprar.join(", ") }) : t(idioma, "queCocino.sinComprar")}
+          </div>
+        </div>
+        <span aria-hidden="true" style={{ display: "flex", flexShrink: 0, gap: 2 }}>{conDibujo.slice(0, 2).map((i, k) => <DibujoDeAlimento key={k} food={getFood(data, i.id)} tamano={29} />)}</span>
+        <Flecha size={16} color="var(--ink-soft)" aria-hidden="true" style={{ flexShrink: 0 }} />
+      </article>
+    );
+  }
+  const composicion = composicionDe(receta, data);
+  return (
+    <article style={TARJETA}>
+      <div aria-hidden="true" style={{ display: "flex", justifyContent: "center", gap: 7, minHeight: 60, padding: "13px 14px 11px", borderBottom: `5px solid ${tema.tablaCanto}`, background: tema.tabla }}>
+        {conDibujo.slice(0, 4).map((i, k) => <DibujoDeAlimento key={k} food={getFood(data, i.id)} tamano={60} />)}
+      </div>
+      <div style={{ padding: "15px 17px 17px" }}>
+        <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
+          <div style={{ flex: 1, minWidth: 0 }}>{nombre}</div>
+          <Flecha size={18} color="var(--ink-soft)" aria-hidden="true" style={{ flexShrink: 0, marginTop: 6 }} />
+        </div>
+        {receta.porque && <p style={{ margin: "6px 0 0", fontSize: 13.5, lineHeight: 1.4, color: "var(--ink-soft)" }}>{receta.porque}</p>}
+        <ul aria-label={t(idioma, "queCocino.ingredientes")} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(70px, 1fr))", gap: "10px 2px", margin: "13px -6px 10px", padding: 0, listStyle: "none" }}>
+          {receta.ingredientes.map((ing, k) => <Ingrediente key={k} ing={ing} food={ing.id && getFood(data, ing.id)} tema={tema} idioma={idioma} />)}
+        </ul>
+        <ol aria-label={t(idioma, "queCocino.pasos")} style={{ margin: 0, padding: 0, listStyle: "none" }}>
+          {receta.pasos.map((paso, k) => (
+            <li key={k} style={{ display: "flex", alignItems: "flex-start", gap: 11, padding: "7px 0", fontSize: 14, lineHeight: 1.4, color: "var(--ink)" }}>
+              <span aria-hidden="true" style={{ display: "grid", placeItems: "center", flexShrink: 0, minWidth: 24, height: 24, borderRadius: 12, background: "var(--green-soft)", color: "var(--green-dark)", fontSize: 12.5, fontWeight: 700 }}>{k + 1}</span>
+              <span style={{ flex: 1, minWidth: 0, paddingTop: 2, overflowWrap: "anywhere" }}>{paso}</span>
+            </li>
+          ))}
+        </ol>
+        {composicion.length > 0 && (
+          <BotonSecundario relleno onClick={() => onGuardar({ nombre: receta.nombre, composicion })} style={{ width: "100%", marginTop: 11, borderRadius: 14, fontSize: 14 }}>
+            {t(idioma, "suggestMeals.guardarComoCerrado")}
+          </BotonSecundario>
+        )}
+      </div>
+    </article>
+  );
+}
+
+function Ingrediente({ ing, food, tema, idioma }) {
+  return (
+    <li style={{ minWidth: 0, padding: "0 2px", textAlign: "center", fontSize: 12.5, lineHeight: 1.25, color: "var(--ink)", overflowWrap: "anywhere" }}>
+      <span aria-hidden="true" style={{ display: "grid", placeItems: "center", height: 48, marginBottom: 4 }}>
+        {ing.comprar ? (
+          <span style={{ display: "grid", placeItems: "center", width: 42, height: 42, background: tema.notas[1], boxShadow: `0 2px 5px ${tema.sombraNota}`, transform: "rotate(-4deg)", color: "var(--mustard-dark)" }}><Plus size={17} strokeWidth={2.6} /></span>
+        ) : <DibujoDeAlimento food={food || { name: ing.nombre }} tamano={44} />}
+      </span>
+      {ing.nombre}{" "}
+      {ing.cantidad && <span style={{ display: "block", fontSize: 12, color: "var(--ink-soft)" }}>{ing.cantidad}</span>}{" "}
+      {ing.comprar && <span style={{ display: "block", fontSize: 12, fontWeight: 700, color: "var(--mustard-dark)" }}>{t(idioma, "queCocino.comprar")}</span>}
+    </li>
+  );
+}

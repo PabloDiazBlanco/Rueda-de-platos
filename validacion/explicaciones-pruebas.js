@@ -59,7 +59,7 @@ const AVISOS_FIJOS = {
   ],
   "ui/cuerpo/sueno.jsx": ["cuerpo.sueno.recomendado"],
   "ui/cuerpo/pie-informes.jsx": ["cuerpo.inf.honestidad", "cuerpo.informes.aviso"],
-  "ui/premium/que-cocino.jsx": ["queCocino.cuotaYPrivacidad"],
+  "ui/premium/que-cocino.jsx": ["queCocino.privacidad"],
   "ui/catalogo/alimentos.jsx": ["foodsView.fotoAGoogle"],
   "ui/perfil/reparto-comidas.jsx": ["avisoCena"],
   "ui/perfil/campos.jsx": ["profileFields.formula"],
