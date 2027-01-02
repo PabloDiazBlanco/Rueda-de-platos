@@ -400,7 +400,7 @@ test("Los nombres del inicio y de las barras caben enteros a 320 px, en los cinc
       }
       await expect(a.locator("nav [aria-current=page]")).toHaveCount(1);
       await medir(`${idioma}, barra ${sitio}`, "nav", 1);
-      await a.locator("header button").click();
+      await a.locator("header button").first().click(); // la casita; detrás puede ir el «?»
     }
   }
   expect(malos).toEqual([]);
