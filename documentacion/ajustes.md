@@ -21,8 +21,9 @@ Léelo antes de tocar `ui/ajustes/`, `logica/buscar-por-palabras.js`, `ui/entren
 - `ui/comun/filas.jsx`: las filas con las que se hacen todos, que son las de toda la app. `ui/ajustes/filas.jsx` las reexporta y les pone la caja que sabe traer a la vista la que se ha buscado. `ui/ajustes/indice.js` y `logica/buscar-por-palabras.js`: el buscador; el campo es
   `ui/comun/buscador.jsx`, que no sabe qué se busca. `que-hay.js` (`ajustesQueHay`): qué ajustes de los que no salen siempre hay ahora. Lo usan también los
   resultados del buscador de apps (`navegacion.md`, «El buscador»).
-- `compartir.jsx` y `exportar.js` están en la misma carpeta y no son apartados: compartir la app (se abre desde Ayuda) y reunir los datos que se
-  descargan.
+- `compartir.jsx` y `exportar.js` están en la misma carpeta y no son apartados: Ayuda, con Compartir la app, que se abre desde ella, y reunir los
+  datos que se descargan.
+- `tema.js`: los colores de los círculos de Ayuda y Notificaciones que el tema de la app no tiene.
 
 ## Al añadir o cambiar un ajuste
 
@@ -68,6 +69,23 @@ en los cinco idiomas y los compara con el índice.
   sale por su icono, y saldría dos veces.
 - **Desde el buscador de apps** se llega a los mismos ajustes, de la misma manera (`{ ajuste }`), y ahí se encuentran también escribiendo «ajustes».
 
+## Ayuda
+
+- Las mismas filas que Ajustes, con un círculo delante: primero «¿Dónde está...?», que abre el buscador de apps (`navegacion.md`, «El buscador»); después, los
+  temas de «Escríbenos», y al final, Compartir la app. Cada tema abre el correo del dispositivo con el asunto puesto. La dirección se queda escrita debajo,
+  para quien no tenga un programa de correo.
+- Desde la ficha de un ejercicio, arriba del todo sale «Escribir sobre «...»», con ese ejercicio ya puesto en el correo.
+- Que el buscador se abre también deslizando hacia arriba en el inicio lo dice la explicación de la pantalla (`explicacion.ayuda`), y ningún otro sitio.
+
+## Notificaciones
+
+- «En este dispositivo» dice una de tres cosas, y solo con algún aviso encendido: que llegan (con el permiso dado), «Recibir los avisos aquí» (sin pedir) o cómo
+  desbloquearlos. En un navegador que no los admite, o sin avisos, no sale. «Llegan» habla del permiso de este dispositivo: que el de pesaje no llegue sin
+  Premium lo dice su fila.
+- Lo del iPhone se dice una sola vez, abajo, y en todos los aparatos.
+- Los dos avisos se encuentran en el buscador también por su nombre de antes («Recordatorio de pesaje», «Aviso para descongelar»), que es como los llama la
+  política de privacidad.
+
 ## Lo que no se ve a primera vista
 
 - **«Volver a como estaba al principio»** quita el orden y el fondo, y no el avatar ni ningún dato. Con cambiar uno de los dos, guarda los dos
@@ -79,7 +97,7 @@ en los cinco idiomas y los compara con el índice.
 - **El archivo del permiso se llama `periodo.jsx`** porque por ese nombre lo reconoce el servidor para no escribirlo nunca (`backend.md`). Con otro,
   se quedaría sin esa segunda barrera; lo comprueba `validacion/`.
 - **El recordatorio de pesaje no llega sin Premium**: el servidor no lo manda (`backend.md`), y la fila lo dice. El interruptor se puede tocar igual.
-- **Al recibir los avisos en este aparato**, la fila que se ha tocado desaparece y en su sitio queda «Listo…», con el foco si se había perdido.
+- **Al recibir los avisos en este aparato**, la fila que se ha tocado desaparece y en su sitio queda «Los avisos llegan aquí», con el foco si se había perdido.
 - **El avatar no está aquí**: tiene su pantalla, con su icono en la barra del inicio y su tarjeta en Perfil (`fitdraft-gimnasio.md`, «El muñeco»). La tarjeta «Tu
   perfil» de la portada solo lo enseña.
 - **Un idioma que esta copia de la app no conoce** sale como español (`idiomaPuesto`), que es en lo que se ven entonces los textos.
