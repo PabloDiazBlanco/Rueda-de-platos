@@ -1,14 +1,15 @@
 // ---------- ui/menu/no-la-hice.jsx ----------
-// «No la hice», en el detalle de una comida del Menú completo: un enlace discreto debajo de «Hecha» y «Cambié algo» que, al
-// tocarlo, pide una de dos respuestas. Son dos porque dicen cosas distintas de lo comido: «No comí» son 0 kcal y el día se puede
+// «No la hice», en la hoja de una comida del Menú completo: un enlace discreto debajo de «Listo» (`EnlaceNoLaHice`) que, al
+// tocarlo, pide una de dos respuestas en un recuadro (`NoLaHice`). Son dos porque dicen cosas distintas de lo comido: «No comí» son 0 kcal y el día se puede
 // sumar; con «Comí otra cosa» no se sabe cuánto fue y el día se queda sin juzgar (logica/comida-real.js, `macrosDe`). Una comida
 // sin marcar, en cambio, no dice ni que se saltara: pudo olvidarse apuntarla.
 //
 // Vale para hoy y para ayer (que no se cenó se sabe al acabar el día), y el día sale de la comida abierta, sin elegirlo
 // (`fechaDeNoHecha`): por eso el recuadro dice siempre qué se está marcando, «Cena del lunes (ayer) · Semana 1». Si no se sabe qué
 // comida del menú era (`semana` null; huecoDeNoHecha), dice por qué (`motivo`) en vez de la semana. Con una respuesta puesta el
-// recuadro sale ya abierto, y tocarla otra vez la quita. Aquí solo se pinta: qué se guarda lo decide MenuView.
-import React, { useEffect, useRef, useState } from "react";
+// recuadro sale ya abierto, y tocarla otra vez la quita. Aquí solo se pinta: qué se guarda lo decide MenuView, y cuándo se abre y se cierra, la hoja.
+import React, { useEffect, useRef } from "react";
+import { X } from "lucide-react";
 import { estaHecha, respuestaDe, NO_COMI, OTRA_COSA, SIN_FECHA, OTRO_DIA, PUESTO_DESPUES, GUARDADA_SIN_COMIDA } from "comida-real";
 import { t } from "i18n";
 import { FUENTE_TEXTO } from "../estilos.js";
@@ -38,50 +39,46 @@ function ayudas(idioma, { registro, respuesta, motivo, conCambieAlgo }) {
   return [...hecha, t(idioma, conCambieAlgo ? "noHecha.avisoHoy" : "noHecha.avisoAyer"), ...sinComida];
 }
 
-export function NoLaHice({ mealType, dia, semana: semanaAbierta, motivo, esHoy, conCambieAlgo, registro, onResponder, idioma }) {
-  const [abierto, setAbierto] = useState(false);
+// `enfocar`: se acaba de cerrar el recuadro, que es lo que tenía el foco.
+export function EnlaceNoLaHice({ alAbrir, enfocar, idioma }) {
+  const boton = useRef(null);
+  useEffect(() => {
+    if (enfocar) boton.current.focus({ preventScroll: true });
+  }, [enfocar]);
+  return (
+    <div style={{ marginBottom: -8, textAlign: "center" }}>
+      <button
+        ref={boton} type="button" onClick={alAbrir}
+        style={{ minHeight: 44, padding: "8px 16px", border: "none", background: "none", fontFamily: FUENTE_TEXTO, fontSize: 13.5, fontWeight: 700, color: "var(--ink-soft)", textDecoration: "underline" }}
+      >
+        {t(idioma, "noHecha.boton")}
+      </button>
+    </div>
+  );
+}
+
+// `onCerrar`: la ×, para quien lo ha abierto y se arrepiente; null con una respuesta puesta. `enfocar`: se acaba de abrir.
+export function NoLaHice({ mealType, dia, semana: semanaAbierta, motivo, esHoy, conCambieAlgo, registro, onResponder, onCerrar, enfocar, idioma }) {
   const respuesta = respuestaDe(registro);
   // Con una respuesta puesta, la semana es la que se guardó: puede estar abierta la misma comida de la otra semana.
   const semana = respuesta ? registro.semana : semanaAbierta;
-  // El enlace es lo último del detalle: en un móvil bajo, al tocarlo, las respuestas quedarían por debajo de lo que se ve. Y como el
-  // enlace desaparece, el foco pasa al recuadro: sin eso, con teclado o lector de pantalla se perdería al principio de la página.
+  // Es lo último de la hoja: en un móvil bajo, las respuestas quedarían por debajo de lo que se ve. Y como el enlace desaparece, el foco pasa al recuadro: sin eso,
+  // con teclado o lector de pantalla se perdería al principio de la página.
   const recuadro = useRef(null);
   useEffect(() => {
-    if (!abierto || !recuadro.current) return;
+    if (!enfocar) return;
     recuadro.current.focus({ preventScroll: true });
     recuadro.current.scrollIntoView({ block: "nearest" });
-  }, [abierto]);
-
-  if (!abierto && !respuesta) {
-    return (
-      <div style={{ textAlign: "center", marginTop: 4 }}>
-        <button
-          onClick={() => setAbierto(true)}
-          style={{
-            background: "none", border: "none", padding: "10px 14px", cursor: "pointer",
-            fontFamily: FUENTE_TEXTO, fontSize: 12, fontWeight: 600, color: "var(--ink-soft)", textDecoration: "underline",
-          }}
-        >
-          {t(idioma, "noHecha.boton")}
-        </button>
-      </div>
-    );
-  }
+  }, [enfocar]);
 
   const nombre = titulo(idioma, { mealType, dia, semana, esHoy });
   const boton = (valor, texto) => {
     const puesta = respuesta === valor;
     return (
       <button
-        key={valor}
-        onClick={() => {
-          onResponder(puesta ? null : valor);
-          setAbierto(false);
-        }}
-        aria-pressed={puesta}
+        key={valor} type="button" aria-pressed={puesta} onClick={() => onResponder(puesta ? null : valor)}
         style={{
-          flex: "1 1 120px", fontFamily: FUENTE_TEXTO, fontSize: 12.5, fontWeight: 700, padding: "10px 12px", minHeight: 40,
-          borderRadius: 9, cursor: "pointer", border: `1px solid ${puesta ? "var(--green-dark)" : "var(--line)"}`,
+          flex: "1 1 8em", minHeight: 46, padding: "9px 12px", border: "none", borderRadius: 14, fontFamily: FUENTE_TEXTO, fontSize: 14, fontWeight: 700,
           background: puesta ? "var(--green-dark)" : "var(--card)", color: puesta ? "#fff" : "var(--ink)",
         }}
       >
@@ -91,14 +88,24 @@ export function NoLaHice({ mealType, dia, semana: semanaAbierta, motivo, esHoy, 
   };
 
   return (
-    <div ref={recuadro} tabIndex={-1} role="group" aria-label={nombre} style={{ marginTop: 12, padding: "11px 12px", borderRadius: 10, border: "1px solid var(--line)", fontFamily: FUENTE_TEXTO }}>
-      <div style={{ fontSize: 12.5, fontWeight: 700, color: "var(--ink)", marginBottom: 8 }}>{nombre}</div>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+    <div ref={recuadro} tabIndex={-1} role="group" aria-label={nombre} style={{ margin: "4px 0 10px", padding: "12px 13px", borderRadius: 16, background: "var(--paper)", fontFamily: FUENTE_TEXTO }}>
+      <div style={{ display: "flex", alignItems: "flex-start", gap: 8, marginBottom: 10 }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ fontSize: 14.5, fontWeight: 700, color: "var(--ink)" }}>{t(idioma, "hojaComida.quePaso")}</div>
+          <div style={{ marginTop: 2, fontSize: 12.5, lineHeight: 1.35, color: "var(--ink-soft)" }}>{nombre}</div>
+        </div>
+        {onCerrar && (
+          <button type="button" onClick={onCerrar} aria-label={t(idioma, "common.cerrar")} style={{ display: "grid", placeItems: "center", flexShrink: 0, width: 44, height: 44, margin: "-10px -11px 0 0", padding: 0, border: "none", background: "none", color: "var(--ink-soft)" }}>
+            <X size={17} aria-hidden="true" />
+          </button>
+        )}
+      </div>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
         {boton(NO_COMI, t(idioma, "noHecha.noComi"))}
         {boton(OTRA_COSA, t(idioma, "noHecha.otraCosa"))}
       </div>
       {ayudas(idioma, { registro, respuesta, motivo, conCambieAlgo }).map((texto) => (
-        <div key={texto} style={{ fontSize: 11, color: "var(--ink-soft)", marginTop: 8, lineHeight: 1.45 }}>{texto}</div>
+        <div key={texto} style={{ marginTop: 9, fontSize: 12, lineHeight: 1.45, color: "var(--ink-soft)" }}>{texto}</div>
       ))}
     </div>
   );

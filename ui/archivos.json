@@ -166,6 +166,7 @@
   "ui/menu/estadisticas.jsx",
   "ui/menu/exportar.js",
   "ui/menu/fecha-menu.jsx",
+  "ui/menu/fila-alimento.jsx",
   "ui/menu/generando.jsx",
   "ui/menu/historial.jsx",
   "ui/menu/hoja-menu.jsx",

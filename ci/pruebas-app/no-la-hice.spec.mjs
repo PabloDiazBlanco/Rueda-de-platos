@@ -8,7 +8,7 @@
 // Los totales del día y del mes, las macros planificadas y los casos raros, con las cuentas hechas a mano, están en validacion/
 // (no-la-hice-pruebas.js): con un menú al azar aquí no se pueden fijar.
 import {
-  test, expect, cuentaEnDosAparatos, irA, boton, filaComida, abrirComida, abrirLaCompra, verDia, botonMarcar, cerrarVentana, indicadorGuardado, noCruzarMedianoche,
+  test, expect, cuentaEnDosAparatos, irA, boton, filaComida, abrirComida, hojaDeComida, marcarHecha, seVeHecha, abrirLaCompra, verDia, cerrarVentana, indicadorGuardado, noCruzarMedianoche,
   estoyEnLaSemana, masDias, nombreDelDia, leerClave, hoyEnEspana, claveMesComidas, descargarMisDatos, archivoDelZip, leerCSV, LLEGA_EN, ERRORES_SIN_CONEXION, DATOS,
 } from "./ayudas-app.mjs";
 
@@ -20,11 +20,10 @@ async function marcaEnElEmulador(uid, fecha, tipo) {
   return mes?.comidasCompletadas?.[fecha]?.[tipo] ?? null;
 }
 const recuadro = (pagina) => pagina.getByRole("group", { name: /\((hoy|ayer)\)/ });
-// El detalle de una comida que no es de hoy ni de ayer: se ve, sin ninguna de las tres formas de marcarla.
+// La hoja de una comida que no es de hoy ni de ayer: se ve, sin ninguna de las tres formas de marcarla, ni en ella ni en la tarjeta de debajo.
 async function seMiraPeroNoSeMarca(pagina) {
-  await expect(pagina.getByText("Total de la comida")).toBeVisible();
-  await expect(botonMarcar(pagina)).toHaveCount(0);
-  for (const nombre of ["Cambié algo", "No la hice"]) await expect(boton(pagina, nombre)).toHaveCount(0);
+  await expect(hojaDeComida(pagina)).toBeVisible();
+  for (const nombre of ["Hecha", "Cambié algo", "No la hice"]) await expect(boton(pagina, nombre)).toHaveCount(0);
 }
 
 test("«No la hice»: hoy y ayer, en dos aparatos, con la despensa y la descarga", async ({ aparatos }) => {
@@ -56,8 +55,7 @@ test("«No la hice»: hoy y ayer, en dos aparatos, con la despensa y la descarga
   const comprado = await arroz();
 
   // 1. A marca «Hecha» la comida de hoy; se guarda con la semana, el día y lo planificado, que es lo comido (nadie ha tocado nada).
-  await abrirComida(a, "Comida");
-  await botonMarcar(a).click();
+  await marcarHecha(a, "Comida");
   await expect.poll(async () => (await marcaEnElEmulador(cuenta.uid, hoy, "Comida"))?.hecha, { timeout: LLEGA_EN }).toBe(true);
   const hecha = await marcaEnElEmulador(cuenta.uid, hoy, "Comida");
   expect(hecha.planificado).toEqual(hecha.macros);
@@ -66,16 +64,13 @@ test("«No la hice»: hoy y ayer, en dos aparatos, con la despensa y la descarga
   expect(await arroz()).toBeLessThan(comprado);
 
   // 2. En B ya sale hecha. «No la hice» avisa de que se cambia; «No comí» la sustituye, y A lo ve sin recargar.
+  await seVeHecha(b, "Comida", { timeout: LLEGA_EN });
   await abrirComida(b, "Comida");
-  await expect(botonMarcar(b)).toHaveText("Completada hoy", { timeout: LLEGA_EN });
   await boton(b, "No la hice").click();
   await expect(recuadro(b)).toContainText(`Comida del ${nombreDelDia(hoy).toLowerCase()} (hoy) · Semana 1`);
   await expect(recuadro(b)).toContainText("Ese día está marcada como hecha");
   await boton(b, "No comí").click();
-  await expect(botonMarcar(b)).toHaveText("Marcar como completada hoy");
-  await expect(boton(b, "No comí")).toHaveAttribute("aria-pressed", "true");
-  await expect(boton(a, "No comí")).toHaveAttribute("aria-pressed", "true", { timeout: LLEGA_EN });
-  await expect(botonMarcar(a)).toHaveText("Marcar como completada hoy");
+  await expect(hojaDeComida(b)).toHaveCount(0); // al contestar se cierra: lo dice la tarjeta
   await expect.poll(() => marcaEnElEmulador(cuenta.uid, hoy, "Comida"), { timeout: LLEGA_EN }).toEqual({
     hecha: false, slotId: hecha.slotId, semana: 1, dia: hecha.dia, fechaMenu: hoy, macros: { kcal: 0, prot: 0, fat: 0, carb: 0 }, planificado: hecha.planificado,
   });
@@ -86,8 +81,7 @@ test("«No la hice»: hoy y ayer, en dos aparatos, con la despensa y la descarga
   expect([consumo.slotId, consumo.items]).toEqual([hecha.slotId, []]);
   // En la tarjeta y en la línea del día, en los dos: «No comiste» y 0 kcal.
   for (const p of [a, b]) {
-    await cerrarVentana(p);
-    await expect(p.getByText("No comiste · 0 kcal", { exact: true })).toBeVisible();
+    await expect(p.getByText("No comiste · 0 kcal", { exact: true })).toBeVisible({ timeout: LLEGA_EN });
     await expect(filaComida(p, "Comida")).toHaveAccessibleName("Comida, 0 kcal, No la hiciste");
   }
 
@@ -96,14 +90,13 @@ test("«No la hice»: hoy y ayer, en dos aparatos, con la despensa y la descarga
   await verDia(a, nombreDelDia(ayer), 1);
   await abrirComida(a, "Cena");
   await boton(a, "No la hice").click();
-  await expect(botonMarcar(a)).toHaveCount(0);
-  await expect(boton(a, "Cambié algo")).toHaveCount(0);
+  for (const nombre of ["Hecha", "Cambié algo"]) await expect(boton(a, nombre)).toHaveCount(0);
   await expect(recuadro(a)).toContainText(`Cena del ${nombreDelDia(ayer).toLowerCase()} (ayer)`);
   // El menú se ha generado hoy: ayer aún no se seguía, y lo dice. En lunes, además, ayer no es un día de este menú.
   await expect(recuadro(a)).not.toContainText("Semana");
   await expect(recuadro(a)).toContainText(nombreDelDia(hoy) === "Lunes" ? "Ese día no es de este menú" : "Este menú se puso ayer u hoy");
   await boton(a, "Comí otra cosa").click();
-  await expect(boton(a, "Comí otra cosa")).toHaveAttribute("aria-pressed", "true");
+  await expect(a.getByText("Comiste otra cosa", { exact: true })).toBeVisible();
   await expect(indicadorGuardado(a)).toHaveText("Se guardará al volver la conexión", { timeout: LLEGA_EN });
   await verDia(b, nombreDelDia(ayer), 1);
   await abrirComida(b, "Cena");
@@ -112,7 +105,6 @@ test("«No la hice»: hoy y ayer, en dos aparatos, con la despensa y la descarga
   await A.conConexion(true);
   await expect(boton(b, "Comí otra cosa")).toHaveAttribute("aria-pressed", "true", { timeout: LLEGA_EN });
   expect(await marcaEnElEmulador(cuenta.uid, ayer, "Cena")).toEqual({ hecha: false, otra: true, slotId: null, semana: null, dia: null, planificado: null });
-  await cerrarVentana(a);
   await cerrarVentana(b);
 
   // 4. La descarga lleva las dos, con su respuesta; de la de ayer, vacío lo que no se sabe.

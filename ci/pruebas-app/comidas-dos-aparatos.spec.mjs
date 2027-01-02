@@ -13,13 +13,11 @@
 // en la consola de Firebase, y dos descargan «Descargar mis datos» y buscan las comidas.
 
 import {
-  test, expect, crearCuentaVerificada, entrar, hacerAlta, irA, boton, estoyEnLaSemana, filaComida, abrirComida, botonMarcar, cerrarVentana, indicadorGuardado,
+  test, expect, crearCuentaVerificada, entrar, hacerAlta, irA, boton, estoyEnLaSemana, filaComida, marcarHecha, seVeHecha, indicadorGuardado,
   leerClave, escribirClave, hoyEnEspana, claveMesComidas, descargarMisDatos, archivoDelZip, leerCSV, noCruzarMedianoche, APP,
   ERRORES_SIN_CONEXION, LLEGA_EN, DATOS, enLaApp, pendientesEnLaCola,
 } from "./ayudas-app.mjs";
 
-const SIN_MARCAR = "Marcar como completada hoy";
-const MARCADA = "Completada hoy";
 const SE_GUARDARA = "Se guardará al volver la conexión";
 // Lo que dice la app si cree que la cuenta se ha eliminado (`carga.error.textoEliminada`): el fallo que encontró la
 // prueba 3 (una primera foto vieja tomada por una cuenta eliminada) salía así.
@@ -60,31 +58,26 @@ async function preparar(aparatos) {
 test("S5, prueba 2: marcar en A se ve en B sin recargar, y desmarcar en B se quita en A", async ({ aparatos }) => {
   const { cuenta, a, b } = await preparar(aparatos);
 
-  // B deja abierto el desayuno de hoy, sin marcar.
-  await abrirComida(b, "Desayuno");
-  await expect(botonMarcar(b)).toHaveText(SIN_MARCAR);
+  // B deja delante el desayuno de hoy, sin marcar.
+  await filaComida(b, "Desayuno").click();
+  await seVeHecha(b, "Desayuno", { si: false });
 
   // 1. A lo marca: en A, al momento; en B, sin recargar, en unos segundos.
-  await abrirComida(a, "Desayuno");
-  await botonMarcar(a).click();
-  await expect(botonMarcar(a)).toHaveText(MARCADA);
-  await expect(botonMarcar(b)).toHaveText(MARCADA, { timeout: LLEGA_EN });
+  await marcarHecha(a, "Desayuno");
+  await seVeHecha(b, "Desayuno", { timeout: LLEGA_EN });
   await expect.poll(async () => (await marcaEnElEmulador(cuenta.uid, "Desayuno"))?.hecha, { timeout: LLEGA_EN }).toBe(true);
 
   // De paso, «Descargar mis datos» en B la lleva (el CSV de comidas, con la fecha de hoy). Los sí/no de las tablas salen
   // como 1 y 0 (`siNo` de logica/exportacion.js: lo que lee bien cualquier hoja de cálculo o programa de análisis).
-  await cerrarVentana(b);
   const zip = await descargarMisDatos(b);
   const filas = leerCSV(archivoDelZip(zip, "comidas-hechas.csv"));
   expect(filas.filter((f) => f.fecha === hoyEnEspana() && f.comida === "Desayuno").map((f) => f.hecha)).toEqual(["1"]);
 
   // 2. B la desmarca: se quita en A, sin recargar, y en el emulador.
   await irA(b, "Menú completo");
-  await abrirComida(b, "Desayuno");
-  await expect(botonMarcar(b)).toHaveText(MARCADA);
-  await botonMarcar(b).click();
-  await expect(botonMarcar(b)).toHaveText(SIN_MARCAR);
-  await expect(botonMarcar(a)).toHaveText(SIN_MARCAR, { timeout: LLEGA_EN });
+  await seVeHecha(b, "Desayuno");
+  await marcarHecha(b, "Desayuno", false);
+  await seVeHecha(a, "Desayuno", { si: false, timeout: LLEGA_EN });
   await expect.poll(() => marcaEnElEmulador(cuenta.uid, "Desayuno"), { timeout: LLEGA_EN }).toBeUndefined();
 
   await aparatos.comprobarAlFinal();
@@ -93,20 +86,18 @@ test("S5, prueba 2: marcar en A se ve en B sin recargar, y desmarcar en B se qui
 test("S5, prueba 3: marcar sin conexión, cerrar la pestaña y que la marca llegue al abrir otra", async ({ aparatos }) => {
   const { cuenta, A, a, b } = await preparar(aparatos);
 
-  // B deja abierta la comida de hoy, sin marcar.
-  await abrirComida(b, "Comida");
-  await expect(botonMarcar(b)).toHaveText(SIN_MARCAR);
+  // B deja delante la comida de hoy, sin marcar.
+  await filaComida(b, "Comida").click();
+  await seVeHecha(b, "Comida", { si: false });
 
   // 1. A, sin conexión, marca la comida: en A sale marcada, y la cabecera dice que se guardará al volver la conexión.
   await A.conConexion(false);
-  await abrirComida(a, "Comida");
-  await botonMarcar(a).click();
-  await expect(botonMarcar(a)).toHaveText(MARCADA);
+  await marcarHecha(a, "Comida");
   await expect(indicadorGuardado(a)).toHaveText(SE_GUARDARA, { timeout: LLEGA_EN });
 
   // 2. B no la ve (ni la nube la tiene): unos segundos después, sigue sin marcar.
   await b.waitForTimeout(5000);
-  await expect(botonMarcar(b)).toHaveText(SIN_MARCAR);
+  await seVeHecha(b, "Comida", { si: false });
   expect(await marcaEnElEmulador(cuenta.uid, "Comida")).toBeUndefined();
 
   // 3. Se cierra la pestaña de A sin haber vuelto la conexión. A mano, el modo sin conexión de F12 se va con la pestaña;
@@ -127,7 +118,7 @@ test("S5, prueba 3: marcar sin conexión, cerrar la pestaña y que la marca lleg
     timeout: LLEGA_EN,
     message: "a2 no ha enviado la marca: no está en el emulador",
   }).toBe(true);
-  await expect(botonMarcar(b), "B no ha recibido la marca (a2 sí la ha enviado: está en el emulador)").toHaveText(MARCADA, { timeout: LLEGA_EN });
+  await seVeHecha(b, "Comida", { timeout: LLEGA_EN, mensaje: "B no ha recibido la marca (a2 sí la ha enviado: está en el emulador)" });
   await expect(indicadorGuardado(a2)).toHaveText("Guardado", { timeout: LLEGA_EN });
   await expect(a2.getByText(CUENTA_ELIMINADA)).toHaveCount(0);
   await expect(b.getByText(CUENTA_ELIMINADA)).toHaveCount(0);
@@ -148,34 +139,24 @@ test("S2b, prueba 4: la Cena marcada sin conexión en A y la Comida en B, el mis
 
   // 1. A, sin conexión, marca la Cena de hoy.
   await A.conConexion(false);
-  await abrirComida(a, "Cena");
-  await botonMarcar(a).click();
-  await expect(botonMarcar(a)).toHaveText(MARCADA);
+  await marcarHecha(a, "Cena");
   await expect(indicadorGuardado(a)).toHaveText(SE_GUARDARA, { timeout: LLEGA_EN });
-  await cerrarVentana(a);
 
   // 2. B, con conexión, marca la Comida del mismo día. Se espera a verla en el emulador antes de devolverle la conexión a A:
   //    así la Cena de A llega a un día que ya tiene otra comida escrita por otro aparato, que es lo que se prueba (las
   //    comidas de un día van juntas en el documento de su mes desde S5; «Cómo se añade una prueba», el orden de llegada).
-  await abrirComida(b, "Comida");
-  await botonMarcar(b).click();
-  await expect(botonMarcar(b)).toHaveText(MARCADA);
+  await marcarHecha(b, "Comida");
   await expect.poll(() => marcadasHoyEnElEmulador(cuenta.uid), {
     timeout: LLEGA_EN,
     message: "la Comida de B no ha llegado a la nube",
   }).toEqual(["Comida"]);
-  await cerrarVentana(b);
 
   // 3. Con la conexión de vuelta en A: en el emulador y en los dos aparatos, la Comida y la Cena (ninguna pisa a la otra).
   await A.conConexion(true);
   await expect.poll(() => marcadasHoyEnElEmulador(cuenta.uid), { timeout: LLEGA_EN }).toEqual(["Cena", "Comida"]);
   await expect(indicadorGuardado(a)).toHaveText("Guardado", { timeout: LLEGA_EN });
   for (const pagina of [a, b]) {
-    for (const tipo of ["Comida", "Cena"]) {
-      await filaComida(pagina, tipo).click();
-      await expect(botonMarcar(pagina), `${tipo} en ${pagina === a ? "A" : "B"}`).toHaveText(MARCADA, { timeout: LLEGA_EN });
-      await cerrarVentana(pagina);
-    }
+    for (const tipo of ["Comida", "Cena"]) await seVeHecha(pagina, tipo, { timeout: LLEGA_EN, mensaje: `${tipo} en ${pagina === a ? "A" : "B"}` });
   }
 
   await aparatos.comprobarAlFinal({ admitidos: { A: ERRORES_SIN_CONEXION } });
@@ -202,9 +183,7 @@ test("S5, prueba 4: un mes que no es el actual ni el anterior en Informes → Nu
   const datos = await leerClave(cuenta.uid, DATOS);
   await escribirClave(cuenta.uid, DATOS, { ...datos, comidasDesde: viejo, comidasHasta: viejo });
   await escribirClave(cuenta.uid, claveMesComidas(diaViejo), { version: 1, mes: viejo, comidasCompletadas: { [diaViejo]: { Comida: { hecha: true } } } });
-  await abrirComida(a, "Comida");
-  await botonMarcar(a).click();
-  await expect(botonMarcar(a)).toHaveText(MARCADA);
+  await marcarHecha(a, "Comida");
   await expect.poll(() => marcadasHoyEnElEmulador(cuenta.uid), { timeout: LLEGA_EN }).toEqual(["Comida"]);
 
   // 1. B: Informes → Nutrición, y con la flecha, el mes de hace dos (ni el actual ni el anterior, que la app tiene

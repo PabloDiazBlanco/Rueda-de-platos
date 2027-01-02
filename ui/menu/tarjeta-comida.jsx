@@ -6,8 +6,8 @@ import { Check } from "lucide-react";
 import { t } from "i18n";
 import { formatoNumero } from "../comun/numeros.js";
 import { BotonPrincipal, BotonSecundario, BotonTexto } from "../comun/botones.jsx";
-import { MacroPill } from "../comun/tarjetas.jsx";
 import { conMiles } from "./cifras.js";
+import { PastillasDeMacros } from "./fila-alimento.jsx";
 import { PlatoDeComida } from "./plato.jsx";
 import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
 
@@ -41,10 +41,10 @@ function Alimento({ alimento, primero, conCantidades, idioma }) {
 }
 
 // El plato a la izquierda y la lista a la derecha; con la letra muy grande, la lista baja. Si se puede abrir, todo ello es el botón.
-function Contenido({ data, alimentos, conCantidades, apagada, onAbrir, nombre, idioma }) {
+function Contenido({ data, alimentos, servido, conCantidades, apagada, onAbrir, nombre, idioma }) {
   const dentro = (
     <>
-      <span style={{ flex: "0 0 auto", width: "clamp(104px, 42%, 148px)" }}><PlatoDeComida data={data} alimentos={alimentos} lado="100%" /></span>
+      <span style={{ flex: "0 0 auto", width: "clamp(104px, 42%, 148px)" }}><PlatoDeComida data={data} alimentos={alimentos} nombre={servido} /></span>
       <ul style={{ flex: "1 1 8.5em", minWidth: 0, margin: 0, padding: 0, listStyle: "none" }}>
         {alimentos.map((a, i) => <Alimento key={a.clave} alimento={a} primero={i === 0} conCantidades={conCantidades} idioma={idioma} />)}
       </ul>
@@ -67,8 +67,6 @@ export function platoDe(meal, alimentos) {
   return alimentos.some((a) => a.nombre === plato) ? null : plato;
 }
 
-const PASTILLAS = [["prot", "prot", "prot"], ["fat", "grasa", "grasa"], ["carb", "carb", "carb"]];
-
 // - `pastilla`: `{ texto, tono }` arriba a la derecha («Ahora toca», «Hecha», «Mañana»), o null. `etiquetas`: otras más pequeñas, debajo del nombre.
 // - `plato`: el nombre del plato, si la comida es uno entero (una hamburguesa, unas tostadas). `cerrado`: se distingue con su color, como siempre.
 // - `totales`: las kcal y los macros, o null si no se enseñan o no se saben. `apagada`: no se hizo.
@@ -87,15 +85,11 @@ export function TarjetaComida({ data, comida, alimentos, conCantidades, pastilla
           {etiquetas.map((e) => <Pastilla key={e.texto} {...e} pequena />)}
         </div>
       )}
-      <Contenido data={data} alimentos={alimentos} conCantidades={conCantidades} apagada={apagada} onAbrir={onAbrir} nombre={nombre} idioma={idioma} />
+      <Contenido data={data} alimentos={alimentos} servido={comida.closedDish || comida.item} conCantidades={conCantidades} apagada={apagada} onAbrir={onAbrir} nombre={nombre} idioma={idioma} />
       {totales && (
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8, marginTop: 14 }}>
           <span style={{ fontSize: 17, fontWeight: 700 }}>{conMiles(totales.kcal, idioma)} <span style={{ fontSize: 13, color: "var(--ink-soft)" }}>kcal</span></span>
-          <span style={{ display: "flex", gap: 6 }}>
-            {PASTILLAS.map(([clave, letra, color]) => (
-              <MacroPill key={clave} label={t(idioma, "macro.letra." + letra)} value={Math.round(totales[clave])} color={`var(--macro-${color}-texto)`} bg={`var(--macro-${color}-suave)`} />
-            ))}
-          </span>
+          <PastillasDeMacros macros={totales} idioma={idioma} />
         </div>
       )}
       {children}

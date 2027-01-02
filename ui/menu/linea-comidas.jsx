@@ -53,7 +53,7 @@ export function LineaDeComidas({ data, comidas, elegida, onElegir, onPasar, idio
             )}
             <span style={{ position: "relative", display: "grid", placeItems: "center", height: ALTO }}>
               <span style={{ position: "relative", borderRadius: "50%", background: "var(--card)", boxShadow: suya ? "0 0 0 4px var(--mustard)" : "none" }}>
-                <PlatoDeComida data={data} alimentos={alimentos} lado={suya ? grande : pequeno} />
+                <PlatoDeComida data={data} alimentos={alimentos} nombre={comida.closedDish || comida.item} lado={suya ? grande : pequeno} />
                 {estaHecha(registro) && <Marca />}
               </span>
             </span>

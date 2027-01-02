@@ -299,13 +299,8 @@ export default {
   "menu.historial.platoCerrado": "Plater itxia: {nombre}",
 
   "mealDetail.sinDatos": "datu nutrizionalik gabe",
-  "mealDetail.total": "Otorduaren guztizkoa",
   "mealDetail.reglaEvitada": "⚠ Ezin izan da \"{nombres}\" konbinazioa saihestu (araua: inoiz ez) egun horretan beste aukerarik ez zegoelako.",
   "mealDetail.reglaAplicada": "⚙ Araua aplikatuta: {nombres} ({nivel})",
-  "mealDetail.racionBase": "1 razioa = osagaiaren oinarrizko kantitatea",
-  "mealDetail.restablecer": "Berrezarri",
-  "mealDetail.completadaHoy": "Gaur bete da",
-  "mealDetail.marcarCompletada": "Markatu gaur bete gisa",
 
   "common.cerrar": "Itxi",
 
@@ -344,7 +339,7 @@ export default {
   "objetivosModal.carbMinAviso": "Zure ohiko entrenamenduekin, idealena {carbMin}g karbohidrato gutxienez izatea litzateke, baina kcal horiekin eta gantza jada bere segurtasun-mugan dagoela ({fatFloor}g), ezin da hara iritsi kaloria-marjina handiagorik gabe. Zenbaki hori azterlan zehatz batetik ez dator — profil askorekin probatuta, zure makro-banaketa hobekien orekatzen duen balioa da, gainerakoa hautsi gabe.",
   "objetivosModal.formula": "Mifflin-St Jeor formularekin kalkulatua zure eguneroko jarduerarako, gehi zure ohiko entrenamenduen kcal bereizita batuta, arrazoizko errore-marjinarekin (laborategirik gabeko kalkulu bat ere ez da % 100 zehatza). Zerbait aldatzen bada (pisua, entrenamenduak...), eguneratu Profila atalean eta berriz kalkulatuko da automatikoki.",
 
-  "comboAfinidad.pregunta": "Zer iruditzen zaizu konbinazio hau?",
+  "comboAfinidad.pregunta": "Gustatzen zaizu konbinazio hau?",
   "comboAfinidad.meGusta": "Gustatzen zait",
   "comboAfinidad.noMeGusta": "Ez zait gustatzen",
   "comboAfinidad.bastante": "Nahiko",
@@ -1661,12 +1656,10 @@ export default {
 
   "cambieAlgo.boton": "Zerbait aldatu dut",
   "cambieAlgo.titulo": "Zer jan duzu benetan?",
-  "cambieAlgo.ayuda": "Ukitzen ez duzuna dagoen bezala janda bezala zenbatzen da. Edozer alda dezakezu zure katalogoko beste elikagai batengatik, edo ez duzula jan markatu.",
+  "cambieAlgo.ayuda": "Kendu ✓ jan ez duzunari. Gainerakoa dagoen bezala zenbatzen da.",
   "cambieAlgo.sinLineas": "Otordu honek ez du aldatzeko zure katalogoko elikagairik.",
   "cambieAlgo.cambiar": "Aldatu",
   "cambieAlgo.cambiarOtro": "Beste batengatik aldatu",
-  "cambieAlgo.noLoComi": "Ez dut jan",
-  "cambieAlgo.siLoComi": "Bai, jan dut",
   "cambieAlgo.deshacer": "Desegin",
   "cambieAlgo.elegirTitulo": "«{nombre}» honengatik aldatu…",
   "cambieAlgo.buscar": "Bilatu zure katalogoan",
@@ -1679,6 +1672,13 @@ export default {
   "cambieAlgo.comido": "Janda: {kcal} kcal",
   "cambieAlgo.sinReajustes": "Proposatzen dizugun kopuruak gutxi gorabehera kcal berak ematen ditu; aldatu beste kopuru bat jan baduzu. Menua eta asteko gainerakoa ez dira aldatzen.",
   "cambieAlgo.guardar": "Eginda gisa gorde",
+  "cambieAlgo.loComi": "{nombre} jan dut",
+  "hojaComida.listo": "Ados",
+  "hojaComida.antes": "lehen {gramos} g",
+  "hojaComida.antesKcal": "lehen, {n} kcal",
+  "hojaComida.volver": "itzuli",
+  "hojaComida.sinCuenta": "ez da kcaletan zenbatzen",
+  "hojaComida.quePaso": "Zer gertatu da?",
   // «+ Comí algo más» (F2)
   "cambieAlgo.masBoton": "Beste zerbait ere jan dut",
   "cambieAlgo.masTitulo": "Zer gehiago jan duzu?",
@@ -1688,7 +1688,6 @@ export default {
   "cambieAlgo.masQuitarNombre": "Kendu {nombre}",
   "cambieAlgo.masBorrado": "Zure katalogoan jada ez dagoen elikagai bat. Gordetzen baduzu, ez da gehiago zenbatuko.",
   "mealDetail.comidoReal": "Benetan janda: {kcal} kcal · P {prot} · G {fat} · K {carb}",
-  "mealDetail.completadaConCambios": "Gaur eginda, aldaketekin",
   "menu.cambiada": "aldaketekin",
   "dayStats.conCambiosUna": "Benetan jandakoarekin, aldaketak dituen otordu 1ean.",
   "dayStats.conCambios": "Benetan jandakoarekin, aldaketak dituzten {n} otorduetan.",

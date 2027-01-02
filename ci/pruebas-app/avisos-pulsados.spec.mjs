@@ -160,9 +160,9 @@ test("Un aviso pulsado con algo a medio escribir espera a que se cierre, y no se
   await irA(a, "Menú completo");
   await filaComida(a, "Comida").click();
   await cambieAlgo(a).click();
-  await boton(a, "No lo comí").first().click();
+  await a.getByRole("checkbox", { checked: true }).first().click();
   await llegaYSeToca(PESAJE);
-  await sigueAhi(() => expect(boton(a, "Sí lo comí")).toBeVisible());
+  await sigueAhi(() => expect(a.getByRole("checkbox", { checked: false })).toBeVisible());
   await boton(a, "Cancelar").click();
   await enPeso(a);
 

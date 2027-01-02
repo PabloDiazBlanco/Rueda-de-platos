@@ -7,7 +7,7 @@
 // y hoja-menu.jsx («⋯»). Lo que se guarda no ha cambiado con esta pantalla.
 import React, { useState, useEffect } from "react";
 import { registroComida, registroNoHecha, huecoDeNoHecha, motivoSinHueco, fechaDeNoHecha, esLaComidaDeHoy, estaHecha, respuestaDe, tieneCambios, indiceRegistros, totalesComidaReal, totalesDiaReal, NO_COMI } from "comida-real";
-import { alimentosDeLaComida, comidaAlLlegar, comidaQueToca, comidoHoy, datosQueFaltan, marcadaYa, marcasDeEstaVuelta, marcasDelMenu } from "menu-dia";
+import { alimentosDeLaComida, comidaAlLlegar, comidaQueToca, comidoHoy, datosQueFaltan, lineasDeLaHoja, marcadaYa, marcasDeEstaVuelta, marcasDelMenu } from "menu-dia";
 import { fechaISO } from "peso";
 import { sumarDias } from "entreno-calculo";
 import { t } from "i18n";
@@ -41,10 +41,9 @@ function pastillaDe(meal, { registro, esLaDeHoy, toca, hoy, inicio, idioma }) {
   return { texto: cerca ? t(idioma, cerca) : nombreDelDia(meal.day, fecha, idioma, true), tono: cerca === "menuDia.manana" ? "mostaza" : "gris" };
 }
 
-// Lo que conviene saber de la comida antes de abrirla. «Ajustada», solo si ha tocado sus raciones la persona (llevan la marca `_t`, logica/menu-operaciones.js):
-// las de la app salen distintas de 1 en casi todas, y aquí ya se ven los gramos.
-function etiquetasDe(meal, totales, idioma) {
-  const ajustada = Object.keys(meal._t || {}).length > 0 && Object.values(meal.raciones || {}).some((v) => Number(v) !== 1);
+// Lo que conviene saber de la comida antes de abrirla. «Ajustada», solo si la persona ha cambiado los gramos que puso la app, que es lo que sale resaltado en su hoja.
+function etiquetasDe(meal, { data, history, totales, idioma }) {
+  const ajustada = lineasDeLaHoja(data, meal, history).some((l) => l.antes);
   return [
     meal.garbanzos && { texto: t(idioma, "menu.garbanzos5050"), tono: "mostaza" },
     ajustada && { texto: t(idioma, "menu.ajustada"), tono: "verde" },
@@ -152,7 +151,7 @@ export function MenuView({ menu, onGenerate, generando, onUndo, puedeDeshacer, m
     return (
       <TarjetaComida
         data={data} comida={meal} alimentos={alimentos} conCantidades plato={platoDe(meal, alimentos)} cerrado={!!meal.closedDish}
-        pastilla={pastillaDe(meal, { registro, esLaDeHoy, toca: toca && toca.id, hoy: hoyISO, inicio: fecha.inicio, idioma })} etiquetas={etiquetasDe(meal, totales, idioma)}
+        pastilla={pastillaDe(meal, { registro, esLaDeHoy, toca: toca && toca.id, hoy: hoyISO, inicio: fecha.inicio, idioma })} etiquetas={etiquetasDe(meal, { data, history, totales, idioma })}
         totales={totales.conCifra && !totales.noComida ? totales : null} apagada={!!respuestaDe(registro)} onAbrir={() => abrir(meal)} idioma={idioma}
       >
         {pieDe(meal, registro, esLaDeHoy)}
@@ -172,7 +171,7 @@ export function MenuView({ menu, onGenerate, generando, onUndo, puedeDeshacer, m
   const lasQueCuentan = delDia.comidas.filter((h) => !loComido || estaHecha(marcaDe(h, true)));
   const faltan = datosQueFaltan(data, lasQueCuentan.flatMap((h) => alimentosDeLaComida(data, h, registros.get(h.id))));
   const objetivoKcal = (objetivos && objetivos.kcal) || null;
-  const platos = Object.fromEntries(delDia.comidas.map((h) => [h.mealType, <PlatoDeComida key={h.id} data={data} alimentos={alimentosDeLaComida(data, h)} lado={46} />]));
+  const platos = Object.fromEntries(delDia.comidas.map((h) => [h.mealType, <PlatoDeComida key={h.id} data={data} alimentos={alimentosDeLaComida(data, h)} nombre={h.closedDish || h.item} lado={46} />]));
   const cerrarHoja = () => setHoja(null);
 
   return (
@@ -251,16 +250,13 @@ function DetalleAbierto({ meal, directoACambiar, onClose, data, history, despens
       data={data}
       onUpdateMeal={onUpdateMeal}
       onUpsertRule={onUpsertRule}
+      historial={history}
       onClose={onClose}
       directoACambiar={directoACambiar}
-      completadaHoy={completadaHoy}
+      marcada={marcadaYa(registroHoy)}
       registro={registros.get(meal.id) || null}
       hoy={deHoy ? hoyISO : null}
       marcaHoy={registroHoy && registroHoy.slotId === meal.id && tieneCambios(registroHoy) ? registroHoy : null}
-      onToggleCompletada={() => {
-        // «Hecha»: guarda qué comida era y sus macros (lo del menú, tal cual); quitarla la borra.
-        despensa.marcarComida(meal, completadaHoy ? null : registroComida(data, meal, null, history), hoyISO);
-      }}
       onGuardarCambios={(cambios, extras, fechaDeLaMarca) => {
         // «Cambié algo»: la comida queda hecha con lo comido de verdad, y la despensa devuelve lo que
         // hubiera descontado y descuenta eso (sin tocar el menú ni el ciclo).

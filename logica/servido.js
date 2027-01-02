@@ -600,3 +600,9 @@ export function alimentosDeComida(data, meal, { cambios = {}, extras = [] } = {}
 
 // El plato de una comida del menú, de una vez. Un plato cerrado o un desayuno con nombre lo lleva: «Lentejas» va en plato hondo.
 export const platoDeComida = (data, meal, opciones) => platoServido(alimentosDeComida(data, meal, opciones), { nombre: (meal && (meal.closedDish || meal.item)) || "" });
+
+// Lo mismo para la pantalla del menú, que ya trae la lista con lo marcado (`alimentosDeLaComida`, logica/menu-dia.js): lo que no se comió sale quitado. Lo que se
+// borró del catálogo dentro de un plato no tiene ni nombre, y no se dibuja.
+export const alimentosParaServir = (data, alimentos) => alimentos
+  .filter((a) => a.nombre)
+  .map((a) => ({ clave: a.clave, alimento: conAlimento(data, a.foodId, a.nombre, a.clave.split(":")[0]), gramos: a.gramos, quitado: a.estado === "noComido" }));

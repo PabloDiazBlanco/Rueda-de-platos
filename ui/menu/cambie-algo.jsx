@@ -1,75 +1,153 @@
 // ---------- ui/menu/cambie-algo.jsx ----------
-// «Cambié algo» (B1 + B3, 25-oct-2026): dentro del detalle de una comida del Menú completo, la lista de lo
-// que lleva (cada alimento con sus gramos) para decir qué se comió de verdad. Cada línea tiene «Cambiar»
-// (abre el catálogo propio, primero la misma carpeta y después el resto) y «No lo comí». Al cambiar se
-// propone la cantidad con las mismas kcal, editable. Abajo, las kcal del menú frente a las comidas, y
-// «Guardar como hecha», que marca la comida como hecha con esos cambios (y la despensa descuenta lo
-// comido de verdad). Debajo de la lista, «+ Comí algo más» apunta lo que no estaba en la comida, con sus gramos: suma siempre y no
-// ajusta nada (logica/comida-real.js, «Lo comido de más»). Toda la lógica está en logica/comida-real.js; aquí solo se pinta y se elige.
-import React, { useState } from "react";
-import { ArrowRight, Plus, Undo2 } from "lucide-react";
-import { getFood, filasSinAlimento, fmt } from "macros";
+// «Cambié algo»: la hoja que dice qué se comió de verdad. Cada alimento lleva su ✓ (se quita si no se comió) y «Cambiar», que abre el catálogo propio, primero la misma
+// carpeta y después el resto; al cambiar se propone la cantidad con las mismas kcal, que se afina con − y +. «+ Comí algo más» apunta lo que no estaba en la comida:
+// suma siempre y no ajusta nada. El plato de arriba cambia a la vez que la lista. Debajo, las kcal del menú frente a las comidas, y «Guardar como hecha», que marca la
+// comida con esos cambios (y la despensa descuenta lo comido de verdad). Toda la lógica está en logica/comida-real.js; aquí solo se pinta y se elige.
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Check, Plus } from "lucide-react";
+import { getFood, filasSinAlimento } from "macros";
 import { t } from "i18n";
 import { mealComponents } from "comida-calculo";
 import { comidaReal, cambiosEnSuSitio, propuestaGramos } from "comida-real";
-import { inputStyle, ModalBtn } from "../comun/modal.jsx";
+import { pasoDeGramos } from "menu-dia";
+import { alimentosDeComida } from "servido";
 import { useHaCambiado } from "../comun/a-medias.js";
-import { useAtras } from "../comun/atras.js";
+import { BotonPrincipal, BotonSecundario, BotonTexto } from "../comun/botones.jsx";
 import { ElegirAlimento } from "../comun/elegir-alimento.jsx";
-import { emojiDe } from "../despensa/piezas.jsx";
-import { FUENTE_TEXTO } from "../estilos.js";
-
-const botonLinea = {
-  fontFamily: FUENTE_TEXTO, fontSize: 12, fontWeight: 700, padding: "6px 10px", minHeight: 32, borderRadius: 7,
-  border: "1px solid var(--line)", background: "var(--card)", color: "var(--green-dark)", cursor: "pointer",
-  display: "inline-flex", alignItems: "center", gap: 4,
-};
+import { CabeceraHoja, HojaInferior } from "../comun/hoja.jsx";
+import { MasMenos } from "../comun/mas-menos.jsx";
+import { formatoNumero } from "../comun/numeros.js";
+import { PlatoServido } from "../servido/plato-servido.jsx";
+import { conMiles, FONDO_SUAVE } from "./cifras.js";
+import { FilaAlimento, PastillasDeMacros, enfocarFila } from "./fila-alimento.jsx";
+import { FUENTE_TEXTO, SOLO_LECTOR } from "../estilos.js";
 
 // Lo que se elige cuando no es el sustituto de una línea. Ninguna clave de línea es así.
 const ALGO_MAS = "+";
+const claveDeMas = (i) => `${ALGO_MAS}${i}`;
+const MAXIMO_DE_GRAMOS = 3000;
 
-// Un alimento de más: «Plátano», sus gramos y «Quitar». Si ya no está en el catálogo no se sabe cuánto suma: se dice, y al guardar se va.
-function ComidoDeMas({ food, gramos, onGramos, onQuitar, idioma }) {
+// El ✓ de un alimento: se toca en 44 px.
+function Casilla({ puesta, nombre, onClick, idioma }) {
+  return (
+    <button
+      type="button" role="checkbox" aria-checked={puesta} aria-label={t(idioma, "cambieAlgo.loComi", { nombre })} onClick={onClick}
+      style={{ display: "grid", placeItems: "center", flexShrink: 0, width: 44, height: 44, marginRight: -7, padding: 0, border: "none", borderRadius: "50%", background: "none" }}
+    >
+      <span style={{ display: "grid", placeItems: "center", width: 30, height: 30, borderRadius: "50%", border: puesta ? "none" : "2px solid var(--line)", background: puesta ? "var(--green)" : "none", color: "#fff" }}>
+        {puesta && <Check size={17} strokeWidth={3} aria-hidden="true" />}
+      </span>
+    </button>
+  );
+}
+
+// Los gramos de lo que se ha puesto. El paso sale de la cantidad que se propuso, que no cambia al tocar.
+function Gramos({ nombre, gramos, propuestos, onCambio, idioma }) {
+  return (
+    <MasMenos
+      valor={Number(gramos) || 0} onCambio={onCambio} max={MAXIMO_DE_GRAMOS} paso={pasoDeGramos(propuestos)}
+      etiqueta={t(idioma, "cambieAlgo.gramosDe", { nombre })} unidad="g" fondo="var(--card)" idioma={idioma}
+    />
+  );
+}
+
+const ENLACE = { fontSize: 12.5 };
+
+// Una línea de la comida: tal cual, sin comer o cambiada por otra cosa. `poner(valor)` guarda su cambio; null, como estaba.
+function Linea({ data, linea, primera, poner, elegir, idioma }) {
+  const { clave, cambio } = linea;
+  const original = getFood(data, linea.foodId);
+  const nuevo = cambio && cambio.foodId ? getFood(data, cambio.foodId) : null;
+  const gramos = linea.gramos > 0 ? `${formatoNumero(linea.gramos, idioma, 0)} g` : null;
+  if (nuevo) {
+    return (
+      <FilaAlimento
+        clave={clave} food={nuevo} titulo={nuevo.name} tono="mostaza" primera={primera} sub={<s>{linea.nombre}</s>}
+        derecha={<Gramos nombre={nuevo.name} gramos={cambio.gramos} propuestos={propuestaGramos(data, linea, nuevo.id)} onCambio={(g) => poner({ foodId: cambio.foodId, gramos: g })} idioma={idioma} />}
+        debajo={(
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "0 18px", margin: "-4px 0 -8px 48px" }}>
+            <BotonTexto holgado aria-label={`${t(idioma, "cambieAlgo.deshacer")}: ${linea.nombre}`} style={ENLACE} onClick={(e) => { const lista = e.currentTarget.closest("ul"); poner(null); enfocarFila(lista, clave); }}>{t(idioma, "cambieAlgo.deshacer")}</BotonTexto>
+            <BotonTexto holgado aria-label={`${t(idioma, "cambieAlgo.cambiarOtro")}: ${nuevo.name}`} style={ENLACE} onClick={elegir}>{t(idioma, "cambieAlgo.cambiarOtro")}</BotonTexto>
+          </div>
+        )}
+      />
+    );
+  }
+  const omitido = !!(cambio && cambio.omitido);
+  return (
+    <FilaAlimento
+      clave={clave} food={original} titulo={linea.nombre} apagado={omitido} primera={primera} sub={omitido ? t(idioma, "menuDia.noComido") : gramos}
+      derecha={(
+        <>
+          {!omitido && (
+            <BotonSecundario relleno onClick={elegir} aria-label={`${t(idioma, "cambieAlgo.cambiar")}: ${linea.nombre}`} style={{ minHeight: 44, padding: "5px 0", background: "none" }}>
+              <span style={{ padding: "8px 13px", borderRadius: 17, background: FONDO_SUAVE, fontSize: 13 }}>{t(idioma, "cambieAlgo.cambiar")}</span>
+            </BotonSecundario>
+          )}
+          <Casilla puesta={!omitido} nombre={linea.nombre} onClick={() => poner(omitido ? null : { omitido: true })} idioma={idioma} />
+        </>
+      )}
+    />
+  );
+}
+
+// Algo de más: «de más · quitar» y sus gramos. Si ya no está en el catálogo no se sabe cuánto suma: se dice, y al guardar se va.
+function DeMas({ data, clave, foodId, gramos, primera, onGramos, onQuitar, idioma }) {
+  const food = getFood(data, foodId);
   const nombre = food ? food.name : t(idioma, "cambieAlgo.masBorrado");
   return (
-    <div style={{ paddingBottom: 10, borderBottom: "1px solid var(--line)", fontFamily: FUENTE_TEXTO }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <span style={{ fontSize: 17, flexShrink: 0 }}>{food ? emojiDe(food) : "❔"}</span>
-        <span style={{ flex: 1, minWidth: 0, fontSize: 13.5, color: food ? "var(--ink)" : "var(--rust)" }}>
-          {nombre}
-          {food && <span style={{ fontSize: 11, fontWeight: 700, color: "var(--green-dark)" }}> · {t(idioma, "cambieAlgo.masDeMas")}</span>}
-        </span>
-        {food && (
-          <>
-            <input
-              type="number"
-              inputMode="numeric"
-              min="0"
-              value={gramos}
-              onChange={(e) => onGramos(e.target.value === "" ? "" : Math.max(0, Number(e.target.value)))}
-              aria-label={t(idioma, "cambieAlgo.gramosDe", { nombre })}
-              style={{ ...inputStyle, width: 72, textAlign: "center", padding: "6px 4px", fontSize: 16, flexShrink: 0 }}
-            />
-            <span style={{ fontSize: 12, color: "var(--ink-soft)", flexShrink: 0 }}>g</span>
-          </>
-        )}
+    <FilaAlimento
+      clave={clave} food={food} sinDibujo={!food} titulo={nombre} tono="verde" primera={primera}
+      sub={(
+        <>
+          {food && <>{t(idioma, "cambieAlgo.masDeMas")} · </>}
+          <BotonTexto holgado color="var(--rust)" onClick={onQuitar} aria-label={food ? t(idioma, "cambieAlgo.masQuitarNombre", { nombre }) : undefined} style={{ ...ENLACE, margin: "-14px 0" }}>{t(idioma, "cambieAlgo.masQuitar")}</BotonTexto>
+        </>
+      )}
+      derecha={food && <Gramos nombre={nombre} gramos={gramos} propuestos={propuestaGramos(data, {}, foodId)} onCambio={onGramos} idioma={idioma} />}
+    />
+  );
+}
+
+// Las kcal del menú, tachadas si son otras, y las de verdad.
+function LoComido({ real, idioma }) {
+  const menu = conMiles(real.planificadas.kcal, idioma);
+  const comido = conMiles(real.macros.kcal, idioma);
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: "8px 12px", marginTop: 14, padding: "11px 14px", borderRadius: 16, background: "var(--paper)", fontFamily: FUENTE_TEXTO }}>
+      <div>
+        <span style={SOLO_LECTOR}>{t(idioma, "cambieAlgo.menu", { kcal: menu })}. {t(idioma, "cambieAlgo.comido", { kcal: comido })}</span>
+        <div aria-hidden="true">
+          {menu !== comido && <s style={{ display: "block", fontSize: 13, color: "var(--ink-soft)" }}>{menu} kcal</s>}
+          <b style={{ fontSize: 19 }}>{comido}</b> <b style={{ fontSize: 13.5, color: "var(--ink-soft)" }}>kcal</b>
+        </div>
       </div>
-      <button onClick={onQuitar} aria-label={food && t(idioma, "cambieAlgo.masQuitarNombre", { nombre })} style={{ ...botonLinea, color: "var(--rust)", marginTop: 8 }}>
-        {t(idioma, "cambieAlgo.masQuitar")}
-      </button>
+      <PastillasDeMacros macros={real.macros} idioma={idioma} />
     </div>
   );
 }
+
+const PEQUENO = { margin: "8px 0 0", fontFamily: FUENTE_TEXTO, fontSize: 12, lineHeight: 1.45, color: "var(--ink-soft)" };
 
 // `marca`: lo ya guardado de esta comida hoy (o null), para volver a abrirla como se dejó. `onGuardar(cambios, extras)`.
 export function CambieAlgo({ data, meal, marca, onGuardar, onCancelar, idioma }) {
   const [cambios, setCambios] = useState(() => cambiosEnSuSitio(data, meal, marca && marca.cambios).cambios);
   const [extras, setExtras] = useState(() => (marca && marca.extras) || []);
   const [eligiendo, setEligiendo] = useState(null); // clave de la línea que se está cambiando, o ALGO_MAS
-  // «Atrás» vuelve al detalle de la comida, como «Cancelar»; mientras se elige un alimento, a esta lista (lo hace `ElegirAlimento`).
-  useAtras(onCancelar, { hayCambios: useHaCambiado([cambios, extras]) });
+  const hayCambios = useHaCambiado([cambios, extras]);
+  const servidos = useMemo(() => alimentosDeComida(data, meal, { cambios, extras }), [data, meal, cambios, extras]);
   const real = comidaReal(data, meal, cambios, extras);
   const falta = mealComponents(data, meal).some((c) => filasSinAlimento(data, c.ingredient) > 0);
+
+  // Al elegir en el catálogo, el foco va a la fila de lo elegido: el botón que lo abrió ya no está (el «Cambiar» de esa línea) o queda lejos.
+  const lista = useRef(null);
+  const botonDeMas = useRef(null);
+  const reciente = useRef(null);
+  useEffect(() => {
+    if (eligiendo || !reciente.current) return;
+    enfocarFila(lista.current, reciente.current);
+    reciente.current = null;
+  }, [eligiendo]);
 
   function poner(clave, valor) {
     setCambios((c) => {
@@ -79,132 +157,63 @@ export function CambieAlgo({ data, meal, marca, onGuardar, onCancelar, idioma })
       return nuevo;
     });
   }
-
-  // ---------- Elegir lo comido de más ----------
-  // No sustituye a nada, así que no hay kcal que igualar: `propuestaGramos` da la cantidad de partida de su carpeta.
-  if (eligiendo === ALGO_MAS) {
-    return (
-      <ElegirAlimento
-        data={data}
-        titulo={t(idioma, "cambieAlgo.masTitulo")}
-        tituloLista={t(idioma, "cambieAlgo.masLista")}
-        onElegir={(f) => { setExtras((e) => [...e, { foodId: f.id, gramos: propuestaGramos(data, {}, f.id) }]); setEligiendo(null); }}
-        onVolver={() => setEligiendo(null)}
-        idioma={idioma}
-      />
-    );
+  const linea = real.lineas.find((l) => l.clave === eligiendo);
+  function elegido(food) {
+    // Lo de más no sustituye a nada, así que no hay kcal que igualar: `propuestaGramos` da la cantidad de partida de su carpeta.
+    const nuevo = { foodId: food.id, gramos: propuestaGramos(data, linea || {}, food.id) };
+    if (linea) poner(linea.clave, nuevo);
+    else setExtras((e) => [...e, nuevo]);
+    reciente.current = linea ? linea.clave : claveDeMas(extras.length);
+    setEligiendo(null);
+  }
+  const cambiarExtra = (i, gramos) => setExtras((todos) => todos.map((x, k) => (k === i ? { ...x, gramos } : x)));
+  function quitarExtra(i) {
+    setExtras((todos) => todos.filter((_, k) => k !== i));
+    botonDeMas.current.focus({ preventScroll: true });
   }
 
-  // ---------- Elegir el sustituto ----------
-  if (eligiendo) {
-    const linea = real.lineas.find((l) => l.clave === eligiendo);
-    return (
-      <ElegirAlimento
-        data={data}
-        foodId={linea.foodId}
-        nombre={linea.nombre}
-        onElegir={(f) => { poner(eligiendo, { foodId: f.id, gramos: propuestaGramos(data, linea, f.id) }); setEligiendo(null); }}
-        onVolver={() => setEligiendo(null)}
-        idioma={idioma}
-      />
-    );
-  }
-
-  // ---------- Las líneas de la comida ----------
   return (
-    <div>
-      <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 13.5, fontWeight: 700, color: "var(--green-dark)", marginBottom: 2 }}>{t(idioma, "cambieAlgo.titulo")}</div>
-      <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 11.5, color: "var(--ink-soft)", marginBottom: 12, lineHeight: 1.45 }}>{t(idioma, "cambieAlgo.ayuda")}</div>
+    <>
+      <HojaInferior
+        titulo={t(idioma, "cambieAlgo.titulo")} onCerrar={onCancelar} hayCambios={hayCambios} idioma={idioma}
+        cabecera={<CabeceraHoja dibujo={<PlatoServido alimentos={servidos} nombre={meal.closedDish || meal.item || ""} tamano={120} />} titulo={t(idioma, "cambieAlgo.titulo")}>{t(idioma, "cambieAlgo.ayuda")}</CabeceraHoja>}
+        pie={(
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            <BotonSecundario relleno onClick={onCancelar} style={{ flex: "1 1 6.5em", borderRadius: 14 }}>{t(idioma, "common.cancelar")}</BotonSecundario>
+            <BotonPrincipal onClick={() => onGuardar(cambios, extras)} style={{ flex: "2 1 11em", width: "auto", borderRadius: 14 }}>{t(idioma, "cambieAlgo.guardar")}</BotonPrincipal>
+          </div>
+        )}
+      >
+        {!real.lineas.length && <p style={{ ...PEQUENO, margin: "0 0 10px", fontSize: 13 }}>{t(idioma, "cambieAlgo.sinLineas")}</p>}
+        {falta && <p style={{ ...PEQUENO, margin: "0 0 8px", color: "var(--rust)" }}>{t(idioma, "plato.faltaAlimento")}</p>}
 
-      {!real.lineas.length && (
-        <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 12.5, color: "var(--ink-soft)", marginBottom: 12 }}>{t(idioma, "cambieAlgo.sinLineas")}</div>
-      )}
+        <ul ref={lista} style={{ margin: 0, padding: 0, listStyle: "none" }}>
+          {real.lineas.map((l, i) => <Linea key={l.clave} data={data} linea={l} primera={i === 0} poner={(valor) => poner(l.clave, valor)} elegir={() => setEligiendo(l.clave)} idioma={idioma} />)}
+          {/* Por su puesto: el mismo alimento puede estar dos veces. */}
+          {extras.map((e, i) => (
+            <DeMas key={claveDeMas(i)} data={data} clave={claveDeMas(i)} foodId={e.foodId} gramos={e.gramos} primera={i === 0 && !real.lineas.length} onGramos={(g) => cambiarExtra(i, g)} onQuitar={() => quitarExtra(i)} idioma={idioma} />
+          ))}
+        </ul>
+        <button
+          ref={botonDeMas} type="button" onClick={() => setEligiendo(ALGO_MAS)}
+          style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 6, width: "100%", minHeight: 46, marginTop: 10, padding: "9px 14px", border: "2px dashed var(--line)", borderRadius: 14, background: "none", fontFamily: FUENTE_TEXTO, fontSize: 14, fontWeight: 700, color: "var(--green)" }}
+        >
+          <Plus size={15} strokeWidth={3} aria-hidden="true" /> {t(idioma, "cambieAlgo.masBoton")}
+        </button>
 
-      {falta && (
-        <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 12, color: "var(--rust)", marginBottom: 10 }}>{t(idioma, "plato.faltaAlimento")}</div>
-      )}
+        <LoComido real={real} idioma={idioma} />
+        <p style={PEQUENO}>{t(idioma, "cambieAlgo.sinReajustes")}</p>
+      </HojaInferior>
 
-      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        {real.lineas.map((l) => {
-          const original = getFood(data, l.foodId);
-          const nuevo = l.cambio && l.cambio.foodId ? getFood(data, l.cambio.foodId) : null;
-          const omitido = !!(l.cambio && l.cambio.omitido);
-          return (
-            <div key={l.clave} style={{ paddingBottom: 10, borderBottom: "1px solid var(--line)", fontFamily: FUENTE_TEXTO }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <span style={{ fontSize: 17, flexShrink: 0, opacity: omitido || nuevo ? 0.5 : 1 }}>{original ? emojiDe(original) : "🥗"}</span>
-                <span style={{ flex: 1, minWidth: 0, fontSize: 13.5, color: "var(--ink)", textDecoration: omitido || nuevo ? "line-through" : "none", opacity: omitido || nuevo ? 0.6 : 1 }}>
-                  {l.nombre}
-                  {l.gramos > 0 && <span style={{ fontSize: 11, color: "var(--ink-soft)" }}> · {Math.round(l.gramos)} g</span>}
-                </span>
-              </div>
-
-              {nuevo && (
-                <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 6, paddingLeft: 4 }}>
-                  <ArrowRight size={14} color="var(--green)" style={{ flexShrink: 0 }} />
-                  <span style={{ fontSize: 17, flexShrink: 0 }}>{emojiDe(nuevo)}</span>
-                  <span style={{ flex: 1, minWidth: 0, fontSize: 13.5, color: "var(--ink)" }}>{nuevo.name}</span>
-                  <input
-                    type="number"
-                    inputMode="numeric"
-                    min="0"
-                    value={l.cambio.gramos}
-                    onChange={(e) => poner(l.clave, { foodId: l.cambio.foodId, gramos: e.target.value === "" ? "" : Math.max(0, Number(e.target.value)) })}
-                    aria-label={t(idioma, "cambieAlgo.gramosDe", { nombre: nuevo.name })}
-                    style={{ ...inputStyle, width: 72, textAlign: "center", padding: "6px 4px", fontSize: 16, flexShrink: 0 }}
-                  />
-                  <span style={{ fontSize: 12, color: "var(--ink-soft)", flexShrink: 0 }}>g</span>
-                </div>
-              )}
-
-              <div style={{ display: "flex", gap: 6, marginTop: 8, flexWrap: "wrap" }}>
-                {!omitido && (
-                  <button onClick={() => setEligiendo(l.clave)} style={botonLinea}>
-                    {t(idioma, nuevo ? "cambieAlgo.cambiarOtro" : "cambieAlgo.cambiar")}
-                  </button>
-                )}
-                {!nuevo && (
-                  <button onClick={() => poner(l.clave, omitido ? null : { omitido: true })} style={{ ...botonLinea, color: omitido ? "var(--green-dark)" : "var(--rust)" }}>
-                    {t(idioma, omitido ? "cambieAlgo.siLoComi" : "cambieAlgo.noLoComi")}
-                  </button>
-                )}
-                {nuevo && (
-                  <button onClick={() => poner(l.clave, null)} style={{ ...botonLinea, color: "var(--ink-soft)" }}>
-                    <Undo2 size={13} /> {t(idioma, "cambieAlgo.deshacer")}
-                  </button>
-                )}
-              </div>
-            </div>
-          );
-        })}
-        {/* Por su puesto: el mismo alimento puede estar dos veces. */}
-        {extras.map((e, i) => (
-          <ComidoDeMas
-            key={i}
-            food={getFood(data, e.foodId)}
-            gramos={e.gramos}
-            onGramos={(gramos) => setExtras((lista) => lista.map((x, k) => (k === i ? { ...x, gramos } : x)))}
-            onQuitar={() => setExtras((lista) => lista.filter((_, k) => k !== i))}
-            idioma={idioma}
+      {/* Encima y no en su lugar: al volver, la lista está donde se dejó. «Atrás» lo lleva `ElegirAlimento`. */}
+      {eligiendo && (
+        <HojaInferior titulo={linea ? t(idioma, "cambieAlgo.elegirTitulo", { nombre: linea.nombre }) : t(idioma, "cambieAlgo.masTitulo")} cabecera={<></>} onCerrar={() => setEligiendo(null)} idioma={idioma}>
+          <ElegirAlimento
+            data={data} onElegir={elegido} onVolver={() => setEligiendo(null)} idioma={idioma}
+            {...(linea ? { foodId: linea.foodId, nombre: linea.nombre } : { titulo: t(idioma, "cambieAlgo.masTitulo"), tituloLista: t(idioma, "cambieAlgo.masLista") })}
           />
-        ))}
-      </div>
-      <button onClick={() => setEligiendo(ALGO_MAS)} style={{ ...botonLinea, width: "100%", justifyContent: "center", minHeight: 40, marginTop: 10, border: "1px dashed var(--line)" }}>
-        <Plus size={14} /> {t(idioma, "cambieAlgo.masBoton")}
-      </button>
-
-      <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap", marginTop: 12, padding: "10px 12px", borderRadius: 10, background: "var(--paper)", fontFamily: FUENTE_TEXTO, fontSize: 12.5 }}>
-        <span style={{ color: "var(--ink-soft)" }}>{t(idioma, "cambieAlgo.menu", { kcal: Math.round(real.planificadas.kcal) })}</span>
-        <span style={{ fontWeight: 700, color: "var(--green-dark)" }}>
-          {t(idioma, "cambieAlgo.comido", { kcal: Math.round(real.macros.kcal) })} · {t(idioma, "macro.letra.prot")} {fmt(real.macros.prot)} · {t(idioma, "macro.letra.grasa")} {fmt(real.macros.fat)} · {t(idioma, "macro.letra.carb")} {fmt(real.macros.carb)}
-        </span>
-      </div>
-      <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 10.5, color: "var(--ink-soft)", marginTop: 6, lineHeight: 1.4 }}>{t(idioma, "cambieAlgo.sinReajustes")}</div>
-
-      <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 14 }}>
-        <ModalBtn onClick={onCancelar} variant="ghost">{t(idioma, "common.cancelar")}</ModalBtn>
-        <ModalBtn onClick={() => onGuardar(cambios, extras)} variant="solid">{t(idioma, "cambieAlgo.guardar")}</ModalBtn>
-      </div>
-    </div>
+        </HojaInferior>
+      )}
+    </>
   );
 }

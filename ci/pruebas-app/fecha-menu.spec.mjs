@@ -10,7 +10,7 @@
 // menú nuevo empieza el lunes que viene. La de la compra tampoco depende del día en que se ejecute: el menú, su lunes y cuándo se generó son
 // siempre los mismos. Las cuentas de fechas, a mano, en validacion/ (fecha-menu-pruebas.js).
 import {
-  test, expect, APP, cuentaEnDosAparatos, irA, boton, enLaApp, filaComida, abrirComida, abrirLaCompra, enElMenu, diaDelMenu, seVeElDia, seVeHoy, verDia, botonMarcar, cerrarVentana, indicadorGuardado, noCruzarMedianoche, estoyEnLaSemana, masDias, nombreDelDia,
+  test, expect, APP, cuentaEnDosAparatos, irA, boton, enLaApp, filaComida, abrirComida, hojaDeComida, marcarHecha, abrirLaCompra, enElMenu, diaDelMenu, seVeElDia, seVeHoy, verDia, cerrarVentana, indicadorGuardado, noCruzarMedianoche, estoyEnLaSemana, masDias, nombreDelDia,
   leerClave, escribirClave, hoyEnEspana, claveMesComidas, LLEGA_EN, ERRORES_SIN_CONEXION, DATOS,
 } from "./ayudas-app.mjs";
 
@@ -20,9 +20,8 @@ const lunesDe = (fecha) => masDias(fecha, -((new Date(fecha + "T12:00:00Z").getU
 const inicios = async (uid, clave = HISTORIAL) => ((await leerClave(uid, clave)) || []).map((e) => e.inicio ?? null);
 const elegido = (pagina, nombre) => expect(diaDelMenu(pagina)).toHaveText(new RegExp(`^${nombre}`), { timeout: LLEGA_EN });
 const seVeSinMarcar = async (pagina) => {
-  await expect(pagina.getByText("Total de la comida")).toBeVisible();
-  await expect(botonMarcar(pagina)).toHaveCount(0);
-  await expect(boton(pagina, "Cambié algo")).toHaveCount(0);
+  await expect(hojaDeComida(pagina)).toBeVisible();
+  for (const nombre of ["Hecha", "Cambié algo"]) await expect(boton(pagina, nombre)).toHaveCount(0);
 };
 const generar = async (pagina) => {
   await boton(pagina, "Generar menú (2 semanas)").click();
@@ -57,11 +56,9 @@ test("La fecha del menú: se cambia en un aparato y se ve en el otro, y sin cone
   }
 
   // 3. «Hecha» en la cena de hoy guarda la semana y el día de verdad, también en B.
-  await abrirComida(b, "Cena");
-  await botonMarcar(b).click();
+  await marcarHecha(b, "Cena");
   const cena = async () => (await leerClave(cuenta.uid, claveMesComidas(hoy)))?.comidasCompletadas?.[hoy]?.Cena;
   await expect.poll(async () => { const r = await cena(); return r && [r.semana, r.dia, r.fechaMenu]; }, { timeout: LLEGA_EN }).toEqual([2, nombreDelDia(hoy), hoy]);
-  await cerrarVentana(b);
   //    La del mismo día de la semana 1 no es la de hoy: no sale hecha ni se puede marcar.
   await verDia(b, nombreDelDia(hoy), 1);
   await abrirComida(b, "Cena");
@@ -110,9 +107,8 @@ test("La fecha del menú: uno que ha acabado se repite como nuevo, uno de antes 
   //    Sin fecha, la de hoy es la de ese día de la semana, en las dos semanas.
   for (const semana of [1, 2, 1]) {
     await verDia(a, nombreDelDia(hoy), semana);
-    await abrirComida(a, "Cena");
-    await expect(botonMarcar(a)).toHaveText("Marcar como completada hoy");
-    await cerrarVentana(a);
+    await filaComida(a, "Cena").click();
+    await expect(boton(a, "Hecha")).toBeVisible();
   }
   await boton(a, "Decirlo").click();
   await a.getByRole("button", { name: /^Semana 1 El menú / }).click();
@@ -120,9 +116,7 @@ test("La fecha del menú: uno que ha acabado se repite como nuevo, uno de antes 
 
   // 2. Acabado hace una semana. Con la comida marcada, para que haya algo hecho en la primera vuelta. Repetirlo: un menú nuevo, sin confirmar,
   //    con los mismos platos, otros ids y todo por comprar.
-  await abrirComida(a, "Comida");
-  await botonMarcar(a).click();
-  await cerrarVentana(a);
+  await marcarHecha(a, "Comida");
   // La misma comida, hecha también tres semanas antes, en aquella vuelta: «otra vuelta» se cuenta desde lo que se hizo.
   const mes = claveMesComidas(hoy);
   await expect.poll(async () => (await leerClave(cuenta.uid, mes))?.comidasCompletadas?.[hoy]?.Comida?.hecha, { timeout: LLEGA_EN }).toBe(true);
@@ -174,6 +168,8 @@ test("La fecha del menú: uno que ha acabado se repite como nuevo, uno de antes 
   await expect(a.getByText(/^Con «Comí otra cosa» no se sabe/)).toBeVisible();
   await expect(a.getByText(/«Cambié algo»/)).toHaveCount(0);
   await boton(a, "No comí").click();
+  await expect(hojaDeComida(a)).toHaveCount(0); // al contestar se cierra; abierta otra vez, dice por qué no cuenta
+  await abrirComida(a, "Cena");
   await expect(a.getByText(/^Ese día no es de este menú/)).toBeVisible();
   await cerrarVentana(a);
   await estoyEnLaSemana(a, "Semana 1");
@@ -183,6 +179,8 @@ test("La fecha del menú: uno que ha acabado se repite como nuevo, uno de antes 
   await boton(a, "No comí").click();
   await boton(a, "No la hice").click();
   await boton(a, "No comí").click();
+  await expect(hojaDeComida(a)).toHaveCount(0);
+  await abrirComida(a, "Cena");
   await expect(boton(a, "No comí")).toHaveAttribute("aria-pressed", "true");
   await expect(a.getByText(/^Se guardó sin saber qué comida del menú era/)).toHaveCount(0);
   await cerrarVentana(a);

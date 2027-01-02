@@ -299,13 +299,8 @@ export default {
   "menu.historial.platoCerrado": "Plat tancat: {nombre}",
 
   "mealDetail.sinDatos": "sense dades nutricionals",
-  "mealDetail.total": "Total de l'àpat",
   "mealDetail.reglaEvitada": "⚠ No s'ha pogut evitar la combinació \"{nombres}\" (regla: mai) per falta d'alternatives aquell dia.",
   "mealDetail.reglaAplicada": "⚙ Regla aplicada: {nombres} ({nivel})",
-  "mealDetail.racionBase": "1 ració = la quantitat base de l'ingredient",
-  "mealDetail.restablecer": "Restableix",
-  "mealDetail.completadaHoy": "Completada avui",
-  "mealDetail.marcarCompletada": "Marca com a completada avui",
 
   "common.cerrar": "Tanca",
 
@@ -344,7 +339,7 @@ export default {
   "objetivosModal.carbMinAviso": "Amb els teus entrenaments habituals, l'ideal seria un mínim de {carbMin}g d'hidrats, però amb aquestes kcal i el greix ja al seu terra de seguretat ({fatFloor}g) no s'hi pot arribar sense més marge calòric. Aquesta xifra no ve d'un estudi exacte — és el valor que, provat contra molts perfils, equilibra millor el teu repartiment de macros sense trencar la resta.",
   "objetivosModal.formula": "Calculat amb la fórmula de Mifflin-St Jeor per al teu dia a dia, més les kcal dels teus entrenaments habituals sumades a part, amb un marge d'error raonable (cap càlcul sense laboratori és exacte al 100%). Si alguna cosa canvia (pes, entrenaments...), actualitza-ho a Perfil i es recalcularà sol.",
 
-  "comboAfinidad.pregunta": "Què et sembla aquesta combinació?",
+  "comboAfinidad.pregunta": "T'agrada aquesta combinació?",
   "comboAfinidad.meGusta": "M'agrada",
   "comboAfinidad.noMeGusta": "No m'agrada",
   "comboAfinidad.bastante": "Bastant",
@@ -1661,12 +1656,10 @@ export default {
 
   "cambieAlgo.boton": "He canviat alguna cosa",
   "cambieAlgo.titulo": "Què has menjat de veritat?",
-  "cambieAlgo.ayuda": "El que no toquis compta com a menjat tal qual. Pots canviar qualsevol cosa per un altre aliment del teu catàleg o marcar que no te l’has menjat.",
+  "cambieAlgo.ayuda": "Treu el ✓ del que no has menjat. La resta compta tal qual.",
   "cambieAlgo.sinLineas": "Aquest àpat no té aliments del teu catàleg per canviar.",
   "cambieAlgo.cambiar": "Canviar",
   "cambieAlgo.cambiarOtro": "Canviar per un altre",
-  "cambieAlgo.noLoComi": "No me l’he menjat",
-  "cambieAlgo.siLoComi": "Sí que me l’he menjat",
   "cambieAlgo.deshacer": "Desfer",
   "cambieAlgo.elegirTitulo": "Canviar «{nombre}» per…",
   "cambieAlgo.buscar": "Cerca al teu catàleg",
@@ -1679,6 +1672,13 @@ export default {
   "cambieAlgo.comido": "Menjat: {kcal} kcal",
   "cambieAlgo.sinReajustes": "La quantitat que et proposem dona més o menys les mateixes kcal; canvia-la si n’has menjat una altra. El menú i la resta de la setmana no canvien.",
   "cambieAlgo.guardar": "Desar com a fet",
+  "cambieAlgo.loComi": "He menjat {nombre}",
+  "hojaComida.listo": "D'acord",
+  "hojaComida.antes": "abans {gramos} g",
+  "hojaComida.antesKcal": "abans, {n} kcal",
+  "hojaComida.volver": "tornar",
+  "hojaComida.sinCuenta": "no compta en les kcal",
+  "hojaComida.quePaso": "Què ha passat?",
   // «+ Comí algo más» (F2)
   "cambieAlgo.masBoton": "He menjat alguna cosa més",
   "cambieAlgo.masTitulo": "Què més has menjat?",
@@ -1688,7 +1688,6 @@ export default {
   "cambieAlgo.masQuitarNombre": "Treu {nombre}",
   "cambieAlgo.masBorrado": "Un aliment que ja no és al teu catàleg. Si deses, deixa de comptar.",
   "mealDetail.comidoReal": "Menjat de veritat: {kcal} kcal · P {prot} · G {fat} · C {carb}",
-  "mealDetail.completadaConCambios": "Fet avui, amb canvis",
   "menu.cambiada": "amb canvis",
   "dayStats.conCambiosUna": "Amb el que has menjat de veritat en 1 àpat amb canvis.",
   "dayStats.conCambios": "Amb el que has menjat de veritat en {n} àpats amb canvis.",

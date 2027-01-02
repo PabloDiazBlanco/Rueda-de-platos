@@ -299,13 +299,8 @@ export default {
   "menu.historial.platoCerrado": "Prato pechado: {nombre}",
 
   "mealDetail.sinDatos": "sen datos nutricionais",
-  "mealDetail.total": "Total da comida",
   "mealDetail.reglaEvitada": "⚠ Non se puido evitar a combinación \"{nombres}\" (regra: nunca) por falta de alternativas ese día.",
   "mealDetail.reglaAplicada": "⚙ Regra aplicada: {nombres} ({nivel})",
-  "mealDetail.racionBase": "1 ración = a cantidade base do ingrediente",
-  "mealDetail.restablecer": "Restablecer",
-  "mealDetail.completadaHoy": "Completada hoxe",
-  "mealDetail.marcarCompletada": "Marcar como completada hoxe",
 
   "common.cerrar": "Pechar",
 
@@ -344,7 +339,7 @@ export default {
   "objetivosModal.carbMinAviso": "Cos teus adestramentos habituais, o ideal sería un mínimo de {carbMin}g de hidratos, pero con estas kcal e a graxa xa no seu chan de seguridade ({fatFloor}g) non se pode chegar sen máis marxe calórica. Esta cifra non vén dun estudo exacto — é o valor que, probado contra moitos perfís, mellor equilibra o teu reparto de macros sen romper o resto.",
   "objetivosModal.formula": "Calculado coa fórmula de Mifflin-St Jeor para o teu día a día, máis as kcal dos teus adestramentos habituais sumadas á parte, cunha marxe de erro razoable (ningún cálculo sen laboratorio é exacto ao 100%). Se algo cambia (peso, adestramentos...), actualízao en Perfil e recalcularase só.",
 
-  "comboAfinidad.pregunta": "Que che parece esta combinación?",
+  "comboAfinidad.pregunta": "Gústache esta combinación?",
   "comboAfinidad.meGusta": "Gústame",
   "comboAfinidad.noMeGusta": "Non me gusta",
   "comboAfinidad.bastante": "Bastante",
@@ -1661,12 +1656,10 @@ export default {
 
   "cambieAlgo.boton": "Cambiei algo",
   "cambieAlgo.titulo": "Que comiches de verdade?",
-  "cambieAlgo.ayuda": "O que non toques conta como comido tal cal. Podes cambiar calquera cousa por outro alimento do teu catálogo ou marcar que non o comiches.",
+  "cambieAlgo.ayuda": "Quita o ✓ do que non comiches. O demais conta tal cal.",
   "cambieAlgo.sinLineas": "Esta comida non ten alimentos do teu catálogo que cambiar.",
   "cambieAlgo.cambiar": "Cambiar",
   "cambieAlgo.cambiarOtro": "Cambiar por outro",
-  "cambieAlgo.noLoComi": "Non o comín",
-  "cambieAlgo.siLoComi": "Si o comín",
   "cambieAlgo.deshacer": "Desfacer",
   "cambieAlgo.elegirTitulo": "Cambiar «{nombre}» por…",
   "cambieAlgo.buscar": "Buscar no teu catálogo",
@@ -1679,6 +1672,13 @@ export default {
   "cambieAlgo.comido": "Comido: {kcal} kcal",
   "cambieAlgo.sinReajustes": "A cantidade que che propoñemos dá máis ou menos as mesmas kcal; cámbiaa se comiches outra. O menú e o resto da semana non cambian.",
   "cambieAlgo.guardar": "Gardar como feita",
+  "cambieAlgo.loComi": "Comín {nombre}",
+  "hojaComida.listo": "Listo",
+  "hojaComida.antes": "antes {gramos} g",
+  "hojaComida.antesKcal": "antes, {n} kcal",
+  "hojaComida.volver": "volver",
+  "hojaComida.sinCuenta": "non conta nas kcal",
+  "hojaComida.quePaso": "Que pasou?",
   // «+ Comí algo más» (F2)
   "cambieAlgo.masBoton": "Comín algo máis",
   "cambieAlgo.masTitulo": "Que máis comiches?",
@@ -1688,7 +1688,6 @@ export default {
   "cambieAlgo.masQuitarNombre": "Quitar {nombre}",
   "cambieAlgo.masBorrado": "Un alimento que xa non está no teu catálogo. Se gardas, deixa de contar.",
   "mealDetail.comidoReal": "Comido de verdade: {kcal} kcal · P {prot} · G {fat} · C {carb}",
-  "mealDetail.completadaConCambios": "Feita hoxe, con cambios",
   "menu.cambiada": "con cambios",
   "dayStats.conCambiosUna": "Co comido de verdade en 1 comida con cambios.",
   "dayStats.conCambios": "Co comido de verdade en {n} comidas con cambios.",
