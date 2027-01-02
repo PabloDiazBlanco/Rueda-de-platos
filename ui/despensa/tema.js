@@ -66,6 +66,15 @@ export const TEMAS_NEVERA = {
     ojoMosca: "#c2452d",
     mancha: "#3f5a2a",          // verde oscuro, no rojo, para que no sea desagradable
     cable: "#8a7a5c",
+    // La compra pegada en la nevera (ui/menu/nevera-compra.jsx): la puerta, sus notas de papel y la esponja que sujeta la de «Limpieza y casa».
+    cuerpoClaro: "#aadccf",
+    notas: ["#fffdf7", "#f8e9bd", "#e8f0d9", "#f7dfd3"],
+    notaCasa: "#d9e8f3",
+    rayaNota: "#26382e1a",
+    sombraNota: "#26382e40",
+    esponja: "#f2c14e",
+    esponjaPoro: "#d9a02f",
+    estropajo: "#4f9a62",
   },
 };
 

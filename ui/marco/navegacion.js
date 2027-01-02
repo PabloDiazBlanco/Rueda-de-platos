@@ -28,7 +28,7 @@ export const DESTINOS_NAV = {
   "menus-root": { titulo: "barra.menus", pestana: "menus" },
   menu: { titulo: "pantalla.menuCompleto", padre: "menus-root", explicacion: "explicacion.menuCompleto" },
   "menu-simple": { titulo: "pantalla.menuSimple", padre: "menus-root", explicacion: "explicacion.menuSimple" },
-  compra: { titulo: "barra.compra", pestana: "compra" },
+  compra: { titulo: "compra.titulo", pestana: "compra" },
   "compra-limpieza": { titulo: "listaCompra.limpieza", padre: "compra", explicacion: "explicacion.limpieza" },
   despensa: { titulo: "barra.queTengo", pestana: "que-tengo", explicacion: "explicacion.queTengo" },
   "config-root": { titulo: "barra.platos", pestana: "platos" },
@@ -106,7 +106,7 @@ export const ICONOS = {
 
   menus: { destino: "menus-root", dibujo: "menu" },
   "que-tengo": { destino: "despensa", dibujo: "nevera", aviso: "despensa" },
-  compra: { destino: "compra", dibujo: "compra" },
+  compra: { destino: "compra", dibujo: "compra", etiqueta: "barra.compra" },
   "que-cocino": { destino: "cocinar", dibujo: "cocino", premium: true },
   platos: { destino: "config-root", dibujo: "platos" },
   combinaciones: { destino: "combos", dibujo: "combos", etiqueta: "inicio.combinaciones" },
