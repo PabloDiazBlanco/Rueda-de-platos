@@ -70,6 +70,7 @@ export const TEMAS_NEVERA = {
     cuerpoClaro: "#aadccf",
     notas: ["#fffdf7", "#f8e9bd", "#e8f0d9", "#f7dfd3"],
     notaCasa: "#d9e8f3",
+    lineaNota: "#8fb0a3",       // las rayas de la nota pequeña de la puerta
     rayaNota: "#26382e1a",
     sombraNota: "#26382e40",
     esponja: "#f2c14e",

@@ -5,15 +5,19 @@
 // - Dibujo (Fase B): la nevera retro y el estante, que se abren al tocarlos (ui/despensa/cocina.jsx).
 // - Lista (Fase A): las tres zonas con cada cosa editable en su fila (ui/despensa/lista.jsx), más
 //   rápida para cambiar muchas cosas seguidas.
+// En la puerta de la nevera hay una nota con lo que queda por comprar, que lleva a la compra.
 // Se añade buscando en el propio catálogo de alimentos (ui/despensa/anadir.jsx), porque la despensa
 // solo puede compararse con el menú por alimento. Arriba, un aviso de lo que se está acabando
 // (alertasStock, logica/despensa.js), que se puede cerrar hasta el día siguiente.
 import React, { useState } from "react";
-import { Plus, Refrigerator, List, AlertTriangle, X } from "lucide-react";
+import { Plus, ChevronDown, AlertTriangle, X } from "lucide-react";
 import { t } from "i18n";
 import { ZONAS } from "despensa";
 import { fechaISO } from "peso";
 import { FUENTE_TEXTO } from "../estilos.js";
+import { FilaElegible, Grupo } from "../comun/filas.jsx";
+import { HojaInferior } from "../comun/hoja.jsx";
+import { useFaltanPorComprar } from "../menu/notas-compra.js";
 import { VistaDibujo } from "./cocina.jsx";
 import { VistaLista } from "./lista.jsx";
 import { AnadirAlimentoModal } from "./anadir.jsx";
@@ -88,7 +92,36 @@ function AvisoStock({ alertas, idioma }) {
   );
 }
 
-export function DespensaView({ data, despensa, idioma, onIrACocinar }) {
+const PASTILLA = {
+  display: "flex", alignItems: "center", gap: 6, minHeight: 44, padding: "0 15px", border: "none", borderRadius: 22, fontFamily: FUENTE_TEXTO, fontSize: 13.5,
+  fontWeight: 700, cursor: "pointer",
+};
+const VISTAS = { dibujo: "despensa.vista.dibujo", lista: "despensa.vista.lista" };
+
+// Cómo se ve: el botón dice la vista puesta y abre las dos. Se cambia poco, así que no ocupa más.
+function ElegirVista({ vista, onElegir, idioma }) {
+  const [abierta, setAbierta] = useState(false);
+  return (
+    <>
+      <button type="button" aria-haspopup="dialog" onClick={() => setAbierta(true)} style={{ ...PASTILLA, background: "var(--card)", color: "var(--green-dark)" }}>
+        {t(idioma, VISTAS[vista])} <ChevronDown size={16} aria-hidden="true" />
+      </button>
+      {abierta && (
+        <HojaInferior titulo={t(idioma, "despensa.vista.cual")} onCerrar={() => setAbierta(false)} idioma={idioma}>
+          <Grupo sinCaja>
+            {Object.keys(VISTAS).map((v) => (
+              <FilaElegible key={v} titulo={t(idioma, VISTAS[v])} elegida={v === vista} onClick={() => { setAbierta(false); onElegir(v); }} />
+            ))}
+          </Grupo>
+        </HojaInferior>
+      )}
+    </>
+  );
+}
+
+// `menus`: lo que dan los dos useMenu, `{ menuCompleto, menuSimple }`, para la nota de la nevera: cuánto queda por comprar.
+export function DespensaView({ data, despensa, menus, idioma, onIrACocinar, onIrALaCompra }) {
+  const faltan = useFaltanPorComprar({ data, despensa, ...menus, idioma });
   const [vista, setVista] = useState(leerVista);
   const [anadiendo, setAnadiendo] = useState(false);
   const total = ZONAS.reduce((s, z) => s + despensa.porZona[z].length, 0);
@@ -100,36 +133,12 @@ export function DespensaView({ data, despensa, idioma, onIrACocinar }) {
     guardarVista(v);
   }
 
-  const botonVista = (v, Icon, clave) => (
-    <button
-      onClick={() => cambiarVista(v)}
-      aria-pressed={vista === v}
-      style={{
-        display: "flex", alignItems: "center", gap: 5, cursor: "pointer",
-        fontFamily: FUENTE_TEXTO, fontSize: 12, fontWeight: 700, padding: "7px 12px", border: "none", borderRadius: 7,
-        background: vista === v ? "var(--card)" : "transparent", color: vista === v ? "var(--green-dark)" : "var(--ink-soft)",
-        boxShadow: vista === v ? "0 1px 3px rgba(0,0,0,0.12)" : "none",
-      }}
-    >
-      <Icon size={14} /> {t(idioma, clave)}
-    </button>
-  );
-
   return (
     <>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap", marginBottom: 16 }}>
-        <div style={{ display: "flex", gap: 2, padding: 3, borderRadius: 9, background: "var(--line)" }}>
-          {botonVista("dibujo", Refrigerator, "despensa.vista.dibujo")}
-          {botonVista("lista", List, "despensa.vista.lista")}
-        </div>
-        <button
-          onClick={() => setAnadiendo(true)}
-          style={{
-            fontFamily: FUENTE_TEXTO, fontSize: 13, fontWeight: 700, color: "#fff", background: "var(--green)",
-            border: "none", borderRadius: 8, padding: "9px 14px", display: "flex", alignItems: "center", gap: 6, cursor: "pointer",
-          }}
-        >
-          <Plus size={14} /> {t(idioma, "despensa.anadir")}
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 8, flexWrap: "wrap", marginBottom: 14 }}>
+        <ElegirVista vista={vista} onElegir={cambiarVista} idioma={idioma} />
+        <button type="button" onClick={() => setAnadiendo(true)} aria-label={t(idioma, "despensa.anadir")} style={{ ...PASTILLA, background: "var(--green)", color: "#fff" }}>
+          <Plus size={16} aria-hidden="true" /> {t(idioma, "despensa.anadirBoton")}
         </button>
       </div>
 
@@ -147,7 +156,7 @@ export function DespensaView({ data, despensa, idioma, onIrACocinar }) {
       )}
 
       {vista === "dibujo" ? (
-        <VistaDibujo data={data} despensa={despensa} tema={tema} idioma={idioma} onIrACocinar={onIrACocinar} />
+        <VistaDibujo data={data} despensa={despensa} tema={tema} idioma={idioma} faltan={faltan} onIrACocinar={onIrACocinar} onIrALaCompra={onIrALaCompra} />
       ) : (
         <VistaLista data={data} despensa={despensa} idioma={idioma} />
       )}
