@@ -74,6 +74,7 @@ function Figuras({ genero, valores, seleccionado, onTocar, alto, conRotulos, idi
 // `valores`: { grupo: número } (series, o 10/5 para principal/secundario en la ficha).
 // `textoDe(grupo, valor)`: lo que se escribe en la línea fija al tocar (por defecto «N series»).
 // `leyenda`: "series" (la escala 0 · 1-3 · ...) o "ejercicio" (principal / secundario) o null.
+// `tamano`: "grande"; "mediano", más pequeño y sin rótulos, donde no es lo principal; o "pequeno", que no se toca.
 export function MapaCorporal({ valores = {}, perfil, idioma, tamano = "grande", textoDe, leyenda = "series", etiqueta }) {
   const [seleccionado, setSeleccionado] = useState(null);
   const genero = generoMapa(perfil);
@@ -92,8 +93,8 @@ export function MapaCorporal({ valores = {}, perfil, idioma, tamano = "grande", 
 
   return (
     <div>
-      <div role="img" aria-label={aria} style={{ maxWidth: 320, margin: "0 auto" }}>
-        <Figuras genero={genero} valores={valores} seleccionado={seleccionado} onTocar={(g) => setSeleccionado(g)} conRotulos idioma={idioma} />
+      <div role="img" aria-label={aria} style={{ maxWidth: tamano === "mediano" ? 200 : 320, margin: "0 auto" }}>
+        <Figuras genero={genero} valores={valores} seleccionado={seleccionado} onTocar={(g) => setSeleccionado(g)} conRotulos={tamano === "grande"} idioma={idioma} />
       </div>
       {/* La lectura al tocar: una línea fija, siempre en el mismo sitio. */}
       <div aria-live="polite" style={{ fontFamily: FUENTE_TEXTO, fontSize: 12.5, color: "var(--ink)", borderTop: "1px dashed var(--line)", paddingTop: 6, marginTop: 6, minHeight: 20 }}>

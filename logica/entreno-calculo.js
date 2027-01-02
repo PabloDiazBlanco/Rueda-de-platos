@@ -371,6 +371,32 @@ export function sumarDias(fecha, n) {
   return fechaLocal(d.getTime());
 }
 
+// ---------- Qué semana y qué meses se enseñan ----------
+// La semana del mapa de Progreso: la actual o, si todavía no tiene ninguna serie que cuente, la pasada (el lunes, el mapa saldría en blanco).
+// Si la pasada tampoco tiene, se queda la actual: no se va más atrás, que parecería reciente. `desde` y `hasta`, «AAAA-MM-DD».
+export function semanaDelMapa(sesiones, ejercicioDe, hoy, inicioSemana = 1) {
+  const actual = semanaDe(hoy, inicioSemana);
+  const semana = (desde, pasada) => ({ desde, hasta: sumarDias(desde, 6), pasada });
+  const conSeries = ({ desde, hasta }) => Object.keys(seriesPorMusculo(sesiones, ejercicioDe, desde, hasta)).length > 0;
+  const pasada = semana(sumarDias(actual, -7), true);
+  const esta = semana(actual, false);
+  return !conSeries(esta) && conSeries(pasada) ? pasada : esta;
+}
+
+// Los meses («AAAA-MM») que hacen falta para tener los `cuantos` últimos entrenos: el actual y, mientras no lleguen, los de antes que tengan alguno.
+// `porMes`: cuántos hay en cada uno (el índice, entreno-almacen.js). Así el día 1 la lista no sale vacía, y sin leer el historial entero.
+export function mesesDeLosUltimos(porMes, mesActual, cuantos) {
+  const meses = [mesActual];
+  let hay = (porMes || {})[mesActual] || 0;
+  const antes = Object.keys(porMes || {}).filter((m) => m < mesActual && porMes[m] > 0).sort().reverse();
+  for (const m of antes) {
+    if (hay >= cuantos) break;
+    meses.push(m);
+    hay += porMes[m];
+  }
+  return meses;
+}
+
 // Suma `n` meses a un mes «AAAA-MM» (o los resta). Desde el día 15: desde un 31, el mes siguiente podría no tener ese día y saltarse uno.
 export function sumarMeses(mes, n) {
   const [a, m] = mes.split("-").map(Number);

@@ -468,6 +468,19 @@ export function rutinaDesdeSesion(s, nombre, hoy) {
   };
 }
 
+// ---------- Editar una rutina ----------
+// Los ejercicios y las series de una rutina no llevan identificador, a diferencia de los de una sesión (`inst`, `id`). El editor les pone uno mientras está
+// abierto: con la posición como nombre, al quitar la primera de 60, 70 y 80 se veían 60 y 70, y se guardaban 70 y 80. **No se guarda**: se quita antes de
+// guardar y de comparar con cómo estaba la rutina, o «Guardar» sin tocar nada pisaría lo que haya cambiado otro aparato.
+const conId = (x) => (x.idPantalla ? x : { ...x, idPantalla: uid() });
+export const conIdsDePantalla = (rutina) => ({
+  ...rutina, ejercicios: rutina.ejercicios.map((re) => ({ ...conId(re), series: (re.series || []).map(conId) })),
+});
+const sinId = ({ idPantalla, ...x }) => x;
+export const sinIdsDePantalla = (rutina) => ({
+  ...rutina, ejercicios: rutina.ejercicios.map((re) => ({ ...sinId(re), series: re.series.map(sinId) })),
+});
+
 // ---------- Superseries (G11, 25-oct-2026) ----------
 // Una superserie son dos o más ejercicios seguidos que se hacen alternando: una serie de A, una de B (y de C,
 // si hay), y vuelta a A. Se guardan en cada ejercicio, de la rutina o de la sesión, como `superserie: id`:

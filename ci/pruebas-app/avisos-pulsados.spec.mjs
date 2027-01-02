@@ -236,6 +236,8 @@ test("Un aviso pulsado con algo a medio escribir espera a que se cierre, y no se
   await boton(a, "Empezar entreno vacío").click();
   await boton(a, "Terminar").click();
   const nota = a.getByPlaceholder(/^Cómo te has sentido/);
+  const anadirMas = a.getByRole("button", { name: /^Añadir más/ }); // la nota va dentro
+  await anadirMas.click();
   await nota.fill("Bien");
   await llegaYSeToca(PESAJE);
   await sigueAhi(() => expect(nota).toHaveValue("Bien"));
@@ -254,6 +256,7 @@ test("Un aviso pulsado con algo a medio escribir espera a que se cierre, y no se
   await a.getByLabel("reps · 1").fill("8");
   await a.getByRole("button", { name: "Marcar serie como hecha" }).first().click();
   await boton(a, "Terminar").first().click();
+  await anadirMas.click();
   await nota.fill("Bien");
   await llegaYSeToca(PESAJE);
   await sigueAhi(() => expect(nota).toHaveValue("Bien"));

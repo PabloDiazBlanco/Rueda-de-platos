@@ -1,5 +1,5 @@
 // ---------- ui/entreno/progreso.jsx ----------
-// «Progreso» (destino `entreno-progreso`; diseño, §4.8): series por grupo muscular de la semana actual
+// «Progreso» (destino `entreno-progreso`; diseño, §4.8): series por grupo muscular de la semana actual (o de la pasada, si esta aún no tiene)
 // en el mapa corporal (ui/comun/mapa-corporal.jsx, desde el 26-oct-2026; antes, 14 barras horizontales),
 // con la media de las 4 anteriores al tocar cada músculo, y entrenos y volumen por semana. Sin «zona
 // recomendada» de series: no se pone ninguna cifra objetivo hasta tener una investigación propia que la
@@ -12,7 +12,7 @@
 // hoja. El volumen pasó de oliva a verde: el oliva es la grasa de los macros.
 import React, { useState } from "react";
 import { t } from "i18n";
-import { seriesPorMusculo, semanaDe, sumarDias, semanasRecientes, fechaLocal, pesoAPantalla } from "entreno-calculo";
+import { seriesPorMusculo, semanaDe, semanaDelMapa, sumarDias, semanasRecientes, fechaLocal, pesoAPantalla } from "entreno-calculo";
 import { FUENTE_TITULOS } from "../estilos.js";
 import { TextoSuave, formatoNumero, HojaInferior } from "./comun.jsx";
 import { MapaCorporal } from "../comun/mapa-corporal.jsx";
@@ -46,8 +46,10 @@ export function ProgresoView({ entreno, idioma }) {
   const hoy = fechaLocal(Date.now());
   const estaSemana = semanaDe(hoy, inicioSemana);
 
-  const actual = seriesPorMusculo(sesiones, entreno.ejercicioDe, estaSemana, sumarDias(estaSemana, 6));
-  const previas = seriesPorMusculo(sesiones, entreno.ejercicioDe, sumarDias(estaSemana, -28), sumarDias(estaSemana, -1));
+  // El mapa: esta semana o, si aún no tiene nada, la pasada, y lo dice.
+  const mapa = semanaDelMapa(sesiones, entreno.ejercicioDe, hoy, inicioSemana);
+  const actual = seriesPorMusculo(sesiones, entreno.ejercicioDe, mapa.desde, mapa.hasta);
+  const previas = seriesPorMusculo(sesiones, entreno.ejercicioDe, sumarDias(mapa.desde, -28), sumarDias(mapa.desde, -1));
   const musculos = [...new Set([...Object.keys(actual), ...Object.keys(previas)])]
     .map((m) => ({ m, actual: actual[m] || 0, media: (previas[m] || 0) / 4 }))
     .sort((a, b) => b.actual - a.actual || b.media - a.media);
@@ -82,10 +84,10 @@ export function ProgresoView({ entreno, idioma }) {
     <div>
       {incompleto && <AvisoMesesSinLeer idioma={idioma} />}
       <Tarjeta pregunta={t(idioma, "fitdraft.progreso.pMusculos")} idioma={idioma}>
-        <TextoSuave style={{ fontSize: 12, marginBottom: 10 }}>{t(idioma, "entreno.progreso.seriesAyuda")}</TextoSuave>
+        <TextoSuave style={{ fontSize: 12, marginBottom: 10 }}>{t(idioma, mapa.pasada ? "entreno.progreso.seriesAyudaPasada" : "entreno.progreso.seriesAyuda")}</TextoSuave>
         {!musculos.length && <TextoSuave>{t(idioma, "entreno.progreso.sinSeries")}</TextoSuave>}
         {/* El reparto por músculo es el mapa corporal (criterio de gráficas: nunca 14 barras). Al tocar un
-            músculo se leen sus series de esta semana y la media de las 4 anteriores. */}
+            músculo se leen sus series de esa semana y la media de las 4 anteriores. */}
         {musculos.length > 0 && (
           <MapaCorporal
             valores={Object.fromEntries(musculos.map((x) => [x.m, x.actual]))}
@@ -94,7 +96,7 @@ export function ProgresoView({ entreno, idioma }) {
             etiqueta={t(idioma, "entreno.progreso.seriesMusculo")}
             textoDe={(m) => {
               const x = musculos.find((y) => y.m === m) || { actual: 0, media: 0 };
-              return t(idioma, "cuerpo.mapa.seriesYMedia", { n: formatoNumero(x.actual, idioma), media: formatoNumero(x.media, idioma) });
+              return t(idioma, mapa.pasada ? "cuerpo.mapa.seriesYMediaPasada" : "cuerpo.mapa.seriesYMedia", { n: formatoNumero(x.actual, idioma), media: formatoNumero(x.media, idioma) });
             }}
           />
         )}

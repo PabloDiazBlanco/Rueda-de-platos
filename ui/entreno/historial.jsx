@@ -15,12 +15,13 @@ import { mesDe } from "entreno-almacen";
 import { esfuerzoDe } from "entreno-sesion";
 import { Field, inputStyle, ModalShell, ModalBtn } from "../comun/modal.jsx";
 import { useRecordado } from "../comun/recordado.js";
+import { Calendario30 } from "../comun/calendario-30.jsx";
 import { BotonCompartir } from "../comun/compartir.jsx";
 import { FUENTE_TEXTO, FUENTE_TITULOS, FUENTE_MONO } from "../estilos.js";
 import { useAMedias } from "../comun/a-medias.js";
 import {
-  BotonPrincipal, BotonSecundario, BotonTexto, TextoSuave, duracionTexto, textoPeso, nombreDe, nombreMes, fechaLarga,
-  formatoNumero, pesoAPantalla, distanciaAPantalla, fechaDia, DIAS_CORTOS, Chip,
+  BotonPrincipal, BotonSecundario, BotonTexto, TextoSuave, duracionTexto, textoVolumen, nombreDe, nombreMes, fechaLarga,
+  formatoNumero, pesoAPantalla, distanciaAPantalla, fechaDia, Chip,
 } from "./comun.jsx";
 import { FilaSesion } from "./inicio.jsx";
 import { textoSerie, documentoSesion, MapaSesion } from "./terminar.jsx";
@@ -89,50 +90,22 @@ export function HistorialView({ entreno, idioma, entrar }) {
   );
 }
 
-// Calendario del mes con un punto en cada día entrenado (patrón muy valorado en las reseñas de Strong;
-// diseño, §4.7). La semana empieza en lunes o en domingo según los ajustes. Tocar un día con entrenos
-// enseña solo los de ese día; tocarlo otra vez vuelve al mes entero.
+// Calendario del mes: un círculo por día, relleno en los entrenados (patrón muy valorado en las reseñas de Strong; diseño, §4.7), con la misma pieza que
+// Sueño y Pasos. No lleva leyenda porque solo hay un color, y debajo va cuántos entrenos son. La semana empieza en lunes o en domingo según los ajustes.
+// Tocar un día con entrenos enseña solo los de ese día; tocarlo otra vez vuelve al mes entero.
 function Calendario({ mes, sesiones, inicioSemana, dia, onDia, idioma }) {
   const [a, m] = mes.split("-").map(Number);
-  const diasMes = new Date(a, m, 0).getDate();
-  const primero = new Date(a, m - 1, 1).getDay(); // 0 = domingo
-  const hueco = (primero - inicioSemana + 7) % 7;
   const entrenados = new Set(sesiones.map((s) => fechaLocal(s.inicio)));
-  const hoy = fechaLocal(Date.now());
-  const iniciales = DIAS_CORTOS[idioma] || DIAS_CORTOS.es; // empiezan en lunes
-  const cabecera = inicioSemana === 0 ? [iniciales[6], ...iniciales.slice(0, 6)] : iniciales;
-  const celdas = [...Array(hueco).fill(null), ...Array.from({ length: diasMes }, (_, i) => i + 1)];
+  const dias = Array.from({ length: new Date(a, m, 0).getDate() }, (_, i) => {
+    const fecha = `${mes}-${String(i + 1).padStart(2, "0")}`;
+    const nombre = fechaDia(fecha + "T12:00:00", idioma);
+    return entrenados.has(fecha)
+      ? { fecha, nombre: `${nombre} · ${t(idioma, "entreno.historial.diaEntrenado")}`, fondo: "var(--green)", color: "#fff" }
+      : { fecha, nombre, quieto: true };
+  });
   return (
-    <div role="grid" aria-label={nombreMes(mes, idioma)} style={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 10, padding: "8px 6px" }}>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", textAlign: "center", fontFamily: FUENTE_TEXTO, fontSize: 11, fontWeight: 700, color: "var(--ink-soft)", marginBottom: 2 }}>
-        {cabecera.map((d, i) => <span key={i}>{d}</span>)}
-      </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", rowGap: 2 }}>
-        {celdas.map((n, i) => {
-          if (!n) return <span key={i} />;
-          const fecha = `${mes}-${String(n).padStart(2, "0")}`;
-          const entrenado = entrenados.has(fecha);
-          const elegido = dia === fecha;
-          return (
-            <button
-              key={i}
-              onClick={entrenado ? () => onDia(fecha) : undefined}
-              disabled={!entrenado}
-              aria-pressed={entrenado ? elegido : undefined}
-              aria-label={entrenado ? `${n} · ${t(idioma, "entreno.historial.diaEntrenado")}` : String(n)}
-              style={{
-                height: 40, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2,
-                border: "none", borderRadius: 8, background: elegido ? "var(--green-soft)" : "transparent", cursor: entrenado ? "pointer" : "default",
-                fontFamily: FUENTE_TEXTO, fontSize: 13, fontWeight: fecha === hoy ? 700 : 400,
-                color: fecha > hoy ? "var(--line)" : fecha === hoy ? "var(--green-dark)" : "var(--ink)",
-              }}
-            >
-              {n}
-              <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: "50%", background: entrenado ? "var(--green)" : "transparent" }} />
-            </button>
-          );
-        })}
-      </div>
+    <div style={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 16, padding: "10px 8px" }}>
+      <Calendario30 dias={dias} onDia={onDia} elegido={dia} hoy={fechaLocal(Date.now())} inicioSemana={inicioSemana} etiqueta={nombreMes(mes, idioma)} idioma={idioma} />
     </div>
   );
 }
@@ -261,7 +234,7 @@ export function DetalleSesionView({ entreno, idioma, entrar, volverA, params }) 
       <TextoSuave style={{ marginTop: 4 }}>{[fechaLarga(sesion.inicio, idioma), sesion.gimnasio].filter(Boolean).join(" · ")}</TextoSuave>
       <div style={{ display: "flex", gap: 14, flexWrap: "wrap", margin: "8px 0 4px", fontFamily: FUENTE_TEXTO, fontSize: 13, color: "var(--ink-soft)" }}>
         <span>{t(idioma, "entreno.sesion.duracion")} <b style={{ color: "var(--ink)" }}>{duracionTexto(r.duracionSeg, idioma)}</b></span>
-        <span>{t(idioma, "entreno.sesion.volumen")} <b style={{ color: "var(--ink)" }}>{textoPeso(r.volumen, ajustes, idioma)}</b></span>
+        <span>{t(idioma, "entreno.sesion.volumen")} <b style={{ color: "var(--ink)" }}>{textoVolumen(r.volumen, ajustes, idioma)}</b></span>
         <span>{t(idioma, "entreno.sesion.series")} <b style={{ color: "var(--ink)" }}>{comparado && comparado.previstas > 0 ? textoSeriesDelPlan(comparado, idioma) : r.series}</b></span>
         {esfuerzo !== null && <span>{t(idioma, "entreno.detalle.esfuerzo", { n: formatoNumero(esfuerzo, idioma, 2) })}</span>}
       </div>

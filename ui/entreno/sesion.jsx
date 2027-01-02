@@ -57,6 +57,9 @@ function usePantallaEncendida() {
   }, []);
 }
 
+// El nombre de un ejercicio, en dos líneas como mucho: en una, «Press inclinado con mancuernas» y «Press inclinado con barra» se cortaban igual.
+const DOS_LINEAS = { display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 2, overflow: "hidden", overflowWrap: "anywhere" };
+
 // Cronómetro de la barra de arriba y duración del resumen: se repintan solos cada segundo.
 function useAhora(intervalo = 1000) {
   const [ahora, setAhora] = useState(Date.now());
@@ -270,7 +273,7 @@ export function SesionEnCurso({ entreno, idioma, onGuardado, onFicha }) {
                     style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 6, minHeight: 44, background: "none", border: "none", cursor: "pointer", textAlign: "left", padding: "0 4px" }}
                   >
                     {plegado ? <ChevronRight size={16} color="var(--ink-soft)" /> : <ChevronDown size={16} color="var(--ink-soft)" />}
-                    <span style={{ flex: 1, minWidth: 0, fontFamily: FUENTE_TEXTO, fontSize: 15, fontWeight: 700, color: "var(--green-dark)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    <span style={{ flex: 1, minWidth: 0, fontFamily: FUENTE_TEXTO, fontSize: 15, fontWeight: 700, color: "var(--green-dark)", lineHeight: 1.25, ...DOS_LINEAS }}>
                       {nombreDe(entreno, ej.ejercicioId, idioma)}
                     </span>
                     <span style={{ fontFamily: FUENTE_MONO, fontSize: 12.5, color: hechas === ej.series.length && hechas ? "var(--green)" : "var(--ink-soft)", flexShrink: 0 }}>
