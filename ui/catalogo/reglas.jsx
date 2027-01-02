@@ -35,7 +35,8 @@ const colorDe = (nivel) => COLORES[nivel] || COLORES.alta;
 const opcionesDeNivel = (idioma) => NIVELES.map((nivel) => [nivel, t(idioma, "ruleLevel." + nivel)]);
 
 const platoDe = (ingredients, id) => ingredients.find((i) => i.id === id) || null;
-const nombreDe = (ingredients, id, idioma) => { const plato = platoDe(ingredients, id); return plato ? plato.name : t(idioma, "rulesView.alimentoEliminado"); };
+// También lo usa el detalle de una comida (ui/menu/detalle-comida.jsx), para nombrar la combinación.
+export const ruleItemLabel = (ingredients, id, idioma) => { const plato = platoDe(ingredients, id); return plato ? plato.name : t(idioma, "rulesView.alimentoEliminado"); };
 // «Pollo, arroz y ensalada», con la «y» de cada idioma («e» delante de una i). Donde el navegador no sepa hacerlo, con comas.
 export function enLista(nombres, idioma) {
   try {
@@ -44,7 +45,7 @@ export function enLista(nombres, idioma) {
     return nombres.join(", ");
   }
 }
-const nombresDe = (ingredients, ids, idioma) => enLista(ids.map((id) => nombreDe(ingredients, id, idioma)), idioma);
+const nombresDe = (ingredients, ids, idioma) => enLista(ids.map((id) => ruleItemLabel(ingredients, id, idioma)), idioma);
 
 // Los platos en círculos, unidos por un + o, si no van nunca juntos, por una ×.
 function Unidos({ ids, data, nivel }) {
@@ -114,7 +115,7 @@ export function RuleEditModal({ state, data, onClose, onSave, onQuitar, idioma }
   const lleno = ids.length >= MAXIMO;
   const tocar = (id) => setIds((antes) => (antes.includes(id) ? antes.filter((x) => x !== id) : lleno ? antes : [...antes, id]));
   const perdidos = (existing ? existing.itemIds : []).filter((id) => !platoDe(ingredients, id));
-  const fila = (id, icono) => <FilaElegible key={id} icono={icono} titulo={nombreDe(ingredients, id, idioma)} elegida={ids.includes(id)} onClick={() => tocar(id)} />;
+  const fila = (id, icono) => <FilaElegible key={id} icono={icono} titulo={ruleItemLabel(ingredients, id, idioma)} elegida={ids.includes(id)} onClick={() => tocar(id)} />;
   // Lo que la hoja no conoce (un campo de una versión más nueva de la app) se queda como estaba.
   const guardar = () => onSave({ ...(existing || {}), id: existing ? existing.id : uid(), itemIds: ids, level });
   return (
