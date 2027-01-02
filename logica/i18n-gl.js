@@ -1070,7 +1070,7 @@ export default {
   "explicacion.ver": "Ver a explicación",
   "explicacion.menuCompleto": "Cada vez que o xeras sae un menú distinto para dúas semanas, cos teus pratos e as túas regras.",
   "explicacion.menuSimple": "Só di que comer cada día. O Menú completo leva calorías e gramos, pero é outro menú, con outros pratos.",
-  "explicacion.limpieza": "O que apuntes aquí sae tamén na lista da compra do Menú completo.",
+  "explicacion.limpieza": "O que apuntes aquí sae tamén na túa compra, co do menú.",
   "explicacion.queTengo": "O que apuntes aquí descóntase da lista da compra do Menú completo.",
   "explicacion.proteinas": "Cada proteína sae as veces que lle poñas, e a «Base do menú» enche o resto.",
   "explicacion.porcentajes": "Canta máis porcentaxe lle poñas, máis veces sairá nos teus menús.",

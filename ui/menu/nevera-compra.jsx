@@ -62,7 +62,7 @@ export function NeveraCompra({ notas, onApuntar, idioma }) {
   const { enLaNevera, acabadas } = separarAcabadas(vestidas);
   return (
     <div ref={caja} style={{ position: "relative", boxSizing: "border-box", padding: "28px 7px 9px", border: `5px solid ${tema.cuerpoOscuro}`, borderRadius: "26px 26px 10px 10px", background: `linear-gradient(100deg, ${tema.cuerpoClaro}, ${tema.cuerpo})`, overflow: "hidden" }}>
-      <span ref={testigo} aria-hidden="true" style={{ position: "absolute", visibility: "hidden", fontSize: 100, lineHeight: 1 }}>M</span>
+      <span ref={testigo} aria-hidden="true" style={{ position: "absolute", visibility: "hidden", fontSize: 100, lineHeight: 1 }}>{"\u00a0"}</span>
       <div style={{ display: "flex", alignItems: "flex-start", gap: 11 }}>
         {repartirNotas(enLaNevera, columnas).map((columna, i) => (
           <div key={i} style={{ flex: "1 1 0", minWidth: 0, paddingTop: i ? 14 : 0 }}>

@@ -131,7 +131,7 @@ test("La lista de limpieza se explica igual bajo el fregadero y en su pantalla: 
   await irA(a, "¿Qué tengo?");
   await boton(a, "Abrir el mueble del fregadero").click();
   const panel = a.getByRole("dialog", { name: "Bajo el fregadero" });
-  await expect(nota(panel)).toHaveText("Lo que apuntes aquí sale también en la lista de la compra del Menú completo.");
+  await expect(nota(panel)).toHaveText("Lo que apuntes aquí sale también en tu compra, con lo del menú.");
   const { x, width, height } = await quitar(panel).boundingBox();
   expect(Math.min(width, height)).toBeGreaterThanOrEqual(44);
   expect(x + width).toBeLessThanOrEqual(320);

@@ -1070,7 +1070,7 @@ export default {
   "explicacion.ver": "Show the explanation",
   "explicacion.menuCompleto": "Each time you generate it you get a different two-week menu, made from your dishes and your rules.",
   "explicacion.menuSimple": "It only says what to eat each day. The Full menu has calories and grams, but it’s a separate menu with different dishes.",
-  "explicacion.limpieza": "What you add here also shows up in the Full menu shopping list.",
+  "explicacion.limpieza": "What you add here also shows up in your shopping, along with the menu’s.",
   "explicacion.queTengo": "What you add here is taken off the Full menu shopping list.",
   "explicacion.proteinas": "Each protein comes up as many times as you set, and the “Base of the menu” fills in the rest.",
   "explicacion.porcentajes": "The higher the percentage, the more often it comes up in your menus.",

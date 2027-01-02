@@ -1087,7 +1087,7 @@ export default {
   "explicacion.ver": "Ver la explicación",
   "explicacion.menuCompleto": "Cada vez que lo generas sale un menú distinto para dos semanas, con tus platos y tus reglas.",
   "explicacion.menuSimple": "Solo dice qué comer cada día. El Menú completo lleva calorías y gramos, pero es otro menú, con otros platos.",
-  "explicacion.limpieza": "Lo que apuntes aquí sale también en la lista de la compra del Menú completo.",
+  "explicacion.limpieza": "Lo que apuntes aquí sale también en tu compra, con lo del menú.",
   "explicacion.queTengo": "Lo que apuntes aquí se descuenta de la lista de la compra del Menú completo.",
   "explicacion.proteinas": "Cada proteína sale las veces que le pongas, y la «Base del menú» rellena el resto.",
   "explicacion.porcentajes": "Cuanto más porcentaje le pongas, más veces saldrá en tus menús.",

@@ -1070,7 +1070,7 @@ export default {
   "explicacion.ver": "Ikusi azalpena",
   "explicacion.menuCompleto": "Sortzen duzun bakoitzean, bi asteko menu desberdin bat ateratzen da, zure platerekin eta zure arauekin.",
   "explicacion.menuSimple": "Egun bakoitzean zer jan bakarrik esaten du. Menu osoak kaloriak eta gramoak ditu, baina beste menu bat da, beste plater batzuekin.",
-  "explicacion.limpieza": "Hemen apuntatzen duzuna Menu osoaren erosketa-zerrendan ere agertzen da.",
+  "explicacion.limpieza": "Hemen apuntatzen duzuna zure erosketan ere agertzen da, menukoarekin batera.",
   "explicacion.queTengo": "Hemen apuntatzen duzuna Menu osoaren erosketa-zerrendatik kentzen da.",
   "explicacion.proteinas": "Proteina bakoitza jartzen diozun adina aldiz ateratzen da, eta «Menuaren oinarria» denak gainerakoa betetzen du.",
   "explicacion.porcentajes": "Zenbat eta ehuneko handiagoa jarri, orduan eta gehiagotan aterako da zure menuetan.",

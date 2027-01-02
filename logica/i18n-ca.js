@@ -1070,7 +1070,7 @@ export default {
   "explicacion.ver": "Mostra l’explicació",
   "explicacion.menuCompleto": "Cada vegada que el generes surt un menú diferent per a dues setmanes, amb els teus plats i les teves regles.",
   "explicacion.menuSimple": "Només diu què menjar cada dia. El Menú complet porta calories i grams, però és un altre menú, amb altres plats.",
-  "explicacion.limpieza": "El que apuntis aquí surt també a la llista de la compra del Menú complet.",
+  "explicacion.limpieza": "El que apuntis aquí surt també a la teva compra, amb el del menú.",
   "explicacion.queTengo": "El que apuntis aquí es descompta de la llista de la compra del Menú complet.",
   "explicacion.proteinas": "Cada proteïna surt les vegades que li posis, i la «Base del menú» omple la resta.",
   "explicacion.porcentajes": "Com més percentatge li posis, més vegades sortirà als teus menús.",
