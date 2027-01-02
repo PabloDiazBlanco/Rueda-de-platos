@@ -14,10 +14,11 @@ Léelo antes de tocar `ui/menu/`, `ui/estado/menu.js`, `logica/menu-generador.js
 - `logica/menu-fechas.js` y `ui/menu/fecha-menu.jsx`: la fecha del menú (abajo, «La fecha del menú»).
 - Lo que comparten las dos pantallas (abajo, «Un día a la vez»): `arriba.jsx` (Completo / Simple, «Menú nuevo», «⋯», la pregunta de confirmar y lo que sale
   sin menú), `un-dia.jsx` (`UnDia`, `useComidaDelDia`), `selector-dia.jsx` (el día y la hoja con los catorce), `linea-comidas.jsx`, `pasar-comidas.jsx` (el
-  arrastre), `tarjeta-comida.jsx` (con `Acciones` y `Marcada`), `plato.jsx`, `hoja-menu.jsx` («⋯» y «Compartir»), `historial.jsx` («Menús anteriores»),
+  arrastre), `tarjeta-comida.jsx` (con `Acciones` y `Marcada`), `plato.jsx` (la comida en su plato, con `ui/servido/`: `servido.md`), `hoja-menu.jsx` («⋯» y «Compartir»), `historial.jsx` («Menús anteriores»),
   `titulo-hoja.jsx` y `cifras.js`. Lo que se decide, en `logica/menu-dia.js`.
 - `estadisticas.jsx` (`DayStatsPanel`, las medias de la semana y la hoja de objetivos; los objetivos en sí, `ui/perfil/objetivos.jsx`, igual en Perfil),
-  `generando.jsx` (animación de generar), `detalle-comida.jsx`, `cambie-algo.jsx`, `no-la-hice.jsx` y `exportar.js` (`documentoMenu`, la semana o un solo día).
+  `generando.jsx` (animación de generar) y `exportar.js` (`documentoMenu`, la semana o un solo día).
+- La hoja de una comida (abajo): `detalle-comida.jsx` (`MealDetailModal`), `cambie-algo.jsx`, `no-la-hice.jsx` y `fila-alimento.jsx`, la fila de un alimento, que comparten.
 - La compra: `ui/menu/compra.jsx` (la pantalla), `lista-compra-neta.jsx` (la del Menú completo), `lista-compra-simple.jsx` y
   `lista-compra-piezas.jsx` (lo que comparten), con `logica/menu-en-uso.js` y `ui/estado/menu-en-uso.js` (cuál se abre). Abajo, «Compra».
 - `ui/perfil/preentreno.jsx` y `recomendacionPreentreno` (`logica/objetivos.js`).
@@ -95,14 +96,24 @@ más es ya la versión 2 (la fecha del menú no lo ha necesitado: va dentro de c
     la que se ve y sus dos vecinas, que llevan `inert`.
   - **El día elegido** (`useDiaDelMenu`) y la comida (`useComidaDelDia`) viven en la pantalla, con `useRecordado`: no se guardan.
 - **La tarjeta de una comida** (`tarjeta-comida.jsx`): lo que lleva, uno a uno (`alimentosDeLaComida`: los platos se abren, y lo cambiado con «Cambié algo» sale como
-  se comió), sus kcal y sus macros. Tocar la lista abre el detalle. Debajo, según lo marcado (`marcasDelMenu`):
+  se comió), sus kcal y sus macros. Tocar la lista abre su hoja. Debajo, según lo marcado (`marcasDelMenu`):
   - la de hoy, «Hecha» y «Cambié algo»; marcada, «Hecha» o «No comiste», con «Deshacer»;
   - la de otro día, nada: se mira y se ajusta, pero no se marca. Un «No la hice» de ayer sí se puede deshacer, también si no se sabe de qué comida era (entonces no dice
     «0 kcal», porque el día no las cuenta);
   - **solo cuenta lo de esta vuelta del menú** (`marcasDeEstaVuelta`), en el ✓, en la lista, en las kcal y en el día: sin fecha, los últimos 14 días; con ella, desde una semana
     antes de su lunes. Lo que se cambió en la vuelta anterior no dice qué hay que cocinar hoy;
-  - «ajustada», solo si las raciones las ha tocado la persona (`_t`): las de la app casi nunca son 1, y ahí ya se ven los gramos.
+  - «ajustada», solo si los gramos no son los que propuso la app (`lineasDeLaHoja`, `antes`): las raciones de la app casi nunca son 1, y quien vuelve a los de antes ya no tiene nada ajustado.
   En el simple, sin gramos, ni kcal, ni botones, ni la grasa de ajuste fino (sí está en su compra).
+- **La hoja de una comida** (`detalle-comida.jsx`; solo el completo): su plato, sus kcal y macros, y cada alimento con sus gramos.
+  - **Se ven gramos y se guardan raciones** (`raciones[clave]`, como siempre), con cuatro decimales para que lo escrito sea lo que se ve, gramo a gramo
+    (`racionesParaGramos`). El paso del − y del + sale de la cantidad del menú (`pasoDeGramos`: al gramo hasta 30 g, de 5 en 5 hasta 100 y de 10 en 10) y no cambia al tocar.
+  - **Una línea por componente** (`lineasDeLaHoja`, `logica/menu-dia.js`). Un plato de varios alimentos (unas tostadas) es una sola, con los gramos de todo él y lo que lleva
+    debajo: su ración es del plato entero, y cambiar un alimento de dentro sería cambiar el plato del catálogo.
+  - **La verdura sale con sus gramos y «no cuenta en las kcal»**, sin − ni +: el menú no la cuenta ni le guarda raciones. Lo que no tiene gramos (un alimento borrado) tampoco los lleva.
+  - **«volver»**, en lo cambiado, deja la ración que propuso la app (la del historial, `huecoPropuesto`), no la cantidad base; si ese menú ya no está en el historial, la base. Volver con el −
+    hasta los gramos de antes es lo mismo: queda la ración exacta. Arriba, las kcal de antes, tachadas (`kcalDeAntes`).
+  - **«¿Te gusta esta combinación?»** crea o cambia la regla de esos mismos platos; las reglas que ya contaron y qué pasa con la despensa van al final.
+  - «Hecha» no está: se marca en la tarjeta. «Cambié algo» sí, pero solo en la de hoy ya marcada, para corregirla. «No la hice», debajo de «Listo».
 - **«⋯»** (`HojaDelMenu`): compartir el día o la semana, la lista de la compra de la semana que se ve, objetivos, cambiar las fechas, menús anteriores, volver al menú de antes
   («Deshacer») y quitar la confirmación. Una fila que no tiene nada que hacer no sale.
 - **Sin confirmar**, una franja con «Confirmar»; confirmado no se dice nada.
@@ -164,16 +175,16 @@ más es ya la versión 2 (la fecha del menú no lo ha necesitado: va dentro de c
   catálogo): se traducen con `macro.letra.prot`, `.grasa` y `.carb`. P/G/C en español, catalán y gallego;
   P/F/C en inglés (*fat*) y P/G/K en euskera (*karbohidratoa*), las mismas que «Comido de verdad»
   (`mealDetail.comidoReal`). En el documento, «P/G/C» quiere decir esas tres, en el idioma que toque.
-- **Hecha y «Cambié algo»** (B1+B3; solo Menú completo, el único que marca comidas): en la tarjeta y en el detalle de una
-  comida, «Hecha» la da por buena y «Cambié algo» deja cambiar cada alimento por otro del catálogo propio
+- **Hecha y «Cambié algo»** (B1+B3; solo Menú completo, el único que marca comidas): en la tarjeta de la
+  comida, «Hecha» la da por buena y «Cambié algo» abre otra hoja, donde cada alimento lleva su ✓ (se quita si no se comió) y «Cambiar», por otro del catálogo propio
   (primero su carpeta, luego el resto; cantidad propuesta con las mismas kcal, redondeada sin pasar del
-  ±10 %, editable) o marcar «no lo comí». Se marca para **hoy**, y solo en la comida de hoy (abajo), en `data.comidasCompletadas[fecha][tipo]` (desde R4 · S5b, guardado
+  ±10 %, que se afina con − y +). Lo cambiado sale en mostaza, lo de más en verde, y el plato dibujado cambia a la vez. Se marca para **hoy**, y solo en la comida de hoy (abajo), en `data.comidasCompletadas[fecha][tipo]` (desde R4 · S5b, guardado
   en el documento de su mes, `comidas-AAAA-MM-v1`; `data` lo junta: abajo, «Las comidas, por meses»),
   con un registro `{ hecha: true, slotId, semana, dia, fechaMenu?, macros, planificado, raciones?, cambios?, extras? }` (`registroComida`); los antiguos `true` los
   convierte `migrateData` en `{ hecha: true }`. Las kcal del día y de cada comida enseñan lo comido de verdad
   en las comidas con cambios (`totalesDiaReal`). La despensa descuenta lo comido de verdad.
   - **Solo en la comida de hoy** (`esLaComidaDeHoy`): la de otro día se mira y se ajusta, pero sale sin «Hecha» ni «Cambié algo». Antes salían
-    en todas y marcaban siempre hoy, así que con la comida del jueves hecha la del viernes decía «Completada hoy». Con la fecha del menú, hoy es
+    en todas y marcaban siempre hoy, así que con la comida del jueves hecha la del viernes salía hecha. Con la fecha del menú, hoy es
     un solo día de los catorce, o ninguno si aún no ha empezado o ya ha acabado (entonces ninguna se puede dar por hecha hasta repetirlo o
     corregir la fecha; «No la hice» sí sale, y no recomienda «Cambié algo», que ahí no está). Sin fecha, es el día de la semana, en las dos semanas: las dos enseñan lo marcado hoy. Si «Cambié algo» se abre antes de medianoche y se guarda después,
     queda en el día en que se abrió.
@@ -187,8 +198,8 @@ más es ya la versión 2 (la fecha del menú no lo ha necesitado: va dentro de c
     guardadas; al abrir otra vez «Cambié algo» lo dice en su línea, y si se guarda deja de contar.
   - Campo opcional: sin migración, sin subir `version` y sin tocar las reglas de Firestore (el documento del mes es texto para ellas). Un registro
     sin el campo no tuvo nada de más, o es de antes de que existiera.
-- **«No la hice»** (`ui/menu/no-la-hice.jsx`; solo Menú completo): un enlace discreto al final del detalle, con dos respuestas, que
-  se quitan tocándolas otra vez. Se guarda en el mismo sitio que «Hecha», con `hecha: false` (`registroNoHecha`):
+- **«No la hice»** (`ui/menu/no-la-hice.jsx`; solo Menú completo): un enlace discreto al pie de la hoja, que abre un recuadro con dos respuestas. Al contestar, la hoja se
+  cierra; al abrirla otra vez, el recuadro sale arriba, y tocar la respuesta la quita. Se guarda en el mismo sitio que «Hecha», con `hecha: false` (`registroNoHecha`):
   - **«No comí»**: `macros` a 0. El día se puede sumar (500 + 800 + 300 + 0) y en el menú esa comida cuenta 0 kcal;
   - **«Comí otra cosa»**: `otra: true` y sin `macros`. No se sabe cuánto fue: ese día se queda sin sumar ni juzgar, y en el menú la
     comida sigue con las kcal del plan y la etiqueta «otra cosa». Si lo comido está en el catálogo, «Cambié algo» lo cuenta mejor, y la pantalla lo dice;
@@ -225,8 +236,8 @@ más es ya la versión 2 (la fecha del menú no lo ha necesitado: va dentro de c
   - **las comidas, por meses** (desde S5b, `logica/comidas-meses.js`; `sincronizacion.md`, «Las comidas por meses en la app
     (S5b)»): las marcas se guardan en el documento de su mes (`comidas-AAAA-MM-v1`), no en `data-v1`, y `data` las junta con lo
     que quede en `data-v1` (las de antes de la mudanza, que se hace sola al abrir). El Menú completo usa los meses del menú
-    que se ve (del mes en que se generó al de hoy, `mesesDelMenu`) mientras está abierto, así que «Completada hoy» y «Hecha»
-    salen igual que antes, también con lo marcado en el otro aparato. **Como mucho 12 meses** (un tope que no está en el diseño:
+    que se ve (del mes en que se generó al de hoy, `mesesDelMenu`) mientras está abierto, así que «Hecha»
+    sale igual que antes, también con lo marcado en el otro aparato. **Como mucho 12 meses** (un tope que no está en el diseño:
     son meses escuchados mientras el Menú está abierto). Con un menú que se sigue usando más de un año sin regenerarlo, una
     comida marcada con «Cambié algo» hace más de 12 meses, y no después, enseña las kcal del menú en vez de las de verdad;
   - **tachar una fila de la lista del Menú simple** (desde S2) es `marcarFila` («pon» o «quita», con el `generadoEn` de la
@@ -249,8 +260,8 @@ más es ya la versión 2 (la fecha del menú no lo ha necesitado: va dentro de c
       antes sin que este lo viera se descarta con el aviso de D-R4-2 (decisión D5: el texto de siempre);
     - **las raciones** llevan un sello por ración (`_t`), así que cambiar el arroz en un aparato y el pollo en el otro
       se quedan los dos. Cambiar las raciones de un hueco que ya no existe (el menú se regeneró en el otro aparato) se
-      descarta con el aviso; un cambio más viejo que el menú puesto no hace nada. Restablecer es «todas» (`*`);
-    - el detalle de una comida abierto se cierra solo si su hueco deja de existir (otro menú en el otro aparato).
+      descarta con el aviso; un cambio más viejo que el menú puesto no hace nada. La marca de «todas» (`*`) es de cuando había un «Restablecer»;
+    - la hoja de una comida abierta se cierra solo si su hueco deja de existir (otro menú en el otro aparato).
 - **Compartir** (`BotonCompartir`, `ui/comun/compartir.jsx`): el menú de la semana elegida y las dos listas
   de la compra se comparten como texto o como imagen (PNG dibujado en un `<canvas>`, sin librerías), con
   `navigator.share` y, donde no se puede, copiando el texto o descargando la imagen. Cada pantalla arma un
@@ -286,7 +297,7 @@ antiguos sin `antes` se calculan con el plato de ahora y van por la posición. U
 tocaron **antes** de marcarla y se dejaron como estaban (− y luego +), no se distingue de haberlas tocado después, y se vuelve a calcular.
 
 **Los platos a los que ya les falta uno** (de cuando se borraba sin preguntar) no se arreglan solos: no se sabe qué era. Dicen «Falta un
-alimento» en su tarjeta, en su editor, en el detalle de la comida, al compartir y en las dos listas de la compra, que además dicen en qué platos
+alimento» en su tarjeta, en su editor, en la hoja de la comida, al compartir y en las dos listas de la compra, que además dicen en qué platos
 (`filasSinAlimento`, `nombreDeLoQueFalta`). Nunca se enseña el identificador. Sus calorías son las del resto. Tachar esa fila
 de la compra no mete nada en la despensa.
 
@@ -363,7 +374,7 @@ lo pasó a «X veces» no vuelve a poner el patrón.
 - «Comí algo más» y las copias viejas: una copia de la app de antes de `extras` que vuelva a guardar esa comida (con «Hecha», «Cambié algo» o «No la
   hice») los pierde, porque el registro se sustituye entero. Aceptado. Si solo la mira, no pasa nada: las kcal del día en Informes le salen bien (van en
   `macros`), aunque en el menú le enseña las del plan si no había otro cambio.
-- «Comí algo más» y un menú nuevo el mismo día: la comida sale «Completada hoy», pero «Cambié algo» se abre vacío, porque lo guardado es de una comida
+- «Comí algo más» y un menú nuevo el mismo día: la comida sale «Hecha», pero «Cambié algo» se abre vacío, porque lo guardado es de una comida
   del menú anterior. Guardar lo sustituye entero, también lo de más. Con `cambios` es lógico (dependen del plato); conservar los `extras` está sin decidir.
 - La frase de debajo de la lista de «Cambié algo» («la cantidad que te proponemos da más o menos las mismas kcal») solo vale para lo que se cambia por
   otra cosa: en un alimento de más, la cantidad es la de partida de su carpeta.

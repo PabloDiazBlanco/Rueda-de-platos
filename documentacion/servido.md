@@ -16,7 +16,9 @@ imágenes externas ni de IA.
 
 ## Cómo se usa
 
-Ninguna pantalla lo pinta todavía: `app.jsx` lo exporta para los casos de `validacion/`.
+Sale en el menú (la línea de las comidas, la tarjeta y la hoja de una comida), por `PlatoDeComida` (`ui/menu/plato.jsx`), y en «Cambié algo», directamente.
+`PlatoDeComida` recibe la lista que ya tiene la pantalla (`alimentosDeLaComida`, `logica/menu-dia.js`, con lo marcado) y la pasa a la forma del plato con
+`alimentosParaServir`; lo recalcula solo si cambia algo de lo que se ve. `app.jsx` lo exporta para los casos de `validacion/`.
 
 ```jsx
 const alimentos = useMemo(() => alimentosDeComida(data, meal, { cambios, extras }), [data, meal, cambios, extras]);

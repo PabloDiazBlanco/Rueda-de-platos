@@ -105,7 +105,7 @@ esperaba a que se terminara el entreno manda sobre el detalle.
   lleva a su día un menú que ya estaba abierto en otro.
 - **Algo a medias** (`ui/comun/a-medias.js`): cambiar de pantalla borra lo que solo vive en ella, así que el aviso pulsado espera a que se
   guarde o se cierre (10 minutos como mucho; después se olvida). `ModalShell` y `CapaCompleta` cuentan siempre, **salvo con `soloVer`**, para
-  las que solo enseñan algo o guardan cada cosa al tocarla (el detalle de una comida, la lista de la compra). Una pantalla o una hoja con un
+  las que solo enseñan algo o guardan cada cosa al tocarla (la hoja de una comida, la lista de la compra). Una pantalla o una hoja con un
   formulario propio lo dice con `useAMedias(condición)` o, si sigue en pantalla después de guardar, con `useSinGuardar(valores)`. Lo que se
   guarda al salir del campo se guarda al irse. No cuentan los filtros, las búsquedas ni el montaje del constructor de informes. Irse a otra
   pantalla con la barra, la casita o un icono olvida el aviso que esperaba (`alMoverse` de `empezar`); contestar «Seguir aquí», no.
