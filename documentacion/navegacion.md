@@ -261,7 +261,7 @@ directos y ajustes. No busca platos, alimentos ni ejercicios: cada uno tiene ya 
 | Un dedo hacia arriba, desde cualquier parte del inicio | Al panel: en el campo saldría el teclado y taparía los iconos | 60 px o más, el doble de alto que de ancho; se mira dónde se suelta |
 | La rueda del ratón o dos dedos en un panel táctil, hacia abajo | Al campo | 60 px sumados; con Control se amplía la página y no cuenta |
 | «Buscar en la app», un botón que solo aparece con el foco del teclado, tras la cabecera del inicio | Al campo | También lo dice un lector de pantalla |
-| La fila «Buscar en la app» de Ayuda | Al campo, o al panel si se toca con el dedo | Es el único sitio donde se cuenta el gesto |
+| La fila «¿Dónde está...?» de Ayuda | Al campo, o al panel si se toca con el dedo | El gesto lo cuenta la explicación de esa pantalla, y ningún otro sitio |
 
 - **Se abre al soltar el dedo, y nunca antes.** «Nunca se crea una entrada sin un toque de la persona» (abajo, «Volver atrás»), y para el navegador el toque es
   soltar: abierto a medio gesto, «atrás» saldría de la app. Un segundo dedo lo anula, y también que el móvil se quede con el dedo (`pointercancel`: una llamada,

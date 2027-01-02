@@ -366,7 +366,7 @@ const repetidos = (claves) => claves.filter((c, i) => claves.indexOf(c) !== i);
 // texto legal que cae al español en otro idioma no informa a quien consiente.
 const PREFIJOS_NUEVOS = [
   "area.", "barra.", "cabecera.", "inicio.", "entreno.", "musculo.", "equipo.",
-  "tipoEjercicio.", "tipoSerie.", "cuerpo.", "feedback.ejercicio", "fitdraft.", "antesDeEmpezar.",
+  "tipoEjercicio.", "tipoSerie.", "cuerpo.", "feedback.", "fitdraft.", "antesDeEmpezar.",
   "perfilView.anioFueraDeRango", "ajustes.", "privacidad.", "foto.", "premiumView.pendiente",
   "premiumView.avisoMetodos", "exportacion.", "avisoPolitica.", "pantalla.", "salir.", "compra.", "listaCompra.", "informes.", "etapas.", "avatar.", "platos.",
 ];

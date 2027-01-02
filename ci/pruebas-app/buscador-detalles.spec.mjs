@@ -6,7 +6,7 @@ import { ESTRECHO, MOVIL, abrir, arrastrar, icono } from "./ayudas-ventanas.mjs"
 import { CON_DEDO, abierto, campo, noSeAbre, panel, resultados } from "./ayudas-buscador.mjs";
 
 const BAJITO = { width: 1280, height: 520 }; // un portátil: para leer la bienvenida entera hay que girar la rueda
-const deAyuda = (a) => a.getByRole("main").getByRole("button", { name: /^Buscar en la app/ });
+const deAyuda = (a) => a.getByRole("main").getByRole("button", { name: /^¿Dónde está/ });
 
 // Dos dedos en un panel táctil, y la inercia que sigue llegando después: un giro cada 16 ms. **La hora de cada uno la pone la prueba**, y no el ordenador: lo
 // que se comprueba es que, mientras no haya pasado un rato sin girar, no cuenta, y con la página ocupada pasaría entre dos cualesquiera.

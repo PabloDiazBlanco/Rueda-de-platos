@@ -1,10 +1,11 @@
 // ---------- ui/ajustes/compartir.jsx ----------
 // Ayuda (escribirnos un correo) y, desde ella, Compartir la app.
 import React, { useState } from "react";
-import { Sparkles, AlertCircle, Link2, Share2, Mail, Lightbulb, Globe, Lock, Dumbbell, Search } from "lucide-react";
+import { AlertCircle, Link2, Share2, Mail, Lightbulb, Globe, Lock, Dumbbell, Search, Star } from "lucide-react";
 import { t } from "i18n";
-import { TarjetaFila } from "../comun/tarjetas.jsx";
+import { Circulo, FilaEntra, Grupo } from "../comun/filas.jsx";
 import { FUENTE_TEXTO, FUENTE_MONO } from "../estilos.js";
+import { CIRCULO } from "./tema.js";
 
 // ---------- Compartir ----------
 // FoodDraft no está en ninguna tienda de apps todavía (y aunque lo esté, tampoco se puede buscar
@@ -75,76 +76,59 @@ export function CompartirView({ idioma }) {
 // de correo de terceros, coherente con que functions/ hoy solo tiene lo justo (Stripe y Gemini).
 // El correo también se deja visible en texto plano por si el dispositivo no tiene cliente de correo
 // configurado (raro en móvil, no tan raro en escritorio) y el enlace mailto: no hace nada.
-const FEEDBACK_CATEGORIAS = [
-  { key: "bug", icon: AlertCircle, color: "var(--rust)" },
-  { key: "idea", icon: Lightbulb, color: "var(--mustard-dark)" },
-  { key: "traduccion", icon: Globe, color: "var(--olive)" },
-  { key: "premium", icon: Sparkles, color: "var(--coffee)" },
-  { key: "privacidad", icon: Lock, color: "var(--green)" },
-  { key: "ejercicio", icon: Dumbbell, color: "var(--green-dark)", cuerpo: "feedback.ejercicio.cuerpoGeneral" },
-  { key: "otro", icon: Mail, color: "var(--ink-soft)" },
+const CORREO = "draftedfood@gmail.com";
+const VERDE = { fondo: "var(--green-soft)", color: "var(--green-dark)" };
+const MOSTAZA = { fondo: "var(--mustard-soft)", color: "var(--mustard-dark)" };
+// En una función: así lo de tema.js no se usa al cargarse este archivo.
+const categorias = () => [
+  { key: "bug", icono: AlertCircle, fondo: "var(--rust-soft)", color: "var(--rust)" },
+  { key: "idea", icono: Lightbulb, ...MOSTAZA },
+  { key: "traduccion", icono: Globe, fondo: "var(--olive-soft)", color: "var(--olive)" },
+  { key: "ejercicio", icono: Dumbbell, ...VERDE, cuerpo: "feedback.ejercicio.cuerpoGeneral" },
+  { key: "premium", icono: Star, ...MOSTAZA },
+  { key: "privacidad", icono: Lock, ...CIRCULO.candado },
+  { key: "otro", icono: Mail, ...CIRCULO.neutro },
 ];
 
+const ConIcono = ({ de: Icono, fondo, color }) => <Circulo fondo={fondo} color={color}><Icono size={21} /></Circulo>;
+
 // `ejercicio` (opcional): { id, nombre } cuando se llega desde la ficha de un ejercicio («¿Datos erróneos
-// o que faltan?»). Entonces sale arriba una tarjeta destacada que abre el correo con el ejercicio, su id y
+// o que faltan?»). Entonces sale arriba del todo una fila que abre el correo con el ejercicio, su id y
 // el idioma ya escritos, para no tener que preguntar «¿cuál?». No abre el correo sola: lo decide el usuario.
 //
-// `onBuscar(clic)`: abre el buscador de apps. Este es el único sitio donde se cuenta que existe, y desde donde lo abre quien no puede deslizar el dedo.
+// `onBuscar(clic)`: abre el buscador de apps, para quien no puede deslizar el dedo o no sabe que se puede. El gesto lo cuenta la explicación de esta
+// pantalla (`explicacion.ayudaBuscar`), y en ningún otro sitio.
 export function FeedbackView({ idioma, ejercicio, onBuscar, onCompartir }) {
   function abrirCorreo(key, claveCuerpo, vars) {
     const asunto = encodeURIComponent(t(idioma, `feedback.${key}.asunto`));
     const cuerpo = encodeURIComponent(t(idioma, claveCuerpo || `feedback.${key}.cuerpo`, vars));
-    window.location.href = `mailto:draftedfood@gmail.com?subject=${asunto}&body=${cuerpo}`;
+    window.location.href = `mailto:${CORREO}?subject=${asunto}&body=${cuerpo}`;
   }
 
   return (
-    <>
+    <div style={{ maxWidth: 480 }}>
       {ejercicio && (
-        <button
-          onClick={() => abrirCorreo("ejercicio", "feedback.ejercicio.cuerpo", { nombre: ejercicio.nombre, id: ejercicio.id, idioma })}
-          style={{
-            display: "flex", alignItems: "center", gap: 12, textAlign: "left", width: "100%", maxWidth: 480, marginBottom: 14,
-            background: "var(--green-soft)", border: "1.5px solid var(--green)", borderRadius: 10, padding: "14px", cursor: "pointer",
-          }}
-        >
-          <Dumbbell size={20} color="var(--green-dark)" style={{ flexShrink: 0 }} />
-          <span>
-            <span style={{ display: "block", fontFamily: FUENTE_TEXTO, fontSize: 14, fontWeight: 700, color: "var(--green-dark)" }}>
-              {t(idioma, "feedback.ejercicioSobre", { nombre: ejercicio.nombre })}
-            </span>
-            <span style={{ display: "block", fontFamily: FUENTE_TEXTO, fontSize: 12, color: "var(--ink-soft)", marginTop: 2 }}>
-              {t(idioma, "feedback.ejercicioSobre.desc")}
-            </span>
-          </span>
-        </button>
+        <Grupo>
+          <FilaEntra
+            destacada icono={<ConIcono de={Dumbbell} {...VERDE} />} titulo={t(idioma, "feedback.ejercicioSobre", { nombre: ejercicio.nombre })} ayuda={t(idioma, "feedback.ejercicioSobre.desc")}
+            onClick={() => abrirCorreo("ejercicio", "feedback.ejercicio.cuerpo", { nombre: ejercicio.nombre, id: ejercicio.id, idioma })}
+          />
+        </Grupo>
       )}
-      <div style={{ display: "flex", flexDirection: "column", gap: 8, maxWidth: 480 }}>
-        {FEEDBACK_CATEGORIAS.map((cat) => {
-          const Icon = cat.icon;
-          return (
-            <button
-              key={cat.key}
-              onClick={() => abrirCorreo(cat.key, cat.cuerpo)}
-              style={{
-                display: "flex", alignItems: "center", gap: 12, textAlign: "left", width: "100%",
-                background: "var(--card)", border: "1px solid var(--line)", borderRadius: 10, padding: "13px 14px", cursor: "pointer",
-              }}
-            >
-              <Icon size={19} color={cat.color} style={{ flexShrink: 0 }} />
-              <span style={{ fontFamily: FUENTE_TEXTO, fontSize: 13.5, fontWeight: 600, color: "var(--ink)" }}>
-                {t(idioma, `feedback.${cat.key}`)}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-      <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 11.5, color: "var(--ink-soft)", margin: "14px 0 20px", maxWidth: 480 }}>
-        {t(idioma, "feedback.correoVisible", { correo: "draftedfood@gmail.com" })}
-      </div>
-      <div style={{ maxWidth: 480 }}>
-        <TarjetaFila icono={Search} titulo={t(idioma, "buscador.nombre")} detalle={t(idioma, "buscador.ayuda")} onClick={onBuscar} />
-        <TarjetaFila icono={Share2} titulo={t(idioma, "pantalla.compartir")} detalle={t(idioma, "pantalla.compartir.desc")} onClick={onCompartir} />
-      </div>
-    </>
+      <Grupo>
+        <FilaEntra destacada icono={<ConIcono de={Search} {...VERDE} />} titulo={t(idioma, "feedback.buscar")} ayuda={t(idioma, "feedback.buscar.desc")} onClick={onBuscar} />
+      </Grupo>
+      <Grupo rotulo={t(idioma, "feedback.escribenos")}>
+        {categorias().map(({ key, icono, fondo, color, cuerpo }) => (
+          <FilaEntra key={key} destacada icono={<ConIcono de={icono} fondo={fondo} color={color} />} titulo={t(idioma, `feedback.${key}`)} onClick={() => abrirCorreo(key, cuerpo)} />
+        ))}
+      </Grupo>
+      <p style={{ margin: "-4px 0 18px", textAlign: "center", fontFamily: FUENTE_TEXTO, fontSize: 13, lineHeight: 1.45, color: "var(--ink-soft)" }}>
+        {t(idioma, "feedback.correoVisible")} <b style={{ display: "block", color: "var(--ink)", overflowWrap: "anywhere" }}>{CORREO}</b>
+      </p>
+      <Grupo>
+        <FilaEntra destacada icono={<ConIcono de={Share2} {...VERDE} />} titulo={t(idioma, "pantalla.compartir")} ayuda={t(idioma, "pantalla.compartir.desc")} onClick={onCompartir} />
+      </Grupo>
+    </div>
   );
 }

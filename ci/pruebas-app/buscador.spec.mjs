@@ -244,7 +244,7 @@ test("En el ordenador, la rueda y el botón que no se ve; y con el móvil tumbad
   await cabe();
   await panel(a).getByRole("button", { name: "Cerrar", exact: true }).click();
   await irA(a, "Ayuda");
-  await a.getByRole("main").getByRole("button", { name: /^Buscar en la app/ }).click();
+  await a.getByRole("main").getByRole("button", { name: /^¿Dónde está/ }).click();
   await cabe();
   //    Elegir la pantalla en la que ya se está lo cierra.
   await campo(a).fill("ayuda");

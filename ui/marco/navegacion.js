@@ -84,7 +84,7 @@ export const DESTINOS_NAV = {
   "ajustes-privacidad": { titulo: "ajustes.privacidad.titulo", padre: "ajustes" },
   "ajustes-licencias": { titulo: "cuerpo.licencias.titulo", padre: "ajustes" },
   "ajustes-cuenta": { titulo: "ajustes.cuenta", padre: "ajustes" },
-  feedback: { titulo: "pantalla.ayuda", explicacion: "explicacion.ayuda" },
+  feedback: { titulo: "pantalla.ayuda", explicacion: "explicacion.ayudaBuscar" },
   compartir: { titulo: "pantalla.compartir", padre: "feedback", explicacion: "explicacion.compartir" },
 };
 

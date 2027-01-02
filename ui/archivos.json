@@ -16,6 +16,7 @@
   "ui/ajustes/periodo.jsx",
   "ui/ajustes/privacidad.jsx",
   "ui/ajustes/que-hay.js",
+  "ui/ajustes/tema.js",
   "ui/avatar/cara.jsx",
   "ui/avatar/de-antes.jsx",
   "ui/avatar/editor.jsx",

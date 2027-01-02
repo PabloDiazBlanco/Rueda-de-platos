@@ -126,7 +126,7 @@ test("Los avisos: encender pide el permiso, apagar uno no quita el aparato si qu
     const { perfil } = await leerClave(cuenta.uid, DATOS);
     return `${!!perfil.notificacionesPush} ${!!perfil.avisoDescongelar}`;
   };
-  const [pesaje, descongelar] = [interruptor(a, "Recordatorio de pesaje"), interruptor(a, "Aviso para descongelar")];
+  const [pesaje, descongelar] = [interruptor(a, "El día que toca pesarte"), interruptor(a, "Descongelar y comprar")];
   await ponerPermiso(a, "sin-pedir");
   await irAAjuste(a, "Notificaciones");
   await expect(a.getByText(/^El seguimiento del peso es de Premium/)).toBeVisible(); // la cuenta no lo tiene
@@ -169,8 +169,8 @@ test("Los avisos: encender pide el permiso, apagar uno no quita el aparato si qu
   expect(await queHizo(a)).toEqual(["apuntar true false, 3 por semana"]);
   expect(await enLaCuenta()).toBe("true false");
   // La fila se ha ido, y el foco no se pierde: está en lo que dice que ha ido bien, hasta que se apaga el aviso.
-  const listo = a.getByText("Listo: este dispositivo ya puede recibir los avisos.");
-  await expect(a.locator(":focus")).toHaveText("Listo: este dispositivo ya puede recibir los avisos.");
+  const listo = a.getByText("Los avisos llegan aquí");
+  await expect(a.locator(":focus")).toHaveText("Los avisos llegan aquíCada dispositivo pide su propio permiso");
   await pesaje.click();
   await expect(listo).toHaveCount(0);
 
