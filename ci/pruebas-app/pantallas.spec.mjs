@@ -112,13 +112,19 @@ test("Informes, Perfil, Platos, Catálogo, Pasos y Ayuda: se llega a todo y se v
     await expect(tarjeta(a, nombre)).toBeVisible();
   };
 
-  // 1. Platos: cuatro tarjetas. El catálogo y el reparto de comidas ya no están aquí.
+  // 1. Platos: la mesa, con sus nueve partes. Cada una lleva a la suya, y se vuelve a la mesa. Debajo, Combinaciones y «¿Qué cocino?».
   await irA(a, "Platos");
-  await expect(a.getByRole("main").getByRole("button")).toHaveCount(4);
-  await verYVolver("Macros", tarjeta(a, "Proteínas"), "Platos");
-  await verYVolver("Comidas especiales", tarjeta(a, "Platos cerrados"), "Platos");
-  await verYVolver("Combinaciones", a.getByText(/regla/i), "Platos");
-  await verYVolver("¿Qué cocino\\?", boton(a, "Ver premium"), "Platos");
+  for (const [parte, suya] of [
+    ["Proteínas", "Proteínas"], ["Hidratos", "Hidratos"], ["Verduras", "Verduras"], ["Grasas", "Grasas"], ["Desayunos", "Desayuno"], ["Media mañana", "Media mañana"],
+    ["Meriendas", "Merienda"], ["Cerrados", "Platos cerrados"], ["Especiales", "Especiales"],
+  ]) {
+    await boton(a, parte).click();
+    await expect(a.getByRole("heading", { level: 1 })).toHaveText(suya);
+    await boton(a, "← Tus platos").click();
+    await expect(a.getByRole("heading", { level: 2, name: suya, exact: true })).toBeVisible(); // la lista de debajo es la de la última
+  }
+  await verYVolver("Combinaciones", a.getByText("Qué te gusta junto y qué no"), "Tus platos");
+  await verYVolver("¿Qué cocino\\?", boton(a, "Ver premium"), "Tus platos");
   await pestana(a, "Catálogo").click();
   await expect(boton(a, "Nuevo alimento")).toBeVisible();
 

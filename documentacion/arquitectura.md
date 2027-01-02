@@ -197,6 +197,8 @@ objetivos.js           PAL/TDEE/macros objetivo, calcularObjetivosPerfil, objeti
                          reparto de comidas (PRESETS_COMIDAS) y la recomendación de preentreno
                          (recomendacionPreentreno: no toca ninguna fórmula)
 menu-generador.js      generateMenu, lastPicksFromHistory: el motor de generación completo
+platos.js              la pestaña Platos: el reparto en % que siempre suma 100, los puntos del plato, las veces y la
+                       ficha de un plato (menu.md, «La pestaña Platos»)
 grupos.js              grupos del catálogo (bloques, diseño 14): la regla común de cuándo un grupo usa su patrón
                          semanal (usaPatron, numerosDelPatron), patronesAlDia (rehace el patrón con los números de
                          cada plato), grupoDeCerrados e ID_GRUPO_CERRADOS, y lo que enseñan las pantallas
@@ -370,6 +372,7 @@ nada:
 | Módulo | Importa |
 |---|---|
 | `comida-calculo` | macros, i18n (las notas «mitad» / «ajuste fino» de `mealExportParts` y «falta un alimento») |
+| `platos` | grupos (qué platos entran en el sorteo y cuándo un grupo usa su patrón) |
 | `menu-generador` | comida-calculo, comun, macros, objetivos, seleccion, grupos (la regla del patrón semanal) |
 | `salud-publica` | comida-calculo, comun, macros |
 | `peso` | i18n (mensaje de `evaluarTendencia` y meses de `formatFechaCorta`) |

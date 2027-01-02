@@ -368,7 +368,7 @@ const PREFIJOS_NUEVOS = [
   "area.", "barra.", "cabecera.", "inicio.", "entreno.", "musculo.", "equipo.",
   "tipoEjercicio.", "tipoSerie.", "cuerpo.", "feedback.ejercicio", "fitdraft.", "antesDeEmpezar.",
   "perfilView.anioFueraDeRango", "ajustes.", "privacidad.", "foto.", "premiumView.pendiente",
-  "premiumView.avisoMetodos", "exportacion.", "avisoPolitica.", "pantalla.", "salir.", "compra.", "listaCompra.", "informes.", "etapas.", "avatar.",
+  "premiumView.avisoMetodos", "exportacion.", "avisoPolitica.", "pantalla.", "salir.", "compra.", "listaCompra.", "informes.", "etapas.", "avatar.", "platos.",
 ];
 
 const MUJER = { sexo: "mujer" };
@@ -446,7 +446,7 @@ function casosDeLasTablas(destinos, { DESTINOS_NAV, BARRAS, ICONOS, DE_SERIE, BA
       // Raíces sin pestaña propia: resaltan la de Platos, donde están sus tarjetas, y no llevan nada debajo.
       cocinar: donde("cocinar"), limpieza: donde("compra-limpieza"), informe: donde("informes-entreno"), titulo: tituloDe("entreno-rutina"),
     }), {
-      inicio: "general null", proteina: "nutricion platos config-root>macros-root", menu: "nutricion menus", simple: "nutricion menus", peso: "cuerpo peso",
+      inicio: "general null", proteina: "nutricion platos config-root", menu: "nutricion menus", simple: "nutricion menus", peso: "cuerpo peso",
       ajustes: "null null", objetivos: "null null perfil", periodo: "null null",
       cocinar: "nutricion platos", limpieza: "nutricion compra compra", informe: "informes informes informes", titulo: "pantalla.rutina",
     }),

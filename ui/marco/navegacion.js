@@ -31,18 +31,16 @@ export const DESTINOS_NAV = {
   compra: { titulo: "barra.compra", pestana: "compra" },
   "compra-limpieza": { titulo: "listaCompra.limpieza", padre: "compra", explicacion: "explicacion.limpieza" },
   despensa: { titulo: "barra.queTengo", pestana: "que-tengo", explicacion: "explicacion.queTengo" },
-  "config-root": { titulo: "barra.platos", pestana: "platos" },
-  "macros-root": { titulo: "nav.macros", padre: "config-root" },
-  proteina: { titulo: "categoria.proteina", padre: "macros-root", explicacion: "explicacion.proteinas" },
-  carbo: { titulo: "categoria.carbo", padre: "macros-root", explicacion: "explicacion.porcentajes" },
-  verdura: { titulo: "categoria.verdura", padre: "macros-root", explicacion: "explicacion.porcentajes" },
-  grasa: { titulo: "categoria.grasa", padre: "macros-root", explicacion: "explicacion.grasas" },
-  "especiales-root": { titulo: "nav.comidasEspeciales", padre: "config-root" },
-  desayuno: { titulo: "mealType.Desayuno", padre: "especiales-root", explicacion: "explicacion.porcentajes" },
-  media_manana: { titulo: "mealType.Media mañana", padre: "especiales-root", explicacion: "explicacion.porcentajes" },
-  merienda: { titulo: "mealType.Merienda", padre: "especiales-root", explicacion: "explicacion.porcentajes" },
-  cerrado: { titulo: "categoria.cerrado", padre: "especiales-root", explicacion: "explicacion.cerrados" },
-  especial: { titulo: "categoria.especial", padre: "especiales-root", explicacion: "explicacion.especiales" },
+  "config-root": { titulo: "platos.titulo", pestana: "platos" },
+  proteina: { titulo: "categoria.proteina", padre: "config-root", explicacion: "explicacion.proteinas" },
+  carbo: { titulo: "categoria.carbo", padre: "config-root", explicacion: "explicacion.partes" },
+  verdura: { titulo: "categoria.verdura", padre: "config-root", explicacion: "explicacion.partes" },
+  grasa: { titulo: "categoria.grasa", padre: "config-root", explicacion: "explicacion.grasas" },
+  desayuno: { titulo: "mealType.Desayuno", padre: "config-root", explicacion: "explicacion.partes" },
+  media_manana: { titulo: "mealType.Media mañana", padre: "config-root", explicacion: "explicacion.partes" },
+  merienda: { titulo: "mealType.Merienda", padre: "config-root", explicacion: "explicacion.partes" },
+  cerrado: { titulo: "categoria.cerrado", padre: "config-root", explicacion: "explicacion.sorteoCerrados" },
+  especial: { titulo: "categoria.especial", padre: "config-root", explicacion: "explicacion.especiales" },
   // Estas dos son raíces, porque tienen su propio icono, pero no pestaña: resaltan la de Platos, donde están sus tarjetas.
   combos: { titulo: "nav.combinaciones", pestana: "platos", explicacion: "explicacion.combinaciones" },
   cocinar: { titulo: "nav.queCocino", pestana: "platos", explicacion: "explicacion.queCocino" },
@@ -108,7 +106,7 @@ export const ICONOS = {
   "que-tengo": { destino: "despensa", dibujo: "nevera", aviso: "despensa" },
   compra: { destino: "compra", dibujo: "compra" },
   "que-cocino": { destino: "cocinar", dibujo: "cocino", premium: true },
-  platos: { destino: "config-root", dibujo: "platos" },
+  platos: { destino: "config-root", dibujo: "platos", etiqueta: "barra.platos" },
   combinaciones: { destino: "combos", dibujo: "combos", etiqueta: "inicio.combinaciones" },
   catalogo: { destino: "alimentos", dibujo: "alimentos" },
 
@@ -170,7 +168,7 @@ export const BARRAS = [
 
 // ---------- Consultas ----------
 
-// De quién cuelga una pantalla, de la raíz a su padre: ["config-root", "macros-root"] para Proteínas; [] para una raíz.
+// De quién cuelga una pantalla, de la raíz a su padre: ["config-root"] para Proteínas; [] para una raíz.
 export function antepasadosDe(destino) {
   const { padre } = DESTINOS_NAV[destino];
   return padre ? [...antepasadosDe(padre), padre] : [];

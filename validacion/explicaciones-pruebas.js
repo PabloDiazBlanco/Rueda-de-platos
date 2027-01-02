@@ -16,8 +16,8 @@ const conNota = (premium) => Object.keys(DESTINOS_NAV).filter((d) => explicacion
 const casosDeLasPantallas = [
   // Escrita a mano: una pantalla que pierda la suya, o que la gane sin querer, sale aquí.
   caso("Las pantallas que tienen una, y la de cada una", () => lista(conNota(CON_PREMIUM).map((d) => `${d} ${explicacionDe(d, CON_PREMIUM).replace("explicacion.", "")}`)),
-    "menu menuCompleto, menu-simple menuSimple, compra-limpieza limpieza, despensa queTengo, proteina proteinas, carbo porcentajes, verdura porcentajes, grasa grasas, "
-    + "desayuno porcentajes, media_manana porcentajes, merienda porcentajes, cerrado cerrados, especial especiales, combos combinaciones, cocinar queCocino, "
+    "menu menuCompleto, menu-simple menuSimple, compra-limpieza limpieza, despensa queTengo, proteina proteinas, carbo partes, verdura partes, grasa grasas, "
+    + "desayuno partes, media_manana partes, merienda partes, cerrado sorteoCerrados, especial especiales, combos combinaciones, cocinar queCocino, "
     + "alimentos catalogo, entreno-ejercicios ejercicios, perfil-peso peso, informes-nutricion informeNutricion, cuerpo-informes cruzados, "
     + "cuerpo-constructor constructor, perfil-datos tusObjetivos, actividad-diaria tusObjetivos, reparto-comidas reparto, perfil-etapas etapas, "
     + "feedback ayuda, compartir compartir"),

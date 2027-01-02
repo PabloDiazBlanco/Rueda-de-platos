@@ -1,210 +1,144 @@
 // ---------- ui/catalogo/grupo.jsx ----------
-// El editor de un grupo de proteína («Crear grupo» y el lápiz de su tarjeta) y el aviso de borrarlo. Diseño 14 (grupos del
-// catálogo, local/auditoria-2026-11/14-grupos-del-catalogo.md, §2.3 y §2.5); lo que se guarda y por qué,
-// logica/grupos.js. El estado (qué grupo se edita o se va a borrar) vive en useCatalogo (ui/estado/catalogo.js), que
-// manda las operaciones (opCrearGrupo, opGrupo, opQuitarGrupo de logica/datos-operaciones.js).
+// Los grupos de proteína: lo que se abre dentro de la lista al tocar uno (boceto 42), la hoja de crearlo o cambiarle el nombre, y el aviso de borrarlo.
+// Diseño 14 (grupos del catálogo, local/auditoria-2026-11/14-grupos-del-catalogo.md); lo que se guarda y por qué, logica/grupos.js.
 //
-// El editor enseña el nombre, la frecuencia («Un número de veces cada 2 semanas» o «Distinto cada semana») y una tabla con
-// los platos del grupo: su peso, o sus números de «Una semana» y «La otra». Cambiar de frecuencia no borra nada: el editor
-// guarda lo que hay en los dos sitios (un peso o unos números que no se ven se quedan como estaban), así que al volver a
-// la otra se recupera. Lo obligatorio es lo que se ve: con «Distinto cada semana», los dos números de cada plato, y el
-// total de cada semana como mucho 14 (TOPE_SEMANA: la comida y la cena de los 7 días).
-import React, { useState, useRef } from "react";
+// Lo de dentro se guarda solo, campo a campo (ui/catalogo/guardado-solo.js). Hasta enero de 2027 era una ventana con una tabla que se rellenaba entera: por
+// eso había que tener en cuenta qué platos había al abrirla. Cambiar cómo sale el grupo no borra nada: el peso y los números de cada semana se quedan
+// guardados aunque no se vean, y al volver ahí están.
+import React, { useState } from "react";
+import { Plus } from "lucide-react";
 import { t } from "i18n";
-import { estadoEditorGrupo, platosDelGrupo, totalesDeLaSemana, esNumeroDeVeces, VECES_MIN, VECES_MAX, TOPE_SEMANA } from "grupos";
-import { ModalShell, Field, inputStyle, ModalBtn } from "../comun/modal.jsx";
-import { useHaCambiado } from "../comun/a-medias.js";
+import { lineaDelGrupo, numerosDelPatron, tienePatron, totalesDeLaSemana, numerosValidos, VECES_MIN, VECES_MAX } from "grupos";
+import { conVecesDeSemana, deCadaCuantas, topesDeSemana } from "platos";
+import { ModalShell, ModalBtn, inputStyle } from "../comun/modal.jsx";
+import { HojaInferior } from "../comun/hoja.jsx";
+import { FilaDato, Grupo } from "../comun/filas.jsx";
+import { MasMenos } from "../comun/mas-menos.jsx";
+import { BotonPrincipal, BotonSecundario, BotonTexto } from "../comun/botones.jsx";
 import { FUENTE_TEXTO } from "../estilos.js";
+import { DibujoPlato } from "./dibujos.jsx";
+import { FilaPlato, Opciones, avisoDelPlato } from "./piezas.jsx";
 
-// El nombre de un grupo, para todo sitio que lo enseña (tarjeta, ventana de la frecuencia, editor, aviso de borrar). El de
-// platos cerrados no se puede renombrar (es la pantalla entera) y el que crea la app no guarda nombre: siempre «Platos
-// cerrados» en el idioma de la app (decisión de Pablo, D9), también el suyo de antes, que lo guarda en español. Los de
-// proteína, el que les puso quien los creó (dato del usuario: no se traduce).
+// El nombre de un grupo, para todo sitio que lo enseña. El de platos cerrados no se puede renombrar (es la pantalla entera) y el que crea la app no guarda
+// nombre: siempre «Platos cerrados» en el idioma de la app (decisión de Pablo, D9), también el suyo de antes, que lo guarda en español. Los de proteína,
+// el que les puso quien los creó (dato del usuario: no se traduce).
 export function nombreDeGrupo(bloque, idioma) {
   if (bloque && bloque.category === "cerrado") return t(idioma, "categoria.cerrado");
   return (bloque && bloque.name) || "";
 }
 
-// La línea de explicación de un grupo de proteína según sus veces (la misma de la tarjeta: con 1 vez y dos platos, el peso
-// no decide, porque alternan; una ayuda del tipo «cuanto más peso, más sale» prometería lo que no pasa).
-export function lineaDeVeces(veces, idioma) {
-  return t(idioma, veces === 1 ? "catalogo.grupo.linea.unaVez" : "catalogo.grupo.linea.veces");
+// Un peso puede llevar decimales (el sorteo los entiende): se escriben, aunque los botones vayan de uno en uno.
+const PESO_MAX = 99;
+
+// Los números de un plato en «Distinto cada semana»: uno por semana, cada uno con su rótulo encima.
+function NumerosDeSemana({ bloque, plato, ingredientes, onNumeros, idioma }) {
+  const topes = topesDeSemana(bloque, ingredientes, plato);
+  const veces = numerosValidos(plato.vecesSemanas) ? plato.vecesSemanas : [null, null];
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: "2px 6px", paddingBottom: 8 }}>
+      {["grupoModal.unaSemana", "grupoModal.laOtra"].map((rotulo, s) => (
+        <div key={rotulo} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "center", flex: "1 1 9em" }}>
+          <span style={{ flex: "1 1 auto", fontSize: 12.5, color: "var(--ink-soft)", textAlign: "center" }}>{t(idioma, rotulo)}</span>
+          <MasMenos
+            valor={veces[s]} onCambio={(n) => onNumeros(conVecesDeSemana(plato.vecesSemanas, s, n))} min={0} max={topes[s]} empiezaEn={Math.min(1, topes[s])} fondo="var(--card)"
+            etiqueta={`${plato.name} · ${t(idioma, rotulo)}`} idioma={idioma}
+          />
+        </div>
+      ))}
+    </div>
+  );
 }
 
-// Un número escrito en un campo: entero ≥ 0, o null si no lo es (vacío, decimal, negativo).
-const entero = (texto) => {
-  if (typeof texto !== "string" || texto.trim() === "") return null;
-  const n = Number(texto);
-  return esNumeroDeVeces(n) ? n : null;
-};
-// Un peso escrito: un número ≥ 0 (puede tener decimales, como el sorteo), o null.
-const peso = (texto) => {
-  if (typeof texto !== "string" || texto.trim() === "") return null;
-  const n = Number(texto);
-  return Number.isFinite(n) && n >= 0 ? n : null;
-};
-const comoTexto = (x) => (x === undefined || x === null ? "" : String(x));
+// Qué hace el menú con el grupo, en una línea: «De cada 3 veces que toca» si los pesos se pueden leer así, o lo que toque (lineaDelGrupo).
+function lineaDentro(bloque, ingredientes, idioma) {
+  const cuantas = tienePatron(bloque) ? null : deCadaCuantas(bloque, ingredientes);
+  return cuantas ? t(idioma, "platos.grupo.deCada", { n: cuantas }) : t(idioma, `catalogo.grupo.linea.${lineaDelGrupo(bloque, ingredientes)}`, { n: bloque.cicloFrecuencia });
+}
 
-export function GroupEditModal({ state, data, onClose, onSave, idioma }) {
-  const nuevo = state.mode === "new";
-  const bloque = nuevo ? null : state.block;
-  // Lo que enseñaba el editor al abrirse: con eso se compara al guardar (opGrupo manda solo lo cambiado desde aquí).
-  const antes = useRef(null);
-  if (!antes.current) antes.current = nuevo ? null : estadoEditorGrupo(bloque, data.ingredients);
-  // Las filas de la tabla son los platos del grupo **al abrir el editor** (los que entran en el sorteo, como la regla de
-  // logica/grupos.js), no los de cada momento: con la escucha en vivo, `data` cambia mientras está abierto. Con filas en vivo,
-  // un plato que otro aparato añadía no tenía campos y la pantalla entera se caía; y una fila que otro aparato borraba
-  // desaparecía con lo escrito en ella sin avisar (revisión del código, ronda 1, I1 y M2). Así, lo cambiado en un plato o
-  // un grupo que ya no están se manda igual, editarGrupo lo descarta y sale el aviso de D-R4-2; y un plato que llega después
-  // sale la próxima vez que se abra el editor (opGrupo ya ignora los que no estaban al abrirlo).
-  const platosAlAbrir = useRef(null);
-  if (!platosAlAbrir.current) platosAlAbrir.current = nuevo ? [] : platosDelGrupo(data.ingredients, bloque.id);
-  const platos = platosAlAbrir.current;
-  const [name, setName] = useState(nuevo ? "" : bloque.name || "");
-  const [veces, setVeces] = useState(nuevo ? "2" : comoTexto(bloque.cicloFrecuencia));
-  const [semanal, setSemanal] = useState(nuevo ? false : antes.current.semanal);
-  const [campos, setCampos] = useState(() => {
-    const c = {};
-    platos.forEach((p) => {
-      const v = Array.isArray(p.vecesSemanas) ? p.vecesSemanas : [];
-      c[p.id] = { peso: comoTexto(p.peso), a: comoTexto(v[0]), b: comoTexto(v[1]) };
-    });
-    return c;
-  });
-  const cambiar = (id, campo, valor) => setCampos((c) => ({ ...c, [id]: { ...c[id], [campo]: valor } }));
-
-  const vecesN = entero(veces);
-  const vecesValidas = vecesN !== null && vecesN >= VECES_MIN && vecesN <= VECES_MAX;
-  const numeros = platos.map((p) => [entero(campos[p.id].a), entero(campos[p.id].b)]);
-  const totales = totalesDeLaSemana(numeros);
-  const faltanNumeros = semanal && numeros.some(([a, b]) => a === null || b === null);
-  const pasaDelTope = semanal && (totales[0] > TOPE_SEMANA || totales[1] > TOPE_SEMANA);
-  // Un peso vacío se puede dejar (un plato de antes sin peso: cuenta 0, como en el sorteo); uno escrito tiene que valer.
-  const pesoMal = !semanal && platos.some((p) => campos[p.id].peso.trim() !== "" && peso(campos[p.id].peso) === null);
-  // Las veces solo se exigen si se ven: con «Distinto cada semana» se guardan las de antes (o 2, en un grupo nuevo).
-  const puedeGuardar = !!name.trim() && (semanal || vecesValidas) && !faltanNumeros && !pasaDelTope && !pesoMal;
-  const vecesAGuardar = vecesValidas ? vecesN : nuevo ? 2 : bloque.cicloFrecuencia;
-
-  function guardar() {
-    if (!puedeGuardar) return;
-    if (nuevo) {
-      onSave({ nuevo: true, name: name.trim(), cicloFrecuencia: vecesAGuardar, semanal });
-      return;
-    }
-    // Cada plato con su peso y sus números: lo escrito si es válido; si no, lo de antes (un campo que no se ve). Un peso
-    // que se ve y se deja vacío es 0, lo que enseña la tarjeta («peso 0»), salvo en un plato que ya venía sin peso, que se
-    // queda sin él (sin mandar nada: también cuenta 0). Ronda 1 de la revisión del código, S1.
-    const despues = { name: name.trim(), cicloFrecuencia: vecesAGuardar, semanal, platos: {} };
-    platos.forEach((p, i) => {
-      const previo = antes.current.platos[p.id] || {};
-      const pe = peso(campos[p.id].peso);
-      const vacioQueSeVe = !semanal && campos[p.id].peso.trim() === "";
-      const [a, b] = numeros[i];
-      despues.platos[p.id] = {
-        peso: pe !== null ? pe : vacioQueSeVe && previo.peso !== undefined ? 0 : previo.peso,
-        vecesSemanas: a !== null && b !== null ? [a, b] : previo.vecesSemanas,
-      };
-    });
-    onSave({ antes: antes.current, despues });
-  }
-
-  const celda = { fontFamily: FUENTE_TEXTO, fontSize: 12.5, color: "var(--ink)", padding: "5px 4px", verticalAlign: "middle" };
-  const cabecera = { ...celda, fontSize: 10.5, fontWeight: 700, color: "var(--ink-soft)", textTransform: "uppercase", letterSpacing: 0.4, textAlign: "left" };
-  const numero = { ...inputStyle, width: 58, padding: "6px 7px", textAlign: "center" };
-  const opcion = (valor, etiqueta) => (
-    <label style={{ display: "flex", alignItems: "center", gap: 8, fontFamily: FUENTE_TEXTO, fontSize: 13, color: "var(--ink)", cursor: "pointer" }}>
-      <input type="radio" name="frecuencia-grupo" checked={semanal === valor} onChange={() => setSemanal(valor)} />
-      {etiqueta}
-    </label>
-  );
-
-  const hayCambios = useHaCambiado([name, veces, semanal, campos]);
+// - `onModo(semanal)`, `onPlato(id, campos)`: lo que se guarda solo.
+// - `onAbrir(plato)`, `onAnadir`, `onNombre`, `onBorrar`: lo que abre una hoja o una pregunta.
+export function GrupoAbierto({ bloque, platos, data, onModo, onPlato, onAbrir, onAnadir, onNombre, onBorrar, idioma }) {
+  const semanal = tienePatron(bloque);
+  const numeros = numerosDelPatron(bloque, data.ingredients);
+  const totales = totalesDeLaSemana(platos.filter((p) => p.active !== false).map((p) => p.vecesSemanas));
   return (
-    <ModalShell onClose={onClose} hayCambios={hayCambios} title={t(idioma, nuevo ? "grupoModal.tituloNuevo" : "grupoModal.tituloEditar")}>
-      <Field label={t(idioma, "grupoModal.nombre")}>
-        <input autoFocus value={name} onChange={(e) => setName(e.target.value)} style={inputStyle} placeholder={t(idioma, "grupoModal.nombrePlaceholder")} />
-      </Field>
-
-      <Field label={t(idioma, "grupoModal.frecuencia")}>
-        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-            {opcion(false, t(idioma, "grupoModal.opcionVeces"))}
-            {!semanal && (
-              <input type="number" min={VECES_MIN} max={VECES_MAX} value={veces} onChange={(e) => setVeces(e.target.value)} style={numero} aria-label={t(idioma, "frequencyModal.vecesCada2Semanas")} />
-            )}
-          </div>
-          {opcion(true, t(idioma, "grupoModal.opcionSemanal"))}
-        </div>
-      </Field>
-
-      {platos.length === 0 ? (
-        <p style={{ fontFamily: FUENTE_TEXTO, fontSize: 12, color: "var(--ink-soft)", margin: "0 0 4px" }}>{t(idioma, "grupoModal.sinPlatos")}</p>
-      ) : (
-        <div style={{ background: "var(--paper)", border: "1px solid var(--line)", borderRadius: 8, padding: "8px 10px", marginBottom: 6 }}>
-          <table style={{ width: "100%", borderCollapse: "collapse" }}>
-            <thead>
-              <tr>
-                <th style={cabecera}>{t(idioma, "grupoModal.plato")}</th>
-                {semanal ? (
-                  <>
-                    <th style={{ ...cabecera, textAlign: "center" }}>{t(idioma, "grupoModal.unaSemana")}</th>
-                    <th style={{ ...cabecera, textAlign: "center" }}>{t(idioma, "grupoModal.laOtra")}</th>
-                  </>
-                ) : (
-                  <th style={{ ...cabecera, textAlign: "center" }}>{t(idioma, "grupoModal.peso")}</th>
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {platos.map((p) => (
-                <tr key={p.id}>
-                  <td style={celda}>{p.name}</td>
-                  {semanal ? (
-                    <>
-                      <td style={{ ...celda, textAlign: "center" }}>
-                        <input type="number" min={0} max={TOPE_SEMANA} value={campos[p.id].a} onChange={(e) => cambiar(p.id, "a", e.target.value)} style={numero} aria-label={`${p.name} · ${t(idioma, "grupoModal.unaSemana")}`} />
-                      </td>
-                      <td style={{ ...celda, textAlign: "center" }}>
-                        <input type="number" min={0} max={TOPE_SEMANA} value={campos[p.id].b} onChange={(e) => cambiar(p.id, "b", e.target.value)} style={numero} aria-label={`${p.name} · ${t(idioma, "grupoModal.laOtra")}`} />
-                      </td>
-                    </>
-                  ) : (
-                    <td style={{ ...celda, textAlign: "center" }}>
-                      <input type="number" min={0} value={campos[p.id].peso} onChange={(e) => cambiar(p.id, "peso", e.target.value)} style={numero} aria-label={`${p.name} · ${t(idioma, "grupoModal.peso")}`} />
-                    </td>
-                  )}
-                </tr>
-              ))}
-              {semanal && (
-                <tr>
-                  <td style={{ ...celda, fontWeight: 700, color: "var(--ink-soft)" }}>{t(idioma, "grupoModal.total")}</td>
-                  <td style={{ ...celda, textAlign: "center", fontWeight: 700 }}>{totales[0]}</td>
-                  <td style={{ ...celda, textAlign: "center", fontWeight: 700 }}>{totales[1]}</td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      <p style={{ fontFamily: FUENTE_TEXTO, fontSize: 12, color: "var(--ink-soft)", margin: "4px 0 0" }}>
-        {semanal ? t(idioma, "catalogo.grupo.linea.semanal") : lineaDeVeces(vecesN, idioma)}
+    <div style={{ margin: "2px 0 12px", padding: "10px 12px 6px", borderRadius: 16, background: "var(--mustard-soft)" }}>
+      <Opciones
+        etiqueta={t(idioma, "grupoModal.frecuencia")} valor={semanal} onCambio={onModo}
+        opciones={[[false, t(idioma, "platos.grupo.igual")], [true, t(idioma, "grupoModal.opcionSemanal")]]}
+      />
+      <p style={{ margin: "9px 0 2px", fontSize: 12.5, lineHeight: 1.45, color: "var(--ink-soft)" }}>
+        {platos.length ? lineaDentro(bloque, data.ingredients, idioma) : t(idioma, "platos.grupo.sinPlatos")}
       </p>
-      {(() => {
-        // Lo que impide guardar, salvo el nombre vacío (se ve solo): un aviso a la vez, el primero que toque.
-        const aviso = !semanal && !vecesValidas ? "grupoModal.vecesMal" : faltanNumeros ? "grupoModal.faltanNumeros" : pasaDelTope ? "grupoModal.tope" : pesoMal ? "grupoModal.pesoMal" : null;
-        return aviso ? (
-          <p role="alert" style={{ fontFamily: FUENTE_TEXTO, fontSize: 12, color: "var(--rust)", margin: "8px 0 0" }}>
-            {t(idioma, aviso, { n: TOPE_SEMANA, min: VECES_MIN, max: VECES_MAX })}
-          </p>
-        ) : null;
-      })()}
-
-      <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 20 }}>
-        <ModalBtn onClick={onClose} variant="ghost">{t(idioma, "common.cancelar")}</ModalBtn>
-        <ModalBtn onClick={guardar} variant="solid" disabled={!puedeGuardar}>{t(idioma, "common.guardar")}</ModalBtn>
+      {platos.map((plato, i) => (
+        <div key={plato.id}>
+          <FilaPlato
+            primera={i === 0} nombre={plato.name} onClick={() => onAbrir(plato)} aviso={avisoDelPlato(data, plato, idioma)}
+            dibujo={<DibujoPlato data={data} plato={plato} tamano={34} />}
+          >
+            {!semanal && (
+              <MasMenos
+                valor={Number(plato.peso) || 0} onCambio={(n) => onPlato(plato.id, { peso: n })} min={0} max={PESO_MAX} decimales={2} fondo="var(--card)"
+                etiqueta={`${plato.name} · ${t(idioma, "grupoModal.peso")}`} idioma={idioma}
+              />
+            )}
+          </FilaPlato>
+          {semanal && <NumerosDeSemana bloque={bloque} plato={plato} ingredientes={data.ingredients} onNumeros={(vecesSemanas) => onPlato(plato.id, { vecesSemanas })} idioma={idioma} />}
+        </div>
+      ))}
+      {numeros && platos.length > 1 && (
+        <p style={{ margin: "4px 0", fontSize: 13, fontWeight: 700 }}>{t(idioma, "platos.grupo.total", { a: totales[0], b: totales[1] })}</p>
+      )}
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "0 18px", borderTop: platos.length ? "1px solid var(--line)" : "none" }}>
+        <BotonTexto holgado onClick={onAnadir}><Plus size={14} strokeWidth={3} aria-hidden="true" /> {t(idioma, "catalogo.anadirAlGrupo")}</BotonTexto>
+        <BotonTexto holgado onClick={onNombre}>{t(idioma, "platos.grupo.cambiarNombre")}</BotonTexto>
+        <BotonTexto holgado onClick={onBorrar} color="var(--rust)">{t(idioma, "grupoBorrar.titulo")}</BotonTexto>
       </div>
-    </ModalShell>
+    </div>
+  );
+}
+
+// Crear un grupo (su nombre, sus veces y cómo sale) o cambiarle el nombre, que es lo único que no se toca en la lista. `state`: `{ mode: "new" }` o
+// `{ mode: "edit", block }`. Los platos se le añaden después, desde la lista.
+export function GroupEditModal({ state, onClose, onSave, idioma }) {
+  const nuevo = state.mode === "new";
+  const alAbrir = nuevo ? "" : state.block.name || "";
+  const [name, setName] = useState(alAbrir);
+  const [veces, setVeces] = useState(2);
+  const [semanal, setSemanal] = useState(false);
+  const limpio = name.trim();
+  const guardar = () => onSave(nuevo ? { nuevo: true, name: limpio, cicloFrecuencia: veces, semanal } : { name: limpio });
+  return (
+    <HojaInferior
+      titulo={t(idioma, nuevo ? "grupoModal.tituloNuevo" : "platos.grupo.cambiarNombre")} onCerrar={onClose} hayCambios={name !== alAbrir || veces !== 2 || semanal} idioma={idioma}
+      pie={
+        <div style={{ display: "flex", gap: 10 }}>
+          <BotonSecundario relleno onClick={onClose}>{t(idioma, "common.cancelar")}</BotonSecundario>
+          <BotonPrincipal onClick={guardar} disabled={!limpio} style={{ flex: 1 }}>{t(idioma, "common.guardar")}</BotonPrincipal>
+        </div>
+      }
+    >
+      <label style={{ display: "block", margin: "4px 0 14px", fontFamily: FUENTE_TEXTO, fontSize: 13.5, fontWeight: 700 }}>
+        {t(idioma, "grupoModal.nombre")}
+        <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder={t(idioma, "grupoModal.nombrePlaceholder")} style={{ ...inputStyle, minHeight: 44, marginTop: 6, fontSize: 16 }} />
+      </label>
+      {nuevo && (
+        <>
+          <Opciones
+            etiqueta={t(idioma, "grupoModal.frecuencia")} valor={semanal} onCambio={setSemanal}
+            opciones={[[false, t(idioma, "platos.grupo.igual")], [true, t(idioma, "grupoModal.opcionSemanal")]]}
+          />
+          {!semanal && (
+            <Grupo sinCaja>
+              <FilaDato destacada titulo={t(idioma, "platos.ficha.cuantasVeces")} ayuda={t(idioma, "catalogo.cada2Semanas")}>
+                <MasMenos valor={veces} onCambio={setVeces} min={VECES_MIN} max={VECES_MAX} etiqueta={t(idioma, "platos.ficha.cuantasVeces")} idioma={idioma} />
+              </FilaDato>
+            </Grupo>
+          )}
+          <p style={{ margin: "10px 0 4px", fontFamily: FUENTE_TEXTO, fontSize: 12.5, lineHeight: 1.45, color: "var(--ink-soft)" }}>{t(idioma, "platos.grupo.sinPlatos")}</p>
+        </>
+      )}
+    </HojaInferior>
   );
 }
 

@@ -39,7 +39,7 @@ async function generarMenu(pagina, nombre) {
 // Cada icono: su carpeta (o ninguna), su nombre, el título de lo que abre y la barra que sale abajo.
 const ICONOS = [
   ["Nutrición", "Menús", "Menú completo", "Nutrición"], ["Nutrición", "¿Qué tengo?", "¿Qué tengo?", "Nutrición"], ["Nutrición", "Compra", "Compra", "Nutrición"],
-  ["Nutrición", "¿Qué cocino?", "¿Qué cocino?", "Nutrición"], ["Nutrición", "Platos", "Platos", "Nutrición"], ["Nutrición", "Combinaciones", "Combinaciones", "Nutrición"],
+  ["Nutrición", "¿Qué cocino?", "¿Qué cocino?", "Nutrición"], ["Nutrición", "Platos", "Tus platos", "Nutrición"], ["Nutrición", "Combinaciones", "Combinaciones", "Nutrición"],
   ["Nutrición", "Catálogo", "Catálogo", "Nutrición"],
   ["FitDraft", "Entrenar", "Entrenar", "FitDraft"], ["FitDraft", "Rutinas", "Rutinas", "FitDraft"], ["FitDraft", "Ejercicios", "Ejercicios", "FitDraft"],
   ["FitDraft", "Historial", "Historial", "FitDraft"], ["FitDraft", "Progreso", "Progreso", "FitDraft"],

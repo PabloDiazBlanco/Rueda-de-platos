@@ -27,7 +27,6 @@ import { opQuitarAlimentoConDespensa, opQuitarAlimentoDePlatos } from "despensa-
 export function useCatalogo(datos) {
   const [editing, setEditing] = useState(null); // { mode: 'new'|'edit', category, ingredient }
   const [confirmDelete, setConfirmDelete] = useState(null);
-  const [editingFrequency, setEditingFrequency] = useState(null);
   const [editingFood, setEditingFood] = useState(null);
   const [confirmDeleteFood, setConfirmDeleteFood] = useState(null);
   const [editingRule, setEditingRule] = useState(null);
@@ -111,7 +110,7 @@ export function useCatalogo(datos) {
   }
 
   return {
-    editing, setEditing, confirmDelete, setConfirmDelete, editingFrequency, setEditingFrequency,
+    editing, setEditing, confirmDelete, setConfirmDelete,
     editingFood, setEditingFood, confirmDeleteFood, setConfirmDeleteFood, editingRule, setEditingRule,
     confirmDeleteRule, setConfirmDeleteRule, editingGroup, setEditingGroup, confirmDeleteGroup, setConfirmDeleteGroup,
     upsertIngredient, deleteIngredient, upsertFood, deleteFood, upsertRule, deleteRule, updateBlock,

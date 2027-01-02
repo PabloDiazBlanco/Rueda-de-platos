@@ -547,11 +547,14 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
 - `cocina-dibujada.spec.mjs`: el rótulo de la vitro (cabe en los cinco idiomas en un móvil estrecho, y desaparece tras el primer uso) y el
   frutero, que abre «Añadir» con la fruta la primera.
 - `idiomas.spec.mjs`: un aparato en español estrena una cuenta en inglés (no sale antes en español), y sin conexión se pasa a euskera.
+- `platos.spec.mjs`: repartir los hidratos arrastrando un punto del plato y con − y +, que no se guarde con el dedo puesto, que se guarde al parar y al salir,
+  deshacer de uno en uno, añadir y quitar un plato; y una combinación: crearla, cambiar su nivel, deshacerlo y quitarla. Lo que comparten las que tocan Platos,
+  en `ayudas-platos.mjs`.
 - `grupos-catalogo.spec.mjs` (grupos del catálogo, pruebas 11-13): el primer plato cerrado crea el grupo; un grupo de
-  proteína con sus pesos, «Distinto cada semana» con su tabla, sus totales y el tope de 14, cambiar de frecuencia sin
+  proteína con sus pesos, «Distinto cada semana» con sus números, sus totales y el tope de 14, cambiar de frecuencia sin
   perder nada, y **el menú generado de punta a punta** (cuántas veces sale cada plato en cada semana, contado en los huecos
-  de `menu-v1`); borrar un grupo mientras el otro, sin conexión, le añade un plato; un editor abierto que no se pone al
-  día solo; guardar el editor de un grupo que el otro acaba de borrar.
+  de `menu-v1`); borrar un grupo mientras el otro, sin conexión, le añade un plato; un plato que llega con el grupo
+  desplegado; guardar la hoja de un plato de un grupo que el otro acaba de borrar.
 - `premium.spec.mjs` (lo premium, que a mano nunca se pudo probar en localhost): las pesadas desde los dos, una sin
   conexión (gana la apuntada más tarde), y la pausa del ciclo (S2b, prueba 2); «¿Qué cocino?» → «Guardar como plato
   cerrado» con la respuesta fija, en una cuenta sin grupo de cerrados (el plato lo crea, con el editor cambiando y

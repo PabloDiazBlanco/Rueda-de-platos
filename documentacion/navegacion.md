@@ -62,7 +62,7 @@ La app abre en el **inicio**, y todo lo demás se abre desde él:
 
 | Dónde está | Qué tiene | Barra de abajo |
 |---|---|---|
-| Carpeta Nutrición | Menús, ¿Qué tengo?, Compra (con «Limpieza y casa»), ¿Qué cocino?, Platos (macros y comidas especiales), Combinaciones y Catálogo | Menús, Compra, ¿Qué tengo?, Platos, Catálogo |
+| Carpeta Nutrición | Menús, ¿Qué tengo?, Compra (con «Limpieza y casa»), ¿Qué cocino?, Platos (la mesa puesta y sus nueve partes), Combinaciones y Catálogo | Menús, Compra, ¿Qué tengo?, Platos, Catálogo |
 | Carpeta FitDraft | Entrenar, Rutinas, Ejercicios, Historial y Progreso | Los mismos cinco |
 | Carpeta Cuerpo | Peso, Sueño y Pasos | Los mismos tres |
 | Icono Informes | Los del mes (Nutrición y Entreno, desde sus tarjetas), Cruzados y Constructor | Informes, Cruzados, Constructor |
@@ -318,7 +318,7 @@ el «?» de la cabecera.
 
 - **Cuál es la de cada una**, en `DESTINOS_NAV` (`explicacion`, una clave `explicacion.*`). La pinta `app.jsx`, entre la flecha y la pantalla: así el
   «?» y la nota no pueden dejar de casar, y ninguna pantalla sabe nada de esto. `validacion/explicaciones-pruebas.js` tiene la lista escrita a mano.
-- **Las que dicen lo mismo comparten la clave**, y quitada en una, quitada en todas: la de los porcentajes (hidratos, verduras, desayuno, media
+- **Las que dicen lo mismo comparten la clave**, y quitada en una, quitada en todas: la del reparto en % (hidratos, verduras, desayuno, media
   mañana y merienda) y la de los objetivos (Tus datos, y Objetivo y actividad).
 - **Dos sitios sin la cabecera del «?»** usan el mismo texto: bajo el fregadero (`ui/despensa/fregadero.jsx`, una ventana) sale la nota de Limpieza y
   casa, que es la misma lista; se quita igual, el foco va a la lista y vuelve con el «?» de esa pantalla. Y en el alta, el paso del reparto de

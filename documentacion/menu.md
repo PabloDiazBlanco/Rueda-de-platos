@@ -1,6 +1,6 @@
 # Menús: completo y simple
 
-Léelo antes de tocar `ui/menu/`, `ui/estado/menu.js`, `logica/menu-generador.js`, `seleccion.js`,
+Léelo antes de tocar `ui/menu/`, `ui/catalogo/` (abajo, «La pestaña Platos»), `logica/platos.js`, `ui/estado/menu.js`, `logica/menu-generador.js`, `seleccion.js`,
 `comida-calculo.js`, `comida-real.js`, `menu-fechas.js`, el preentreno o los grupos del catálogo (`logica/grupos.js`,
 `ui/catalogo/grupo.jsx`; abajo, «Grupos del catálogo»).
 
@@ -265,6 +265,50 @@ más es ya la versión 2 (la fecha del menú no lo ha necesitado: va dentro de c
   de puntos (solo en la imagen). Si la imagen pasaría de unos 16 millones de píxeles (lo que pinta como mucho
   un iPhone; con 1080 px de ancho, unos 15 500 de alto), se dibuja a escala para que salga igual.
 
+## La pestaña Platos
+
+Lo que puede salir en los menús (`ui/catalogo/`, menos `alimentos.jsx`, que es el Catálogo). Diseño en `local/ideas/menu-estetica/` (imágenes 34 y 42 a 46; no
+está en el repositorio).
+
+| Archivo | Qué es |
+|---|---|
+| `logica/platos.js` | Las cuentas, sin React: el reparto en %, los puntos del plato, las veces y la ficha de un plato |
+| `mesa.jsx` | La entrada (`config-root`): la mesa puesta, con la lista de la última parte tocada debajo, y Combinaciones y «¿Qué cocino?» |
+| `categoria.jsx` | Una parte por dentro: las que van en %, las proteínas y los especiales |
+| `plato-repartido.jsx` | El plato de cerca, con sus porciones y sus puntos |
+| `platos.jsx` | La hoja de un plato: crearlo, cambiarlo y quitarlo |
+| `grupo.jsx` | Un grupo desplegado en la lista, la hoja de crearlo y el aviso de borrarlo |
+| `reglas.jsx` | Combinaciones |
+| `guardado-solo.js` | `useGuardadoSolo`: lo que se guarda al parar, y «Deshacer» |
+| `piezas.jsx`, `dibujos.jsx`, `tema.js` | La fila, las opciones en fila y demás; el dibujo de cada plato; los colores de los dibujos |
+| `modales.jsx` | Qué hoja o qué aviso está abierto, para toda la app |
+
+- **Se llega tocando la mesa**: cada parte abre la suya, y los botones de arriba pasan de una a otra (`empezar`, no `entrar`: la flecha vuelve siempre a la mesa).
+  Las cuatro del plato van juntas y los desayunos, medias mañanas y meriendas, también. Tocar un plato en la lista de la mesa abre su hoja sin entrar.
+- **Las que van en %** (hidratos, verduras, grasas, desayunos, medias mañanas, meriendas y cerrados; `CON_REPARTO`) **siempre suman 100**. El menú nunca ha leído
+  `probabilidad` como un %, sino como un peso: la divide entre la suma de todas. Por eso se enseña la parte que le toca a cada uno de verdad (`partesDe`):
+  dos al 40 son 50 y 50. Al cambiar uno, los demás se ajustan en proporción (`repartir`); arrastrar un punto pasa de un vecino al otro (`moverPunto`).
+  **Por mirar no se escribe nada**: una cuenta cuyos números no sumaban 100 los conserva hasta que toca algo, y su menú sale igual antes y después. Al quitar
+  un plato tampoco se reescriben los demás, que se enseñan ya repartidos.
+- Los platos cerrados no llevan puntos, como en el diseño: solo − y +, con las veces del grupo encima.
+- **Por veces**: las proteínas y los especiales, siempre contados en las dos semanas. Uno «por semana» sube de dos en dos y se guarda por semana (`cantidadPara`);
+  de una cosa a otra se cambia en su hoja. El plato de las proteínas son las 28 comidas y cenas menos los cerrados: lo que no llenan las demás es de «La base»
+  o, sin base, un hueco, y lo dice. Si se ponen más de las que caben, también. Los especiales no llevan plato, porque no le quitan el sitio a nada.
+- **Se guarda solo** 600 ms después del último toque (o de levantar el dedo), al salir de la pantalla y al dejar la app en segundo plano. Solo se pierde si la
+  página se recarga o se cierra de golpe antes de eso. Un toque en + cambia
+  varios platos, y cada uno es una operación del motor: sin esa espera serían decenas en unos segundos. Los toques seguidos en el mismo plato parten todos de
+  lo que había al primero, para que los redondeos no tuerzan a los demás: subir uno a 95, parar y volver los deja como estaban.
+- **«Deshacer»** quita los cambios de uno en uno mientras se está en la pantalla. No deshace lo que se guarda en una hoja, y deja de ofrecerse si lo que
+  cambió ya no está como lo dejó (una hoja, otro aparato): devolver lo de antes mezclaría dos repartos. En Combinaciones, solo el último.
+- **El dedo en un punto del plato es del punto; en el resto, baja la página.** Lo hace un `touchstart` no pasivo en el `<svg>`: `touch-action: none` en una pieza
+  de dentro no hace efecto en Chromium. Una prueba con el ratón no lo ve: `platos.spec.mjs` lo mira con toques.
+- **El orden de la lista** se decide al entrar, de más a menos, y no cambia mientras se está: la fila se iría de debajo del dedo.
+- **La hoja de un plato** se guarda con «Listo», y manda solo lo cambiado desde que se abrió. Cambiar ahí su % ajusta también a los demás
+  (`ajusteDeLosDemas`), con una operación por plato. Uno nuevo entra a partes iguales con los que hay. «Quitar» pregunta encima de la hoja.
+- **Combinaciones**: Nunca, Menos, Bastante y Siempre son los niveles `nula`, `baja`, `alta` y `maxima` de siempre (`ruleLevel.*`). «Siempre» es siempre que
+  se pueda.
+- Con dos aparatos repartiendo lo mismo a la vez, cada `probabilidad` gana por su hora y lo guardado puede no sumar 100; lo que se enseña, sí.
+
 ## Borrar un alimento que está en un plato
 
 Un desayuno, una media mañana, una merienda o un plato cerrado llevan su `composicion`. Al borrar un alimento que está en alguna,
@@ -286,7 +330,7 @@ antiguos sin `antes` se calculan con el plato de ahora y van por la posición. U
 tocaron **antes** de marcarla y se dejaron como estaban (− y luego +), no se distingue de haberlas tocado después, y se vuelve a calcular.
 
 **Los platos a los que ya les falta uno** (de cuando se borraba sin preguntar) no se arreglan solos: no se sabe qué era. Dicen «Falta un
-alimento» en su tarjeta, en su editor, en el detalle de la comida, al compartir y en las dos listas de la compra, que además dicen en qué platos
+alimento» en su fila, en su hoja, en el detalle de la comida, al compartir y en las dos listas de la compra, que además dicen en qué platos
 (`filasSinAlimento`, `nombreDeLoQueFalta`). Nunca se enseña el identificador. Sus calorías son las del resto. Tachar esa fila
 de la compra no mete nada en la despensa.
 
@@ -297,33 +341,24 @@ Un grupo (`blocks[]` de `data-v1`) reúne platos que se reparten juntos; sus pla
 igual. El diseño, con sus tres rondas de revisión y las decisiones de Pablo (D1-D10), está en
 `local/auditoria-2026-11/14-grupos-del-catalogo.md` (no está en el repositorio).
 
-- **Platos cerrados** (Platos → Comidas especiales → Platos cerrados): un solo grupo por cuenta, el que lee el
-  generador (el primero con `category: "cerrado"`). Se crea solo con el primer plato, desde «Añadir plato cerrado» o desde
+- **Platos cerrados** (Platos → Cerrados): un solo grupo por cuenta, el que lee el
+  generador (el primero con `category: "cerrado"`). Se crea solo con el primer plato, desde «Añadir» o desde
   «¿Qué cocino?» → «Guardar como plato cerrado», con 1 vez cada 2 semanas y el id fijo `b_cerrados`, sin `name` (la
   pantalla dice siempre «Platos cerrados» en el idioma de la app, también en el de Pablo, que lo guarda en español: D9).
-  Sus veces se cambian con el lápiz de siempre (`FrequencyModal`). No se borra (D7): vacío, no hace nada en el menú. Su
-  tarjeta no lleva papelera ni «Añadir al grupo» (está el botón de la pantalla, D2). Su línea dice que cada vez se sortea uno por
-  su porcentaje, procurando no repetir (el de la última vez y los que ya han salido, mientras quede otro).
-- **Grupos de proteína** (Platos → Macros → Proteínas): «Crear grupo» abre el editor (`ui/catalogo/grupo.jsx`):
-  nombre y frecuencia, «Un número de veces cada 2 semanas» (`cicloFrecuencia`, de 1 a 28) o «Distinto cada semana»
-  (`weeklyPattern`). Empieza con 2 veces y sin platos (D5, D10); los platos se le añaden desde su tarjeta, «Añadir al
-  grupo» (D1: no se mueve a un grupo una proteína que ya existe). El lápiz de la tarjeta abre el mismo editor, con una
-  tabla de sus platos: su peso, o sus números de «Una semana» y «La otra» (y una sola línea: «La app sortea cuál de las
-  dos semanas va primero»). La papelera borra el grupo **y sus platos**, después de un aviso que los nombra. Las filas
-  de la tabla son los platos del grupo al abrir el editor: uno que otro aparato añade mientras está abierto sale la
-  próxima vez, y lo cambiado en uno que el otro ha borrado (o en un grupo borrado) se descarta al guardar con el aviso
-  de D-R4-2.
-- **El editor de un plato del grupo** (el de siempre) pide su peso o sus dos números. Un plato nuevo lleva siempre peso
-  1 y 1 y 1 (D6), se vean o no; uno que ya los tenía los conserva aunque no se enseñen. Un peso que se ve y se deja
-  vacío es 0 (lo que enseña la tarjeta), salvo en un plato que ya venía sin peso, que se queda sin él (en los dos
-  editores). Con «Distinto cada semana», el total de cada semana del grupo no pasa de 14 (comida y cena de los 7 días:
-  `TOPE_SEMANA`), en los dos editores.
-- **La tarjeta**: «Grupo · 4× cada 2 semanas» o «Grupo · distinto cada semana»; cada plato con «peso 3» o «2 y 1» («—» si
-  le faltan; nunca un %: con 1 vez y dos platos alternan, pese lo que pese cada uno, D3); y una línea que dice lo que hace
-  el menú (`lineaDelGrupo`): con 2 veces o más, se sortea por peso; con 1, sale uno por peso sin repetir el de la vez
-  anterior; con patrón, la del sorteo de semanas; y si a algún plato le faltan sus números, que el grupo sale sus veces
-  hasta ponerlos. **Ningún grupo enseña ya su `distribucion`** (D4): las de Pablo se quedaban mal en cuanto cambiaba algo
-  del grupo; se conservan guardadas y salen en «Descargar mis datos».
+  Sus veces, encima del plato. No se borra (D7): vacío, no hace nada en el menú. Cada vez se sortea uno por
+  su porcentaje, procurando no repetir (el de la última vez y los que ya han salido, mientras quede otro): lo dice la nota de la pantalla.
+- **Grupos de proteína** (Platos → Proteínas): «Crear grupo» abre una hoja con el nombre, las veces (de 1 a 28; `cicloFrecuencia`) y cómo sale, «Igual siempre»
+  o «Distinto cada semana» (`weeklyPattern`). Empieza con 2 veces y sin platos (D5, D10), ya desplegado. Es una fila más de la lista; **al tocarla se despliega** y ahí
+  está todo: cómo sale, el número de cada plato, «Añadir al grupo» (D1: no se mueve a un grupo una proteína que ya existe), cambiar el nombre y borrarlo **con sus
+  platos**, después de un aviso que los nombra. Lo de dentro se guarda solo, campo a campo: un plato que otro aparato añade sale al momento.
+- **El número de cada plato**: su peso o, con «Distinto cada semana», sus veces de «Una semana» y «La otra». Cambiar de una cosa a otra no borra nada: lo que no se
+  ve se conserva. Un plato nuevo lleva siempre peso 1 y 1 y 1 (D6), se vean o no. Un peso que falta se enseña como 0, que es lo que cuenta el sorteo, y no se
+  escribe mientras no se toque. A uno sin sus dos números le salen en blanco; al tocar uno, el otro queda en 0, a la vista. Con «Distinto cada semana», el + se
+  para cuando el grupo llega a 14 esa semana (comida y cena de los 7 días: `topesDeSemana`).
+- **La línea de dentro** dice lo que hace el menú: «De cada 3 veces que toca», si los pesos se pueden leer así (`deCadaCuantas`: dos platos o más, pesos enteros y
+  más de 1 vez); si no, la de `lineaDelGrupo` (con 1 vez sale uno por peso sin repetir el de la vez anterior; con patrón, el sorteo de las semanas; y si a algún
+  plato le faltan sus números, que el grupo sale sus veces hasta ponerlos). Nunca un %: con 1 vez y dos platos alternan, pese lo que pese cada uno (D3).
+  **Ningún grupo enseña ya su `distribucion`** (D4): se conservan guardadas y salen en «Descargar mis datos».
 
 **Por qué los números van en cada plato** (`vecesSemanas: [una semana, la otra]`, `logica/grupos.js`). El patrón del grupo
 guarda los números por posición (`weeklyPattern[s].counts[i]`, el plato i-ésimo del grupo en el orden de `ingredients`) y
@@ -390,10 +425,9 @@ lo pasó a «X veces» no vuelve a poner el patrón.
   veces seguidas (aparcado a propósito; `local/diagnostico-2026-10/07-datos-y-deuda.md`, B2).
 - Grupos (apuntado para Pablo, fuera del diseño 14): «Repetir el cuestionario» sustituye todos los platos del catálogo,
   también los de los grupos y los cerrados, y deja los grupos vacíos; las reglas de combinación que nombran un plato
-  borrado (suelto o de un grupo borrado) se quedan apuntando a él; el % de cada plato cerrado es el que se escribe, no su
-  parte real (el primero de una cuenta nueva sale «25 %» y sale siempre); y un grupo «Distinto cada semana» con todos sus
-  números a 0 se puede guardar, no sale nunca y su tarjeta sigue diciendo la línea del sorteo (pedir al menos 1, o una
-  línea propia, sería un texto nuevo).
+  borrado (suelto o de un grupo borrado) se quedan apuntando a él (salen como «(alimento eliminado)», y se pueden quitar de la combinación);
+  y un grupo «Distinto cada semana» con todos sus números a 0 se puede guardar, no sale nunca y sigue diciendo la línea del sorteo.
+- Especiales: el menú solo usa el primero (`menu-generador.js`, paso 5). Se pueden añadir más, y la pantalla no lo avisa.
 - Menús con dos aparatos (S4a): un menú generado que pierde contra otro más nuevo no queda en el historial (D1); la lista
   de la compra que viene dentro de `generarMenu` no se reinicia si hay un reinicio más nuevo de una cola de antes de S4
   (`reiniciarLista`); y **una copia de la app de antes de S4** (abierta desde antes de subirlo) sigue guardando el menú y el
