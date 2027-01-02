@@ -39,7 +39,7 @@ export function columnasDe(campos, tipo, ajustes, { pareja = false, lados = null
 }
 
 // Valor guardado → texto del campo, en la unidad de pantalla.
-function aTexto(campo, valor, tipo, ajustes, idioma) {
+export function aTexto(campo, valor, tipo, ajustes, idioma) {
   if (valor === null || valor === undefined || valor === "") return "";
   let v = valor;
   if (campo === "kg") v = pesoAPantalla(valor, ajustes.unidadPeso);

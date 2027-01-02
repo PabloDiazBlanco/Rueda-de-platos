@@ -1,299 +1,269 @@
 // ---------- ui/entreno/editor-rutina.jsx ----------
-// Editor de una rutina (destino `entreno-rutina`, con `params: { id }`; id null = nueva): nombre,
-// ejercicios en orden (añadir con el selector, quitar, subir y bajar), y por ejercicio sus series de
-// plantilla (tipo, kilos y repeticiones), su descanso y una nota. Se edita una copia y solo se guarda al
-// pulsar «Guardar», para poder salir sin tocar nada.
-// El descanso es de cada ejercicio (G3, 25-oct-2026): al añadirlo entra con el de su ficha o el de los
-// ajustes, y se cambia con el botón del reloj de su tarjeta (BotonDescanso / HojaDescanso).
-// Superseries (G11): entre dos tarjetas, «Superserie con el siguiente» los une (o suma el siguiente al
-// grupo); dentro de un grupo, «Separar» saca al ejercicio. Los del grupo llevan una franja mostaza.
-// Desde el 27-oct-2026 cada tarjeta tiene su ⋮ (como en el entreno en curso): subir, bajar, «Superserie
-// con…» (eligiendo el otro, esté donde esté), sacar de la superserie y quitar.
+// Editor de una rutina (destino `entreno-rutina`, con `params: { id }`; id null = nueva). Cada ejercicio es una fila plegada (ui/entreno/ejercicio-rutina.jsx):
+// se toca para ver sus series y su descanso, y lo demás (subir, bajar, la nota, la superserie, quitarlo) está en su ⋮. El nombre y la carpeta, que casi nunca
+// se tocan, en el ⋮ de la rutina; en una nueva, el nombre sale a la vista, porque hay que ponerlo. «Ejercicio» y «Guardar» no se mueven de abajo.
+// Se edita una copia y solo se guarda al pulsar «Guardar», para poder salir sin tocar nada.
+// El descanso es de cada ejercicio (G3, 25-oct-2026): al añadirlo entra con el de su ficha o el de los ajustes.
+// Superseries (G11): «Superserie con…» elige el otro, esté donde esté, y «Sacar de la superserie» lo deshace.
 // Añadir ejercicios abre el gimnasio dibujado (bloque FitDraft, 26-oct-2026; ui/entreno/mapa-rutina.jsx): la
 // rutina se ve como una ruta con sus paradas; desde ahí, «Buscar» abre el selector de siempre.
-import React, { useState } from "react";
-import { Plus, ArrowUp, ArrowDown, X, Link2, Link2Off, MoreVertical, Trash2 } from "lucide-react";
+import React, { useRef, useState } from "react";
+import { Plus, ArrowUp, ArrowDown, Link2, Link2Off, MoreVertical, StickyNote, Trash2 } from "lucide-react";
 import { t } from "i18n";
-import { camposDeTipo, TIPOS_SERIE, LETRA_SERIE } from "entreno-ejercicios";
-import { grupoDe, unirSuperserie, separarSuperserie, superserieCon } from "entreno-sesion";
-import { Field, inputStyle } from "../comun/modal.jsx";
-import { FUENTE_TEXTO, FUENTE_TITULOS, FUENTE_MONO } from "../estilos.js";
+import { conIdsDePantalla, grupoDe, separarSuperserie, sinIdsDePantalla, superserieCon } from "entreno-sesion";
+import { inputStyle } from "../comun/modal.jsx";
+import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
 import { useSinGuardar } from "../comun/a-medias.js";
-import { BotonPrincipal, BotonTexto, TextoSuave, nombreDe, pesoAPantalla, formatoNumero, HojaInferior, OpcionHoja } from "./comun.jsx";
+import { ALTO_BARRA, useEscribiendo } from "../marco/barra-inferior.jsx";
+import { BotonPrincipal, BotonSecundario, TextoSuave, nombreDe, HojaInferior, OpcionHoja } from "./comun.jsx";
+import { EjercicioRutina } from "./ejercicio-rutina.jsx";
 import { HojaSuperserieCon } from "./superserie.jsx";
 import { SelectorEjercicio } from "./selector-ejercicio.jsx";
-import { COLOR_SERIE, deTexto, unidadTiempo } from "./fila-serie.jsx";
-import { BotonDescanso, HojaDescanso } from "./descanso.jsx";
+import { HojaTipoSerie } from "./fila-serie.jsx";
+import { HojaDescanso } from "./descanso.jsx";
 import { CapaMapaRutina } from "./mapa-rutina.jsx";
+import { ALTO_PASTILLA } from "./pastilla.jsx";
 
-function rutinaNueva() {
-  return { id: null, nombre: "", ejercicios: [] };
+const copiar = (x) => JSON.parse(JSON.stringify(x));
+const rutinasDe = (entreno) => (entreno.catalogo && entreno.catalogo.rutinas) || [];
+const TRES_SERIES = [{ tipo: "normal" }, { tipo: "normal" }, { tipo: "normal" }];
+
+// Cada ejercicio nuevo empieza con lo de la última vez (si lo hay) o con tres series normales.
+function nuevoEjercicio(entreno, ejercicioId) {
+  const anterior = entreno.anteriorDe(ejercicioId);
+  const series = anterior.length
+    ? anterior.map((a) => ({ tipo: a.tipo || "normal", kg: a.kg ?? null, reps: a.reps ?? null, seg: a.seg ?? null, km: a.km ?? null }))
+    : copiar(TRES_SERIES);
+  return { ejercicioId, descansoSeg: entreno.descansoInicial(ejercicioId), nota: "", series };
 }
 
-// Campo de un valor de plantilla (kilos, repeticiones...) con su propio texto mientras se teclea.
-function CampoPlantilla({ campo, valor, tipo, ajustes, idioma, onCambio, etiqueta }) {
-  const inicial = valor === null || valor === undefined ? "" : campo === "kg" ? formatoNumero(pesoAPantalla(valor, ajustes.unidadPeso), idioma) : campo === "seg" && unidadTiempo(tipo) === "min" ? formatoNumero(valor / 60, idioma) : String(valor);
-  const [texto, setTexto] = useState(inicial);
+// La rutina que se edita y todo lo que se le puede hacer. Por dentro, cada ejercicio y cada serie llevan un `idPantalla` (logica/entreno-sesion.js):
+// dice cuál está abierto y a cuál pertenece cada casilla aunque se muevan o se quiten otros. No se guarda: `limpia` es la rutina sin ellos.
+function useRutina(existente) {
+  const [rutina, setRutina] = useState(() => conIdsDePantalla(existente ? copiar(existente) : { id: null, nombre: "", ejercicios: [] }));
+  const conEjercicios = (fn) => setRutina((r) => conIdsDePantalla({ ...r, ejercicios: fn(r.ejercicios) }));
+  const cambiar = (id, fn) => conEjercicios((lista) => lista.map((re) => (re.idPantalla === id ? { ...re, ...fn(re) } : re)));
+  const cambiarSeries = (id, fn) => cambiar(id, (re) => ({ series: fn(re.series) }));
+  return {
+    rutina, limpia: sinIdsDePantalla(rutina), conEjercicios, cambiar,
+    poner: (cambios) => setRutina((r) => ({ ...r, ...cambios })),
+    quitar: (id) => conEjercicios((lista) => lista.filter((re) => re.idPantalla !== id)),
+    mover: (i, delta) => conEjercicios((lista) => {
+      const otra = [...lista];
+      [otra[i], otra[i + delta]] = [otra[i + delta], otra[i]];
+      return otra;
+    }),
+    // Una serie más, como la última; sin su `idPantalla`, para que se le ponga el suyo.
+    anadirSerie: (id) => cambiarSeries(id, (series) => [...series, { ...(series[series.length - 1] || {}), tipo: "normal", idPantalla: undefined }]),
+    quitarSerie: (id, serie) => cambiarSeries(id, (series) => series.filter((s) => s.idPantalla !== serie)),
+    cambiarSerie: (id, serie, cambios) => cambiarSeries(id, (series) => series.map((s) => (s.idPantalla === serie ? { ...s, ...cambios } : s))),
+  };
+}
+
+const ROTULO = { display: "block", marginBottom: 5, fontFamily: FUENTE_TEXTO, fontSize: 13, fontWeight: 700, color: "var(--ink-soft)" };
+const CASILLA = { ...inputStyle, minHeight: 48, borderRadius: 12, fontSize: 16, scrollMarginBottom: 100 };
+
+function CampoNombre({ caja, nombre, error, onCambio, idioma }) {
   return (
-    <input
-      value={texto}
-      inputMode={campo === "reps" ? "numeric" : "decimal"}
-      aria-label={etiqueta}
-      placeholder={etiqueta}
-      onFocus={(e) => e.target.select()}
-      onChange={(e) => {
-        setTexto(e.target.value);
-        const v = deTexto(campo, e.target.value, tipo, ajustes);
-        if (v !== undefined) onCambio(v);
-      }}
-      style={{ ...inputStyle, height: 40, textAlign: "center", fontFamily: FUENTE_MONO, fontSize: 15, padding: "0 4px" }}
+    <div style={{ flex: 1, minWidth: 0 }}>
+      <label>
+        <span style={ROTULO}>{t(idioma, "entreno.rutinas.nombre")}</span>
+        <input ref={caja} value={nombre} onChange={(e) => onCambio(e.target.value)} aria-invalid={error || undefined} placeholder={t(idioma, "entreno.rutinas.nombrePlaceholder")} style={CASILLA} />
+      </label>
+      {error && <div role="alert"><TextoSuave style={{ color: "var(--rust)", marginTop: 4 }}>{t(idioma, "entreno.rutinas.nombreObligatorio")}</TextoSuave></div>}
+    </div>
+  );
+}
+
+// La carpeta (opcional C11) solo agrupa las rutinas en su lista; se elige entre las que ya hay o se escribe una nueva.
+function CampoCarpeta({ carpeta, entreno, onCambio, idioma }) {
+  const carpetas = [...new Set(rutinasDe(entreno).map((r) => (r.carpeta || "").trim()).filter(Boolean))];
+  return (
+    <label style={{ display: "block", margin: "14px 0 4px" }}>
+      <span style={ROTULO}>{t(idioma, "entreno.rutinas.carpeta")}</span>
+      <input value={carpeta || ""} onChange={(e) => onCambio(e.target.value)} list="carpetas-rutinas" placeholder={t(idioma, "entreno.rutinas.carpetaPlaceholder")} style={CASILLA} />
+      <datalist id="carpetas-rutinas">{carpetas.map((c) => <option key={c} value={c} />)}</datalist>
+    </label>
+  );
+}
+
+// Arriba, el nombre de la rutina y su ⋮. En una nueva, el nombre es la casilla donde se escribe.
+function Arriba({ existente, rutina, campoNombre, onMenu, idioma }) {
+  return (
+    <div style={{ display: "flex", alignItems: existente ? "center" : "flex-start", gap: 6, marginBottom: 14 }}>
+      {existente
+        ? <h2 style={{ flex: 1, minWidth: 0, margin: 0, fontFamily: FUENTE_TITULOS, fontWeight: 400, fontSize: 24, lineHeight: 1.2, color: "var(--green-dark)", overflowWrap: "anywhere" }}>{rutina.nombre.trim() || t(idioma, "entreno.rutinas.nombre")}</h2>
+        : campoNombre}
+      <button
+        type="button" onClick={onMenu} aria-label={t(idioma, "entreno.rutinas.opciones")}
+        style={{ display: "grid", placeItems: "center", flexShrink: 0, width: 44, height: 44, marginTop: existente ? 0 : 24, padding: 0, border: "none", background: "none", color: "var(--green-dark)" }}
+      >
+        <MoreVertical size={22} aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
+// «Ejercicio» y «Guardar», quietos abajo: la barra (y la pastilla de un entreno a medias) flotan encima de su franja. Mientras se escribe se
+// esconden ellas, y la franja se encoge. El hueco de la página, para que el último ejercicio no quede debajo.
+function Pie({ entreno, onAnadir, onGuardar, idioma }) {
+  const escribiendo = useEscribiendo();
+  const debajo = escribiendo ? 10 : ALTO_BARRA + (entreno.borrador ? ALTO_PASTILLA : 0);
+  return (
+    <>
+      <div style={{ height: 70 }} />
+      <div style={{ position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 19, padding: `10px var(--margen) calc(${debajo}px + env(safe-area-inset-bottom))`, borderTop: "1px solid var(--line)", background: "var(--card)" }}>
+        <div style={{ display: "flex", gap: 10, maxWidth: 720, margin: "0 auto" }}>
+          <BotonSecundario onClick={onAnadir} aria-label={t(idioma, "entreno.sesion.anadirEjercicio")} style={{ flex: 1, minHeight: 48, borderColor: "var(--green)", borderRadius: 14, fontSize: 15 }}>
+            <Plus size={16} strokeWidth={3} aria-hidden="true" /> {t(idioma, "entreno.rutinas.ejercicio")}
+          </BotonSecundario>
+          <BotonPrincipal onClick={onGuardar} style={{ flex: 1, borderRadius: 14 }}>{t(idioma, "common.guardar")}</BotonPrincipal>
+        </div>
+      </div>
+    </>
+  );
+}
+
+// El ⋮ de un ejercicio: lo que se hace de vez en cuando. `onHoja(tipo)` pasa a otra hoja.
+function MenuEjercicio({ edicion, re, i, titulo, onHoja, onCerrar, idioma }) {
+  const { rutina, mover, quitar, conEjercicios } = edicion;
+  const y = (fn) => () => { fn(); onCerrar(); };
+  return (
+    <HojaInferior titulo={titulo} onCerrar={onCerrar} idioma={idioma}>
+      {i > 0 && <OpcionHoja icono={ArrowUp} onClick={y(() => mover(i, -1))}>{t(idioma, "entreno.rutinas.subir")}</OpcionHoja>}
+      {i < rutina.ejercicios.length - 1 && <OpcionHoja icono={ArrowDown} onClick={y(() => mover(i, 1))}>{t(idioma, "entreno.rutinas.bajar")}</OpcionHoja>}
+      <OpcionHoja icono={StickyNote} onClick={() => onHoja("nota")} detalle={re.nota || null}>{t(idioma, "entreno.rutinas.nota")}</OpcionHoja>
+      {rutina.ejercicios.length > 1 && <OpcionHoja icono={Link2} onClick={() => onHoja("superserie")}>{t(idioma, "entreno.superserie.con")}</OpcionHoja>}
+      {grupoDe(rutina.ejercicios, i) && <OpcionHoja icono={Link2Off} onClick={y(() => conEjercicios((lista) => separarSuperserie(lista, i)))}>{t(idioma, "entreno.superserie.separar")}</OpcionHoja>}
+      <OpcionHoja icono={Trash2} peligro onClick={y(() => quitar(re.idPantalla))}>{t(idioma, "entreno.rutinas.quitar")}</OpcionHoja>
+    </HojaInferior>
+  );
+}
+
+// La hoja abierta de un ejercicio, si hay una. Lo que se cambia en ellas va a la copia que se edita, así que cerrarlas no pierde nada.
+function HojaDelEjercicio({ hoja, setHoja, edicion, entreno, idioma }) {
+  const { rutina, cambiar, cambiarSerie, quitarSerie, conEjercicios } = edicion;
+  const i = rutina.ejercicios.findIndex((re) => re.idPantalla === hoja.id);
+  const re = rutina.ejercicios[i];
+  if (!re) return null;
+  const onCerrar = () => setHoja(null);
+  const comun = { titulo: nombreDe(entreno, re.ejercicioId, idioma), onCerrar, idioma };
+  if (hoja.tipo === "menu") return <MenuEjercicio {...comun} edicion={edicion} re={re} i={i} onHoja={(tipo) => setHoja({ tipo, id: hoja.id })} />;
+  if (hoja.tipo === "nota") {
+    return (
+      <HojaInferior {...comun} pie={<BotonPrincipal onClick={onCerrar}>{t(idioma, "entreno.descanso.listo")}</BotonPrincipal>}>
+        <label>
+          <span style={ROTULO}>{t(idioma, "entreno.rutinas.nota")}</span>
+          <input value={re.nota || ""} onChange={(e) => cambiar(hoja.id, () => ({ nota: e.target.value }))} placeholder={t(idioma, "entreno.rutinas.notaPlaceholder")} style={CASILLA} />
+        </label>
+      </HojaInferior>
+    );
+  }
+  if (hoja.tipo === "descanso") {
+    return (
+      <HojaDescanso
+        {...comun} segundos={re.descansoSeg ?? entreno.descansoInicial(re.ejercicioId)} ayuda={t(idioma, "entreno.descanso.ayudaRutina")}
+        onElegir={(descansoSeg) => cambiar(hoja.id, () => ({ descansoSeg }))}
+      />
+    );
+  }
+  if (hoja.tipo === "superserie") {
+    return (
+      <HojaSuperserieCon
+        lista={rutina.ejercicios} indice={i} nombre={(otro) => nombreDe(entreno, otro.ejercicioId, idioma)} onCerrar={onCerrar} idioma={idioma}
+        onElegir={(k) => { conEjercicios((lista) => superserieCon(lista, i, k)); onCerrar(); }}
+      />
+    );
+  }
+  const serie = re.series.find((s) => s.idPantalla === hoja.serie);
+  return serie ? (
+    <HojaTipoSerie
+      serie={serie} onCerrar={onCerrar} idioma={idioma}
+      onElegir={(tipo) => { cambiarSerie(hoja.id, hoja.serie, { tipo }); onCerrar(); }}
+      onQuitar={() => { quitarSerie(hoja.id, hoja.serie); onCerrar(); }}
+    />
+  ) : null;
+}
+
+// Añadir ejercicios: el gimnasio dibujado y, desde él, el selector con buscador.
+function Anadir({ que, setQue, edicion, entreno, idioma }) {
+  const { rutina, conEjercicios } = edicion;
+  const anadir = (ids) => conEjercicios((lista) => [...lista, ...ids.map((id) => nuevoEjercicio(entreno, id))]);
+  if (que === "selector") return <SelectorEjercicio entreno={entreno} idioma={idioma} onCerrar={() => setQue("mapa")} onElegir={(ids) => { anadir(ids); setQue("mapa"); }} />;
+  return (
+    <CapaMapaRutina
+      entreno={entreno} idioma={idioma} ejercicioIds={rutina.ejercicios.map((e) => e.ejercicioId)}
+      onAnadir={(id) => anadir([id])}
+      // Desde el mapa, «✓» quita la última vez que sale ese ejercicio en la rutina.
+      onQuitar={(id) => conEjercicios((lista) => {
+        const ultimo = lista.map((e) => e.ejercicioId).lastIndexOf(id);
+        return lista.filter((_, k) => k !== ultimo);
+      })}
+      onBuscar={() => setQue("selector")}
+      onCerrar={() => setQue(null)}
     />
   );
 }
 
 export function EditorRutinaView({ entreno, idioma, volverA, params }) {
-  const id = params && params.id;
-  const existente = id ? ((entreno.catalogo && entreno.catalogo.rutinas) || []).find((r) => r.id === id) : null;
-  const [rutina, setRutina] = useState(() => (existente ? JSON.parse(JSON.stringify(existente)) : rutinaNueva()));
   // La rutina tal como estaba al abrir el editor (R4, S3b): al guardar se manda solo lo cambiado desde ella, aunque entretanto
   // otro aparato la haya cambiado en otras cosas. Null si se abrió para crear.
-  const [antes] = useState(() => (existente ? JSON.parse(JSON.stringify(existente)) : null));
-  const [selector, setSelector] = useState(false);
-  const [mapa, setMapa] = useState(false);
-  const [descanso, setDescanso] = useState(null); // índice del ejercicio cuyo descanso se está eligiendo
-  const [menu, setMenu] = useState(null); // índice del ejercicio con el ⋮ abierto
-  const [superserieDe, setSuperserieDe] = useState(null); // índice del que busca pareja de superserie
-  const [error, setError] = useState("");
-  useSinGuardar(rutina); // al guardar se sale de aquí
-  const ajustes = entreno.ajustes;
-
-  const cambiarEjercicio = (i, fn) => setRutina((r) => ({ ...r, ejercicios: r.ejercicios.map((re, k) => (k === i ? fn(re) : re)) }));
-  const cambiarSerie = (i, j, cambios) => cambiarEjercicio(i, (re) => ({ ...re, series: re.series.map((sr, k) => (k === j ? { ...sr, ...cambios } : sr)) }));
-  function mover(i, delta) {
-    setRutina((r) => {
-      const l = [...r.ejercicios];
-      const j = i + delta;
-      if (j < 0 || j >= l.length) return r;
-      [l[i], l[j]] = [l[j], l[i]];
-      return { ...r, ejercicios: l };
-    });
-  }
-
-  // Cada ejercicio nuevo empieza con lo de la última vez (si lo hay) o con tres series normales.
-  function nuevoEjercicio(eid) {
-    const anterior = entreno.anteriorDe(eid);
-    const series = anterior.length
-      ? anterior.map((a) => ({ tipo: a.tipo || "normal", kg: a.kg ?? null, reps: a.reps ?? null, seg: a.seg ?? null, km: a.km ?? null }))
-      : [{ tipo: "normal" }, { tipo: "normal" }, { tipo: "normal" }];
-    return { ejercicioId: eid, descansoSeg: entreno.descansoInicial(eid), nota: "", series };
-  }
-  // Desde el mapa, «✓» quita la última vez que sale ese ejercicio en la rutina.
-  function quitarUltimo(eid) {
-    setRutina((r) => {
-      const i = r.ejercicios.map((e) => e.ejercicioId).lastIndexOf(eid);
-      return i < 0 ? r : { ...r, ejercicios: r.ejercicios.filter((_, k) => k !== i) };
-    });
-  }
+  const [antes] = useState(() => {
+    const r = params && params.id && rutinasDe(entreno).find((x) => x.id === params.id);
+    return r ? copiar(r) : null;
+  });
+  const edicion = useRutina(antes);
+  const { rutina, limpia, poner } = edicion;
+  const [abiertos, setAbiertos] = useState({}); // por idPantalla; al entrar, todo plegado
+  const [hoja, setHoja] = useState(null); // { tipo: "menu" | "nota" | "descanso" | "superserie" | "serie", id, serie? } | { tipo: "rutina" }
+  const [anadiendo, setAnadiendo] = useState(null); // "mapa" | "selector"
+  const [sinNombre, setSinNombre] = useState(false);
+  const cajaNombre = useRef(null);
+  useSinGuardar(limpia); // al guardar se sale de aquí
 
   function guardar() {
-    if (!rutina.nombre.trim()) {
-      setError(t(idioma, "entreno.rutinas.nombreObligatorio"));
+    const nombre = rutina.nombre.trim();
+    if (!nombre) {
+      setSinNombre(true);
+      if (antes) setHoja({ tipo: "rutina" });
+      else cajaNombre.current.focus();
       return;
     }
-    entreno.guardarRutina({ ...rutina, nombre: rutina.nombre.trim(), carpeta: (rutina.carpeta || "").trim() || null }, antes);
+    entreno.guardarRutina({ ...limpia, nombre, carpeta: (rutina.carpeta || "").trim() || null }, antes);
     volverA("entreno-rutinas");
   }
 
+  const campoNombre = <CampoNombre caja={cajaNombre} nombre={rutina.nombre} error={sinNombre} onCambio={(nombre) => { poner({ nombre }); setSinNombre(false); }} idioma={idioma} />;
   return (
     <div>
-      <h2 style={{ fontFamily: FUENTE_TITULOS, fontWeight: 400, fontSize: 21, color: "var(--green-dark)", margin: "0 0 12px" }}>
-        {t(idioma, existente ? "entreno.rutinas.editarTitulo" : "entreno.rutinas.nueva")}
-      </h2>
-
-      <Field label={t(idioma, "entreno.rutinas.nombre")}>
-        <input
-          value={rutina.nombre}
-          onChange={(e) => { setRutina({ ...rutina, nombre: e.target.value }); setError(""); }}
-          placeholder={t(idioma, "entreno.rutinas.nombrePlaceholder")}
-          style={{ ...inputStyle, minHeight: 44, fontSize: 16 }}
-        />
-        {error && <TextoSuave style={{ color: "var(--rust)", marginTop: 4 }}>{error}</TextoSuave>}
-      </Field>
-
-      {/* Carpeta (opcional C11): solo agrupa las rutinas en su lista; se elige entre las que ya hay o se
-          escribe una nueva. */}
-      <Field label={t(idioma, "entreno.rutinas.carpeta")}>
-        <input
-          value={rutina.carpeta || ""}
-          onChange={(e) => setRutina({ ...rutina, carpeta: e.target.value })}
-          list="carpetas-rutinas"
-          placeholder={t(idioma, "entreno.rutinas.carpetaPlaceholder")}
-          style={{ ...inputStyle, minHeight: 44, fontSize: 16 }}
-        />
-        <datalist id="carpetas-rutinas">
-          {[...new Set(((entreno.catalogo && entreno.catalogo.rutinas) || []).map((r) => (r.carpeta || "").trim()).filter(Boolean))].map((c) => <option key={c} value={c} />)}
-        </datalist>
-      </Field>
-
+      <Arriba existente={!!antes} rutina={rutina} campoNombre={campoNombre} onMenu={() => setHoja({ tipo: "rutina" })} idioma={idioma} />
       {!rutina.ejercicios.length && <TextoSuave style={{ margin: "8px 0 12px" }}>{t(idioma, "entreno.rutinas.anadeEjercicios")}</TextoSuave>}
-
       {rutina.ejercicios.map((re, i) => {
-        const tipo = (entreno.ejercicioDe(re.ejercicioId) || {}).tipo || "peso_reps";
-        const campos = camposDeTipo(tipo);
-        const grupo = grupoDe(rutina.ejercicios, i);
-        const unidoConSiguiente = grupo && i < grupo.fin;
+        const id = re.idPantalla;
+        const abrirHoja = (tipo, serie) => setHoja({ tipo, id, serie });
         return (
-          <React.Fragment key={i + re.ejercicioId}>
-          <section style={{ background: "var(--card)", border: "1px solid var(--line)", borderLeft: grupo ? "5px solid var(--mustard)" : "1px solid var(--line)", borderRadius: 10, padding: "8px 10px 10px", marginBottom: 4 }}>
-            {grupo && (
-              <div style={{ display: "flex", alignItems: "center", gap: 5, fontFamily: FUENTE_TEXTO, fontSize: 11, fontWeight: 700, color: "var(--mustard-dark)", textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 2 }}>
-                <Link2 size={12} /> {t(idioma, "entreno.superserie.etiqueta", { n: grupo.numero })}
-                <button onClick={() => setRutina((r) => ({ ...r, ejercicios: separarSuperserie(r.ejercicios, i) }))} style={{ marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 3, background: "none", border: "none", cursor: "pointer", fontFamily: FUENTE_TEXTO, fontSize: 11, fontWeight: 700, color: "var(--ink-soft)", textTransform: "none", letterSpacing: 0 }}>
-                  <Link2Off size={12} /> {t(idioma, "entreno.superserie.separarCorto")}
-                </button>
-              </div>
-            )}
-            <div style={{ display: "flex", alignItems: "center", gap: 2 }}>
-              <div style={{ flex: 1, minWidth: 0, fontFamily: FUENTE_TEXTO, fontSize: 15, fontWeight: 700, color: "var(--green-dark)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                {nombreDe(entreno, re.ejercicioId, idioma)}
-              </div>
-              <button onClick={() => setMenu(i)} aria-label={t(idioma, "entreno.sesion.opcionesEjercicio")} style={botonIcono(false)}><MoreVertical size={18} /></button>
-            </div>
-
-            {re.series.map((sr, j) => (
-              <div key={j} style={{ display: "grid", gridTemplateColumns: `92px ${campos.map(() => "minmax(0,1fr)").join(" ")} 36px`, gap: 6, alignItems: "center", marginTop: 6 }}>
-                <select
-                  value={sr.tipo}
-                  onChange={(e) => cambiarSerie(i, j, { tipo: e.target.value })}
-                  aria-label={t(idioma, "entreno.sesion.tipoSerieTitulo")}
-                  style={{ ...inputStyle, height: 40, padding: "0 6px", fontSize: 13, color: COLOR_SERIE[sr.tipo], fontWeight: 700 }}
-                >
-                  {TIPOS_SERIE.map((ts) => <option key={ts} value={ts}>{(LETRA_SERIE[ts] ? LETRA_SERIE[ts] + " · " : "") + t(idioma, "tipoSerie." + ts)}</option>)}
-                </select>
-                {campos.map((c) => (
-                  <CampoPlantilla
-                    key={c}
-                    campo={c}
-                    valor={sr[c]}
-                    tipo={tipo}
-                    ajustes={ajustes}
-                    idioma={idioma}
-                    etiqueta={c === "kg" ? ajustes.unidadPeso : c === "km" ? ajustes.unidadDistancia : c === "seg" ? unidadTiempo(tipo) : "reps"}
-                    onCambio={(v) => cambiarSerie(i, j, { [c]: v })}
-                  />
-                ))}
-                <button onClick={() => cambiarEjercicio(i, (x) => ({ ...x, series: x.series.filter((_, k) => k !== j) }))} aria-label={t(idioma, "entreno.sesion.quitarSerie")} style={botonIcono(false)}><X size={15} /></button>
-              </div>
-            ))}
-            <BotonTexto onClick={() => cambiarEjercicio(i, (x) => ({ ...x, series: [...x.series, { ...(x.series[x.series.length - 1] || {}), tipo: "normal" }] }))}>
-              <Plus size={14} /> {t(idioma, "entreno.sesion.anadirSerie")}
-            </BotonTexto>
-
-            <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: 8, marginTop: 4 }}>
-              <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 11.5, fontWeight: 700, color: "var(--ink-soft)" }}>
-                {t(idioma, "entreno.rutinas.descanso")}
-                <div style={{ marginTop: 4 }}>
-                  <BotonDescanso segundos={re.descansoSeg ?? entreno.descansoInicial(re.ejercicioId)} onClick={() => setDescanso(i)} idioma={idioma} style={{ minHeight: 40 }} />
-                </div>
-              </div>
-              <label style={{ fontFamily: FUENTE_TEXTO, fontSize: 11.5, fontWeight: 700, color: "var(--ink-soft)" }}>
-                {t(idioma, "entreno.rutinas.nota")}
-                <input
-                  value={re.nota || ""}
-                  onChange={(e) => cambiarEjercicio(i, (x) => ({ ...x, nota: e.target.value }))}
-                  placeholder={t(idioma, "entreno.rutinas.notaPlaceholder")}
-                  style={{ ...inputStyle, height: 40, marginTop: 4, fontWeight: 400, fontSize: 16 }}
-                />
-              </label>
-            </div>
-          </section>
-          {/* Entre esta tarjeta y la siguiente: unirlas en superserie (si aún no lo están). */}
-          <div style={{ display: "flex", justifyContent: "center", marginBottom: unidoConSiguiente ? 4 : 10, minHeight: i < rutina.ejercicios.length - 1 ? 0 : 6 }}>
-            {i < rutina.ejercicios.length - 1 && !unidoConSiguiente && (
-              <button
-                onClick={() => setRutina((r) => ({ ...r, ejercicios: unirSuperserie(r.ejercicios, i) }))}
-                style={{ display: "inline-flex", alignItems: "center", gap: 4, background: "none", border: "none", cursor: "pointer", fontFamily: FUENTE_TEXTO, fontSize: 11.5, fontWeight: 700, color: "var(--mustard-dark)", padding: "4px 8px", minHeight: 32 }}
-              >
-                <Link2 size={13} /> {t(idioma, "entreno.superserie.unir")}
-              </button>
-            )}
-          </div>
-          </React.Fragment>
+          <EjercicioRutina
+            key={id} re={re} grupo={grupoDe(rutina.ejercicios, i)} posicion={i} abierto={!!abiertos[id]} entreno={entreno} idioma={idioma}
+            onAbrir={() => setAbiertos((a) => ({ ...a, [id]: !a[id] }))}
+            onMenu={() => abrirHoja("menu")} onDescanso={() => abrirHoja("descanso")} onTipo={(serie) => abrirHoja("serie", serie.idPantalla)}
+            onCambiarSerie={(serie, cambios) => edicion.cambiarSerie(id, serie.idPantalla, cambios)}
+            onAnadirSerie={() => edicion.anadirSerie(id)}
+          />
         );
       })}
+      <Pie entreno={entreno} onAnadir={() => setAnadiendo("mapa")} onGuardar={guardar} idioma={idioma} />
 
-      <button
-        onClick={() => setMapa(true)}
-        style={{ width: "100%", minHeight: 48, margin: "4px 0 18px", borderRadius: 10, border: "1.5px dashed var(--green)", background: "transparent", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6, fontFamily: FUENTE_TEXTO, fontSize: 14, fontWeight: 700, color: "var(--green-dark)" }}
-      >
-        <Plus size={16} /> {t(idioma, "entreno.sesion.anadirEjercicio")}
-      </button>
-
-      <BotonPrincipal onClick={guardar}>{t(idioma, "common.guardar")}</BotonPrincipal>
-
-      {selector && (
-        <SelectorEjercicio
-          entreno={entreno}
-          idioma={idioma}
-          onCerrar={() => setSelector(false)}
-          onElegir={(ids) => {
-            setRutina((r) => ({ ...r, ejercicios: [...r.ejercicios, ...ids.map(nuevoEjercicio)] }));
-            setSelector(false);
-          }}
-        />
+      {anadiendo && <Anadir que={anadiendo} setQue={setAnadiendo} edicion={edicion} entreno={entreno} idioma={idioma} />}
+      {hoja && hoja.tipo === "rutina" && (
+        <HojaInferior
+          titulo={t(idioma, antes ? "entreno.rutinas.nombreYCarpeta" : "entreno.rutinas.opciones")} onCerrar={() => setHoja(null)} idioma={idioma}
+          pie={<BotonPrincipal onClick={() => setHoja(null)}>{t(idioma, "entreno.descanso.listo")}</BotonPrincipal>}
+        >
+          {antes && campoNombre}
+          <CampoCarpeta carpeta={rutina.carpeta} entreno={entreno} onCambio={(carpeta) => poner({ carpeta })} idioma={idioma} />
+        </HojaInferior>
       )}
-
-      {mapa && !selector && (
-        <CapaMapaRutina
-          entreno={entreno}
-          idioma={idioma}
-          ejercicioIds={rutina.ejercicios.map((e) => e.ejercicioId)}
-          onAnadir={(eid) => setRutina((r) => ({ ...r, ejercicios: [...r.ejercicios, nuevoEjercicio(eid)] }))}
-          onQuitar={quitarUltimo}
-          onBuscar={() => setSelector(true)}
-          onCerrar={() => setMapa(false)}
-        />
-      )}
-
-      {descanso !== null && rutina.ejercicios[descanso] && (
-        <HojaDescanso
-          titulo={nombreDe(entreno, rutina.ejercicios[descanso].ejercicioId, idioma)}
-          segundos={rutina.ejercicios[descanso].descansoSeg ?? entreno.descansoInicial(rutina.ejercicios[descanso].ejercicioId)}
-          ayuda={t(idioma, "entreno.descanso.ayudaRutina")}
-          onElegir={(seg) => cambiarEjercicio(descanso, (x) => ({ ...x, descansoSeg: seg }))}
-          onCerrar={() => setDescanso(null)}
-          idioma={idioma}
-        />
-      )}
-
-      {menu !== null && rutina.ejercicios[menu] && (() => {
-        const grupo = grupoDe(rutina.ejercicios, menu);
-        return (
-          <HojaInferior titulo={nombreDe(entreno, rutina.ejercicios[menu].ejercicioId, idioma)} onCerrar={() => setMenu(null)} idioma={idioma}>
-            {menu > 0 && <OpcionHoja icono={ArrowUp} onClick={() => { mover(menu, -1); setMenu(null); }}>{t(idioma, "entreno.rutinas.subir")}</OpcionHoja>}
-            {menu < rutina.ejercicios.length - 1 && <OpcionHoja icono={ArrowDown} onClick={() => { mover(menu, 1); setMenu(null); }}>{t(idioma, "entreno.rutinas.bajar")}</OpcionHoja>}
-            {rutina.ejercicios.length > 1 && <OpcionHoja icono={Link2} onClick={() => { setSuperserieDe(menu); setMenu(null); }}>{t(idioma, "entreno.superserie.con")}</OpcionHoja>}
-            {grupo && <OpcionHoja icono={Link2Off} onClick={() => { setRutina((r) => ({ ...r, ejercicios: separarSuperserie(r.ejercicios, menu) })); setMenu(null); }}>{t(idioma, "entreno.superserie.separar")}</OpcionHoja>}
-            <OpcionHoja icono={Trash2} peligro onClick={() => { setRutina((r) => ({ ...r, ejercicios: r.ejercicios.filter((_, k) => k !== menu) })); setMenu(null); }}>{t(idioma, "entreno.rutinas.quitar")}</OpcionHoja>
-          </HojaInferior>
-        );
-      })()}
-
-      {superserieDe !== null && rutina.ejercicios[superserieDe] && (
-        <HojaSuperserieCon
-          lista={rutina.ejercicios}
-          indice={superserieDe}
-          nombre={(re) => nombreDe(entreno, re.ejercicioId, idioma)}
-          onElegir={(k) => { setRutina((r) => ({ ...r, ejercicios: superserieCon(r.ejercicios, superserieDe, k) })); setSuperserieDe(null); }}
-          onCerrar={() => setSuperserieDe(null)}
-          idioma={idioma}
-        />
-      )}
+      {hoja && hoja.id && <HojaDelEjercicio hoja={hoja} setHoja={setHoja} edicion={edicion} entreno={entreno} idioma={idioma} />}
     </div>
   );
 }
-
-const botonIcono = (desactivado) => ({
-  width: 36, height: 40, display: "flex", alignItems: "center", justifyContent: "center", background: "none", border: "none",
-  cursor: desactivado ? "default" : "pointer", color: "var(--ink-soft)", opacity: desactivado ? 0.35 : 1, flexShrink: 0,
-});
