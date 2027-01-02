@@ -32,8 +32,11 @@ export function useMesesDelEntreno(entreno, lista) {
 // fija sobre todo, con su barra arriba (volver o cerrar y el título), el contenido desplazable y un pie
 // opcional (el botón principal), y la pantalla de debajo inmóvil. `capa`: z-index (45 la sesión, como
 // los paneles de la nevera; 50 lo que se abre encima de ella, como los modales). `soloVer` y `hayCambios`, como en
-// `ModalShell` (ui/comun/ventana.js).
-export function CapaCompleta({ titulo, onCerrar, icono = "cerrar", pie, capa = 50, accionesTitulo, children, idioma, soloVer, hayCambios }) {
+// `ModalShell` (ui/comun/ventana.js). `verde`: con la cabecera de las pantallas (ui/marco/cabecera.jsx), para la que es un paso entero y no algo que se
+// abre un momento («Terminar»).
+const BARRA_CAPA = { gap: 8, padding: "10px", borderBottom: "1px solid var(--line)", background: "var(--paper)", minHeight: 56 };
+const BARRA_VERDE = { gap: 11, padding: "calc(12px + env(safe-area-inset-top)) 10px 14px 18px", borderRadius: "0 0 26px 26px", background: "var(--green-dark)", color: "#fff", minHeight: 76 };
+export function CapaCompleta({ titulo, onCerrar, icono = "cerrar", pie, capa = 50, accionesTitulo, children, idioma, soloVer, hayCambios, verde }) {
   const ventana = useVentana(onCerrar, { soloVer, hayCambios });
   useBloqueoScroll();
   const Icono = icono === "volver" ? ArrowLeft : X;
@@ -45,15 +48,15 @@ export function CapaCompleta({ titulo, onCerrar, icono = "cerrar", pie, capa = 5
       aria-label={titulo}
       style={{ position: "fixed", inset: 0, zIndex: capa, background: "var(--paper)", display: "flex", flexDirection: "column" }}
     >
-      <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "10px", borderBottom: "1px solid var(--line)", background: "var(--paper)", minHeight: 56, boxSizing: "border-box" }}>
+      <div style={{ display: "flex", alignItems: "center", flexShrink: 0, boxSizing: "border-box", ...(verde ? BARRA_VERDE : BARRA_CAPA) }}>
         <button
           onClick={onCerrar}
           aria-label={t(idioma, icono === "volver" ? "entreno.comun.volver" : "common.cerrar")}
-          style={{ width: 44, height: 44, display: "flex", alignItems: "center", justifyContent: "center", background: "none", border: "none", cursor: "pointer", color: "var(--ink)", flexShrink: 0 }}
+          style={{ width: 44, height: 44, display: "flex", alignItems: "center", justifyContent: "center", background: verde ? "rgba(255,255,255,0.14)" : "none", border: "none", borderRadius: "50%", cursor: "pointer", color: verde ? "#fff" : "var(--ink)", flexShrink: 0 }}
         >
           <Icono size={20} />
         </button>
-        <h2 style={{ flex: 1, minWidth: 0, margin: 0, fontFamily: FUENTE_TITULOS, fontWeight: 400, fontSize: 19, color: "var(--green-dark)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+        <h2 style={{ flex: 1, minWidth: 0, margin: 0, fontFamily: FUENTE_TITULOS, fontWeight: 400, fontSize: verde ? 23 : 19, color: verde ? "#fff" : "var(--green-dark)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
           {titulo}
         </h2>
         {accionesTitulo}
@@ -114,6 +117,11 @@ export { KG_POR_LB, KM_POR_MI, pesoAPantalla, pesoDePantalla, distanciaAPantalla
 export function textoPeso(kg, ajustes, idioma) {
   const unidad = (ajustes && ajustes.unidadPeso) || "kg";
   return `${formatoNumero(pesoAPantalla(kg, unidad), idioma)} ${unidad}`;
+}
+// Los kilos movidos en un entreno, sin decimales: son miles, y los de «6.688,5 kg» no dicen nada.
+export function textoVolumen(kg, ajustes, idioma) {
+  const unidad = (ajustes && ajustes.unidadPeso) || "kg";
+  return `${formatoNumero(pesoAPantalla(kg, unidad), idioma, 0)} ${unidad}`;
 }
 export function textoDistancia(km, ajustes, idioma) {
   const unidad = (ajustes && ajustes.unidadDistancia) || "km";
