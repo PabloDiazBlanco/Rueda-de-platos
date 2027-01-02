@@ -144,7 +144,7 @@ test("Informes, Perfil, Platos, Catálogo, Pasos y Ayuda: se llega a todo y se v
   await irA(a, "Perfil");
   await expect(a.getByRole("main").getByRole("button")).toHaveCount(6);
   await tarjeta(a, "Tus objetivos").click();
-  const kcal = a.getByText("kcal / día", { exact: true }).locator("xpath=preceding-sibling::div");
+  const kcal = a.getByText("kcal / día", { exact: true }).locator("xpath=preceding-sibling::div[1]");
   const deAntes = await kcal.textContent();
   await boton(a, "← Perfil").click();
   await tarjeta(a, "Tus datos").click();
