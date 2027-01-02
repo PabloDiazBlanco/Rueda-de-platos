@@ -83,18 +83,19 @@ const casosDeQueEsCadaNota = [
     enCasa: "Lenteja, necesitas 60 g · tienes 900 g | Lechuga, lo tienes",
   }),
   // Compradas 1.000 g de cada una. Patata: hacen falta 1.500 y siguen los 1.000, faltan 500. Arroz: hacen falta 800, llega. Pan: hacen falta 648, pero de
-  // los 1.000 solo quedan 48, faltan 600. Avena: 400 y quedan 399, el redondeo. Fruta, sin cantidad: no se sabe. Lo que se comparte, solo lo que falta.
+  // los 1.000 solo quedan 48, faltan 600. Avena: 400 y quedan 397, lo que se pierde redondeando al
+  // cocinar. Semillas: 8 y no queda nada, faltan 8 (se perdona hasta la mitad, 4). Fruta, sin cantidad: no se sabe. Lo que se comparte, solo lo que falta.
   caso("De lo tachado se dice cuánto falta todavía, mirando lo que hay de verdad en la despensa, y es lo que se comparte", async () => {
     const { comidaDelCompleto } = await deQueSon();
     const { documentoDeLaCompra } = await traer("ui/menu/lista-compra-piezas.jsx");
     const comprada = (foodId, necesito, resto) => ({ key: foodId, foodId, nombre: foodId, categoria: "panes", necesito, tengo: 0, comprar: necesito, comprado: true, compra: { delta: 1000 }, ...resto });
-    const filas = [comprada("patata", 1500), comprada("arroz", 800), comprada("pan", 648), comprada("avena", 400), comprada("fruta", true, { sinCantidad: true, compra: {} })];
-    const gramos = { patata: 1000, arroz: 1000, pan: 48, avena: 399 };
+    const filas = [comprada("patata", 1500), comprada("arroz", 800), comprada("pan", 648), comprada("avena", 400), comprada("semillas", 8), comprada("fruta", true, { sinCantidad: true, compra: {} })];
+    const gramos = { patata: 1000, arroz: 1000, pan: 48, avena: 397, semillas: 0 };
     const items = [...Object.keys(gramos).map((foodId) => ({ id: foodId, foodId, gramos: gramos[foodId] })), { id: "fruta", foodId: "fruta", tengo: true }];
     const { notas } = comidaDelCompleto({ ...despensaCon(true), despensa: { items }, listaNeta: () => filas }, 2, "es");
     const { lineas } = documentoDeLaCompra({ notas, fecha: {}, alcance: 2, idioma: "es" }).secciones[0];
     return { falta: notas[0].filas.map((f) => `${f.nombre} ${f.falta}`).join(", "), compartido: lineas.map((l) => `${l.texto} ${l.detalle}`).join(", ") };
-  }, { falta: "patata 500 g, arroz null, pan 600 g, avena null, fruta null", compartido: "patata 500 g, pan 600 g" }),
+  }, { falta: "patata 500 g, arroz null, pan 600 g, avena null, semillas 8 g, fruta null", compartido: "patata 500 g, pan 600 g, semillas 8 g" }),
   caso("Confirmado, tocar lo pendiente lo compra y lo comprado lo quita; sin confirmar, no se toca nada", async () => {
     const { comidaDelCompleto } = await deQueSon();
     const hechas = [];

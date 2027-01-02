@@ -39,11 +39,15 @@ const SIN_CATEGORIA = "__sin_categoria";
 const hayQueComprar = (f) => f.comprado || (f.sinCantidad ? f.comprar : f.comprar > 0);
 
 // Lo que falta de algo ya tachado, o null. Lo comprado para una semana sale tachado también en la otra, que puede pedir más. Se mira lo que hay de verdad en
-// la despensa y no lo que se compró, porque puede estar ya comido. Un gramo de menos es del redondeo, no que falte.
+// la despensa y no lo que se compró, porque puede estar ya comido.
+//
+// Unos gramos de menos no son que falte: lo que hace falta se redondea una vez, y cada comida hecha se descuenta ya redondeada, así que al ir cocinando se
+// pierde hasta medio gramo en cada una. Se perdonan 10 g, pero no más de la mitad de lo que pide el menú: de 8 g de semillas, sin nada en casa, faltan 8.
+const REDONDEO = 10;
 function loQueFalta(f, despensa) {
   if (!f.comprado || f.sinCantidad || !f.foodId) return null;
   const falta = f.necesito - Math.round(stockAlimento(despensa, f.foodId).gramos);
-  return falta > 1 ? formatoCantidad(falta) : null;
+  return falta > Math.min(REDONDEO, f.necesito / 2) ? formatoCantidad(falta) : null;
 }
 
 // Lo de la derecha es lo que hay que comprar o, tachada, lo que se compró. La verdura y la fruta, sin cantidad. Lo que ya se tiene se dice solo cuando hay
