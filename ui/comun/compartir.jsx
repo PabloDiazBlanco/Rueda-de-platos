@@ -317,8 +317,24 @@ async function compartirImagen(titulo, archivo) {
 // algunos navegadores (Safari) solo dejan abrir el menú de compartir justo después de un toque, y si
 // la imagen se dibujase después de elegir «Imagen» podría llegar tarde.
 // `construirDocumento(formato)` recibe "texto" o "imagen" (el menú, por ejemplo, lleva los gramos en
-// texto pero no en la imagen). `aspecto`: "modal" (botón claro, dentro de un modal) o "pastilla" (como
-// los botones de encima del menú).
+// texto pero no en la imagen). `aspecto`: "modal" (botón claro, dentro de un modal), "pastilla" (como
+// los botones de encima del menú) o "redondo" (solo el dibujo, para una cabecera: su nombre lo dice el
+// `aria-label`, y al copiar o fallar se alarga un momento con el texto, que también se lee en voz alta).
+const ASPECTOS = {
+  modal: {
+    fontSize: 13, fontWeight: 600, color: "var(--ink-soft)", background: "transparent",
+    border: "1px solid var(--line)", borderRadius: 8, padding: "9px 14px",
+  },
+  pastilla: {
+    fontSize: 12, fontWeight: 700, color: "var(--green-dark)", background: "var(--green-soft)",
+    border: "none", borderRadius: 8, padding: "7px 12px",
+  },
+  redondo: {
+    fontSize: 13, fontWeight: 700, color: "var(--green-dark)", background: "var(--green-soft)",
+    border: "none", borderRadius: 22, padding: "0 13px", minWidth: 44, minHeight: 44, justifyContent: "center",
+  },
+};
+
 export function BotonCompartir({ construirDocumento, nombreArchivo, idioma, aspecto = "modal" }) {
   const [abierto, setAbierto] = useState(false);
   const [aviso, setAviso] = useState(null);
@@ -350,24 +366,24 @@ export function BotonCompartir({ construirDocumento, nombreArchivo, idioma, aspe
     avisar(await compartirImagen(construirDocumento("imagen").titulo, archivo));
   }
 
-  const base = aspecto === "pastilla"
-    ? {
-        fontFamily: FUENTE_TEXTO, fontSize: 12, fontWeight: 700, color: "var(--green-dark)", background: "var(--green-soft)",
-        border: "none", borderRadius: 8, padding: "7px 12px",
-      }
-    : {
-        fontFamily: FUENTE_TEXTO, fontSize: 13, fontWeight: 600, color: "var(--ink-soft)", background: "transparent",
-        border: "1px solid var(--line)", borderRadius: 8, padding: "9px 14px",
-      };
-  const boton = { ...base, display: "flex", alignItems: "center", gap: 6, cursor: "pointer" };
+  const boton = { ...ASPECTOS[aspecto], fontFamily: FUENTE_TEXTO, display: "flex", alignItems: "center", gap: 6, cursor: "pointer" };
 
   if (abierto) {
     return (
       <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
         <button onClick={comoTexto} style={boton}><FileText size={14} /> {t(idioma, "exportar.texto")}</button>
         <button onClick={comoImagen} style={boton}><IconoImagen size={14} /> {t(idioma, "exportar.imagen")}</button>
-        <button onClick={() => setAbierto(false)} aria-label={t(idioma, "common.cerrar")} style={{ ...boton, padding: "7px 8px" }}>
+        <button onClick={() => setAbierto(false)} aria-label={t(idioma, "common.cerrar")} style={{ ...boton, padding: aspecto === "redondo" ? 0 : "7px 8px" }}>
           <X size={14} />
+        </button>
+      </span>
+    );
+  }
+  if (aspecto === "redondo") {
+    return (
+      <span role="status">
+        <button onClick={abrir} aria-label={aviso || t(idioma, "exportar.boton")} style={boton}>
+          {aviso ? <><Check size={16} aria-hidden="true" /> {aviso}</> : <Share2 size={18} aria-hidden="true" />}
         </button>
       </span>
     );

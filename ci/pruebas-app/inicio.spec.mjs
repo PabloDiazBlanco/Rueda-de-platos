@@ -2,7 +2,7 @@
 // abajo. También lo que solo se puede comprobar con ellos puestos: que el último menú usado se recuerda al volver a abrir la app, que de Compra se
 // vuelve siempre al menú del que se ha salido, y que los nombres de las barras caben enteros en el móvil más estrecho, en los cinco idiomas.
 import {
-  test, expect, crearCuentaVerificada, darPremium, entrar, hacerAlta, enLaApp, irA, abrirCarpeta, casita, icono, boton, estoyEnLaSemana, abrirLaCompra, seVeElDia, verDia, noCruzarMedianoche,
+  test, expect, crearCuentaVerificada, darPremium, entrar, hacerAlta, enLaApp, irA, abrirCarpeta, casita, icono, boton, estoyEnLaSemana, abrirLaCompra, cambiarEnLaHoja, seVeElDia, verDia, noCruzarMedianoche,
   leerClave, escribirClave, retenerPremium, SIN_COMPROBAR, DATOS, LLEGA_EN, ERRORES_SIN_CONEXION,
 } from "./ayudas-app.mjs";
 import { abierto, campo, panel, resultados } from "./ayudas-buscador.mjs";
@@ -38,7 +38,7 @@ async function generarMenu(pagina, nombre) {
 
 // Cada icono: su carpeta (o ninguna), su nombre, el título de lo que abre y la barra que sale abajo.
 const ICONOS = [
-  ["Nutrición", "Menús", "Menú completo", "Nutrición"], ["Nutrición", "¿Qué tengo?", "¿Qué tengo?", "Nutrición"], ["Nutrición", "Compra", "Compra", "Nutrición"],
+  ["Nutrición", "Menús", "Menú completo", "Nutrición"], ["Nutrición", "¿Qué tengo?", "¿Qué tengo?", "Nutrición"], ["Nutrición", "Compra", "Tu compra", "Nutrición"],
   ["Nutrición", "¿Qué cocino?", "¿Qué cocino?", "Nutrición"], ["Nutrición", "Platos", "Tus platos", "Nutrición"], ["Nutrición", "Combinaciones", "Combinaciones", "Nutrición"],
   ["Nutrición", "Catálogo", "Catálogo", "Nutrición"],
   ["FitDraft", "Entrenar", "Entrenar", "FitDraft"], ["FitDraft", "Rutinas", "Rutinas", "FitDraft"], ["FitDraft", "Ejercicios", "Ejercicios", "FitDraft"],
@@ -109,7 +109,7 @@ test("Cada icono lleva a su pantalla, con su título y su barra, y la casita vue
   // 3. El punto rojo: en la carpeta, en su icono y en el buscador, cuando algo de la despensa se ha acabado.
   await expect(puntos(a)).toHaveCount(0);
   await irA(a, "¿Qué tengo?");
-  await boton(a, "Lista").click();
+  await cambiarEnLaHoja(a, "Dibujo", "Lista");
   await boton(a, "Añadir alimento").click();
   await a.getByPlaceholder("Buscar en tu catálogo de alimentos").fill("Arroz basmati");
   await a.getByRole("button", { name: /^Arroz basmati/ }).first().click();
@@ -164,7 +164,7 @@ test("«Menú de hoy» y Compra recuerdan el último menú usado al volver a abr
   await irA(a, "Menú completo");
   await expect(boton(a, "Menú nuevo")).toBeVisible();
   await irA(a, "Compra");
-  await boton(a, "Ver la del Menú simple").click();
+  await cambiarEnLaHoja(a, "Menú completo", "Menú simple");
   await expect(a.getByRole("main").getByRole("heading", { name: "Menú simple", exact: true })).toBeVisible();
   await recargar();
   await expect(titulo(a)).toHaveText("FoodDraft");
@@ -182,7 +182,7 @@ test("«Menú de hoy» y Compra recuerdan el último menú usado al volver a abr
     await expect(titulo(a)).toHaveText(cual);
     await verDia(a, "Jueves", 2);
     await abrirLaCompra(a);
-    await expect(titulo(a)).toHaveText("Compra");
+    await expect(titulo(a)).toHaveText("Tu compra");
     await boton(a, `← ${cual}`).click();
     await expect(titulo(a)).toHaveText(cual);
     await seVeElDia(a, "Jueves", 2);
@@ -200,7 +200,7 @@ test("«Menú de hoy» y Compra recuerdan el último menú usado al volver a abr
   await irYVolver("Menú completo");
   //    La flecha sigue diciendo a dónde vuelve aunque se cambie de lista: a la pantalla de la que se ha salido.
   await abrirLaCompra(a);
-  await boton(a, "Ver la del Menú simple").click();
+  await cambiarEnLaHoja(a, "Menú completo", "Menú simple");
   await boton(a, "← Menú completo").click();
   await expect(titulo(a)).toHaveText("Menú completo");
 

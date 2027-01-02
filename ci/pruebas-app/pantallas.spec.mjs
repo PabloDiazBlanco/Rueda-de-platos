@@ -1,7 +1,7 @@
 // Cada pantalla en su sitio (inicio nuevo, parte 1b; documentacion/navegacion.md): Compra, Informes, Perfil, Pasos, Platos, Catálogo y Ayuda,
 // recorridas como lo haría una persona. Lo que hace cada una por dentro lo prueban los demás archivos; aquí, que se llega a todo, que enseña lo
 // suyo y que se vuelve a donde se estaba.
-import { test, expect, crearCuentaVerificada, entrar, hacerAlta, enLaApp, icono, irA, boton, abrirLaCompra, estoyEnLaSemana, seVeElDia, verDia, noCruzarMedianoche } from "./ayudas-app.mjs";
+import { test, expect, crearCuentaVerificada, entrar, hacerAlta, enLaApp, icono, irA, boton, abrirLaCompra, cambiarEnLaHoja, estoyEnLaSemana, seVeElDia, verDia, noCruzarMedianoche } from "./ayudas-app.mjs";
 
 const hayMenu = (pagina) => expect(boton(pagina, "Menú nuevo")).toBeVisible({ timeout: 15000 });
 const titulo = (pagina, nombre) => pagina.getByRole("main").getByRole("heading", { name: nombre, exact: true });
@@ -20,13 +20,14 @@ async function cuentaNueva(aparatos) {
 test("Compra: abre la lista del último menú usado, y al volver el menú está en el mismo día", async ({ aparatos }) => {
   await noCruzarMedianoche();
   const a = await cuentaNueva(aparatos);
+  const elegida = (nombre) => expect(boton(a, nombre)).toHaveAttribute("aria-pressed", "true");
 
-  // 1. Sin ningún menú: lo dice y lleva a ellos. «Limpieza y casa» está siempre, y lo apuntado ahí sale en la lista del Menú completo.
+  // 1. Sin ningún menú: lo dice y lleva a ellos. «Limpieza y casa» está siempre, y lo apuntado ahí sale en la lista de cualquiera de los dos.
   await irA(a, "Compra");
   await expect(a.getByText(/^Todavía no hay ningún menú/)).toBeVisible();
-  await tarjeta(a, "Limpieza y casa").click();
+  await boton(a, "Apuntar algo · Limpieza y casa").click();
   await boton(a, "+ Lavavajillas").click();
-  await boton(a, "← Compra").click();
+  await boton(a, "← Tu compra").click();
   await boton(a, "Ir a Menús").click();
   await enLaPestana(a, "Menús");
 
@@ -39,9 +40,9 @@ test("Compra: abre la lista del último menú usado, y al volver el menú está 
   await abrirLaCompra(a);
   await enLaPestana(a, "Compra");
   await expect(titulo(a, "Menú completo")).toBeVisible();
-  await expect(a.getByText(/^Semana 2 · /)).toBeVisible();
+  await elegida("Semana 2");
   await expect(a.getByRole("checkbox", { name: "Lavavajillas" })).toBeVisible();
-  await expect(boton(a, "Ver la del Menú simple")).toHaveCount(0); // aún no hay
+  await expect(boton(a, "Menú completo")).toHaveCount(0); // aún no hay otro al que cambiar
   await boton(a, "← Menú completo").click();
   await seVeElDia(a, "Jueves", 2);
 
@@ -52,30 +53,29 @@ test("Compra: abre la lista del último menú usado, y al volver el menú está 
   await hayMenu(a);
   await pestana(a, "Compra").click();
   await expect(titulo(a, "Menú simple")).toBeVisible();
-  await boton(a, "Ver la del Menú completo").click();
+  await cambiarEnLaHoja(a, "Menú simple", "Menú completo");
   await expect(titulo(a, "Menú completo")).toBeVisible();
-  await expect(a.getByText(/^Semana 1 · /)).toBeVisible();
+  await elegida("Semana 1");
   await pestana(a, "Catálogo").click();
   await pestana(a, "Compra").click();
   await expect(titulo(a, "Menú completo")).toBeVisible();
-  await expect(boton(a, "Ver la del Menú simple")).toBeVisible();
+  await expect(boton(a, "Menú completo")).toBeVisible();
 
   // 4. Cada menú tiene su semana elegida: no se pierde al mirar la lista del otro, ni pasa de una a otra. También después de entrar en «Limpieza y
   //    casa» y volver, que es cuando podría salir una elección anterior.
-  const elegida = (nombre) => expect(boton(a, nombre)).toHaveAttribute("aria-pressed", "true");
   const verLaOtra = async (nombre) => {
-    await boton(a, `Ver la del ${nombre}`).click();
+    await cambiarEnLaHoja(a, nombre === "Menú simple" ? "Menú completo" : "Menú simple", nombre);
     await expect(titulo(a, nombre)).toBeVisible();
   };
-  await boton(a, "Ciclo completo").click();
+  await boton(a, "Todo").click();
   await verLaOtra("Menú simple");
   await elegida("Semana 1");
   await boton(a, "Semana 2").click();
   await verLaOtra("Menú completo");
-  await elegida("Ciclo completo");
-  await tarjeta(a, "Limpieza y casa").click();
-  await boton(a, "← Compra").click();
-  await elegida("Ciclo completo");
+  await elegida("Todo");
+  await boton(a, "Apuntar algo · Limpieza y casa").click();
+  await boton(a, "← Tu compra").click();
+  await elegida("Todo");
   await boton(a, "Semana 1").click();
   await verLaOtra("Menú simple");
   await elegida("Semana 2");

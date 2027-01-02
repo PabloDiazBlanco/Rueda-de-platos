@@ -118,6 +118,7 @@ import { gruposPantallas } from "./pantallas-pruebas.js";
 import { gruposSuenoPasos } from "./sueno-pasos-pruebas.js";
 import { gruposPeriodoNube } from "./periodo-nube-pruebas.js";
 import { gruposEntrenoPlan } from "./entreno-plan-pruebas.js";
+import { gruposCompraNotas } from "./compra-notas-pruebas.js";
 import { gruposEsfuerzo } from "./esfuerzo-pruebas.js";
 import { gruposSeriesCalentamiento } from "./series-calentamiento-pruebas.js";
 import { gruposIdiomas } from "./idiomas-pruebas.js";
@@ -1655,6 +1656,7 @@ export function crearGrupos(mod, carga) {
     ...gruposVentanas(),
     ...gruposOrdenar(),
     ...gruposBuscador(),
+    ...gruposCompraNotas(),
     ...gruposExplicaciones(),
     grupoEntrenoBiblioteca(),
     grupoEntrenoNombres(),

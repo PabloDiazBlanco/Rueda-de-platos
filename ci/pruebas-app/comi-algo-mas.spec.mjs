@@ -24,7 +24,7 @@ test("Comí algo más: se apunta, suma, descuenta de la despensa y se corrige de
   await estoyEnLaSemana(a, "Semana 1");
   await boton(a, "Confirmar").click();
   await abrirLaCompra(a);
-  await a.getByRole("checkbox", { name: ARROZ }).check();
+  await a.getByRole("checkbox", { name: ARROZ }).click();
   await expect.poll(enCasa, { timeout: LLEGA_EN }).toBeGreaterThan(0);
   const comprado = await enCasa();
   await boton(a, "← Menú completo").click();

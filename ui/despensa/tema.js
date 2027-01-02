@@ -66,6 +66,31 @@ export const TEMAS_NEVERA = {
     ojoMosca: "#c2452d",
     mancha: "#3f5a2a",          // verde oscuro, no rojo, para que no sea desagradable
     cable: "#8a7a5c",
+    // La compra pegada en la nevera (ui/menu/nevera-compra.jsx): la puerta, sus notas de papel y la esponja que sujeta la de «Limpieza y casa».
+    cuerpoClaro: "#aadccf",
+    notas: ["#fffdf7", "#f8e9bd", "#e8f0d9", "#fbe8df"],
+    notaCasa: "#e0edf6",
+    lineaNota: "#8fb0a3",       // las rayas de la nota pequeña de la puerta
+    rayaNota: "#26382e1a",
+    sombraNota: "#26382e40",
+    esponja: "#f2c14e",
+    esponjaPoro: "#d9a02f",
+    estropajo: "#4f9a62",
+    // «¿Qué cocino?» (ui/premium/escena-cocina.jsx y recetas.jsx): la tabla de cortar y la sartén con su huevo.
+    tintaNota: "#7a5514", // lo que se escribe en una notita, o habla de ella: la mostaza de siempre no se lee en letra pequeña
+    tabla: "#d8a766",
+    tablaCanto: "#b98548",
+    aroVitro: "#66665f",
+    vapor: "#ffffff",
+    mango: "#2f2f2c",
+    sarten: "#3b3b38",
+    sartenBorde: "#55554f",
+    sartenDentro: "#45453f",
+    clara: "#fffdf6",
+    yema: "#f0b232",
+    pimientoRojo: "#d9402f",
+    pimientoVerde: "#4f9a4a",
+    tomateDentro: "#f08a70",
   },
 };
 

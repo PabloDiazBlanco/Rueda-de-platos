@@ -728,7 +728,7 @@ function desvincularAlimento(doc, id) {
 
 // ---------- Grupos del catálogo (diseño 14) ----------
 // Hasta noviembre de 2026 los grupos (bloques) eran los heredados de la semilla de antes del 14-sep: no se creaban ni se
-// borraban, y las cuentas nuevas no tenían ninguno (ni el de platos cerrados, así que «Guardar como plato cerrado» no hacía
+// borraban, y las cuentas nuevas no tenían ninguno (ni el de platos cerrados, así que «Guardar en Platos cerrados» no hacía
 // nada). Ahora se crean, se editan y se borran con estas operaciones. La regla de cuándo un grupo usa su patrón y el porqué
 // de los números en cada plato, en logica/grupos.js.
 
@@ -761,7 +761,7 @@ const OPERACIONES_GRUPOS = {
       return crearGrupoBase.aplicar(estados, a, ctx);
     },
   },
-  // { plato }: un plato cerrado nuevo («Añadir plato cerrado» o «¿Qué cocino?» → «Guardar como plato cerrado»). Va al grupo
+  // { plato }: un plato cerrado nuevo («Añadir plato cerrado» o «¿Qué cocino?» → «Guardar en Platos cerrados»). Va al grupo
   // de cerrados de la cuenta, el primero (el que lee el generador), y si no hay ninguno lo crea antes, con el id fijo
   // (ID_GRUPO_CERRADOS) y 1 vez cada 2 semanas (decisión de Pablo). El grupo lo elige la operación **al aplicarse**, en el
   // servidor, no la pantalla: si dos aparatos guardan a la vez su primer plato cerrado sin conexión, el primero que llega

@@ -46,7 +46,7 @@ test("«No la hice»: hoy y ayer, en dos aparatos, con la despensa y la descarga
   // 0. A compra el arroz de la lista, para que haya algo que descontar: sin nada en casa, «Hecha» no descuenta y no se vería si
   //    «No la hice» lo devuelve.
   await abrirLaCompra(a);
-  await a.getByRole("checkbox", { name: ARROZ }).check();
+  await a.getByRole("checkbox", { name: ARROZ }).click();
   await boton(a, "← Menú completo").click();
   const arroz = async () => {
     const id = (await leerClave(cuenta.uid, DATOS)).foods.find((f) => f.name === ARROZ).id;

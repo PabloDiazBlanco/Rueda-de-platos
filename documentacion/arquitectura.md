@@ -244,6 +244,8 @@ despensa.js            stock de la despensa: zonas, menú confirmado, descontar 
 menu-en-uso.js         menuEnUso: de qué menú abre Compra la lista; destinoMenuDeHoy: a cuál van Menús y «Menú de hoy». Sin imports
 menu-dia.js            un día del menú: la comida que toca, la de al lado, lo que lleva cada una, lo marcado y lo que se
                          lleva comido hoy. Solo lo usan las pantallas del menú
+compra-notas.js        las notas de la compra en la nevera: lo tachado al final, las acabadas, cuánto queda y en qué
+                         columna va cada una. Sin imports
 lista-compra-neta.js   necesidadesComida, calcularListaNeta (lista de la compra menos lo que hay)
 comida-real.js         lo comido de verdad («Cambié algo», «Comí algo más», «No la hice») y lo planificado: lineasComida,
                          propuestaGramos, comidaReal, registroComida, registroNoHecha, huecoPropuesto,
@@ -380,6 +382,7 @@ nada:
 | `cuestionario` | comun, datos-iniciales |
 | `migraciones` | datos-iniciales, i18n, objetivos, peso, versiones, sincro-sellos (`normalizarSello`: lo quitado con el motor no vuelve), grupos (los números de cada plato) |
 | `despensa` | comun, datos-iniciales |
+| `compra-notas` | (nada) |
 | `lista-compra-neta` | comida-calculo, despensa, macros |
 | `comida-real` | comida-calculo, datos-iniciales, despensa, entreno-calculo (`sumarDias`), macros, peso (`fechaISO`) |
 | `menu-dia` | comida-calculo, comida-real, comun, entreno-calculo (`sumarDias`), macros |

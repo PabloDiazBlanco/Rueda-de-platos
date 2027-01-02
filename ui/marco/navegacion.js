@@ -28,7 +28,7 @@ export const DESTINOS_NAV = {
   // Los dos menús son la misma pestaña: se pasa de uno a otro con «Completo / Simple», arriba, sin una pantalla de por medio.
   menu: { titulo: "pantalla.menuCompleto", pestana: "menus", explicacion: "explicacion.menuCompleto" },
   "menu-simple": { titulo: "pantalla.menuSimple", pestana: "menus", explicacion: "explicacion.menuSimple" },
-  compra: { titulo: "barra.compra", pestana: "compra" },
+  compra: { titulo: "compra.titulo", pestana: "compra" },
   "compra-limpieza": { titulo: "listaCompra.limpieza", padre: "compra", explicacion: "explicacion.limpieza" },
   despensa: { titulo: "barra.queTengo", pestana: "que-tengo", explicacion: "explicacion.queTengo" },
   "config-root": { titulo: "platos.titulo", pestana: "platos" },
@@ -104,7 +104,7 @@ export const ICONOS = {
 
   menus: { destino: "menu", menuDeHoy: true, dibujo: "menu", etiqueta: "barra.menus" },
   "que-tengo": { destino: "despensa", dibujo: "nevera", aviso: "despensa" },
-  compra: { destino: "compra", dibujo: "compra" },
+  compra: { destino: "compra", dibujo: "compra", etiqueta: "barra.compra" },
   "que-cocino": { destino: "cocinar", dibujo: "cocino", premium: true },
   platos: { destino: "config-root", dibujo: "platos", etiqueta: "barra.platos" },
   combinaciones: { destino: "combos", dibujo: "combos", etiqueta: "inicio.combinaciones" },

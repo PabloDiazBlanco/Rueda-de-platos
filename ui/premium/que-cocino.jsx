@@ -10,17 +10,30 @@
 // del catálogo con gramos, se puede guardar como plato cerrado, y entonces sus macros las calcula la app, como
 // siempre. Los dos modos comparten la cuota mensual (10, premium). La función es functions/suggestRecipes.js,
 // a través de window.suggestRecipes (auth-bootstrap.jsx).
-import React, { useState, useRef } from "react";
-import { Camera, ShoppingBag, ChefHat, Sparkles } from "lucide-react";
+//
+// Son tres momentos en el mismo sitio (bocetos 53 y 54): elegir qué se usa, con la cocina y la tabla (escena-cocina.jsx); mientras piensa (cocinando.jsx); y las
+// ideas (recetas.jsx). «Cambiar lo que uso» vuelve a lo primero sin perderlas, porque pedirlas otra vez gasta cuota.
+import React, { useEffect, useRef, useState } from "react";
+import { ArrowLeft, Camera, Check, Plus } from "lucide-react";
 import { getFood } from "macros";
 import { resumenDespensaParaIA } from "despensa";
 import { t } from "i18n";
-import { mensajeErrorFuncion } from "../comun/errores.js";
-import { reducirFoto } from "../comun/reducir-foto.js";
-import { inputStyle } from "../comun/modal.jsx";
-import { PensandoCocina, esperaMinimaPensando } from "./cocinando.jsx";
-import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
 import { useAMedias } from "../comun/a-medias.js";
+import { useAtras } from "../comun/atras.js";
+import { BotonPrincipal, BotonSecundario, BotonTexto } from "../comun/botones.jsx";
+import { mensajeErrorFuncion } from "../comun/errores.js";
+import { FilaInterruptor, Grupo } from "../comun/filas.jsx";
+import { inputStyle } from "../comun/modal.jsx";
+import { reducirFoto } from "../comun/reducir-foto.js";
+import { nombreCorto } from "../despensa/piezas.jsx";
+import { PensandoCocina, esperaMinimaPensando } from "./cocinando.jsx";
+import { CABEN_EN_LA_TABLA, EscenaCocina } from "./escena-cocina.jsx";
+import { Recetas } from "./recetas.jsx";
+import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
+
+const PAGINA = { width: "100%", maxWidth: 480, margin: "0 auto", fontFamily: FUENTE_TEXTO };
+const SUAVE = { fontSize: 13, lineHeight: 1.45, color: "var(--ink-soft)" };
+const MODOS = { conLoQueTengo: "queCocino.modo.conLoQueTengo", restaurante: "queCocino.modo.restaurante" };
 
 export function SuggestMealsView({ data, despensa, onGuardarComoCerrado, idioma }) {
   const [modo, setModo] = useState("conLoQueTengo");
@@ -30,10 +43,11 @@ export function SuggestMealsView({ data, despensa, onGuardarComoCerrado, idioma 
   const [especias, setEspecias] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [recetas, setRecetas] = useState(null);
-  const fileInputRef = useRef(null);
+  const [ideas, setIdeas] = useState(null); // `{ recetas, modo }`, las últimas que llegaron
+  const [viendo, setViendo] = useState(false); // las ideas, o lo que se usa
   // Las recetas solo viven aquí, y pedirlas otra vez gasta cuota.
-  useAMedias(loading || !!recetas || !!photo || !!otrosIngredientes.trim() || !!especias.trim());
+  useAMedias(loading || !!ideas || !!photo || !!otrosIngredientes.trim() || !!especias.trim());
+  useAtras(() => setViendo(false), { activo: viendo });
 
   // Lo que hay en casa, en una línea por alimento («Arroz · 800 g», «Tomate · sí»).
   const enCasa = resumenDespensaParaIA(despensa && despensa.despensa, data.foods);
@@ -42,10 +56,7 @@ export function SuggestMealsView({ data, despensa, onGuardarComoCerrado, idioma 
 
   // La foto se reduce y pierde sus datos ocultos (la ubicación, el móvil, la hora) antes de mandarla a Gemini
   // (ui/comun/reducir-foto.js). Si el navegador no puede abrirla, se dice y no se manda nada.
-  async function handleFileChange(e) {
-    const file = e.target.files && e.target.files[0];
-    e.target.value = "";
-    if (!file) return;
+  async function elegirFoto(file) {
     setError("");
     try {
       setPhoto(await reducirFoto(file));
@@ -58,19 +69,19 @@ export function SuggestMealsView({ data, despensa, onGuardarComoCerrado, idioma 
     if (!puedePedir || loading) return;
     setLoading(true);
     setError("");
-    setRecetas(null);
     // Mientras piensa se ve la escena de la cocina (PensandoCocina), con una espera mínima para que no
     // aparezca y desaparezca de golpe si Gemini contesta muy rápido; si tarda más, no se añade nada.
     const hasta = Date.now() + esperaMinimaPensando();
     const esperarMinimo = () => new Promise((listo) => setTimeout(listo, Math.max(0, hasta - Date.now())));
     try {
       const catalogo = (data.foods || []).map((f) => ({ id: f.id, name: f.name }));
-      const r = await window.suggestRecipes({
+      const recetas = await window.suggestRecipes({
         modo, photoDataUrl: photo, especias, otrosIngredientes, catalogo, idioma,
         despensa: mandaDespensa ? enCasa : [],
       });
       await esperarMinimo();
-      setRecetas(r);
+      // Sin ninguna, se queda en lo que se usa, que es lo que hay que cambiar.
+      if (recetas.length) { setIdeas({ recetas, modo }); setViendo(true); } else setError(t(idioma, "queCocino.sinResultados"));
     } catch (err) {
       await esperarMinimo();
       setError(mensajeErrorFuncion(err, idioma, "cocinar"));
@@ -79,125 +90,156 @@ export function SuggestMealsView({ data, despensa, onGuardarComoCerrado, idioma 
     }
   }
 
-  // Lo que se puede guardar como plato cerrado: los ingredientes que son alimentos del catálogo y traen gramos.
-  const composicionDe = (receta) => receta.ingredientes
-    .filter((i) => i.id && i.gramos && getFood(data, i.id))
-    .map((i) => ({ foodId: i.id, gramos: i.gramos }));
-
-  const botonModo = (clave, Icono, etiqueta) => (
-    <button
-      onClick={() => { setModo(clave); setRecetas(null); }}
-      aria-pressed={modo === clave}
-      style={{
-        flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, fontFamily: FUENTE_TEXTO, fontSize: 13, fontWeight: 700,
-        padding: "9px 10px", borderRadius: 20, border: "1px solid var(--line)", cursor: "pointer",
-        background: modo === clave ? "var(--green-dark)" : "var(--card)", color: modo === clave ? "#fff" : "var(--ink)",
-      }}
-    >
-      <Icono size={14} /> {etiqueta}
-    </button>
-  );
+  if (loading) return <div style={PAGINA}><PensandoCocina idioma={idioma} /></div>;
+  if (viendo) return <LasIdeas ideas={ideas} data={data} onVolver={() => setViendo(false)} onGuardar={onGuardarComoCerrado} idioma={idioma} />;
 
   return (
+    <div style={PAGINA}>
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: "0 10px", marginBottom: 8 }}>
+        {ideas && <BotonTexto holgado onClick={() => setViendo(true)}>{t(idioma, "queCocino.verIdeas")}</BotonTexto>}
+        <span style={{ ...SUAVE, marginLeft: "auto" }}>{t(idioma, "queCocino.cuota")}</span>
+      </div>
+      <LaCocina data={data} enCasa={mandaDespensa ? enCasa : []} idioma={idioma} />
+      <ElegirModo modo={modo} onElegir={setModo} idioma={idioma} />
+      <Grupo>
+        <FilaInterruptor
+          destacada titulo={t(idioma, "queCocino.usarDespensa")} activo={mandaDespensa} ocupada={!enCasa.length} onCambio={setUsarDespensa}
+          ayuda={enCasa.length ? t(idioma, enCasa.length === 1 ? "queCocino.enCasa.una" : "queCocino.enCasa", { n: enCasa.length }) : t(idioma, "queCocino.despensaVacia")}
+        />
+      </Grupo>
+      <LoQueSeAnade
+        foto={photo} onFoto={elegirFoto} onQuitarFoto={() => setPhoto(null)} otros={otrosIngredientes} onOtros={setOtrosIngredientes}
+        especias={especias} onEspecias={setEspecias} idioma={idioma}
+      />
+      {error && <Fallo>{error}</Fallo>}
+      <BotonPrincipal onClick={pedir} disabled={!puedePedir} style={{ minHeight: 52, borderRadius: 14, fontSize: 16 }}>{t(idioma, "suggestMeals.queCocino")}</BotonPrincipal>
+      <p style={{ ...SUAVE, margin: "10px 0 0", fontSize: 12, textAlign: "center" }}>{t(idioma, "queCocino.privacidad")}</p>
+    </div>
+  );
+}
+
+// Lo de casa, encima de la tabla: hasta donde cabe. Quien no la ve oye qué hay.
+function LaCocina({ data, enCasa, idioma }) {
+  const foods = enCasa.map((x) => getFood(data, x.id));
+  const nombres = foods.slice(0, CABEN_EN_LA_TABLA).map((f) => nombreCorto(f.name)).join(", ");
+  return <EscenaCocina foods={foods} etiqueta={nombres ? t(idioma, "queCocino.tabla", { que: nombres + (foods.length > CABEN_EN_LA_TABLA ? "…" : "") }) : t(idioma, "queCocino.tablaVacia")} />;
+}
+
+function ElegirModo({ modo, onElegir, idioma }) {
+  return (
     <>
-      <div role="group" style={{ display: "flex", gap: 8, maxWidth: 480, marginBottom: 8 }}>
-        {botonModo("conLoQueTengo", ChefHat, t(idioma, "queCocino.modo.conLoQueTengo"))}
-        {botonModo("restaurante", Sparkles, t(idioma, "queCocino.modo.restaurante"))}
+      <div role="group" aria-label={t(idioma, "queCocino.modo")} style={{ display: "flex", margin: "14px 0 8px", padding: 4, borderRadius: 14, background: "var(--line)" }}>
+        {Object.keys(MODOS).map((clave) => {
+          const puesto = clave === modo;
+          return (
+            <button
+              key={clave} type="button" aria-pressed={puesto} onClick={() => onElegir(clave)}
+              style={{
+                flex: "1 1 0", minWidth: 0, minHeight: 44, padding: "4px 6px", border: "none", borderRadius: 11, background: puesto ? "var(--card)" : "none",
+                color: puesto ? "var(--green-dark)" : "var(--ink-soft)", boxShadow: puesto ? "0 1px 3px var(--borde-flotante)" : "none",
+                fontFamily: FUENTE_TEXTO, fontSize: 14, fontWeight: 700, cursor: "pointer",
+              }}
+            >
+              {t(idioma, MODOS[clave])}
+            </button>
+          );
+        })}
       </div>
-      <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 12, color: "var(--ink-soft)", maxWidth: 480, marginBottom: 12, lineHeight: 1.45 }}>
-        {t(idioma, modo === "restaurante" ? "queCocino.modo.restauranteAyuda" : "queCocino.modo.conLoQueTengoAyuda")}
+      <p style={{ ...SUAVE, margin: "0 0 14px", textAlign: "center" }}>{t(idioma, MODOS[modo] + "Ayuda")}</p>
+    </>
+  );
+}
+
+// Tres botones para añadir algo a lo de casa: una foto, algo escrito o las especias. Cada uno abre lo suyo debajo. Lo que ya lleva algo se marca con un ✓,
+// también cerrado, porque se manda igual.
+function LoQueSeAnade({ foto, onFoto, onQuitarFoto, otros, onOtros, especias, onEspecias, idioma }) {
+  const [abierto, setAbierto] = useState(null); // "foto" | "otros" | "especias" | null
+  const archivo = useRef(null), botones = useRef(null);
+  // «Quitar» se va con la foto: el foco, al botón que la ponía.
+  const quitar = () => { botones.current.querySelector("button").focus(); onQuitarFoto(); setAbierto(null); };
+  const alternar = (cual) => setAbierto((v) => (v === cual ? null : cual));
+  const elegirArchivo = () => archivo.current.click();
+  function alElegir(e) {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    setAbierto("foto");
+    onFoto(file);
+  }
+  return (
+    <div style={{ marginBottom: 14 }}>
+      <div ref={botones} style={{ display: "flex", gap: 9 }}>
+        {/* Sin foto, abre la cámara directamente: no hay nada que enseñar debajo. */}
+        <BotonDeAnadir icono={<Camera size={22} />} texto={t(idioma, "queCocino.foto")} lleno={!!foto} abierto={foto ? abierto === "foto" : undefined} onClick={foto ? () => alternar("foto") : elegirArchivo} idioma={idioma} />
+        <BotonDeAnadir icono={<Plus size={22} />} texto={t(idioma, "queCocino.algoMas")} lleno={!!otros.trim()} abierto={abierto === "otros"} onClick={() => alternar("otros")} idioma={idioma} />
+        <BotonDeAnadir icono={<Salero />} texto={t(idioma, "queCocino.especias")} lleno={!!especias.trim()} abierto={abierto === "especias"} onClick={() => alternar("especias")} idioma={idioma} />
       </div>
-
-      <div style={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 12, padding: "16px", marginBottom: 16, maxWidth: 480 }}>
-        <label style={{ display: "flex", alignItems: "flex-start", gap: 8, fontFamily: FUENTE_TEXTO, fontSize: 13, marginBottom: 12, cursor: enCasa.length ? "pointer" : "default", opacity: enCasa.length ? 1 : 0.6 }}>
-          <input type="checkbox" checked={mandaDespensa} disabled={!enCasa.length} onChange={(e) => setUsarDespensa(e.target.checked)} style={{ width: 18, height: 18, accentColor: "var(--green)", marginTop: 1 }} />
-          <span>
-            {enCasa.length ? t(idioma, "queCocino.usarDespensa", { n: enCasa.length }) : t(idioma, "queCocino.despensaVacia")}
-            {mandaDespensa && <span style={{ display: "block", fontSize: 11.5, color: "var(--ink-soft)", marginTop: 2 }}>{enCasa.slice(0, 8).map((x) => x.nombre).join(", ")}{enCasa.length > 8 ? "…" : ""}</span>}
-          </span>
-        </label>
-
-        {photo ? <img src={photo} alt="" style={{ width: "100%", borderRadius: 8, marginBottom: 12, display: "block" }} /> : null}
-        <button
-          onClick={() => fileInputRef.current && fileInputRef.current.click()}
-          style={{
-            width: "100%", fontFamily: FUENTE_TEXTO, fontSize: 13, fontWeight: 700,
-            color: "var(--green-dark)", background: "var(--green-soft)", border: "none", borderRadius: 8,
-            padding: "10px", display: "flex", alignItems: "center", justifyContent: "center", gap: 6, marginBottom: 10,
-          }}
-        >
-          <Camera size={14} /> {photo ? t(idioma, "suggestMeals.cambiarFoto") : t(idioma, "suggestMeals.hacerFoto")}
-        </button>
-        <input ref={fileInputRef} type="file" accept="image/*" capture="environment" onChange={handleFileChange} style={{ display: "none" }} />
-
-        <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 11.5, color: "var(--ink-soft)", marginBottom: 5 }}>{t(idioma, "queCocino.otros")}</div>
-        <input value={otrosIngredientes} onChange={(e) => setOtrosIngredientes(e.target.value)} placeholder={t(idioma, "suggestMeals.placeholderIngredientes")} style={{ ...inputStyle, marginBottom: 12, fontSize: 16 }} />
-
-        <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 11.5, color: "var(--ink-soft)", marginBottom: 5 }}>{t(idioma, "suggestMeals.especias")}</div>
-        <input value={especias} onChange={(e) => setEspecias(e.target.value)} placeholder={t(idioma, "suggestMeals.placeholderEspecias")} style={{ ...inputStyle, marginBottom: 12, fontSize: 16 }} />
-
-        <button
-          onClick={pedir}
-          disabled={!puedePedir || loading}
-          style={{
-            width: "100%", fontFamily: FUENTE_TEXTO, fontSize: 14, fontWeight: 700, color: "#fff",
-            background: puedePedir && !loading ? "var(--green)" : "var(--line)", border: "none", borderRadius: 9, padding: "12px",
-            cursor: puedePedir && !loading ? "pointer" : "default",
-          }}
-        >
-          {loading ? t(idioma, "premiumView.unMomento") : t(idioma, "suggestMeals.queCocino")}
-        </button>
-        <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 11, color: "var(--ink-soft)", marginTop: 8, lineHeight: 1.45 }}>{t(idioma, "queCocino.cuotaYPrivacidad")}</div>
-
-        {error && (
-          <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 12, color: "var(--rust)", background: "var(--rust-soft)", borderRadius: 8, padding: "9px 12px", marginTop: 10 }}>{error}</div>
-        )}
-      </div>
-
-      {loading && <PensandoCocina idioma={idioma} />}
-
-      {recetas && recetas.length === 0 && (
-        <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 13, color: "var(--ink-soft)", maxWidth: 480 }}>{t(idioma, "queCocino.sinResultados")}</div>
-      )}
-
-      {recetas && recetas.length > 0 && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 12, maxWidth: 480 }}>
-          {recetas.map((r, i) => {
-            const composicion = composicionDe(r);
-            return (
-              <article key={i} style={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 12, padding: "16px" }}>
-                <h3 style={{ fontFamily: FUENTE_TITULOS, fontWeight: 400, fontSize: 17, color: "var(--green-dark)", margin: "0 0 4px" }}>{r.nombre}</h3>
-                {r.porque && <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 12.5, color: "var(--ink-soft)", marginBottom: 10, lineHeight: 1.45 }}>{r.porque}</div>}
-                <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 11, fontWeight: 700, letterSpacing: 0.5, textTransform: "uppercase", color: "var(--ink-soft)", marginBottom: 4 }}>{t(idioma, "queCocino.ingredientes")}</div>
-                <ul style={{ margin: "0 0 10px", paddingLeft: 18, fontFamily: FUENTE_TEXTO, fontSize: 13.5, lineHeight: 1.6 }}>
-                  {r.ingredientes.map((ing, k) => (
-                    <li key={k}>
-                      {ing.nombre}{ing.cantidad ? <span style={{ color: "var(--ink-soft)" }}> · {ing.cantidad}</span> : null}
-                      {ing.comprar && (
-                        <span style={{ display: "inline-flex", alignItems: "center", gap: 3, marginLeft: 6, fontSize: 10.5, fontWeight: 700, color: "var(--mustard-dark)", background: "var(--mustard-soft)", padding: "1px 7px", borderRadius: 20 }}>
-                          <ShoppingBag size={10} /> {t(idioma, "queCocino.comprar")}
-                        </span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-                <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 11, fontWeight: 700, letterSpacing: 0.5, textTransform: "uppercase", color: "var(--ink-soft)", marginBottom: 4 }}>{t(idioma, "queCocino.pasos")}</div>
-                <ol style={{ margin: "0 0 12px", paddingLeft: 20, fontFamily: FUENTE_TEXTO, fontSize: 13.5, lineHeight: 1.55 }}>
-                  {r.pasos.map((p, k) => <li key={k} style={{ marginBottom: 3 }}>{p}</li>)}
-                </ol>
-                {composicion.length > 0 && (
-                  <button
-                    onClick={() => onGuardarComoCerrado({ nombre: r.nombre, composicion })}
-                    style={{ fontFamily: FUENTE_TEXTO, fontSize: 12.5, fontWeight: 700, color: "var(--green-dark)", background: "var(--green-soft)", border: "none", borderRadius: 7, padding: "8px 12px", cursor: "pointer" }}
-                  >
-                    {t(idioma, "suggestMeals.guardarComoCerrado")}
-                  </button>
-                )}
-              </article>
-            );
-          })}
+      <input ref={archivo} type="file" accept="image/*" capture="environment" onChange={alElegir} style={{ display: "none" }} />
+      {abierto === "foto" && foto && (
+        <div style={{ marginTop: 10 }}>
+          <img src={foto} alt={t(idioma, "queCocino.fotoPuesta")} style={{ display: "block", width: "100%", maxHeight: 260, objectFit: "cover", borderRadius: 14 }} />
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 9, marginTop: 9 }}>
+            <BotonSecundario onClick={elegirArchivo} style={{ flex: "1 1 auto" }}>{t(idioma, "suggestMeals.cambiarFoto")}</BotonSecundario>
+            <BotonSecundario peligro onClick={quitar} style={{ flex: "1 1 auto" }}>{t(idioma, "queCocino.quitarFoto")}</BotonSecundario>
+          </div>
         </div>
       )}
-    </>
+      {abierto === "otros" && <Campo etiqueta={t(idioma, "queCocino.otros")} ejemplo={t(idioma, "suggestMeals.placeholderIngredientes")} valor={otros} onCambio={onOtros} />}
+      {abierto === "especias" && <Campo etiqueta={t(idioma, "suggestMeals.especias")} ejemplo={t(idioma, "suggestMeals.placeholderEspecias")} valor={especias} onCambio={onEspecias} />}
+    </div>
+  );
+}
+
+function BotonDeAnadir({ icono, texto, lleno, abierto, onClick, idioma }) {
+  return (
+    <button
+      type="button" aria-expanded={abierto} onClick={onClick}
+      style={{
+        position: "relative", flex: "1 1 0", minWidth: 0, minHeight: 66, padding: "11px 4px 10px", border: "none", borderRadius: 16, overflowWrap: "anywhere",
+        background: abierto || lleno ? "var(--green-soft)" : "var(--card)", color: "var(--green-dark)", fontFamily: FUENTE_TEXTO, fontSize: 13, fontWeight: 700, cursor: "pointer",
+      }}
+    >
+      <span aria-hidden="true" style={{ display: "flex", justifyContent: "center", marginBottom: 5 }}>{icono}</span>
+      {texto}
+      {lleno && <Check size={15} strokeWidth={3} role="img" aria-label={t(idioma, "queCocino.puesto")} style={{ position: "absolute", top: 8, right: 9 }} />}
+    </button>
+  );
+}
+
+const Salero = () => (
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M8 9h8l1 11H7zM9 9V5h6v4M11 5V3M13 5V3" /></svg>
+);
+
+function Campo({ etiqueta, ejemplo, valor, onCambio }) {
+  return (
+    <label style={{ ...SUAVE, display: "block", marginTop: 11 }}>
+      {etiqueta}
+      <input autoFocus value={valor} onChange={(e) => onCambio(e.target.value)} placeholder={ejemplo} style={{ ...inputStyle, minHeight: 44, marginTop: 5, fontSize: 16 }} />
+    </label>
+  );
+}
+
+// Al volver de pensar, a la vista y dicho en voz alta: el formulario acaba de aparecer otra vez, por arriba.
+function Fallo({ children }) {
+  const caja = useRef(null);
+  useEffect(() => { caja.current.scrollIntoView({ block: "center" }); }, [children]);
+  return <p ref={caja} role="alert" style={{ margin: "0 0 12px", padding: "10px 13px", borderRadius: 12, background: "var(--rust-soft)", fontSize: 13, lineHeight: 1.45, color: "var(--rust)" }}>{children}</p>;
+}
+
+function LasIdeas({ ideas: { recetas, modo }, data, onVolver, onGuardar, idioma }) {
+  const titulo = useRef(null);
+  // Se empieza por arriba, y el foco, en cuántas hay: lo que se ha tocado para llegar aquí ya no está.
+  useEffect(() => { window.scrollTo(0, 0); titulo.current.focus({ preventScroll: true }); }, []);
+  return (
+    <div style={PAGINA}>
+      <BotonTexto holgado onClick={onVolver}><ArrowLeft size={16} aria-hidden="true" /> {t(idioma, "queCocino.cambiar")}</BotonTexto>
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", justifyContent: "space-between", gap: "2px 10px", margin: "2px 0 14px" }}>
+        <h2 ref={titulo} tabIndex={-1} style={{ margin: 0, outline: "none", fontFamily: FUENTE_TITULOS, fontWeight: 400, fontSize: 25, lineHeight: 1.2, color: "var(--green-dark)" }}>
+          {recetas.length === 1 ? t(idioma, "queCocino.ideas.una") : t(idioma, "queCocino.ideas", { n: recetas.length })}
+        </h2>
+        <span style={SUAVE}>{t(idioma, MODOS[modo])}</span>
+      </div>
+      <Recetas recetas={recetas} data={data} onGuardar={onGuardar} idioma={idioma} />
+    </div>
   );
 }

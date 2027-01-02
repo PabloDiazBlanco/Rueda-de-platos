@@ -6,7 +6,7 @@
 //   de frecuencia sin perder nada, y el menú generado de punta a punta (cuántas veces sale cada plato en cada semana);
 // - prueba 13: borrar un grupo mientras el otro aparato, sin conexión, le añade un plato (aviso, y nada vuelve); un plato que
 //   llega con el grupo abierto; y guardar la hoja de un plato de un grupo que el otro acaba de borrar.
-// El paso 3 de la prueba 11 («Guardar como plato cerrado» desde «¿Qué cocino?») es premium y va con las pruebas premium
+// El paso 3 de la prueba 11 («Guardar en Platos cerrados» desde «¿Qué cocino?») es premium y va con las pruebas premium
 // (premium.spec.mjs). El paso 5 de la 13 (grupos de antes del 14-sep) no se puede repetir con una cuenta nueva: lo cubre
 // la migración de validacion/.
 

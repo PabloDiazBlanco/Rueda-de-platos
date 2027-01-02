@@ -18,8 +18,8 @@ Léelo antes de tocar `ui/menu/`, `ui/catalogo/` (abajo, «La pestaña Platos»)
   `titulo-hoja.jsx` y `cifras.js`. Lo que se decide, en `logica/menu-dia.js`.
 - `estadisticas.jsx` (`DayStatsPanel`, las medias de la semana y la hoja de objetivos; los objetivos en sí, `ui/perfil/objetivos.jsx`, igual en Perfil),
   `generando.jsx` (animación de generar), `detalle-comida.jsx`, `cambie-algo.jsx`, `no-la-hice.jsx` y `exportar.js` (`documentoMenu`, la semana o un solo día).
-- La compra: `ui/menu/compra.jsx` (la pantalla), `lista-compra-neta.jsx` (la del Menú completo), `lista-compra-simple.jsx` y
-  `lista-compra-piezas.jsx` (lo que comparten), con `logica/menu-en-uso.js` y `ui/estado/menu-en-uso.js` (cuál se abre). Abajo, «Compra».
+- La compra: `ui/menu/compra.jsx` (la pantalla), `nevera-compra.jsx` (las notas y sus líneas), `notas-compra.js` (de qué es
+  cada una, en cada menú) y `lista-compra-piezas.jsx` (lo de alrededor y lo que se comparte), con `logica/compra-notas.js`, `logica/menu-en-uso.js` y `ui/estado/menu-en-uso.js` (cuál se abre). Abajo, «Compra».
 - `ui/perfil/preentreno.jsx` y `recomendacionPreentreno` (`logica/objetivos.js`).
 - El motor: `logica/menu-generador.js` (`generateMenu`), `logica/seleccion.js`.
 
@@ -128,14 +128,25 @@ más es ya la versión 2 (la fecha del menú no lo ha necesitado: va dentro de c
     (`inicioDeLoHecho`), no de la última fecha puesta. Así dos cambios seguidos de 7 días repiten, y un error de 14 solo se corrige. Lo
     marcado más de una semana antes de la fecha puesta es de una vuelta anterior y no cuenta. Sin nada marcado, hacia atrás o en un menú sin fecha, siempre es corregir. El Menú simple no marca comidas: ahí cuenta la fecha que tiene.
   - Con fecha, la lista de la compra, lo que se comparte y «Menús anteriores» la dicen.
-- **Compra** es una pantalla, no una ventana (`ui/menu/compra.jsx`, pestaña Compra): abre directamente **la lista del último menú usado**, con un
-  botón para ver la del otro si existe, y encima «Limpieza y casa» (`compra-limpieza`), la misma lista que hay bajo el fregadero.
+- **Compra** es una pantalla, no una ventana (`ui/menu/compra.jsx`, pestaña Compra): abre directamente **la lista del último menú usado**; si
+  existe el otro, se cambia tocando su nombre. En la cabecera se llama «Tu compra» (`compra.titulo`); en la barra y en el inicio, «Compra».
+  - **Es una nevera con una nota por carpeta** (`logica/compra-notas.js`, con sus casos). Se marca tocando la línea entera: se tacha y baja al final de
+    su nota; otra vez, vuelve. Con todo tachado, la carpeta se va a «Listas», abajo y plegada, donde se puede desmarcar. Una sola columna y notas
+    rectas si no caben dos con la letra que tenga puesta el móvil (`useColumnas`).
+  - **«Limpieza y casa» es una nota más**, la misma lista que hay bajo el fregadero, en los dos menús y también sin ninguno. No se va nunca, ni acabada
+    ni vacía: su «+ Apuntar algo» abre `compra-limpieza`. Cuenta en «Quedan n» y va en lo que se comparte.
+  - «necesitas… · tienes…» sale debajo de un alimento solo si ya hay algo en casa; si no, comprar y necesitar son lo mismo. Lo que no hace falta
+    comprar, en «Ya en casa», plegado. Del nombre, lo del paréntesis final va debajo y pequeño (`partirNombre`).
+  - **Lo tachado que no llega dice «aún faltan 500 g»** (`loQueFalta`, `ui/menu/notas-compra.js`): lo comprado en una semana sale tachado también en la
+    otra, que puede pedir más. Se compara con lo que hay de verdad en la despensa, perdonando 10 g del redondeo. No cuenta como hecho (sigue arriba, en su nota y en «Quedan n») y
+    al compartir va lo que falta. Para comprar el resto se destacha y se vuelve a tachar.
+  - Sin confirmar, un aviso con su botón, y las líneas no se tocan.
   - **Qué es «usado»** (`menuEnUso`): el último que se abrió, se generó o del que se miró la lista. Se apunta en el aparato
     (`localStorage`, `fooddraft:menu-en-uso`), no en la cuenta: es una comodidad. Sin nada apuntado, o si ese menú ya no existe, el que se
     generó el último; si empatan, el completo.
   - «Lista de la compra», en el «⋯» de cada menú, abre esa pantalla con su menú y la semana que se estaba viendo (`params: { menu, semana }`), y al
     volver el menú está en el mismo día. Desde la pestaña, la semana es la que toca hoy (`semanaAlAbrir`) o, sin fecha, la última elegida.
-  - Las dos listas solo se distinguen en sus filas: la del completo resta lo que hay en casa y lleva cantidades; la del simple, no.
+  - Las dos listas solo se distinguen en sus líneas (`notas-compra.js`): la del completo resta lo que hay en casa y lleva cantidades; la del simple, no.
 - **La compra no cuenta los días anteriores al día en que se generó el menú** (`huecosDeLaCompra`, `diasDeLaCompra`,
   `logica/menu-fechas.js`: el único sitio con la regla; las dos listas). Generado un jueves, lo del lunes al miércoles ya ha pasado y nunca
   se va a cocinar: pedirlo era comprar de más, sobre todo al hacer otro menú a mitad de semana.
@@ -146,7 +157,7 @@ más es ya la versión 2 (la fecha del menú no lo ha necesitado: va dentro de c
     después del último día del menú: es un reloj mal puesto, y si no la lista saldría vacía. Repetir un menú es generarlo ese día.
   - `fechaConocida` recuerda y compara también `generatedAt`: sin eso, la lista saltaría un instante de 4 días a 7 al llegar el menú antes
     que su historial.
-  - En pantalla (`lista-compra-piezas.jsx`): las fechas empiezan en el primer día que cuenta («Semana 1 · 24 dic – 27 dic»), también al compartir;
+  - En pantalla (`lista-compra-piezas.jsx`): las fechas empiezan en el primer día que cuenta («24 dic – 27 dic»), también al compartir («Semana 1 · 24 dic – 27 dic»);
     debajo, solo si se ha quitado algún día, «No cuenta los días anteriores a este menú» (no va en lo que se comparte). Una semana entera
     de antes (se genera hoy y se dice «voy por la semana 2») conserva sus fechas y dice que ya había pasado, en vez de «No hace falta
     comprar nada» o «No hay ningún menú». Compartir el **menú** sigue diciendo la semana entera (`semanaConFechas`).
@@ -343,7 +354,7 @@ igual. El diseño, con sus tres rondas de revisión y las decisiones de Pablo (D
 
 - **Platos cerrados** (Platos → Cerrados): un solo grupo por cuenta, el que lee el
   generador (el primero con `category: "cerrado"`). Se crea solo con el primer plato, desde «Añadir» o desde
-  «¿Qué cocino?» → «Guardar como plato cerrado», con 1 vez cada 2 semanas y el id fijo `b_cerrados`, sin `name` (la
+  «¿Qué cocino?» → «Guardar en Platos cerrados», con 1 vez cada 2 semanas y el id fijo `b_cerrados`, sin `name` (la
   pantalla dice siempre «Platos cerrados» en el idioma de la app, también en el de Pablo, que lo guarda en español: D9).
   Sus veces, encima del plato. No se borra (D7): vacío, no hace nada en el menú. Cada vez se sortea uno por
   su porcentaje, procurando no repetir (el de la última vez y los que ya han salido, mientras quede otro): lo dice la nota de la pantalla.
@@ -411,11 +422,9 @@ lo pasó a «X veces» no vuelve a poner el patrón.
   300 de más que pedía eran los 300 sin marcar), y a quien sí marca le pedía 300 de más. En el Menú simple no pasa: no resta lo de casa.
   Además, un reloj adelantado que no pase del final del menú puede quitar algún día de más (las fechas y la línea gris lo enseñan), y al
   cambiar de zona horaria el día de generarlo puede bailar uno.
-- Tachar la compra y **después** corregir la semana del menú: la fila sigue tachada con lo comprado y no pide la diferencia, aunque enseña
-  los dos números. Con 100 g de arroz al día y nada en casa, generado un jueves: se tachan 400 g, se dice «todavía no he empezado» y la
-  semana 1 pasa a necesitar 700, con «comprado 400 g». Faltan 300, que tampoco salen al compartir. Se arregla destachando y volviendo a
-  tachar. Lo comprado se queda fijo al tachar; que una fila tachada vuelva a pedir lo que falta sería otro cambio, porque tocaría también a
-  lo tachado en una semana, que sale tachado en la otra.
+- Tachar la compra y **después** corregir la semana del menú: la fila sigue tachada con lo comprado. Con 100 g de arroz al día y nada en casa,
+  generado un jueves: se tachan 400 g, se dice «todavía no he empezado» y la semana 1 pasa a necesitar 700. Pone «aún faltan 300 g», también al
+  compartir, pero para apuntar lo que se compre de más hay que destachar y volver a tachar: lo comprado se queda fijo al tachar (`calcularListaNeta`).
 - La fecha del menú, apuntado en su revisión y sin hacer (S2-S4):
   - pasar de día a medianoche con la app abierta (`useDiaDelMenu`) no tiene prueba automática: solo se ha probado a mano;
   - quitar el mediodía de `desdeElLunes` solo se notaría al oeste de Greenwich, y `validacion/` no se pasa con una zona americana;

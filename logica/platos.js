@@ -181,7 +181,7 @@ export function grupoDeLaFicha(abierta, data, ficha) {
   return (id && lista(data.blocks).find((b) => b.id === id)) || (ficha && ficha.grupo) || null;
 }
 
-// Cada fila de la composición se cambia y se quita por su id, así que la que llega sin él (las de «¿Qué cocino?» → «Guardar como plato cerrado», y las
+// Cada fila de la composición se cambia y se quita por su id, así que la que llega sin él (las de «¿Qué cocino?» → «Guardar en Platos cerrados», y las
 // que se guardaron así antes) recibe uno al abrir. Los inventados aquí se apuntan: ver `composicionAGuardar`.
 function filasConId(composicion, nuevoId) {
   const inventados = [];

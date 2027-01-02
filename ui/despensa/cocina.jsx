@@ -14,6 +14,7 @@
 // Desde el 26-oct-2026 hay además tres detalles que se tocan (ui/despensa/detalles.jsx): el frutero de la repisa de encima de la vitro
 // (desde dic-2026, al tocarlo se añade fruta) y, solo por jugar, la planta con su mosca y la lámpara que oscila.
 // Que la vitro lleva a «¿Qué cocino?» no se adivina: un rótulo pequeño lo dice hasta que se usa la primera vez (decisión de Pablo, dic-2026).
+// En la puerta de la nevera, una nota con cuántas cosas quedan por comprar lleva a la compra (ui/menu/compra.jsx).
 // Además, el mueble de debajo del fregadero se abre como la nevera y guarda la lista de limpieza y cosas
 // de casa (ui/despensa/fregadero.jsx).
 //
@@ -31,7 +32,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { t } from "i18n";
 import { FUENTE_TEXTO } from "../estilos.js";
 import {
-  NeveraCuerpo, PuertaFrente, PuertaDorso, Estante, FondoCocina, PuertaMuebleFrente, PuertaMuebleDorso, MUEBLE_FREGADERO,
+  IconoAlimento, NeveraCuerpo, PuertaFrente, PuertaDorso, Estante, FondoCocina, PuertaMuebleFrente, PuertaMuebleDorso, MUEBLE_FREGADERO,
   NEVERA_ANCHO, NEVERA_ALTO, CORTE, CUERPO_ALTO, ESTANTE_ANCHO, ESTANTE_ALTO, ESCENA_ANCHO, ESCENA_ALTO, SUELO_Y,
 } from "./dibujos.jsx";
 import { PanelZona } from "./panel.jsx";
@@ -133,7 +134,7 @@ function prefiereMenosMovimiento() {
   }
 }
 
-export function VistaDibujo({ data, despensa, tema, idioma, onIrACocinar }) {
+export function VistaDibujo({ data, despensa, tema, faltan, idioma, onIrACocinar, onIrALaCompra }) {
   const [reducido] = useState(prefiereMenosMovimiento);
   const [puertas, setPuertas] = useState({ nevera: false, congelador: false, fregadero: false });
   const [estantePulsado, setEstantePulsado] = useState(false);
@@ -349,9 +350,18 @@ export function VistaDibujo({ data, despensa, tema, idioma, onIrACocinar }) {
             <Puerta
               zona="nevera" abierta={puertas.nevera} reducido={reducido} onClick={() => abrir("nevera")}
               arriba={CORTE / NEVERA_ALTO} alto={(CUERPO_ALTO - CORTE) / NEVERA_ALTO} etiqueta={t(idioma, "despensa.abrir.nevera")}
-              frente={<PuertaFrente tema={tema} zona="nevera" />}
+              frente={<><PuertaFrente tema={tema} zona="nevera" /><NotaEnLaPuerta faltan={faltan} tema={tema} /></>}
               dorso={<PuertaDorso tema={tema} zona="nevera" entradasPuerta={puertaNevera ? puertaNevera.entradas : []} />}
             />
+            {/* Lo que se toca para ir a la compra: aparte de la puerta (un botón no puede ir dentro de otro) y algo más grande que la nota. Con la puerta
+                abierta no está: la nota se ha ido con ella. */}
+            {!puertas.nevera && (
+              <button
+                onClick={() => { if (!ocupada.current) onIrALaCompra(); }}
+                aria-label={faltan ? t(idioma, "despensa.nota.faltan", { n: faltan }) : t(idioma, "despensa.nota")}
+                style={{ ...botonInvisible, position: "absolute", zIndex: 1, left: `${(100 * NOTA.x) / NEVERA_ANCHO}%`, top: `${(100 * (CORTE + NOTA.y)) / NEVERA_ALTO}%`, width: `${(100 * NOTA.w) / NEVERA_ANCHO}%`, height: `${(100 * NOTA.h) / NEVERA_ALTO}%` }}
+              />
+            )}
           </div>
         </div>
       </div>
@@ -420,6 +430,28 @@ function RotuloVitro({ idioma }) {
       >
         {t(idioma, "nav.queCocino")}
       </text>
+    </svg>
+  );
+}
+
+// La nota de la compra, sujeta con un tomate en la puerta de la nevera (boceto 28): solo el papel y cuántas cosas faltan. Va dibujada en la cara de fuera de
+// la puerta, así que gira con ella. `NOTA` es lo que se toca, en unidades de la puerta: unos 60 px en un móvil, con el resto de la puerta libre para abrirla.
+const NOTA = { x: 58, y: 34, w: 78, h: 82 };
+function NotaEnLaPuerta({ faltan, tema }) {
+  return (
+    <svg viewBox={`0 0 ${NEVERA_ANCHO} ${CUERPO_ALTO - CORTE}`} width="100%" height="100%" aria-hidden="true" style={{ position: "absolute", inset: 0 }}>
+      <g transform="rotate(-4 93 74)">
+        <rect x="71" y="49" width="47" height="56" rx="2" fill={tema.sombraNota} />
+        <rect x="70" y="46" width="47" height="56" rx="2" fill={tema.notas[0]} />
+        {[[32, 62], [23, 71], [28, 80]].map(([largo, y]) => <rect key={y} x="78" y={y} width={largo} height="3" rx="1.5" fill={tema.lineaNota} />)}
+      </g>
+      <IconoAlimento dibujo="f_tomate" tamano={15} x={85} y={38} />
+      {faltan > 0 && (
+        <>
+          <circle cx="117" cy="98" r="12.5" fill="var(--mustard)" />
+          <text x="117" y="102.5" textAnchor="middle" fill="var(--ink)" style={{ fontFamily: FUENTE_TEXTO, fontSize: faltan > 99 ? 10 : 13, fontWeight: 700 }}>{faltan > 99 ? "99+" : faltan}</text>
+        </>
+      )}
     </svg>
   );
 }

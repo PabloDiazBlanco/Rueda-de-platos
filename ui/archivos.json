@@ -176,12 +176,12 @@
   "ui/menu/historial.jsx",
   "ui/menu/hoja-menu.jsx",
   "ui/menu/linea-comidas.jsx",
-  "ui/menu/lista-compra-neta.jsx",
   "ui/menu/lista-compra-piezas.jsx",
-  "ui/menu/lista-compra-simple.jsx",
   "ui/menu/menu-completo.jsx",
   "ui/menu/menu-simple.jsx",
+  "ui/menu/nevera-compra.jsx",
   "ui/menu/no-la-hice.jsx",
+  "ui/menu/notas-compra.js",
   "ui/menu/pasar-comidas.jsx",
   "ui/menu/plato.jsx",
   "ui/menu/selector-dia.jsx",
@@ -210,6 +210,8 @@
   "ui/peso/grafica.jsx",
   "ui/peso/seguimiento.jsx",
   "ui/premium/cocinando.jsx",
+  "ui/premium/escena-cocina.jsx",
   "ui/premium/premium.jsx",
-  "ui/premium/que-cocino.jsx"
+  "ui/premium/que-cocino.jsx",
+  "ui/premium/recetas.jsx"
 ]

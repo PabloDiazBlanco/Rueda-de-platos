@@ -77,9 +77,9 @@ export const PANTALLAS_NUTRICION = {
 
   "compra-limpieza": ({ idioma, despensa }) => <CompraLimpiezaView despensa={despensa} idioma={idioma} />,
 
-  // «¿Qué tengo?»: la despensa. La vitrocerámica de su cocina dibujada lleva a «¿Qué cocino?».
-  despensa: ({ data, idioma, despensa, entrar }) => (
-    <DespensaView data={data} despensa={despensa} idioma={idioma} onIrACocinar={() => entrar("cocinar")} />
+  // «¿Qué tengo?»: la despensa. La vitrocerámica de su cocina dibujada lleva a «¿Qué cocino?», y la nota de la nevera, a la compra.
+  despensa: ({ data, idioma, menuCompleto, menuSimple, despensa, entrar }) => (
+    <DespensaView data={data} despensa={despensa} menus={{ menuCompleto, menuSimple }} idioma={idioma} onIrACocinar={() => entrar("cocinar")} onIrALaCompra={() => entrar("compra")} />
   ),
 
   // Platos: lo que puede salir en los menús, con la mesa puesta.
