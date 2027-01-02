@@ -140,6 +140,8 @@ function EnReparto({ ficha, abierta, data, poner, idioma }) {
     />
   );
 }
+// Las comidas y cenas de una semana, o de las dos. Al pasar a «por semana», unas veces que no caben se quedan en el tope.
+const topeDeVeces = (periodo) => (periodo === "semana" ? HUECOS / 2 : HUECOS);
 function PorVeces({ ficha, abierta, poner, idioma }) {
   const esBase = ficha.regla === "base";
   return (
@@ -154,12 +156,12 @@ function PorVeces({ ficha, abierta, poner, idioma }) {
       {!esBase && (
         <Numero
           titulo={t(idioma, "platos.ficha.cuantasVeces")} valor={ficha.cantidad} onCambio={(cantidad) => poner({ cantidad })} min={VECES_MIN}
-          max={ficha.periodo === "semana" ? HUECOS / 2 : HUECOS} idioma={idioma}
+          max={topeDeVeces(ficha.periodo)} idioma={idioma}
         />
       )}
       {!esBase && (
         <FilaOpciones
-          titulo={<b>{t(idioma, "platos.ficha.cadaCuanto")}</b>} valor={ficha.periodo} onCambio={(periodo) => poner({ periodo })}
+          titulo={<b>{t(idioma, "platos.ficha.cadaCuanto")}</b>} valor={ficha.periodo} onCambio={(periodo) => poner({ periodo, cantidad: Math.min(ficha.cantidad, topeDeVeces(periodo)) })}
           opciones={[["semana", t(idioma, "catalogo.porSemana")], ["ciclo", t(idioma, "catalogo.cada2Semanas")]]}
         />
       )}

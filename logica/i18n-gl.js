@@ -925,8 +925,8 @@ export default {
   "ruleEditModal.explicacionAlta": "Esta combinación terá moitas máis probabilidades de saír do normal.",
   "ruleEditModal.explicacionMaxima": "Se é posible, o motor intentará que esta combinación se dea sempre que se dean os seus elementos.",
 
-  "confirmRuleDelete.titulo": "Eliminar regra",
-  "confirmRuleDelete.textoPre": "Seguro que queres eliminar a regra ",
+  "confirmRuleDelete.titulo": "Eliminar combinación",
+  "confirmRuleDelete.textoPre": "Seguro que queres eliminar a combinación ",
   "confirmRuleDelete.textoPost": "?",
 
 

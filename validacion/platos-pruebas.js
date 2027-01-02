@@ -194,6 +194,7 @@ async function conHidratos(pasos) {
   const { PantallaCategoria } = await cargarApp({ base: "../", entrada: "ui/catalogo/categoria.jsx", soloEntrada: true });
   const mandados = [];
   let visto = CUENTA;
+  let deFuera; // lo que cambia una hoja, u otro aparato
   function Prueba() {
     const [data, setData] = React.useState(CUENTA);
     visto = data;
@@ -201,6 +202,7 @@ async function conHidratos(pasos) {
       mandados.push(`${plato.id} ${plato.probabilidad}`);
       setData((d) => ({ ...d, ingredients: d.ingredients.map((i) => (i.id === plato.id ? plato : i)) }));
     };
+    deFuera = (ingredients) => setData((d) => ({ ...d, ingredients }));
     return h(PantallaCategoria, { categoria: "carbo", data, catalogo: { upsertIngredient }, idioma: "es" });
   }
   return pintar(h(Prueba), async (pinta, caja) => {
@@ -209,7 +211,7 @@ async function conHidratos(pasos) {
     const enPantalla = () => [...caja.querySelectorAll('input[inputmode="numeric"]')].map((c) => c.value).join(" ");
     const guardado = () => junto(visto.ingredients.filter((i) => i.category === "carbo").map((i) => i.probabilidad));
     try {
-      return await pasos({ caja, pinta, boton, enPantalla, guardado, mandados });
+      return await pasos({ caja, pinta, boton, enPantalla, guardado, mandados, cambiar: (f) => deFuera(f(visto.ingredients)) });
     } finally {
       caja.remove();
     }
@@ -234,6 +236,26 @@ const casosPintados = [
     boton("Cuánto sale pasta: menos").click(); await pausa(TRAS_GUARDAR);
     return { olvidado, mandados: mandados.length, deshacer: !!boton("Deshacer"), queda: enPantalla() };
   }), { olvidado: "40 25 25 10", mandados: 0, deshacer: false, queda: "40 25 25 10" }),
+  // Un + al arroz y, desde la hoja, uno nuevo. Devolver lo de antes del + dejaría 40, 25, 25 y 10 más el nuevo: 120.
+  caso("Guardada una hoja encima, «Deshacer» deja de ofrecerse: devolvería un reparto que ya no toca", () => conHidratos(async ({ boton, cambiar, guardado }) => {
+    boton("Cuánto sale arroz: más").click(); await pausa(TRAS_GUARDAR);
+    const antes = !!boton("Deshacer");
+    cambiar((todos) => [...todos.map((i) => (i.id === "arroz" ? { ...i, probabilidad: 30 } : i)), hidrato("quinoa", 20)]); await pausa(30);
+    return { antes, despues: !!boton("Deshacer"), queda: guardado() };
+  }), { antes: true, despues: false, queda: "30 23 23 9 20" }),
+  // A 95 los demás se quedan en 2, 2 y 1. Si se partiera de ahí, al volver a 40 saldrían 24, 24 y 12.
+  caso("Subir uno casi del todo, parar y volver deja a los demás como estaban", () => conHidratos(async ({ caja, boton, enPantalla, guardado }) => {
+    // Sin salir de la casilla, como en un iPhone: al deshacer no se puede quedar a la vista lo escrito.
+    const casilla = () => caja.querySelector('input[aria-label="Cuánto sale arroz"]');
+    const escribir = (n) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(casilla(), n); casilla().dispatchEvent(new Event("input", { bubbles: true })); };
+    casilla().focus();
+    escribir("95"); await pausa(TRAS_GUARDAR);
+    const arriba = guardado();
+    escribir("40"); await pausa(TRAS_GUARDAR);
+    const vuelta = guardado();
+    boton("Deshacer").click(); await pausa(30);
+    return { arriba, vuelta, deshecho: enPantalla() };
+  }), { arriba: "95 2 2 1", vuelta: "40 25 25 10", deshecho: "95 2 2 1" }),
   caso("Al salir de la pantalla se guarda lo que estuviera pendiente", () => conHidratos(async ({ boton, pinta, mandados }) => {
     boton("Cuánto sale gnocchi: más").click(); await pausa(30);
     const antes = mandados.length;

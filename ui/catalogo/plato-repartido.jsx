@@ -4,7 +4,7 @@
 //
 // El plato se puede girar: el punto de arriba separa el último del primero y, al moverlo, el plato gira con él en vez de dejar un hueco. El giro es solo de
 // la vista y se olvida al salir.
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { moverPunto, puntoQueSeMueve } from "platos";
 import { t } from "i18n";
 import { FUENTE_TEXTO } from "../estilos.js";
@@ -14,10 +14,9 @@ const CENTRO = 150;
 const PLATO = 146; // el radio del plato
 const COMIDA = 121; // hasta dónde llega lo de dentro
 const DEDO = 22; // lo que se toca de cada punto
-// Lo que no se puede escribir en línea. Con «reducir movimiento» el plato sale ya en su sitio. El gesto del punto es solo suyo: el resto del plato deja
-// bajar la página.
+// Lo que no se puede escribir en línea. Con «reducir movimiento» el plato sale ya en su sitio.
 const ESTILOS = `
-  .plato-punto { touch-action: none; cursor: grab; outline: none; }
+  .plato-punto { cursor: grab; outline: none; }
   .plato-punto:focus-visible .plato-punto-foco { stroke: var(--green-dark); }
   @media (prefers-reduced-motion: no-preference) {
     .plato-de-cerca { animation: plato-se-acerca 320ms cubic-bezier(.2,.8,.3,1) both; }
@@ -91,6 +90,15 @@ function Punto({ grados, partes, k, porciones, onCoger, onTecla, idioma }) {
 function useArrastre({ partes, giro, setGiro, onPartes }) {
   const caja = useRef(null);
   const gesto = useRef(null);
+  // El dedo que se posa en un punto es del punto, y el que se posa en otro sitio del plato baja la página. Tendría que bastar con `touch-action: none` en el
+  // punto, pero dentro de un SVG Chromium no le hace caso: se quedaba el dedo a los pocos píxeles (`pointercancel`). Y React apunta los `touchstart` como
+  // pasivos, que no pueden evitar nada.
+  useEffect(() => {
+    const svg = caja.current;
+    const alPosar = (e) => { if (e.target.closest(".plato-punto")) e.preventDefault(); };
+    svg.addEventListener("touchstart", alPosar, { passive: false });
+    return () => svg.removeEventListener("touchstart", alPosar);
+  }, []);
   function angulo(e) {
     const { left, top, width, height } = caja.current.getBoundingClientRect();
     return (Math.atan2(e.clientY - top - height / 2, e.clientX - left - width / 2) * 180) / Math.PI;

@@ -925,8 +925,8 @@ export default {
   "ruleEditModal.explicacionAlta": "This combination will be much more likely to come up than usual.",
   "ruleEditModal.explicacionMaxima": "If possible, the engine will try to make this combination happen whenever its elements are present.",
 
-  "confirmRuleDelete.titulo": "Delete rule",
-  "confirmRuleDelete.textoPre": "Are you sure you want to delete the rule ",
+  "confirmRuleDelete.titulo": "Delete combination",
+  "confirmRuleDelete.textoPre": "Are you sure you want to delete the combination ",
   "confirmRuleDelete.textoPost": "?",
 
 

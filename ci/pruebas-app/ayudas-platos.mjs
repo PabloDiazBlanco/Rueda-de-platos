@@ -45,11 +45,11 @@ export async function abrirGrupo(pagina, nombre) {
   if ((await fila.getAttribute("aria-expanded")) !== "true") await fila.click();
   await expect(boton(pagina, "Añadir al grupo")).toBeVisible();
 }
-// Un grupo nuevo con las veces que trae (2 cada 2 semanas), y desplegado.
+// Un grupo nuevo con las veces que trae (2 cada 2 semanas). Sale ya desplegado.
 export async function crearGrupo(pagina, nombre) {
   await boton(pagina, "Crear grupo").click();
   await pagina.getByPlaceholder("Ej: Carne picada").fill(nombre);
   await boton(pagina, "Guardar").click();
-  await abrirGrupo(pagina, nombre);
+  await expect(filaPlato(pagina, nombre)).toHaveAttribute("aria-expanded", "true");
 }
 export const abrirProteinas = (pagina) => irA(pagina, "Proteínas");

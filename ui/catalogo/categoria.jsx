@@ -2,7 +2,7 @@
 // Una carpeta de la pestaña Platos por dentro: su plato de cerca, repartido, y debajo la lista con un − y + por plato (bocetos 34, 42 y 43). Hay dos clases
 // (logica/platos.js): las que se reparten en %, que siempre suman 100, y las que van por veces. Todo se guarda solo y se puede deshacer
 // (ui/catalogo/guardado-solo.js); tocar el nombre de un plato abre su hoja (ui/catalogo/platos.jsx).
-import React, { useRef } from "react";
+import React, { useEffect, useRef } from "react";
 import { composedMacros } from "macros";
 import { grupoDeCerrados, tienePatron, VECES_MAX, VECES_MIN } from "grupos";
 import { cantidadPara, esPorSemana, partesDe, platosDelReparto, repartir, repartoDeProteinas, tieneReparto, vecesDelPlato, HUECOS } from "platos";
@@ -64,8 +64,9 @@ function useOrdenFijo(filas, cuanto) {
 }
 
 // ---------- Las que se reparten en % ----------
-// Los toques seguidos en un plato parten todos de lo que había al primero. Si cada uno partiera del anterior, los redondeos irían torciendo la proporción de
-// los demás, y escribir «40» los pasaría antes por lo que da un «4».
+// Los toques seguidos en un plato parten todos de lo que había al primero, aunque se haya guardado entre medias. Si cada uno partiera del anterior, los
+// redondeos irían torciendo la proporción de los demás (subir uno a 97 y volver los dejaría iguales), y escribir «40» los pasaría antes por lo que da un «4».
+// Se empieza de nuevo al tocar otro, o si el reparto ya no es el que dejó el último toque («Deshacer», una hoja, otro aparato).
 function useReparto(platos, guardado) {
   const partida = useRef(null);
   const partes = partesDe(platos);
@@ -73,10 +74,13 @@ function useReparto(platos, guardado) {
   function poner(i, n) {
     const ids = platos.map((p) => p.id).join();
     const p = partida.current;
-    if (!p || p.i !== i || p.ids !== ids || p.cambios !== guardado.cambios) partida.current = { i, ids, cambios: guardado.cambios, partes };
-    guardar(repartir(partida.current.partes, i, n));
+    if (!p || p.i !== i || p.ids !== ids || p.dejado !== partes.join()) partida.current = { i, ids, partes };
+    const nuevas = repartir(partida.current.partes, i, n);
+    partida.current.dejado = nuevas.join();
+    guardar(nuevas);
   }
   function mover(nuevas, { sigue }) {
+    if (nuevas.length !== platos.length) return; // otro aparato ha añadido o quitado uno con el dedo puesto
     partida.current = null;
     guardar(nuevas, { sigue });
   }
@@ -184,7 +188,7 @@ function FilaGrupo({ fila, abierto, onAbrirlo, guardado, catalogo, abrir, idioma
         detalle={semanal ? t(idioma, "platos.grupo.distinto") : enPlatos(platos.length, idioma)}
       >
         {semanal
-          ? <span style={{ display: "inline-block", width: 148, fontSize: 16, fontWeight: 700, textAlign: "center" }}>{fila.veces}</span>
+          ? <span style={{ display: "inline-block", width: 60, marginRight: 44, fontSize: 16, fontWeight: 700, textAlign: "center" }}>{fila.veces}</span>
           : (
             <MasMenos
               valor={fila.veces} onCambio={(n) => guardado.poner({ blocks: [{ id: bloque.id, campos: { cicloFrecuencia: n } }] })} min={VECES_MIN} max={VECES_MAX}
@@ -195,7 +199,9 @@ function FilaGrupo({ fila, abierto, onAbrirlo, guardado, catalogo, abrir, idioma
       {abierto && (
         <GrupoAbierto
           bloque={bloque} platos={platos} data={data} idioma={idioma} onAbrir={abrir}
-          onModo={(valor) => guardado.hacerYa(() => ponerModo(valor), () => ponerModo(!valor))}
+          onModo={(valor) => guardado.hacerYa(() => ponerModo(valor), {
+            alReves: () => ponerModo(!valor), sigueAsi: (d) => d.blocks.some((b) => b.id === bloque.id && tienePatron(b) === valor),
+          })}
           onPlato={(id, campos) => guardado.poner({ ingredients: [{ id, campos }] })}
           onAnadir={() => { guardado.guardarYa(); catalogo.setEditing({ mode: "new", category: "proteina", blockId: bloque.id }); }}
           onNombre={() => catalogo.setEditingGroup({ mode: "edit", block: bloque })} onBorrar={() => catalogo.setConfirmDeleteGroup(bloque)}
@@ -229,6 +235,15 @@ function Proteinas({ guardado, catalogo, abrir, grupoAbierto, idioma }) {
   const reparto = repartoDeProteinas(data);
   const filas = useOrdenFijo(reparto.filas, (f) => (f.base ? Infinity : f.veces));
   const [abierto, setAbierto] = useRecordado("grupo", grupoAbierto || null);
+  // Uno recién creado sale ya desplegado: lo siguiente es añadirle platos.
+  const grupos = filas.filter((f) => f.bloque).map((f) => f.id).join();
+  const habia = useRef(null); // los que había al tocar «Crear grupo»
+  useEffect(() => {
+    const nuevo = habia.current && grupos.split(",").find((id) => id && !habia.current.includes(id));
+    if (!nuevo) return;
+    habia.current = null;
+    setAbierto(nuevo);
+  }, [grupos, setAbierto]);
   const aviso = filas.length > 0 && avisoDelReparto(reparto, idioma);
   const porciones = porcionesDeProteina(data, filas, reparto, idioma);
   function tocar(id) {
@@ -254,7 +269,7 @@ function Proteinas({ guardado, catalogo, abrir, grupoAbierto, idioma }) {
             </FilaPlato>
           )))}
       </Tarjeta>
-      <BotonSecundario relleno onClick={() => catalogo.setEditingGroup({ mode: "new" })} style={{ width: "100%", borderRadius: 16, background: "var(--line)" }}>{t(idioma, "catalogo.crearGrupo")}</BotonSecundario>
+      <BotonSecundario relleno onClick={() => { habia.current = grupos.split(","); catalogo.setEditingGroup({ mode: "new" }); }} style={{ width: "100%", borderRadius: 16, background: "var(--line)" }}>{t(idioma, "catalogo.crearGrupo")}</BotonSecundario>
     </>
   );
 }

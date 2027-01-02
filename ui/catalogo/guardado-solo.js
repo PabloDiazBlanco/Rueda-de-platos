@@ -3,8 +3,11 @@
 // puede deshacer. Mientras se toca se ve al momento, y se guarda cuando se para: cada toque en + cambia varios platos a la vez (los demás bajan), y
 // mandarlos uno a uno con cada toque serían decenas de operaciones del motor de sincronización en unos segundos.
 //
-// Lo pendiente se guarda también al salir de la pantalla y al dejar la app en segundo plano: no hay nada que perder ni que preguntar. «Deshacer» vale
-// mientras se está en la pantalla, y quita los cambios de uno en uno, el último primero.
+// Lo pendiente se guarda también al salir de la pantalla y al dejar la app en segundo plano, así que no hay nada que preguntar. Solo se pierde si la página
+// se recarga o se cierra de golpe antes de eso: el motor escribe su cola un instante después, y la página ya no está.
+//
+// «Deshacer» vale mientras se está en la pantalla, y quita los cambios de uno en uno, el último primero. Deja de ofrecerse si lo que cambió ya no está como
+// lo dejó, porque se ha guardado una hoja encima o lo ha tocado otro aparato: devolver lo de antes mezclaría dos repartos.
 import { useEffect, useRef, useState } from "react";
 
 const ESPERA_MS = 600;
@@ -13,6 +16,12 @@ const LISTAS = Object.keys(NADA);
 const estaVacio = (b) => LISTAS.every((campoLista) => !Object.keys(b[campoLista]).length);
 const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b); // los números de cada semana son una lista
 const loDeAntes = (objeto, campos) => Object.fromEntries(Object.keys(campos).map((campo) => [campo, objeto[campo]]));
+
+// ¿Está `data` como lo dejó un cambio?
+const estaPuesto = (data, puesto) => LISTAS.every((campoLista) => Object.entries(puesto[campoLista]).every(([id, campos]) => {
+  const objeto = (data[campoLista] || []).find((o) => o.id === id);
+  return !!objeto && Object.keys(campos).every((campo) => igual(objeto[campo], campos[campo]));
+}));
 
 // `data` con lo que aún no se ha guardado encima: es lo que pinta la pantalla.
 function conPendiente(data, pendiente) {
@@ -25,12 +34,13 @@ function conPendiente(data, pendiente) {
 // - `data`: los datos con lo pendiente ya puesto;
 // - `poner({ ingredients?, blocks? }, { sigue })`: cambios por campos, `[{ id, campos }]`, que se ven ya y se guardan al parar. Con `sigue` (el dedo no
 //   se ha levantado del plato) no se guarda todavía: si no, un arrastre con una pausa serían dos cambios que deshacer;
-// - `hacerYa(hacer, alReves)`: algo que se guarda en el momento (cambiar cómo sale un grupo). `alReves` es cómo se deshace;
+// - `hacerYa(hacer, { alReves, sigueAsi })`: algo que se guarda en el momento (cambiar cómo sale un grupo). `alReves` lo deshace, y `sigueAsi(data)` dice si
+//   está aún como se dejó;
 // - `guardarYa()`: guarda lo pendiente sin esperar, antes de abrir una hoja que parte de lo guardado;
 // - `deshacer`: la función, o null si no hay nada que deshacer. `cambios`: cuántos se han guardado, para saber cuándo se ha terminado uno.
 export function useGuardadoSolo(data, catalogo) {
   const [pendiente, setPendiente] = useState(NADA);
-  const [hechos, setHechos] = useState([]); // cómo se deshace cada cambio, el último al final
+  const [hechos, setHechos] = useState([]); // `{ alReves, sigueAsi }` de cada cambio, el último al final
   const [cambios, setCambios] = useState(0);
   const ahora = useRef({ pendiente: NADA, temporizador: null }); // lo de verdad, sin esperar a que se pinte
   const ultimo = useRef(null); // los datos y el catálogo de este pintado, para lo que se hace más tarde
@@ -64,7 +74,7 @@ export function useGuardadoSolo(data, catalogo) {
     cadaUno(despues, cambiar);
     dejarVacio();
     if (estaVacio(antes)) return;
-    setHechos((h) => [...h, () => cadaUno(antes, cambiar)]);
+    setHechos((h) => [...h, { alReves: () => cadaUno(antes, cambiar), sigueAsi: (d) => estaPuesto(d, despues) }]);
     setCambios((n) => n + 1);
   }
   function poner(nuevos, { sigue = false } = {}) {
@@ -77,17 +87,20 @@ export function useGuardadoSolo(data, catalogo) {
     ahora.current = { pendiente: junto, temporizador: sigue ? null : setTimeout(() => guardar.current(), ESPERA_MS) };
     setPendiente(junto);
   }
-  function hacerYa(hacer, alReves) {
+  function hacerYa(hacer, hecho) {
     guardarYa();
     hacer();
-    setHechos((h) => [...h, alReves]);
+    setHechos((h) => [...h, hecho]);
     setCambios((n) => n + 1);
   }
   function deshacer() {
+    // En un iPhone tocar un botón no saca de la casilla, y se quedaría a la vista lo escrito en vez de lo devuelto.
+    const escribiendo = document.activeElement;
+    if (escribiendo && escribiendo.matches("input")) escribiendo.blur();
     setCambios((n) => n + 1);
     // Aún sin guardar: basta con olvidarlo.
     if (!estaVacio(ahora.current.pendiente)) { dejarVacio(); return; }
-    hechos[hechos.length - 1]();
+    hechos[hechos.length - 1].alReves();
     setHechos(hechos.slice(0, -1));
   }
 
@@ -105,8 +118,9 @@ export function useGuardadoSolo(data, catalogo) {
     };
   }, []);
 
+  const elUltimo = hechos[hechos.length - 1];
   return {
     data: conPendiente(data, pendiente), poner, hacerYa, guardarYa, cambios,
-    deshacer: hechos.length || !estaVacio(pendiente) ? deshacer : null,
+    deshacer: !estaVacio(pendiente) || (elUltimo && elUltimo.sigueAsi(data)) ? deshacer : null,
   };
 }

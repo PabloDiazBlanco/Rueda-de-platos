@@ -925,8 +925,8 @@ export default {
   "ruleEditModal.explicacionAlta": "Konbinazio honek normala baino ateratzeko probabilitate askoz handiagoa izango du.",
   "ruleEditModal.explicacionMaxima": "Posible bada, motorrak konbinazio hau bere elementuak ematen diren guztietan gerta dadin saiatuko da.",
 
-  "confirmRuleDelete.titulo": "Ezabatu araua",
-  "confirmRuleDelete.textoPre": "Ziur zaude araua ezabatu nahi duzula: ",
+  "confirmRuleDelete.titulo": "Ezabatu konbinazioa",
+  "confirmRuleDelete.textoPre": "Ziur zaude konbinazioa ezabatu nahi duzula: ",
   "confirmRuleDelete.textoPost": "?",
 
 
