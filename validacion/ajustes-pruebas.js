@@ -207,6 +207,39 @@ const casosDeAyudaYNotificaciones = ({ Pantalla }) => [
       window.estadoAvisosEsteAparato = antes;
     }
   }, { concedido: "llegan, iPhone 1", sinPedir: "recibir, iPhone 1", bloqueado: "bloqueado, iPhone 1", sinSoporte: "iPhone 1", sinAvisos: "iPhone 1" }),
+  // El navegador da el permiso y luego no consigue el identificador (`token-failed`): el aparato no se ha apuntado. A la segunda va bien.
+  caso("Notificaciones: si la activación falla con el permiso ya dado, no dice que lleguen, y se puede reintentar", async () => {
+    const DEL_NAVEGADOR = ["estadoAvisosEsteAparato", "requestPushPermission", "sincronizarBuzonAvisos"];
+    const antes = DEL_NAVEGADOR.map((n) => window[n]);
+    let permiso = "sin-pedir", falla = true, apuntados = 0;
+    window.estadoAvisosEsteAparato = () => permiso;
+    window.requestPushPermission = async () => {
+      permiso = "concedido";
+      if (falla) throw Object.assign(new Error("sin identificador"), { code: "token-failed" });
+    };
+    window.sincronizarBuzonAvisos = () => { apuntados += 1; };
+    const tocar = async (caja, cual) => {
+      caja.querySelector(`[data-ajuste="${cual}"] button`).click();
+      await new Promise((listo) => { setTimeout(listo, 50); });
+      return [
+        caja.querySelector('[data-ajuste="recibir-aqui"]') && "recibir", /No se han podido activar/.test(caja.textContent) && "fallo", /Los avisos llegan aquí/.test(caja.textContent) && "llegan",
+        `apuntados ${apuntados}`,
+      ].filter(Boolean).join(", ");
+    };
+    const pantalla = () => React.createElement(Pantalla, { destino: "ajustes-notificaciones", ctx: contexto("es", false, { idioma: "es", avisoDescongelar: true }) });
+    try {
+      const visto = await pintar(pantalla(), async (_, caja) => {
+        const recibir = await tocar(caja, "recibir-aqui");
+        falla = false;
+        return { recibir, otraVez: await tocar(caja, "recibir-aqui") };
+      });
+      falla = true;
+      apuntados = 0;
+      return { ...visto, conElOtroPuesto: await pintar(pantalla(), (_, caja) => tocar(caja, "pesaje")) };
+    } finally {
+      DEL_NAVEGADOR.forEach((n, i) => { window[n] = antes[i]; });
+    }
+  }, { recibir: "recibir, fallo, apuntados 0", otraVez: "llegan, apuntados 1", conElOtroPuesto: "fallo, apuntados 0" }),
   caso("Los dos avisos se encuentran también por su nombre de antes, en los cinco idiomas", () => Object.fromEntries(Object.entries({
     es: ["recordatorio de pesaje", "aviso para descongelar"], en: ["weigh-in reminder", "defrost reminder"], ca: ["recordatori de pesada", "avís per descongelar"],
     gl: ["recordatorio de pesaxe", "aviso para desconxelar"], eu: ["pisatzeko oroigarria", "desizozteko abisua"],

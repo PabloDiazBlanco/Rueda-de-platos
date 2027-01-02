@@ -1110,7 +1110,7 @@ export default {
   "explicacion.constructor": "Aukeratu egindako galdera bat edo muntatu zurea: zuk apuntatutakoarekin erantzuten da.",
   "explicacion.etapas": "Helburua aldatzen duzun bakoitzean etapa bat hasten da. Ukitu ezazu beste zer aldatu zen ikusteko.",
   "explicacion.reparto": "Aukeratu egunean zenbat otordu egiten dituzun eta zure kalorien zer zati duen bakoitzak.",
-  "explicacion.ayuda": "Hona etorri gabe bilatzeko, irristatu gora hasieran.",
+  "explicacion.ayudaBuscar": "Hona etorri gabe bilatzeko, irristatu gora hasieran.",
   "explicacion.compartir": "FoodDraft ez dago oraindik aplikazio-dendarik batean ere: norbaitek proba dezan, bidali esteka hau.",
   "inicio.combinaciones": "Konbina\u00ADzioak",
   "inicio.menuDeHoy": "Gaurko menua",

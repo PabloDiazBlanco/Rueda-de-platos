@@ -1110,7 +1110,7 @@ export default {
   "explicacion.constructor": "Tria una pregunta feta o munta la teva: es respon amb el que tu apuntes.",
   "explicacion.etapas": "Cada vegada que canvies d’objectiu comença una etapa. Toca-la per veure què més va canviar.",
   "explicacion.reparto": "Tria quants àpats fas al dia i quina part de les teves calories té cadascun.",
-  "explicacion.ayuda": "Per buscar sense venir aquí, llisca cap amunt a l’inici.",
+  "explicacion.ayudaBuscar": "Per buscar sense venir aquí, llisca cap amunt a l’inici.",
   "explicacion.compartir": "FoodDraft encara no és a cap botiga d’aplicacions: perquè algú la provi, passa-li aquest enllaç.",
   "inicio.combinaciones": "Combina\u00ADcions",
   "inicio.menuDeHoy": "Menú d’avui",

@@ -1127,7 +1127,7 @@ export default {
   "explicacion.constructor": "Elige una pregunta hecha o monta la tuya: se contesta con lo que tú apuntas.",
   "explicacion.etapas": "Cada vez que cambias de objetivo empieza una etapa. Tócala para ver qué más cambió.",
   "explicacion.reparto": "Elige cuántas comidas haces al día y qué parte de tus calorías lleva cada una.",
-  "explicacion.ayuda": "Para buscar sin venir aquí, desliza hacia arriba en el inicio.",
+  "explicacion.ayudaBuscar": "Para buscar sin venir aquí, desliza hacia arriba en el inicio.",
   "explicacion.compartir": "FoodDraft aún no está en ninguna tienda de aplicaciones: para que alguien la pruebe, pásale este enlace.",
   "inicio.combinaciones": "Combina\u00ADciones",
   "inicio.menuDeHoy": "Menú de hoy",

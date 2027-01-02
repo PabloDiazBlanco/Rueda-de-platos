@@ -1110,7 +1110,7 @@ export default {
   "explicacion.constructor": "Pick a ready-made question or build your own: it’s answered with what you log.",
   "explicacion.etapas": "A new phase starts each time you change your goal. Tap it to see what else changed.",
   "explicacion.reparto": "Choose how many meals you have a day and what share of your calories each one gets.",
-  "explicacion.ayuda": "To search without coming here, swipe up on the home screen.",
+  "explicacion.ayudaBuscar": "To search without coming here, swipe up on the home screen.",
   "explicacion.compartir": "FoodDraft isn’t in any app store yet: to let someone try it, send them this link.",
   "inicio.combinaciones": "Combina\u00ADtions",
   "inicio.menuDeHoy": "Today’s menu",

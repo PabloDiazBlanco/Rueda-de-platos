@@ -25,23 +25,24 @@ export const avisoDeEsteAparato = (perfil) => avisoEsteAparato({
   estado: estadoAqui(),
 });
 
-// Pedir el permiso y, si se da, hacer lo que toque. `estado`: "" | "pidiendo" | "error".
-function usePermiso(idioma) {
-  const [estado, setEstado] = useState("");
-  const [error, setError] = useState("");
-  async function pedir(alDarlo) {
-    setError("");
-    setEstado("pidiendo");
+// Pedir el permiso y, si se da, hacer lo que toque. `como`: cómo va la petición de cada sitio desde el que se pide, `{ pidiendo }` o `{ error }`, por su
+// clave: los dos interruptores y «recibir». Están juntas porque el fallo de una cuenta para toda la pantalla: con el permiso ya dado, el navegador
+// puede no conseguir el identificador de los avisos (`token-failed`), y entonces no se puede decir que lleguen. Si una va bien, este aparato ya puede
+// recibirlos, y los fallos de las otras sobran.
+function usePermisos(idioma) {
+  const [como, setComo] = useState({});
+  async function pedir(cual, alDarlo) {
+    setComo((antes) => ({ ...antes, [cual]: { pidiendo: true } }));
     try {
       await window.requestPushPermission();
       alDarlo();
-      setEstado("");
+      setComo((antes) => Object.fromEntries(Object.entries(antes).filter(([otra, { pidiendo }]) => otra !== cual && pidiendo)));
     } catch (err) {
-      setEstado("error");
-      setError(t(idioma, "perfil.notificaciones.error." + (err.code || "generico")));
+      setComo((antes) => ({ ...antes, [cual]: { error: t(idioma, "perfil.notificaciones.error." + (err.code || "generico")) } }));
     }
   }
-  return { pedir, olvidar: () => { setEstado(""); setError(""); }, pidiendo: estado === "pidiendo", error };
+  const olvidar = (cual) => setComo(({ [cual]: fuera, ...resto }) => resto);
+  return { pedir, olvidar, de: (cual) => como[cual] || {}, hayFallo: Object.values(como).some(({ error }) => error) };
 }
 
 function ComoVa({ permiso, idioma }) {
@@ -64,18 +65,18 @@ const BajoElNombre = ({ children }) => <div style={{ display: "grid", gap: 6, pa
 // `perfil` va también como segundo argumento de `onSave` (ui/estado/perfil.js, `savePerfil`): así se manda solo ese campo. Importa sobre todo aquí,
 // que se guarda después de esperar el permiso: si entretanto llega un cambio del perfil desde otro aparato, el de aquí ya es viejo, y comparar con
 // el de ahora devolvería sus campos a lo de antes.
-function InterruptorDeAviso({ cual, campo, icono, titulo, ayuda, perfil, onSave, apuntar, idioma, children }) {
-  const permiso = usePermiso(idioma);
+function InterruptorDeAviso({ cual, campo, icono, titulo, ayuda, perfil, onSave, apuntar, permisos, idioma, children }) {
+  const permiso = permisos.de(cual);
   const avisos = avisosDe(perfil);
   function cambiar(activar) {
     if (activar) {
-      permiso.pedir(() => {
+      permisos.pedir(cual, () => {
         onSave({ ...perfil, [campo]: true }, perfil);
         apuntar({ ...avisos, [cual]: true });
       });
       return;
     }
-    permiso.olvidar();
+    permisos.olvidar(cual);
     onSave({ ...perfil, [campo]: false }, perfil);
     if (!quiereAvisos({ ...avisos, [cual]: false }) && typeof window.disablePushNotifications === "function") window.disablePushNotifications().catch(() => {});
   }
@@ -114,10 +115,13 @@ const NotaDelIPhone = ({ idioma }) => (
 // `data`: de donde sale cuándo toca pesarse (`pesoTracking`). `premium`: a quien no lo tiene, el servidor no le manda el recordatorio de pesaje
 // (functions/sendWeighInReminders.js), y se le dice. El interruptor funciona igual: si se hace Premium, el aviso llega sin tocar nada.
 export function NotificacionesView({ perfil, data, premium, onSave, params, idioma }) {
-  const permiso = usePermiso(idioma);
+  const permisos = usePermisos(idioma);
+  const recibir = permisos.de("recibir");
   const [recienPedido, setRecienPedido] = useState(false);
-  const aparato = avisoDeEsteAparato(perfil);
-  const llegan = quiereAvisos(avisosDe(perfil)) && estadoAqui() === "concedido";
+  const quiere = quiereAvisos(avisosDe(perfil));
+  // Con el permiso ya dado, la fila se queda mientras se pide y si algo falla, para reintentarlo desde ella.
+  const aparato = avisoDeEsteAparato(perfil) || (quiere && (recibir.pidiendo || recibir.error) ? "recibir" : null);
+  const llegan = quiere && !aparato && estadoAqui() === "concedido" && !permisos.hayFallo;
 
   // Apunta este aparato en el buzón ya, sin esperar al efecto de app.jsx, que solo se lanza si cambia el perfil: con «Recibir los avisos aquí» no
   // cambia, y el aparato no se apuntaría hasta la siguiente apertura. Si cambia, el efecto la llama otra vez detrás y no escribe nada (la firma ya
@@ -128,7 +132,7 @@ export function NotificacionesView({ perfil, data, premium, onSave, params, idio
     window.sincronizarBuzonAvisos({ idioma, pesaje, descongelar, ...datosPesajeBuzon({ pesaje, pesoTracking: data && data.pesoTracking }) });
   }
 
-  const comun = { perfil, onSave, apuntar, idioma };
+  const comun = { perfil, onSave, apuntar, permisos, idioma };
   return (
     <Apartado params={params}>
       <Grupo rotulo={t(idioma, "ajustes.notificaciones.avisos")}>
@@ -143,9 +147,9 @@ export function NotificacionesView({ perfil, data, premium, onSave, params, idio
           {aparato === "recibir" ? (
             <FilaAccion
               ajuste="recibir-aqui" icono={<Circulo><BellPlus size={21} /></Circulo>} titulo={t(idioma, "ajustes.esteAparato.recibirAqui")} ayuda={t(idioma, "ajustes.esteAparato.noLlegan")}
-              ocupada={permiso.pidiendo} onClick={() => permiso.pedir(() => { apuntar(avisosDe(perfil)); setRecienPedido(true); })}
+              ocupada={recibir.pidiendo} onClick={() => permisos.pedir("recibir", () => { apuntar(avisosDe(perfil)); setRecienPedido(true); })}
             >
-              {(permiso.pidiendo || permiso.error) && <BajoElNombre><ComoVa permiso={permiso} idioma={idioma} /></BajoElNombre>}
+              {(recibir.pidiendo || recibir.error) && <BajoElNombre><ComoVa permiso={recibir} idioma={idioma} /></BajoElNombre>}
             </FilaAccion>
           ) : (
             <FilaDato

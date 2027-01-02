@@ -20,7 +20,7 @@ const casosDeLasPantallas = [
     + "desayuno partes, media_manana partes, merienda partes, cerrado sorteoCerrados, especial especiales, combos combinaciones, cocinar queCocino, "
     + "alimentos catalogo, entreno-ejercicios ejercicios, perfil-peso peso, informes-nutricion informeNutricion, cuerpo-informes cruzados, "
     + "cuerpo-constructor constructor, perfil-datos tusObjetivos, actividad-diaria tusObjetivos, reparto-comidas reparto, perfil-etapas etapas, "
-    + "feedback ayuda, compartir compartir"),
+    + "feedback ayudaBuscar, compartir compartir"),
   caso("En las que son premium, solo para quien lo tiene: ni sin él ni mientras no se sabe", () => {
     const faltan = (premium) => lista(conNota(CON_PREMIUM).filter((d) => !conNota(premium).includes(d)));
     return { sin: faltan(SIN_PREMIUM), sinSaberse: faltan(SIN_SABERSE) };

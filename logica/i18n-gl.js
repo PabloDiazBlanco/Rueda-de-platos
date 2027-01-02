@@ -1110,7 +1110,7 @@ export default {
   "explicacion.constructor": "Escolle unha pregunta feita ou monta a túa: contéstase co que ti apuntas.",
   "explicacion.etapas": "Cada vez que cambias de obxectivo comeza unha etapa. Tócaa para ver que máis cambiou.",
   "explicacion.reparto": "Elixe cantas comidas fas ao día e que parte das túas calorías leva cada unha.",
-  "explicacion.ayuda": "Para buscar sen vir aquí, esvara cara arriba no inicio.",
+  "explicacion.ayudaBuscar": "Para buscar sen vir aquí, esvara cara arriba no inicio.",
   "explicacion.compartir": "FoodDraft aínda non está en ningunha tenda de aplicacións: para que alguén a probe, pásalle esta ligazón.",
   "inicio.combinaciones": "Combina\u00ADcións",
   "inicio.menuDeHoy": "Menú de hoxe",

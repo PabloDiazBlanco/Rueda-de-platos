@@ -97,7 +97,7 @@ const ConIcono = ({ de: Icono, fondo, color }) => <Circulo fondo={fondo} color={
 // el idioma ya escritos, para no tener que preguntar «¿cuál?». No abre el correo sola: lo decide el usuario.
 //
 // `onBuscar(clic)`: abre el buscador de apps, para quien no puede deslizar el dedo o no sabe que se puede. El gesto lo cuenta la explicación de esta
-// pantalla (`explicacion.ayuda`), y en ningún otro sitio.
+// pantalla (`explicacion.ayudaBuscar`), y en ningún otro sitio.
 export function FeedbackView({ idioma, ejercicio, onBuscar, onCompartir }) {
   function abrirCorreo(key, claveCuerpo, vars) {
     const asunto = encodeURIComponent(t(idioma, `feedback.${key}.asunto`));
