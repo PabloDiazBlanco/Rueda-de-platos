@@ -77,7 +77,8 @@ function UltimosEntrenos({ entreno, idioma, entrar }) {
 }
 
 const ESTILO_BOTON = { display: "flex", alignItems: "center", gap: 12, width: "100%", textAlign: "left", fontFamily: FUENTE_TEXTO };
-const CORTADO = { display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" };
+// En una sola línea, dos rutinas que solo se distinguen por el final («... día 1» y «... día 2») se verían iguales.
+const DOS_LINEAS = { display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 2, overflow: "hidden", overflowWrap: "anywhere" };
 // El círculo con el triángulo de empezar.
 const Empezar = ({ lado, fondo, children }) => (
   <span aria-hidden="true" style={{ display: "grid", placeItems: "center", flexShrink: 0, width: lado, height: lado, borderRadius: "50%", background: fondo, color: "var(--green-dark)" }}>{children}</span>
@@ -89,7 +90,7 @@ function BotonGrande({ icono, titulo, ayuda, onClick }) {
     <button type="button" onClick={onClick} style={{ ...ESTILO_BOTON, minHeight: 56, marginBottom: 18, padding: "9px 14px 9px 13px", border: "none", borderRadius: 16, background: "var(--green)", color: "#fff" }}>
       <Empezar lado={36} fondo="var(--mustard)">{icono}</Empezar>
       <span style={{ flex: 1, minWidth: 0, lineHeight: 1.3 }}>
-        <b style={{ ...CORTADO, fontSize: 15.5 }}>{titulo}</b>
+        <b style={{ ...DOS_LINEAS, fontSize: 15.5 }}>{titulo}</b>
         <span style={{ display: "block", fontSize: 13 }}>{ayuda}</span>
       </span>
     </button>
@@ -103,7 +104,7 @@ function OtraRutina({ rutina, onClick, idioma }) {
       style={{ ...ESTILO_BOTON, minHeight: 64, marginBottom: 8, padding: "10px 14px", border: "1px solid var(--line)", borderRadius: 16, background: "var(--card)", color: "var(--ink)" }}
     >
       <span style={{ flex: 1, minWidth: 0, lineHeight: 1.35 }}>
-        <b style={{ ...CORTADO, fontSize: 15 }}>{rutina.nombre}</b>
+        <b style={{ ...DOS_LINEAS, fontSize: 15 }}>{rutina.nombre}</b>
         <span style={{ display: "block", fontSize: 13, color: "var(--ink-soft)" }}>{nEjercicios(rutina, idioma)}</span>
       </span>
       <Empezar lado={42} fondo="var(--green-soft)"><Play size={15} fill="currentColor" /></Empezar>
