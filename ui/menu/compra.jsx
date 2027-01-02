@@ -71,7 +71,7 @@ function ListaDe({ nombre, ciclo, semanaPedida, data, despensa, onApuntar, elegi
           <CualMenu nombre={nombre} elegir={elegirMenu} idioma={idioma} />
           <span>{fechasDeLaCompra(fecha, alcance, idioma)}</span>
         </div>
-        <BotonCompartir aspecto="pastilla" construirDocumento={() => documentoDeLaCompra({ notas, fecha, alcance, idioma })} nombreArchivo="lista-compra.png" idioma={idioma} />
+        <BotonCompartir aspecto="redondo" construirDocumento={() => documentoDeLaCompra({ notas, fecha, alcance, idioma })} nombreArchivo="lista-compra.png" idioma={idioma} />
       </div>
       <SelectorAlcance alcance={alcance} setAlcance={setAlcance} fecha={fecha} idioma={idioma} />
       {!confirmado && <AvisoSinConfirmar onConfirmar={despensa.confirmar} idioma={idioma} />}
