@@ -172,7 +172,7 @@ test("S2b, prueba 4: la Cena marcada sin conexión en A y la Comida en B, el mis
   await expect(indicadorGuardado(a)).toHaveText("Guardado", { timeout: LLEGA_EN });
   for (const pagina of [a, b]) {
     for (const tipo of ["Comida", "Cena"]) {
-      await filaComida(pagina, tipo).click();
+      await abrirComida(pagina, tipo);
       await expect(botonMarcar(pagina), `${tipo} en ${pagina === a ? "A" : "B"}`).toHaveText(MARCADA, { timeout: LLEGA_EN });
       await cerrarVentana(pagina);
     }
