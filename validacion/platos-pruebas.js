@@ -253,7 +253,12 @@ const casosPintados = [
     const arriba = guardado();
     escribir("40"); await pausa(TRAS_GUARDAR);
     const vuelta = guardado();
-    boton("Deshacer").click(); await pausa(30);
+    const dondeSeEscribe = casilla();
+    boton("Deshacer").click();
+    // Con la ventana del navegador detrás de otra, `blur()` saca de la casilla pero el navegador no lo avisa, y el caso fallaba sin que la app tuviera nada
+    // mal. El aviso lo da entonces el caso, y solo si la app ha salido de verdad: si dejara de hacerlo, seguiría saliendo en rojo.
+    if (!document.hasFocus() && document.activeElement !== dondeSeEscribe) dondeSeEscribe.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+    await pausa(30);
     return { arriba, vuelta, deshecho: enPantalla() };
   }), { arriba: "95 2 2 1", vuelta: "40 25 25 10", deshecho: "95 2 2 1" }),
   caso("Al salir de la pantalla se guarda lo que estuviera pendiente", () => conHidratos(async ({ boton, pinta, mandados }) => {
