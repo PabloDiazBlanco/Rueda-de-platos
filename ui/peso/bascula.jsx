@@ -140,7 +140,7 @@ export function Bascula({ valor, onCambiar, onEnter, pesoPerfil, idioma, etiquet
           inputMode="decimal"
           value={valor}
           onChange={(e) => onCambiar(e.target.value.replace(/[^\d.,]/g, ""))}
-          onKeyDown={(e) => { if (e.key === "Enter" && onEnter) onEnter(); }}
+          onKeyDown={(e) => { if (e.key === "Enter" && onEnter) { e.preventDefault(); onEnter(); } }}
           onFocus={saltar}
           placeholder="0,0"
           aria-label={etiqueta || t(idioma, "cuerpo.bascula.campo")}

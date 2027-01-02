@@ -112,7 +112,8 @@ function HojaPasos({ cuerpo, fecha, onCerrar, idioma }) {
       <Campo
         texto={texto} nombre={t(idioma, "cuerpo.pasos.delDia", { fecha: diaEntero(fecha, idioma) })} onEscribir={setEscrito} idioma={idioma}
         onSumar={(k) => { const n = sumados(texto, k); if (n !== null) setEscrito(enTexto(n, idioma)); }}
-        onKeyDown={(e) => { if (e.key === "Enter") guardar(leer(texto)); }}
+        // Sin el `preventDefault`, la misma pulsación «tocaría» la barra, que recupera el foco al cerrarse la hoja, y la abriría otra vez.
+        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); guardar(leer(texto)); } }}
       />
       <p style={{ margin: "12px 0 20px", fontFamily: FUENTE_TEXTO, fontSize: 13, textAlign: "center", color: "var(--ink-soft)" }}>{t(idioma, "cuerpo.pasos.tocaNumero")}</p>
       <BotonPrincipal onClick={() => guardar(leer(texto))} style={{ borderRadius: 14 }}>{t(idioma, "common.guardar")}</BotonPrincipal>

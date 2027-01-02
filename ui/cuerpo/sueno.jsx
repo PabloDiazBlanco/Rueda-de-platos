@@ -135,7 +135,7 @@ function CieloParaApuntar({ noche, titulo, idioma }) {
       />
       <div className="arco-dibujo" style={{ ...centrado(), top: 44 }}><Arco horas={noche.horas} recomendado={SUENO_RECOMENDADO} textos={textosDelArco(idioma)} onHoras={noche.ponerHoras} /></div>
       <div style={{ ...EN_EL_CENTRO, top: 136, pointerEvents: "none" }}>
-        <h2 style={{ width: 190, margin: "0 auto", fontSize: 14, fontWeight: 400, lineHeight: 1.25, color: CIELO.texto }}>{titulo}</h2>
+        <h2 style={{ width: 160, margin: "0 auto", fontSize: 14, fontWeight: 400, lineHeight: 1.25, color: CIELO.texto }}>{titulo}</h2>
         <div aria-live="polite" style={{ ...HORAS_GRANDES, fontSize: noche.horas === MAX ? 30 : 45, marginTop: 4 }}>{horasDeNoche(noche.horas, idioma)}</div>
       </div>
       <div style={{ ...EN_EL_CENTRO, top: 296, display: "flex", justifyContent: "center", alignItems: "center", gap: 18 }}>
@@ -183,7 +183,7 @@ function LineaDeHoras({ noche, idioma }) {
   );
 }
 
-function HojaNoche({ cuerpo, fecha, onCerrar, idioma }) {
+function HojaNoche({ cuerpo, fecha, onBorrada, onCerrar, idioma }) {
   const tocado = useRef(false);
   const noche = useNoche(cuerpo, fecha, tocado);
   const titulo = t(idioma, "cuerpo.sueno.noche." + diaDeLaSemana(fecha));
@@ -202,7 +202,7 @@ function HojaNoche({ cuerpo, fecha, onCerrar, idioma }) {
       <BotonPrincipal onClick={() => { if (noche.apuntar()) onCerrar(); }} style={{ marginTop: 18, borderRadius: 14 }}>{t(idioma, "common.guardar")}</BotonPrincipal>
       {noche.deEsaNoche && (
         <div style={{ textAlign: "center", marginTop: 4 }}>
-          <BotonTexto holgado color="var(--rust)" onClick={() => { cuerpo.quitarSueno(fecha); onCerrar(); }}>{t(idioma, "cuerpo.sueno.borrar")}</BotonTexto>
+          <BotonTexto holgado color="var(--rust)" onClick={() => { cuerpo.quitarSueno(fecha); onBorrada(); onCerrar(); }}>{t(idioma, "cuerpo.sueno.borrar")}</BotonTexto>
         </div>
       )}
     </HojaInferior>
@@ -279,6 +279,8 @@ function LaPrimeraVez({ dias, idioma }) {
 }
 
 // ---------- La pantalla ----------
+// Al apuntar, el botón desaparece y las barras suben a su sitio: durante este rato (ms), un doble toque no abre la hoja de la noche que cae debajo del dedo.
+const DOBLE_TOQUE = 400;
 const ESPEC = { pregunta: "suenoEsfuerzo", forma: "relacion", huecos: { v1: "sueno", v2: "esfuerzo" }, periodo: "dia", vista: "a", tiempo: false };
 
 export function SuenoView({ cuerpo, idioma, entrar }) {
@@ -289,7 +291,9 @@ export function SuenoView({ cuerpo, idioma, entrar }) {
   const noche = useNoche(cuerpo, fecha, tocado);
   const [hoja, setHoja] = useState(null); // la noche que se corrige en la hoja
   const [apuntada, setApuntada] = useState(null); // la última apuntada arriba, para decirlo en voz alta
-  const cambiar = useRef(null);
+  const apuntadaA = useRef(-DOBLE_TOQUE);
+  const cambiar = useRef(null), paraApuntar = useRef(null);
+  const [borrada, setBorrada] = useState(false); // se acaba de borrar en la hoja la noche de arriba
   useAMedias(noche.hayCambios);
   // Si otro aparato la apunta con algo a medio cambiar aquí, se sigue pudiendo apuntar lo de aquí.
   const yaEsta = !!noche.deEsaNoche && !noche.empezada;
@@ -299,15 +303,26 @@ export function SuenoView({ cuerpo, idioma, entrar }) {
     window.scrollTo(0, 0);
     cambiar.current.focus({ preventScroll: true });
   }, [apuntada, yaEsta]);
+  // Al borrarla pasa lo contrario: «Cambiar» ya no está para devolverle el foco, y va a «Apuntar anoche».
+  useEffect(() => {
+    if (!borrada || yaEsta || !paraApuntar.current) return;
+    setBorrada(false);
+    paraApuntar.current.querySelector("button").focus({ preventScroll: true });
+  }, [borrada, yaEsta]);
 
   if (!cuerpo.diario) return <TextoSuave>{t(idioma, "loading.cargando")}</TextoSuave>;
 
   const semana = cuerpo.ultimosDias(7, hoy), mes = cuerpo.ultimosDias(30, hoy);
   const primera = !cuerpo.ultimoSueno(hoy);
-  const titulo = fecha === hoy ? t(idioma, "cuerpo.sueno.anocheDormi") : t(idioma, "cuerpo.sueno.nocheDel", { fecha: fechaDia(fecha + "T12:00:00", idioma) });
-  const abrir = (f) => { setApuntada(null); setHoja(f); };
+  const titulo = t(idioma, fecha === hoy ? "cuerpo.sueno.anocheDormi" : "cuerpo.sueno.noche." + diaDeLaSemana(fecha));
+  function abrir(f) {
+    if (performance.now() - apuntadaA.current < DOBLE_TOQUE) return;
+    setApuntada(null);
+    setHoja(f);
+  }
   function apuntar() {
     if (!noche.apuntar()) return;
+    apuntadaA.current = performance.now();
     setApuntada(fecha === hoy ? { fecha } : null);
     setFecha(hoy); // una empezada antes de medianoche ya está; queda la nueva
   }
@@ -319,7 +334,7 @@ export function SuenoView({ cuerpo, idioma, entrar }) {
           <CieloParaApuntar noche={noche} titulo={titulo} idioma={idioma} />
           <h2 style={{ margin: "22px 0 13px", fontFamily: FUENTE_TITULOS, fontWeight: 400, fontSize: 21, textAlign: "center", color: "var(--green-dark)" }}>{t(idioma, "cuerpo.sueno.queTal")}</h2>
           <Caras cara={noche.cara} onCara={noche.ponerCara} idioma={idioma} />
-          <BotonPrincipal onClick={apuntar} style={{ margin: "20px 0 16px", borderRadius: 14 }}>{t(idioma, primera ? "cuerpo.sueno.apuntarPrimera" : fecha === hoy ? "cuerpo.sueno.apuntarAnoche" : "cuerpo.sueno.apuntarNoche")}</BotonPrincipal>
+          <div ref={paraApuntar}><BotonPrincipal onClick={apuntar} style={{ margin: "20px 0 16px", borderRadius: 14 }}>{t(idioma, primera ? "cuerpo.sueno.apuntarPrimera" : fecha === hoy ? "cuerpo.sueno.apuntarAnoche" : "cuerpo.sueno.apuntarNoche")}</BotonPrincipal></div>
           {fecha !== hoy && <div style={{ margin: "-10px 0 10px", textAlign: "center" }}><BotonTexto holgado onClick={() => setFecha(hoy)}>{t(idioma, "cuerpo.sueno.volverAnoche")}</BotonTexto></div>}
         </>
       )}
@@ -332,7 +347,7 @@ export function SuenoView({ cuerpo, idioma, entrar }) {
           <Juntar texto={t(idioma, "cuerpo.sueno.juntar")} dibujo={<Luna />} fondo={CIELO.tarjeta} color={CIELO.azul} onClick={() => entrar("cuerpo-constructor", { spec: ESPEC })} idioma={idioma} />
         </>
       )}
-      {hoja && <HojaNoche key={hoja} cuerpo={cuerpo} fecha={hoja} onCerrar={() => setHoja(null)} idioma={idioma} />}
+      {hoja && <HojaNoche key={hoja} cuerpo={cuerpo} fecha={hoja} onBorrada={() => setBorrada(hoja === fecha)} onCerrar={() => setHoja(null)} idioma={idioma} />}
     </Columna>
   );
 }
