@@ -251,7 +251,7 @@ dibujan con su paleta propia (la báscula, la animación de «¿Qué cocino?», 
 corporal y las gráficas de Cuerpo) no se avisa de sus colores propios, pero **los del tema sí se marcan**: van con
 `var(--…)`. Solo en tres no se mira nada: la comida y la cocina (un marrón de pan que coincide con `--coffee` es
 casualidad, no «el café de la app»), las banderas y la imagen de «Compartir» (un `<canvas>`, que no entiende
-variables). La lista y el porqué de cada uno, en `eslint.config.mjs`. `ui/despensa/tema.js`,
+variables). La lista y el porqué de cada uno, en `eslint.config.mjs`. `ui/despensa/tema.js`, `ui/servido/tema.js`,
 `ui/entreno/gimnasio-tema.js`, `ui/inicio/tema.js` y `ui/inicio/fondos.js` son de colores, como Shell: los dibujos leen de ellos.
 
 ### Las reglas de Sonar

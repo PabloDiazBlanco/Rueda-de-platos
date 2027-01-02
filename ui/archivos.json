@@ -213,5 +213,11 @@
   "ui/premium/escena-cocina.jsx",
   "ui/premium/premium.jsx",
   "ui/premium/que-cocino.jsx",
-  "ui/premium/recetas.jsx"
+  "ui/premium/recetas.jsx",
+  "ui/servido/montones.jsx",
+  "ui/servido/piezas.jsx",
+  "ui/servido/plato-servido.jsx",
+  "ui/servido/sueltos.jsx",
+  "ui/servido/tema.js",
+  "ui/servido/vajilla.jsx"
 ]

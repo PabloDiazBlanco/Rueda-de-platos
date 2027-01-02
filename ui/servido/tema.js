@@ -1,0 +1,133 @@
+// ---------- ui/servido/tema.js ----------
+// Los colores de la comida servida y de la vajilla. Todo lo que pinta ui/servido/ sale de aquí, nunca de un color escrito a mano en los
+// dibujos. No son variables del tema de la app (las de Shell, ui/marco/cabecera.jsx): son los de una ilustración, como los de la cocina
+// (ui/despensa/tema.js), y un tomate es rojo con cualquier tema. Los del arroz, el pollo, la ensalada, el salmón, la patata, el pimiento y
+// el yogur con cereales son los del boceto aprobado (imagen 41 de local/ideas/menu-estetica/elegidos/); el resto, de la misma paleta.
+
+export const VAJILLA = {
+  loza: "#ffffff",
+  borde: "#e6dfca",
+  interior: "#faf7ee",
+  bordeInterior: "#eee8d8",
+  hondo: "#f3eddd",          // la pared del plato hondo, en sombra
+  hondoFondo: "#faf6ea",
+  azul: "#7fa9c9",           // la raya del bol, como la de los cuencos de la despensa
+  bolInterior: "#fffdf6",
+  sombra: "#3a2f1533",       // debajo del plato
+  sombraDentro: "#4a3f1f1f", // debajo de la taza y de los cuenquitos, sobre la loza
+  cristal: "#eaf3f5",
+  cristalBorde: "#b9cfd4",
+  quitado: "#b9ae90",        // la línea de puntos de lo que no se comió
+  brillo: "#ffffff",
+};
+
+// Los fondos: lo que llena un bol o un plato hondo.
+export const FONDOS = {
+  yogur: { base: "#fffdf6", onda: "#ece6d6" },
+  cottage: { base: "#fffdf6", onda: "#e6dfca" },
+  leche: { base: "#fffefb", onda: "#ebe7dc" },
+  pure: { base: "#f0963f", onda: "#f8bd7c" },
+  sopa: { base: "#eebf5c", onda: "#f7dc98" },
+  gazpacho: { base: "#e2604a", onda: "#f09580" },
+  guiso: { base: "#c98a4b", onda: "#dfae74" },
+};
+
+export const COMIDA = {
+  pollo: { borde: "#c98a3f", carne: "#f3d9ae", marca: "#a8652a" },
+  filete: { borde: "#6b3a22", carne: "#a5623c", marca: "#5e2f1c", luz: "#c4835a", grasa: "#f0d9b5" },
+  hamburguesa: { borde: "#5e2f1c", carne: "#8f4f31", marca: "#5e2f1c", luz: "#b0704c" },
+  hamburguesaClara: { borde: "#c08a50", carne: "#eac795", marca: "#b57b3e", luz: "#f7e2bd" },
+  picada: { tonos: ["#8a4a2f", "#a86443", "#96533a", "#b9764f"], sombra: "#6b3a22" },
+  picadaClara: { tonos: ["#e6bf8f", "#f2d6ac", "#dcae78", "#f7e2c0"], sombra: "#c99a5e" },
+  salmon: { borde: "#e8744c", carne: "#f79a72", veta: "#ffd3bd" },
+  pescado: { borde: "#d3a662", carne: "#fdf6e3", veta: "#e9dbb8", tostado: "#edcb8d" },
+  atun: { tonos: ["#e3b79b", "#eecbb2", "#d6a385", "#f4dcc9"], sombra: "#bf8a6b" },
+  sardinas: { lomo: "#5f7d92", vientre: "#c3d2dc", brillo: "#e6eef2", ojo: "#2b2b26" },
+  gambas: { carne: "#f6a184", raya: "#e0714e", luz: "#ffd0bb" },
+  huevo: { clara: "#fffefa", borde: "#e0d7bf", yema: "#f2b632", luz: "#fbdb83" },
+  tortilla: { borde: "#d79a35", masa: "#f6cf63", marca: "#d9982f", luz: "#fce5a0" },
+  salchicha: { borde: "#9c4a2b", carne: "#cf7248", marca: "#8a3c20", luz: "#eaa07a" },
+  tofu: { borde: "#d9c38f", cara: "#fbf3dc", canto: "#ecd9ab" },
+  fiambre: { borde: "#dfae9c", carne: "#f6d6c8", luz: "#fdeee7" },
+  jamon: { borde: "#a8323a", carne: "#d9606a", luz: "#f5c9c4" },
+  embutido: { borde: "#8e2f25", carne: "#c8483b", grasa: "#f0aea1" },
+  queso: { borde: "#d9a441", cara: "#f9d978", hueco: "#e8b94f" },
+  quesoRallado: { tonos: ["#fdf3cf", "#fae6a6", "#fff9e6"], borde: "#e6cb84" },
+
+  arroz: { sombra: "#efe6cc", base: "#fdf9ec", grano: "#ffffff", granoOscuro: "#eadfbf", borde: "#e3d6b2" },
+  granoDorado: { sombra: "#d9b878", base: "#f0d9a4", grano: "#fbecc6", granoOscuro: "#cfa35a", borde: "#c99d62" },
+  pasta: { sombra: "#e0b04c", tonos: ["#f6d57e", "#f0c25a", "#fae3a0"], borde: "#d79a35", hueco: "#b9781f" },
+  espaguetis: { sombra: "#e0b04c", tonos: ["#f6d57e", "#efc562", "#fae3a0"] },
+  gnocchi: { borde: "#dcb765", masa: "#f8e6b4", raya: "#e2c271" },
+  patata: { borde: "#d79a35", carne: "#f6d57e", luz: "#fbe9b0" },
+  boniato: { borde: "#c9641f", carne: "#f29b4b", luz: "#f9c48a" },
+  patatasFritas: { borde: "#d9982f", carne: "#f8d568", luz: "#fdeaa6" },
+  garbanzos: { tonos: ["#e6c27a", "#f0d394", "#dbb264"], borde: "#b98a45" },
+  alubias: { tonos: ["#f6efdc", "#ece0c0", "#fbf7ea"], borde: "#cdbb8e" },
+  lentejas: { tonos: ["#8a5a30", "#a5713f", "#74491f"], borde: "#5e3a19" },
+  tostada: { corteza: "#b97a38", miga: "#f6dfb0", poro: "#e6c88c" },
+  bollo: { borde: "#bf7c2f", corteza: "#e0a24f", luz: "#f0c27c", sesamo: "#fdf3d8" },
+  barra: { corteza: "#c08036", miga: "#fbedcb", poro: "#e9d2a0" },
+  tortitas: { borde: "#d3b072", masa: "#f9eccb", poro: "#e5ca94" },
+  cereales: { tonos: ["#6b4423", "#8a5a30", "#543319"], borde: "#43280f" },
+  cerealesClaros: { tonos: ["#dfae5f", "#f0cd8c", "#c98f3f"], borde: "#b07a2c" },
+
+  hojas: ["#4f9a4a", "#74b657", "#3d8344", "#93c96a"],
+  hojasOscuras: ["#2f6e3c", "#418a48", "#275e34", "#57a055"],
+  tomate: { piel: "#d9402f", carne: "#ee6a52", celda: "#f8a48c", pepita: "#fbe0a0" },
+  pimiento: { tonos: ["#e04a3a", "#c52f2a", "#ee6a52"] },
+  cebolla: { tonos: ["#a85a8a", "#c88ab0", "#8f4674"], dentro: "#f6e6f0" },
+  zanahoria: { borde: "#dd7420", carne: "#f6994a", centro: "#fbbd7d" },
+  calabacin: { borde: "#4f9a4a", carne: "#e6f0bf", centro: "#cfe09a", pepita: "#b3c877" },
+  brocoli: { tallo: "#a9cf7f", tonos: ["#3d8344", "#4f9a4a", "#2f6e3c"], luz: "#74b657" },
+  judiasVerdes: { tonos: ["#4f9a4a", "#6cb057", "#3d8344"] },
+  esparragos: { tallo: "#82b85c", punta: "#3d8344", marca: "#578f45" },
+  setas: { borde: "#b08b5f", carne: "#f5e9d3", laminas: "#cdae83" },
+  guisantes: { tonos: ["#74b657", "#8fca6a", "#5aa04c"], borde: "#3d8344" },
+  maiz: { tonos: ["#f6cf4a", "#fbe07a", "#eebb32"], borde: "#cf9a1e" },
+  aguacate: { piel: "#3f6b34", carne: "#bfd66e", centro: "#eef2b4", hueso: "#8a5a30", luz: "#b98352" },
+  pure: { borde: "#dd7d28", crema: "#f29c49", onda: "#fac48a" },
+  pureClaro: { borde: "#dfc27a", crema: "#f9e9b6", onda: "#fff6da" },
+
+  manzana: { piel: "#d8392f", carne: "#fbf0cd", pepita: "#8a5a30" },
+  pera: { piel: "#a9bf3f", carne: "#fbf7dc", pepita: "#8a5a30" },
+  platano: { borde: "#efcf62", carne: "#fbeeb4", pepita: "#b98a35" },
+  naranja: { borde: "#ee8a1e", carne: "#fbb555", gajo: "#fdd79b" },
+  kiwi: { borde: "#8a6a3a", carne: "#9ccc4f", centro: "#eef5cf", pepita: "#2b2b26" },
+  fresas: { carne: "#e2453c", pepita: "#f8d36a", hoja: "#4f9a4f" },
+  uvas: { tonos: ["#7a3f6e", "#8f5283", "#663159"], borde: "#54274a" },
+  arandanos: { tonos: ["#4a5a9a", "#5f70b0", "#3c4a84"], borde: "#2f3a6b" },
+  sandia: { borde: "#c93a3a", carne: "#f0685e", luz: "#f89a8f" },
+  melon: { borde: "#e0a93c", carne: "#fbd06a", luz: "#fde7a8" },
+
+  yogur: { borde: "#e6dfca", crema: "#fffdf6", onda: "#ece6d6" },
+  cottage: { borde: "#dcd4bd", tonos: ["#fffdf6", "#f7f2e3", "#ffffff"] },
+  cafe: { liquido: "#8a5a36", espuma: "#d9b48a", dibujo: "#f6e6cf" },
+  infusion: { liquido: "#c98a3f", espuma: "#dcA860", dibujo: "#eac489" },
+  leche: { liquido: "#fffdf6", borde: "#e6dfca", luz: "#ffffff" },
+  zumo: { liquido: "#f5a23c", borde: "#dd8420", luz: "#fbc57c" },
+  agua: { liquido: "#cfe8f2", borde: "#a5cfe0", luz: "#eef8fb" },
+  cerveza: { liquido: "#eab23c", borde: "#c98f22", luz: "#fff8e6" },
+  vino: { liquido: "#8a2f45", borde: "#6b1f33", luz: "#b35468" },
+
+  aceite: { gota: "#d9a92f", luz: "#f3d47a" },
+  semillas: { tonos: ["#5a4a38", "#8a7455", "#d9c39a"] },
+  polvo: { tonos: ["#c49a62", "#dcb98a", "#a97c45"] },
+  mantequilla: { borde: "#e3bd4a", cara: "#fbe58a", canto: "#f2d163" },
+  anacardos: { borde: "#cf9f5a", carne: "#f5dcae" },
+  pistachos: { cascara: "#e9d6b0", borde: "#c2a775", grano: "#93b84a" },
+  frutosSecos: { borde: "#8f5a2c", carne: "#c08548", raya: "#a06a35" },
+  aceitunas: { borde: "#5f6b22", carne: "#8f9a3a", hueco: "#c9402f" },
+  chocolate: { borde: "#3a2113", cara: "#6b3f26", luz: "#8a5a3c" },
+  galletas: { borde: "#b97a38", masa: "#e6b876", trozo: "#6b4423" },
+  nachos: { borde: "#d9982f", masa: "#f7cf66", punto: "#c9781f" },
+  cuenco: { loza: "#fffefb", borde: "#dcd4bd", raya: "#7fa9c9" },
+  guacamole: { borde: "#7f9a35", crema: "#a3bf4d", onda: "#c6da7e", trozo: "#d9402f" },
+  hummus: { borde: "#cfb078", crema: "#ecd5a2", onda: "#f8ebca", trozo: "#c9773b" },
+  salsa: { borde: "#a93222", crema: "#d8452f", onda: "#ee7a62", trozo: "#4f9a4a" },
+  salsaClara: { borde: "#dcc77e", crema: "#f8eab0", onda: "#fdf7dc", trozo: null },
+  miel: { borde: "#b9761a", crema: "#e5a52f", onda: "#f7cf72", trozo: null },
+  mermelada: { borde: "#7d1f38", crema: "#b23a55", onda: "#d97a8e", trozo: "#7d1f38" },
+  cremaDeCacahuete: { borde: "#94642f", crema: "#c08a4c", onda: "#dfb27c", trozo: null },
+  generico: { borde: "#d3b98a", tonos: ["#ecd9b0", "#f5e8c9", "#dfc592"], hoja: "#74b657" },
+};

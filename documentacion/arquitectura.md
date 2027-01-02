@@ -171,11 +171,12 @@ ui/avatar/              el muñeco de cada persona: editor.jsx (la pantalla «Tu
 ui/marco/               Shell (variables de tema y estilos de impresión, en cabecera.jsx), cabecera, navegacion.js
                           (de quién cuelga cada pantalla, los iconos del inicio y las barras) y barra-inferior.jsx
 ui/inicio/              el inicio, donde abre la app: iconos, carpetas, páginas, sus dibujos, sus colores y sus fondos (navegacion.md)
+ui/servido/             el plato servido dibujado de una comida: PlatoServido, sus piezas, su vajilla y sus colores (servido.md)
 ui/menu/ catalogo/ perfil/ onboarding/ peso/ premium/ ajustes/ despensa/ entreno/ cuerpo/ informes/
                         una carpeta por pantalla o grupo de pantallas
 ```
 
-Las carpetas `ui/entreno/`, `ui/despensa/`, `ui/cuerpo/`, `ui/peso/`, `ui/menu/`, `ui/marco/` y
+Las carpetas `ui/entreno/`, `ui/despensa/`, `ui/cuerpo/`, `ui/peso/`, `ui/menu/`, `ui/marco/`, `ui/servido/` y
 `ui/premium/` tienen un `CLAUDE.md` que importa el documento de su área. No los carga el cargador ni los
 cachea `sw.js` (no están en `ui/archivos.json`).
 
@@ -256,6 +257,8 @@ periodo.js             período: inicios de regla y predicción del siguiente; y
                          retirar el permiso
 nevera.js              colocación de la nevera dibujada: huecoDe, formaDe, esBebida, repartirEnHuecos,
                          dibujoPropio, frutasDelFrutero
+servido.js             el plato servido dibujado: piezaDe (qué dibujo lleva un alimento), platoServido (tamaño, recipiente y
+                         sitio de cada cosa), alimentosDeComida, platoDeComida (servido.md)
 entreno-ejercicios.js  tipos de ejercicio y de serie, músculos, equipos, biblioteca semilla (80),
                          listaEjercicios, ejercicioPorId, buscarEjercicios, posibleDuplicado, camposDeTipo,
                          GIMNASIOS_HABITUALES
@@ -391,6 +394,7 @@ nada:
 | `entreno-importar` | comun, entreno-ejercicios |
 | `entreno-almacen` | entreno-calculo, versiones |
 | `entreno-operaciones` | sincro-sellos, sincro-operaciones (los resultados), entreno-almacen, entreno-ejercicios (`ejercicioPorId`, al rehacer el índice), datos-operaciones (`cambiosEntre`, `cambiosParaEditar`: lo que manda cada pantalla, como en data-v1) |
+| `servido` | macros, comida-calculo, comida-real (`lineasComida`), nevera (`normalizar`) |
 | `informes` | comida-real (`estaHecha`), entreno-calculo, objetivos (solo lee), resumen-mensual |
 | `decisiones` | sincro-sellos (`selloDe`, `iguales`), objetivos (`NIVELES_ACTIVIDAD_LEGACY`) |
 | `resumen-mensual` | comida-real (`estaHecha`, `macrosDe`), decisiones |
