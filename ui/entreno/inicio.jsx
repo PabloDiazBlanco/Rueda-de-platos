@@ -202,7 +202,7 @@ export function EntrenarView({ entreno, idioma, entrar, aviso }) {
   }
 
   return (
-    <div>
+    <div style={{ maxWidth: 720, margin: "0 auto" }}>
       <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: 12 }}>
         <SelectorVista vista="lista" onCambiar={cambiarVista} idioma={idioma} />
       </div>

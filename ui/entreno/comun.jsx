@@ -36,6 +36,8 @@ export function useMesesDelEntreno(entreno, lista) {
 // abre un momento («Terminar»).
 const BARRA_CAPA = { gap: 8, padding: "10px", borderBottom: "1px solid var(--line)", background: "var(--paper)", minHeight: 56 };
 const BARRA_VERDE = { gap: 11, padding: "calc(12px + env(safe-area-inset-top)) 10px 14px 18px", borderRadius: "0 0 26px 26px", background: "var(--green-dark)", color: "#fff", minHeight: 76 };
+const UNA_LINEA = { textOverflow: "ellipsis", whiteSpace: "nowrap" };
+const DOS_LINEAS = { display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 2, lineHeight: 1.2, overflowWrap: "anywhere" }; // en una, un nombre largo se comería el «, hecho»
 export function CapaCompleta({ titulo, onCerrar, icono = "cerrar", pie, capa = 50, accionesTitulo, children, idioma, soloVer, hayCambios, verde }) {
   const ventana = useVentana(onCerrar, { soloVer, hayCambios });
   useBloqueoScroll();
@@ -56,7 +58,7 @@ export function CapaCompleta({ titulo, onCerrar, icono = "cerrar", pie, capa = 5
         >
           <Icono size={20} />
         </button>
-        <h2 style={{ flex: 1, minWidth: 0, margin: 0, fontFamily: FUENTE_TITULOS, fontWeight: 400, fontSize: verde ? 23 : 19, color: verde ? "#fff" : "var(--green-dark)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+        <h2 style={{ flex: 1, minWidth: 0, margin: 0, fontFamily: FUENTE_TITULOS, fontWeight: 400, fontSize: verde ? 23 : 19, color: verde ? "#fff" : "var(--green-dark)", overflow: "hidden", ...(verde ? DOS_LINEAS : UNA_LINEA) }}>
           {titulo}
         </h2>
         {accionesTitulo}

@@ -235,7 +235,8 @@ export function EditorRutinaView({ entreno, idioma, volverA, params }) {
 
   const campoNombre = <CampoNombre caja={cajaNombre} nombre={rutina.nombre} error={sinNombre} onCambio={(nombre) => { poner({ nombre }); setSinNombre(false); }} idioma={idioma} />;
   return (
-    <div>
+    // El mismo ancho máximo que el pie: en el ordenador, las filas irían de lado a lado.
+    <div style={{ maxWidth: 720, margin: "0 auto" }}>
       <Arriba existente={!!antes} rutina={rutina} campoNombre={campoNombre} onMenu={() => setHoja({ tipo: "rutina" })} idioma={idioma} />
       {!rutina.ejercicios.length && <TextoSuave style={{ margin: "8px 0 12px" }}>{t(idioma, "entreno.rutinas.anadeEjercicios")}</TextoSuave>}
       {rutina.ejercicios.map((re, i) => {
