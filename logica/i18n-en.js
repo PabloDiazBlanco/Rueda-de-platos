@@ -349,11 +349,7 @@ export default {
   "comboAfinidad.pregunta": "Do you like this combination?",
   "comboAfinidad.meGusta": "I like it",
   "comboAfinidad.noMeGusta": "I don't like it",
-  "comboAfinidad.bastante": "Quite a lot",
-  "comboAfinidad.siempreQueSePueda": "Whenever possible",
-  "comboAfinidad.menos": "Less",
-  "comboAfinidad.nunca": "Never",
-  "comboAfinidad.guardado": "Saved in Affinity rules as \"{nivel}\".",
+  "comboAfinidad.guardado": "Saved in Combinations as \"{nivel}\".",
 
   "print.tuMenu": "Your menu",
 

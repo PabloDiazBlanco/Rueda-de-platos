@@ -360,11 +360,7 @@ export default {
   "comboAfinidad.pregunta": "¿Te gusta esta combinación?",
   "comboAfinidad.meGusta": "Me gusta",
   "comboAfinidad.noMeGusta": "No me gusta",
-  "comboAfinidad.bastante": "Bastante",
-  "comboAfinidad.siempreQueSePueda": "Siempre que se pueda",
-  "comboAfinidad.menos": "Menos",
-  "comboAfinidad.nunca": "Nunca",
-  "comboAfinidad.guardado": "Guardado en Reglas de afinidad como \"{nivel}\".",
+  "comboAfinidad.guardado": "Guardado en Combinaciones como \"{nivel}\".",
 
   "print.tuMenu": "Tu menú",
 

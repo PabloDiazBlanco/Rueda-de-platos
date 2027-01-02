@@ -349,11 +349,7 @@ export default {
   "comboAfinidad.pregunta": "Gustatzen zaizu konbinazio hau?",
   "comboAfinidad.meGusta": "Gustatzen zait",
   "comboAfinidad.noMeGusta": "Ez zait gustatzen",
-  "comboAfinidad.bastante": "Nahiko",
-  "comboAfinidad.siempreQueSePueda": "Ahal den guztietan",
-  "comboAfinidad.menos": "Gutxiago",
-  "comboAfinidad.nunca": "Inoiz ez",
-  "comboAfinidad.guardado": "\"{nivel}\" gisa gorde da Afinitate-arauetan.",
+  "comboAfinidad.guardado": "\"{nivel}\" gisa gorde da Konbinazioetan.",
 
   "print.tuMenu": "Zure menua",
 

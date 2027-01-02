@@ -45,15 +45,10 @@ function findMatchingRule(rules, itemIds) {
   return (rules || []).find((r) => r.itemIds.length === set.size && r.itemIds.every((id) => set.has(id))) || null;
 }
 
-const NIVELES_GUSTA = [
-  { level: "alta", labelKey: "comboAfinidad.bastante" },
-  { level: "maxima", labelKey: "comboAfinidad.siempreQueSePueda" },
-];
-
-const NIVELES_NOGUSTA = [
-  { level: "baja", labelKey: "comboAfinidad.menos" },
-  { level: "nula", labelKey: "comboAfinidad.nunca" },
-];
+// Los cuatro niveles de una regla, repartidos entre los dos pulgares. Se llaman como en Combinaciones (`ruleLevel.*`): con palabras propias, el botón decía
+// una cosa y el aviso de debajo, otra.
+const NIVELES_GUSTA = ["alta", "maxima"];
+const NIVELES_NOGUSTA = ["baja", "nula"];
 
 function Pulgar({ icono: Icono, nombre, abierto, puesto, tono, onClick }) {
   const activo = abierto || puesto;
@@ -78,7 +73,7 @@ function ComboAfinidad({ meal, data, onUpsertRule, idioma }) {
 
   const existente = findMatchingRule(data.rules, itemIds);
   const nombres = itemIds.map((id) => ruleItemLabel(data.ingredients, id, idioma)).join(" + ");
-  const tiene = (niveles) => !!existente && niveles.some((n) => n.level === existente.level);
+  const tiene = (niveles) => !!existente && niveles.includes(existente.level);
 
   // Con la regla que se ve (`existente`) como copia de partida: se manda solo el nivel (R4, S2b; ui/estado/catalogo.js).
   function elegir(level) {
@@ -101,14 +96,14 @@ function ComboAfinidad({ meal, data, onUpsertRule, idioma }) {
 
       {opciones && (
         <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", gap: 8, marginTop: 8 }}>
-          {opciones.map((o) => {
-            const puesta = !!existente && existente.level === o.level;
+          {opciones.map((nivel) => {
+            const puesta = !!existente && existente.level === nivel;
             return (
               <button
-                key={o.level} type="button" aria-pressed={puesta} onClick={() => elegir(o.level)}
+                key={nivel} type="button" aria-pressed={puesta} onClick={() => elegir(nivel)}
                 style={{ minHeight: 44, padding: "6px 15px", border: "none", borderRadius: 22, background: puesta ? "var(--green-dark)" : FONDO_SUAVE, color: puesta ? "#fff" : "var(--green-dark)", fontFamily: FUENTE_TEXTO, fontSize: 13, fontWeight: 700 }}
               >
-                {t(idioma, o.labelKey)}
+                {t(idioma, "ruleLevel." + nivel)}
               </button>
             );
           })}

@@ -349,11 +349,7 @@ export default {
   "comboAfinidad.pregunta": "T'agrada aquesta combinació?",
   "comboAfinidad.meGusta": "M'agrada",
   "comboAfinidad.noMeGusta": "No m'agrada",
-  "comboAfinidad.bastante": "Bastant",
-  "comboAfinidad.siempreQueSePueda": "Sempre que es pugui",
-  "comboAfinidad.menos": "Menys",
-  "comboAfinidad.nunca": "Mai",
-  "comboAfinidad.guardado": "Desat a Regles d'afinitat com a \"{nivel}\".",
+  "comboAfinidad.guardado": "Desat a Combinacions com a \"{nivel}\".",
 
   "print.tuMenu": "El teu menú",
 
