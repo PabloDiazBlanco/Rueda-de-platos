@@ -110,6 +110,9 @@ más es ya la versión 2 (la fecha del menú no lo ha necesitado: va dentro de c
     ni vacía: su «+ Apuntar algo» abre `compra-limpieza`. Cuenta en «Quedan n» y va en lo que se comparte.
   - «necesitas… · tienes…» sale debajo de un alimento solo si ya hay algo en casa; si no, comprar y necesitar son lo mismo. Lo que no hace falta
     comprar, en «Ya en casa», plegado. Del nombre, lo del paréntesis final va debajo y pequeño (`partirNombre`).
+  - **Lo tachado que no llega dice «aún faltan 500 g»** (`loQueFalta`, `ui/menu/notas-compra.js`): lo comprado en una semana sale tachado también en la
+    otra, que puede pedir más. Se compara con lo que hay de verdad en la despensa. No cuenta como hecho (sigue arriba, en su nota y en «Quedan n») y
+    al compartir va lo que falta. Para comprar el resto se destacha y se vuelve a tachar.
   - Sin confirmar, un aviso con su botón, y las líneas no se tocan.
   - **Qué es «usado»** (`menuEnUso`): el último que se abrió, se generó o del que se miró la lista. Se apunta en el aparato
     (`localStorage`, `fooddraft:menu-en-uso`), no en la cuenta: es una comodidad. Sin nada apuntado, o si ese menú ya no existe, el que se
@@ -352,11 +355,9 @@ lo pasó a «X veces» no vuelve a poner el patrón.
   300 de más que pedía eran los 300 sin marcar), y a quien sí marca le pedía 300 de más. En el Menú simple no pasa: no resta lo de casa.
   Además, un reloj adelantado que no pase del final del menú puede quitar algún día de más (las fechas y la línea gris lo enseñan), y al
   cambiar de zona horaria el día de generarlo puede bailar uno.
-- Tachar la compra y **después** corregir la semana del menú: la fila sigue tachada con lo comprado y no pide la diferencia, aunque enseña
-  los dos números. Con 100 g de arroz al día y nada en casa, generado un jueves: se tachan 400 g, se dice «todavía no he empezado» y la
-  semana 1 pasa a necesitar 700, con «comprado 400 g». Faltan 300, que tampoco salen al compartir. Se arregla destachando y volviendo a
-  tachar. Lo comprado se queda fijo al tachar; que una fila tachada vuelva a pedir lo que falta sería otro cambio, porque tocaría también a
-  lo tachado en una semana, que sale tachado en la otra.
+- Tachar la compra y **después** corregir la semana del menú: la fila sigue tachada con lo comprado. Con 100 g de arroz al día y nada en casa,
+  generado un jueves: se tachan 400 g, se dice «todavía no he empezado» y la semana 1 pasa a necesitar 700. Pone «aún faltan 300 g», también al
+  compartir, pero para apuntar lo que se compre de más hay que destachar y volver a tachar: lo comprado se queda fijo al tachar (`calcularListaNeta`).
 - La fecha del menú, apuntado en su revisión y sin hacer (S2-S4):
   - pasar de día a medianoche con la app abierta (`useDiaDelMenu`) no tiene prueba automática: solo se ha probado a mano;
   - quitar el mediodía de `desdeElLunes` solo se notaría al oeste de Greenwich, y `validacion/` no se pasa con una zona americana;
