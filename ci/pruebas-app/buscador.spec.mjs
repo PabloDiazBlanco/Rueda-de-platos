@@ -137,11 +137,14 @@ test("«kilos» lleva a cambiar la unidad, y «atrás» al inicio; lo que más s
   await expect(seccion(a, "Nutrición")).toHaveCount(7);
   await expect(seccion(a, "Lo más usado")).toHaveCount(0);
 
-  // 2. Una palabra que no está en ningún nombre. Se dice cuántos hay, se entra en el ajuste y se cambia.
+  // 2. Una palabra que no está en ningún nombre: la llevan la gráfica del peso y las unidades, y las pantallas salen antes que los ajustes. Se dice
+  // cuántos hay, se entra en el ajuste y se cambia.
+  const unidad = resultados(a).nth(1);
   await campo(a).fill("kilos");
-  await expect(resultados(a).first()).toHaveText("PesoAjustes › FitDraft");
+  await expect(resultados(a).first()).toHaveText("Tu progresiónPeso");
+  await expect(unidad).toHaveText("PesoAjustes › FitDraft");
   await expect(panel(a).getByRole("status")).toHaveText(/^\d+ resultados?$/);
-  await resultados(a).first().click();
+  await unidad.click();
   await expect(titulo(a)).toHaveText("FitDraft");
   await expect(a.locator('[data-ajuste="peso"]')).toHaveClass(/buscada/);
   await boton(a, "lb").click();
