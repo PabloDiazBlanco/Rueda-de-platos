@@ -29,6 +29,9 @@ export function ConDato({ texto, dato }) {
   return <>{antes}<b style={{ color: "var(--ink)" }}>{dato}</b>{despues}</>;
 }
 
+// La forma de una frase según cuántas son: «Ninguna noche…», «1 noche…», «5 noches…». Es el final de su clave.
+export const cuantas = (n) => (n === 0 ? "ninguna" : n === 1 ? "una" : "varias");
+
 export function Tarjeta({ titulo, frase, children }) {
   return (
     <section style={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 18, padding: 15, marginBottom: 12, fontFamily: FUENTE_TEXTO }}>
@@ -46,13 +49,13 @@ const Raya = ({ color, style }) => <span aria-hidden="true" style={{ borderTop: 
 // Cada día entero es un botón, con su barra, su inicial y su número: una barra baja sola no se podría acertar con el dedo.
 // - `dias`: `[{ fecha, nombre, alto, encima, debajo }]`. `nombre`, lo que lee un lector de pantalla; `alto`, el de la barra, o `null` sin dato; `encima`, algo
 //   justo sobre la barra (la cara); `debajo`, el número.
-// - `raya`: `{ alto, color, texto }`, la referencia; `medida`: en qué van los números, si hace falta decirlo.
+// - `raya`: `{ alto, color, texto, encima }`, la referencia, por detrás de las barras o por `encima`; `medida`: en qué van los números, si hace falta decirlo.
 export function Semana({ dias, hoy, onDia, etiqueta, alto, color, colorHoy = color, raya, medida, idioma }) {
   const iniciales = DIAS_CORTOS[idioma] || DIAS_CORTOS.es;
   return (
     <>
       <div style={{ position: "relative" }}>
-        {raya && <Raya color={raya.color} style={{ position: "absolute", left: 0, right: 0, top: alto - raya.alto }} />}
+        {raya && <Raya color={raya.color} style={{ position: "absolute", left: 0, right: 0, top: alto - raya.alto, zIndex: raya.encima ? 1 : undefined, pointerEvents: "none" }} />}
         <div role="group" aria-label={etiqueta} style={{ position: "relative", display: "flex", justifyContent: "space-between" }}>
           {dias.map((d) => (
             <button key={d.fecha} type="button" onClick={() => onDia(d.fecha)} aria-label={d.nombre}

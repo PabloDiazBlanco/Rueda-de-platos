@@ -234,6 +234,26 @@ export function mediaSinHuecos(valores) {
   return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
 }
 
+// ---------- Lo que se enseña de los últimos 30 días ----------
+// Lo que sueles andar: la media de los días de antes con pasos apuntados, redondeada a centenas, o null si son pocos. Es la bandera de Pasos, y sale de la
+// propia persona: la app no pone ninguna meta. El día de hoy no cuenta, porque casi siempre está a medias y la bajaría. Con menos de cinco días, un domingo
+// de paseo haría que «lo de siempre» fuera el doble de lo que es.
+const DIAS_PARA_SABERLO = 5;
+export function loQueSuelesAndar(dias, hoy) {
+  const antes = (dias || []).filter((d) => d.fecha < hoy && typeof d.pasos === "number").map((d) => d.pasos);
+  return antes.length < DIAS_PARA_SABERLO ? null : Math.round(mediaSinHuecos(antes) / 100) * 100;
+}
+
+// Unos pasos al lado de lo de siempre: 0, menos; 1, parecido (un 20 % arriba o abajo); 2, más. Sin saber lo de siempre, no es ni más ni menos.
+export function comoSiempre(pasos, sueles) {
+  if (!sueles) return 1;
+  if (pasos > sueles * 1.2) return 2;
+  return pasos >= sueles * 0.8 ? 1 : 0;
+}
+
+// Cuánto se durmió una noche: 0, menos de 6 h; 1, de 6 a 7; 2, 7 o más, que es lo mínimo recomendado para un adulto (ui/cuerpo/sueno.jsx).
+export const tramoDeSueno = (horas) => Number(horas >= 6) + Number(horas >= 7);
+
 // ---------- Favoritos ----------
 export function favoritosVacios() {
   return { version: VERSION_FAVORITOS, lista: [] };

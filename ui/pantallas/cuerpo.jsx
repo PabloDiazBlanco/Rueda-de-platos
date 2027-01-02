@@ -38,7 +38,7 @@ export const PANTALLAS_CUERPO = {
 
   "cuerpo-sueno": ({ idioma, cuerpo, entrar }) => <SuenoView cuerpo={cuerpo} idioma={idioma} entrar={entrar} />,
 
-  "cuerpo-pasos": ({ idioma, cuerpo, entrar }) => <Pasos cuerpo={cuerpo} idioma={idioma} entrar={entrar} />,
+  "cuerpo-pasos": ({ idioma, cuerpo, apariencia, entrar }) => <Pasos cuerpo={cuerpo} aspecto={apariencia.aspecto} idioma={idioma} entrar={entrar} />,
 
   // Período (I1): solo para perfiles con sexo femenino; en la cuenta, con su permiso propio.
   "cuerpo-periodo": ({ data, idioma, cuerpo }) => <PeriodoView perfil={data.perfil} periodo={cuerpo.periodo} idioma={idioma} />,

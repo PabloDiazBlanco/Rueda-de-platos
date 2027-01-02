@@ -7,7 +7,7 @@
 // en el diario del cuerpo (logica/cuerpo-diario.js, ui/estado/cuerpo.js).
 import React, { useState, useEffect, useRef } from "react";
 import { t } from "i18n";
-import { DESLIZADOR_SUENO_MIN as MIN, DESLIZADOR_SUENO_MAX as MAX, CALIDADES, calidadDeCara, caraDeCalidad, altoDeBarra, mediaSinHuecos } from "cuerpo-diario";
+import { DESLIZADOR_SUENO_MIN as MIN, DESLIZADOR_SUENO_MAX as MAX, CALIDADES, calidadDeCara, caraDeCalidad, altoDeBarra, mediaSinHuecos, tramoDeSueno } from "cuerpo-diario";
 import { FUENTE_TEXTO, FUENTE_TITULOS, SOLO_LECTOR } from "../estilos.js";
 import { useDiaElegido } from "../comun/hoy.js";
 import { useAMedias } from "../comun/a-medias.js";
@@ -16,7 +16,7 @@ import { Calendario30 } from "../comun/calendario-30.jsx";
 import { HojaInferior, CabeceraHoja } from "../comun/hoja.jsx";
 import { LineaArrastrable } from "../comun/linea.jsx";
 import { TextoSuave, fechaDia, diaYMes, DIAS_CORTOS } from "../entreno/comun.jsx";
-import { BotonRedondo, Columna, ConDato, Escena, HUECO, Juntar, Semana, Tarjeta, centrado } from "./piezas.jsx";
+import { BotonRedondo, Columna, ConDato, Escena, HUECO, Juntar, Semana, Tarjeta, centrado, cuantas } from "./piezas.jsx";
 import { Arco, Cara, Luna } from "./sueno-dibujos.jsx";
 import { CIELO } from "./tema.js";
 
@@ -213,7 +213,6 @@ function HojaNoche({ cuerpo, fecha, onCerrar, idioma }) {
 const ALTO_BARRAS = 124, ALTO_SEMANA = 154; // arriba, sitio para la cara
 const nochesDe = (dias) => dias.filter((d) => d.sueno);
 const mediaDeHoras = (noches) => Math.round(mediaSinHuecos(noches.map((d) => d.sueno.horas)) * 4) / 4;
-const frases = (n) => (n === 1 ? "una" : "varias");
 
 function TuSemana({ dias, hoy, onDia, idioma }) {
   const noches = nochesDe(dias);
@@ -223,7 +222,7 @@ function TuSemana({ dias, hoy, onDia, idioma }) {
   const calidad = caraDeCalidad(mediaSinHuecos(noches.map((d) => d.sueno.calidad)));
   const frase = noches.length === 0 ? t(idioma, "cuerpo.sueno.sinNoches") : (
     <>
-      <ConDato texto={t(idioma, "cuerpo.sueno.deMedia", { dato: HUECO })} dato={horasTexto(mediaDeHoras(noches), idioma)} /> {t(idioma, "cuerpo.sueno.llegaste." + frases(llegan), { n: llegan, h: SUENO_RECOMENDADO })}
+      <ConDato texto={t(idioma, "cuerpo.sueno.deMedia", { dato: HUECO })} dato={horasTexto(mediaDeHoras(noches), idioma)} /> {t(idioma, "cuerpo.sueno.llegaste." + cuantas(llegan), { n: llegan, h: SUENO_RECOMENDADO })}
       {calidad !== null && <> <ConDato texto={t(idioma, "cuerpo.sueno.caraMedia", { dato: HUECO })} dato={nombreDeCara(calidad, idioma).toLowerCase()} /></>}
     </>
   );
@@ -242,12 +241,11 @@ function TuSemana({ dias, hoy, onDia, idioma }) {
   );
 }
 
-const tono = (horas) => CIELO.tonos[Number(horas >= 6) + Number(horas >= SUENO_RECOMENDADO)];
 function TreintaDias({ dias, hoy, onDia, idioma }) {
   const noches = nochesDe(dias);
   const llegan = noches.filter((d) => d.sueno.horas >= SUENO_RECOMENDADO).length;
   const frase = noches.length === 0 ? t(idioma, "cuerpo.sueno.sinNoches") : (
-    <><ConDato texto={t(idioma, "cuerpo.sueno.deMedia", { dato: HUECO })} dato={horasTexto(mediaDeHoras(noches), idioma)} /> {t(idioma, "cuerpo.sueno.masDe." + frases(llegan), { n: llegan, h: SUENO_RECOMENDADO })}</>
+    <><ConDato texto={t(idioma, "cuerpo.sueno.deMedia", { dato: HUECO })} dato={horasTexto(mediaDeHoras(noches), idioma)} /> {t(idioma, "cuerpo.sueno.masDe." + cuantas(llegan), { n: llegan, h: SUENO_RECOMENDADO })}</>
   );
   return (
     <Tarjeta titulo={t(idioma, "cuerpo.sueno.ultimos30")} frase={frase}>
@@ -255,7 +253,7 @@ function TreintaDias({ dias, hoy, onDia, idioma }) {
         hoy={hoy} onDia={onDia} etiqueta={t(idioma, "cuerpo.sueno.ultimos30")} idioma={idioma}
         leyenda={CIELO.tonos.map(([color], i) => ({ color, texto: t(idioma, "cuerpo.sueno.tono." + ["menos", "casi", "llega"][i], { h: 6, r: SUENO_RECOMENDADO }) }))}
         dias={dias.map(({ fecha, sueno }) => {
-          const [fondo, color] = sueno ? tono(sueno.horas) : [];
+          const [fondo, color] = sueno ? CIELO.tonos[tramoDeSueno(sueno.horas)] : [];
           return { fecha, fondo, color, nombre: `${fechaDia(fecha + "T12:00:00", idioma)}: ${sueno ? horasDeNoche(sueno.horas, idioma) : t(idioma, "cuerpo.sueno.sinApuntar")}` };
         })}
       />
