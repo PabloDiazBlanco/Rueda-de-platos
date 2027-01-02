@@ -534,6 +534,8 @@ mano con dos ventanas) y qué parte no se ha pasado a código, con el porqué:
   devuelta y 0 kcal en los dos; la cena de ayer, sin conexión, con «Comí otra cosa»; las dos en «Descargar mis datos», y quitarla.
 - `comi-algo-mas.spec.mjs` («+ Comí algo más»): se añade en uno, suma, descuenta de la despensa y sale en la descarga; el otro lo encuentra puesto, lo
   quita y vuelve a la despensa; y la comida de mañana no se puede marcar.
+- `menu-un-dia.spec.mjs` (la pantalla del menú, con un dedo de verdad en un móvil): pasar de comida y de día arrastrando, con los botones y con el teclado; que un
+  arrastre corto, el que empieza en el borde y el que va hacia arriba no pasen de comida; «Hecha» y «Deshacer» en la tarjeta; Completo / Simple; y compartir un solo día.
 - `menus-despensa.spec.mjs` (la guía de S4, y la prueba 5 de S2b): generar y confirmar el menú en uno y verlo en el otro;
   la lista de la compra tachada sin conexión que entra en la despensa del otro; «Hecha» en uno que descuenta de la
   despensa del otro y desmarcarla que lo devuelve; un recuento sin conexión que llega a la nube después de un descuento

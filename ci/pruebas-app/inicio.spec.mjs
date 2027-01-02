@@ -2,17 +2,15 @@
 // abajo. También lo que solo se puede comprobar con ellos puestos: que el último menú usado se recuerda al volver a abrir la app, que de Compra se
 // vuelve siempre al menú del que se ha salido, y que los nombres de las barras caben enteros en el móvil más estrecho, en los cinco idiomas.
 import {
-  test, expect, crearCuentaVerificada, darPremium, entrar, hacerAlta, enLaApp, irA, abrirCarpeta, casita, icono, boton, estoyEnLaSemana, noCruzarMedianoche,
+  test, expect, crearCuentaVerificada, darPremium, entrar, hacerAlta, enLaApp, irA, abrirCarpeta, casita, icono, boton, estoyEnLaSemana, abrirLaCompra, seVeElDia, verDia, noCruzarMedianoche,
   leerClave, escribirClave, retenerPremium, SIN_COMPROBAR, DATOS, LLEGA_EN, ERRORES_SIN_CONEXION,
 } from "./ayudas-app.mjs";
 import { abierto, campo, panel, resultados } from "./ayudas-buscador.mjs";
 
 const MOVIL = { viewport: { width: 375, height: 812 } };
 const ESTRECHO = { viewport: { width: 320, height: 640 } };
-const LISTA = "🛒 Lista de la compra";
 const titulo = (pagina) => pagina.getByRole("banner").getByRole("heading", { level: 1 });
 const pestana = (pagina, nombre) => icono(pagina.getByRole("navigation"), nombre);
-const jueves = (pagina) => pagina.getByRole("button", { name: /^Jueves( \(hoy\))?$/ });
 const candados = (contenedor) => contenedor.locator('[data-marca="candado"]');
 const puntos = (contenedor) => contenedor.locator('[data-marca="aviso"]');
 const bordeDe = (punto) => punto.evaluate((e) => getComputedStyle(e).borderTopColor);
@@ -35,19 +33,19 @@ async function cambiarPerfil(uid, cambios) {
 async function generarMenu(pagina, nombre) {
   await irA(pagina, nombre);
   await boton(pagina, "Generar menú (2 semanas)").click();
-  await expect(boton(pagina, LISTA)).toBeVisible();
+  await expect(boton(pagina, "Menú nuevo")).toBeEnabled({ timeout: 15000 });
 }
 
 // Cada icono: su carpeta (o ninguna), su nombre, el título de lo que abre y la barra que sale abajo.
 const ICONOS = [
-  ["Nutrición", "Menús", "Menús", "Nutrición"], ["Nutrición", "¿Qué tengo?", "¿Qué tengo?", "Nutrición"], ["Nutrición", "Compra", "Compra", "Nutrición"],
+  ["Nutrición", "Menús", "Menú completo", "Nutrición"], ["Nutrición", "¿Qué tengo?", "¿Qué tengo?", "Nutrición"], ["Nutrición", "Compra", "Compra", "Nutrición"],
   ["Nutrición", "¿Qué cocino?", "¿Qué cocino?", "Nutrición"], ["Nutrición", "Platos", "Platos", "Nutrición"], ["Nutrición", "Combinaciones", "Combinaciones", "Nutrición"],
   ["Nutrición", "Catálogo", "Catálogo", "Nutrición"],
   ["FitDraft", "Entrenar", "Entrenar", "FitDraft"], ["FitDraft", "Rutinas", "Rutinas", "FitDraft"], ["FitDraft", "Ejercicios", "Ejercicios", "FitDraft"],
   ["FitDraft", "Historial", "Historial", "FitDraft"], ["FitDraft", "Progreso", "Progreso", "FitDraft"],
   ["Cuerpo", "Peso", "Peso", "Cuerpo"], ["Cuerpo", "Sueño", "Sueño", "Cuerpo"], ["Cuerpo", "Pasos", "Pasos", "Cuerpo"],
   [null, "Informes", "Informes", "Informes"], [null, "Período", "Período", null], [null, "Premium", "Premium", null],
-  [null, "Menú de hoy", "Menús", "Nutrición"], [null, "Empezar entreno", "Rutinas", "FitDraft"],
+  [null, "Menú de hoy", "Menú completo", "Nutrición"], [null, "Empezar entreno", "Rutinas", "FitDraft"],
   [null, "Perfil", "Perfil", null], [null, "Avatar", "Tu avatar", null], [null, "Ajustes", "Ajustes", null], [null, "Ayuda", "Ayuda", null],
 ];
 
@@ -154,8 +152,8 @@ test("«Menú de hoy» y Compra recuerdan el último menú usado al volver a abr
     await enLaApp(a);
   };
 
-  // 1. Sin ningún menú, a elegir cuál. Con uno, a ese.
-  await menuDeHoy("Menús");
+  // 1. Sin ningún menú, al completo, desde el que se puede pasar al simple. Con uno, a ese.
+  await menuDeHoy("Menú completo");
   await generarMenu(a, "Menú completo");
   await estoyEnLaSemana(a, "Semana 1");
   await casita(a).click();
@@ -164,7 +162,7 @@ test("«Menú de hoy» y Compra recuerdan el último menú usado al volver a abr
   // 2. Con los dos: se mira la lista del simple y se cierra la app. Al abrirla, Compra y «Menú de hoy» siguen en el simple; y al revés, igual.
   await generarMenu(a, "Menú simple");
   await irA(a, "Menú completo");
-  await expect(boton(a, LISTA)).toBeVisible();
+  await expect(boton(a, "Menú nuevo")).toBeVisible();
   await irA(a, "Compra");
   await boton(a, "Ver la del Menú simple").click();
   await expect(a.getByRole("main").getByRole("heading", { name: "Menú simple", exact: true })).toBeVisible();
@@ -173,7 +171,7 @@ test("«Menú de hoy» y Compra recuerdan el último menú usado al volver a abr
   await compraAbre("Menú simple");
   await menuDeHoy("Menú simple");
   await irA(a, "Menú completo");
-  await expect(boton(a, LISTA)).toBeVisible();
+  await expect(boton(a, "Menú nuevo")).toBeVisible();
   await recargar();
   await menuDeHoy("Menú completo");
   await casita(a).click();
@@ -182,29 +180,26 @@ test("«Menú de hoy» y Compra recuerdan el último menú usado al volver a abr
   // 3. La flecha de Compra: sale por los tres caminos hasta un menú, dice cuál es, y vuelve al día que se estaba mirando.
   const irYVolver = async (cual) => {
     await expect(titulo(a)).toHaveText(cual);
-    await boton(a, "Semana 2").click();
-    await jueves(a).click();
-    await boton(a, LISTA).click();
+    await verDia(a, "Jueves", 2);
+    await abrirLaCompra(a);
     await expect(titulo(a)).toHaveText("Compra");
     await boton(a, `← ${cual}`).click();
     await expect(titulo(a)).toHaveText(cual);
-    await expect(boton(a, "Semana 2")).toHaveAttribute("aria-pressed", "true");
-    await expect(jueves(a)).toHaveAttribute("aria-pressed", "true");
+    await seVeElDia(a, "Jueves", 2);
   };
-  const tarjeta = (nombre) => a.getByRole("main").getByRole("button", { name: new RegExp(nombre) });
   await icono(a, "Menú de hoy").click();
   await irYVolver("Menú completo");
   await casita(a).click();
   await abrirCarpeta(a, "Nutrición");
   await icono(a.getByRole("dialog"), "Menús").click();
-  await tarjeta("Menú simple").click();
+  await boton(a, "Simple").click();
   await irYVolver("Menú simple");
   await irA(a, "Catálogo");
   await pestana(a, "Menús").click();
-  await tarjeta("Menú completo").click();
+  await boton(a, "Completo").click();
   await irYVolver("Menú completo");
   //    La flecha sigue diciendo a dónde vuelve aunque se cambie de lista: a la pantalla de la que se ha salido.
-  await boton(a, LISTA).click();
+  await abrirLaCompra(a);
   await boton(a, "Ver la del Menú simple").click();
   await boton(a, "← Menú completo").click();
   await expect(titulo(a)).toHaveText("Menú completo");

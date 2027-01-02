@@ -3,7 +3,7 @@
 // existe y, encima, el acceso a «Limpieza y casa», lo que no es comida. Se llega desde su pestaña y desde el botón de cada menú, que dice cuál
 // (`params: { menu: "completo" | "simple", semana: 1 | 2 }`) para que salga justo la lista de lo que se estaba mirando.
 import React from "react";
-import { menuEnUso } from "menu-en-uso";
+import { menuEnUso, PANTALLA_DE } from "menu-en-uso";
 import { semanaAlAbrir } from "menu-fechas";
 import { t } from "i18n";
 import { leerMenuEnUso, useApuntarMenuEnUso } from "../estado/menu-en-uso.js";
@@ -31,7 +31,7 @@ export function CompraView({ data, menuCompleto, menuSimple, despensa, params, e
   return (
     <>
       <TarjetaFila dibujo="🧽" titulo={t(idioma, "listaCompra.limpieza")} detalle={t(idioma, "compra.limpieza.desc")} onClick={() => entrar("compra-limpieza")} />
-      {!enUso && <SinMenu onIr={() => entrar("menus-root")} idioma={idioma} />}
+      {!enUso && <SinMenu onIr={() => entrar(PANTALLA_DE[elegido] || PANTALLA_DE.completo)} idioma={idioma} />}
       {enUso && (
         <section style={tarjeta}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>

@@ -5,7 +5,7 @@
 import { t, tSinCortes } from "i18n";
 import { buscarPorPalabras } from "buscar-por-palabras";
 import { indiceEn } from "../ajustes/indice.js";
-import { BARRAS, BASE, DESTINOS_NAV, ICONOS, antepasadosDe, barraDe, iconosDe, tituloDe } from "../marco/navegacion.js";
+import { BARRAS, BASE, DESTINOS_NAV, ICONOS, antepasadosDe, barraDe, iconosDe, pestanaDe, tituloDe } from "../marco/navegacion.js";
 
 // Todos los iconos que se ven con este perfil, estén o no puestos en su inicio, en el orden de la app. Las carpetas no: sus iconos ya salen juntos.
 export const iconosDeLaApp = (perfil) => iconosDe(Object.keys(ICONOS), perfil).filter((icono) => !icono.carpeta);
@@ -41,12 +41,17 @@ const deAjustes = (idioma, hay) => indiceEn(idioma, hay).map(({ clave, destino, 
 }));
 
 // Las pantallas a las que se llega desde otra: Proteínas, Tus etapas, los apartados de Ajustes. Se quitan los destinos de **todos** los iconos, se vean o no: si
-// no, Período saldría por aquí a quien no lo ve. Llevan el dibujo de la app de la que cuelgan.
+// no, Período saldría por aquí a quien no lo ve. Menos el de Menús, que no es fijo (`menuDeHoy`): el Menú completo y el simple se buscan cada uno por su nombre.
+// Llevan el dibujo de la app de la que cuelgan o, si no cuelgan de ninguna, el de su pestaña, que también dice dónde están.
 function dePantallas(idioma) {
-  const dibujos = Object.fromEntries(Object.values(ICONOS).filter((icono) => !icono.acceso && !icono.carpeta).map(({ destino, dibujo }) => [destino, dibujo]));
+  const dibujos = Object.fromEntries(Object.values(ICONOS).filter((icono) => !icono.acceso && !icono.carpeta && !icono.menuDeHoy).map(({ destino, dibujo }) => [destino, dibujo]));
   return Object.keys(DESTINOS_NAV).filter((destino) => destino !== BASE && !dibujos[destino] && !DESTINOS_NAV[destino].conDatos).map((destino) => {
     const camino = antepasadosDe(destino);
-    return { id: "pantalla-" + destino, destino, dibujo: dibujos[camino[0]], etiqueta: t(idioma, tituloDe(destino)), apartado: enCamino(idioma, camino), otras: t(idioma, "buscar." + destino) };
+    const pestana = camino.length ? null : ICONOS[pestanaDe(destino)];
+    return {
+      id: "pantalla-" + destino, destino, dibujo: pestana ? pestana.dibujo : dibujos[camino[0]], etiqueta: t(idioma, tituloDe(destino)),
+      apartado: pestana ? t(idioma, pestana.etiqueta) : enCamino(idioma, camino), otras: t(idioma, "buscar." + destino),
+    };
   });
 }
 

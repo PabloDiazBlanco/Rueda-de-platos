@@ -5,7 +5,7 @@
 // `page.goBack()` no. Por eso cada aparato cuenta las que se crean sin un toque después del último «atrás», y tiene que haber cero. El gesto en
 // un móvil lo prueba una persona.
 import {
-  test, expect, crearCuentaVerificada, darPremium, entrar, hacerAlta, enLaApp, irA, abrirCarpeta, casita, icono, boton, campo, estoyEnLaSemana, filaComida, noCruzarMedianoche, LLEGA_EN, APP, ABRE_EN,
+  test, expect, crearCuentaVerificada, darPremium, entrar, hacerAlta, enLaApp, irA, abrirCarpeta, casita, icono, boton, campo, estoyEnLaSemana, filaComida, abrirComida, cambieAlgo, noCruzarMedianoche, LLEGA_EN, APP, ABRE_EN,
 } from "./ayudas-app.mjs";
 
 const PREGUNTA = "¿Salir sin guardar?";
@@ -265,8 +265,8 @@ test("Atrás con algo a medias: pregunta antes de perderlo, y no pregunta al gua
   await irA(a, "Menú completo");
   await boton(a, "Generar menú (2 semanas)").click();
   await estoyEnLaSemana(a, "Semana 1");
-  await filaComida(a, "Comida").click();
-  await boton(a, "Cambié algo").click();
+  await abrirComida(a, "Comida");
+  await cambieAlgo(a).click();
   await boton(a, "No lo comí").first().click();
   await boton(a, "No lo comí").first().click();
   await atras(a);
@@ -274,9 +274,16 @@ test("Atrás con algo a medias: pregunta antes de perderlo, y no pregunta al gua
   await expect(boton(a, "Sí lo comí")).toHaveCount(2);
   await atras(a);
   await boton(a, "Salir").click();
-  await expect(boton(a, "Cambié algo")).toBeVisible();
+  await expect(a.getByText("Total de la comida")).toBeVisible();
   await atras(a);
-  await expect(boton(a, "Cambié algo")).toHaveCount(0);
+  await expect(a.getByText("Total de la comida")).toHaveCount(0);
+  await expect(filaComida(a, "Comida")).toBeVisible();
+  //    Desde la tarjeta se abre directamente, y «atrás» vuelve al menú: no se ha pasado por el detalle.
+  await cambieAlgo(a).click();
+  await expect(a.getByText("¿Qué comiste de verdad?")).toBeVisible();
+  await atras(a);
+  await expect(a.getByText("¿Qué comiste de verdad?")).toHaveCount(0);
+  await expect(a.getByText("Total de la comida")).toHaveCount(0);
   await expect(filaComida(a, "Comida")).toBeVisible();
   await ningunaSinTocar(a);
   await aparatos.comprobarAlFinal();

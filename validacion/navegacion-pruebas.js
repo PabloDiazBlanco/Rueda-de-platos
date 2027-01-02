@@ -6,6 +6,7 @@ import { createRoot } from "../adaptadores/react-dom-client.js";
 import {
   TOPE_DE_PASOS, pasoActual, pilaInicial, empezar, entrar, volver, volverA, alInicio, anotar, conScroll,
 } from "pila-navegacion";
+import { PANTALLA_DE } from "menu-en-uso";
 import { CUENTAS_INICIALES, cuentasAlAbrir, queHacer, esToque, alTocar, alPedirIr, alCrear, alLlegar, alVencer } from "historia-pasos";
 import { tieneTraduccion, clavesDeIdioma, IDIOMAS_DISPONIBLES } from "i18n";
 import * as navegacion from "../ui/marco/navegacion.js";
@@ -395,8 +396,9 @@ function casosDeLasTablas(destinos, { DESTINOS_NAV, BARRAS, ICONOS, DE_SERIE, BA
         return !!actual;
       })),
     }), { malPadre: "", conLasDosCosas: "", conVueltas: "" }),
+    // El Menú simple no tiene icono fijo: lo abre el de Menús cuando es el que se usa, y «Completo / Simple», arriba en los dos.
     caso("Se puede llegar desde el inicio a toda pantalla que no cuelga de otra: con su icono o con su pestaña", () => {
-      const abribles = [...COLOCADOS, ...PESTANAS].map((c) => ICONOS[c].destino);
+      const abribles = [...COLOCADOS, ...PESTANAS].flatMap((c) => (ICONOS[c].menuDeHoy ? Object.values(PANTALLA_DE) : ICONOS[c].destino));
       return lista(Object.keys(DESTINOS_NAV).filter((d) => d !== BASE && !DESTINOS_NAV[d].padre && !abribles.includes(d)));
     }, ""),
     caso("Los iconos: los que se colocan existen y no se repiten, ninguno se queda sin sitio y todos tienen su dibujo y su color", () => ({
@@ -438,13 +440,13 @@ function casosDeLasTablas(destinos, { DESTINOS_NAV, BARRAS, ICONOS, DE_SERIE, BA
       demasiadas: lista(BARRAS.filter((b) => b.pestanas.length > 5).map((b) => b.clave)),
     }), { desconocidas: "", malResaltada: "", demasiadas: "" }),
     caso("Algunas conocidas: su barra, su pestaña, de quién cuelgan y su título", () => ({
-      inicio: donde("inicio"), proteina: donde("proteina"), menu: donde("menu"), peso: donde("perfil-peso"),
+      inicio: donde("inicio"), proteina: donde("proteina"), menu: donde("menu"), simple: donde("menu-simple"), peso: donde("perfil-peso"),
       // Sin barra: el perfil y lo suyo, y Período, que va suelto.
       ajustes: donde("ajustes"), objetivos: donde("perfil-objetivos"), periodo: donde("cuerpo-periodo"),
       // Raíces sin pestaña propia: resaltan la de Platos, donde están sus tarjetas, y no llevan nada debajo.
       cocinar: donde("cocinar"), limpieza: donde("compra-limpieza"), informe: donde("informes-entreno"), titulo: tituloDe("entreno-rutina"),
     }), {
-      inicio: "general null", proteina: "nutricion platos config-root>macros-root", menu: "nutricion menus menus-root", peso: "cuerpo peso",
+      inicio: "general null", proteina: "nutricion platos config-root>macros-root", menu: "nutricion menus", simple: "nutricion menus", peso: "cuerpo peso",
       ajustes: "null null", objetivos: "null null perfil", periodo: "null null",
       cocinar: "nutricion platos", limpieza: "nutricion compra compra", informe: "informes informes informes", titulo: "pantalla.rutina",
     }),

@@ -1,5 +1,5 @@
 // ---------- ui/menu/exportar.js ----------
-// El menú de una semana como «documento» para compartirlo como texto o como imagen (BotonCompartir,
+// El menú de una semana, o de un solo día (`soloDia`), como «documento» para compartirlo como texto o como imagen (BotonCompartir,
 // ui/comun/compartir.jsx). Lo usan el Menú completo y el Menú simple; sustituye a la antigua versión
 // imprimible (exportar a PDF con window.print), que se quitó en octubre de 2026 porque en el móvil iba mal.
 // - En texto, cada comida con sus ingredientes (y sus gramos en el Menú completo), como venía el PDF:
@@ -20,8 +20,8 @@ function nombrePlato(m, idioma) {
   return m.garbanzos ? `${partes} ${t(idioma, "menu.garbanzos5050")}` : partes || "—";
 }
 
-export function documentoMenu(data, menu, semana, idioma, { conCantidades = true, formato = "texto", inicio = null } = {}) {
-  const secciones = DAYS.map((day) => {
+export function documentoMenu(data, menu, semana, idioma, { conCantidades = true, formato = "texto", inicio = null, soloDia = null } = {}) {
+  const secciones = DAYS.filter((day) => !soloDia || day === soloDia).map((day) => {
     const comidas = (menu || []).filter((s) => s.week === semana && s.day === day);
     return {
       titulo: t(idioma, "dia." + day) + (inicio ? ` ${fechaDelMenuCorta(fechaDelDia(inicio, semana, day), idioma)}` : ""),

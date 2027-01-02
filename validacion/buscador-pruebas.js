@@ -182,9 +182,9 @@ const casosDeLoMasUsado = [
   caso("Con menos de tres sitios distintos no hay fila", () => ({
     ninguno: fila({}), dos: fila({ [HOY]: { a: 5, b: 5 } }), tresPeroDos: fila({ [HOY]: { a: 5, b: 5, b2: 5 } }), tres: fila({ [HOY]: { a: 5, b: 5, b2: 5, c: 1 } }),
   }), { ninguno: "", dos: "", tresPeroDos: "", tres: "a b c" }),
-  caso("De dos que llevan al mismo sitio sale el más abierto; «Menú de hoy» y Menús no son el mismo", () => ({
-    peso: deLaApp({ [HOY]: { peso: 1, "a-peso": 3, compra: 2, pasos: 1 } }), menus: deLaApp({ [HOY]: { menus: 1, "a-menu-hoy": 3, compra: 2 } }),
-  }), { peso: "a-peso compra pasos", menus: "a-menu-hoy compra menus" }),
+  caso("De dos que llevan al mismo sitio sale el más abierto: Peso y su acceso, Menús y «Menú de hoy»", () => ({
+    peso: deLaApp({ [HOY]: { peso: 1, "a-peso": 3, compra: 2, pasos: 1 } }), menus: deLaApp({ [HOY]: { menus: 1, "a-menu-hoy": 3, compra: 2, pasos: 1 } }),
+  }), { peso: "a-peso compra pasos", menus: "a-menu-hoy compra pasos" }),
   caso("Una clave que ya no existe se salta, y no cuenta para llegar a tres", () => ({
     sobra: fila({ [HOY]: { viejo: 9, a: 1, b: 1, c: 1 } }), falta: fila({ [HOY]: { viejo: 9, a: 1, b: 1 } }),
   }), { sobra: "a b c", falta: "" }),
@@ -247,9 +247,10 @@ const casosDelIndice = [
     es: lista(["compra", "platos", "combinaciones", "progreso", "peso", "sueño", "constructor", "premium", "ajustes"].map((x) => primero(x, "es"))),
     combinaciones: lista([["es", "combinaciones"], ["en", "combinations"], ["ca", "combinacions"], ["gl", "combinacións"], ["eu", "konbinazioak"]].map(([i, x]) => primero(x, i))),
   }), { es: "compra platos combinaciones progreso peso sueno constructor premium ajustes", combinaciones: "combinaciones combinaciones combinaciones combinaciones combinaciones" }),
-  // Las que no tienen icono: todas las de la tabla menos el inicio, las tres que necesitan saber cuál y las de los iconos.
+  // Las que no tienen icono: todas las de la tabla menos el inicio, las tres que necesitan saber cuál y las de los iconos. El de Menús no cuenta: lleva al menú
+  // que se use, y el completo y el simple se encuentran cada uno por su nombre.
   caso("Toda pantalla que se puede abrir sin más se encuentra por su nombre, en los cinco idiomas", () => {
-    const conIcono = Object.values(ICONOS).map(({ destino }) => destino);
+    const conIcono = Object.values(ICONOS).filter(({ menuDeHoy }) => !menuDeHoy).map(({ destino }) => destino);
     const sueltas = Object.keys(DESTINOS_NAV).filter((d) => !["inicio", "entreno-rutina", "entreno-ejercicio", "entreno-sesion", ...conIcono].includes(d));
     return {
       cuantas: sueltas.length, sinEncontrar: lista(IDIOMAS.flatMap((idioma) => sueltas.filter((d) => !busca(nombreA(idioma, DESTINOS_NAV[d].titulo), { idioma }).includes("pantalla-" + d)).map((d) => `${idioma}:${d}`))),
@@ -277,9 +278,9 @@ const casosDelIndice = [
   caso("El orden: las apps, las pantallas, los accesos y los ajustes", () => lista(busca("peso", { hay: TODO })), "peso pantalla-actividad-diaria a-peso ajuste-peso ajuste-pesaje"),
   caso("Dónde está cada uno y a dónde lleva", () => {
     const de = (id) => { const { apartado, destino, params, dibujo } = uno(id); return [apartado, destino, params && params.ajuste, dibujo].filter(Boolean).join(" | "); };
-    return { compra: de("compra"), acceso: de("a-peso"), perfil: de("perfil"), proteina: de("pantalla-proteina"), etapas: de("pantalla-perfil-etapas"), fondo: de("pantalla-ajustes-fondo"), peso: de("ajuste-peso"), dibujos: de("ajuste-dibujos") };
+    return { compra: de("compra"), acceso: de("a-peso"), perfil: de("perfil"), proteina: de("pantalla-proteina"), simple: de("pantalla-menu-simple"), etapas: de("pantalla-perfil-etapas"), fondo: de("pantalla-ajustes-fondo"), peso: de("ajuste-peso"), dibujos: de("ajuste-dibujos") };
   }, {
-    compra: "Nutrición | compra", acceso: "Accesos directos | peso", perfil: "General | perfil", proteina: "Platos › Macros | proteina | platos", etapas: "Perfil | perfil-etapas | perfil",
+    compra: "Nutrición | compra", acceso: "Accesos directos | peso", perfil: "General | perfil", proteina: "Platos › Macros | proteina | platos", simple: "Menús | menu-simple | menu", etapas: "Perfil | perfil-etapas | perfil",
     fondo: "Ajustes › Pantalla de inicio | ajustes-fondo | ajustes", peso: "Ajustes › FitDraft | ajustes-fitdraft | peso | ajustes", dibujos: "Ajustes › Pantalla de inicio › Fondo | ajustes-fondo | dibujos | ajustes",
   }),
   caso("Un ajuste que es todo su apartado sale una vez, y se encuentra con las palabras de los dos", () => ({

@@ -36,10 +36,10 @@ function grupoMenuEnUso() {
       caso("Sin ningún menú, ninguna lista", () => ({
         apuntado: elige("completo", { menu: null, fecha: null }, { menu: [], fecha: null }), nada: elige(null, undefined, undefined),
       }), { apuntado: "null/null", nada: "null/null" }),
-      caso("«Menú de hoy» abre la pantalla del menú en uso, y sin ninguno, Menús", () => ({
+      caso("«Menús» y «Menú de hoy» abren la pantalla del menú en uso; sin ninguno, la última que se abrió o la del completo", () => ({
         completo: destinoMenuDeHoy({ apuntado: "completo", completo: ANTES, simple: DESPUES }), simple: destinoMenuDeHoy({ apuntado: "simple", completo: DESPUES, simple: ANTES }),
-        soloSimple: destinoMenuDeHoy({ apuntado: "completo", completo: null, simple: ANTES }), ninguno: destinoMenuDeHoy({ apuntado: "simple", completo: null, simple: null }),
-      }), { completo: "menu", simple: "menu-simple", soloSimple: "menu-simple", ninguno: "menus-root" }),
+        soloSimple: destinoMenuDeHoy({ apuntado: "completo", completo: null, simple: ANTES }), ninguno: destinoMenuDeHoy({ apuntado: "simple", completo: null, simple: null }), nuevo: destinoMenuDeHoy({ apuntado: null, completo: null, simple: null }),
+      }), { completo: "menu", simple: "menu-simple", soloSimple: "menu-simple", ninguno: "menu-simple", nuevo: "menu" }),
       // El menú empieza el lunes 28-dic: la semana 1 acaba el 3-ene y la 2 empieza el 4-ene. Acabado (desde el 11-ene) o sin fecha, la que se eligió.
       caso("En qué semana se abre: la que toca hoy; acabado o sin fecha, la última que se eligió", () => ({
         antes: semanaAlAbrir("2026-12-28", "2026-12-26", 2), primera: semanaAlAbrir("2026-12-28", "2027-01-03", 2), segunda: semanaAlAbrir("2026-12-28", "2027-01-04", 1),

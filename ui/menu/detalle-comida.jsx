@@ -132,25 +132,27 @@ function ComboAfinidad({ meal, data, onUpsertRule, idioma }) {
 // `registro`: lo guardado de esta comida si se marcó (ver logica/comida-real.js); `marcaHoy`: lo guardado hoy de
 // esta comida si se marcó con cambios, para volver a abrir «Cambié algo» con ellos.
 // `hoy`: la fecha de hoy si esta comida es la de hoy, o null; en las demás no salen «Hecha» ni «Cambié algo» (esLaComidaDeHoy).
+// `directoACambiar`: se abre ya en «Cambié algo» (desde la tarjeta del menú), y al cancelar o guardar se cierra en vez de enseñar el detalle.
 // `onGuardarCambios(cambios, extras, fecha)`: la marca como hecha con esos cambios y lo comido de más; la fecha es la de cuando se abrió
 // «Cambié algo», para que la cena que se empezó a apuntar antes de medianoche no se guarde en el día siguiente. `noHecha`: lo de «No la hice» para el día de esta comida
 // ({ dia, semana, motivo, esHoy, registro, onResponder }), o null si no es la de hoy ni la de ayer.
-export function MealDetailModal({ meal, data, onUpdateMeal, onUpsertRule, onClose, completadaHoy, onToggleCompletada, onGuardarCambios, hoy, registro, marcaHoy, avisoDespensa, noHecha, idioma }) {
-  const [cambiando, setCambiando] = useState(null); // la fecha en que se abrió «Cambié algo», o null
+export function MealDetailModal({ meal, data, onUpdateMeal, onUpsertRule, onClose, completadaHoy, onToggleCompletada, onGuardarCambios, hoy, registro, marcaHoy, avisoDespensa, noHecha, directoACambiar, idioma }) {
+  const [cambiando, setCambiando] = useState(directoACambiar ? hoy : null); // la fecha en que se abrió «Cambié algo», o null
   const components = mealComponents(data, meal);
   const totals = mealTotals(data, meal);
   const titulo = `${t(idioma, "dia." + meal.day)} · ${t(idioma, "mealType." + meal.mealType)}`;
   const conCambios = tieneCambios(registro);
 
   if (cambiando) {
+    const salir = () => (directoACambiar ? onClose() : setCambiando(null));
     return (
       <ModalShell onClose={onClose} title={titulo}>
         <CambieAlgo
           data={data}
           meal={meal}
           marca={marcaHoy}
-          onCancelar={() => setCambiando(null)}
-          onGuardar={(cambios, extras) => { onGuardarCambios(cambios, extras, cambiando); setCambiando(null); }}
+          onCancelar={salir}
+          onGuardar={(cambios, extras) => { onGuardarCambios(cambios, extras, cambiando); salir(); }}
           idioma={idioma}
         />
       </ModalShell>

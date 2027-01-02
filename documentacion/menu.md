@@ -12,9 +12,12 @@ Léelo antes de tocar `ui/menu/`, `ui/estado/menu.js`, `logica/menu-generador.js
   migración, `generarMenu`, `deshacerMenu` y `editarHueco`, el menú actual (`entradaActual`) y lo que manda cada pantalla
   (`opGenerar`, `opDeshacer`, `opHueco`). Abajo, «Con el motor de sincronización».
 - `logica/menu-fechas.js` y `ui/menu/fecha-menu.jsx`: la fecha del menú (abajo, «La fecha del menú»).
-- `ui/menu/selector-dia.jsx` (`SelectorDia`, `TarjetaDia`), `estadisticas.jsx` (`DayStatsPanel`),
-  `generando.jsx` (animación de generar), `detalle-comida.jsx`, `cambie-algo.jsx`, `no-la-hice.jsx`,
-  `historial.jsx`, `exportar.js` (`documentoMenu`).
+- Lo que comparten las dos pantallas (abajo, «Un día a la vez»): `arriba.jsx` (Completo / Simple, «Menú nuevo», «⋯», la pregunta de confirmar y lo que sale
+  sin menú), `un-dia.jsx` (`UnDia`, `useComidaDelDia`), `selector-dia.jsx` (el día y la hoja con los catorce), `linea-comidas.jsx`, `pasar-comidas.jsx` (el
+  arrastre), `tarjeta-comida.jsx` (con `Acciones` y `Marcada`), `plato.jsx`, `hoja-menu.jsx` («⋯» y «Compartir»), `historial.jsx` («Menús anteriores»),
+  `titulo-hoja.jsx` y `cifras.js`. Lo que se decide, en `logica/menu-dia.js`.
+- `estadisticas.jsx` (`DayStatsPanel`, las medias de la semana y la hoja de objetivos; los objetivos en sí, `ui/perfil/objetivos.jsx`, igual en Perfil),
+  `generando.jsx` (animación de generar), `detalle-comida.jsx`, `cambie-algo.jsx`, `no-la-hice.jsx` y `exportar.js` (`documentoMenu`, la semana o un solo día).
 - La compra: `ui/menu/compra.jsx` (la pantalla), `lista-compra-neta.jsx` (la del Menú completo), `lista-compra-simple.jsx` y
   `lista-compra-piezas.jsx` (lo que comparten), con `logica/menu-en-uso.js` y `ui/estado/menu-en-uso.js` (cuál se abre). Abajo, «Compra».
 - `ui/perfil/preentreno.jsx` y `recomendacionPreentreno` (`logica/objetivos.js`).
@@ -77,18 +80,42 @@ más es ya la versión 2 (la fecha del menú no lo ha necesitado: va dentro de c
   `ui/despensa/tema.js`, solo importado), uno por día, que un cucharón va llenando y que se cierran con un
   rebote, con frases (`menu.generando.frase1-4`), los segundos y una barra. Todo va en fracciones de la
   duración; el componente solo recibe `{ inicio, duracion }`.
-- **Un día a la vez**: sin ilustración de fondo; `SelectorDia` y `TarjetaDia`. Al abrir, hoy (con un punto
-  mostaza en su botón); los botones de día cambian a la vez la tarjeta de macros y las comidas. El día
-  elegido vive en el estado de la pantalla, no se guarda.
+- **Un día a la vez**, y de él **una comida en grande** (`ui/menu/un-dia.jsx`, igual en los dos menús). De arriba abajo: Completo / Simple, el día con sus
+  flechas, la línea con sus comidas, la que se ve y, en el completo, sus números.
+  - **Completo / Simple** son dos pantallas (`menu`, `menu-simple`) de la misma pestaña, y no hay otra de por medio. Pasar a la otra es `empezar`: no queda una
+    debajo de la otra, y «atrás» no las recorre. El icono Menús, su pestaña y «Menú de hoy» abren el menú en uso (`destinoMenuDeHoy`, `logica/menu-en-uso.js`).
+  - **La comida que toca** (`comidaQueToca`): la primera de hoy sin marcar a la que no se le ha pasado la hora (las horas, en `HASTA`, holgadas: la app no pregunta
+    a qué hora se come). Es la que se ve al abrir; en los demás días, la primera. Al elegir una, marcarla o abrirla, se queda esa (`elegir`): si no, al pulsar
+    «Hecha» la pantalla saltaría a la siguiente y no se vería su «Deshacer».
+  - **Pasar a otra**: con el dedo, tocando su círculo o con ← y → del teclado; el día, con las flechas de los lados o en la hoja del «▾». Tras la última comida va la
+    primera del día siguiente, con una raya con su nombre en medio. Los días sin comidas se saltan (`comidaDeAlLado`).
+  - **El arrastre no choca con nada** (`pasar-comidas.jsx`): bajar por la pantalla es del navegador (`touch-action: pan-y`); un dedo que se pone a menos de 24 px
+    del borde es del «atrás» del móvil y no arrastra; un segundo dedo o la pantalla ampliada lo anulan. Pasar de comida no crea pasos en la historia. Tocar cualquier cosa mientras la tarjeta
+    acaba de pasar la termina en ese instante. Solo se pintan
+    la que se ve y sus dos vecinas, que llevan `inert`.
+  - **El día elegido** (`useDiaDelMenu`) y la comida (`useComidaDelDia`) viven en la pantalla, con `useRecordado`: no se guardan.
+- **La tarjeta de una comida** (`tarjeta-comida.jsx`): lo que lleva, uno a uno (`alimentosDeLaComida`: los platos se abren, y lo cambiado con «Cambié algo» sale como
+  se comió), sus kcal y sus macros. Tocar la lista abre el detalle. Debajo, según lo marcado (`marcasDelMenu`):
+  - la de hoy, «Hecha» y «Cambié algo»; marcada, «Hecha» o «No comiste», con «Deshacer»;
+  - la de otro día, nada: se mira y se ajusta, pero no se marca. Un «No la hice» de ayer sí se puede deshacer, también si no se sabe de qué comida era (entonces no dice
+    «0 kcal», porque el día no las cuenta);
+  - **solo cuenta lo de esta vuelta del menú** (`marcasDeEstaVuelta`), en el ✓, en la lista, en las kcal y en el día: sin fecha, los últimos 14 días; con ella, desde una semana
+    antes de su lunes. Lo que se cambió en la vuelta anterior no dice qué hay que cocinar hoy;
+  - «ajustada», solo si las raciones las ha tocado la persona (`_t`): las de la app casi nunca son 1, y ahí ya se ven los gramos.
+  En el simple, sin gramos, ni kcal, ni botones, ni la grasa de ajuste fino (sí está en su compra).
+- **«⋯»** (`HojaDelMenu`): compartir el día o la semana, la lista de la compra de la semana que se ve, objetivos, cambiar las fechas, menús anteriores, volver al menú de antes
+  («Deshacer») y quitar la confirmación. Una fila que no tiene nada que hacer no sale.
+- **Sin confirmar**, una franja con «Confirmar»; confirmado no se dice nada.
 - **La fecha del menú** (`logica/menu-fechas.js`, `ui/menu/fecha-menu.jsx`; igual en los dos menús, cada uno con la suya). `inicio` es
   el lunes en que empieza la semana 1, en la entrada del historial de ese menú: así «Deshacer» lo trae con su fecha. **Si falta, no se
   sabe**: los menús de antes, o los que genera una copia sin actualizar, no se fechan solos, y sin fecha todo sigue como antes de que
   existiera.
   - **Al generar** no se pregunta: de lunes a viernes, esta semana; sábado y domingo, la que viene (`inicioPorDefecto`). Si el menú que se
     ve aún no ha empezado o se ha generado hoy, el nuevo hereda la suya, sin pasar del lunes que viene (`inicioAlGenerar`).
-  - **Una línea encima de los días** («Del 28 dic al 10 ene · Cambiar») y una ventana, «¿En qué semana estás?», con tres respuestas: la 1,
-    la 2 o todavía no. Es la misma pregunta para un menú sin fecha («Decirlo»).
-  - **Se abre en hoy**: la semana y el día de verdad, y «hoy» solo sale en ese día. Aún sin empezar, en su primer lunes. Lo que se elige
+  - **En marcha no se dice**, porque el día ya lleva su número («Viernes 1»). Encima del día solo sale si no se sabe, si aún no ha empezado o si ya ha acabado
+    (`FechaDelMenu`). Se cambia ahí o en «⋯», en una hoja, «¿En qué semana estás?», con tres respuestas: la 1, la 2 o todavía no. Es la misma pregunta para un menú sin fecha
+    («Decirlo»); sin ella, debajo del nombre del día se dice de qué semana es.
+  - **Se abre en hoy**: la semana y el día de verdad, y «Hoy» solo sale en ese día. Aún sin empezar, en su primer lunes. Lo que se elige
     vale mientras no cambien el menú ni la fecha (`useDiaDelMenu`); a medianoche pasa solo al día nuevo si se estaba en hoy. Sin fecha, o
     ya acabado, en la semana 1 y el día de la semana de hoy. El menú y su historial llegan por separado: `fechaConocida` recuerda la
     fecha del mismo menú, para que la pantalla no salte al perderla un instante. Desde el aviso para descongelar se abre en mañana, el día
@@ -100,13 +127,13 @@ más es ya la versión 2 (la fecha del menú no lo ha necesitado: va dentro de c
     lunes nuevo va 14 días o más después de cuando se empezó **de verdad**, que sale de las comidas marcadas de ese menú
     (`inicioDeLoHecho`), no de la última fecha puesta. Así dos cambios seguidos de 7 días repiten, y un error de 14 solo se corrige. Lo
     marcado más de una semana antes de la fecha puesta es de una vuelta anterior y no cuenta. Sin nada marcado, hacia atrás o en un menú sin fecha, siempre es corregir. El Menú simple no marca comidas: ahí cuenta la fecha que tiene.
-  - Con fecha, la lista de la compra, lo que se comparte y «Ciclos anteriores» la dicen.
+  - Con fecha, la lista de la compra, lo que se comparte y «Menús anteriores» la dicen.
 - **Compra** es una pantalla, no una ventana (`ui/menu/compra.jsx`, pestaña Compra): abre directamente **la lista del último menú usado**, con un
   botón para ver la del otro si existe, y encima «Limpieza y casa» (`compra-limpieza`), la misma lista que hay bajo el fregadero.
   - **Qué es «usado»** (`menuEnUso`): el último que se abrió, se generó o del que se miró la lista. Se apunta en el aparato
     (`localStorage`, `fooddraft:menu-en-uso`), no en la cuenta: es una comodidad. Sin nada apuntado, o si ese menú ya no existe, el que se
     generó el último; si empatan, el completo.
-  - El botón «Lista de la compra» de cada menú abre esa pantalla con su menú y la semana que se estaba viendo (`params: { menu, semana }`), y al
+  - «Lista de la compra», en el «⋯» de cada menú, abre esa pantalla con su menú y la semana que se estaba viendo (`params: { menu, semana }`), y al
     volver el menú está en el mismo día. Desde la pestaña, la semana es la que toca hoy (`semanaAlAbrir`) o, sin fecha, la última elegida.
   - Las dos listas solo se distinguen en sus filas: la del completo resta lo que hay en casa y lleva cantidades; la del simple, no.
 - **La compra no cuenta los días anteriores al día en que se generó el menú** (`huecosDeLaCompra`, `diasDeLaCompra`,
@@ -123,16 +150,21 @@ más es ya la versión 2 (la fecha del menú no lo ha necesitado: va dentro de c
     debajo, solo si se ha quitado algún día, «No cuenta los días anteriores a este menú» (no va en lo que se comparte). Una semana entera
     de antes (se genera hoy y se dice «voy por la semana 2») conserva sus fechas y dice que ya había pasado, en vez de «No hace falta
     comprar nada» o «No hay ningún menú». Compartir el **menú** sigue diciendo la semana entera (`semanaConFechas`).
-- **Tarjeta de macros del Menú completo** (`DayStatsPanel`, la «A sin aro»): el anillo cuenta solo el reparto
-  de kcal entre macros; debajo, la pastilla del % de kcal; a la derecha, una barra por macro contra su
-  objetivo (raya mostaza en el 100 %, escala hasta el 130 %, óxido por encima del 110 %). Sin objetivos, las
-  pastillas P/G/C. La tarjeta del día acaba con el total de kcal. Sal, azúcares y fibra son de la semana,
-  debajo (`resumenNutrientesSemana`).
+- **Los números del día** (`DayStatsPanel`), debajo de la comida: las kcal y los tres macros contra su objetivo, y la fibra (un mínimo), los azúcares y la sal (dos
+  máximos; `nutrientesDelDia`, `logica/salud-publica.js`). La barra se llena al llegar al objetivo; en óxido, lo que se pasa: más del 110 % en las kcal y los macros, cualquier
+  exceso en los dos máximos.
+  - **Hoy, en cuanto se marca una comida, es lo que se lleva comido** (`comidoHoy`) y lo mismo dice la línea de debajo del día («Hoy · 383 de 1.800 kcal»); el menú entero pasa
+    a una línea («Con todo el menú de hoy: 1.781 kcal»). Sin nada marcado, y en los demás días, el menú entero, con lo comido de verdad donde se sabe (`totalesDiaReal`): quien no
+    marca nunca no ve un 0 todos los días.
+  - «Comí otra cosa» no suma (no se sabe cuánto fue), y se dice debajo. Lo marcado antes de cambiar de menú suma sus kcal y sus macros, que es lo que se guardó, sin sal, azúcares ni fibra.
+  - Si a un alimento de los que cuentan le falta la fibra, los azúcares o la sal, se dice (`datosQueFaltan`).
+  - Las **medias de la semana** de esos tres, con los umbrales de la OMS (`resumenNutrientesSemana`), están en la hoja de los días.
+  - Las kcal se escriben con el punto de los miles también en cuatro cifras (`conMiles`).
 - **Iniciales de los macros** (pastillas, total de la comida, «Comido», objetivos por comida, imagen del
   catálogo): se traducen con `macro.letra.prot`, `.grasa` y `.carb`. P/G/C en español, catalán y gallego;
   P/F/C en inglés (*fat*) y P/G/K en euskera (*karbohidratoa*), las mismas que «Comido de verdad»
   (`mealDetail.comidoReal`). En el documento, «P/G/C» quiere decir esas tres, en el idioma que toque.
-- **Hecha y «Cambié algo»** (B1+B3; solo Menú completo, el único que marca comidas): en el detalle de una
+- **Hecha y «Cambié algo»** (B1+B3; solo Menú completo, el único que marca comidas): en la tarjeta y en el detalle de una
   comida, «Hecha» la da por buena y «Cambié algo» deja cambiar cada alimento por otro del catálogo propio
   (primero su carpeta, luego el resto; cantidad propuesta con las mismas kcal, redondeada sin pasar del
   ±10 %, editable) o marcar «no lo comí». Se marca para **hoy**, y solo en la comida de hoy (abajo), en `data.comidasCompletadas[fecha][tipo]` (desde R4 · S5b, guardado

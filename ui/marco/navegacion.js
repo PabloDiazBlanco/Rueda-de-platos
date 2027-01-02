@@ -25,9 +25,9 @@ export const BASE = "inicio";
 export const DESTINOS_NAV = {
   inicio: { titulo: "area.fooddraft", barra: "general" },
 
-  "menus-root": { titulo: "barra.menus", pestana: "menus" },
-  menu: { titulo: "pantalla.menuCompleto", padre: "menus-root", explicacion: "explicacion.menuCompleto" },
-  "menu-simple": { titulo: "pantalla.menuSimple", padre: "menus-root", explicacion: "explicacion.menuSimple" },
+  // Los dos menús son la misma pestaña: se pasa de uno a otro con «Completo / Simple», arriba, sin una pantalla de por medio.
+  menu: { titulo: "pantalla.menuCompleto", pestana: "menus", explicacion: "explicacion.menuCompleto" },
+  "menu-simple": { titulo: "pantalla.menuSimple", pestana: "menus", explicacion: "explicacion.menuSimple" },
   compra: { titulo: "barra.compra", pestana: "compra" },
   "compra-limpieza": { titulo: "listaCompra.limpieza", padre: "compra", explicacion: "explicacion.limpieza" },
   despensa: { titulo: "barra.queTengo", pestana: "que-tengo", explicacion: "explicacion.queTengo" },
@@ -97,14 +97,14 @@ export const DESTINOS_NAV = {
 // - `premium`: lleva candado para quien no lo tiene (`conCandado`). `soloMujer`: ver `visibleCon`.
 // - `aviso`: qué enciende su punto rojo (hoy solo «despensa»: algo se acaba).
 // - `carpeta`: no lleva a ningún sitio, sino que se abre con lo que diga `DE_SERIE`.
-// - `acceso`: es un acceso directo. `menuDeHoy`: el suyo depende de qué menú se esté usando (`destinoMenuDeHoy`, logica/menu-en-uso.js); su
-//   `destino` es para cuando no hay ninguno.
+// - `acceso`: es un acceso directo. `menuDeHoy`: su destino depende de qué menú se esté usando (`destinoMenuDeHoy`, logica/menu-en-uso.js); el
+//   escrito es para cuando no hay ninguno.
 export const ICONOS = {
   nutricion: { carpeta: true, etiqueta: "area.nutricion" },
   fitdraft: { carpeta: true, etiqueta: "fitdraft.area" },
   cuerpo: { carpeta: true, etiqueta: "area.cuerpo" },
 
-  menus: { destino: "menus-root", dibujo: "menu" },
+  menus: { destino: "menu", menuDeHoy: true, dibujo: "menu", etiqueta: "barra.menus" },
   "que-tengo": { destino: "despensa", dibujo: "nevera", aviso: "despensa" },
   compra: { destino: "compra", dibujo: "compra" },
   "que-cocino": { destino: "cocinar", dibujo: "cocino", premium: true },
@@ -134,7 +134,7 @@ export const ICONOS = {
   ajustes: { destino: "ajustes", dibujo: "ajustes", etiqueta: "barra.ajustes" },
   ayuda: { destino: "feedback", dibujo: "ayuda", etiqueta: "barra.ayuda" },
 
-  "a-menu-hoy": { destino: "menus-root", menuDeHoy: true, dibujo: "menu", etiqueta: "inicio.menuDeHoy", acceso: true },
+  "a-menu-hoy": { destino: "menu", menuDeHoy: true, dibujo: "menu", etiqueta: "inicio.menuDeHoy", acceso: true },
   "a-empezar-entreno": { destino: "entreno-rutinas", dibujo: "pesas", etiqueta: "inicio.empezarEntreno", acceso: true },
   // Los demás no vienen puestos: se añaden al ordenar los iconos (ui/inicio/anadir-acceso.jsx), que los ofrece en este orden.
   "a-peso": { destino: "perfil-peso", dibujo: "peso", etiqueta: "inicio.apuntarPeso", premium: true, acceso: true },
