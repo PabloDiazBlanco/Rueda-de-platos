@@ -24,7 +24,7 @@ test("Después de deslizar deprisa, el primer toque llega: al abrir el buscador,
   await lanzar(a, [190, 640], [194, 380]);
   await abierto(a);
   await tocar(a, compra);
-  await expect(a.getByRole("banner").getByRole("heading", { level: 1 })).toHaveText("Compra");
+  await expect(a.getByRole("banner").getByRole("heading", { level: 1 })).toHaveText("Tu compra");
   await casita(a).tap();
 
   // 2. Se cierra tirando de la franja, y se toca una carpeta.

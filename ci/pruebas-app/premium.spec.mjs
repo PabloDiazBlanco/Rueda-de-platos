@@ -2,7 +2,7 @@
 // (punto 15b-3b del plan; documentacion/pruebas-automaticas.md, «Las pruebas de la app»). Aquí cada prueba da premium a
 // su cuenta nueva en el emulador (`darPremium`, como lo deja el webhook de Stripe), y la app lo recibe en vivo:
 // - S2b, prueba 2: las pesadas de dos aparatos (también una corregida sin conexión) y la pausa del ciclo;
-// - S2b, prueba 9, con el paso 3 de la 11 de los grupos: «¿Qué cocino?» → «Guardar como plato cerrado» en una cuenta sin
+// - S2b, prueba 9, con el paso 3 de la 11 de los grupos: «¿Qué cocino?» → «Guardar en Platos cerrados» en una cuenta sin
 //   grupo de cerrados (el plato lo crea) y otra vez con él (va al mismo), con una respuesta fija en vez de Gemini (el
 //   emulador de funciones no arranca aquí y la IA cuesta dinero y no contesta siempre lo mismo);
 // - S1b, prueba 5 (la que nunca se hizo): las estrellas de los informes, de un aparato al otro y sin conexión.
@@ -112,23 +112,24 @@ function recetaFija(catalogo) {
   }];
 }
 
-test("S2b, prueba 9 (premium): «¿Qué cocino?» → «Guardar como plato cerrado», sin grupo de cerrados y con él", async ({ aparatos }) => {
+test("S2b, prueba 9 (premium): «¿Qué cocino?» → «Guardar en Platos cerrados», sin grupo de cerrados y con él", async ({ aparatos }) => {
   const { cuenta, a, b } = await cuentaEnDosAparatos(aparatos);
   await darPremium(cuenta.uid);
   const pedidos = await contestarFuncion(a, "suggestRecipes", ({ catalogo }) => ({ recetas: recetaFija(catalogo) }));
 
   // 1. «¿Qué cocino?» con algo escrito: sale la receta fija. La app ha mandado el texto y su catálogo.
   await irA(a, "¿Qué cocino?");
+  await boton(a, "Algo más").click();
   await a.getByPlaceholder("Ej: arroz en la despensa, huevos").fill("huevos y arroz");
   await boton(a, "¿Qué puedo cocinar?").click();
   await expect(a.getByRole("heading", { name: "Huevos con arroz y tomate" })).toBeVisible({ timeout: LLEGA_EN });
   expect(pedidos).toHaveLength(1);
   expect(pedidos[0].otrosIngredientes).toBe("huevos y arroz");
 
-  // 2. «Guardar como plato cerrado» abre el editor con el nombre y las tres filas del catálogo (la sal no lo es). Cambiar
+  // 2. «Guardar en Platos cerrados» abre el editor con el nombre y las tres filas del catálogo (la sal no lo es). Cambiar
   //    los gramos de una fila cambia solo esa, y la papelera de otra quita solo esa (antes de arreglarlo, cambiaban y se
   //    iban todas a la vez).
-  await boton(a, "Guardar como plato cerrado").click();
+  await boton(a, "Guardar en Platos cerrados").click();
   await expect(a.getByPlaceholder("Ej: Salmón")).toHaveValue("Huevos con arroz y tomate");
   const gramos = a.getByPlaceholder("g", { exact: true });
   await expect(gramos).toHaveCount(3);
@@ -161,10 +162,11 @@ test("S2b, prueba 9 (premium): «¿Qué cocino?» → «Guardar como plato cerra
   //    grupo de cerrados y los dos platos en él. (Sin esto, crear otro grupo cada vez pasaba en verde: revisión de 15b-3b,
   //    M1.)
   await irA(a, "¿Qué cocino?");
+  await boton(a, "Algo más").click();
   await a.getByPlaceholder("Ej: arroz en la despensa, huevos").fill("huevos y arroz otra vez");
   await boton(a, "¿Qué puedo cocinar?").click();
   await expect.poll(() => pedidos.length, { timeout: LLEGA_EN }).toBe(2);
-  await boton(a, "Guardar como plato cerrado").click();
+  await boton(a, "Guardar en Platos cerrados").click();
   await a.getByPlaceholder("Ej: Salmón").fill("Segundo plato cerrado");
   await boton(a, "Guardar").click();
   await expect(a.getByPlaceholder("Ej: Salmón")).toBeHidden();

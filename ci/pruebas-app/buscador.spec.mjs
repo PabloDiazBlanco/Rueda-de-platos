@@ -164,7 +164,7 @@ test("«kilos» lleva a cambiar la unidad, y «atrás» al inicio; lo que más s
   // 4. Se abren tres cosas: con Intro, tocando su icono en el panel y desde su carpeta.
   await campo(a).fill("súper");
   await campo(a).press("Enter");
-  await expect(titulo(a)).toHaveText("Compra");
+  await expect(titulo(a)).toHaveText("Tu compra");
   await casita(a).click();
   await deslizar(a);
   await expect(seccion(a, "Lo más usado")).toHaveCount(0);

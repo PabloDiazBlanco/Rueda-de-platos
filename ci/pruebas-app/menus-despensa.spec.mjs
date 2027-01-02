@@ -22,7 +22,7 @@
 // y la cena siempre lo llevan, y es lo que se mira en la despensa.
 
 import {
-  test, expect, cuentaEnDosAparatos, irA, boton, estoyEnLaSemana, filaComida, botonMarcar, cerrarVentana, indicadorGuardado, noCruzarMedianoche,
+  test, expect, cuentaEnDosAparatos, irA, boton, cambiarEnLaHoja, estoyEnLaSemana, filaComida, botonMarcar, cerrarVentana, indicadorGuardado, noCruzarMedianoche,
   leerClave, hoyEnEspana, descargarMisDatos, archivoDelZip, DATOS, LLEGA_EN, AVISO_DESCARTADA, ERRORES_SIN_CONEXION,
 } from "./ayudas-app.mjs";
 
@@ -33,7 +33,9 @@ const DESPENSA = "rueda-de-platos:despensa-v1";
 // «¿Qué tengo?» en su vista de lista (la del dibujo no enseña las cantidades escritas).
 async function abrirDespensa(pagina) {
   await irA(pagina, "¿Qué tengo?");
-  await boton(pagina, "Lista").click();
+  const vista = pagina.getByRole("button", { name: /^(Dibujo|Lista)$/ }); // la de la última vez se recuerda en el aparato
+  await expect(vista).toBeVisible();
+  if ((await vista.textContent()).trim() === "Dibujo") await cambiarEnLaHoja(pagina, "Dibujo", "Lista");
 }
 
 // La fila de un alimento en la lista de la despensa: la caja más pequeña con su nombre y su campo de cantidad.
@@ -88,8 +90,8 @@ test("S4: menús y despensa en dos aparatos, con la compra, las comidas hechas y
   await expect(b.getByText(ARROZ, { exact: true })).toHaveCount(0);
   await A.conConexion(false);
   await boton(a, "🛒 Lista de la compra").click();
-  await a.getByRole("checkbox", { name: ARROZ }).check();
-  await expect(a.getByText(/^1 de \d+ comprados$/)).toBeVisible();
+  await a.getByRole("checkbox", { name: ARROZ }).click(); // el único de su carpeta: se va a «Listas»
+  await expect(a.getByText(/^1 de \d+$/)).toBeVisible();
   await expect(indicadorGuardado(a)).toHaveText("Se guardará al volver la conexión", { timeout: LLEGA_EN });
   await b.waitForTimeout(3000);
   await expect(filaDespensa(b, ARROZ)).toHaveCount(0);
@@ -164,9 +166,10 @@ test("S4: menús y despensa en dos aparatos, con la compra, las comidas hechas y
 test("S2b, prueba 5: la lista de la compra del Menú simple tachada desde los dos, y con un menú nuevo generado en el otro", async ({ aparatos }) => {
   const { cuenta, A, a, b } = await cuentaEnDosAparatos(aparatos);
   const lista = boton(a, "🛒 Lista de la compra");
-  // «N de M marcados», arriba de la lista abierta.
-  const marcados = (pagina) => pagina.getByText(/^\d+ de \d+ marcados$/);
-  const filas = (pagina) => pagina.getByRole("checkbox");
+  // «N de M», arriba de la lista abierta.
+  const marcados = (pagina) => pagina.getByText(/^\d+ de \d+$/);
+  // Lo tachado baja al final de su nota o se va a «Listas», así que siempre se tacha la primera que quede.
+  const tachar = (pagina) => pagina.getByRole("checkbox", { checked: false }).first().click();
   // La lista guardada en el emulador (`listaCompraSimple` de data-v1): `generadoEn` dice de qué menú es, y `marcados`, lo
   // tachado (documentacion/diccionario-datos.md, 5.6).
   const listaEnElEmulador = async () => (await leerClave(cuenta.uid, DATOS))?.listaCompraSimple;
@@ -178,14 +181,15 @@ test("S2b, prueba 5: la lista de la compra del Menú simple tachada desde los do
   await expect(lista).toBeVisible({ timeout: LLEGA_EN });
   await expect(boton(b, "🛒 Lista de la compra")).toBeVisible({ timeout: LLEGA_EN });
   for (const pagina of [a, b]) await boton(pagina, "🛒 Lista de la compra").click();
-  await expect(marcados(a)).toHaveText(/^0 de \d+ marcados$/);
+  await expect(marcados(a)).toHaveText(/^0 de \d+$/);
 
   // 2. A tacha dos filas: B pasa a 2 sin recargar. B tacha otra: A pasa a 3.
-  await filas(a).nth(0).check();
-  await filas(a).nth(1).check();
-  await expect(marcados(b)).toHaveText(/^2 de \d+ marcados$/, { timeout: LLEGA_EN });
-  await filas(b).nth(2).check();
-  await expect(marcados(a)).toHaveText(/^3 de \d+ marcados$/, { timeout: LLEGA_EN });
+  await tachar(a);
+  await expect(marcados(a)).toHaveText(/^1 de \d+$/);
+  await tachar(a);
+  await expect(marcados(b)).toHaveText(/^2 de \d+$/, { timeout: LLEGA_EN });
+  await tachar(b);
+  await expect(marcados(a)).toHaveText(/^3 de \d+$/, { timeout: LLEGA_EN });
 
   // 3. A, sin conexión, tacha otra. B cierra la lista y genera otro menú: su lista es otra, vacía. Al volver la conexión,
   //    A avisa de que lo tachado no se ha guardado (era de la lista del menú de antes), y las dos tienen la lista nueva,
@@ -195,8 +199,8 @@ test("S2b, prueba 5: la lista de la compra del Menú simple tachada desde los do
   //    aviso. Eso también está bien (cada cosa en el orden en que llega), pero no es lo que se prueba aquí.
   const antes = (await listaEnElEmulador())?.generadoEn;
   await A.conConexion(false);
-  await filas(a).nth(3).check();
-  await expect(marcados(a)).toHaveText(/^4 de \d+ marcados$/);
+  await tachar(a);
+  await expect(marcados(a)).toHaveText(/^4 de \d+$/);
   await expect(indicadorGuardado(a)).toHaveText("Se guardará al volver la conexión", { timeout: LLEGA_EN });
   await boton(b, "← Menú simple").click();
   await boton(b, "Generar otro menú").click();
@@ -205,12 +209,12 @@ test("S2b, prueba 5: la lista de la compra del Menú simple tachada desde los do
     message: "el menú nuevo de B no ha llegado a la nube",
   }).not.toBe(antes);
   await boton(b, "🛒 Lista de la compra").click();
-  await expect(marcados(b)).toHaveText(/^0 de \d+ marcados$/);
+  await expect(marcados(b)).toHaveText(/^0 de \d+$/);
   await A.conConexion(true);
   await expect(a.getByText(AVISO_DESCARTADA)).toBeVisible({ timeout: LLEGA_EN });
-  await expect(marcados(a)).toHaveText(/^0 de \d+ marcados$/, { timeout: LLEGA_EN });
+  await expect(marcados(a)).toHaveText(/^0 de \d+$/, { timeout: LLEGA_EN });
   await a.waitForTimeout(3000);
-  await expect(marcados(b)).toHaveText(/^0 de \d+ marcados$/);
+  await expect(marcados(b)).toHaveText(/^0 de \d+$/);
   expect((await listaEnElEmulador())?.marcados).toEqual({});
 
   await aparatos.comprobarAlFinal({ admitidos: { A: ERRORES_SIN_CONEXION } });

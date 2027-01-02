@@ -1,6 +1,6 @@
 // La cocina dibujada de «¿Qué tengo?» (peticiones de Pablo, dic-2026): el rótulo pequeño de la vitro, que solo sale hasta que se toca la
 // primera vez en ese aparato, y el frutero, que abre «Añadir» con la fruta la primera. Con un móvil estrecho, que es donde menos cabe.
-import { test, expect, crearCuentaVerificada, entrar, hacerAlta, enLaApp, irA, boton } from "./ayudas-app.mjs";
+import { test, expect, crearCuentaVerificada, entrar, hacerAlta, enLaApp, irA, boton, cambiarEnLaHoja } from "./ayudas-app.mjs";
 
 const BUSCADOR = "Buscar en tu catálogo de alimentos";
 // Con el rótulo, su nombre empieza por lo que se lee en él; usada ya, es solo el de siempre.
@@ -79,11 +79,11 @@ test("La cocina dibujada: el rótulo de la vitro sale hasta la primera vez, y el
   await expect(a.getByText("Frutero", { exact: true })).toBeVisible();
   await boton(a, "Volver").click();
   // En la lista, también en su sitio: una caja «Frutero», aparte de la despensa.
-  await boton(a, "Lista").click();
+  await cambiarEnLaHoja(a, "Dibujo", "Lista");
   const caja = (nombre) => a.locator("div").filter({ has: a.locator(`xpath=./div[1]/span[1][normalize-space()="${nombre}"]`) });
   await expect(caja("Frutero").getByText("Manzana (cruda)")).toBeVisible();
   await expect(caja("Despensa").getByText("Nada por aquí todavía.")).toBeVisible();
-  await boton(a, "Dibujo").click();
+  await cambiarEnLaHoja(a, "Lista", "Dibujo");
   await boton(a, "Despensa (1)").click();
   await a.getByRole("button", { name: /^Manzana/ }).click();
   await boton(a, "Nevera").click();

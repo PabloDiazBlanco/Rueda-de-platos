@@ -583,6 +583,13 @@ export async function irA(pagina, pantalla, { sinGuardar = false } = {}) {
   await icono(carpeta ? pagina.getByRole("dialog", { name: carpeta, exact: true }) : pagina, pantalla).click();
 }
 
+// Lo que se elige en una hoja que se abre tocando lo de ahora: la vista de «¿Qué tengo?» (de «Dibujo» a «Lista») y de qué menú es la compra.
+export async function cambiarEnLaHoja(pagina, deAhora, aOtro) {
+  await boton(pagina, deAhora).click();
+  await boton(pagina.getByRole("dialog"), aOtro).click();
+  await expect(pagina.getByRole("dialog")).toHaveCount(0);
+}
+
 // Un apartado de Ajustes, por el nombre de su fila en la portada («Mi cuenta», «Privacidad y políticas»...).
 export async function irAAjuste(pagina, apartado) {
   await irA(pagina, "Ajustes");

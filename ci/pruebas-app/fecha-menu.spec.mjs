@@ -206,7 +206,7 @@ test("La compra no pide los días anteriores a generar el menú, y el menú sigu
   const alimento = datos.foods.find((f) => f.name === ARROZ).id;
   const plato = datos.ingredients.find((i) => i.category === "carbo" && i.foodId === alimento);
   const cenas = (n) => { const g = n * plato.gramos; return g >= 1000 ? `${Math.round(g / 100) / 10} kg` : `${g} g`; };
-  const SEMANA_1 = /^Semana 1 · /, SEMANA_2 = /^Semana 2 · /, CICLO = /^Ciclo completo · /, LINEA = "No cuenta los días anteriores a este menú.";
+  const LINEA = "No cuenta los días anteriores a este menú.";
   // Escribe el menú fijo en el emulador, con sus dos fechas. `historial` y `menu`: las claves de un menú o del otro.
   const ponerMenu = async (menu, historial, inicio, generatedAt) => {
     const DIAS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
@@ -217,8 +217,10 @@ test("La compra no pide los días anteriores a generar el menú, y el menú sigu
   const JUEVES_24 = "2026-12-24T11:00:00.000Z";
   const enLaLista = a.getByRole("main");
   const cerrarLista = () => boton(a, "← Menú completo").click();
-  // La fila del arroz en la lista abierta: lo que necesita y lo que hay en casa.
-  const necesita = (n, tengo = "0 g") => expect(a.getByText(`necesitas ${cenas(n)} · tienes ${tengo}`, { exact: true })).toBeVisible({ timeout: LLEGA_EN });
+  const fechas = (texto) => expect(enLaLista.getByText(texto, { exact: true })).toBeVisible();
+  // La línea del arroz en la lista abierta, con lo que hay que comprar: en casa no hay nada.
+  const arroz = a.getByRole("checkbox", { name: ARROZ });
+  const necesita = (n) => expect(arroz).toContainText(cenas(n), { timeout: LLEGA_EN });
   const compartido = async () => {
     await a.evaluate(() => {
       window.__compartido = null;
@@ -240,22 +242,24 @@ test("La compra no pide los días anteriores a generar el menú, y el menú sigu
   await expect.poll(async () => (await despensa())?.menuConfirmadoId, { timeout: LLEGA_EN }).toBe("fijo-1-Lunes");
   await boton(a, "🛒 Lista de la compra").click();
   await enLaLista.getByRole("button", { name: "Semana 1", exact: true }).click();
-  await expect(a.getByText(SEMANA_1)).toHaveText("Semana 1 · 24 dic – 27 dic");
+  await fechas("24 dic – 27 dic");
   await expect(a.getByText(LINEA)).toBeVisible();
   await necesita(4);
   await enLaLista.getByRole("button", { name: "Semana 2", exact: true }).click();
-  await expect(a.getByText(SEMANA_2)).toHaveText("Semana 2 · 28 dic – 3 ene");
+  await fechas("28 dic – 3 ene");
   await expect(a.getByText(LINEA)).toHaveCount(0);
   await necesita(7);
-  await enLaLista.getByRole("button", { name: "Ciclo completo", exact: true }).click();
-  await expect(a.getByText(CICLO)).toHaveText("Ciclo completo · 24 dic – 3 ene");
+  await enLaLista.getByRole("button", { name: "Todo", exact: true }).click();
+  await fechas("24 dic – 3 ene");
   await necesita(11);
 
   // 2. Con el menú confirmado se puede tachar, y entra en casa lo de cuatro cenas.
   await enLaLista.getByRole("button", { name: "Semana 1", exact: true }).click();
-  await a.getByRole("checkbox", { name: ARROZ }).check();
+  await arroz.click(); // el único de su carpeta: se va a «Listas», que empieza cerrada
   await expect.poll(async () => ((await despensa())?.items || []).find((i) => i.foodId === alimento)?.gramos, { timeout: LLEGA_EN }).toBe(4 * plato.gramos);
-  await a.getByRole("checkbox", { name: ARROZ }).uncheck();
+  await a.getByRole("button", { name: /^Listas/ }).click();
+  await arroz.click();
+  await expect(arroz).not.toBeChecked();
   const recortado = await compartido();
   expect(recortado).toContain("Semana 1 · 24 dic – 27 dic");
   expect(recortado).toContain(ARROZ);
@@ -269,7 +273,7 @@ test("La compra no pide los días anteriores a generar el menú, y el menú sigu
   await boton(a, "🛒 Lista de la compra").click();
   await enLaLista.getByRole("button", { name: "Semana 1", exact: true }).click();
   await expect(a.getByText(PASADA)).toBeVisible({ timeout: LLEGA_EN });
-  await expect(a.getByText(SEMANA_1)).toHaveText("Semana 1 · 14 dic – 20 dic");
+  await fechas("14 dic – 20 dic");
   await expect(a.getByText(LINEA)).toHaveCount(0);
   const texto = await compartido();
   expect(texto).toContain("Semana 1 · 14 dic – 20 dic");
@@ -290,9 +294,9 @@ test("La compra no pide los días anteriores a generar el menú, y el menú sigu
   await enLaLista.getByRole("button", { name: "Semana 1", exact: true }).click();
   await expect(a.getByText(PASADA)).toBeVisible();
   await enLaLista.getByRole("button", { name: "Semana 2", exact: true }).click();
-  await expect(a.getByText(SEMANA_2)).toHaveText("Semana 2 · 24 dic – 27 dic");
+  await fechas("24 dic – 27 dic");
   await expect(a.getByText(LINEA)).toBeVisible();
-  await expect(a.getByRole("checkbox", { name: ARROZ })).toBeVisible();
+  await expect(arroz).toBeVisible();
 
   await aparatos.comprobarAlFinal();
 });
