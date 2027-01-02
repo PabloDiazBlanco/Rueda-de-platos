@@ -43,6 +43,7 @@
   "ui/comun/bloqueo-scroll.js",
   "ui/comun/botones.jsx",
   "ui/comun/buscador.jsx",
+  "ui/comun/calendario-30.jsx",
   "ui/comun/categorias.js",
   "ui/comun/cerrar-sesion.jsx",
   "ui/comun/compartir.jsx",
