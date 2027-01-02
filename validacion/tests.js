@@ -139,6 +139,7 @@ import { gruposMenuDia } from "./menu-dia-pruebas.js";
 import { gruposPlatos } from "./platos-pruebas.js";
 import { gruposHojaDeComida } from "./hoja-comida-pruebas.js";
 import { gruposAvisoActividadPantalla } from "./aviso-actividad-pruebas.js";
+import { gruposFitdraftEstetica } from "./fitdraft-estetica-pruebas.js";
 import { gruposServido } from "./servido-pruebas.js";
 import { congelar } from "sincro-sellos";
 import { VERSION_COLA } from "sincro-cola";
@@ -1703,6 +1704,7 @@ export function crearGrupos(mod, carga) {
     ...gruposPlatos(),
     ...gruposHojaDeComida(),
     ...gruposAvisoActividadPantalla(),
+    ...gruposFitdraftEstetica(),
     ...gruposServido(mod),
     ...gruposSincronizacion(),
     ...gruposSincronizacionDatos(),
