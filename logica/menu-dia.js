@@ -118,14 +118,16 @@ function lineaDeLaHoja(data, meal, propuesto, c) {
   const deVarios = alimentos.length > 1;
   const suyo = deVarios ? { nombre: c.label, foodId: null } : { nombre: solo.nombre || c.label, foodId: solo.foodId };
   const dentro = deVarios ? alimentos.map((a) => ({ ...a, kcal: (macrosFor(data, a) || { kcal: null }).kcal })) : [];
-  const deUna = c.ingredient && composedMacros(data, c.ingredient, c.baseFactor === undefined ? 1 : c.baseFactor);
+  const de = (raciones) => c.ingredient && composedMacros(data, c.ingredient, (c.baseFactor === undefined ? 1 : c.baseFactor) * raciones);
+  const deUna = de(1);
   if (!c.macros || !deUna) return { ...comun, ...suyo, dentro, gramos: null, macros: null, antes: null };
   const gramos = Math.round(c.macros.gramos);
   const raciones = racionDeAntes(meal, propuesto, c.slotKey);
-  const gramosDeAntes = raciones === null ? null : Math.round(deUna.gramos * raciones);
+  // Alimento a alimento, como los de ahora: 40 y 125 g a 2,3 raciones son 379,5 g, pero 165 × 2,3 da 379,4999..., y un plato sin tocar saldría cambiado de 379 a 380.
+  const gramosDeAntes = raciones === null ? null : Math.round(de(raciones).gramos);
   return {
     ...comun, ...suyo, dentro, gramos, porRacion: deUna.gramos, macros: c.macros, paso: pasoDeGramos(gramosDeAntes || deUna.gramos),
-    antes: gramosDeAntes === null || gramosDeAntes === gramos ? null : { gramos: gramosDeAntes, raciones },
+    antes: gramosDeAntes === null || gramosDeAntes === gramos || raciones === c.raciones ? null : { gramos: gramosDeAntes, raciones },
   };
 }
 export function lineasDeLaHoja(data, meal, historial = null) {

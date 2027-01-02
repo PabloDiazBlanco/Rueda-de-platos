@@ -437,7 +437,7 @@ export default {
   "listaCompra.todoEnCasa": "No cal comprar res per a aquest menú.",
   "listaCompra.sinDiasAnteriores": "No compta els dies anteriors a aquest menú.",
   "listaCompra.semanaPasada": "La setmana {n} ja havia passat quan vas fer aquest menú: no cal comprar res.",
-  "mealDetail.despensa.seDescontara": "En marcar-lo com a completat, el que porta es descompta del teu rebost.",
+  "mealDetail.despensa.seDescontara": "En marcar-lo com a fet, el que porta es descompta del teu rebost.",
   "mealDetail.despensa.descontado": "Descomptat del teu rebost. Si el desmarques, es retorna.",
   "mealDetail.despensa.nadaQueDescontar": "No hi havia res seu al teu rebost: no s'ha descomptat res.",
   "mealDetail.despensa.sinConfirmar": "Menú sense confirmar: marcar-lo no toca el teu rebost.",

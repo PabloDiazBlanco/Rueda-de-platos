@@ -437,7 +437,7 @@ export default {
   "listaCompra.todoEnCasa": "Non fai falta mercar nada para este menú.",
   "listaCompra.sinDiasAnteriores": "Non conta os días anteriores a este menú.",
   "listaCompra.semanaPasada": "A semana {n} xa pasara cando fixeches este menú: non hai nada que mercar.",
-  "mealDetail.despensa.seDescontara": "Ao marcala como completada, o que leva descóntase da túa despensa.",
+  "mealDetail.despensa.seDescontara": "Ao marcala como feita, o que leva descóntase da túa despensa.",
   "mealDetail.despensa.descontado": "Descontado da túa despensa. Se a desmarcas, devólvese.",
   "mealDetail.despensa.nadaQueDescontar": "Non había nada seu na túa despensa: non se descontou nada.",
   "mealDetail.despensa.sinConfirmar": "Menú sen confirmar: marcala non toca a túa despensa.",

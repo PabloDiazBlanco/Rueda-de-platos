@@ -437,7 +437,7 @@ export default {
   "listaCompra.todoEnCasa": "Ez da ezer erosi behar menu honetarako.",
   "listaCompra.sinDiasAnteriores": "Ez ditu menu honen aurreko egunak kontatzen.",
   "listaCompra.semanaPasada": "{n}. astea dagoeneko igarota zegoen menu hau egin zenuenean: ez dago ezer erosteko.",
-  "mealDetail.despensa.seDescontara": "Betetzat markatzean, daramana zure despentsatik deskontatzen da.",
+  "mealDetail.despensa.seDescontara": "Eginda gisa markatzean, daramana zure despentsatik deskontatzen da.",
   "mealDetail.despensa.descontado": "Zure despentsatik deskontatuta. Desmarkatzen baduzu, itzuli egingo da.",
   "mealDetail.despensa.nadaQueDescontar": "Zure despentsan ez zegoen haren ezer: ez da ezer deskontatu.",
   "mealDetail.despensa.sinConfirmar": "Berretsi gabeko menua: markatzeak ez du zure despentsa ukitzen.",

@@ -64,6 +64,14 @@ const casosDePlatos = [
     const dentro = (l) => l.dentro.map((a) => `${a.nombre} ${a.gramos} ${Math.round(a.kcal)}`).join(", ");
     return { nombre: una.nombre, gramos: una.gramos, kcal: una.macros.kcal, dentro: dentro(una), foodId: una.foodId, media: `${media.gramos} (antes ${antes(media)}): ${dentro(media)}` };
   }, { nombre: "Tostadas", gramos: 100, kcal: 230, dentro: "Pan 60 150, Jamón 40 80", foodId: null, media: "150 (antes 100 g, 1): Pan 90 225, Jamón 60 120" }),
+  // 40 y 125 g a 2,3 raciones: 92 + 287,5 = 379,5 → 380 g. Multiplicar 165 por 2,3 da 379,4999..., que serían 379.
+  caso("Un plato sin tocar no sale cambiado aunque sus gramos caigan en medio gramo; y desde ahí, 379 se puede escribir", () => {
+    const ingredients = [{ id: "i8", name: "Cereales", category: "desayuno", composicion: [{ foodId: "pan", gramos: 40 }, { foodId: "jamon", gramos: 125 }] }];
+    const meal = { ...DESAYUNO, item: "Cereales", raciones: { item: 2.3 } };
+    const ver = (raciones) => lineasDeLaHoja({ ...DATA, ingredients }, { ...meal, raciones: { item: raciones } }, [{ id: "h1", slots: [meal] }])[0];
+    const con379 = ver(racionesParaGramos(ver(2.3), 379));
+    return { gramos: ver(2.3).gramos, antes: antes(ver(2.3)), con379: con379.gramos, suAntes: antes(con379) };
+  }, { gramos: 380, antes: null, con379: 379, suAntes: "380 g, 2.3" }),
   caso("Con un alimento borrado, la línea lo dice y cuenta el resto", () => {
     const [l] = lineas({ ...DESAYUNO, item: "Tostadas rotas" }, []);
     return { faltan: l.faltan, gramos: l.gramos, kcal: l.macros.kcal, dentro: l.dentro.map((a) => `${a.nombre} ${a.kcal}`).join(", ") };

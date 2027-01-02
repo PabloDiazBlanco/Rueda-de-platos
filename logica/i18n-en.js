@@ -437,7 +437,7 @@ export default {
   "listaCompra.todoEnCasa": "You don't need to buy anything for this menu.",
   "listaCompra.sinDiasAnteriores": "Days before this menu aren't counted.",
   "listaCompra.semanaPasada": "Week {n} had already passed when you made this menu: there's nothing to buy.",
-  "mealDetail.despensa.seDescontara": "Marking it as completed takes its ingredients out of your pantry.",
+  "mealDetail.despensa.seDescontara": "Marking it as done takes its ingredients out of your pantry.",
   "mealDetail.despensa.descontado": "Taken out of your pantry. Unmark it to put it back.",
   "mealDetail.despensa.nadaQueDescontar": "None of its ingredients were in your pantry: nothing was taken out.",
   "mealDetail.despensa.sinConfirmar": "Unconfirmed menu: marking it doesn't touch your pantry.",

@@ -136,13 +136,15 @@ function enUnaLinea(macros, idioma) {
 
 // Lo que dice cada línea debajo de su nombre.
 function DebajoDelNombre({ linea, onVolver, idioma }) {
-  const { nota, antes, macros, sinCuenta } = linea;
+  const { antes, macros, sinCuenta } = linea;
+  const nota = linea.nota && !sinCuenta && <span style={{ display: "block", color: "var(--mustard-dark)" }}>{t(idioma, "menu.nota." + linea.nota)}</span>;
   const falta = linea.faltan > 0 && !linea.dentro.length; // en un plato de varios lo dice su fila, debajo
   if (antes) {
     return (
       <>
         {t(idioma, "hojaComida.antes", { gramos: formatoNumero(antes.gramos, idioma, 0) })} ·{" "}
         <BotonTexto holgado onClick={onVolver} aria-label={`${t(idioma, "hojaComida.volver")}: ${linea.nombre}`} style={{ margin: "-14px 0", fontSize: 12.5 }}>{t(idioma, "hojaComida.volver")}</BotonTexto>
+        {nota}
       </>
     );
   }
@@ -150,7 +152,7 @@ function DebajoDelNombre({ linea, onVolver, idioma }) {
   return (
     <>
       {cifras}
-      {nota && !sinCuenta && <span style={{ display: "block", color: "var(--mustard-dark)" }}>{t(idioma, "menu.nota." + nota)}</span>}
+      {nota}
       {falta && <span style={{ display: "block", fontWeight: 700, color: "var(--rust)" }}>{t(idioma, "plato.faltaAlimento")}</span>}
     </>
   );
@@ -203,7 +205,8 @@ function Alimentos({ data, meal, lineas, onUpdateMeal, idioma }) {
 // ---------- La cabecera y lo que se avisa ----------
 function Cabecera({ data, meal, lineas, idioma }) {
   const totales = mealTotals(data, meal);
-  const antes = kcalDeAntes(data, meal, lineas);
+  const deAntes = kcalDeAntes(data, meal, lineas);
+  const antes = deAntes === null || conMiles(deAntes, idioma) === conMiles(totales.kcal, idioma) ? null : deAntes; // un gramo arriba o abajo no siempre las mueve
   return (
     <CabeceraHoja dibujo={<PlatoDeComida data={data} alimentos={alimentosDeLaComida(data, meal)} nombre={meal.closedDish || meal.item} lado={110} />} titulo={t(idioma, "mealType." + meal.mealType)}>
       <div style={{ marginBottom: 7, color: "var(--ink)" }}>
