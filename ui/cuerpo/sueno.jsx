@@ -55,10 +55,11 @@ function useNoche(cuerpo, fecha, tocado) {
   const [horas, setHoras] = useState(base.horas);
   const [cara, setCara] = useState(caraDe(base));
   const [empezada, setEmpezada] = useState(false); // como `tocado`, para decidir qué se pinta
-  const hayCambios = horas !== base.horas || cara !== caraDe(base);
+  const hayCambios = empezada && (horas !== base.horas || cara !== caraDe(base));
 
   const nocheDelFormulario = useRef(fecha);
-  const claveNoche = deEsaNoche ? `${deEsaNoche.horas}|${deEsaNoche.calidad}` : "";
+  // Lo que sale puesto: esa noche o, sin apuntar, la última. Así, al corregir la de ayer, el cielo de hoy también cambia.
+  const clavePuesta = `${base.horas}|${base.calidad}`;
   useEffect(() => {
     if (nocheDelFormulario.current !== fecha) {
       nocheDelFormulario.current = fecha;
@@ -67,11 +68,10 @@ function useNoche(cuerpo, fecha, tocado) {
       setEmpezada(false);
     }
     if (horasTocadas.current) return;
-    const b = deEsaNoche || cuerpo.ultimoSueno(fecha) || SIN_NADA_APUNTADO;
-    setHoras(b.horas);
-    if (!tocado.current) setCara(caraDe(b));
+    setHoras(base.horas);
+    if (!tocado.current) setCara(caraDe(base));
   // eslint-disable-next-line react-hooks/exhaustive-deps -- a propósito: el formulario se pone al día con la noche y lo guardado, no mientras se toca
-  }, [fecha, !!cuerpo.diario, claveNoche]);
+  }, [fecha, !!cuerpo.diario, clavePuesta]);
 
   // Se guarda como una operación del motor de sincronización (ui/estado/cuerpo.js): dice si de verdad se ha hecho (o ya estaba así). Si no, no se dice nada,
   // a propósito: con la app bloqueada (versión más nueva, cuenta eliminada) la pantalla entera cambia sola, y «error» es un fallo del código que ya queda en la consola.

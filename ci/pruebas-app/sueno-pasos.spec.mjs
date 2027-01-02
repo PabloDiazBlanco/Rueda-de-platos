@@ -192,6 +192,9 @@ test("C4: cambiar solo la cara no confirma las horas, el cursor en el campo no d
   await guardarHoja(a);
   await expect.poll(() => dia(anteayer), { timeout: LLEGA_EN }).toEqual({ sueno: { horas: 2, calidad: 8 } });
 
+  //    El cielo, que nadie ha tocado, propone ahora la última noche corregida (la de ayer), y salir de la pantalla no pregunta nada.
+  for (const pagina of [a, b]) await expect(pagina.getByLabel("Horas dormidas")).toHaveValue("11");
+
   // 2. A tiene el cursor en el campo, sin haber escrito nada, y B apunta 9000. El campo de A se pone al día y +1000 suma a los 9000
   //    (el toque no quita el cursor, como en un iPhone).
   for (const pagina of [a, b]) await irA(pagina, "Pasos");
