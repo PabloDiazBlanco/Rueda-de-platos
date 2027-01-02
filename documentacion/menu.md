@@ -90,7 +90,8 @@ más es ya la versión 2 (la fecha del menú no lo ha necesitado: va dentro de c
   - **Pasar a otra**: con el dedo, tocando su círculo o con ← y → del teclado; el día, con las flechas de los lados o en la hoja del «▾». Tras la última comida va la
     primera del día siguiente, con una raya con su nombre en medio. Los días sin comidas se saltan (`comidaDeAlLado`).
   - **El arrastre no choca con nada** (`pasar-comidas.jsx`): bajar por la pantalla es del navegador (`touch-action: pan-y`); un dedo que se pone a menos de 24 px
-    del borde es del «atrás» del móvil y no arrastra; un segundo dedo o la pantalla ampliada lo anulan. Pasar de comida no crea pasos en la historia. Solo se pintan
+    del borde es del «atrás» del móvil y no arrastra; un segundo dedo o la pantalla ampliada lo anulan. Pasar de comida no crea pasos en la historia. Tocar cualquier cosa mientras la tarjeta
+    acaba de pasar la termina en ese instante. Solo se pintan
     la que se ve y sus dos vecinas, que llevan `inert`.
   - **El día elegido** (`useDiaDelMenu`) y la comida (`useComidaDelDia`) viven en la pantalla, con `useRecordado`: no se guardan.
 - **La tarjeta de una comida** (`tarjeta-comida.jsx`): lo que lleva, uno a uno (`alimentosDeLaComida`: los platos se abren, y lo cambiado con «Cambié algo» sale como
@@ -98,7 +99,8 @@ más es ya la versión 2 (la fecha del menú no lo ha necesitado: va dentro de c
   - la de hoy, «Hecha» y «Cambié algo»; marcada, «Hecha» o «No comiste», con «Deshacer»;
   - la de otro día, nada: se mira y se ajusta, pero no se marca. Un «No la hice» de ayer sí se puede deshacer, también si no se sabe de qué comida era (entonces no dice
     «0 kcal», porque el día no las cuenta);
-  - el ✓ de hace 14 días o más no sale: es de otra vuelta del mismo menú;
+  - **solo cuenta lo de esta vuelta del menú** (`marcasDeEstaVuelta`), en el ✓, en la lista, en las kcal y en el día: sin fecha, los últimos 14 días; con ella, desde una semana
+    antes de su lunes. Lo que se cambió en la vuelta anterior no dice qué hay que cocinar hoy;
   - «ajustada», solo si las raciones las ha tocado la persona (`_t`): las de la app casi nunca son 1, y ahí ya se ven los gramos.
   En el simple, sin gramos, ni kcal, ni botones, ni la grasa de ajuste fino (sí está en su compra).
 - **«⋯»** (`HojaDelMenu`): compartir el día o la semana, la lista de la compra de la semana que se ve, objetivos, cambiar las fechas, menús anteriores, volver al menú de antes
@@ -154,7 +156,7 @@ más es ya la versión 2 (la fecha del menú no lo ha necesitado: va dentro de c
   - **Hoy, en cuanto se marca una comida, es lo que se lleva comido** (`comidoHoy`) y lo mismo dice la línea de debajo del día («Hoy · 383 de 1.800 kcal»); el menú entero pasa
     a una línea («Con todo el menú de hoy: 1.781 kcal»). Sin nada marcado, y en los demás días, el menú entero, con lo comido de verdad donde se sabe (`totalesDiaReal`): quien no
     marca nunca no ve un 0 todos los días.
-  - «Comí otra cosa» no suma (no se sabe cuánto fue). Lo marcado antes de cambiar de menú suma sus kcal y sus macros, que es lo que se guardó, sin sal, azúcares ni fibra.
+  - «Comí otra cosa» no suma (no se sabe cuánto fue), y se dice debajo. Lo marcado antes de cambiar de menú suma sus kcal y sus macros, que es lo que se guardó, sin sal, azúcares ni fibra.
   - Si a un alimento de los que cuentan le falta la fibra, los azúcares o la sal, se dice (`datosQueFaltan`).
   - Las **medias de la semana** de esos tres, con los umbrales de la OMS (`resumenNutrientesSemana`), están en la hoja de los días.
   - Las kcal se escriben con el punto de los miles también en cuatro cifras (`conMiles`).
