@@ -13,7 +13,7 @@ tiene su propio documento (`fitdraft-gimnasio.md`). Diseño y porqué:
   pantalla).
 - Estado: `ui/estado/entreno.js` (`useEntreno`), por el motor de sincronización (abajo, «Reglas de guardado»).
 - Interfaz: `ui/entreno/` (`inicio.jsx`, `sesion.jsx`, `fila-serie.jsx`, `descanso.jsx`, `terminar.jsx`,
-  `pastilla.jsx`, `rutinas.jsx`, `editor-rutina.jsx`, `ejercicios.jsx`, `ficha.jsx`, `historial.jsx`,
+  `pastilla.jsx`, `rutinas.jsx`, `editor-rutina.jsx`, `ejercicio-rutina.jsx`, `ejercicios.jsx`, `ficha.jsx`, `historial.jsx`,
   `progreso.jsx`, `graficas.jsx`, `importar.jsx`, `ajustes.jsx`, `discos.jsx`, `superserie.jsx`,
   `comun.jsx`...). Los `gimnasio-*`, `hoja-zona.jsx`, `mapa-rutina.jsx` y `mini-mapa.jsx` son del gimnasio
   dibujado.
@@ -253,10 +253,23 @@ memoria: con dos aparatos se pisaban (una rutina cambiada en uno la borraba el o
   Una sesión que ya está en su mes no se enseña como «en curso» aunque el borrador la traiga (la puede haber vuelto a subir una copia de
   antes del motor); no se escribe nada por eso.
 - **Pantallas** (destinos de FitDraft en `ui/pantallas.jsx`): `entreno` (`inicio.jsx`: vistas Dibujo y
-  Lista; la Lista tiene empezar vacío o con una rutina, seguir uno a medias y últimos entrenos),
+  Lista, abajo),
   `entreno-rutinas` y `entreno-rutina` (`params: { id }`, editor), `entreno-ejercicios` (biblioteca),
   `entreno-ejercicio` (ficha), `entreno-historial` y `entreno-sesion` (`params: { id, inicio }`, detalle
   corregible).
+- **La Lista de Entrenar** (`inicio.jsx`): en grande, la rutina que toca hoy, con la misma cuenta que el botón del Dibujo (`rutinaDeHoy`); debajo, hasta
+  cinco más (con más, «Ver las N rutinas»), el entreno vacío y los seis últimos entrenos. Con uno a medias, su sitio es de «Continuar entreno» y la de hoy va
+  con las demás; sin rutinas, el grande es «Crear rutina». Los últimos entrenos salen aunque sean de meses pasados: `mesesDeLosUltimos` dice, con el índice,
+  qué meses hacen falta, y se leen una vez (regla de guardado 7). Mientras no llegan pone «Cargando…», y si no se pueden leer, lo dice.
+- **El editor de rutina** (`editor-rutina.jsx`, y `ejercicio-rutina.jsx` para cada ejercicio): una copia que solo se guarda con «Guardar».
+  - Al entrar está **todo plegado**, también lo recién añadido: nombre, cuántas series, nota y superserie. Al tocar uno se abren sus series, y puede haber
+    varios abiertos (si al abrir uno se cerrara otro, la página se movería bajo el dedo).
+  - Lo que casi nunca se toca va en los ⋮: el de la rutina, nombre y carpeta (en una nueva, el nombre sale a la vista); el de cada ejercicio, mover, nota,
+    superserie y quitar. Tocar el número de una serie abre la hoja del tipo, la misma del entreno, que también la quita.
+  - «+ Ejercicio» y «Guardar» están fijos abajo, encima del sitio de la barra y de la pastilla; al escribir, se pegan al teclado.
+  - **Cada ejercicio y cada serie llevan un `idPantalla`** mientras el editor está abierto (`conIdsDePantalla`), porque en una rutina guardada no tienen
+    identificador y cada casilla recuerda su texto: con la posición como nombre, al quitar la primera de 60, 70 y 80 se veían 60 y 70, y se guardaban 70 y
+    80. Se quita siempre antes de guardar y de mirar si hay cambios (`sinIdsDePantalla`): **no se guarda nunca**. Casos: `validacion/fitdraft-estetica-pruebas.js`.
 - **Los ajustes del entreno** son el apartado «FitDraft» de Ajustes (`ajustes-fitdraft`, `ajustes.md`), que abre también
   «Ajustes de entreno», en Entrenar: `AjustesDeEntreno` (`ui/entreno/ajustes.jsx`: unidades, lo de anotar, descansos y paseo, gimnasio habitual,
   importar y recalcular el índice). Exportar los entrenos ya no está aquí: van con todo lo demás en «Descargar mis
@@ -280,12 +293,11 @@ memoria: con dos aparatos se pisaban (una rutina cambiada en uno la borraba el o
   se abre en los 3 s siguientes al final, y nunca dos veces por el mismo final. Cuando pasa su
   hora, la barra y el paseo del mini-mapa dejan de enseñarse (`useDescansoActivo`), pero el descanso **no se quita del
   borrador**: eso solo lo hace lo que toca la persona (regla de guardado 1).
-- **Terminar** (`terminar.jsx`): resumen, esfuerzo del 1 al 10 (`CampoEsfuerzo`: `LineaArrastrable` con `MasMenos`; «—» mientras no se contesta, y «Dejar sin contestar»
-  para volver ahí), nota, fecha (solo cambia si se toca, y solo dentro
-  de 1970-2099), gimnasio,
-  récords batidos, «actualizar la rutina» si cambió su estructura (o el descanso de algún ejercicio),
-  guardar, compartir (`documentoSesion` con `BotonCompartir`) y descartar con confirmación. Enseña el mapa
-  corporal con los músculos trabajados (`MapaSesion`, que sale igual en el detalle del historial).
+- **Terminar** (`terminar.jsx`): arriba, tiempo, kilos, series y ejercicios; luego los récords batidos (una línea por ejercicio), «actualizar la rutina» si
+  cambió su estructura (o el descanso de algún ejercicio), el mapa de los músculos trabajados y el esfuerzo del 1 al 10 (`CampoEsfuerzo`: `LineaArrastrable`
+  con `MasMenos`; «—» mientras no se contesta, y «Dejar sin contestar» para volver ahí). Nombre, nota, gimnasio y fecha (solo cambia si se toca, y solo dentro
+  de 1970-2099) van en «Añadir más», que plegado dice lo que ya hay puesto. Compartir (`documentoSesion` con `BotonCompartir`) y descartar, con
+  confirmación, en el ⋮. «Guardar entreno» está fijo abajo. El mapa (`MapaSesion`) sale también en el detalle del historial, más grande y con su escala.
 - **«Anterior» equivalente** (G4): en un entreno que viene de una rutina, la columna «anterior» y la precarga
   usan lo que se hizo en la **última sesión de esa misma rutina** (`anteriorEquivalente`; el mismo ejercicio
   dos veces, cada uno con el suyo por `ocurrencia`). Primera vez de la rutina, ejercicio que aquella vez no
@@ -308,14 +320,14 @@ memoria: con dos aparatos se pisaban (una rutina cambiada en uno la borraba el o
   cambia el índice que se ve, solo con la pantalla visible (regla de guardado 7). «¿Datos erróneos o que faltan?» navega a `feedback` con
   `params: { categoria: "ejercicio", ejercicioId }`, y `FeedbackView` ofrece el correo ya rellenado (nunca lo
   abre solo).
-- **Historial**: calendario con puntos en los días entrenados; si un mes tiene entrenos en más de un gimnasio,
+- **Historial**: calendario con un círculo por día, relleno los entrenados (`Calendario30`, `ui/comun/calendario-30.jsx`, el de Sueño y Pasos); si un mes tiene entrenos en más de un gimnasio,
   fichas para ver solo los de un sitio. El detalle de un entreno con `plan` dice cuánto se hizo de lo que tocaba (`compararConPlan`):
   «Series 14 de 16 · +4 añadidas» y, en cada ejercicio, «3 de 4». Solo cuentan las previstas; las añadidas van aparte, y el calentamiento no
   cuenta: hechas + añadidas es siempre la cifra de series de los demás sitios. Los ejercicios del plan que no se hicieron salen al final, en
   gris; uno sustituido solo hoy cuenta como el que tocaba («En lugar de…»). Sin plan, como siempre: solo el número. Mientras se corrige, las
   cifras siguen lo que se va quitando.
 - **Progreso** (`progreso.jsx`): series por músculo de esta semana frente a la media de las 4 anteriores (en
-  el mapa corporal), y entrenos y volumen por semana, sin «zona recomendada». Sigue el criterio de gráficas
+  el mapa corporal; si esta aún no tiene ninguna serie, la pasada, y el texto lo dice: `semanaDelMapa`), y entrenos y volumen por semana, sin «zona recomendada». Sigue el criterio de gráficas
   (`cuerpo.md`): cada tarjeta es una pregunta; un solo selector de rango 1 mes · 3 meses · 1 año · Todo, con
   las piezas de `ui/cuerpo/graficas.jsx`; verde lo tuyo, la media del rango como referencia mostaza, lectura
   al tocar y botón «Gráfica».
@@ -336,9 +348,8 @@ memoria: con dos aparatos se pisaban (una rutina cambiada en uno la borraba el o
   que sale ya puesto. Sin ubicación (su viabilidad está en `local/ideas/registro-2026-10-25.md`).
 - **Superseries** (G11): `superserie: id` en cada ejercicio de la rutina y de la sesión; los **seguidos** con
   el mismo id forman el grupo (2 o más), así que reordenar no deja restos (`gruposSuperserie`, `grupoDe`,
-  `unirSuperserie`, `separarSuperserie`, `superserieCon` en `entreno-sesion.js`). Se crean en el editor
-  (entre tarjetas, «Superserie con el siguiente») y con «Superserie con…» en el ⋮ de cada ejercicio, de la
-  sesión y del editor (`HojaSuperserieCon`, `superserie.jsx`): se elige el otro, esté donde esté, y se coloca
+  `unirSuperserie`, `separarSuperserie`, `superserieCon` en `entreno-sesion.js`). Se crean con
+  «Superserie con…» en el ⋮ de cada ejercicio, de la sesión y del editor (`HojaSuperserieCon`, `superserie.jsx`): se elige el otro, esté donde esté, y se coloca
   detrás del grupo; franja mostaza y «Superserie N». Al marcar una serie, el foco va por rondas
   (`ordenDeSeries`/`siguienteSerie`: A1 B1 A2 B2…). Cada ejercicio conserva su descanso. Crear o deshacer una
   durante el entreno cuenta como cambio de la rutina; las importadas llegan con el mismo modelo.

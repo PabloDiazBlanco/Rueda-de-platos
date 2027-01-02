@@ -454,6 +454,7 @@ encima de cada pieza; aquí, cuál es para qué. Los casos, en `validacion/pieza
 | Capa | `z-index` |
 |---|---|
 | Gimnasio dibujado de Entrenar (fijo bajo la cabecera) · sus botones | 5 · 6-7 |
+| Pie del editor de rutina («+ Ejercicio» y «Guardar») | 19 |
 | Cabecera (fija arriba) | 20 |
 | Barra de abajo · pie del inicio (su barra y la pastilla) · botón de cerrar sesión de la pantalla de alta (donde no hay barra) | 30 |
 | Pastilla de entreno en curso, fuera del inicio | 31 |
