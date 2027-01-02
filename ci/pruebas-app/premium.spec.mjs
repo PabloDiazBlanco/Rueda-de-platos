@@ -47,14 +47,14 @@ test("S2b, prueba 2 (premium): las pesadas desde dos aparatos, una sin conexión
     await pesoDeHoy(pagina).fill(String(kg));
     await boton(pagina, "Guardar").click();
   };
-  // «Ciclo en curso — N de ~M pesadas registradas…»: el número de pesadas que cuenta la app.
-  const enCurso = (pagina) => pagina.getByText(/^Ciclo en curso — \d+ de ~\d+ pesadas registradas/);
+  // «Llevas 1 de 9»: las pesadas que cuenta la app, de las que se esperan (3 por semana, durante 3 semanas).
+  const enCurso = (pagina) => pagina.getByText(/^Llevas \d+ de \d+\./);
 
   // 1. A apunta el peso de hoy: B, sin recargar, pasa a «Corregir el peso de hoy» y cuenta esa pesada. En el emulador, una
   //    sola pesada de hoy, con ese peso.
   await apuntar(a, 74);
   await expect(b.getByLabel("Corregir el peso de hoy")).toBeVisible({ timeout: LLEGA_EN });
-  await expect(enCurso(b)).toHaveText(/^Ciclo en curso — 1 de/, { timeout: LLEGA_EN });
+  await expect(enCurso(b)).toHaveText(/^Llevas 1 de/, { timeout: LLEGA_EN });
   await expect.poll(pesadasDeHoy, { timeout: LLEGA_EN }).toEqual([74]);
 
   // 2. A, sin conexión, la corrige a 70: «Se guardará al volver la conexión». Después B, con conexión, a 71.
@@ -72,17 +72,18 @@ test("S2b, prueba 2 (premium): las pesadas desde dos aparatos, una sin conexión
   await a.waitForTimeout(3000);
   expect(await pesadasDeHoy()).toEqual([71]);
   await expect(a.getByText(AVISO_DESCARTADA)).toHaveCount(0);
-  for (const pagina of [a, b]) await expect(enCurso(pagina)).toHaveText(/^Ciclo en curso — 1 de/);
+  for (const pagina of [a, b]) await expect(enCurso(pagina)).toHaveText(/^Llevas 1 de/);
 
-  // 4. A pausa el ciclo con un motivo: B lo ve pausado sin recargar. B lo reanuda, y A deja de estar en pausa. (Cerrar un
-  //    ciclo pide semanas y dos pesadas: lo cubre validacion/.)
-  await boton(a, "⏸ Pausar ciclo").click();
+  // 4. A lo pausa con un motivo: B lo ve en pausa sin recargar. B sigue, y A deja de estar en pausa. (Cerrar un ciclo
+  //    pide semanas y dos pesadas: lo cubre validacion/.)
+  const pausar = a.getByRole("button", { name: /^Pausar unos días/ });
+  await pausar.click();
   await a.getByPlaceholder("Motivo (opcional)").fill("prueba");
-  await boton(a, "Pausar ciclo").click();
-  await expect(b.getByText(/^⏸ Ciclo pausado desde el .*prueba/)).toBeVisible({ timeout: LLEGA_EN });
-  await boton(b, "▶ Reanudar").click();
-  await expect(boton(a, "⏸ Pausar ciclo")).toBeVisible({ timeout: LLEGA_EN });
-  await expect(a.getByText(/^⏸ Ciclo pausado/)).toHaveCount(0);
+  await boton(a, "Pausar").click();
+  await expect(b.getByText(/^En pausa desde el .*prueba/)).toBeVisible({ timeout: LLEGA_EN });
+  await boton(b, "Seguir").click();
+  await expect(pausar).toBeVisible({ timeout: LLEGA_EN });
+  await expect(a.getByText(/^En pausa desde el/)).toHaveCount(0);
   await expect.poll(async () => {
     const pausas = (await leerClave(cuenta.uid, DATOS))?.pesoTracking?.pausas || [];
     return pausas.map((p) => ({ motivo: p.motivo, cerrada: !!p.fin }));
