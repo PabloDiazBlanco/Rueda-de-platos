@@ -9,7 +9,7 @@ import { useRecordado } from "../comun/recordado.js";
 import { FUENTE_TEXTO } from "../estilos.js";
 
 export {
-  Fila, FilaAccion, FilaDato, FilaElegible, FilaEntra, FilaInterruptor, FilaLista, FilaOpciones, FilaTexto, Grupo, Nota,
+  Circulo, Fila, FilaAccion, FilaDato, FilaElegible, FilaEntra, FilaInterruptor, FilaLista, FilaOpciones, FilaTexto, Grupo, Nota,
 } from "../comun/filas.jsx";
 
 const DURA_EL_RESALTADO = 2200;

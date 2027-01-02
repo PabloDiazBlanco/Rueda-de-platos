@@ -166,7 +166,56 @@ const casosDelIndice = ({ Pantalla }) => [
     enOrden(clavesDeIdioma("es").filter((k) => k.startsWith("ajustes.buscar.")).map((k) => k.slice("ajustes.buscar.".length))) === enOrden(Object.keys(AJUSTES)), true),
 ];
 
+// ---------- Ayuda y Notificaciones ----------
+const veces = (texto, trozo) => texto.split(trozo).length - 1;
+
+const casosDeAyudaYNotificaciones = ({ Pantalla }) => [
+  caso("Ayuda: el buscador primero, los siete temas de correo y Compartir, y la dirección a la vista", async () => {
+    const ctx = { ...contexto("es", false), entreno: { ejercicioDe: () => null }, abrirBuscador: () => {} };
+    return pintar(React.createElement(Pantalla, { destino: "feedback", ctx }), (_, caja) => ({
+      filas: [...caja.querySelectorAll("button")].map((b) => b.textContent).join(" | "), direccion: veces(caja.textContent, "draftedfood@gmail.com"),
+    }));
+  }, {
+    filas: "¿Dónde está...?Busca cualquier cosa de la app | Algo no funciona bien | Tengo una idea | Algo está mal traducido | Un ejercicio tiene un dato mal | Premium o el cobro | "
+      + "Mis datos y mi privacidad | Otra cosa | Compartir la appEl enlace, para quien quiera probarla",
+    direccion: 1,
+  }),
+  caso("Ayuda desde la ficha de un ejercicio: escribir sobre ese, arriba del todo, y lo demás igual", async () => {
+    const ctx = { ...contexto("es", false), params: { categoria: "ejercicio", ejercicioId: "x1" }, entreno: { ejercicioDe: () => ({ id: "x1", nombre: "Remo raro" }) }, abrirBuscador: () => {} };
+    return pintar(React.createElement(Pantalla, { destino: "feedback", ctx }), (_, caja) => {
+      const filas = [...caja.querySelectorAll("button")];
+      return { cuantas: filas.length, primera: filas[0].textContent.startsWith("Escribir sobre «Remo raro»") };
+    });
+  }, { cuantas: 10, primera: true }),
+  // «llegan» solo si se quiere algún aviso y el permiso está dado: sin avisos o en un navegador que no los admite, decirlo sería mentira.
+  caso("Notificaciones: qué dice de este dispositivo con cada permiso, y lo del iPhone siempre una vez", async () => {
+    const antes = window.estadoAvisosEsteAparato;
+    const dice = async (permiso, perfil) => {
+      window.estadoAvisosEsteAparato = () => permiso;
+      return pintar(React.createElement(Pantalla, { destino: "ajustes-notificaciones", ctx: contexto("es", false, { idioma: "es", ...perfil }) }), (_, caja) => [
+        /Los avisos llegan aquí/.test(caja.textContent) && "llegan", /cada dispositivo necesita/.test(caja.textContent) && "recibir", /tiene bloqueadas/.test(caja.textContent) && "bloqueado",
+        `iPhone ${veces(caja.textContent, "iPhone")}`,
+      ].filter(Boolean).join(", "));
+    };
+    const conUno = { avisoDescongelar: true };
+    try {
+      return {
+        concedido: await dice("concedido", conUno), sinPedir: await dice("sin-pedir", conUno), bloqueado: await dice("bloqueado", conUno), sinSoporte: await dice("sin-soporte", conUno),
+        sinAvisos: await dice("concedido", {}),
+      };
+    } finally {
+      window.estadoAvisosEsteAparato = antes;
+    }
+  }, { concedido: "llegan, iPhone 1", sinPedir: "recibir, iPhone 1", bloqueado: "bloqueado, iPhone 1", sinSoporte: "iPhone 1", sinAvisos: "iPhone 1" }),
+  caso("Los dos avisos se encuentran también por su nombre de antes, en los cinco idiomas", () => Object.fromEntries(Object.entries({
+    es: ["recordatorio de pesaje", "aviso para descongelar"], en: ["weigh-in reminder", "defrost reminder"], ca: ["recordatori de pesada", "avís per descongelar"],
+    gl: ["recordatorio de pesaxe", "aviso para desconxelar"], eu: ["pisatzeko oroigarria", "desizozteko abisua"],
+  }).map(([idioma, palabras]) => [idioma, palabras.map((p) => primero(idioma, p)).join(" ")])),
+  Object.fromEntries(["es", "en", "ca", "gl", "eu"].map((idioma) => [idioma, "pesaje descongelar"]))),
+];
+
 export const gruposAjustes = (mod) => [
   { grupo: "Ajustes: el buscador", casos: casosDelBuscador },
   { grupo: "Ajustes: el índice y los apartados", casos: casosDelIndice(mod) },
+  { grupo: "Ayuda y Notificaciones", casos: casosDeAyudaYNotificaciones(mod) },
 ];

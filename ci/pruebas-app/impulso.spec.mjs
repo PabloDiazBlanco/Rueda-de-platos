@@ -53,7 +53,7 @@ test("Después de deslizar deprisa, el primer toque llega: al abrir el buscador,
 
   // 5. Y en Ayuda, que no es el inicio: se cierra el buscador, y se vuelve a abrir con el primer toque.
   await irA(a, "Ayuda");
-  const buscar = a.getByRole("main").getByRole("button", { name: /^Buscar en la app/ });
+  const buscar = a.getByRole("main").getByRole("button", { name: /^¿Dónde está/ });
   const deAyuda = await enMedio(buscar);
   await buscar.tap();
   await abierto(a);
