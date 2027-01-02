@@ -64,7 +64,7 @@ La app abre en el **inicio**, y todo lo demás se abre desde él:
 |---|---|---|
 | Carpeta Nutrición | Menús, ¿Qué tengo?, Compra (con «Limpieza y casa»), ¿Qué cocino?, Platos (la mesa puesta y sus nueve partes), Combinaciones y Catálogo | Menús, Compra, ¿Qué tengo?, Platos, Catálogo |
 | Carpeta FitDraft | Entrenar, Rutinas, Ejercicios, Historial y Progreso | Los mismos cinco |
-| Carpeta Cuerpo | Peso, Sueño y Pasos | Los mismos tres |
+| Carpeta Cuerpo | Peso (y de ella, «Tu progresión»), Sueño y Pasos | Los mismos tres |
 | Icono Informes | Los del mes (Nutrición y Entreno, desde sus tarjetas), Cruzados y Constructor | Informes, Cruzados, Constructor |
 | Iconos Período y Premium | Cada uno, su pantalla | — |
 | Accesos directos | «Menú de hoy» y «Empezar entreno», de serie; y otros nueve que se pueden poner | La de donde llevan |
@@ -385,6 +385,7 @@ encima de cada pieza; aquí, cuál es para qué. Los casos, en `validacion/pieza
 | `botones.jsx` | `BotonPrincipal`, `BotonSecundario`, `BotonTexto` |
 | `mas-menos.jsx` | `MasMenos`: un número entre − y +, que también se escribe |
 | `linea.jsx` | `LineaArrastrable`: una línea que se arrastra |
+| `calendario-30.jsx` | `Calendario30`: los días en círculos, en semanas de lunes a domingo, cada uno con el color de su dato y una leyenda |
 | `numeros.js` | `formatoNumero`, `numeroEditable`, `leerNumero` y los pasos, sin React |
 
 `ui/entreno/comun.jsx` y `ui/ajustes/filas.jsx` reexportan lo que tenían antes. Lo nuevo se importa de `ui/comun/`.
