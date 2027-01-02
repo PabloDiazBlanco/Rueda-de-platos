@@ -151,6 +151,8 @@ Desde la versión 2 se guardan las de verdad:
   vez, en lugar de gráficas vacías, qué va a salir ahí. Ninguna frase riñe: un día sin apuntar se queda vacío y no se cuenta.
 - **Sueño** (`sueno.jsx`, destino `cuerpo-sueno`, pestaña de la barra; gratis): el cielo con un arco de 0 a 14 horas. Se arrastra su tirador, se toca
   el arco o se usan − y + (de cuarto en cuarto); por debajo es un `range`, para el teclado y el lector de pantalla. «¿Y qué tal?», cinco caras.
+  Lo que coge el dedo es una caja encima del tirador (`Agarre`), no el dibujo: `touch-action` no vale dentro de un `svg`, y sin él la página se queda
+  el gesto. Se prueba con toques, no con ratón (`sueno-pasos.spec.mjs`).
   Sale lo de la última vez, así que apuntar «anoche» es un toque. Ya apuntada, el arco se queda quieto, con «Cambiar». En las barras, la
   cara encima y la raya de 7 h (mínimo recomendado para adultos: AASM/SRS, Watson et al., 2015); una llena son 10 h, y con una noche más
   larga se encogen todas; un 0 es una raya, no el hueco de «sin dato» (`altoDeBarra`). En los 30 días, tres tonos: menos de 6 h, de 6 a 7
