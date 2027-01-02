@@ -348,7 +348,7 @@ test("C3: lo planificado frente a lo hecho, con un entreno empezado en España y
   for (const nombre of [PRESS, "Jalón al pecho", CURL]) await anadirEjercicio(a, nombre);
   // Entran plegados: se abren los tres.
   for (const nombre of [PRESS, JALON, CURL]) await a.getByRole("button", { name: new RegExp(`^${nombre}`), expanded: false }).click();
-  const kilos = a.getByLabel(/^kg · [123]$/);
+  const kilos = a.getByLabel(/^kg( ×2)? · [123]$/);
   await expect(kilos).toHaveCount(9);
   for (let i = 0; i < 9; i++) {
     await kilos.nth(i).fill(String([60, 50, 14][Math.floor(i / 3)]));
