@@ -370,6 +370,8 @@ export default {
   "compra.cualMenu": "Zein menutakoa?",
   "compra.todo": "Dena",
   "compra.quedan": "{n} falta dira",
+  "compra.quedan.una": "{n} falta da",
+  "compra.aunFaltan": "oraindik {n} falta dira",
   "compra.todoListo": "Dena prest",
   "compra.llevas": "{hechas} / {total}",
   "compra.sinConfirmar.titulo": "Menu hau berretsi gabe dago",

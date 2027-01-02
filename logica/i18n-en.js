@@ -370,6 +370,8 @@ export default {
   "compra.cualMenu": "Which menu?",
   "compra.todo": "All",
   "compra.quedan": "{n} left",
+  "compra.quedan.una": "{n} left",
+  "compra.aunFaltan": "still need {n}",
   "compra.todoListo": "All done",
   "compra.llevas": "{hechas} of {total}",
   "compra.sinConfirmar.titulo": "This menu isn’t confirmed",

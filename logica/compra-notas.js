@@ -2,12 +2,16 @@
 // La lista de la compra se enseña como notas pegadas en la nevera, una por carpeta (ui/menu/nevera-compra.jsx). Aquí, lo que se decide sin pintar
 // nada: el orden dentro de una nota, qué carpetas están acabadas, en qué columna va cada una y cuánto queda. Módulo de lógica pura, sin imports.
 //
-// Una nota es `{ clave, filas, … }` y una fila, `{ clave, nombre, tachada, … }`; lo demás que lleven (el título, qué hace tocarla) viaja sin mirarse.
+// Una nota es `{ clave, filas, … }` y una fila, `{ clave, nombre, tachada, falta, … }`; lo demás que lleven (el título, qué hace tocarla) viaja sin mirarse.
 
-// Lo tachado, al final de su nota y en el mismo orden: lo que falta queda siempre arriba, que es lo que se busca en el súper.
-export const tachadasAlFinal = (filas) => [...filas.filter((f) => !f.tachada), ...filas.filter((f) => f.tachada)];
+// Una fila tachada con `falta` se compró, pero no llega: lo comprado en una semana sale tachado también en la otra, y allí puede hacer falta más. No está
+// hecha: si no, la semana 2 diría «Todo listo» sin haber comprado nada para ella.
+const hecha = (f) => !!f.tachada && !f.falta;
 
-const acabada = ({ filas }) => filas.length > 0 && filas.every((f) => f.tachada);
+// Lo hecho, al final de su nota y en el mismo orden: lo que falta queda siempre arriba, que es lo que se busca en el súper.
+export const tachadasAlFinal = (filas) => [...filas.filter((f) => !hecha(f)), ...filas.filter(hecha)];
+
+const acabada = ({ filas }) => filas.length > 0 && filas.every(hecha);
 
 // Las que se ven en la nevera y las que pasan a «Listas», abajo. Una `fija` («Limpieza y casa») no se va nunca, porque es también el sitio donde se
 // apunta: acabada, pasa a «Listas» lo suyo y ella se queda vacía.
@@ -20,7 +24,7 @@ export function separarAcabadas(notas) {
 // Cuánto queda, contando todas las notas: `{ quedan, hechas, total }`.
 export function cuentaDeLaCompra(notas) {
   const filas = notas.flatMap((n) => n.filas);
-  const hechas = filas.filter((f) => f.tachada).length;
+  const hechas = filas.filter(hecha).length;
   return { quedan: filas.length - hechas, hechas, total: filas.length };
 }
 
@@ -47,8 +51,8 @@ export function repartirNotas(notas, columnas) {
 }
 
 // El nombre de un alimento en dos partes: «Arroz basmati (crudo, Hacendado)» → «Arroz basmati» y «(crudo, Hacendado)». En una nota, que es estrecha, lo del
-// paréntesis va debajo y más pequeño: no se quita, porque puede ser lo que distingue a dos.
+// paréntesis va debajo y más pequeño: no se quita, porque puede ser lo que distingue a dos. Solo el último: «Yogur (0%) natural (Hacendado)» es un yogur natural.
 export function partirNombre(nombre) {
-  const [, principal, resto] = /^(.*?\S)\s*(\(.*\))$/s.exec(String(nombre || "").trim()) || [];
+  const [, principal, resto] = /^(.*\S)\s*(\([^()]*\))$/s.exec(String(nombre || "").trim()) || [];
   return principal ? { principal, resto } : { principal: String(nombre || ""), resto: null };
 }

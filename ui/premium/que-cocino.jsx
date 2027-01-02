@@ -154,7 +154,9 @@ function ElegirModo({ modo, onElegir, idioma }) {
 // también cerrado, porque se manda igual.
 function LoQueSeAnade({ foto, onFoto, onQuitarFoto, otros, onOtros, especias, onEspecias, idioma }) {
   const [abierto, setAbierto] = useState(null); // "foto" | "otros" | "especias" | null
-  const archivo = useRef(null);
+  const archivo = useRef(null), botones = useRef(null);
+  // «Quitar» se va con la foto: el foco, al botón que la ponía.
+  const quitar = () => { botones.current.querySelector("button").focus(); onQuitarFoto(); setAbierto(null); };
   const alternar = (cual) => setAbierto((v) => (v === cual ? null : cual));
   const elegirArchivo = () => archivo.current.click();
   function alElegir(e) {
@@ -166,7 +168,7 @@ function LoQueSeAnade({ foto, onFoto, onQuitarFoto, otros, onOtros, especias, on
   }
   return (
     <div style={{ marginBottom: 14 }}>
-      <div style={{ display: "flex", gap: 9 }}>
+      <div ref={botones} style={{ display: "flex", gap: 9 }}>
         {/* Sin foto, abre la cámara directamente: no hay nada que enseñar debajo. */}
         <BotonDeAnadir icono={<Camera size={22} />} texto={t(idioma, "queCocino.foto")} lleno={!!foto} abierto={foto ? abierto === "foto" : undefined} onClick={foto ? () => alternar("foto") : elegirArchivo} idioma={idioma} />
         <BotonDeAnadir icono={<Plus size={22} />} texto={t(idioma, "queCocino.algoMas")} lleno={!!otros.trim()} abierto={abierto === "otros"} onClick={() => alternar("otros")} idioma={idioma} />
@@ -178,7 +180,7 @@ function LoQueSeAnade({ foto, onFoto, onQuitarFoto, otros, onOtros, especias, on
           <img src={foto} alt={t(idioma, "queCocino.fotoPuesta")} style={{ display: "block", width: "100%", maxHeight: 260, objectFit: "cover", borderRadius: 14 }} />
           <div style={{ display: "flex", flexWrap: "wrap", gap: 9, marginTop: 9 }}>
             <BotonSecundario onClick={elegirArchivo} style={{ flex: "1 1 auto" }}>{t(idioma, "suggestMeals.cambiarFoto")}</BotonSecundario>
-            <BotonSecundario peligro onClick={() => { onQuitarFoto(); setAbierto(null); }} style={{ flex: "1 1 auto" }}>{t(idioma, "queCocino.quitarFoto")}</BotonSecundario>
+            <BotonSecundario peligro onClick={quitar} style={{ flex: "1 1 auto" }}>{t(idioma, "queCocino.quitarFoto")}</BotonSecundario>
           </div>
         </div>
       )}

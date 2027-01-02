@@ -34,6 +34,9 @@ export function CompraView({ data, menuCompleto, menuSimple, despensa, params, e
   const { enUso, otro } = menuEnUso({ apuntado: elegido, completo: menuCompleto, simple: menuSimple });
   useApuntarMenuEnUso(enUso);
   const semanaPedida = params && params.menu === enUso ? params.semana : null;
+  // La hoja devuelve el foco al botón que la abrió, pero al cambiar de menú ese botón es otro: lo coge el nuevo.
+  const [cambiado, setCambiado] = useState(false);
+  const elegirMenu = (cual) => { setCambiado(true); setElegido(cual); };
   const onApuntar = () => entrar("compra-limpieza");
 
   return (
@@ -42,7 +45,7 @@ export function CompraView({ data, menuCompleto, menuSimple, despensa, params, e
         // La `key`: cada menú tiene su semana elegida, y al cambiar de uno a otro no se arrastra.
         <ListaDe
           key={enUso} nombre={enUso} ciclo={enUso === "simple" ? menuSimple : menuCompleto} semanaPedida={semanaPedida} data={data} despensa={despensa}
-          onApuntar={onApuntar} elegirMenu={otro && setElegido} idioma={idioma}
+          onApuntar={onApuntar} elegirMenu={otro && elegirMenu} conFoco={cambiado} idioma={idioma}
         />
       ) : (
         <>
@@ -55,7 +58,7 @@ export function CompraView({ data, menuCompleto, menuSimple, despensa, params, e
 }
 
 // La lista de un menú (`ciclo`, lo que da su useMenu). Empieza en la semana que se estaba viendo en él o, si no se viene de ahí, en la que toca hoy.
-function ListaDe({ nombre, ciclo, semanaPedida, data, despensa, onApuntar, elegirMenu, idioma }) {
+function ListaDe({ nombre, ciclo, semanaPedida, data, despensa, onApuntar, elegirMenu, conFoco, idioma }) {
   const hoy = useHoy();
   const { fecha } = ciclo;
   const [alcance, setAlcance] = useRecordado("alcance-" + nombre, () => semanaPedida || semanaAlAbrir(fecha.inicio, hoy, ciclo.semana));
@@ -68,7 +71,7 @@ function ListaDe({ nombre, ciclo, semanaPedida, data, despensa, onApuntar, elegi
     <>
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: "4px 10px", marginBottom: 12 }}>
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "0 8px", fontFamily: FUENTE_TEXTO, fontSize: 13.5, color: "var(--ink-soft)" }}>
-          <CualMenu nombre={nombre} elegir={elegirMenu} idioma={idioma} />
+          <CualMenu nombre={nombre} elegir={elegirMenu} conFoco={conFoco} idioma={idioma} />
           <span>{fechasDeLaCompra(fecha, alcance, idioma)}</span>
         </div>
         <BotonCompartir aspecto="redondo" construirDocumento={() => documentoDeLaCompra({ notas, fecha, alcance, idioma })} nombreArchivo="lista-compra.png" idioma={idioma} />
@@ -84,14 +87,14 @@ function ListaDe({ nombre, ciclo, semanaPedida, data, despensa, onApuntar, elegi
 }
 
 // De qué menú es la lista. Con los dos, se toca para pasar al otro (`elegir`).
-function CualMenu({ nombre, elegir, idioma }) {
+function CualMenu({ nombre, elegir, conFoco, idioma }) {
   const [abierta, setAbierta] = useState(false);
   const titulo = t(idioma, NOMBRE[nombre]);
   return (
     <>
       <h2 style={{ margin: 0, fontFamily: FUENTE_TITULOS, fontWeight: 400, fontSize: 18, color: "var(--green-dark)" }}>
         {elegir ? (
-          <button type="button" aria-haspopup="dialog" onClick={() => setAbierta(true)} style={{ display: "flex", alignItems: "center", gap: 4, minHeight: 44, padding: 0, border: "none", background: "none", font: "inherit", color: "inherit", textAlign: "left", cursor: "pointer" }}>
+          <button type="button" autoFocus={conFoco} aria-haspopup="dialog" onClick={() => setAbierta(true)} style={{ display: "flex", alignItems: "center", gap: 4, minHeight: 44, padding: 0, border: "none", background: "none", font: "inherit", color: "inherit", textAlign: "left", cursor: "pointer" }}>
             {titulo} <ChevronDown size={16} aria-hidden="true" style={{ flexShrink: 0 }} />
           </button>
         ) : titulo}

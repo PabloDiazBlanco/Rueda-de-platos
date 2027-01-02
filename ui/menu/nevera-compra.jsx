@@ -50,7 +50,7 @@ function useFocoEnLaLinea(caja, notas) {
   return (fila) => { tocada.current = fila.clave; fila.alternar(); };
 }
 
-// `notas`: `[{ clave, titulo, filas: [{ clave, nombre, debajo, cantidad, tachada, alternar }], fija }]` (notas-compra.js). Sin `alternar`, la línea no se
+// `notas`: `[{ clave, titulo, filas: [{ clave, nombre, debajo, cantidad, tachada, falta, alternar }], fija }]` (notas-compra.js). Sin `alternar`, la línea no se
 // toca. `onApuntar`: va a «Limpieza y casa», desde la nota `fija`.
 export function NeveraCompra({ notas, onApuntar, idioma }) {
   const { caja, testigo, columnas } = useColumnas();
@@ -82,7 +82,7 @@ function Nota({ nota, marcar, onApuntar, tema, idioma }) {
         {nota.fija ? <Esponja tema={tema} /> : <IconoAlimento dibujo={nota.iman} tamano={32} />}
       </span>
       <TituloDeNota>{nota.titulo}</TituloDeNota>
-      {nota.filas.map((fila, i) => <Linea key={fila.clave} fila={fila} raya={i > 0} marcar={marcar} tema={tema} />)}
+      {nota.filas.map((fila, i) => <Linea key={fila.clave} fila={fila} raya={i > 0} marcar={marcar} tema={tema} idioma={idioma} />)}
       {nota.fija && (
         <button type="button" onClick={onApuntar} style={{ ...LINEA, width: "100%", justifyContent: "flex-start", columnGap: 5, border: "none", background: "none", fontFamily: FUENTE_TEXTO, fontSize: 13, fontWeight: 700, color: "var(--green-dark)", borderTop: nota.filas.length ? `1px solid ${tema.rayaNota}` : "none" }}>
           <Plus size={14} aria-hidden="true" style={{ flexShrink: 0 }} />
@@ -100,8 +100,8 @@ const TituloDeNota = ({ children }) => (
 const LINEA = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0 8px", minHeight: 44, padding: "4px 0", textAlign: "left" };
 
 // Si el nombre y su cantidad no caben en media nevera sin partir una palabra («Hamburguesa»), la cantidad baja al renglón siguiente.
-function Linea({ fila, raya, marcar, tema }) {
-  const { nombre, debajo, cantidad, tachada, alternar } = fila;
+function Linea({ fila, raya, marcar, tema, idioma }) {
+  const { nombre, debajo, cantidad, tachada, falta, alternar } = fila;
   const { principal, resto } = partirNombre(nombre);
   const estilo = { ...LINEA, flexWrap: "wrap", borderTop: raya ? `1px solid ${tema.rayaNota}` : "none", color: tachada ? "var(--ink-soft)" : "var(--ink)" };
   const dentro = (
@@ -110,6 +110,7 @@ function Linea({ fila, raya, marcar, tema }) {
         <span style={tachada ? { textDecoration: "line-through", textDecorationThickness: 2, textDecorationColor: "var(--green)" } : undefined}>{principal}</span>
         {resto && <span style={{ display: "block", ...PEQUENO }}> {resto}</span>}
         {debajo && <span style={{ display: "block", ...PEQUENO }}> {debajo}</span>}
+        {falta && <span style={{ display: "block", ...PEQUENO, fontSize: 12, fontWeight: 700, color: tema.tintaNota }}> {t(idioma, "compra.aunFaltan", { n: falta })}</span>}
       </span>
       {cantidad && <span style={{ marginLeft: "auto", fontFamily: FUENTE_TEXTO, fontSize: 13, fontWeight: 700 }}>{cantidad}</span>}
     </>
@@ -142,7 +143,7 @@ function Listas({ notas, marcar, tema, idioma }) {
           {notas.map((nota) => (
             <section key={nota.clave} style={{ paddingTop: 8 }}>
               <TituloDeNota>{nota.titulo}</TituloDeNota>
-              {nota.filas.map((fila, i) => <Linea key={fila.clave} fila={fila} raya={i > 0} marcar={marcar} tema={tema} />)}
+              {nota.filas.map((fila, i) => <Linea key={fila.clave} fila={fila} raya={i > 0} marcar={marcar} tema={tema} idioma={idioma} />)}
             </section>
           ))}
         </div>

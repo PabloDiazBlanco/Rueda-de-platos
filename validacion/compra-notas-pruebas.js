@@ -21,6 +21,12 @@ const casosDeLasNotas = [
     const { enLaNevera, acabadas } = separarAcabadas([nota("carne", "pollo+ pavo"), nota("fruta", "pera+"), nota("pan", "barra")]);
     return { nevera: enTexto(enLaNevera), listas: enTexto(acabadas) };
   }, { nevera: "carne[pavo pollo+] pan[barra]", listas: "fruta[pera+]" }),
+  // Patata: comprada para la semana 1, y en la 2 hace falta más.
+  caso("Lo tachado que no llega no está hecho: se queda arriba, su nota no se va a «Listas» y cuenta como que queda", () => {
+    const notas = [{ clave: "n", filas: [fila("arroz+"), { ...fila("patata+"), falta: "500 g" }] }];
+    const { enLaNevera, acabadas } = separarAcabadas(notas);
+    return { nevera: enTexto(enLaNevera), listas: enTexto(acabadas), quedan: cuentaDeLaCompra(notas).quedan };
+  }, { nevera: "n[patata+ arroz+]", listas: "", quedan: 1 }),
   // Es por donde se apunta: acabada, lo suyo se va y ella se queda. Vacía, no es que esté acabada.
   caso("«Limpieza y casa» no se va nunca, ni acabada ni vacía", () => {
     const con = (filas) => separarAcabadas([nota("limpieza", filas, { fija: true })]);
@@ -44,8 +50,8 @@ const casosDeLasNotas = [
   }, { dos: "AE | BCDF", una: "ABCDEF", empate: "XZ | Y", ninguna: " | " }),
   caso("Lo del paréntesis final va aparte; uno en medio o un nombre que es todo paréntesis, no", () => {
     const ver = (x) => { const { principal, resto } = partirNombre(x); return `${principal}~${resto}`; };
-    return [ver("Arroz basmati (crudo, Hacendado)"), ver("Lechuga"), ver("Pan (molde) integral"), ver("(sin nombre)"), ver("")].join(" · ");
-  }, "Arroz basmati~(crudo, Hacendado) · Lechuga~null · Pan (molde) integral~null · (sin nombre)~null · ~null"),
+    return [ver("Arroz basmati (crudo, Hacendado)"), ver("Lechuga"), ver("Pan (molde) integral"), ver("Yogur (0%) natural (Hacendado)"), ver("(sin nombre)"), ver("")].join(" · ");
+  }, "Arroz basmati~(crudo, Hacendado) · Lechuga~null · Pan (molde) integral~null · Yogur (0%) natural~(Hacendado) · (sin nombre)~null · ~null"),
 ];
 
 // ---------- De qué es cada nota ----------
@@ -76,6 +82,19 @@ const casosDeQueEsCadaNota = [
     notas: "Proteínas: Pollo, 1.3 kg; Huevo, 396 g, tachada | Hidratos: Arroz, 300 g, necesitas 500 g · tienes 200 g | Verduras: Tomate | Sin categoría: Raro, 10 g",
     enCasa: "Lenteja, necesitas 60 g · tienes 900 g | Lechuga, lo tienes",
   }),
+  // Compradas 1.000 g de cada una. Patata: hacen falta 1.500 y siguen los 1.000, faltan 500. Arroz: hacen falta 800, llega. Pan: hacen falta 648, pero de
+  // los 1.000 solo quedan 48, faltan 600. Avena: 400 y quedan 399, el redondeo. Fruta, sin cantidad: no se sabe. Lo que se comparte, solo lo que falta.
+  caso("De lo tachado se dice cuánto falta todavía, mirando lo que hay de verdad en la despensa, y es lo que se comparte", async () => {
+    const { comidaDelCompleto } = await deQueSon();
+    const { documentoDeLaCompra } = await traer("ui/menu/lista-compra-piezas.jsx");
+    const comprada = (foodId, necesito, resto) => ({ key: foodId, foodId, nombre: foodId, categoria: "panes", necesito, tengo: 0, comprar: necesito, comprado: true, compra: { delta: 1000 }, ...resto });
+    const filas = [comprada("patata", 1500), comprada("arroz", 800), comprada("pan", 648), comprada("avena", 400), comprada("fruta", true, { sinCantidad: true, compra: {} })];
+    const gramos = { patata: 1000, arroz: 1000, pan: 48, avena: 399 };
+    const items = [...Object.keys(gramos).map((foodId) => ({ id: foodId, foodId, gramos: gramos[foodId] })), { id: "fruta", foodId: "fruta", tengo: true }];
+    const { notas } = comidaDelCompleto({ ...despensaCon(true), despensa: { items }, listaNeta: () => filas }, 2, "es");
+    const { lineas } = documentoDeLaCompra({ notas, fecha: {}, alcance: 2, idioma: "es" }).secciones[0];
+    return { falta: notas[0].filas.map((f) => `${f.nombre} ${f.falta}`).join(", "), compartido: lineas.map((l) => `${l.texto} ${l.detalle}`).join(", ") };
+  }, { falta: "patata 500 g, arroz null, pan 600 g, avena null, fruta null", compartido: "patata 500 g, pan 600 g" }),
   caso("Confirmado, tocar lo pendiente lo compra y lo comprado lo quita; sin confirmar, no se toca nada", async () => {
     const { comidaDelCompleto } = await deQueSon();
     const hechas = [];

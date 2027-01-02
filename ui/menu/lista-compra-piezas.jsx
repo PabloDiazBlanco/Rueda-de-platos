@@ -24,7 +24,7 @@ export function textoSinCompra(fecha, alcance, idioma) {
   return dias && dias.pasada ? t(idioma, "listaCompra.semanaPasada", { n: alcance }) : t(idioma, "listaCompra.todoEnCasa");
 }
 
-// Lo que se comparte: lo que no está tachado, con lo que hay que comprar de cada cosa.
+// Lo que se comparte: lo que queda, con lo que hay que comprar de cada cosa. De lo tachado que no llega, lo que falta.
 export function documentoDeLaCompra({ notas, fecha, alcance, idioma }) {
   const nombre = alcance === "todo" ? t(idioma, "listaCompra.cicloCompleto") : t(idioma, "menu.semana", { n: alcance });
   const fechas = fechasDeLaCompra(fecha, alcance, idioma);
@@ -33,7 +33,7 @@ export function documentoDeLaCompra({ notas, fecha, alcance, idioma }) {
     subtitulo: fechas ? `${nombre} · ${fechas}` : nombre,
     casillas: true,
     vacio: textoSinCompra(fecha, alcance, idioma),
-    secciones: notas.map((n) => ({ titulo: n.titulo, lineas: n.filas.filter((f) => !f.tachada).map((f) => ({ texto: f.nombre, detalle: f.cantidad || null })) })),
+    secciones: notas.map((n) => ({ titulo: n.titulo, lineas: n.filas.filter((f) => !f.tachada || f.falta).map((f) => ({ texto: f.nombre, detalle: f.falta || f.cantidad || null })) })),
   };
 }
 
@@ -64,14 +64,14 @@ export function SelectorAlcance({ alcance, setAlcance, fecha, idioma }) {
   );
 }
 
-// «Quedan 24 · 8 de 32» y su barra. Sin confirmar, solo cuántas hay: aún no se tacha.
+// «Quedan 24 · 8 de 32» y su barra. Sin confirmar, solo cuántas quedan: lo del menú aún no se tacha.
 export function CuantoQueda({ cuenta: { quedan, hechas, total }, confirmado, idioma }) {
   const letra = { fontFamily: FUENTE_TEXTO, fontSize: 13, color: "var(--ink)" };
-  if (!confirmado) return <p style={{ ...letra, margin: "0 0 10px", fontWeight: 700 }}>{t(idioma, "listaCompra.resumenProvisional", { total })}</p>;
+  if (!confirmado) return <p style={{ ...letra, margin: "0 0 10px", fontWeight: 700 }}>{t(idioma, "listaCompra.resumenProvisional", { total: quedan })}</p>;
   return (
     <div style={{ ...letra, marginBottom: 12 }}>
       <div style={{ display: "flex", justifyContent: "space-between", gap: 10, marginBottom: 7 }}>
-        <span style={{ fontWeight: 700 }}>{quedan ? t(idioma, "compra.quedan", { n: quedan }) : t(idioma, "compra.todoListo")}</span>
+        <span style={{ fontWeight: 700 }}>{quedan ? t(idioma, quedan === 1 ? "compra.quedan.una" : "compra.quedan", { n: quedan }) : t(idioma, "compra.todoListo")}</span>
         <span style={{ color: "var(--ink-soft)" }}>{t(idioma, "compra.llevas", { hechas, total })}</span>
       </div>
       <div aria-hidden="true" style={{ height: 7, borderRadius: 4, background: "var(--line)", overflow: "hidden" }}>

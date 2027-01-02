@@ -370,6 +370,8 @@ export default {
   "compra.cualMenu": "De quin menú?",
   "compra.todo": "Tot",
   "compra.quedan": "En queden {n}",
+  "compra.quedan.una": "En queda {n}",
+  "compra.aunFaltan": "encara en falten {n}",
   "compra.todoListo": "Tot llest",
   "compra.llevas": "{hechas} de {total}",
   "compra.sinConfirmar.titulo": "Aquest menú està sense confirmar",

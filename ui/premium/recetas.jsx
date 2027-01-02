@@ -33,59 +33,60 @@ function Receta({ receta, abierta, onAlternar, data, onGuardar, idioma }) {
   const conDibujo = receta.ingredientes.filter((i) => !i.comprar && i.id && getFood(data, i.id));
   const aComprar = receta.ingredientes.filter((i) => i.comprar).map((i) => i.nombre.toLocaleLowerCase(idioma));
   const Flecha = abierta ? ChevronUp : ChevronDown;
-  const nombre = (
-    <h3 style={{ margin: 0, fontFamily: FUENTE_TITULOS, fontWeight: 400, fontSize: abierta ? 23 : 17.5, lineHeight: 1.2, color: "var(--green-dark)", overflowWrap: "anywhere" }}>
-      <button type="button" aria-expanded={abierta} aria-describedby={abierta ? undefined : id} onClick={onAlternar} style={{ padding: 0, border: "none", background: "none", font: "inherit", color: "inherit", textAlign: "left", cursor: "pointer" }}>
-        {receta.nombre}
-        {/* Se toca en toda la tarjeta plegada; abierta, en la tabla y el nombre. */}
-        <span style={{ position: "absolute", inset: abierta ? "0 0 auto" : 0, height: abierta ? 124 : undefined }} />
-      </button>
-    </h3>
-  );
-  if (!abierta) {
-    return (
-      <article style={{ ...TARJETA, display: "flex", alignItems: "center", gap: 12, minHeight: 62, padding: "13px 15px", boxSizing: "border-box" }}>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          {nombre}
-          <div id={id} style={{ marginTop: 2, fontSize: 12.5, lineHeight: 1.35, color: "var(--ink-soft)" }}>
-            {aComprar.length ? t(idioma, "queCocino.comprarEsto", { que: aComprar.join(", ") }) : t(idioma, "queCocino.sinComprar")}
-          </div>
-        </div>
-        <span aria-hidden="true" style={{ display: "flex", flexShrink: 0, gap: 2 }}>{conDibujo.slice(0, 2).map((i, k) => <DibujoDeAlimento key={k} food={getFood(data, i.id)} tamano={29} />)}</span>
-        <Flecha size={16} color="var(--ink-soft)" aria-hidden="true" style={{ flexShrink: 0 }} />
-      </article>
-    );
-  }
   const composicion = composicionDe(receta, data);
+  // El nombre está siempre en el mismo sitio del árbol, abierta o plegada: si fuera otro botón, al tocarlo se perdería el foco.
   return (
     <article style={TARJETA}>
-      <div aria-hidden="true" style={{ display: "flex", justifyContent: "center", gap: 7, minHeight: 60, padding: "13px 14px 11px", borderBottom: `5px solid ${tema.tablaCanto}`, background: tema.tabla }}>
-        {conDibujo.slice(0, 4).map((i, k) => <DibujoDeAlimento key={k} food={getFood(data, i.id)} tamano={60} />)}
-      </div>
-      <div style={{ padding: "15px 17px 17px" }}>
-        <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
-          <div style={{ flex: 1, minWidth: 0 }}>{nombre}</div>
-          <Flecha size={18} color="var(--ink-soft)" aria-hidden="true" style={{ flexShrink: 0, marginTop: 6 }} />
+      {abierta && (
+        <div aria-hidden="true" style={{ display: "flex", justifyContent: "center", gap: 7, minHeight: 60, padding: "13px 14px 11px", borderBottom: `5px solid ${tema.tablaCanto}`, background: tema.tabla }}>
+          {conDibujo.slice(0, 4).map((i, k) => <DibujoDeAlimento key={k} food={getFood(data, i.id)} tamano={60} />)}
         </div>
-        {receta.porque && <p style={{ margin: "6px 0 0", fontSize: 13.5, lineHeight: 1.4, color: "var(--ink-soft)" }}>{receta.porque}</p>}
-        <ul aria-label={t(idioma, "queCocino.ingredientes")} style={{ display: "flex", flexWrap: "wrap", rowGap: 10, margin: "13px -6px 10px", padding: 0, listStyle: "none" }}>
-          {receta.ingredientes.map((ing, k) => <Ingrediente key={k} ing={ing} food={ing.id && getFood(data, ing.id)} tema={tema} idioma={idioma} />)}
-        </ul>
-        <ol aria-label={t(idioma, "queCocino.pasos")} style={{ margin: 0, padding: 0, listStyle: "none" }}>
-          {receta.pasos.map((paso, k) => (
-            <li key={k} style={{ display: "flex", alignItems: "flex-start", gap: 11, padding: "7px 0", fontSize: 14, lineHeight: 1.4, color: "var(--ink)" }}>
-              <span aria-hidden="true" style={{ display: "grid", placeItems: "center", flexShrink: 0, minWidth: 24, height: 24, borderRadius: 12, background: "var(--green-soft)", color: "var(--green-dark)", fontSize: 12.5, fontWeight: 700 }}>{k + 1}</span>
-              <span style={{ flex: 1, minWidth: 0, paddingTop: 2, overflowWrap: "anywhere" }}>{paso}</span>
-            </li>
-          ))}
-        </ol>
-        {composicion.length > 0 && (
-          <BotonSecundario relleno onClick={() => onGuardar({ nombre: receta.nombre, composicion })} style={{ width: "100%", marginTop: 11, borderRadius: 14, fontSize: 14 }}>
-            {t(idioma, "suggestMeals.guardarComoCerrado")}
-          </BotonSecundario>
-        )}
+      )}
+      <div style={{ display: "flex", alignItems: abierta ? "flex-start" : "center", gap: 12, minHeight: abierta ? undefined : 62, boxSizing: "border-box", padding: abierta ? "15px 17px 0" : "13px 15px" }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <h3 style={{ margin: 0, fontFamily: FUENTE_TITULOS, fontWeight: 400, fontSize: abierta ? 23 : 17.5, lineHeight: 1.2, color: "var(--green-dark)", overflowWrap: "anywhere" }}>
+            <button type="button" aria-expanded={abierta} aria-describedby={abierta ? undefined : id} onClick={onAlternar} style={{ padding: 0, border: "none", background: "none", font: "inherit", color: "inherit", textAlign: "left", cursor: "pointer" }}>
+              {receta.nombre}
+              {/* Se toca en toda la tarjeta plegada; abierta, en la tabla y el nombre. */}
+              <span style={{ position: "absolute", inset: abierta ? "0 0 auto" : 0, height: abierta ? 124 : undefined }} />
+            </button>
+          </h3>
+          {!abierta && (
+            <div id={id} style={{ marginTop: 2, fontSize: 12.5, lineHeight: 1.35, color: "var(--ink-soft)" }}>
+              {aComprar.length ? t(idioma, "queCocino.comprarEsto", { que: aComprar.join(", ") }) : t(idioma, "queCocino.sinComprar")}
+            </div>
+          )}
+        </div>
+        {!abierta && <span aria-hidden="true" style={{ display: "flex", flexShrink: 0, gap: 2 }}>{conDibujo.slice(0, 2).map((i, k) => <DibujoDeAlimento key={k} food={getFood(data, i.id)} tamano={29} />)}</span>}
+        <Flecha size={abierta ? 18 : 16} color="var(--ink-soft)" aria-hidden="true" style={{ flexShrink: 0, marginTop: abierta ? 6 : 0 }} />
       </div>
+      {abierta && <PorDentro receta={receta} composicion={composicion} data={data} onGuardar={onGuardar} tema={tema} idioma={idioma} />}
     </article>
+  );
+}
+
+// Lo de una idea abierta: por qué, sus ingredientes dibujados, los pasos y, si se puede, guardarla.
+function PorDentro({ receta, composicion, data, onGuardar, tema, idioma }) {
+  return (
+    <div style={{ padding: "0 17px 17px" }}>
+      {receta.porque && <p style={{ margin: "6px 0 0", fontSize: 13.5, lineHeight: 1.4, color: "var(--ink-soft)" }}>{receta.porque}</p>}
+      <ul aria-label={t(idioma, "queCocino.ingredientes")} style={{ display: "flex", flexWrap: "wrap", rowGap: 10, margin: "13px -6px 10px", padding: 0, listStyle: "none" }}>
+        {receta.ingredientes.map((ing, k) => <Ingrediente key={k} ing={ing} food={ing.id && getFood(data, ing.id)} tema={tema} idioma={idioma} />)}
+      </ul>
+      <ol aria-label={t(idioma, "queCocino.pasos")} style={{ margin: 0, padding: 0, listStyle: "none" }}>
+        {receta.pasos.map((paso, k) => (
+          <li key={k} style={{ display: "flex", alignItems: "flex-start", gap: 11, padding: "7px 0", fontSize: 14, lineHeight: 1.4, color: "var(--ink)" }}>
+            <span aria-hidden="true" style={{ display: "grid", placeItems: "center", flexShrink: 0, minWidth: 24, height: 24, borderRadius: 12, background: "var(--green-soft)", color: "var(--green-dark)", fontSize: 12.5, fontWeight: 700 }}>{k + 1}</span>
+            <span style={{ flex: 1, minWidth: 0, paddingTop: 2, overflowWrap: "anywhere" }}>{paso}</span>
+          </li>
+        ))}
+      </ol>
+      {composicion.length > 0 && (
+        <BotonSecundario relleno onClick={() => onGuardar({ nombre: receta.nombre, composicion })} style={{ width: "100%", marginTop: 11, borderRadius: 14, fontSize: 14 }}>
+          {t(idioma, "suggestMeals.guardarComoCerrado")}
+        </BotonSecundario>
+      )}
+    </div>
   );
 }
 

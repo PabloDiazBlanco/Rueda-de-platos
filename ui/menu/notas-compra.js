@@ -11,6 +11,7 @@
 // Ninguno cuenta los días anteriores a generar el menú: la regla, en logica/menu-fechas.js.
 import { calcularListaCompra } from "comida-calculo";
 import { cuentaDeLaCompra } from "compra-notas";
+import { stockAlimento } from "despensa";
 import { CATEGORIAS_ALIMENTOS } from "datos-iniciales";
 import { menuEnUso } from "menu-en-uso";
 import { huecosDeLaCompra, semanaAlAbrir } from "menu-fechas";
@@ -37,13 +38,22 @@ const porCarpetas = (carpetas, filas, claveDe) => carpetas
 const SIN_CATEGORIA = "__sin_categoria";
 const hayQueComprar = (f) => f.comprado || (f.sinCantidad ? f.comprar : f.comprar > 0);
 
+// Lo que falta de algo ya tachado, o null. Lo comprado para una semana sale tachado también en la otra, que puede pedir más. Se mira lo que hay de verdad en
+// la despensa y no lo que se compró, porque puede estar ya comido. Un gramo de menos es del redondeo, no que falte.
+function loQueFalta(f, despensa) {
+  if (!f.comprado || f.sinCantidad || !f.foodId) return null;
+  const falta = f.necesito - Math.round(stockAlimento(despensa, f.foodId).gramos);
+  return falta > 1 ? formatoCantidad(falta) : null;
+}
+
 // Lo de la derecha es lo que hay que comprar o, tachada, lo que se compró. La verdura y la fruta, sin cantidad. Lo que ya se tiene se dice solo cuando hay
-// algo: si no, comprar y necesitar son lo mismo.
+// algo: si no, comprar y necesitar son lo mismo. De lo tachado se dice cuánto falta todavía, si falta.
 function filaPorComprar(f, despensa, idioma) {
   const comprado = (f.compra && f.compra.delta) || f.comprar;
   return {
     clave: f.key, nombre: f.nombre, categoria: f.categoria, tachada: !!f.comprado,
     cantidad: f.sinCantidad ? null : formatoCantidad(f.comprado ? comprado : f.comprar),
+    falta: loQueFalta(f, despensa.despensa),
     debajo: !f.sinCantidad && !f.comprado && f.tengo > 0 ? necesitasTienes(f, idioma) : null,
     alternar: despensa.confirmado ? () => (f.comprado ? despensa.desComprar(f) : despensa.comprar(f)) : null,
   };

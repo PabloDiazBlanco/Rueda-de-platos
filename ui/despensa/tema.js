@@ -68,8 +68,8 @@ export const TEMAS_NEVERA = {
     cable: "#8a7a5c",
     // La compra pegada en la nevera (ui/menu/nevera-compra.jsx): la puerta, sus notas de papel y la esponja que sujeta la de «Limpieza y casa».
     cuerpoClaro: "#aadccf",
-    notas: ["#fffdf7", "#f8e9bd", "#e8f0d9", "#f7dfd3"],
-    notaCasa: "#d9e8f3",
+    notas: ["#fffdf7", "#f8e9bd", "#e8f0d9", "#fbe8df"],
+    notaCasa: "#e0edf6",
     lineaNota: "#8fb0a3",       // las rayas de la nota pequeña de la puerta
     rayaNota: "#26382e1a",
     sombraNota: "#26382e40",
