@@ -1,22 +1,28 @@
 // ---------- ui/peso/seguimiento.jsx ----------
-// Seguimiento de peso (premium): pesadas, ciclos, pausas, avisos y cierre de ciclo.
+// Peso (destino `perfil-peso`, premium): la báscula donde se escribe el peso de hoy, «Tus pesadas» y las filas que llevan a la progresión, a cada cuánto te
+// pesas y a pausar unos días. Mientras no acaba el plazo (las semanas elegidas) solo se enseña cuántas pesadas van, sin cifras ni gráfica, para no
+// fomentar la obsesión con el número del día. Al acabar, en el sitio de la báscula sale cómo ha ido el peso y un ajuste opcional.
+// En el código, ese plazo con sus pesadas es un «ciclo»; en la pantalla no se dice, para que nadie lo confunda con el del período.
 import React, { useState } from "react";
-import { DIAS_SEMANA_CORTO, DIAS_SUGERIDOS_PESO, PESO_FRECUENCIAS, PESO_DURACIONES, MOTIVOS_CAMBIO_PESO, RANGOS_PROGRESION, fechaISO, formatFechaCorta, esDiaSugeridoPeso, esCambioRadical, calcularTendenciaPeso, evaluarTendencia } from "peso";
+import { CalendarDays, LineChart, Pause } from "lucide-react";
+import { MOTIVOS_CAMBIO_PESO, fechaISO, formatFechaCorta, esDiaSugeridoPeso, esCambioRadical, calcularTendenciaPeso, evaluarTendencia, comoVaElCiclo } from "peso";
 import { t } from "i18n";
-import { ModalShell, Field, inputStyle, ModalBtn } from "../comun/modal.jsx";
+import { ModalShell, ModalBtn } from "../comun/modal.jsx";
 import { MacroPill } from "../comun/tarjetas.jsx";
+import { BotonPrincipal, BotonSecundario } from "../comun/botones.jsx";
+import { Circulo, FilaEntra, Grupo } from "../comun/filas.jsx";
+import { formatoNumero } from "../comun/numeros.js";
+import { useAMedias } from "../comun/a-medias.js";
+import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
+import { Columna, Tarjeta } from "../cuerpo/piezas.jsx";
+import { BANO } from "../cuerpo/tema.js";
 import { PesoLineChart, documentoSeguimiento } from "./grafica.jsx";
 import { Bascula } from "./bascula.jsx";
-import { BotonCompartir } from "../comun/compartir.jsx";
-import { FUENTE_TEXTO } from "../estilos.js";
-import { useAMedias } from "../comun/a-medias.js";
+import { HojaCadaCuanto, HojaPausa } from "./hojas.jsx";
+import { TusPesadas } from "./pesadas.jsx";
+import { CompartirAncho } from "./progresion.jsx";
 
-// DIAS_SEMANA_CORTO (logica/peso.js) ya viene abreviado en español ("Dom","Lun"...) — para
-// traducirlo reusamos las claves "dia.X" (nombre completo) ya existentes: primero se pasa a
-// nombre completo con este mapa, se traduce, y se vuelve a recortar a 3 letras.
-const DIA_CORTO_A_COMPLETO = {
-  Dom: "Domingo", Lun: "Lunes", Mar: "Martes", Mié: "Miércoles", Jue: "Jueves", Vie: "Viernes", Sáb: "Sábado",
-};
+const LETRA = { fontFamily: FUENTE_TEXTO, fontSize: 13, lineHeight: 1.5, color: "var(--ink-soft)" };
 
 function RecordatorioPesoModal({ onClose, idioma }) {
   return (
@@ -43,12 +49,14 @@ function PesoAnomaliaModal({ peso, onCancel, onConfirm, idioma }) {
         {MOTIVOS_CAMBIO_PESO.map((op) => (
           <button
             key={op}
+            type="button"
+            aria-pressed={motivo === op}
             onClick={() => setMotivo(op)}
             style={{
-              textAlign: "left", padding: "9px 11px", borderRadius: 8, border: "1px solid var(--line)",
-              background: motivo === op ? "var(--green-soft)" : "#fff",
+              textAlign: "left", minHeight: 44, padding: "9px 12px", borderRadius: 12, border: "1px solid var(--line)",
+              background: motivo === op ? "var(--green-soft)" : "var(--card)",
               color: motivo === op ? "var(--green-dark)" : "var(--ink)",
-              fontSize: 12.5, fontFamily: FUENTE_TEXTO, cursor: "pointer",
+              fontSize: 13.5, fontFamily: FUENTE_TEXTO, cursor: "pointer",
             }}
           >
             {t(idioma, "motivo." + op)}
@@ -78,393 +86,143 @@ export function NivelBadge({ nivel, idioma }) {
   return <MacroPill label="" value={t(idioma, meta.labelKey)} color={meta.color} bg={meta.bg} />;
 }
 
-// Vista de "Seguimiento de peso": mientras el ciclo está abierto, solo se enseña el progreso (cuántas
-// pesadas van, cuánto falta) sin cifras ni gráfica — para no fomentar la obsesión con el número del día.
-// Al llegar a la duración configurada, se enseña la tendencia real y una sugerencia de ajuste opcional.
-export function PesoView({ perfil, pesoTracking, onAddPeso, onUpdateConfig, onDismissReminder, onCerrarCiclo, onPausarCiclo, onReanudarCiclo, idioma }) {
-  const [pesoInput, setPesoInput] = useState("");
-  const [pendienteAnomalia, setPendienteAnomalia] = useState(null);
-  const [showConfig, setShowConfig] = useState(false);
-  const [showProgresion, setShowProgresion] = useState(false);
-  const [rangoProgresion, setRangoProgresion] = useState("3m");
-  const [aplicarKcalToggle, setAplicarKcalToggle] = useState(false);
-  const [actualizarPesoToggle, setActualizarPesoToggle] = useState(true);
-  const [pausando, setPausando] = useState(false);
-  const [motivoPausa, setMotivoPausa] = useState("");
-  useAMedias(!!pesoInput.trim() || !!motivoPausa.trim()); // el hueco del motivo, abierto y vacío, no es nada que perder
+// ---------- Las pausas ----------
+const CAJA_PAUSA = { ...LETRA, margin: "0 0 12px", padding: "11px 14px", borderRadius: 14, background: "var(--mustard-soft)", color: "var(--mustard-dark)" };
+const detalleDe = (pausa) => (pausa.motivo ? ` — "${pausa.motivo}"` : "");
 
-  const hoy = new Date();
-  const hoyISO = fechaISO(hoy);
-  const entradas = pesoTracking.entradas || [];
-  const historial = pesoTracking.historial || [];
-  const yaRegistradoHoy = entradas.some((e) => e.fecha === hoyISO);
-
-  // Mientras el ciclo esté pausado, esos días no cuentan para el cierre (se suman al plazo del
-  // ciclo, como si no hubieran pasado) y no se dispara el recordatorio de pesaje.
-  const pausas = pesoTracking.pausas || [];
-  const pausaActiva = pausas.find((p) => p.fin === null) || null;
-  const diasEntre = (isoInicio, isoFin) => Math.round((new Date(isoFin + "T00:00:00") - new Date(isoInicio + "T00:00:00")) / 86400000);
-  const totalDiasPausados = pausas.reduce((sum, p) => sum + diasEntre(p.inicio, p.fin || hoyISO), 0);
-
-  const diaSugerido = !pausaActiva && esDiaSugeridoPeso(pesoTracking.vecesSemana, hoy);
-  const [recordatorioAbierto, setRecordatorioAbierto] = useState(
-    diaSugerido && !yaRegistradoHoy && pesoTracking.recordatorioDescartadoFecha !== hoyISO
+function EnPausa({ pausa, onReanudar, idioma }) {
+  return (
+    <div style={{ ...CAJA_PAUSA, display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 12px" }}>
+      <span style={{ flex: "1 1 170px" }}>{t(idioma, "pesoView.cicloPausadoDesde", { fecha: formatFechaCorta(pausa.inicio, idioma), detalle: detalleDe(pausa) })}</span>
+      <BotonSecundario onClick={onReanudar} style={{ borderRadius: 12, background: "var(--card)", borderColor: "var(--mustard)", color: "var(--mustard-dark)" }}>{t(idioma, "pesoView.reanudar")}</BotonSecundario>
+    </div>
   );
+}
 
-  const cicloInicioDate = pesoTracking.cicloInicio ? new Date(pesoTracking.cicloInicio + "T00:00:00") : null;
-  const diasTranscurridos = cicloInicioDate ? Math.floor((hoy - cicloInicioDate) / 86400000) : 0;
-  const diasCiclo = pesoTracking.duracionSemanas * 7 + totalDiasPausados;
-  const cicloListoParaCierre = !!cicloInicioDate && diasTranscurridos >= diasCiclo && entradas.length >= 2;
-  const totalEsperado = pesoTracking.duracionSemanas * pesoTracking.vecesSemana;
+// ---------- Al acabar el plazo ----------
+function Casilla({ marcada, onCambio, titulo, ayuda, tono }) {
+  return (
+    <label style={{ display: "flex", alignItems: "flex-start", gap: 11, marginTop: 10, padding: "12px 14px", borderRadius: 14, border: `1px solid var(--${tono})`, background: `var(--${tono}-soft)`, color: `var(--${tono}-dark)`, fontFamily: FUENTE_TEXTO }}>
+      <input type="checkbox" checked={marcada} onChange={(e) => onCambio(e.target.checked)} style={{ flexShrink: 0, width: 20, height: 20, margin: 0, accentColor: `var(--${tono}-dark)` }} />
+      <span><b style={{ display: "block", fontSize: 13.5, lineHeight: 1.4 }}>{titulo}</b><span style={{ display: "block", marginTop: 3, fontSize: 12.5, lineHeight: 1.45 }}>{ayuda}</span></span>
+    </label>
+  );
+}
 
-  function confirmarPausa() {
-    onPausarCiclo(motivoPausa.trim());
-    setPausando(false);
-    setMotivoPausa("");
-  }
-
-  function intentarGuardar() {
-    const peso = Number(pesoInput.replace(",", "."));
-    if (!peso || peso <= 0) return;
-    if (esCambioRadical(peso, entradas, hoyISO)) {
-      setPendienteAnomalia({ peso });
-      return;
-    }
-    onAddPeso(peso, false, "");
-    setPesoInput("");
-  }
-
-  const tendencia = cicloListoParaCierre ? calcularTendenciaPeso(entradas) : null;
-  const evaluacion = tendencia ? evaluarTendencia(tendencia.pctSemana, perfil?.objetivo, idioma) : null;
+// Lo que cambia el cierre en el perfil, cada cosa con su casilla: el peso viene marcado, y las calorías no, que es un consejo.
+function ComoHaIdo({ entradas, tendencia, perfil, onCerrarCiclo, idioma }) {
+  const [aplicarKcal, setAplicarKcal] = useState(false);
+  const [actualizarPeso, setActualizarPeso] = useState(true);
+  const evaluacion = evaluarTendencia(tendencia.pctSemana, perfil?.objetivo, idioma);
   const ultimaNormal = [...entradas].reverse().find((e) => !e.atipico);
   const hayCambios = evaluacion && evaluacion.sugerenciaKcal !== 0 && perfil?.objetivo && perfil.objetivo !== "mantenimiento";
-
-  const rangoDias = (RANGOS_PROGRESION.find((r) => r.key === rangoProgresion) || RANGOS_PROGRESION[0]).dias;
-  const historialFiltrado = historial.filter((e) => {
-    if (rangoDias === Infinity) return true;
-    return (hoy - new Date(e.fecha + "T00:00:00")) / 86400000 <= rangoDias;
-  });
-
   return (
-    <div style={{ maxWidth: 480 }}>
-      {/* Es salud y no una explicación más: va siempre escrito, y no en la nota que se quita con la × (documentacion/navegacion.md, «Las explicaciones»). */}
-      <p style={{ margin: "0 0 16px", fontFamily: FUENTE_TEXTO, fontSize: 13, lineHeight: 1.5, color: "var(--ink-soft)" }}>{t(idioma, "pesoView.hastaElCierre")}</p>
-
-      {recordatorioAbierto && (
-        <RecordatorioPesoModal onClose={() => { setRecordatorioAbierto(false); onDismissReminder(); }} idioma={idioma} />
-      )}
-
-      {pendienteAnomalia && (
-        <PesoAnomaliaModal
-          peso={pendienteAnomalia.peso}
-          onCancel={() => setPendienteAnomalia(null)}
-          onConfirm={(atipico, motivo) => {
-            onAddPeso(pendienteAnomalia.peso, atipico, motivo);
-            setPendienteAnomalia(null);
-            setPesoInput("");
-          }}
-          idioma={idioma}
-        />
-      )}
-
-      {cicloListoParaCierre ? (
-        <div style={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 12, padding: "18px 18px 20px", marginBottom: 16 }}>
-          <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 13.5, fontWeight: 700, color: "var(--ink)", marginBottom: 10 }}>
-            {t(idioma, "pesoView.cicloTerminado", { n: entradas.length })}
-          </div>
-
-          {pausas.length > 0 && (
-            <div style={{ background: "var(--mustard-soft)", borderRadius: 8, padding: "9px 11px", marginBottom: 12 }}>
-              {pausas.map((p, i) => (
-                <div key={i} style={{ fontFamily: FUENTE_TEXTO, fontSize: 11.5, color: "var(--mustard-dark)", lineHeight: 1.5 }}>
-                  {t(idioma, "pesoView.pausadoDelAl", {
-                    inicio: formatFechaCorta(p.inicio, idioma),
-                    fin: formatFechaCorta(p.fin || hoyISO, idioma),
-                    detalle: p.motivo ? ` — "${p.motivo}"` : "",
-                  })}
-                </div>
-              ))}
-            </div>
-          )}
-
-          {tendencia ? (
-            <>
-              <PesoLineChart entradas={entradas} tendencia={tendencia} idioma={idioma} />
-              <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
-                <span style={{ fontFamily: FUENTE_TEXTO, fontSize: 20, fontWeight: 700, color: "var(--green-dark)" }}>
-                  {t(idioma, "pesoView.pctSemana", { signo: tendencia.pctSemana > 0 ? "+" : "", pct: tendencia.pctSemana.toFixed(2) })}
-                </span>
-                {evaluacion && <NivelBadge nivel={evaluacion.nivel} idioma={idioma} />}
-              </div>
-              {/* La valoración nunca va sin decir que es orientativa: aquí se juzga el ritmo y, debajo, se ofrece cambiar las calorías. */}
-              {evaluacion && (
-                <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 12.5, color: "var(--ink-soft)", lineHeight: 1.55, marginTop: 10 }}>
-                  <p style={{ margin: 0 }}>{evaluacion.mensaje}</p>
-                  <p style={{ margin: "6px 0 0" }}>{t(idioma, "pesoView.valoracionOrientativa")}</p>
-                </div>
-              )}
-
-              {ultimaNormal && (
-                <label style={{ display: "flex", alignItems: "flex-start", gap: 9, background: "var(--green-soft)", border: "1px solid var(--green)", borderRadius: 9, padding: "11px 13px", marginTop: 12, cursor: "pointer" }}>
-                  <input type="checkbox" checked={actualizarPesoToggle} onChange={(e) => setActualizarPesoToggle(e.target.checked)} style={{ marginTop: 2 }} />
-                  <span>
-                    <span style={{ display: "block", fontFamily: FUENTE_TEXTO, fontSize: 12.5, color: "var(--green-dark)", fontWeight: 700 }}>
-                      {t(idioma, "pesoView.actualizarPesoPerfil", { kg: ultimaNormal.peso })}
-                    </span>
-                    <span style={{ display: "block", fontFamily: FUENTE_TEXTO, fontSize: 11.5, color: "var(--green-dark)", marginTop: 2 }}>
-                      {t(idioma, "pesoView.actualizarPesoExplicacion", { kg: perfil?.peso })}
-                    </span>
-                  </span>
-                </label>
-              )}
-
-              {hayCambios && (
-                <label style={{ display: "flex", alignItems: "flex-start", gap: 9, background: "var(--mustard-soft)", border: "1px solid var(--mustard)", borderRadius: 9, padding: "11px 13px", marginTop: 10, cursor: "pointer" }}>
-                  <input type="checkbox" checked={aplicarKcalToggle} onChange={(e) => setAplicarKcalToggle(e.target.checked)} style={{ marginTop: 2 }} />
-                  <span>
-                    <span style={{ display: "block", fontFamily: FUENTE_TEXTO, fontSize: 12.5, color: "var(--mustard-dark)", fontWeight: 700 }}>
-                      {t(idioma, "pesoView.aplicarAjuste", { signo: evaluacion.sugerenciaKcal > 0 ? "+" : "", kcal: evaluacion.sugerenciaKcal })}
-                    </span>
-                    <span style={{ display: "block", fontFamily: FUENTE_TEXTO, fontSize: 11.5, color: "var(--mustard-dark)", marginTop: 2 }}>
-                      {t(idioma, "pesoView.noCambiaEtapa", { etapa: t(idioma, "objetivoEtapa." + perfil.objetivo) })}
-                    </span>
-                  </span>
-                </label>
-              )}
-
-              <div style={{ marginTop: 14, display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
-                <ModalBtn
-                  variant="solid"
-                  onClick={() => onCerrarCiclo({ aplicarKcal: aplicarKcalToggle, actualizarPeso: actualizarPesoToggle })}
-                >
-                  {t(idioma, "pesoView.cerrarCiclo")}
-                </ModalBtn>
-                {/* Compartir el cierre como texto o imagen (antes, un PDF con window.print). */}
-                <BotonCompartir
-                  construirDocumento={(formato) => documentoSeguimiento(entradas, tendencia, t(idioma, "pesoView.cicloCerradoHoyTitulo"), idioma, formato)}
-                  nombreArchivo="seguimiento-peso.png"
-                  idioma={idioma}
-                />
-              </div>
-            </>
-          ) : (
-            <>
-              <p style={{ fontFamily: FUENTE_TEXTO, fontSize: 12.5, color: "var(--ink-soft)", lineHeight: 1.55 }}>
-                {t(idioma, "pesoView.sinPesadasSuficientes")}
-              </p>
-              <ModalBtn variant="solid" onClick={() => onCerrarCiclo({ aplicarKcal: false, actualizarPeso: false })}>{t(idioma, "pesoView.empezarSiguienteCiclo")}</ModalBtn>
-            </>
-          )}
-        </div>
-      ) : (
-        <div style={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 12, padding: "18px 18px 20px", marginBottom: 16 }}>
-          {/* El peso se escribe en la lupa de la báscula (ui/peso/bascula.jsx, 26-oct-2026). */}
-          <Field label={yaRegistradoHoy ? t(idioma, "pesoView.corregirPesoHoy") : t(idioma, "pesoView.pesoDeHoy")}>
-            <Bascula
-              valor={pesoInput}
-              onCambiar={setPesoInput}
-              onEnter={intentarGuardar}
-              pesoPerfil={perfil?.peso}
-              idioma={idioma}
-              etiqueta={yaRegistradoHoy ? t(idioma, "pesoView.corregirPesoHoy") : t(idioma, "pesoView.pesoDeHoy")}
-            />
-            <button
-              onClick={intentarGuardar}
-              style={{ display: "block", width: "100%", maxWidth: 280, margin: "10px auto 0", minHeight: 44, background: "var(--green)", color: "#fff", border: "none", borderRadius: 9, padding: "0 16px", fontSize: 14, fontWeight: 700, fontFamily: FUENTE_TEXTO, cursor: "pointer" }}
-            >
-              {t(idioma, "pesoView.guardar")}
-            </button>
-          </Field>
-
-          <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 12, color: "var(--ink-soft)", marginTop: 4 }}>
-            {cicloInicioDate ? (
-              t(idioma, "pesoView.cicloEnCurso", { n: entradas.length, total: totalEsperado, dias: Math.max(0, diasCiclo - diasTranscurridos) })
-            ) : (
-              t(idioma, "pesoView.primeraPesada", { n: pesoTracking.duracionSemanas })
-            )}
-          </div>
-
-          {cicloInicioDate && (
-            pausaActiva ? (
-              <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 10, background: "var(--mustard-soft)", borderRadius: 8, padding: "9px 11px", marginTop: 8 }}>
-                <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 11.5, color: "var(--mustard-dark)", lineHeight: 1.5 }}>
-                  {t(idioma, "pesoView.cicloPausadoDesde", {
-                    fecha: formatFechaCorta(pausaActiva.inicio, idioma),
-                    detalle: pausaActiva.motivo ? ` — "${pausaActiva.motivo}"` : "",
-                  })}
-                </div>
-                <button
-                  onClick={onReanudarCiclo}
-                  style={{
-                    fontFamily: FUENTE_TEXTO, fontSize: 11.5, fontWeight: 700,
-                    color: "var(--mustard-dark)", background: "#fff", border: "1px solid var(--mustard)",
-                    borderRadius: 7, padding: "5px 10px", flexShrink: 0, cursor: "pointer",
-                  }}
-                >
-                  {t(idioma, "pesoView.reanudar")}
-                </button>
-              </div>
-            ) : pausando ? (
-              <div style={{ marginTop: 8, display: "flex", gap: 6, flexWrap: "wrap" }}>
-                <input
-                  value={motivoPausa}
-                  onChange={(e) => setMotivoPausa(e.target.value)}
-                  placeholder={t(idioma, "pesoView.motivoPlaceholder")}
-                  style={{ ...inputStyle, flex: "1 1 160px" }}
-                />
-                <ModalBtn variant="solid" onClick={confirmarPausa}>{t(idioma, "pesoView.pausarCiclo")}</ModalBtn>
-                <ModalBtn variant="ghost" onClick={() => { setPausando(false); setMotivoPausa(""); }}>{t(idioma, "pesoView.cancelar")}</ModalBtn>
-              </div>
-            ) : (
-              <button
-                onClick={() => setPausando(true)}
-                style={{
-                  fontFamily: FUENTE_TEXTO, fontSize: 11.5, fontWeight: 700,
-                  color: "var(--ink-soft)", background: "none", border: "none", padding: 0,
-                  marginTop: 6, cursor: "pointer",
-                }}
-              >
-                {t(idioma, "pesoView.pausarCicloToggle")}
-              </button>
-            )
-          )}
-
-          {entradas.length > 0 && (
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 12 }}>
-              {entradas.map((e) => (
-                <span
-                  key={e.id}
-                  title={e.atipico ? t(idioma, "pesoView.marcadaAtipica", { detalle: e.motivo ? `: ${t(idioma, "motivo." + e.motivo)}` : "" }) : t(idioma, "pesoView.registrada")}
-                  style={{
-                    fontFamily: FUENTE_TEXTO, fontSize: 10.5, fontWeight: 700,
-                    padding: "3px 8px", borderRadius: 20,
-                    color: e.atipico ? "var(--mustard-dark)" : "var(--green-dark)",
-                    background: e.atipico ? "var(--mustard-soft)" : "var(--green-soft)",
-                  }}
-                >
-                  {formatFechaCorta(e.fecha, idioma)} {e.atipico ? "⚠" : "✓"}
-                </span>
-              ))}
-            </div>
-          )}
+    <>
+      <PesoLineChart entradas={entradas} tendencia={tendencia} idioma={idioma} />
+      <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 12, flexWrap: "wrap" }}>
+        <span style={{ fontFamily: FUENTE_TITULOS, fontSize: 25, color: "var(--green-dark)" }}>{t(idioma, "pesoView.pctSemana", { signo: tendencia.pctSemana > 0 ? "+" : "", pct: tendencia.pctSemana.toFixed(2) })}</span>
+        {evaluacion && <NivelBadge nivel={evaluacion.nivel} idioma={idioma} />}
+      </div>
+      {/* La valoración nunca va sin decir que es orientativa: aquí se juzga el ritmo y, debajo, se ofrece cambiar las calorías. */}
+      {evaluacion && (
+        <div style={{ ...LETRA, marginTop: 10 }}>
+          <p style={{ margin: 0 }}>{evaluacion.mensaje}</p>
+          <p style={{ margin: "6px 0 0" }}>{t(idioma, "pesoView.valoracionOrientativa")}</p>
         </div>
       )}
+      {ultimaNormal && (
+        <Casilla tono="green" marcada={actualizarPeso} onCambio={setActualizarPeso} titulo={t(idioma, "pesoView.actualizarPesoPerfil", { kg: formatoNumero(ultimaNormal.peso, idioma) })} ayuda={t(idioma, "pesoView.actualizarPesoExplicacion", { kg: formatoNumero(perfil?.peso, idioma) })} />
+      )}
+      {hayCambios && (
+        <Casilla tono="mustard" marcada={aplicarKcal} onCambio={setAplicarKcal} titulo={t(idioma, "pesoView.aplicarAjuste", { signo: evaluacion.sugerenciaKcal > 0 ? "+" : "", kcal: evaluacion.sugerenciaKcal })} ayuda={t(idioma, "pesoView.noCambiaEtapa", { etapa: t(idioma, "objetivoEtapa." + perfil.objetivo) })} />
+      )}
+      <BotonPrincipal onClick={() => onCerrarCiclo({ aplicarKcal, actualizarPeso })} style={{ margin: "16px 0 10px", borderRadius: 14 }}>{t(idioma, "pesoView.cerrarCiclo")}</BotonPrincipal>
+      <CompartirAncho construirDocumento={(formato) => documentoSeguimiento(entradas, tendencia, t(idioma, "pesoView.cicloCerradoHoyTitulo"), idioma, formato)} nombreArchivo="seguimiento-peso.png" idioma={idioma} />
+    </>
+  );
+}
 
-      <button
-        onClick={() => setShowConfig((v) => !v)}
-        style={{
-          background: "none", border: "none", cursor: "pointer", padding: 0, marginRight: 16, marginBottom: 10,
-          fontFamily: FUENTE_TEXTO, fontSize: 12, fontWeight: 700, color: "var(--ink-soft)",
-        }}
-      >
-        {showConfig ? t(idioma, "pesoView.ocultarAjustes") : t(idioma, "pesoView.verAjustes")}
-      </button>
-
-      {showConfig && (
-        <div style={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 12, padding: "16px 16px 18px" }}>
-          <Field label={t(idioma, "pesoView.vecesPorSemana")}>
-            <div style={{ display: "flex", gap: 8 }}>
-              {PESO_FRECUENCIAS.map((v) => (
-                <button
-                  key={v}
-                  disabled={!!cicloInicioDate}
-                  onClick={() => onUpdateConfig({ vecesSemana: v })}
-                  style={{
-                    flex: 1, padding: "8px 10px", borderRadius: 8, border: "1px solid var(--line)",
-                    background: pesoTracking.vecesSemana === v ? "var(--green-dark)" : "#fff",
-                    color: pesoTracking.vecesSemana === v ? "#fff" : "var(--ink)",
-                    fontFamily: FUENTE_TEXTO, fontSize: 13, fontWeight: 700,
-                    cursor: cicloInicioDate ? "default" : "pointer", opacity: cicloInicioDate ? 0.6 : 1,
-                  }}
-                >
-                  {v}x
-                </button>
-              ))}
-            </div>
-            <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 11, color: "var(--ink-soft)", marginTop: 6 }}>
-              {t(idioma, "pesoView.diasSugeridos", {
-                lista: (DIAS_SUGERIDOS_PESO[pesoTracking.vecesSemana] || [])
-                  .map((d) => t(idioma, "menu.diaCorto." + DIA_CORTO_A_COMPLETO[DIAS_SEMANA_CORTO[d]]))
-                  .join(", "),
-              })}
-            </div>
-          </Field>
-          <Field label={t(idioma, "pesoView.duracionCiclo")}>
-            <div style={{ display: "flex", gap: 8 }}>
-              {PESO_DURACIONES.map((v) => (
-                <button
-                  key={v}
-                  disabled={!!cicloInicioDate}
-                  onClick={() => onUpdateConfig({ duracionSemanas: v })}
-                  style={{
-                    flex: 1, padding: "8px 10px", borderRadius: 8, border: "1px solid var(--line)",
-                    background: pesoTracking.duracionSemanas === v ? "var(--green-dark)" : "#fff",
-                    color: pesoTracking.duracionSemanas === v ? "#fff" : "var(--ink)",
-                    fontFamily: FUENTE_TEXTO, fontSize: 13, fontWeight: 700,
-                    cursor: cicloInicioDate ? "default" : "pointer", opacity: cicloInicioDate ? 0.6 : 1,
-                  }}
-                >
-                  {t(idioma, "pesoView.semanaAbrev", { n: v })}
-                </button>
-              ))}
-            </div>
-          </Field>
-          {cicloInicioDate && (
-            <div style={{ fontFamily: FUENTE_TEXTO, fontSize: 11, color: "var(--ink-soft)" }}>
-              {t(idioma, "pesoView.noCambiarConCicloAbierto")}
-            </div>
-          )}
+function Cierre({ entradas, pausas, hoy, perfil, onCerrarCiclo, idioma }) {
+  const tendencia = calcularTendenciaPeso(entradas);
+  return (
+    <Tarjeta titulo={t(idioma, "pesoView.cicloCerradoHoyTitulo")} frase={t(idioma, "pesoView.cicloTerminado", { n: entradas.length })}>
+      {pausas.length > 0 && (
+        <div style={CAJA_PAUSA}>
+          {pausas.map((p, i) => <div key={i}>{t(idioma, "pesoView.pausadoDelAl", { inicio: formatFechaCorta(p.inicio, idioma), fin: formatFechaCorta(p.fin || hoy, idioma), detalle: detalleDe(p) })}</div>)}
         </div>
       )}
-
-      <button
-        onClick={() => setShowProgresion((v) => !v)}
-        style={{
-          background: "none", border: "none", cursor: "pointer", padding: 0, marginTop: 10, marginBottom: 10,
-          fontFamily: FUENTE_TEXTO, fontSize: 12, fontWeight: 700, color: "var(--ink-soft)",
-        }}
-      >
-        {showProgresion ? t(idioma, "pesoView.ocultarProgresion") : t(idioma, "pesoView.verProgresion")}
-      </button>
-
-      {showProgresion && (
-        <div style={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 12, padding: "16px 16px 18px" }}>
-          <div style={{ display: "flex", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
-            {RANGOS_PROGRESION.map((r) => (
-              <button
-                key={r.key}
-                onClick={() => setRangoProgresion(r.key)}
-                style={{
-                  padding: "6px 12px", borderRadius: 20, border: "1px solid var(--line)",
-                  background: rangoProgresion === r.key ? "var(--green-dark)" : "#fff",
-                  color: rangoProgresion === r.key ? "#fff" : "var(--ink)",
-                  fontFamily: FUENTE_TEXTO, fontSize: 12, fontWeight: 700,
-                }}
-              >
-                {t(idioma, "rango." + r.key)}
-              </button>
-            ))}
-          </div>
-          {historialFiltrado.length >= 2 ? (
-            <>
-              <PesoLineChart entradas={historialFiltrado} tendencia={null} idioma={idioma} />
-              <div style={{ marginTop: 10, display: "flex" }}>
-                <BotonCompartir
-                  construirDocumento={(formato) => documentoSeguimiento(historialFiltrado, null, t(idioma, "rango." + rangoProgresion), idioma, formato)}
-                  nombreArchivo="seguimiento-peso.png"
-                  idioma={idioma}
-                />
-              </div>
-            </>
-          ) : (
-            <p style={{ fontFamily: FUENTE_TEXTO, fontSize: 12.5, color: "var(--ink-soft)", lineHeight: 1.55, margin: 0 }}>
-              {historial.length === 0
-                ? t(idioma, "pesoView.sinCiclosCerrados")
-                : t(idioma, "pesoView.sinPesadasEnRango")}
-            </p>
-          )}
-        </div>
+      {tendencia ? <ComoHaIdo entradas={entradas} tendencia={tendencia} perfil={perfil} onCerrarCiclo={onCerrarCiclo} idioma={idioma} /> : (
+        <>
+          <p style={{ ...LETRA, margin: "0 0 14px" }}>{t(idioma, "pesoView.sinPesadasSuficientes")}</p>
+          <BotonPrincipal onClick={() => onCerrarCiclo({ aplicarKcal: false, actualizarPeso: false })} style={{ borderRadius: 14 }}>{t(idioma, "pesoView.empezarSiguienteCiclo")}</BotonPrincipal>
+        </>
       )}
-    </div>
+    </Tarjeta>
+  );
+}
+
+// ---------- El peso de hoy ----------
+function PesoDeHoy({ entradas, hoy, pesoPerfil, onAddPeso, idioma }) {
+  const [texto, setTexto] = useState("");
+  const [raro, setRaro] = useState(null); // el peso que se aleja mucho del último, mientras se pregunta por qué
+  useAMedias(!!texto.trim());
+  const yaApuntado = entradas.some((e) => e.fecha === hoy);
+  function guardar() {
+    const peso = Number(texto.replace(",", "."));
+    if (!peso || peso <= 0) return;
+    if (esCambioRadical(peso, entradas, hoy)) { setRaro(peso); return; }
+    onAddPeso(peso, false, "");
+    setTexto("");
+  }
+  return (
+    <>
+      <Bascula valor={texto} onCambiar={setTexto} onEnter={guardar} pesoPerfil={pesoPerfil} idioma={idioma} etiqueta={t(idioma, yaApuntado ? "pesoView.corregirPesoHoy" : "pesoView.pesoDeHoy")} />
+      <h2 style={{ margin: "17px 0 5px", fontFamily: FUENTE_TITULOS, fontWeight: 400, fontSize: 25, lineHeight: 1.2, textAlign: "center", color: "var(--green-dark)" }}>{t(idioma, "pesoView.tuPesoDeHoy")}</h2>
+      <p style={{ ...LETRA, margin: "0 8px 14px", textAlign: "center" }}>{t(idioma, yaApuntado ? "pesoView.yaApuntado" : "pesoView.tocaElCirculo")}</p>
+      <BotonPrincipal onClick={guardar} style={{ marginBottom: 16, borderRadius: 14 }}>{t(idioma, "pesoView.guardar")}</BotonPrincipal>
+      {raro !== null && (
+        <PesoAnomaliaModal peso={raro} idioma={idioma} onCancel={() => setRaro(null)}
+          onConfirm={(atipico, motivo) => { onAddPeso(raro, atipico, motivo); setRaro(null); setTexto(""); }} />
+      )}
+    </>
+  );
+}
+
+// ---------- La pantalla ----------
+const Icono = ({ de: Dibujo }) => <Circulo fondo={BANO.claro} color={BANO.verde}><Dibujo size={21} /></Circulo>;
+
+export function PesoView({ perfil, pesoTracking, onAddPeso, onUpdateConfig, onDismissReminder, onCerrarCiclo, onPausarCiclo, onReanudarCiclo, entrar, idioma }) {
+  const ahora = new Date(), hoy = fechaISO(ahora);
+  const { vecesSemana, duracionSemanas } = pesoTracking;
+  const entradas = pesoTracking.entradas || [];
+  const ciclo = comoVaElCiclo(pesoTracking, ahora);
+  const [hoja, setHoja] = useState(null); // "cuanto" o "pausa"
+  const [recordatorio, setRecordatorio] = useState(
+    !ciclo.pausa && esDiaSugeridoPeso(vecesSemana, ahora) && !entradas.some((e) => e.fecha === hoy) && pesoTracking.recordatorioDescartadoFecha !== hoy
+  );
+  return (
+    <Columna>
+      {ciclo.listo ? <Cierre entradas={entradas} pausas={pesoTracking.pausas || []} hoy={hoy} perfil={perfil} onCerrarCiclo={onCerrarCiclo} idioma={idioma} /> : (
+        <>
+          <PesoDeHoy entradas={entradas} hoy={hoy} pesoPerfil={perfil?.peso} onAddPeso={onAddPeso} idioma={idioma} />
+          {ciclo.empezado && ciclo.pausa && <EnPausa pausa={ciclo.pausa} onReanudar={onReanudarCiclo} idioma={idioma} />}
+          <TusPesadas entradas={entradas} ciclo={ciclo} semanas={duracionSemanas} hoy={hoy} idioma={idioma} />
+        </>
+      )}
+      <Grupo>
+        <FilaEntra destacada icono={<Icono de={LineChart} />} titulo={t(idioma, "pesoView.progresion")} ayuda={t(idioma, "pesoView.progresionAyuda")} onClick={() => entrar("perfil-peso-progresion")} />
+        <FilaEntra destacada icono={<Icono de={CalendarDays} />} titulo={t(idioma, "pesoView.cadaCuanto")} ayuda={t(idioma, "pesoView.cadaCuantoAyuda", { n: vecesSemana, semanas: duracionSemanas })} onClick={() => setHoja("cuanto")} />
+        {ciclo.empezado && !ciclo.listo && !ciclo.pausa && (
+          <FilaEntra destacada icono={<Icono de={Pause} />} titulo={t(idioma, "pesoView.pausar")} ayuda={t(idioma, "pesoView.pausarFila")} onClick={() => setHoja("pausa")} />
+        )}
+      </Grupo>
+      {/* Es salud y no una explicación más: va siempre escrito, y no en la nota que se quita con la × (documentacion/navegacion.md, «Las explicaciones»). Con el
+          plazo cumplido no se pinta: ahí mismo se está enseñando si sube o baja. */}
+      {!ciclo.listo && <p style={{ ...LETRA, margin: "0 8px", textAlign: "center" }}>{t(idioma, "pesoView.hastaElCierre")}</p>}
+
+      {recordatorio && <RecordatorioPesoModal onClose={() => { setRecordatorio(false); onDismissReminder(); }} idioma={idioma} />}
+      {hoja === "cuanto" && <HojaCadaCuanto vecesSemana={vecesSemana} duracionSemanas={duracionSemanas} empezado={ciclo.empezado} onGuardar={onUpdateConfig} onCerrar={() => setHoja(null)} idioma={idioma} />}
+      {hoja === "pausa" && <HojaPausa onPausar={onPausarCiclo} onCerrar={() => setHoja(null)} idioma={idioma} />}
+    </Columna>
   );
 }

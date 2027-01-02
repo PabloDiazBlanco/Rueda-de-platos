@@ -239,11 +239,6 @@
       "count": 1
     }
   },
-  "ui/peso/seguimiento.jsx": {
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "validacion/sincro-pruebas.js": {
     "sonarjs/cognitive-complexity": {
       "count": 1

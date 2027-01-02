@@ -1,5 +1,5 @@
 // ---------- ui/cuerpo/tema.js ----------
-// Los colores de los dibujos de Cuerpo: el cielo de Sueño y el paseo de Pasos. No son variables de tema de la app (las de Shell, en
+// Los colores de los dibujos de Cuerpo: el cielo de Sueño, el paseo de Pasos y el baño de Peso. No son variables de tema de la app (las de Shell, en
 // ui/marco/cabecera.jsx): son los de una ilustración, como los de la cocina (ui/despensa/tema.js). El azul y el naranja son los de sus iconos en el inicio
 // (ui/inicio/tema.js); los de las tarjetas de debajo salen también de aquí, para que se vea que son de lo mismo.
 
@@ -45,4 +45,15 @@ export const PASEO = {
   bandera: "var(--mustard)",
   tinta: "#26302a",
   sombraZapatilla: "#f3d3ba",
+};
+
+// Peso: el verde azulado de su báscula (ui/peso/bascula.jsx).
+export const BANO = {
+  verde: "#418479",
+  claro: "#dcefe9",
+  rara: "#f0cf8a",            // una pesada que no cuenta
+  raraTexto: "#8a6414",
+  falta: "#cfc8b0",
+  baldosa: "#e9e4d6",
+  junta: "#d8d1bd",
 };
