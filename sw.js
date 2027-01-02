@@ -1,4 +1,4 @@
-const CACHE_NAME = "fooddraft-v57";
+const CACHE_NAME = "fooddraft-v58";
 // Las páginas legales van también: se enlazan desde la app (Ajustes, alta) y tienen que abrirse sin conexión
 // (solo usan logica/i18n.js y sus textos, que ya están en la lista).
 const FILES_TO_CACHE = [
