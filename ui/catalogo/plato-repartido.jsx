@@ -37,7 +37,9 @@ function trazo(desde, hasta) {
 // del 6 %, el número: los dos están en la lista.
 function medidas(fraccion, medio) {
   if (fraccion > 0.999) return { radio: 0, lado: 74, letra: 16 };
-  const radio = COMIDA * (0.74 - 0.38 * Math.min(fraccion, 0.6));
+  // Abajo del plato, algo más adentro: el número queda del lado del borde.
+  const abajo = Math.max(0, Math.sin(enRadianes(medio)));
+  const radio = COMIDA * (0.74 - 0.38 * Math.min(fraccion, 0.6) - 0.07 * abajo);
   const ancho = 2 * radio * Math.sin(Math.min(fraccion, 0.5) * Math.PI);
   const letra = fraccion < 0.06 ? 0 : Math.min(16, 10 + fraccion * 20);
   // El número va siempre debajo del dibujo, así que en una porción tumbada (a las 3 o a las 9) los dos se reparten su ancho.
