@@ -262,10 +262,14 @@ está en el repositorio).
 - **Por veces**: las proteínas y los especiales, siempre contados en las dos semanas. Uno «por semana» sube de dos en dos y se guarda por semana (`cantidadPara`);
   de una cosa a otra se cambia en su hoja. El plato de las proteínas son las 28 comidas y cenas menos los cerrados: lo que no llenan las demás es de «La base»
   o, sin base, un hueco, y lo dice. Si se ponen más de las que caben, también. Los especiales no llevan plato, porque no le quitan el sitio a nada.
-- **Se guarda solo** 600 ms después del último toque, al levantar el dedo, al salir de la pantalla y al dejar la app en segundo plano. Un toque en + cambia
+- **Se guarda solo** 600 ms después del último toque (o de levantar el dedo), al salir de la pantalla y al dejar la app en segundo plano. Solo se pierde si la
+  página se recarga o se cierra de golpe antes de eso. Un toque en + cambia
   varios platos, y cada uno es una operación del motor: sin esa espera serían decenas en unos segundos. Los toques seguidos en el mismo plato parten todos de
-  lo que había al primero, para que los redondeos no tuerzan a los demás.
-- **«Deshacer»** quita los cambios de uno en uno mientras se está en la pantalla. No deshace lo que se guarda en una hoja. En Combinaciones, solo el último.
+  lo que había al primero, para que los redondeos no tuerzan a los demás: subir uno a 95, parar y volver los deja como estaban.
+- **«Deshacer»** quita los cambios de uno en uno mientras se está en la pantalla. No deshace lo que se guarda en una hoja, y deja de ofrecerse si lo que
+  cambió ya no está como lo dejó (una hoja, otro aparato): devolver lo de antes mezclaría dos repartos. En Combinaciones, solo el último.
+- **El dedo en un punto del plato es del punto; en el resto, baja la página.** Lo hace un `touchstart` no pasivo en el `<svg>`: `touch-action: none` en una pieza
+  de dentro no hace efecto en Chromium. Una prueba con el ratón no lo ve: `platos.spec.mjs` lo mira con toques.
 - **El orden de la lista** se decide al entrar, de más a menos, y no cambia mientras se está: la fila se iría de debajo del dedo.
 - **La hoja de un plato** se guarda con «Listo», y manda solo lo cambiado desde que se abrió. Cambiar ahí su % ajusta también a los demás
   (`ajusteDeLosDemas`), con una operación por plato. Uno nuevo entra a partes iguales con los que hay. «Quitar» pregunta encima de la hoja.
@@ -312,7 +316,7 @@ igual. El diseño, con sus tres rondas de revisión y las decisiones de Pablo (D
   Sus veces, encima del plato. No se borra (D7): vacío, no hace nada en el menú. Cada vez se sortea uno por
   su porcentaje, procurando no repetir (el de la última vez y los que ya han salido, mientras quede otro): lo dice la nota de la pantalla.
 - **Grupos de proteína** (Platos → Proteínas): «Crear grupo» abre una hoja con el nombre, las veces (de 1 a 28; `cicloFrecuencia`) y cómo sale, «Igual siempre»
-  o «Distinto cada semana» (`weeklyPattern`). Empieza con 2 veces y sin platos (D5, D10). Es una fila más de la lista; **al tocarla se despliega** y ahí
+  o «Distinto cada semana» (`weeklyPattern`). Empieza con 2 veces y sin platos (D5, D10), ya desplegado. Es una fila más de la lista; **al tocarla se despliega** y ahí
   está todo: cómo sale, el número de cada plato, «Añadir al grupo» (D1: no se mueve a un grupo una proteína que ya existe), cambiar el nombre y borrarlo **con sus
   platos**, después de un aviso que los nombra. Lo de dentro se guarda solo, campo a campo: un plato que otro aparato añade sale al momento.
 - **El número de cada plato**: su peso o, con «Distinto cada semana», sus veces de «Una semana» y «La otra». Cambiar de una cosa a otra no borra nada: lo que no se
