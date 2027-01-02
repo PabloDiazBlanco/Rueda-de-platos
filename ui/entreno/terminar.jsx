@@ -153,8 +153,8 @@ function Datos({ resumen, entreno, idioma }) {
   const datos = [
     ["datoTiempo", min < 60 ? t(idioma, "entreno.comun.minutos", { n: min }) : t(idioma, "entreno.terminar.horas", { h: Math.floor(min / 60), m: String(min % 60).padStart(2, "0") })],
     [ajustes.unidadPeso === "lb" ? "datoLibras" : "datoKilos", formatoNumero(pesoAPantalla(resumen.volumen, ajustes.unidadPeso), idioma, 0)],
-    ["datoSeries", resumen.series],
-    ["datoEjercicios", resumen.ejercicios],
+    [resumen.series === 1 ? "datoSerie1" : "datoSeries", resumen.series],
+    [resumen.ejercicios === 1 ? "datoEjercicio1" : "datoEjercicios", resumen.ejercicios],
   ];
   return (
     <dl style={{ ...CAJA, display: "flex", flexWrap: "wrap", justifyContent: "space-around", gap: "8px 4px", margin: "0 0 12px", padding: "13px 8px 12px", textAlign: "center" }}>

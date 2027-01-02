@@ -266,7 +266,8 @@ memoria: con dos aparatos se pisaban (una rutina cambiada en uno la borraba el o
     varios abiertos (si al abrir uno se cerrara otro, la página se movería bajo el dedo).
   - Lo que casi nunca se toca va en los ⋮: el de la rutina, nombre y carpeta (en una nueva, el nombre sale a la vista); el de cada ejercicio, mover, nota,
     superserie y quitar. Tocar el número de una serie abre la hoja del tipo, la misma del entreno, que también la quita.
-  - «+ Ejercicio» y «Guardar» están fijos abajo, encima del sitio de la barra y de la pastilla; al escribir, se pegan al teclado.
+  - «+ Ejercicio» y «Guardar» están fijos abajo, encima del sitio de la barra y de la pastilla; al escribir, ellas se esconden y la franja se encoge. En Android
+    el teclado puede taparla hasta que se cierra: `index.html` no pide que encoja la página.
   - **Cada ejercicio y cada serie llevan un `idPantalla`** mientras el editor está abierto (`conIdsDePantalla`), porque en una rutina guardada no tienen
     identificador y cada casilla recuerda su texto: con la posición como nombre, al quitar la primera de 60, 70 y 80 se veían 60 y 70, y se guardaban 70 y
     80. Se quita siempre antes de guardar y de mirar si hay cambios (`sinIdsDePantalla`): **no se guarda nunca**. Casos: `validacion/fitdraft-estetica-pruebas.js`.
