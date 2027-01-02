@@ -75,13 +75,16 @@ en los cinco idiomas y los compara con el índice.
   temas de «Escríbenos», y al final, Compartir la app. Cada tema abre el correo del dispositivo con el asunto puesto. La dirección se queda escrita debajo,
   para quien no tenga un programa de correo.
 - Desde la ficha de un ejercicio, arriba del todo sale «Escribir sobre «...»», con ese ejercicio ya puesto en el correo.
-- Que el buscador se abre también deslizando hacia arriba en el inicio lo dice la explicación de la pantalla (`explicacion.ayuda`), y ningún otro sitio.
+- Que el buscador se abre también deslizando hacia arriba en el inicio lo dice la explicación de la pantalla (`explicacion.ayudaBuscar`), y ningún otro sitio.
 
 ## Notificaciones
 
 - «En este dispositivo» dice una de tres cosas, y solo con algún aviso encendido: que llegan (con el permiso dado), «Recibir los avisos aquí» (sin pedir) o cómo
   desbloquearlos. En un navegador que no los admite, o sin avisos, no sale. «Llegan» habla del permiso de este dispositivo: que el de pesaje no llegue sin
   Premium lo dice su fila.
+- **El permiso dado no basta**: el navegador puede no conseguir después el identificador de los avisos (`token-failed`: sin conexión, por ejemplo). Mientras haya un
+  fallo a la vista no se dice que lleguen, y «Recibir los avisos aquí» se queda, con el fallo debajo, para reintentarlo. Al volver a entrar solo se sabe que
+  el permiso está dado, no si el aparato llegó a apuntarse.
 - Lo del iPhone se dice una sola vez, abajo, y en todos los aparatos.
 - Los dos avisos se encuentran en el buscador también por su nombre de antes («Recordatorio de pesaje», «Aviso para descongelar»), que es como los llama la
   política de privacidad.
