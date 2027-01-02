@@ -56,6 +56,7 @@ export const DESTINOS_NAV = {
   "entreno-progreso": { titulo: "barra.progreso", pestana: "progreso" },
 
   "perfil-peso": { titulo: "barra.peso", pestana: "peso", explicacion: "explicacion.peso" },
+  "perfil-peso-progresion": { titulo: "pesoView.progresion", padre: "perfil-peso" },
   "cuerpo-sueno": { titulo: "barra.sueno", pestana: "sueno" },
   "cuerpo-pasos": { titulo: "barra.pasos", pestana: "pasos" },
 

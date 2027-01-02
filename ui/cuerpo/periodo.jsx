@@ -12,10 +12,10 @@
 // cuenta del mismo móvil no los viera). Lo que quede de entonces, **la copia**, se sube al dar permiso y se quita
 // (`atenderCopiaPeriodo`); aquí solo están leerla y quitarla. La app ya no escribe nada ahí.
 import React, { useState, useEffect } from "react";
-import { ChevronLeft, ChevronRight, Droplet, Heart, Lock, Info } from "lucide-react";
+import { ChevronLeft, ChevronRight, Droplet, Heart, Lock } from "lucide-react";
 import { t } from "i18n";
 import { sumarMeses } from "entreno-calculo";
-import { migrarPeriodo, prediccionPeriodo, listasDelPeriodo, queHacerConLaCopia, VERSION_PERIODO } from "periodo";
+import { migrarPeriodo, prediccionPeriodo, listasDelPeriodo, diasHastaLaPrevista, queHacerConLaCopia, VERSION_PERIODO } from "periodo";
 import { pidePermisoPeriodo } from "consentimientos";
 import { esVersionMayor, versionGuardada, errorVersionMayor, EVENTO_VERSION_MAYOR } from "versiones";
 import { FUENTE_TEXTO, FUENTE_TITULOS } from "../estilos.js";
@@ -205,115 +205,157 @@ export function PeriodoView({ perfil, periodo, idioma }) {
   );
 }
 
-const colorDelDia = (esRegla, futuro) => {
-  if (esRegla) return "#fff";
-  return futuro ? "var(--ink-soft)" : "var(--ink)";
-};
+// ---------- La regla prevista ----------
+// El aro se llena según pasa el ciclo, y en medio dice los días que faltan. Sin previsión, o con su día ya pasado, no hay aro.
+const RADIO = 47, VUELTA = 2 * Math.PI * RADIO;
+function Aro({ faltan, ciclo, idioma }) {
+  const parte = Math.min(1, Math.max(0, (ciclo - faltan) / ciclo));
+  return (
+    <div style={{ position: "relative", flexShrink: 0, width: 116, height: 116 }}>
+      <svg width="116" height="116" viewBox="0 0 116 116" fill="none" strokeWidth="12" aria-hidden="true">
+        <circle cx="58" cy="58" r={RADIO} stroke="var(--card)" />
+        {parte > 0 && <circle cx="58" cy="58" r={RADIO} stroke="var(--berry)" strokeLinecap="round" strokeDasharray={`${VUELTA * parte} ${VUELTA}`} transform="rotate(-90 58 58)" />}
+      </svg>
+      <div style={{ position: "absolute", inset: 0, display: "grid", placeContent: "center", textAlign: "center", fontSize: 12, color: "var(--ink-soft)" }}>
+        <span style={{ fontFamily: FUENTE_TITULOS, fontSize: faltan === 0 ? 24 : 30, lineHeight: 1.1, color: "var(--berry)" }}>{faltan === 0 ? t(idioma, "periodo.hoy") : faltan}</span>
+        {faltan > 0 && t(idioma, faltan === 1 ? "periodo.dia" : "periodo.dias")}
+      </div>
+    </div>
+  );
+}
 
+function Prevista({ prediccion, hoy, idioma }) {
+  const faltan = diasHastaLaPrevista(prediccion, hoy);
+  return (
+    <section style={{ display: "flex", alignItems: "center", gap: 16, background: "var(--berry-soft)", borderRadius: 20, padding: 16, marginBottom: 14, fontFamily: FUENTE_TEXTO }}>
+      {faltan !== null && <Aro faltan={faltan} ciclo={prediccion.ciclo} idioma={idioma} />}
+      <div style={{ flex: 1, minWidth: 0, fontSize: 12.5, lineHeight: 1.4, color: "var(--ink-soft)" }}>
+        <div style={{ fontSize: 13 }}>{t(idioma, "periodo.siguiente")}</div>
+        {prediccion ? (
+          <>
+            <div style={{ fontFamily: FUENTE_TITULOS, fontSize: 22, lineHeight: 1.25, color: "var(--berry)", margin: "4px 0 6px" }}>{fechaDia(prediccion.fecha + "T12:00:00", idioma).replace(/^./, (l) => l.toUpperCase())}</div>
+            {t(idioma, prediccion.base === "dos" ? "periodo.basadoDos" : "periodo.basadoUno", { n: prediccion.ciclo })}
+          </>
+        ) : <div style={{ fontSize: 14, color: "var(--ink)", marginTop: 4 }}>{t(idioma, "periodo.sinDatos")}</div>}
+      </div>
+    </section>
+  );
+}
+
+// ---------- Qué marca un toque ----------
+const MODOS = [["regla", Droplet, "periodo.modoRegla"], ["relaciones", Heart, "periodo.modoRelaciones"]];
+function Modos({ modo, onModo, idioma }) {
+  return (
+    <div role="group" aria-label={t(idioma, "periodo.queMarca")} style={{ display: "flex", background: "var(--card)", border: "1px solid var(--line)", borderRadius: 18, padding: 5, marginBottom: 8 }}>
+      {MODOS.map(([clave, Icono, texto]) => (
+        <button key={clave} type="button" onClick={() => onModo(clave)} aria-pressed={modo === clave}
+          style={{
+            flex: "1 1 0", minWidth: 0, minHeight: 44, display: "flex", alignItems: "center", justifyContent: "center", gap: 7, padding: "4px 6px", border: "none", borderRadius: 14,
+            background: modo === clave ? "var(--berry)" : "none", color: modo === clave ? "#fff" : "var(--ink)", fontFamily: FUENTE_TEXTO, fontSize: 15, fontWeight: 700,
+          }}>
+          <Icono size={19} color={modo === clave ? "#fff" : "var(--berry)"} aria-hidden="true" /> {t(idioma, texto)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// ---------- El mes ----------
+const diaSiguiente = (fecha, k) => { const [a, m, d] = fecha.split("-").map(Number), f = new Date(a, m - 1, d + k); return `${f.getFullYear()}-${dos(f.getMonth() + 1)}-${dos(f.getDate())}`; };
+
+// Los días que se ven: los del mes y, delante, los del anterior que completan su primera semana. Así una regla a caballo de dos meses se ve entera.
+function diasALaVista(mes) {
+  const [a, m] = mes.split("-").map(Number);
+  const delAnterior = (new Date(a, m - 1, 1).getDay() + 6) % 7, suyos = new Date(a, m, 0).getDate();
+  return Array.from({ length: delAnterior + suyos }, (_, i) => diaSiguiente(`${mes}-01`, i - delAnterior));
+}
+
+// Los días de regla seguidos van en una misma banda, redonda solo donde empieza y donde acaba: si sigue en la semana de debajo, llega hasta el borde.
+function bandaDe(fecha, regla) {
+  if (!regla.has(fecha)) return null;
+  const izquierda = regla.has(diaSiguiente(fecha, -1)) ? 0 : 23, derecha = regla.has(diaSiguiente(fecha, 1)) ? 0 : 23;
+  return { background: "var(--berry)", borderRadius: `${izquierda}px ${derecha}px ${derecha}px ${izquierda}px` };
+}
+function bordeDelDia({ esPrevisto, esHoy, esRegla }) {
+  if (esPrevisto) return `2.5px dashed ${esRegla ? "#fff" : "var(--berry)"}`;
+  return esHoy ? `2.5px solid ${esRegla ? "#fff" : "var(--green)"}` : undefined;
+}
+function colorDelDia({ esRegla, esPrevisto, apagado }) {
+  if (esRegla) return "#fff";
+  if (esPrevisto) return "var(--berry)";
+  return apagado ? "var(--ink-soft)" : "var(--ink)";
+}
+
+// `cerrado`: no se puede tocar. `apagado`: no ha llegado, o es del mes de antes.
+function Dia({ fecha, regla, conRelaciones, esPrevisto, esHoy, apagado, cerrado, onTocar, idioma }) {
+  const esRegla = regla.has(fecha), como = { esRegla, esPrevisto, esHoy, apagado };
+  return (
+    <button type="button" onClick={onTocar} disabled={cerrado} aria-pressed={esRegla || conRelaciones} aria-current={esHoy ? "date" : undefined}
+      aria-label={[fechaDia(fecha + "T12:00:00", idioma), esRegla && t(idioma, "periodo.modoRegla"), conRelaciones && t(idioma, "periodo.modoRelaciones"), esPrevisto && t(idioma, "periodo.previsto")].filter(Boolean).join(", ")}
+      style={{ display: "grid", placeItems: "center", minWidth: 0, height: 46, padding: 0, border: "none", borderRadius: 23, background: "none", ...bandaDe(fecha, regla), cursor: cerrado ? "default" : "pointer" }}>
+      <span style={{
+        position: "relative", display: "grid", placeItems: "center", width: 42, maxWidth: "100%", height: 42, boxSizing: "border-box", borderRadius: "50%", border: bordeDelDia(como), color: colorDelDia(como),
+        fontFamily: FUENTE_TEXTO, fontSize: 15.5, fontWeight: esRegla || esPrevisto || esHoy ? 700 : 400,
+      }}>
+        {Number(fecha.slice(8))}
+        {conRelaciones && <Heart size={14} fill={esRegla ? "#fff" : "var(--berry)"} color={esRegla ? "#fff" : "var(--berry)"} aria-hidden="true" style={{ position: "absolute", right: 1, bottom: 1 }} />}
+      </span>
+    </button>
+  );
+}
+
+const MUESTRA = { width: 14, height: 14, boxSizing: "border-box", borderRadius: "50%", flexShrink: 0 };
+const Leyenda = ({ idioma }) => (
+  <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "6px 14px", marginTop: 14, fontSize: 12.5, color: "var(--ink-soft)" }}>
+    {[
+      ["periodo.modoRegla", <span style={{ ...MUESTRA, background: "var(--berry)" }} />],
+      ["periodo.modoRelaciones", <Heart size={15} fill="var(--berry)" color="var(--berry)" aria-hidden="true" />],
+      ["periodo.previsto", <span style={{ ...MUESTRA, border: "2px dashed var(--berry)" }} />],
+    ].map(([clave, muestra]) => <span key={clave} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>{muestra}{t(idioma, clave)}</span>)}
+  </div>
+);
+
+const FLECHA = { display: "grid", placeItems: "center", width: 44, height: 44, padding: 0, border: "none", background: "none", color: "var(--ink-soft)" };
+function Mes({ listas, previsto, modo, hoy, soloVer, onTocar, idioma }) {
+  const [mes, setMes] = useState(hoy.slice(0, 7));
+  const regla = new Set(listas.regla), relaciones = new Set(listas.relaciones), marcados = modo === "regla" ? regla : relaciones;
+  return (
+    <section style={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 18, padding: "8px 12px 15px", marginBottom: 14, fontFamily: FUENTE_TEXTO }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
+        <button type="button" onClick={() => setMes(sumarMeses(mes, -1))} aria-label={t(idioma, "entreno.historial.mesAnterior")} style={FLECHA}><ChevronLeft size={20} /></button>
+        <h2 aria-live="polite" style={{ margin: 0, fontFamily: FUENTE_TITULOS, fontWeight: 400, fontSize: 20, color: "var(--green-dark)" }}>{nombreMes(mes, idioma)}</h2>
+        <button type="button" onClick={() => setMes(sumarMeses(mes, 1))} aria-label={t(idioma, "entreno.historial.mesSiguiente")} style={FLECHA}><ChevronRight size={20} /></button>
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(7, minmax(0, 1fr))", rowGap: 4 }}>
+        {(DIAS_CORTOS[idioma] || DIAS_CORTOS.es).map((d, i) => <div key={i} aria-hidden="true" style={{ paddingBottom: 5, textAlign: "center", fontSize: 12, color: "var(--ink-soft)" }}>{d}</div>)}
+        {diasALaVista(mes).map((f) => (
+          // Un día que no ha llegado no se marca (estropearía la previsión); si ya lo estaba, de cuando se podía, sí se quita.
+          <Dia key={f} fecha={f} regla={regla} conRelaciones={relaciones.has(f)} esPrevisto={previsto === f} esHoy={f === hoy} apagado={f > hoy || f.slice(0, 7) !== mes}
+            cerrado={soloVer || (f > hoy && !marcados.has(f))} onTocar={() => onTocar(f)} idioma={idioma} />
+        ))}
+      </div>
+      <Leyenda idioma={idioma} />
+    </section>
+  );
+}
+
+// ---------- La pantalla ----------
 function Calendario({ periodo, idioma, soloVer }) {
   const hoy = useHoy();
-  const [mes, setMes] = useState(hoy.slice(0, 7));
   const [modo, setModo] = useState("regla"); // qué marca un toque: «regla» o «relaciones»
   const listas = listasDelPeriodo(periodo.doc);
   const prediccion = prediccionPeriodo(listas);
-
-  // Calendario del mes, con la semana empezando en lunes.
-  const [a, m] = mes.split("-").map(Number);
-  const diasMes = new Date(a, m, 0).getDate();
-  const huecos = (new Date(a, m - 1, 1).getDay() + 6) % 7;
-  const celdas = [...Array(huecos).fill(null), ...Array.from({ length: diasMes }, (_, i) => `${mes}-${dos(i + 1)}`)];
-  const regla = new Set(listas.regla);
-  const relaciones = new Set(listas.relaciones);
-  const marcados = modo === "regla" ? regla : relaciones;
-  const flecha = { width: 44, height: 44, display: "flex", alignItems: "center", justifyContent: "center", background: "none", border: "none", cursor: "pointer", color: "var(--green-dark)" };
-  const botonModo = (clave, Icono, texto) => (
-    <button
-      onClick={() => setModo(clave)}
-      aria-pressed={modo === clave}
-      style={{
-        flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 6, fontFamily: FUENTE_TEXTO, fontSize: 13, fontWeight: 700,
-        padding: "9px 10px", borderRadius: 20, border: "1px solid var(--line)", cursor: "pointer",
-        background: modo === clave ? "var(--berry)" : "var(--card)", color: modo === clave ? "#fff" : "var(--ink)",
-      }}
-    >
-      <Icono size={14} /> {texto}
-    </button>
-  );
-
   return (
-    <div style={{ maxWidth: 480 }}>
+    <div style={{ maxWidth: 480, margin: "0 auto" }}>
       {/* Lo que había en el móvil aún no ha subido (se prueba solo otra vez, ui/estado/cuerpo.js): sin decirlo, parecería perdido. */}
       {periodo.copiaSinSubir && <p role="status" style={{ ...estiloTexto, color: "var(--rust)" }}>{t(idioma, "ajustes.privacidad.periodoCopia")}</p>}
-      <div style={{ background: "var(--card)", border: "1px solid var(--line)", borderRadius: 12, padding: "14px 16px", marginBottom: 12, fontFamily: FUENTE_TEXTO }}>
-        <div style={{ fontSize: 12, color: "var(--ink-soft)" }}>{t(idioma, "periodo.siguiente")}</div>
-        {prediccion ? (
-          <>
-            <div style={{ fontFamily: FUENTE_TITULOS, fontSize: 22, color: "var(--berry)", margin: "2px 0" }}>{fechaDia(prediccion.fecha + "T12:00:00", idioma)}</div>
-            <div style={{ fontSize: 12, color: "var(--ink-soft)", lineHeight: 1.45 }}>
-              {t(idioma, prediccion.base === "dos" ? "periodo.basadoDos" : "periodo.basadoUno", { n: prediccion.ciclo })}
-            </div>
-          </>
-        ) : (
-          <div style={{ fontSize: 13.5, color: "var(--ink)", marginTop: 2 }}>{t(idioma, "periodo.sinDatos")}</div>
-        )}
-      </div>
-
-      <div role="group" style={{ display: "flex", gap: 8, marginBottom: 10 }}>
-        {botonModo("regla", Droplet, t(idioma, "periodo.modoRegla"))}
-        {botonModo("relaciones", Heart, t(idioma, "periodo.modoRelaciones"))}
-      </div>
-
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 4 }}>
-        <button onClick={() => setMes(sumarMeses(mes, -1))} aria-label={t(idioma, "entreno.historial.mesAnterior")} style={flecha}><ChevronLeft size={20} /></button>
-        <h2 style={{ margin: 0, fontFamily: FUENTE_TITULOS, fontWeight: 400, fontSize: 19, color: "var(--green-dark)" }}>{nombreMes(mes, idioma)}</h2>
-        <button onClick={() => setMes(sumarMeses(mes, 1))} aria-label={t(idioma, "entreno.historial.mesSiguiente")} style={flecha}><ChevronRight size={20} /></button>
-      </div>
-
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 4, fontFamily: FUENTE_TEXTO }}>
-        {(DIAS_CORTOS[idioma] || DIAS_CORTOS.es).map((d, i) => (
-          <div key={i} style={{ textAlign: "center", fontSize: 11, fontWeight: 700, color: "var(--ink-soft)", padding: "2px 0" }}>{d}</div>
-        ))}
-        {celdas.map((f, i) => {
-          if (!f) return <div key={"h" + i} />;
-          const esRegla = regla.has(f);
-          const esPrevisto = prediccion && prediccion.fecha === f;
-          // Un día que no ha llegado no se marca (estropearía la previsión); si ya lo estaba, de cuando se podía, sí se quita.
-          const cerrado = soloVer || (f > hoy && !marcados.has(f));
-          return (
-            <button
-              key={f}
-              onClick={() => periodo.tocar(f, modo, hoy)}
-              disabled={cerrado}
-              aria-label={[fechaDia(f + "T12:00:00", idioma), esRegla && t(idioma, "periodo.modoRegla"), relaciones.has(f) && t(idioma, "periodo.modoRelaciones"), esPrevisto && t(idioma, "periodo.previsto")].filter(Boolean).join(", ")}
-              aria-pressed={esRegla || relaciones.has(f)}
-              style={{
-                position: "relative", aspectRatio: "1 / 1", minHeight: 40, borderRadius: 10, cursor: cerrado ? "default" : "pointer",
-                border: esPrevisto ? "2px dashed var(--berry)" : f === hoy ? "2px solid var(--green)" : "1px solid var(--line)",
-                background: esRegla ? "var(--berry)" : "var(--card)", color: colorDelDia(esRegla, f > hoy),
-                fontFamily: FUENTE_TEXTO, fontSize: 13.5, fontWeight: f === hoy ? 700 : 500,
-              }}
-            >
-              {Number(f.slice(8))}
-              {relaciones.has(f) && (
-                <Heart size={10} fill={esRegla ? "#fff" : "var(--berry)"} color={esRegla ? "#fff" : "var(--berry)"} style={{ position: "absolute", right: 3, bottom: 3 }} />
-              )}
-            </button>
-          );
-        })}
-      </div>
-
-      <div style={{ display: "flex", gap: 12, flexWrap: "wrap", fontFamily: FUENTE_TEXTO, fontSize: 11.5, color: "var(--ink-soft)", margin: "10px 2px 14px" }}>
-        <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><span style={{ width: 12, height: 12, borderRadius: 3, background: "var(--berry)" }} /> {t(idioma, "periodo.modoRegla")}</span>
-        <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><Heart size={11} fill="var(--berry)" color="var(--berry)" /> {t(idioma, "periodo.modoRelaciones")}</span>
-        <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}><span style={{ width: 12, height: 12, borderRadius: 3, border: "2px dashed var(--berry)" }} /> {t(idioma, "periodo.previsto")}</span>
-      </div>
-
-      <div style={{ display: "flex", gap: 8, alignItems: "flex-start", fontFamily: FUENTE_TEXTO, fontSize: 12, lineHeight: 1.5, color: "var(--ink)", background: "var(--berry-soft)", borderRadius: 10, padding: "10px 12px", marginBottom: 8 }}>
-        <Info size={15} style={{ flexShrink: 0, marginTop: 1 }} />
-        <span>{t(idioma, "periodo.aviso")}</span>
-      </div>
-      <div style={{ display: "flex", gap: 8, alignItems: "flex-start", fontFamily: FUENTE_TEXTO, fontSize: 12, lineHeight: 1.5, color: "var(--ink-soft)", padding: "4px 12px" }}>
-        <Lock size={14} style={{ flexShrink: 0, marginTop: 2 }} />
+      <Prevista prediccion={prediccion} hoy={hoy} idioma={idioma} />
+      <Modos modo={modo} onModo={setModo} idioma={idioma} />
+      {!soloVer && <p style={{ margin: "0 8px 13px", fontFamily: FUENTE_TEXTO, fontSize: 13, lineHeight: 1.45, textAlign: "center", color: "var(--ink-soft)" }}>{t(idioma, modo === "regla" ? "periodo.tocaRegla" : "periodo.tocaRelaciones")}</p>}
+      <Mes listas={listas} previsto={prediccion && prediccion.fecha} modo={modo} hoy={hoy} soloVer={soloVer} onTocar={(f) => periodo.tocar(f, modo, hoy)} idioma={idioma} />
+      <p style={{ margin: "0 0 12px", padding: "13px 15px", borderRadius: 16, background: "var(--berry-soft)", fontFamily: FUENTE_TEXTO, fontSize: 13, lineHeight: 1.5, color: "var(--ink)" }}>{t(idioma, "periodo.aviso")}</p>
+      <div style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "0 8px", fontFamily: FUENTE_TEXTO, fontSize: 13, lineHeight: 1.45, color: "var(--ink-soft)" }}>
+        <Lock size={19} aria-hidden="true" style={{ flexShrink: 0 }} />
         <span>{t(idioma, "periodo.privacidad")}</span>
       </div>
     </div>

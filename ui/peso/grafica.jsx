@@ -5,6 +5,8 @@ import React from "react";
 import { fechaISO, formatFechaCorta } from "peso";
 import { t } from "i18n";
 import { FUENTE_TEXTO } from "../estilos.js";
+import { formatoNumero } from "../entreno/comun.jsx";
+import { BANO } from "../cuerpo/tema.js";
 
 // Los puntos y el rango de la gráfica de peso, comunes a la de la pantalla y a la de la imagen para compartir,
 // para que las dos dibujen lo mismo. El día 0 es la primera pesada, como en calcularTendenciaPeso
@@ -28,51 +30,58 @@ function serieGraficaPeso(entradas) {
   return { ordenadas, puntos, rango, xTicks, fechaEnX };
 }
 
+// Lo que dice la gráfica a quien no la ve: la primera pesada y la última. Las demás están al compartirla como texto.
+function loQueSeVe(entradas, idioma) {
+  const { ordenadas } = serieGraficaPeso(entradas);
+  return [ordenadas[0], ordenadas[ordenadas.length - 1]].map((e) => `${formatFechaCorta(e.fecha, idioma)}: ${formatoNumero(e.peso, idioma, 1)} kg`).join(". ");
+}
+
 // Gráfica de líneas hecha a mano en SVG (mismo criterio que el resto de la app: sin librerías).
-// Dibuja todas las pesadas (las atípicas en un color distinto) y la recta de tendencia calculada
+// Dibuja todas las pesadas (las atípicas en un color distinto) y la recta de tendencia, en mostaza, calculada
 // sobre las pesadas normales.
 export function PesoLineChart({ entradas, tendencia, idioma }) {
-  const W = 320, H = 170, PAD_L = 32, PAD_R = 6, PAD_TOP = 10, PAD_BOTTOM = 20;
+  const W = 330, H = 216, PAD_L = 40, PAD_R = 6, PAD_TOP = 8, PAD_BOTTOM = 30;
   const { puntos, rango, xTicks, fechaEnX } = serieGraficaPeso(entradas);
   const { minX, maxX, minY, maxY } = rango;
   const sx = (x) => PAD_L + ((x - minX) / (maxX - minX || 1)) * (W - PAD_L - PAD_R);
   const sy = (y) => H - PAD_BOTTOM - ((y - minY) / (maxY - minY || 1)) * (H - PAD_TOP - PAD_BOTTOM);
 
+  const muchas = puntos.length > 40; // en un año de pesadas, los puntos grandes se comerían la línea
   const pathPuntos = puntos.map((p) => `${sx(p.x)},${sy(p.y)}`).join(" ");
 
   // Eje Y: mínimo, medio y máximo del rango visible (en kg).
   const yTicks = [minY, (minY + maxY) / 2, maxY];
 
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} width="100%" height={H} style={{ display: "block" }}>
+    <svg viewBox={`0 0 ${W} ${H}`} style={{ display: "block", width: "100%", height: "auto" }} role="img" aria-label={loQueSeVe(entradas, idioma)}>
       {yTicks.map((v, i) => (
         <g key={`y${i}`}>
-          <line x1={PAD_L} y1={sy(v)} x2={W - PAD_R} y2={sy(v)} stroke="var(--line)" strokeWidth="1" strokeDasharray="2 3" />
-          <text x={PAD_L - 5} y={sy(v) + 3} textAnchor="end" fontSize="8" fill="var(--ink-soft)" fontFamily={FUENTE_TEXTO}>
-            {Math.round(v * 10) / 10}
+          <line x1={PAD_L} y1={sy(v)} x2={W - PAD_R} y2={sy(v)} stroke="var(--line)" strokeWidth="1" strokeDasharray="4 3" />
+          <text x={PAD_L - 8} y={sy(v) + 4} textAnchor="end" fontSize="12" fill="var(--ink-soft)" fontFamily={FUENTE_TEXTO}>
+            {formatoNumero(v, idioma, 1)}
           </text>
         </g>
       ))}
 
-      <polyline points={pathPuntos} fill="none" stroke="var(--line)" strokeWidth="1.5" />
+      <polyline points={pathPuntos} fill="none" stroke={BANO.verde} strokeWidth="2.8" strokeLinejoin="round" strokeLinecap="round" />
       {tendencia && (
         <line
           x1={sx(minX)} y1={sy(tendencia.intercepto + tendencia.pendiente * minX)}
           x2={sx(maxX)} y2={sy(tendencia.intercepto + tendencia.pendiente * maxX)}
-          stroke="var(--green)" strokeWidth="2" strokeDasharray="5 4"
+          stroke="var(--mustard)" strokeWidth="2.5" strokeDasharray="7 5"
         />
       )}
       {puntos.map((p, i) => (
-        <circle key={i} cx={sx(p.x)} cy={sy(p.y)} r={p.atipico ? 3.5 : 3}
-          fill={p.atipico ? "var(--mustard)" : "var(--green-dark)"}
-          stroke="#fff" strokeWidth="1" />
+        <circle key={i} cx={sx(p.x)} cy={sy(p.y)} r={muchas ? 2.2 : 3.6}
+          fill={p.atipico ? BANO.rara : "var(--card)"}
+          stroke={p.atipico ? BANO.raraTexto : BANO.verde} strokeWidth={muchas ? 1.6 : 2.2} />
       ))}
 
       {xTicks.map((x, i) => (
         <text
-          key={`x${i}`} x={sx(x)} y={H - 5}
+          key={`x${i}`} x={sx(x)} y={H - 7}
           textAnchor={i === 0 ? "start" : i === xTicks.length - 1 ? "end" : "middle"}
-          fontSize="8" fill="var(--ink-soft)" fontFamily={FUENTE_TEXTO}
+          fontSize="12" fill="var(--ink-soft)" fontFamily={FUENTE_TEXTO}
         >
           {formatFechaCorta(fechaEnX(x), idioma)}
         </text>

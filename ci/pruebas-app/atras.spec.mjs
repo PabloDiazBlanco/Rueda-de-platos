@@ -365,13 +365,13 @@ test("Sin nada cambiado no se pregunta, aunque el formulario esté abierto", asy
   await enLaPestana(a, "Historial");
   await expect(pregunta(a)).toHaveCount(0);
 
-  // 2. Pausar el ciclo de peso: el motivo es opcional, y con el hueco vacío no hay nada que perder.
+  // 2. Pausar las pesadas unos días: el motivo es opcional, y con el hueco vacío no hay nada que perder. «Atrás» cierra la hoja y, después, sale de Peso.
   await irA(a, "Peso");
   await expect(a.getByLabel("Peso de hoy")).toBeVisible({ timeout: LLEGA_EN });
   if (await boton(a, "Vale").isVisible()) await boton(a, "Vale").click(); // «Hoy toca pesarte», que solo sale algunos días
   await a.getByLabel("Peso de hoy").fill("75");
   await boton(a, "Guardar").click();
-  const pausar = boton(a, "⏸ Pausar ciclo");
+  const pausar = a.getByRole("button", { name: /^Pausar unos días/ });
   const motivo = a.getByPlaceholder("Motivo (opcional)");
   await pausar.click();
   await motivo.fill("Viaje");
@@ -379,6 +379,9 @@ test("Sin nada cambiado no se pregunta, aunque el formulario esté abierto", asy
   await expect(pregunta(a)).toBeVisible();
   await boton(a, "Seguir aquí").click();
   await motivo.fill("");
+  await atras(a);
+  await expect(motivo).toHaveCount(0);
+  await expect(pregunta(a)).toHaveCount(0);
   await atras(a);
   await enLaBase(a);
   await expect(pregunta(a)).toHaveCount(0);

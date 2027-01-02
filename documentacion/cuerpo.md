@@ -9,10 +9,12 @@ gráficas, `local/ideas/esteticas/09-graficas.html`. El mapa corporal tiene su p
 
 ## Archivos
 
-- `ui/cuerpo/`: `informes.jsx` (`textosInforme`), `constructor.jsx`, `pie-informes.jsx`, `graficas.jsx`, `sueno.jsx`,
-  `pasos.jsx`, `periodo.jsx` (el permiso y el calendario; `leerCopiaPeriodo`).
-- `ui/peso/`: `seguimiento.jsx` (seguimiento de peso, premium), `bascula.jsx`, `grafica.jsx` (la gráfica y
-  `documentoSeguimiento`, para compartir).
+- `ui/cuerpo/`: `informes.jsx` (`textosInforme`), `constructor.jsx`, `pie-informes.jsx`, `graficas.jsx`; `sueno.jsx` y sus dibujos
+  (`sueno-dibujos.jsx`: el arco, la luna y las caras), `pasos.jsx` y los suyos (`pasos-dibujos.jsx`: el paseo; `andando.jsx`: el muñeco de
+  lado), `periodo.jsx` (el permiso y el calendario; `leerCopiaPeriodo`), `piezas.jsx` (lo que comparten Sueño, Pasos y Peso: la escena de
+  arriba, la tarjeta, las barras de la semana, «Júntalo con otra cosa») y `tema.js` (los colores de sus dibujos: `CIELO`, `PASEO`, `BANO`).
+- `ui/peso/`: `seguimiento.jsx` (la pantalla Peso, premium), `bascula.jsx`, `pesadas.jsx` («Tus pesadas»), `hojas.jsx` (cada cuánto y pausar),
+  `progresion.jsx` («Tu progresión», su propia pantalla) y `grafica.jsx` (la gráfica y `documentoSeguimiento`, para compartir).
 - `ui/informes/`: `raiz.jsx` (las tarjetas de Informes), `nutricion.jsx` y `entreno.jsx` (los del mes) y `mes.jsx` (sus piezas comunes).
 - `ui/entreno/aviso-actividad.jsx` y `aviso-grupos.jsx` (los avisos, que se ven en Entrenar).
 - Estado: `ui/estado/cuerpo.js` (`useCuerpo`), `ui/estado/peso.js`.
@@ -45,8 +47,8 @@ gráficas, `local/ideas/esteticas/09-graficas.html`. El mapa corporal tiene su p
   no «alterna»: poner y quitar son operaciones distintas (un «alternar» repetido tras una respuesta perdida deshacía lo
   hecho). El hook manda solo lo que cambia (los mismos valores no crean una operación). Los formularios se ponen al día
   con lo que llega de otro aparato, salvo mientras se están tocando: el campo de los pasos si se ha escrito algo en él (el cursor dentro no cuenta), y
-  el de Sueño en cuanto se mueve el deslizador (lo de la persona es lo que se apunta); si solo se ha elegido cara, se respeta la
-  cara y las horas sí se ponen al día.
+  el de Sueño (el cielo y la hoja, con las mismas reglas: `useNoche`) en cuanto se mueven las horas (lo de la persona es lo que se apunta);
+  si solo se ha elegido cara, se respeta la cara y las horas sí se ponen al día.
 - **Favoritos del constructor**: el favorito guarda el montaje con su `pregunta` siempre de texto. Un montaje propio
   (una pregunta hecha a la que se le ha cambiado un hueco, o la pregunta libre) va como `"libre"`, y su id sale del
   mismo `spec` que se guarda, para que al abrirlo desde Informes la estrella salga encendida. Las versiones viven en `VERSIONES`
@@ -101,9 +103,8 @@ Desde la versión 2 se guardan las de verdad:
   sería difícil. Una noche en blanco es un 0, y el 14 quiere decir «14 h o más», que es lo que pone la pantalla. Unas horas fuera de 0-24 son «sin dato»: no se llevan al borde.
 - **`sinRecorte: true`** va en una noche de 3 o de 11 h apuntada desde entonces: son horas de verdad. Una de 3 u 11 sin la marca
   pudo ser un recorte (`puedeSerRecorte`), y así sale en la descarga (`sueno_posible_recorte`). Las demás no llevan nada. Volver a
-  apuntar un 3 de antes sí manda la operación: lo confirma. Cambiarle **solo la cara**, sin mover el deslizador, no: la operación
-  lleva `dudosa: true` y la noche sigue sin la marca. Un doble toque en «Corregir» tampoco confirma: con «✓ Apuntado» en pantalla
-  y nada tocado, el botón no hace nada.
+  apuntar un 3 de antes sí manda la operación: lo confirma. Cambiarle **solo la cara**, sin mover las horas, no: la operación
+  lleva `dudosa: true` y la noche sigue sin la marca. Un doble toque tampoco confirma: al primero, el botón desaparece.
 - **Por qué sube la versión.** La forma casi no cambia, pero una copia de la app sin actualizar pasa su migración (recorta a 3-11)
   por **todo** el diario cada vez que guarda algo en él: con apuntar unos pasos, la noche de 2 h pasaría a 3. Con la 2 se bloquea
   («Actualiza FoodDraft») y no escribe. La migración de la 1 a la 2 no cambia ningún valor ni marca nada, y la pone la primera
@@ -144,20 +145,37 @@ Desde la versión 2 se guardan las de verdad:
   con los demás avisos fijos.
 - **Gráficas del área** (`ui/cuerpo/graficas.jsx`): las piezas del criterio de gráficas, `useSerieCuerpo` y
   los nombres de las variables. Las usa también Progreso del entreno.
-- **Sueño** (`sueno.jsx`, destino `cuerpo-sueno`, pestaña de la barra; gratis):
-  deslizador y cinco caras, apuntar «anoche» de un toque (sale lo de la última vez), «Últimas 7 noches»
-  (tocar una barra corrige esa noche; una barra llena son 14 h, y un 0 es una raya verde, no el gris de «sin dato»: `altoDeBarra`),
-  «Últimos 30 días» con la raya de 7 h (mínimo recomendado para
-  adultos: AASM/SRS, Watson et al., 2015) y enlace al constructor.
-- **Pasos** (`pasos.jsx`, destino `cuerpo-pasos`, pestaña de la barra; gratis): campo con −1000 / +1000 y barras de la
-  semana. Solo para los informes; no cambian el gasto. **Tocar una barra corrige ese día** (los últimos 7) y el título dice
-  siempre cuál es («Pasos de hoy», «Pasos del lunes, 21 de diciembre»). Tres cuidados: lo que estuviera a medio escribir se guarda en
-  el día que se corregía, antes de cambiar; el campo pone el número del día nuevo aunque sea el mismo o el cursor siga en él (en un
-  iPhone, tocar un botón no lo quita); y si llega la medianoche con algo a medio escribir, el día que se corrige no cambia, cambia el
-  título.
+- **Lo común de Sueño, Pasos y Peso**: arriba, un dibujo a todo el ancho donde se apunta lo de hoy; debajo, en Sueño y Pasos, la semana en
+  barras y los **últimos 30 días** en círculos (`ui/comun/calendario-30.jsx`), y el enlace al constructor con el cruce ya puesto. **Tocar
+  un día, en las barras o en los círculos, abre la hoja de ese día**, para corregirlo o borrarlo; arriba siempre está lo de hoy. La primera
+  vez, en lugar de gráficas vacías, qué va a salir ahí. Ninguna frase riñe: un día sin apuntar se queda vacío y no se cuenta.
+- **Sueño** (`sueno.jsx`, destino `cuerpo-sueno`, pestaña de la barra; gratis): el cielo con un arco de 0 a 14 horas. Se arrastra su tirador, se toca
+  el arco o se usan − y + (de cuarto en cuarto); por debajo es un `range`, para el teclado y el lector de pantalla. «¿Y qué tal?», cinco caras.
+  Lo que coge el dedo es una caja encima del tirador (`Agarre`), no el dibujo: `touch-action` no vale dentro de un `svg`, y sin él la página se queda
+  el gesto. Se prueba con toques, no con ratón (`sueno-pasos.spec.mjs`).
+  Sale lo de la última vez, así que apuntar «anoche» es un toque. Ya apuntada, el arco se queda quieto, con «Cambiar». En las barras, la
+  cara encima y la raya de 7 h (mínimo recomendado para adultos: AASM/SRS, Watson et al., 2015); una llena son 10 h, y con una noche más
+  larga se encogen todas; un 0 es una raya, no el hueco de «sin dato» (`altoDeBarra`). En los 30 días, tres tonos: menos de 6 h, de 6 a 7
+  y 7 o más (`tramoDeSueno`).
+- **Pasos** (`pasos.jsx`, destino `cuerpo-pasos`, pestaña de la barra; gratis): el muñeco de la persona, de lado, avanza por el camino según lo
+  andado, y el campo lleva −1000 / +1000. Solo para los informes; no cambian el gasto. La bandera es **lo que uno suele andar**
+  (`loQueSuelesAndar`: la media de los días anteriores con dato de los últimos 30, a centenas; con menos de cinco no hay bandera, y el de hoy
+  no cuenta): la referencia es la propia persona, no los 10.000. Un día es «lo de siempre» hasta un 20 % arriba o abajo (`comoSiempre`), y
+  de ahí salen los tonos de los 30 días. Tres cuidados: lo que estuviera a medio escribir arriba se guarda en su día antes de abrir una
+  hoja (en un iPhone, tocar un botón no quita el cursor del campo); en la hoja, en cambio, nada se guarda hasta «Guardar»; y si llega la
+  medianoche con algo a medio escribir, el día no cambia, cambia el título («Pasos del lunes, 21 de diciembre»), y sale «Volver a hoy».
 - **El día de hoy** de esas dos pantallas es `useHoy` (`ui/comun/hoy.js`): las vuelve a pintar a medianoche y al volver a la app. Antes,
   con la app abierta, «Pasos de hoy» seguía en pantalla cuando ese día ya era ayer. El día elegido lo lleva `useDiaElegido`: si estaba
   en hoy y no hay nada a medio cambiar, pasa solo al día nuevo (la app abierta de la noche a la mañana no apunta en el de antes).
+- **Peso** (`ui/peso/seguimiento.jsx`, destino `perfil-peso`, premium): la báscula, «Tus pesadas» y tres filas: «Tu progresión», «Cada cuánto te
+  pesas» y «Pausar unos días». En la pantalla no se dice «ciclo»: son las semanas que faltan para ver cómo ha ido. Hasta entonces **no se
+  enseña ninguna cifra ni hacia dónde va**, solo cuántas pesadas van, y `pesoView.hastaElCierre` lo explica (es salud: no se puede quitar).
+  - **«Tus pesadas»** (`circulosDePesadas`): un círculo por pesada esperada (veces por semana × semanas), con la de hoy rodeada y las que se
+    salen de lo normal en gris; quien se pesa más de la cuenta tiene más círculos. Los días que quedan, sin los de pausa, en `comoVaElCiclo`.
+  - **Con el plazo cumplido y dos pesadas**, la valoración ocupa el sitio de la báscula hasta que se guarda.
+  - **Cada cuánto** solo se cambia antes de empezar; después, la hoja lo enseña y dice cuándo se podrá.
+  - **«Tu progresión»** (`progresion.jsx`, destino `perfil-peso-progresion`, cuelga de Peso y lleva el mismo candado): la gráfica de lo ya
+    cerrado, «Desde cuándo», las pausas y Compartir, y cuándo entrarán las pesadas de ahora.
 - **Compartir el seguimiento de peso** (`documentoSeguimiento` en `ui/peso/grafica.jsx`, con `BotonCompartir`,
   ver «Compartir» en `menu.md`): el cierre de un ciclo y el rango elegido en la progresión, como texto o
   imagen. Cabecera con la tendencia (si la hay), las pesadas por años (la fecha corta no lleva año y el
@@ -166,9 +184,9 @@ Desde la versión 2 se guardan las de verdad:
 - **La valoración del ritmo al cerrar un ciclo** (`evaluarTendencia`, `ui/peso/seguimiento.jsx`) lleva siempre debajo que es orientativa y no
   sustituye a un profesional (`pesoView.valoracionOrientativa`): es donde la app más interpreta el cuerpo, y además ofrece cambiar las calorías. Va
   antes de esa casilla y no se puede quitar.
-- **Báscula** (`ui/peso/bascula.jsx`, en el registro de peso): cinta bajo la línea roja, lupa donde se
-  escribe, pies que se suben. Sin nada escrito, la cinta descansa en el peso del perfil (no en el del día: el
-  ciclo abierto no enseña cifras). Con «reducir movimiento», sin animaciones.
+- **Báscula** (`ui/peso/bascula.jsx`, en Peso): sobre el suelo del baño; cinta bajo la línea roja, lupa donde se
+  escribe, pies que se suben. Sin nada escrito, la cinta descansa en el peso del perfil (no en el del día: con
+  el plazo abierto no se enseñan cifras). Con «reducir movimiento», sin animaciones.
 - **Los informes del mes** (`ui/informes/`, gratis): dos pantallas, Nutrición y Entreno, que se abren desde las tarjetas de Informes. Cada una
   recuerda su mes mientras se está en ella; las piezas comunes (el selector de mes, los recuadros, la hoja de la gráfica) están en `mes.jsx`.
   - **Nutrición** (`nutricion.jsx`): comidas hechas y objetivo, **cumplimiento de macros**
@@ -193,8 +211,9 @@ Desde la versión 2 se guardan las de verdad:
   `descartadoEl`). Sin push.
 - **Período** (I1; `ui/cuerpo/periodo.jsx`, destino `cuerpo-periodo`, gratis): pestaña de Cuerpo **solo si
   el perfil tiene sexo femenino** (`soloMujer`, ver `navegacion.md`). Calendario del mes para marcar días de
-  regla y de relaciones, y siguiente inicio previsto = último inicio + distancia entre los dos últimos (28
-  días con uno solo), sin más cálculo (`logica/periodo.js`). Aviso de que no es un método anticonceptivo. Sin permiso, en su
+  regla (los seguidos, unidos) y de relaciones, y siguiente inicio previsto = último inicio + distancia entre los dos últimos (28
+  días con uno solo), sin más cálculo (`logica/periodo.js`). Arriba, un aro con los días que faltan (`diasHastaLaPrevista`); si la
+  fecha prevista ya ha pasado, no hay aro: la app no habla de retrasos. Un selector dice qué se marca al tocar. Aviso de que no es un método anticonceptivo. Sin permiso, en su
   lugar sale la pantalla que lo pide.
 - **El período en la cuenta** (`logica/periodo.js`, desde «El período en la cuenta», y el libro de firmas de
   `logica/consentimientos.js`; grupos «Período en la cuenta» de `validacion/periodo-nube-pruebas.js`; con dos

@@ -76,7 +76,7 @@ test("La explicación se quita con la ×, no vuelve al recargar y el «?» la tr
   if (await boton(a, "Vale").isVisible()) await boton(a, "Vale").click(); // «Hoy toca pesarte»: sale según el día de la semana
   await quitar(a).click();
   await expect(nota(a)).toHaveCount(0);
-  await expect(a.getByText(/^Mientras el ciclo esté abierto no verás el número evolucionar/)).toBeVisible();
+  await expect(a.getByText(/^Hasta entonces no te enseñamos si sube o baja/)).toBeVisible();
 
   await aparatos.comprobarAlFinal();
 });

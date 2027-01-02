@@ -7,7 +7,7 @@
 
 import {
   test, expect, cuentaEnDosAparatos, entrar, enLaApp, irA, leerClave, escribirClave, hoyEnEspana, hastaMedianocheEnEspana,
-  noCruzarMedianoche, descargarMisDatos, leerCSV, archivoDelZip, LLEGA_EN,
+  noCruzarMedianoche, boton, descargarMisDatos, leerCSV, archivoDelZip, LLEGA_EN,
 } from "./ayudas-app.mjs";
 
 const DIARIO = "rueda-de-platos:cuerpo-diario-v1";
@@ -17,6 +17,21 @@ const diasAtras = (n) => new Date(Date.parse(`${hoyEnEspana()}T12:00:00Z`) - n *
 // «Pasos del miércoles, 23 de diciembre»: el día como lo escribe la app.
 const enLetra = (fecha) => new Intl.DateTimeFormat("es-ES", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${fecha}T12:00:00Z`));
 
+const hoja = (pagina) => pagina.getByRole("dialog");
+async function guardarHoja(pagina) {
+  await boton(hoja(pagina), "Guardar").click();
+  await expect(hoja(pagina)).toHaveCount(0);
+}
+// Arrastra con el dedo, no con el ratón: es como se ve si el navegador se queda el gesto para mover la página (`touch-action`).
+async function arrastrarConElDedo(pagina, desde, hasta) {
+  const cdp = await pagina.context().newCDPSession(pagina);
+  const toque = (type, punto) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: punto ? [{ x: punto[0], y: punto[1] }] : [] });
+  await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+  await toque("touchStart", desde);
+  for (let i = 1; i <= 12; i++) await toque("touchMove", [0, 1].map((eje) => desde[eje] + ((hasta[eje] - desde[eje]) * i) / 12));
+  await toque("touchEnd");
+  await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: false });
+}
 const barraDeNoche = (pagina, horas) => pagina.getByRole("button", { name: new RegExp(`: ${horas}\\. Toca para corregirla\\.$`) });
 
 test("C4: una noche de 2 h y otra de 13 h se guardan y se ven tal cual, y un aparato sin actualizar se para y no las toca", async ({ aparatos }) => {
@@ -53,11 +68,20 @@ test("C4: una noche de 2 h y otra de 13 h se guardan y se ven tal cual, y un apa
   const horas = a.getByLabel("Horas dormidas");
   await expect(horas).toHaveAttribute("min", "0");
   await expect(horas).toHaveAttribute("max", "14");
+  //    Antes, la bola del arco se arrastra con el dedo hasta más abajo de la punta derecha: llega a las 14.
+  await a.evaluate(() => window.scrollTo(0, 0));
+  const bola = await a.locator(".arco-agarre").boundingBox();
+  const centro = [bola.x + bola.width / 2, bola.y + bola.height / 2];
+  await arrastrarConElDedo(a, centro, [centro[0] + 320, centro[1] + 220]);
+  await expect(horas).toHaveValue("14");
   await horas.fill("2");
-  await a.getByRole("button", { name: /^Apuntar · 2 h · / }).click();
+  //    Con un doble toque: el segundo cae donde han subido las barras, y no abre la hoja de otra noche.
+  await boton(a, "Apuntar anoche").dblclick();
+  await a.waitForTimeout(600);
+  await expect(hoja(a)).toHaveCount(0);
   await a.getByRole("button", { name: `${enLetra(ayer)}: sin apuntar. Toca para corregirla.` }).click();
-  await horas.fill("13");
-  await a.getByRole("button", { name: /^Apuntar · 13 h · / }).click();
+  await hoja(a).getByLabel("Horas dormidas").fill("13");
+  await guardarHoja(a);
   await expect(barraDeNoche(b, "2 h")).toBeVisible({ timeout: LLEGA_EN });
   await expect(barraDeNoche(b, "13 h")).toBeVisible({ timeout: LLEGA_EN });
   const noches = { [anteayer]: deAntes, [ayer]: { sueno: { horas: 13, calidad: 2 } }, [hoy]: { sueno: { horas: 2, calidad: 2 } } };
@@ -88,39 +112,44 @@ test("C4: los pasos se corrigen en el día que se toca, y solo en ese, también 
   const campo = (pagina, fecha) => pagina.getByLabel(fecha ? `Pasos del ${enLetra(fecha)}` : "Pasos de hoy", { exact: true });
   for (const pagina of [a, b]) await irA(pagina, "Pasos");
 
-  // 1. A toca la barra de anteayer, escribe 4321 y, sin salir del campo, toca la de ayer. El toque no quita el cursor del campo,
-  //    como en un iPhone (`click()` desde la página). Lo escrito va a anteayer, y el campo pasa a ser el de ayer, vacío.
-  await barra(a, anteayer).click();
-  await expect(a.getByRole("heading", { name: `Pasos del ${enLetra(anteayer)}` })).toBeVisible();
-  await campo(a, anteayer).fill("4321");
-  await barra(a, ayer).evaluate((boton) => boton.click());
-  await expect(campo(a, ayer)).toHaveValue("");
-  await expect(campo(a, ayer)).toBeFocused();
-  await expect.poll(dias, { timeout: LLEGA_EN }).toEqual({ [anteayer]: { pasos: 4321 } });
+  const enHoja = (pagina, fecha) => campo(hoja(pagina), fecha);
 
-  // 2. Ayer, con «+1000»; y de vuelta a hoy, 5000 escritos y un toque normal en otra barra. Cada número, en su día.
+  // 1. A, que aún no tiene ningún día, suma mil a hoy: salen las barras. Escribe 5000 y, sin salir del campo, toca la de anteayer. El toque no
+  //    quita el cursor del campo, como en un iPhone (`click()` desde la página). Lo escrito va a hoy, y la hoja es de anteayer, vacía.
   await a.getByRole("button", { name: "Mil pasos más" }).click();
-  await expect(campo(a, ayer)).toHaveValue(/^1[.,]?000$/);
-  await a.getByRole("button", { name: "‹ Volver a hoy" }).click();
-  await expect(campo(a)).toHaveValue("");
+  await expect(campo(a)).toHaveValue(/^1[.,]?000$/);
   await campo(a).fill("5000");
-  await barra(a, anteayer).click();
-  await expect(campo(a, anteayer)).toHaveValue(/^4[.,]?321$/);
+  await barra(a, anteayer).evaluate((elBoton) => elBoton.click());
+  await expect(enHoja(a, anteayer)).toHaveValue("");
+  await expect.poll(dias, { timeout: LLEGA_EN }).toEqual({ [hoy]: { pasos: 5000 } });
+
+  // 2. Anteayer, escrito y con Enter, que guarda y cierra; y ayer, con «+1000», que no se guarda hasta «Guardar». Cada número, en su día, y el de hoy sigue arriba.
+  await enHoja(a, anteayer).fill("4321");
+  await enHoja(a, anteayer).press("Enter");
+  await expect.poll(dias, { timeout: LLEGA_EN }).toEqual({ [anteayer]: { pasos: 4321 }, [hoy]: { pasos: 5000 } });
+  await expect(hoja(a)).toHaveCount(0);
+  await barra(a, ayer).click();
+  await hoja(a).getByRole("button", { name: "Mil pasos más" }).click();
+  await expect(enHoja(a, ayer)).toHaveValue(/^1[.,]?000$/);
+  expect((await dias())[ayer]).toBeUndefined();
+  await guardarHoja(a);
+  await expect(campo(a)).toHaveValue(/^5[.,]?000$/);
   const pasos = { [anteayer]: { pasos: 4321 }, [ayer]: { pasos: 1000 }, [hoy]: { pasos: 5000 } };
   await expect.poll(dias, { timeout: LLEGA_EN }).toEqual(pasos);
 
-  // 3. B lo ve sin recargar y corrige anteayer. A, que tiene ese día en el campo, lo recibe. Los otros dos no cambian.
+  // 3. B lo ve sin recargar y corrige anteayer. A, que tiene abierta la hoja de ese día, lo recibe. Los otros dos no cambian.
   await expect(barra(b, ayer)).toHaveAccessibleName(/: 1[.,]?000\. Toca para corregirlos\.$/, { timeout: LLEGA_EN });
-  await barra(b, anteayer).click();
-  await expect(campo(b, anteayer)).toHaveValue(/^4[.,]?321$/);
-  await campo(b, anteayer).fill("8000");
-  await campo(b, anteayer).press("Tab");
-  await expect(campo(a, anteayer)).toHaveValue(/^8[.,]?000$/, { timeout: LLEGA_EN });
+  for (const pagina of [a, b]) await barra(pagina, anteayer).click();
+  await expect(enHoja(b, anteayer)).toHaveValue(/^4[.,]?321$/);
+  await enHoja(b, anteayer).fill("8000");
+  await guardarHoja(b);
+  await expect(enHoja(a, anteayer)).toHaveValue(/^8[.,]?000$/, { timeout: LLEGA_EN });
+  await a.keyboard.press("Escape"); // sin nada tocado, se cierra sin preguntar
+  await expect(hoja(a)).toHaveCount(0);
   await expect.poll(dias, { timeout: LLEGA_EN }).toEqual({ ...pasos, [anteayer]: { pasos: 8000 } });
 
   // 4. La medianoche, en B: a las 23:59:55, con 6500 a medio escribir en «Pasos de hoy». Cinco segundos después ese día ya no es hoy:
   //    el título lo dice, lo escrito sigue en el campo y, al salir, va al día en que se empezó. El día nuevo se queda sin dato.
-  await b.getByRole("button", { name: "‹ Volver a hoy" }).click();
   await expect(campo(b)).toHaveValue(/^5[.,]?000$/);
   await b.clock.setSystemTime(new Date(Date.now() + hastaMedianocheEnEspana() - 5000));
   await b.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); // al volver a la app se mira la hora
@@ -143,43 +172,49 @@ test("C4: cambiar solo la cara no confirma las horas, el cursor en el campo no d
   const campo = (pagina) => pagina.getByLabel("Pasos de hoy", { exact: true });
   const masMil = (pagina) => pagina.getByRole("button", { name: "Mil pasos más" });
 
-  // 1. Una noche de 3 h de antes, que pudo ser de 2. Otra cara, sin mover el deslizador y con un doble toque sin querer: sigue sin la
-  //    marca. Moviéndolo, queda dicho.
+  // 1. Una noche de 3 h de antes, que pudo ser de 2. Otra cara, sin mover las horas: sigue sin la marca. Moviéndolas, queda dicho.
   await escribirClave(cuenta.uid, DIARIO, { version: 1, dias: { [ayer]: { sueno: { horas: 3, calidad: 2 } }, [anteayer]: { sueno: { horas: 11, calidad: 2 } } } });
   await irA(a, "Sueño");
+  const horas = (pagina) => hoja(pagina).getByLabel("Horas dormidas");
   await barraDeNoche(a, "3 h").click({ timeout: LLEGA_EN });
-  await a.getByRole("radio", { name: "Bien", exact: true }).click();
-  await a.getByRole("button", { name: "Corregir · 3 h · bien" }).dblclick();
-  await expect.poll(async () => (await dia(ayer)).sueno.calidad, { timeout: LLEGA_EN }).toBe(8);
-  await a.waitForTimeout(3000); // lo que tardaría en llegar el segundo toque
-  expect(await dia(ayer)).toEqual({ sueno: { horas: 3, calidad: 8 } });
-  const horas = a.getByLabel("Horas dormidas");
-  await horas.fill("4");
-  await horas.fill("3");
-  await a.getByRole("button", { name: "Corregir · 3 h · bien" }).click();
+  await hoja(a).getByRole("radio", { name: "Bien", exact: true }).click();
+  await guardarHoja(a);
+  await expect.poll(() => dia(ayer), { timeout: LLEGA_EN }).toEqual({ sueno: { horas: 3, calidad: 8 } });
+  await barraDeNoche(a, "3 h").click();
+  await horas(a).fill("4");
+  await horas(a).fill("3");
+  await guardarHoja(a);
   await expect.poll(() => dia(ayer), { timeout: LLEGA_EN }).toEqual({ sueno: { horas: 3, calidad: 8, sinRecorte: true } });
 
-  //    Los dos extremos del deslizador: arriba dice «14 h o más», y una noche en blanco se guarda como 0 y se ve como 0.
-  await horas.fill("14");
-  await expect(a.getByRole("button", { name: "Corregir · 14 h o más · bien" })).toBeVisible();
-  await horas.fill("0");
-  await a.getByRole("button", { name: "Corregir · 0 h · bien" }).click();
+  //    Los dos extremos: arriba dice «14 h o más», y una noche en blanco se guarda como 0 y se ve como 0.
+  await barraDeNoche(a, "3 h").click();
+  await horas(a).fill("14");
+  await expect(hoja(a).getByText("14 h o más", { exact: true })).toBeVisible();
+  await horas(a).fill("0");
+  await guardarHoja(a);
   await expect.poll(() => dia(ayer), { timeout: LLEGA_EN }).toEqual({ sueno: { horas: 0, calidad: 8 } });
-  await expect(barraDeNoche(a, "0 h")).toBeVisible();
-  //    Borrarla y volver a apuntar enseguida, con el «✓ Apuntado» de antes recién puesto, sí apunta (sale la noche de anteayer).
-  await a.getByRole("button", { name: "Borrar esta noche" }).click();
-  await a.getByRole("button", { name: "Apuntar · 11 h · fatal" }).click();
+  //    Borrarla y volver a apuntarla sí apunta (sale la noche de anteayer).
+  await barraDeNoche(a, "0 h").click();
+  await boton(hoja(a), "Borrar esta noche").click();
+  await expect.poll(() => dia(ayer), { timeout: LLEGA_EN }).toBeUndefined();
+  const barraDe = (pagina, fecha) => pagina.getByRole("button", { name: new RegExp(`^${enLetra(fecha)}: .* Toca para corregirla`) });
+  await barraDe(a, ayer).click();
+  await expect(hoja(a).getByText("11 h", { exact: true })).toBeVisible();
+  await guardarHoja(a);
   await expect.poll(() => dia(ayer), { timeout: LLEGA_EN }).toEqual({ sueno: { horas: 11, calidad: 2, sinRecorte: true } });
 
   //    A elige solo la cara de la de anteayer y B, entretanto, corrige sus horas: se quedan las horas de B y la cara de A.
   await irA(b, "Sueño");
-  const barraDe = (pagina, fecha) => pagina.getByRole("button", { name: new RegExp(`^${enLetra(fecha)}: .* Toca para corregirla`) });
   for (const pagina of [a, b]) await barraDe(pagina, anteayer).click();
-  await a.getByRole("radio", { name: "Bien", exact: true }).click();
-  await b.getByLabel("Horas dormidas").fill("2");
-  await b.getByRole("button", { name: "Corregir · 2 h · fatal" }).click();
-  await a.getByRole("button", { name: "Corregir · 2 h · bien" }).click({ timeout: LLEGA_EN });
+  await hoja(a).getByRole("radio", { name: "Bien", exact: true }).click();
+  await horas(b).fill("2");
+  await guardarHoja(b);
+  await expect(hoja(a).getByText("2 h", { exact: true })).toBeVisible({ timeout: LLEGA_EN });
+  await guardarHoja(a);
   await expect.poll(() => dia(anteayer), { timeout: LLEGA_EN }).toEqual({ sueno: { horas: 2, calidad: 8 } });
+
+  //    El cielo, que nadie ha tocado, propone ahora la última noche corregida (la de ayer), y salir de la pantalla no pregunta nada.
+  for (const pagina of [a, b]) await expect(pagina.getByLabel("Horas dormidas")).toHaveValue("11");
 
   // 2. A tiene el cursor en el campo, sin haber escrito nada, y B apunta 9000. El campo de A se pone al día y +1000 suma a los 9000
   //    (el toque no quita el cursor, como en un iPhone).
@@ -205,8 +240,8 @@ test("C4: cambiar solo la cara no confirma las horas, el cursor en el campo no d
   // 4. Las dos pantallas abiertas y sin nada a medias hasta el día siguiente (A, en los pasos; B, en Sueño, con la noche ya apuntada).
   //    Al volver a la app están en el día nuevo, y lo que se apunta va a ese.
   await irA(b, "Sueño");
-  await b.getByRole("button", { name: /^Apuntar · / }).click();
-  await expect(b.getByRole("button", { name: /^Corregir · / })).toBeVisible();
+  await boton(b, "Apuntar anoche").click();
+  await expect(boton(b, "Cambiar")).toBeVisible();
   await expect.poll(async () => !!(await dia(hoy)).sueno, { timeout: LLEGA_EN }).toBe(true);
   const alAcabarElDia = await dia(hoy);
   for (const pagina of [a, b]) {
@@ -215,7 +250,7 @@ test("C4: cambiar solo la cara no confirma las horas, el cursor en el campo no d
   }
   await expect(campo(a)).toHaveValue("");
   await masMil(a).click();
-  await b.getByRole("button", { name: /^Apuntar · / }).click();
+  await boton(b, "Apuntar anoche").click();
   await expect.poll(async () => { const d = await dia(manana); return { pasos: d?.pasos, noche: !!d?.sueno }; }, { timeout: LLEGA_EN }).toEqual({ pasos: 1000, noche: true });
   expect(await dia(hoy)).toEqual(alAcabarElDia);
 

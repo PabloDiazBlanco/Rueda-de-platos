@@ -79,6 +79,33 @@ export function esDiaSugeridoPeso(vecesSemana, fecha = new Date()) {
   return dias.includes(fecha.getDay());
 }
 
+// Cómo va lo que se está pesando ahora: si ya ha empezado, los días que quedan para verlo, si toca verlo ya y la pausa abierta. `ahora`: un Date.
+// Los días en pausa no cuentan: se suman al plazo, como si no hubieran pasado. Sin dos pesadas no hay nada que ver, aunque haya pasado el plazo.
+const diasEntre = (desde, hasta) => Math.round((new Date(hasta + "T00:00:00") - new Date(desde + "T00:00:00")) / 86400000);
+export function comoVaElCiclo(pesoTracking, ahora) {
+  const hoy = fechaISO(ahora), pausas = pesoTracking.pausas || [], cuantas = (pesoTracking.entradas || []).length;
+  const diasPausados = pausas.reduce((suma, p) => suma + diasEntre(p.inicio, p.fin || hoy), 0);
+  const inicio = pesoTracking.cicloInicio ? new Date(pesoTracking.cicloInicio + "T00:00:00") : null;
+  const pasados = inicio ? Math.floor((ahora - inicio) / 86400000) : 0;
+  const plazo = pesoTracking.duracionSemanas * 7 + diasPausados;
+  return {
+    empezado: !!inicio,
+    quedan: Math.max(0, plazo - pasados),
+    listo: !!inicio && pasados >= plazo && cuantas >= 2,
+    pausa: pausas.find((p) => p.fin === null) || null,
+    esperadas: pesoTracking.duracionSemanas * pesoTracking.vecesSemana,
+  };
+}
+
+// Los círculos de «Tus pesadas», uno por pesada esperada: `{ estado, entrada, esHoy }`, con `estado` "hecha", "rara" (la que no cuenta), "hoy" (la que toca
+// ahora, sin apuntar) o "falta". Quien se pesa más de la cuenta tiene más círculos: ninguna pesada se queda sin el suyo.
+export function circulosDePesadas(entradas, esperadas, hoy) {
+  const hechas = entradas.map((entrada) => ({ estado: entrada.atipico ? "rara" : "hecha", entrada, esHoy: entrada.fecha === hoy }));
+  const circulos = hechas.some((c) => c.esHoy) ? hechas : [...hechas, { estado: "hoy", entrada: null, esHoy: true }];
+  while (circulos.length < esperadas) circulos.push({ estado: "falta", entrada: null, esHoy: false });
+  return circulos;
+}
+
 // Compara contra la última pesada "normal" (no atípica) que no sea de hoy — así, si ya te habías
 // pesado hoy y corriges el número, no se compara consigo misma.
 export function esCambioRadical(pesoNuevo, entradas, hoyISO) {

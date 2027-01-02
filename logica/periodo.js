@@ -153,6 +153,13 @@ export function listasDelPeriodo(doc) {
   return { regla: conDato("regla"), relaciones: conDato("relaciones") };
 }
 
+// Los días que faltan hasta la regla prevista, o `null` si no hay previsión o su día ya pasó: la pantalla no dice cuántos días de retraso lleva nadie, que
+// con una cuenta tan sencilla sería alarmar por nada.
+export function diasHastaLaPrevista(prediccion, hoy) {
+  const faltan = prediccion ? dias(hoy, prediccion.fecha) : -1;
+  return faltan < 0 ? null : faltan;
+}
+
 // ---------- Las operaciones ----------
 export const RUTA_PERIODO = (fecha, dato) => `dias.${fecha}.${dato}`;
 
