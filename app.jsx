@@ -53,6 +53,8 @@ import { BASE, barraDe, explicacionDe, tituloDe } from "./ui/marco/navegacion.js
 import { ModalesCatalogo } from "./ui/catalogo/modales.jsx";
 import { SesionEnCurso } from "./ui/entreno/sesion.jsx";
 import { PastillaEntreno, ALTO_PASTILLA } from "./ui/entreno/pastilla.jsx";
+import { PlatoServido } from "./ui/servido/plato-servido.jsx";
+import { DIBUJOS_SERVIDOS } from "./ui/servido/piezas.jsx";
 
 // Funciones de logica/ que validacion/tests.js recoge del objeto exportado por este archivo.
 export { calcularListaCompra };
@@ -62,6 +64,8 @@ export { resumenNutrientesSemana };
 export { calcularResumenMensual, pesoEnMes };
 // Y las pantallas que existen, para los grupos «Navegación» y «Ajustes».
 export { DESTINOS, Pantalla };
+// El plato servido y sus dibujos, para el grupo «Platos servidos».
+export { PlatoServido, DIBUJOS_SERVIDOS };
 // La pantalla «Antes de empezar» (consentimientos y edad mínima): la pinta auth-bootstrap.jsx antes de montar este
 // componente, con el mismo módulo de la interfaz que ya ha cargado (cargador-ui.js solo devuelve lo que exporta
 // app.jsx). Mientras falte alguna firma, la app no se monta y no lee ni guarda nada.
