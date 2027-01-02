@@ -94,7 +94,7 @@ async function empezarEntreno(pagina) {
 // cuando ya ha subido; mientras no, dice que podrá corregirse cuando suba).
 async function terminarEntreno(pagina) {
   await boton(pagina, "Terminar").first().click();
-  await expect(pagina.getByText("Terminar entreno", { exact: true })).toBeVisible();
+  await expect(pagina.getByRole("heading", { name: /, hecho$/ })).toBeVisible();
   await boton(pagina, "Guardar entreno").click();
   await expect(boton(pagina, "← Historial")).toBeVisible({ timeout: LLEGA_EN });
 }
@@ -216,8 +216,10 @@ test("S3: la misma rutina cambiada en los dos, e importar en uno mientras el otr
   //    cambios (cada uno toca solo su campo), en los dos aparatos y en el emulador.
   await rutina(a, "Rutina A").click();
   await rutina(b, "Rutina A").click();
+  for (const pagina of [a, b]) await boton(pagina, "Opciones de la rutina").click();
   await a.getByPlaceholder("Ej.: Torso").fill("Torso");
   await b.getByPlaceholder("Ej.: Fuerza, Verano…").fill("Fuerza");
+  for (const pagina of [a, b]) await boton(pagina, "Listo").click();
   await boton(a, "Guardar").click();
   await boton(b, "Guardar").click();
   for (const pagina of [a, b]) {
@@ -344,11 +346,13 @@ test("C3: lo planificado frente a lo hecho, con un entreno empezado en España y
   await boton(a, "Nueva rutina").click();
   await a.getByPlaceholder("Ej.: Torso").fill("Torso");
   for (const nombre of [PRESS, "Jalón al pecho", CURL]) await anadirEjercicio(a, nombre);
-  const kilos = a.getByLabel("kg", { exact: true });
+  // Entran plegados: se abren los tres.
+  for (const nombre of [PRESS, JALON, CURL]) await a.getByRole("button", { name: new RegExp(`^${nombre}`), expanded: false }).click();
+  const kilos = a.getByLabel(/^kg · [123]$/);
   await expect(kilos).toHaveCount(9);
   for (let i = 0; i < 9; i++) {
     await kilos.nth(i).fill(String([60, 50, 14][Math.floor(i / 3)]));
-    await a.getByLabel("reps", { exact: true }).nth(i).fill("10");
+    await a.getByLabel(/^repeticiones · [123]$/).nth(i).fill("10");
   }
   await boton(a, "Guardar").click();
 
@@ -466,6 +470,7 @@ test("C3: un entreno terminado en Bogotá escribiendo la hora a mano, y un ejerc
 
   await pastilla(b).click({ timeout: LLEGA_EN });
   await boton(b, "Terminar").first().click();
+  await b.getByRole("button", { name: /^Añadir más/ }).click(); // la fecha, el nombre, la nota y el gimnasio
   const fecha = b.locator("input[type=datetime-local]");
   const escrita = `${(await fecha.inputValue()).slice(0, 10)}T08:15`;
   await fecha.fill(escrita);
