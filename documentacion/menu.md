@@ -111,7 +111,7 @@ más es ya la versión 2 (la fecha del menú no lo ha necesitado: va dentro de c
   - «necesitas… · tienes…» sale debajo de un alimento solo si ya hay algo en casa; si no, comprar y necesitar son lo mismo. Lo que no hace falta
     comprar, en «Ya en casa», plegado. Del nombre, lo del paréntesis final va debajo y pequeño (`partirNombre`).
   - **Lo tachado que no llega dice «aún faltan 500 g»** (`loQueFalta`, `ui/menu/notas-compra.js`): lo comprado en una semana sale tachado también en la
-    otra, que puede pedir más. Se compara con lo que hay de verdad en la despensa. No cuenta como hecho (sigue arriba, en su nota y en «Quedan n») y
+    otra, que puede pedir más. Se compara con lo que hay de verdad en la despensa, perdonando 10 g del redondeo. No cuenta como hecho (sigue arriba, en su nota y en «Quedan n») y
     al compartir va lo que falta. Para comprar el resto se destacha y se vuelve a tachar.
   - Sin confirmar, un aviso con su botón, y las líneas no se tocan.
   - **Qué es «usado»** (`menuEnUso`): el último que se abrió, se generó o del que se miró la lista. Se apunta en el aparato
