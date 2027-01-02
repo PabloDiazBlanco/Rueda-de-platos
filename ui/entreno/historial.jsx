@@ -19,7 +19,7 @@ import { BotonCompartir } from "../comun/compartir.jsx";
 import { FUENTE_TEXTO, FUENTE_TITULOS, FUENTE_MONO } from "../estilos.js";
 import { useAMedias } from "../comun/a-medias.js";
 import {
-  BotonPrincipal, BotonSecundario, BotonTexto, TextoSuave, duracionTexto, textoPeso, nombreDe, nombreMes, fechaLarga,
+  BotonPrincipal, BotonSecundario, BotonTexto, TextoSuave, duracionTexto, textoVolumen, nombreDe, nombreMes, fechaLarga,
   formatoNumero, pesoAPantalla, distanciaAPantalla, fechaDia, DIAS_CORTOS, Chip,
 } from "./comun.jsx";
 import { FilaSesion } from "./inicio.jsx";
@@ -261,7 +261,7 @@ export function DetalleSesionView({ entreno, idioma, entrar, volverA, params }) 
       <TextoSuave style={{ marginTop: 4 }}>{[fechaLarga(sesion.inicio, idioma), sesion.gimnasio].filter(Boolean).join(" · ")}</TextoSuave>
       <div style={{ display: "flex", gap: 14, flexWrap: "wrap", margin: "8px 0 4px", fontFamily: FUENTE_TEXTO, fontSize: 13, color: "var(--ink-soft)" }}>
         <span>{t(idioma, "entreno.sesion.duracion")} <b style={{ color: "var(--ink)" }}>{duracionTexto(r.duracionSeg, idioma)}</b></span>
-        <span>{t(idioma, "entreno.sesion.volumen")} <b style={{ color: "var(--ink)" }}>{textoPeso(r.volumen, ajustes, idioma)}</b></span>
+        <span>{t(idioma, "entreno.sesion.volumen")} <b style={{ color: "var(--ink)" }}>{textoVolumen(r.volumen, ajustes, idioma)}</b></span>
         <span>{t(idioma, "entreno.sesion.series")} <b style={{ color: "var(--ink)" }}>{comparado && comparado.previstas > 0 ? textoSeriesDelPlan(comparado, idioma) : r.series}</b></span>
         {esfuerzo !== null && <span>{t(idioma, "entreno.detalle.esfuerzo", { n: formatoNumero(esfuerzo, idioma, 2) })}</span>}
       </div>
