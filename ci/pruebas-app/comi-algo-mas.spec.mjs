@@ -2,7 +2,7 @@
 // cambian los gramos, se quita uno, y lo apuntado llega a la cuenta, a la despensa, al otro aparato (que lo encuentra puesto al reabrir) y a la
 // descarga. Y la comida de otro día no se puede marcar. Las cuentas de kcal y los casos raros, a mano, en validacion/ (comi-algo-mas-pruebas.js).
 import {
-  test, expect, cuentaEnDosAparatos, irA, boton, filaComida, abrirComida, abrirLaCompra, cambieAlgo, diaDelMenu, noCruzarMedianoche, estoyEnLaSemana, masDias, nombreDelDia, leerClave, hoyEnEspana,
+  test, expect, cuentaEnDosAparatos, irA, boton, filaComida, abrirComida, abrirLaCompra, hojaDeComida, seVeHecha, cerrarVentana, cambieAlgo, diaDelMenu, noCruzarMedianoche, estoyEnLaSemana, masDias, nombreDelDia, leerClave, hoyEnEspana,
   claveMesComidas, descargarMisDatos, archivoDelZip, leerCSV, LLEGA_EN, DATOS,
 } from "./ayudas-app.mjs";
 
@@ -16,8 +16,8 @@ test("Comí algo más: se apunta, suma, descuenta de la despensa y se corrige de
   const comida = async () => (await leerClave(cuenta.uid, claveMesComidas(hoy)))?.comidasCompletadas?.[hoy]?.Comida;
   const arroz = (await leerClave(cuenta.uid, DATOS)).foods.find((f) => f.name === ARROZ);
   const enCasa = async () => ((await leerClave(cuenta.uid, DESPENSA))?.items || []).find((i) => i.foodId === arroz.id)?.gramos ?? 0;
-  const gramos = (pagina) => pagina.getByLabel(`Gramos de ${ARROZ}`);
-  const comido = async (pagina) => Number(/Comido: (\d+) kcal/.exec(await pagina.getByText(/^Comido: /).textContent())[1]);
+  const gramos = (pagina) => pagina.getByRole("textbox", { name: `Gramos de ${ARROZ}`, exact: true });
+  const comido = async (pagina) => Number(/Comido: ([\d.]+) kcal/.exec(await pagina.getByText(/Comido: /).textContent())[1].replace(".", ""));
 
   await irA(a, "Menú completo");
   await boton(a, "Generar menú (2 semanas)").click();
@@ -37,7 +37,7 @@ test("Comí algo más: se apunta, suma, descuenta de la despensa y se corrige de
     await boton(a, "Comí algo más").click();
     await expect(a.getByText("¿Qué más comiste?")).toBeVisible();
     await a.getByLabel("Buscar en tu catálogo").fill("basmati");
-    await a.getByRole("button", { name: ARROZ }).click();
+    await a.getByRole("dialog", { name: "¿Qué más comiste?" }).getByRole("button", { name: ARROZ }).click();
   }
   await expect(gramos(a)).toHaveCount(2);
   await boton(a, `Quitar ${ARROZ}`).first().click();
@@ -72,18 +72,18 @@ test("Comí algo más: se apunta, suma, descuenta de la despensa y se corrige de
   await expect(gramos(b)).toHaveValue("50");
   await boton(b, `Quitar ${ARROZ}`).click();
   await boton(b, "Guardar como hecha").click();
-  await expect(boton(b, "Completada hoy")).toBeVisible();
+  await expect(hojaDeComida(b)).toBeVisible(); // se abrió desde la hoja, y vuelve a ella
   await expect(a.getByText("con cambios", { exact: true })).toHaveCount(0, { timeout: LLEGA_EN });
-  await expect(filaComida(a, "Comida")).toHaveAccessibleName(/, Hecha$/);
+  await seVeHecha(a, "Comida");
   await expect.poll(async () => { const r = await comida(); return r.hecha && !("extras" in r); }, { timeout: LLEGA_EN }).toBe(true);
   await expect.poll(enCasa, { timeout: LLEGA_EN }).toBeCloseTo(conExtra + 50, 0);
 
   // 5. La comida de mañana se abre sin «Hecha» ni «Cambié algo», aunque la de hoy esté hecha.
-  await b.mouse.click(4, 4);
+  await cerrarVentana(b);
   await boton(b, "El día siguiente").click();
   await expect(diaDelMenu(b)).toHaveText(new RegExp(`^${nombreDelDia(masDias(hoy, 1))}`));
   await abrirComida(b, "Comida");
-  for (const nombre of ["Completada hoy", "Marcar como completada hoy", "Cambié algo"]) await expect(boton(b, nombre)).toHaveCount(0);
+  for (const nombre of ["Hecha", "Cambié algo"]) await expect(boton(b, nombre)).toHaveCount(0);
 
   await aparatos.comprobarAlFinal();
 });

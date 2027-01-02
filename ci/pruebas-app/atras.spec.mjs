@@ -5,7 +5,7 @@
 // `page.goBack()` no. Por eso cada aparato cuenta las que se crean sin un toque después del último «atrás», y tiene que haber cero. El gesto en
 // un móvil lo prueba una persona.
 import {
-  test, expect, crearCuentaVerificada, darPremium, entrar, hacerAlta, enLaApp, irA, abrirCarpeta, casita, icono, boton, campo, estoyEnLaSemana, filaComida, abrirComida, cambieAlgo, noCruzarMedianoche, LLEGA_EN, APP, ABRE_EN,
+  test, expect, crearCuentaVerificada, darPremium, entrar, hacerAlta, enLaApp, irA, abrirCarpeta, casita, icono, boton, campo, estoyEnLaSemana, filaComida, abrirComida, hojaDeComida, marcarHecha, cambieAlgo, noCruzarMedianoche, LLEGA_EN, APP, ABRE_EN,
 } from "./ayudas-app.mjs";
 
 const PREGUNTA = "¿Salir sin guardar?";
@@ -255,29 +255,40 @@ test("Atrás con algo a medias: pregunta antes de perderlo, y no pregunta al gua
   await atras(a);
   await enLaPestana(a, "Historial");
 
-  // 3. «Cambié algo» se rellena con botones: también cuenta. «Atrás» vuelve al detalle de la comida, y otro lo cierra.
+  // 3. «Cambié algo» se rellena con botones: también cuenta. Abierto desde la hoja de una comida ya hecha, «atrás» vuelve a ella, y otro la cierra.
   await irA(a, "Menú completo");
   await boton(a, "Generar menú (2 semanas)").click();
   await estoyEnLaSemana(a, "Semana 1");
+  await marcarHecha(a, "Comida");
   await abrirComida(a, "Comida");
   await cambieAlgo(a).click();
-  await boton(a, "No lo comí").first().click();
-  await boton(a, "No lo comí").first().click();
+  await a.getByRole("checkbox", { checked: true }).first().click();
+  await a.getByRole("checkbox", { checked: true }).first().click();
   await atras(a);
   await boton(a, "Seguir aquí").click();
-  await expect(boton(a, "Sí lo comí")).toHaveCount(2);
+  await expect(a.getByRole("checkbox", { checked: false })).toHaveCount(2);
   await atras(a);
   await boton(a, "Salir").click();
-  await expect(a.getByText("Total de la comida")).toBeVisible();
+  await expect(hojaDeComida(a)).toBeVisible();
+  //    Mientras se busca por qué cambiar algo, «atrás» vuelve a la lista.
+  await cambieAlgo(a).click();
+  await a.getByRole("button", { name: /^Cambiar: / }).first().click();
+  await expect(a.getByLabel("Buscar en tu catálogo")).toBeVisible();
   await atras(a);
-  await expect(a.getByText("Total de la comida")).toHaveCount(0);
+  await expect(a.getByLabel("Buscar en tu catálogo")).toHaveCount(0);
+  await expect(a.getByText("¿Qué comiste de verdad?")).toBeVisible();
+  await atras(a);
+  await expect(hojaDeComida(a)).toBeVisible();
+  await atras(a);
+  await expect(hojaDeComida(a)).toHaveCount(0);
   await expect(filaComida(a, "Comida")).toBeVisible();
-  //    Desde la tarjeta se abre directamente, y «atrás» vuelve al menú: no se ha pasado por el detalle.
+  //    Desde la tarjeta se abre directamente, y «atrás» vuelve al menú: no se ha pasado por la hoja.
+  await boton(a, "Deshacer").click();
   await cambieAlgo(a).click();
   await expect(a.getByText("¿Qué comiste de verdad?")).toBeVisible();
   await atras(a);
   await expect(a.getByText("¿Qué comiste de verdad?")).toHaveCount(0);
-  await expect(a.getByText("Total de la comida")).toHaveCount(0);
+  await expect(hojaDeComida(a)).toHaveCount(0);
   await expect(filaComida(a, "Comida")).toBeVisible();
   await ningunaSinTocar(a);
   await aparatos.comprobarAlFinal();

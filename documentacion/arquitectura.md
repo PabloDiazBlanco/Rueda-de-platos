@@ -243,8 +243,8 @@ despensa.js            stock de la despensa: zonas, menú confirmado, descontar 
                          (sellarCambios), migrarDespensa, lo que se manda a «¿Qué cocino?»
                          (resumenDespensaParaIA)
 menu-en-uso.js         menuEnUso: de qué menú abre Compra la lista; destinoMenuDeHoy: a cuál van Menús y «Menú de hoy». Sin imports
-menu-dia.js            un día del menú: la comida que toca, la de al lado, lo que lleva cada una, lo marcado y lo que se
-                         lleva comido hoy. Solo lo usan las pantallas del menú
+menu-dia.js            un día del menú: la comida que toca, la de al lado, lo que lleva cada una, lo marcado, lo que se
+                         lleva comido hoy y los gramos de su hoja (lineasDeLaHoja, racionesParaGramos). Solo lo usan las pantallas del menú
 compra-notas.js        las notas de la compra en la nevera: lo tachado al final, las acabadas, cuánto queda y en qué
                          columna va cada una. Sin imports
 lista-compra-neta.js   necesidadesComida, calcularListaNeta (lista de la compra menos lo que hay)
@@ -258,7 +258,7 @@ periodo.js             período: inicios de regla y predicción del siguiente; y
 nevera.js              colocación de la nevera dibujada: huecoDe, formaDe, esBebida, repartirEnHuecos,
                          dibujoPropio, frutasDelFrutero
 servido.js             el plato servido dibujado: piezaDe (qué dibujo lleva un alimento), platoServido (tamaño, recipiente y
-                         sitio de cada cosa), alimentosDeComida, platoDeComida (servido.md)
+                         sitio de cada cosa), alimentosDeComida, alimentosParaServir, platoDeComida (servido.md)
 entreno-ejercicios.js  tipos de ejercicio y de serie, músculos, equipos, biblioteca semilla (80),
                          listaEjercicios, ejercicioPorId, buscarEjercicios, posibleDuplicado, camposDeTipo,
                          GIMNASIOS_HABITUALES

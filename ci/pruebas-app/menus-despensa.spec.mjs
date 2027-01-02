@@ -22,7 +22,7 @@
 // y la cena siempre lo llevan, y es lo que se mira en la despensa.
 
 import {
-  test, expect, cuentaEnDosAparatos, irA, boton, estoyEnLaSemana, filaComida, abrirComida, abrirLaCompra, cambiarEnLaHoja, botonMarcar, cerrarVentana, indicadorGuardado, noCruzarMedianoche,
+  test, expect, cuentaEnDosAparatos, irA, boton, estoyEnLaSemana, filaComida, abrirLaCompra, cambiarEnLaHoja, indicadorGuardado, noCruzarMedianoche, marcarHecha,
   leerClave, hoyEnEspana, descargarMisDatos, archivoDelZip, DATOS, LLEGA_EN, AVISO_DESCARTADA, ERRORES_SIN_CONEXION,
 } from "./ayudas-app.mjs";
 
@@ -48,14 +48,6 @@ async function gramos(pagina, nombre) {
   if ((await fila.count()) === 0) return null;
   const valor = await fila.getByLabel(CANTIDAD).inputValue();
   return valor === "" ? null : Number(valor.replace(",", "."));
-}
-
-// Marca o desmarca la comida de hoy de ese tipo en el Menú completo (que tiene que estar abierto).
-async function alternarComida(pagina, tipo, esperado) {
-  await abrirComida(pagina, tipo);
-  await botonMarcar(pagina).click();
-  await expect(botonMarcar(pagina)).toHaveText(esperado);
-  await cerrarVentana(pagina);
 }
 
 test("S4: menús y despensa en dos aparatos, con la compra, las comidas hechas y un recuento sin conexión", async ({ aparatos }) => {
@@ -105,9 +97,9 @@ test("S4: menús y despensa en dos aparatos, con la compra, las comidas hechas y
   await abrirDespensa(a);
   await expect.poll(() => gramos(a, ARROZ), { timeout: LLEGA_EN }).toBe(comprado);
   await irA(b, "Menú completo");
-  await alternarComida(b, "Comida", "Completada hoy");
+  await marcarHecha(b, "Comida");
   await expect.poll(() => gramos(a, ARROZ), { timeout: LLEGA_EN }).toBeLessThan(comprado);
-  await alternarComida(b, "Comida", "Marcar como completada hoy");
+  await marcarHecha(b, "Comida", false);
   await expect.poll(() => gramos(a, ARROZ), { timeout: LLEGA_EN }).toBe(comprado);
 
   // 6. A, sin conexión, recuenta el arroz: hay 300 g. Después, B (con conexión) marca la cena, que descuenta arroz. B ve
@@ -116,7 +108,7 @@ test("S4: menús y despensa en dos aparatos, con la compra, las comidas hechas y
   await filaDespensa(a, ARROZ).getByLabel(CANTIDAD).fill("300");
   await filaDespensa(a, ARROZ).getByLabel(CANTIDAD).press("Tab");
   await expect(indicadorGuardado(a)).toHaveText("Se guardará al volver la conexión", { timeout: LLEGA_EN });
-  await alternarComida(b, "Cena", "Completada hoy");
+  await marcarHecha(b, "Cena");
   await abrirDespensa(b);
   await expect.poll(() => gramos(b, ARROZ), { timeout: LLEGA_EN }).toBeLessThan(comprado);
   const cena = comprado - (await gramos(b, ARROZ));

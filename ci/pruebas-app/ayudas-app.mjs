@@ -649,13 +649,14 @@ export function pendientesEnLaCola(pagina) {
 
 // Una comida del día que se ve, por su tipo («Desayuno», «Comida»...): su círculo en la línea de arriba. Pulsarlo la pone en grande.
 export const filaComida = (pagina, tipo) => pagina.getByRole("group", { name: "Las comidas del día", exact: true }).getByRole("button", { name: new RegExp(`^${literal(tipo)}(,|$)`) });
-// Su detalle, con «Marcar como completada hoy»: se abre tocando lo que lleva.
+// Su hoja, con los gramos de cada alimento: se abre tocando lo que lleva.
+export const hojaDeComida = (pagina) => pagina.getByRole("dialog", { name: /^(Lunes|Martes|Miércoles|Jueves|Viernes|Sábado|Domingo) · / });
 export async function abrirComida(pagina, tipo) {
   await filaComida(pagina, tipo).click();
   await boton(pagina, `Ver ${tipo} con detalle`).click();
-  await expect(pagina.getByText("Total de la comida")).toBeVisible();
+  await expect(hojaDeComida(pagina)).toBeVisible();
 }
-// «Cambié algo» está en la tarjeta y en el detalle, que va encima.
+// «Cambié algo» está en la tarjeta de la comida de hoy sin marcar y, ya marcada, en su hoja.
 export const cambieAlgo = (pagina) => boton(pagina, "Cambié algo").last();
 
 // Una fila de «⋯»: «Compartir», «Lista de la compra», «Volver al menú de antes»...
@@ -694,15 +695,23 @@ export async function estoyEnLaSemana(pagina, respuesta) {
   await expect(pagina.getByRole("dialog", { name: "¿En qué semana estás?" })).toHaveCount(0);
 }
 
-// El botón de marcar del detalle de una comida: dice «Marcar como completada hoy», «Completada hoy» o, si se cambió algo, «Hecha hoy, con cambios».
-export const botonMarcar = (pagina) => pagina.getByRole("button", { name: /^(Marcar como completada hoy|Completada hoy|Hecha hoy, con cambios)$/ });
+// Si una comida del día que se ve está hecha, que se dice en su círculo de la línea de arriba. `si`: false, que no lo esté.
+export const seVeHecha = (pagina, tipo, { si = true, timeout, mensaje } = {}) => {
+  const suya = expect(filaComida(pagina, tipo), mensaje);
+  return (si ? suya : suya.not).toHaveAccessibleName(/, Hecha$/, { timeout });
+};
+// La marca como hecha desde su tarjeta, o la desmarca con «Deshacer».
+export async function marcarHecha(pagina, tipo, si = true) {
+  await filaComida(pagina, tipo).click();
+  await boton(pagina, si ? "Hecha" : "Deshacer").click();
+  await seVeHecha(pagina, tipo, { si });
+}
 
-// Cierra el detalle de una comida como una persona: pulsando en el fondo oscuro, fuera de
-// la caja (ModalShell, ui/comun/modal.jsx; la esquina de arriba a la izquierda siempre es fondo).
-// Se espera a que se vaya el total, que está en todas: el botón de marcar solo sale en la de hoy.
+// Cierra la hoja de una comida como una persona: pulsando en el fondo oscuro, fuera de ella (HojaInferior, ui/comun/hoja.jsx; la esquina de
+// arriba a la izquierda siempre es fondo).
 export async function cerrarVentana(pagina) {
   await pagina.mouse.click(4, 4);
-  await expect(pagina.getByText("Total de la comida")).toHaveCount(0);
+  await expect(hojaDeComida(pagina)).toHaveCount(0);
 }
 
 // ---------- «Descargar mis datos» ----------

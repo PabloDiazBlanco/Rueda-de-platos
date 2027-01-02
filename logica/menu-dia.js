@@ -3,9 +3,9 @@
 // «Un día a la vez»). Aquí está lo que esa pantalla tiene que decidir: qué comida toca, cuál va antes y cuál después, qué alimentos lleva,
 // qué se ha marcado y cuánto se lleva comido hoy. Nada de esto se guarda: sale del menú y de las comidas marcadas.
 import { DAYS } from "comun";
-import { getFood, macrosFor, addMacros, emptyMacros } from "macros";
+import { getFood, macrosFor, composedMacros, addMacros, emptyMacros, filasSinAlimento } from "macros";
 import { mealComponents, mealTotals, ingredientePorNombre } from "comida-calculo";
-import { OTRA_COSA, cambiosEnSuSitio, estaHecha, extrasLimpios, indiceRegistros, macrosDe, respuestaDe, tieneCambios, totalesComidaReal } from "comida-real";
+import { OTRA_COSA, cambiosEnSuSitio, estaHecha, extrasLimpios, huecoPropuesto, indiceRegistros, macrosDe, respuestaDe, tieneCambios, totalesComidaReal } from "comida-real";
 import { sumarDias } from "entreno-calculo";
 
 // ---------- El orden ----------
@@ -85,6 +85,66 @@ export function alimentosDeLaComida(data, meal, registro = null) {
   const deMas = extrasLimpios(data, registro.extras)
     .map((e, i) => ({ clave: `deMas:${i}`, nombre: getFood(data, e.foodId).name, foodId: e.foodId, gramos: e.gramos, nota: null, estado: "deMas" }));
   return [...delMenu.map(conCambio), ...deMas];
+}
+
+// ---------- La hoja de una comida: gramos con − y + ----------
+// La persona ve y cambia gramos; lo que se guarda siguen siendo raciones del componente (`meal.raciones`), como siempre. Una línea por componente: un alimento
+// suelto lleva sus gramos, y un plato compuesto (unas tostadas), los de todo él, porque su ración es del plato entero: `dentro` dice lo que lleva.
+//
+// Cuatro decimales y no los dos de antes: con dos, en un arroz de 150 g cada centésima son 1,5 g, y al escribir 161 saldría 160 o 162.
+const redondearRacion = (n) => Math.round(n * 10000) / 10000;
+
+// De cuánto en cuánto van el − y el +: al gramo lo que se pone a cucharadas, de 10 en 10 un plato. Depende de la cantidad del menú y no de la que hay en cada
+// momento: si no, el mismo botón iría cambiando de paso al pulsarlo.
+export const pasoDeGramos = (gramos) => (gramos < 30 ? 1 : gramos < 100 ? 5 : 10);
+
+// Lo que propuso la app para cada componente, en raciones, o null si no se sabe. Sale de la copia del menú que guarda el historial (`huecoPropuesto`). Si ese
+// menú ya no está y la ración la ha tocado la persona (`_t`), vale la cantidad base, que es a lo que volvía «Restablecer».
+function racionDeAntes(meal, propuesto, slotKey) {
+  const de = (raciones) => (raciones && raciones[slotKey] !== undefined ? Number(raciones[slotKey]) : 1);
+  if (propuesto) return de(propuesto.raciones);
+  return meal._t && meal._t[slotKey] ? 1 : null;
+}
+
+// `{ clave, nombre, nota, foodId, dentro, gramos, porRacion, macros, antes, paso, faltan, sinCuenta }`:
+// - `gramos`, los de ahora, o null si no se saben (un alimento borrado o sin cantidad): esa línea no lleva − ni +. `porRacion`, los de una ración.
+// - `antes`: `{ gramos, raciones }`, lo que propuso la app, solo si ahora es otra cosa. `dentro`: los alimentos de un plato de varios, con sus kcal.
+// - `sinCuenta`: la verdura del menú, que ni suma kcal ni tiene raciones (logica/comida-calculo.js, `mealComponents`): se enseña y no se cambia.
+function lineaDeLaHoja(data, meal, propuesto, c) {
+  const alimentos = deUnComponente(data, c);
+  const [solo] = alimentos;
+  const comun = { clave: c.slotKey, nota: c.note || null, faltan: filasSinAlimento(data, c.ingredient) };
+  if (c.sinCalculo) return { ...comun, nombre: solo.nombre, foodId: solo.foodId, dentro: [], gramos: solo.gramos, macros: null, antes: null, sinCuenta: true };
+  const deVarios = alimentos.length > 1;
+  const suyo = deVarios ? { nombre: c.label, foodId: null } : { nombre: solo.nombre || c.label, foodId: solo.foodId };
+  const dentro = deVarios ? alimentos.map((a) => ({ ...a, kcal: (macrosFor(data, a) || { kcal: null }).kcal })) : [];
+  const de = (raciones) => c.ingredient && composedMacros(data, c.ingredient, (c.baseFactor === undefined ? 1 : c.baseFactor) * raciones);
+  const deUna = de(1);
+  if (!c.macros || !deUna) return { ...comun, ...suyo, dentro, gramos: null, macros: null, antes: null };
+  const gramos = Math.round(c.macros.gramos);
+  const raciones = racionDeAntes(meal, propuesto, c.slotKey);
+  // Alimento a alimento, como los de ahora: 40 y 125 g a 2,3 raciones son 379,5 g, pero 165 × 2,3 da 379,4999..., y un plato sin tocar saldría cambiado de 379 a 380.
+  const gramosDeAntes = raciones === null ? null : Math.round(de(raciones).gramos);
+  return {
+    ...comun, ...suyo, dentro, gramos, porRacion: deUna.gramos, macros: c.macros, paso: pasoDeGramos(gramosDeAntes || deUna.gramos),
+    antes: gramosDeAntes === null || gramosDeAntes === gramos || raciones === c.raciones ? null : { gramos: gramosDeAntes, raciones },
+  };
+}
+export function lineasDeLaHoja(data, meal, historial = null) {
+  const propuesto = huecoPropuesto(meal, historial);
+  return mealComponents(data, meal).map((c) => lineaDeLaHoja(data, meal, propuesto, c));
+}
+
+// Las raciones que dejan una línea en esos gramos. Los de antes son las de antes, exactas: si no, volver a ellos con el − dejaría la comida «ajustada» por una milésima.
+export const racionesParaGramos = (linea, gramos) =>
+  (linea.antes && linea.antes.gramos === gramos ? linea.antes.raciones : redondearRacion(gramos / linea.porRacion));
+
+// Las kcal de la comida como la propuso la app, o null si no se ha cambiado nada.
+export function kcalDeAntes(data, meal, lineas) {
+  const cambiadas = lineas.filter((l) => l.antes);
+  if (!cambiadas.length) return null;
+  const raciones = { ...meal.raciones, ...Object.fromEntries(cambiadas.map((l) => [l.clave, l.antes.raciones])) };
+  return mealTotals(data, { ...meal, raciones }).kcal;
 }
 
 // ---------- Lo marcado ----------

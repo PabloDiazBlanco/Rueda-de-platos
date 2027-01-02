@@ -2,7 +2,7 @@
 // cena va el día siguiente; el dedo no estorba a bajar por la pantalla ni al «atrás» del borde; «Hecha» y su «Deshacer» en la tarjeta; lo que se lleva comido; y
 // «Completo / Simple», sin dejar un menú debajo del otro. Qué comida toca, el orden y las sumas, a mano, en validacion/ (menu-dia-pruebas.js).
 import {
-  test, expect, cuentaNueva, irA, boton, casita, filaComida, diaDelMenu, enElMenu, estoyEnLaSemana, verDia, noCruzarMedianoche, hoyEnEspana, leerClave, claveMesComidas, LLEGA_EN,
+  test, expect, cuentaNueva, irA, boton, casita, filaComida, hojaDeComida, diaDelMenu, enElMenu, estoyEnLaSemana, verDia, noCruzarMedianoche, hoyEnEspana, leerClave, claveMesComidas, LLEGA_EN,
 } from "./ayudas-app.mjs";
 
 const MOVIL = { width: 390, height: 844 };
@@ -59,11 +59,11 @@ test("El menú, un día cada vez: con el dedo, con los botones y con el teclado;
   expect(await dedo(a, "Cena", 200, Array.from({ length: 8 }, () => [2, -25]))).toBeGreaterThan(40);
   await enGrande(a, "Cena");
   // Ni abre la comida, aunque el dedo se ponga y se quite encima de ella.
-  await expect(a.getByText("Total de la comida")).toHaveCount(0);
+  await expect(hojaDeComida(a)).toHaveCount(0);
   // Y lo siguiente que se pulsa, aunque sea con el teclado, sí cuenta.
   await dedo(a, "Cena", 200, [[20, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]]);
   await boton(a, "Ver Cena con detalle").press("Enter");
-  await expect(a.getByText("Total de la comida")).toBeVisible();
+  await expect(hojaDeComida(a)).toBeVisible();
   await a.keyboard.press("Escape");
 
   // 3. Con las flechas de los lados y con el teclado. En las puntas del menú no hay más.

@@ -565,7 +565,7 @@ con el porqué de sus reglas en su comentario de `logica/despensa-operaciones.js
 
 - **`useDespensa`** carga y escucha por el motor y manda las `op…`; ya no guarda nada entero ni pone `actualizado` (lo pone
   cada operación con su día). No enseña las entradas de un alimento que ya no está en el catálogo. `marcarComida` (que
-  llama el detalle de una comida) sustituye a las dos llamadas de antes.
+  llama el menú) sustituye a las dos llamadas de antes.
 - **«Descargar mis datos»** lee la despensa del servidor con lo demás (`leerClavesDelServidor`); sin despensa, sale una
   vacía, como antes (`despensaParaExportar`). Ya no recibe ningún hook.
 - **La cabecera** dice ya lo de todo lo que se guarda en la cuenta.
@@ -666,7 +666,7 @@ S5b conecta lo de S5a. Desde entonces **`data-v1` está en la versión 2** y las
   Si falla, se reintenta, como mucho 3 veces por visita. Tras una que sale bien, 10 s de pausa (para no relanzarla con la foto
   vieja). Mientras no se hace, todo sigue como antes, en el legado. La persona no nota nada. Una cuenta nueva no la necesita.
 - **Las pantallas**:
-  - **Menú completo**: «Completada hoy» y «Hecha» salen de `data.comidasCompletadas`, con los meses del menú en uso;
+  - **Menú completo**: «Hecha» sale de `data.comidasCompletadas`, con los meses del menú en uso;
   - **Informes → Nutrición** (`ui/informes/nutricion.jsx`): hasta tener la foto del mes elegido dice «Cargando…»; si no se puede
     leer, `cuerpo.resumen.mesSinLeer` (5 idiomas, D3) en vez de un 0 inventado. El recuadro de las comidas y la gráfica salen solo
     con el mes listo;
