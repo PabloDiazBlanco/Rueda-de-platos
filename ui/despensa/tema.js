@@ -77,6 +77,7 @@ export const TEMAS_NEVERA = {
     esponjaPoro: "#d9a02f",
     estropajo: "#4f9a62",
     // «¿Qué cocino?» (ui/premium/escena-cocina.jsx y recetas.jsx): la tabla de cortar y la sartén con su huevo.
+    tintaNota: "#7a5514", // lo que se escribe en una notita, o habla de ella: la mostaza de siempre no se lee en letra pequeña
     tabla: "#d8a766",
     tablaCanto: "#b98548",
     aroVitro: "#66665f",

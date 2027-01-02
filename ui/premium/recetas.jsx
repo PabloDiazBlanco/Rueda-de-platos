@@ -68,7 +68,7 @@ function Receta({ receta, abierta, onAlternar, data, onGuardar, idioma }) {
           <Flecha size={18} color="var(--ink-soft)" aria-hidden="true" style={{ flexShrink: 0, marginTop: 6 }} />
         </div>
         {receta.porque && <p style={{ margin: "6px 0 0", fontSize: 13.5, lineHeight: 1.4, color: "var(--ink-soft)" }}>{receta.porque}</p>}
-        <ul aria-label={t(idioma, "queCocino.ingredientes")} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(70px, 1fr))", gap: "10px 2px", margin: "13px -6px 10px", padding: 0, listStyle: "none" }}>
+        <ul aria-label={t(idioma, "queCocino.ingredientes")} style={{ display: "flex", flexWrap: "wrap", rowGap: 10, margin: "13px -6px 10px", padding: 0, listStyle: "none" }}>
           {receta.ingredientes.map((ing, k) => <Ingrediente key={k} ing={ing} food={ing.id && getFood(data, ing.id)} tema={tema} idioma={idioma} />)}
         </ul>
         <ol aria-label={t(idioma, "queCocino.pasos")} style={{ margin: 0, padding: 0, listStyle: "none" }}>
@@ -91,15 +91,16 @@ function Receta({ receta, abierta, onAlternar, data, onGuardar, idioma }) {
 
 function Ingrediente({ ing, food, tema, idioma }) {
   return (
-    <li style={{ minWidth: 0, padding: "0 2px", textAlign: "center", fontSize: 12.5, lineHeight: 1.25, color: "var(--ink)", overflowWrap: "anywhere" }}>
+    // De cuatro en cuatro; con la letra grande, los que quepan sin partir ninguna palabra (`min-content`).
+    <li style={{ boxSizing: "border-box", width: "25%", minWidth: "min-content", maxWidth: "100%", padding: "0 3px", textAlign: "center", fontSize: 12.5, lineHeight: 1.25, color: "var(--ink)", overflowWrap: "break-word" }}>
       <span aria-hidden="true" style={{ display: "grid", placeItems: "center", height: 48, marginBottom: 4 }}>
         {ing.comprar ? (
-          <span style={{ display: "grid", placeItems: "center", width: 42, height: 42, background: tema.notas[1], boxShadow: `0 2px 5px ${tema.sombraNota}`, transform: "rotate(-4deg)", color: "var(--mustard-dark)" }}><Plus size={17} strokeWidth={2.6} /></span>
+          <span style={{ display: "grid", placeItems: "center", width: 42, height: 42, background: tema.notas[1], boxShadow: `0 2px 5px ${tema.sombraNota}`, transform: "rotate(-4deg)", color: tema.tintaNota }}><Plus size={17} strokeWidth={2.6} /></span>
         ) : <DibujoDeAlimento food={food || { name: ing.nombre }} tamano={44} />}
       </span>
       {ing.nombre}{" "}
       {ing.cantidad && <span style={{ display: "block", fontSize: 12, color: "var(--ink-soft)" }}>{ing.cantidad}</span>}{" "}
-      {ing.comprar && <span style={{ display: "block", fontSize: 12, fontWeight: 700, color: "var(--mustard-dark)" }}>{t(idioma, "queCocino.comprar")}</span>}
+      {ing.comprar && <span style={{ display: "block", fontSize: 12, fontWeight: 700, color: tema.tintaNota }}>{t(idioma, "queCocino.comprar")}</span>}
     </li>
   );
 }

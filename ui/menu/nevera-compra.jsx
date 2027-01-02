@@ -84,7 +84,7 @@ function Nota({ nota, marcar, onApuntar, tema, idioma }) {
       <TituloDeNota>{nota.titulo}</TituloDeNota>
       {nota.filas.map((fila, i) => <Linea key={fila.clave} fila={fila} raya={i > 0} marcar={marcar} tema={tema} />)}
       {nota.fija && (
-        <button type="button" onClick={onApuntar} style={{ ...LINEA, width: "100%", justifyContent: "flex-start", gap: 5, border: "none", background: "none", fontFamily: FUENTE_TEXTO, fontSize: 13, fontWeight: 700, color: "var(--green-dark)", borderTop: nota.filas.length ? `1px solid ${tema.rayaNota}` : "none" }}>
+        <button type="button" onClick={onApuntar} style={{ ...LINEA, width: "100%", justifyContent: "flex-start", columnGap: 5, border: "none", background: "none", fontFamily: FUENTE_TEXTO, fontSize: 13, fontWeight: 700, color: "var(--green-dark)", borderTop: nota.filas.length ? `1px solid ${tema.rayaNota}` : "none" }}>
           <Plus size={14} aria-hidden="true" style={{ flexShrink: 0 }} />
           <span>{t(idioma, "compra.apuntar")}<span style={SOLO_LECTOR}> · {nota.titulo}</span></span>
         </button>
@@ -97,20 +97,21 @@ const TituloDeNota = ({ children }) => (
   <h3 style={{ margin: "0 0 2px", fontFamily: FUENTE_TITULOS, fontStyle: "italic", fontWeight: 400, fontSize: 18, lineHeight: 1.2, color: "var(--green-dark)", overflowWrap: "anywhere" }}>{children}</h3>
 );
 
-const LINEA = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, minHeight: 44, padding: "4px 0", textAlign: "left" };
+const LINEA = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0 8px", minHeight: 44, padding: "4px 0", textAlign: "left" };
 
+// Si el nombre y su cantidad no caben en media nevera sin partir una palabra («Hamburguesa»), la cantidad baja al renglón siguiente.
 function Linea({ fila, raya, marcar, tema }) {
   const { nombre, debajo, cantidad, tachada, alternar } = fila;
   const { principal, resto } = partirNombre(nombre);
-  const estilo = { ...LINEA, borderTop: raya ? `1px solid ${tema.rayaNota}` : "none", color: tachada ? "var(--ink-soft)" : "var(--ink)" };
+  const estilo = { ...LINEA, flexWrap: "wrap", borderTop: raya ? `1px solid ${tema.rayaNota}` : "none", color: tachada ? "var(--ink-soft)" : "var(--ink)" };
   const dentro = (
     <>
-      <span style={{ flex: "1 1 auto", minWidth: 0, overflowWrap: "anywhere", fontFamily: FUENTE_TITULOS, fontSize: 15, lineHeight: 1.25 }}>
+      <span style={{ flex: "1 1 0", minWidth: "min-content", maxWidth: "100%", overflowWrap: "break-word", fontFamily: FUENTE_TITULOS, fontSize: 15, lineHeight: 1.25 }}>
         <span style={tachada ? { textDecoration: "line-through", textDecorationThickness: 2, textDecorationColor: "var(--green)" } : undefined}>{principal}</span>
         {resto && <span style={{ display: "block", ...PEQUENO }}> {resto}</span>}
         {debajo && <span style={{ display: "block", ...PEQUENO }}> {debajo}</span>}
       </span>
-      {cantidad && <span style={{ flexShrink: 0, fontFamily: FUENTE_TEXTO, fontSize: 13, fontWeight: 700 }}>{cantidad}</span>}
+      {cantidad && <span style={{ marginLeft: "auto", fontFamily: FUENTE_TEXTO, fontSize: 13, fontWeight: 700 }}>{cantidad}</span>}
     </>
   );
   if (!alternar) return <div style={estilo}>{dentro}</div>;
