@@ -138,6 +138,7 @@ import { gruposPiezas } from "./piezas-pruebas.js";
 import { gruposMenuDia } from "./menu-dia-pruebas.js";
 import { gruposPlatos } from "./platos-pruebas.js";
 import { gruposHojaDeComida } from "./hoja-comida-pruebas.js";
+import { gruposPantallasDeCuerpo } from "./cuerpo-pantallas-pruebas.js";
 import { gruposAvisoActividadPantalla } from "./aviso-actividad-pruebas.js";
 import { gruposServido } from "./servido-pruebas.js";
 import { congelar } from "sincro-sellos";
@@ -1702,6 +1703,7 @@ export function crearGrupos(mod, carga) {
     ...gruposMenuDia(),
     ...gruposPlatos(),
     ...gruposHojaDeComida(),
+    ...gruposPantallasDeCuerpo(),
     ...gruposAvisoActividadPantalla(),
     ...gruposServido(mod),
     ...gruposSincronizacion(),

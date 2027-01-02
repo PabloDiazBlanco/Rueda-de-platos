@@ -1210,6 +1210,7 @@ export default {
   "buscar.cerrado": "prato pechado fixo receita enteira",
   "buscar.especial": "especial capricho libre comer fóra",
   "buscar.informes-nutricion": "informe resumo mes comidas calorías macros",
+  "buscar.perfil-peso-progresion": "peso gráfica quilos evolución historial pesadas",
   "buscar.informes-entreno": "informe resumo mes entrenos series volume",
   "buscar.perfil-datos": "nome altura idade sexo nacemento",
   "buscar.actividad-diaria": "perder gañar manter peso déficit volume definición sedentario",

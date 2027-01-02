@@ -1210,6 +1210,7 @@ export default {
   "buscar.cerrado": "closed dish fixed whole recipe",
   "buscar.especial": "treat cheat free eating out",
   "buscar.informes-nutricion": "report summary month meals calories macros",
+  "buscar.perfil-peso-progresion": "weight chart kilos trend history weigh-ins",
   "buscar.informes-entreno": "report summary month workouts sets volume",
   "buscar.perfil-datos": "name height age sex birth",
   "buscar.actividad-diaria": "lose gain maintain weight deficit bulk cut sedentary",

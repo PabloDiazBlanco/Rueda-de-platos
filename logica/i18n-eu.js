@@ -1210,6 +1210,7 @@ export default {
   "buscar.cerrado": "plater itxia finkoa errezeta osoa",
   "buscar.especial": "berezia aparta librea kanpoan jan",
   "buscar.informes-nutricion": "txostena laburpena hila otorduak kaloriak makroak",
+  "buscar.perfil-peso-progresion": "pisua grafikoa kiloak bilakaera historia pisatzeak",
   "buscar.informes-entreno": "txostena laburpena hila entrenamenduak serieak bolumena",
   "buscar.perfil-datos": "izena altuera adina sexua jaioteguna",
   "buscar.actividad-diaria": "galdu irabazi mantendu pisua defizita bolumena definizioa sedentarioa",

@@ -1227,6 +1227,7 @@ export default {
   "buscar.cerrado": "plato cerrado fijo receta entera",
   "buscar.especial": "especial capricho libre comer fuera",
   "buscar.informes-nutricion": "informe resumen mes comidas calorías macros",
+  "buscar.perfil-peso-progresion": "peso gráfica kilos evolución historial pesadas",
   "buscar.informes-entreno": "informe resumen mes entrenamientos series volumen",
   "buscar.perfil-datos": "nombre altura edad sexo nacimiento",
   "buscar.actividad-diaria": "perder ganar mantener peso déficit volumen definición sedentario",

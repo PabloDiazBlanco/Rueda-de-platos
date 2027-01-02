@@ -1210,6 +1210,7 @@ export default {
   "buscar.cerrado": "plat tancat fix recepta sencera",
   "buscar.especial": "especial caprici lliure menjar fora",
   "buscar.informes-nutricion": "informe resum mes àpats calories macros",
+  "buscar.perfil-peso-progresion": "pes gràfic quilos evolució historial pesades",
   "buscar.informes-entreno": "informe resum mes entrenaments sèries volum",
   "buscar.perfil-datos": "nom alçada edat sexe naixement",
   "buscar.actividad-diaria": "perdre guanyar mantenir pes dèficit volum definició sedentari",

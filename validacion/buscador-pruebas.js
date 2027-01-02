@@ -256,7 +256,7 @@ const casosDelIndice = [
       cuantas: sueltas.length, sinEncontrar: lista(IDIOMAS.flatMap((idioma) => sueltas.filter((d) => !busca(nombreA(idioma, DESTINOS_NAV[d].titulo), { idioma }).includes("pantalla-" + d)).map((d) => `${idioma}:${d}`))),
       deMas: lista(todos(MUJER).filter(({ id }) => id.startsWith("pantalla-")).filter(({ destino }) => !sueltas.includes(destino)).map(({ id }) => id)),
     };
-  }, { cuantas: 28, sinEncontrar: "", deMas: "" }),
+  }, { cuantas: 29, sinEncontrar: "", deMas: "" }),
   caso("«Período» y «regla» encuentran la app solo a quien la ve; a los demás, ni la app ni su pantalla", () => {
     const palabras = { es: ["período", "regla"], en: ["period", "menstruation"], ca: ["període", "regla"], gl: ["período", "regra"], eu: ["hilekoa", "menstruazioa"] };
     const van = (perfil) => Object.entries(palabras).flatMap(([idioma, dos]) => dos.map((texto) =>
@@ -275,7 +275,7 @@ const casosDelIndice = [
     gl: "compra que-tengo que-tengo periodo sueno pasos peso", eu: "compra que-tengo que-tengo periodo sueno pasos peso",
   }),
   // «peso»: la app; «Objetivo y actividad», por sus otras palabras («perder peso»); el acceso; y en Ajustes, las unidades antes que el recordatorio.
-  caso("El orden: las apps, las pantallas, los accesos y los ajustes", () => lista(busca("peso", { hay: TODO })), "peso pantalla-actividad-diaria a-peso ajuste-peso ajuste-pesaje"),
+  caso("El orden: las apps, las pantallas, los accesos y los ajustes", () => lista(busca("peso", { hay: TODO })), "peso pantalla-perfil-peso-progresion pantalla-actividad-diaria a-peso ajuste-peso ajuste-pesaje"),
   caso("Dónde está cada uno y a dónde lleva", () => {
     const de = (id) => { const { apartado, destino, params, dibujo } = uno(id); return [apartado, destino, params && params.ajuste, dibujo].filter(Boolean).join(" | "); };
     return { compra: de("compra"), acceso: de("a-peso"), perfil: de("perfil"), proteina: de("pantalla-proteina"), simple: de("pantalla-menu-simple"), etapas: de("pantalla-perfil-etapas"), fondo: de("pantalla-ajustes-fondo"), peso: de("ajuste-peso"), dibujos: de("ajuste-dibujos") };
@@ -305,7 +305,7 @@ const casosDelIndice = [
       sinTraducir: lista(IDIOMAS.flatMap((idioma) => claves.filter((k) => !tieneTraduccion(idioma, k)).map((k) => `${idioma}:${k}`))),
       faltan: lista(hacenFalta.filter((k) => !deCada.includes(k))), sobran: lista(deCada.filter((k) => !hacenFalta.includes(k))), cuantas: deCada.length,
     };
-  }, { sinTraducir: "", faltan: "", sobran: "", cuantas: 52 }),
+  }, { sinTraducir: "", faltan: "", sobran: "", cuantas: 53 }),
 ];
 
 export const gruposBuscador = () => [
