@@ -55,7 +55,7 @@ function Agarre({ horas, onHoras, svg }) {
   return (
     <div
       className="arco-agarre" onPointerDown={(e) => { if (e.button === 0) e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove={mover}
-      style={{ position: "absolute", left: x - AGARRE / 2, top: y - AGARRE / 2, width: AGARRE, height: AGARRE, borderRadius: "50%", cursor: "grab", touchAction: "none" }}
+      style={{ position: "absolute", left: x - AGARRE / 2, top: y - AGARRE / 2, width: AGARRE, height: AGARRE, borderRadius: "50%", cursor: "grab", touchAction: "none", WebkitTapHighlightColor: "transparent" }}
     />
   );
 }
@@ -86,7 +86,7 @@ export function Arco({ horas, recomendado, textos, onHoras }) {
   const dibujo = (
     <svg ref={svg} width={ANCHO} height={ALTO} viewBox={`0 0 ${ANCHO} ${ALTO}`} aria-hidden="true" style={{ display: "block" }}>
       {ESTRELLAS.map(([x, y, tamano]) => <Estrella key={x} x={x} y={y} tamano={tamano} />)}
-      <g onClick={onHoras ? (e) => onHoras(horasDelDedo(e, svg.current)) : undefined} style={{ cursor: onHoras ? "pointer" : undefined }}>
+      <g onClick={onHoras ? (e) => onHoras(horasDelDedo(e, svg.current)) : undefined} style={{ cursor: onHoras ? "pointer" : undefined, WebkitTapHighlightColor: "transparent" }}>
         {onHoras && <path d={trazo(MAX)} stroke="transparent" strokeWidth={46} fill="none" strokeLinecap="round" />}
         <path d={trazo(MAX)} stroke={CIELO.arco} strokeWidth={20} fill="none" strokeLinecap="round" />
         <path d={trazo(horas)} stroke={CIELO.luna} strokeWidth={20} fill="none" strokeLinecap="round" />
