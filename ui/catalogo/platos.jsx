@@ -167,7 +167,7 @@ function PorVeces({ ficha, abierta, poner, idioma }) {
   );
 }
 function EnSuGrupo({ ficha, abierta, data, poner, semanal, idioma }) {
-  const grupo = grupoDeLaFicha(abierta, data);
+  const grupo = grupoDeLaFicha(abierta, data, ficha);
   if (semanal) {
     const topes = topesDeSemana(grupo, data.ingredients, { id: abierta.ingredient && abierta.ingredient.id, vecesSemanas: ficha.veces });
     return ["editModal.vecesUnaSemana", "editModal.vecesLaOtra"].map((titulo, s) => (
@@ -224,7 +224,7 @@ export function EditModal({ state: abierta, data, onClose, onSave, onQuitar, idi
   const poner = (cambios) => setFicha((antes) => ({ ...antes, ...cambios }));
   const nuevo = abierta.mode === "new";
   const compuesto = seCompone(abierta.category);
-  const cuenta = comoSeCuenta(abierta, data);
+  const cuenta = comoSeCuenta(abierta, data, ficha);
   const puede = !!ficha.nombre.trim();
   const comunes = { ficha, abierta, data, poner, idioma };
   const titulo = ficha.nombre.trim() || t(idioma, "platos.ficha.nuevo");

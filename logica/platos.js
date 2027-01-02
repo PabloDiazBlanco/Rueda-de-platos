@@ -172,11 +172,13 @@ export function topesDeSemana(bloque, ingredientes, plato) {
 // ---------- La ficha de un plato ----------
 // Crear o editar un plato en la hoja que sube. `abierta`: `{ mode, category, blockId, ingredient }`, lo que hay en `editing` (ui/estado/catalogo.js).
 
-// El grupo del plato, si es de uno de proteína. Uno cerrado no cuenta: su grupo lo elige la operación al guardarse (crearPlatoCerrado).
-export function grupoDeLaFicha(abierta, data) {
+// El grupo del plato, si es de uno de proteína. Uno cerrado no cuenta: su grupo lo elige la operación al guardarse (crearPlatoCerrado). Con la `ficha` ya
+// abierta, si otro aparato borra el grupo vale el de cuando se abrió: así lo cambiado se manda igual, se descarta y sale el aviso de D-R4-2, en vez de
+// perderse sin decir nada.
+export function grupoDeLaFicha(abierta, data, ficha) {
   if (abierta.category === "cerrado") return null;
   const id = abierta.blockId || (abierta.ingredient && abierta.ingredient.blockId);
-  return (id && lista(data.blocks).find((b) => b.id === id)) || null;
+  return (id && lista(data.blocks).find((b) => b.id === id)) || (ficha && ficha.grupo) || null;
 }
 
 // Cada fila de la composición se cambia y se quita por su id, así que la que llega sin él (las de «¿Qué cocino?» → «Guardar como plato cerrado», y las
@@ -217,6 +219,7 @@ export function abrirFicha(abierta, data, nuevoId) {
     parteAlAbrir: parte, // para saber si se ha tocado, aunque otro aparato cambie el reparto con la ficha abierta
     peso: esNuevo ? 1 : oNulo(plato.peso),
     veces: esNuevo ? [1, 1] : plato.vecesSemanas,
+    grupo: grupoDeLaFicha(abierta, data),
   };
 }
 
@@ -252,7 +255,7 @@ export function platoDeLaFicha(ficha, abierta, data, nuevoId) {
   const plato = abierta.ingredient || {};
   const { category } = abierta;
   const cerrado = category === "cerrado";
-  const grupo = grupoDeLaFicha(abierta, data);
+  const grupo = grupoDeLaFicha(abierta, data, ficha);
   const deUnGrupo = cerrado || !!abierta.blockId || !!plato.blockId;
   const suelto = !deUnGrupo;
   // El % solo se escribe si se ha cambiado: sin tocarlo se queda el guardado, aunque sea de los que no sumaban 100.
@@ -290,9 +293,9 @@ export function ajusteDeLosDemas(ficha, abierta, data) {
 }
 
 // Cómo se cuenta en la ficha lo que sale el plato: «reparto» (%), «semanal» o «peso» (dentro de un grupo) o «veces».
-export function comoSeCuenta(abierta, data) {
+export function comoSeCuenta(abierta, data, ficha) {
   if (tieneReparto(abierta.category)) return "reparto";
-  const grupo = grupoDeLaFicha(abierta, data);
+  const grupo = grupoDeLaFicha(abierta, data, ficha);
   if (!grupo) return "veces";
   return tienePatron(grupo) ? "semanal" : "peso";
 }

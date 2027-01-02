@@ -171,6 +171,14 @@ const casosDeLaFicha = [
     miembro: 'crearMiembro {"id":"x","name":"X","category":"proteina","ruleType":"bloque_miembro","active":true,"blockId":"g","peso":1,"vecesSemanas":[1,1]}',
     cerrado: 'crearPlatoCerrado {"id":"x","name":"X","category":"cerrado","ruleType":"bloque_miembro","active":true,"composicion":[{"id":"n","foodId":"f","gramos":50}],"probabilidad":33}',
   }),
+  // La ficha se abrió con el grupo; al guardar, ni el grupo ni el plato están ya en lo que se ve.
+  caso("Si otro aparato borra el grupo con la ficha abierta, lo cambiado se manda igual, para que se descarte con su aviso", () => {
+    const abierta = { mode: "edit", category: "proteina", ingredient: buscar("picada"), blockId: "g" };
+    const ficha = { ...abrir(abierta), peso: 5 };
+    const sinGrupo = cambiando({ blocks: [CUENTA.blocks[0]], ingredients: CUENTA.ingredients.filter((i) => i.blockId !== "g") });
+    const o = opGuardarEnCatalogo(sinGrupo, "ingredients", platoDeLaFicha(ficha, abierta, sinGrupo, nuevoId), abierta.ingredient);
+    return { manda: o && `${o.nombre} ${JSON.stringify(o.args)}`, sigueEnSuPeso: comoSeCuenta(abierta, sinGrupo, ficha) };
+  }, { manda: 'editarIngrediente {"id":"picada","cambios":{"peso":5}}', sigueEnSuPeso: "peso" }),
   caso("Qué cuenta la ficha: un %, unas veces, el peso en su grupo o los números de cada semana", () => ({
     hidrato: comoSeCuenta({ category: "carbo" }, CUENTA), proteina: comoSeCuenta({ category: "proteina" }, CUENTA), cerrado: comoSeCuenta({ category: "cerrado", blockId: "c" }, CUENTA),
     grupo: comoSeCuenta({ category: "proteina", blockId: "g" }, CUENTA), semanal: comoSeCuenta({ category: "proteina", ingredient: buscar("picada") }, SEMANAL),
